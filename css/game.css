@@ -295,6 +295,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 18px; background: var
 /* start and death screens */
 .screen { position: fixed; inset: 0; display: none; place-items: center; z-index: 10; padding: calc(var(--st) + 16px) 14px calc(var(--sb) + 16px); overflow: auto;
   background: radial-gradient(120% 70% at 50% 0%, rgba(80, 150, 210, .45), rgba(11, 16, 32, .97) 65%); }
+#start { background: radial-gradient(100% 78% at 50% 40%, rgba(11, 16, 32, .88), rgba(11, 16, 32, .5) 70%, rgba(11, 16, 32, .28)), linear-gradient(180deg, rgba(60, 120, 190, .22), rgba(11, 16, 32, .1) 40%, rgba(11, 16, 32, .55)); }
+#start .card h1 { animation: titleGlow 3.6s ease-in-out infinite; }
+@keyframes titleGlow { 50% { text-shadow: 0 0 30px rgba(143, 211, 255, .95), 3px 3px 0 #0b1020; } }
+@media (prefers-reduced-motion: reduce) { #start .card h1 { animation: none; } }
 .screen::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(143, 211, 255, .03) 0 1px, transparent 1px 3px); }
 .screen.on { display: grid; }
 .card { position: relative; width: min(100%, 390px); text-align: center; display: grid; gap: 10px; animation: winIn .35s ease-out; }

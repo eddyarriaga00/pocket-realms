@@ -1,4 +1,5 @@
 [
+  {"id": "2026-12-07l", "v": "0.5.4", "date": "Dec 7", "name": "Title screen", "lines": [["look", "The start screen now looks out over the living world: the camera drifts across the land while snow falls (ash and embers on Floor 2)"], ["look", "The title glows softly"]]},
   {"id": "2026-12-07k", "v": "0.5.3", "date": "Dec 7", "name": "Roofs", "lines": [["look", "House walls are now log walls with a lit top face that join into one continuous wall"], ["new", "A closed room with a floor gets a shingled roof. It lifts away when you step inside or open build mode"], ["feel", "Creatures no longer appear inside your rooms"]]},
   {"id": "2026-12-07j", "v": "0.5.2", "date": "Dec 7", "name": "Readable foes", "lines": [["feel", "Shades now stop, swell and flash before they lunge, so you can dash aside. They no longer hurt you just by touching"], ["look", "Slimes squash down and flash before hopping at you, and stretch in the air"]]},
   {"id": "2026-12-07i", "v": "0.5.1", "date": "Dec 7", "name": "Home", "lines": [["new", "A closed room is a home: stand inside walls, doors and windows and you get the Home buff, stay warm, and the room glows with lamplight at night"]]},

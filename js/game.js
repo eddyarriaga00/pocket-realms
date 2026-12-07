@@ -2325,6 +2325,17 @@ $('#enter').addEventListener('click', () => {
 });
 if (QS.has('boss')) setTimeout(() => { $('#enter').click(); summonBoss(); }, 400);
 
+/* start screen backdrop: the camera drifts over the land while snow (or ash) falls */
+function attract(dt) {
+  const tx = P.x + Math.sin(time * 0.11) * 70, ty = P.y - 10 + Math.sin(time * 0.17 + 1) * 46, k = 1 - Math.exp(-dt * 1.5);
+  cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  if (flakes.length < 70) flakes.push(FLOOR === 2 && Math.random() < 0.3
+    ? { x: rand(0, VW), y: VH + 2, vy: -rand(8, 18), vx: rand(-4, 4), ph: rand(0, 7), ember: true }
+    : { x: rand(-20, VW), y: flakes.length < 40 ? rand(0, VH) : -2, vy: rand(10, 22) * (FLOOR === 2 ? 0.55 : 1), vx: rand(-6, 2), ph: rand(0, 7) });
+  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
+  flakes = flakes.filter(f => f.y < VH + 3 && f.y > -4 && f.x < VW + 20);
+}
+
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
@@ -2339,7 +2350,7 @@ function loop(now) {
     }
     if (n >= 5) acc = 0;
     hud(frame);
-  } else { time += frame; net.tick(frame); if (!started) preview(frame); else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
+  } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
   draw();
   requestAnimationFrame(loop);
 }
