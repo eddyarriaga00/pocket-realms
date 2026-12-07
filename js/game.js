@@ -1,6 +1,6 @@
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
-import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SHADE, HARE, WOLF, WOLF_PAL, drawHollow,
+import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
   EMBER, EMBER_PAL, BOAR, BOAR_PAL, drawStag, makeCharred, EMBER_LEAVES,
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderGround, renderMinimap, solidTile } from './world.js';
@@ -44,7 +44,7 @@ const ART = {
   pine: [0, 1, 2, 3].map(v => [makePine(false, v), makePine(false, v, 1)]), pineSnow: [0, 1, 2, 3].map(v => [makePine(true, v), makePine(true, v, 1)]),
   oak: [0, 1].map(v => [makeOak(v), makeOak(v, 1)]), clouds: makeClouds(128),
   rock: makeRock(false), rockSnow: makeRock(true), ore: makeRock(true, true), bush: makeBush(true), bushBare: makeBush(false),
-  slime: sprite(SLIME), shade: sprite(SHADE), hare: sprite(HARE), wolf: WOLF.map(w => sprite(w, WOLF_PAL)),
+  slime: sprite(SLIME, SLIME_PAL), shade: sprite(SHADE, { e: '#e9fffb' }), hare: sprite(HARE, HARE_PAL), wolf: WOLF.map(w => sprite(w, WOLF_PAL)),
   wall: makeWall(), ...makePieces(makeWall()), bed: makeBed(), grave: makeGrave(),
   charred: [0, 1].map(v => [makeCharred(v), makeCharred(v, 1)]), emberOak: [0, 1].map(v => [makeOak(v, 0, EMBER_LEAVES), makeOak(v, 1, EMBER_LEAVES)]),
   basalt: makeRock(false, false, true), cinderite: makeRock(false, true, true), emberBush: makeBush(true, true), emberBushBare: makeBush(false, true),
@@ -469,9 +469,9 @@ function harvest(o) {
   checkQuest();
 }
 const KIND = {
-  slime: { col: '#5fd6c4', xp: 4, die: 'slime', name: 'Frost Slime', top: 12 }, shade: { col: '#4f88bd', xp: 8, die: 'shadeDie', name: 'Shade', top: 24 },
-  wolf: { col: '#8e9ab0', xp: 10, die: 'hit', name: 'Rime Wolf', top: 15 }, hare: { col: '#eef5fc', xp: 3, die: 'pickup', name: 'Snow Hare', top: 12 },
-  ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 23 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 15 },
+  slime: { col: '#5fd6c4', xp: 4, die: 'slime', name: 'Frost Slime', top: 15 }, shade: { col: '#4f88bd', xp: 8, die: 'shadeDie', name: 'Shade', top: 30 },
+  wolf: { col: '#8e9ab0', xp: 10, die: 'hit', name: 'Rime Wolf', top: 19 }, hare: { col: '#eef5fc', xp: 3, die: 'pickup', name: 'Snow Hare', top: 15 },
+  ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 28 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 18 },
 };
 function damage(e, n, a, o = {}) {
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
@@ -1839,10 +1839,10 @@ function drawShadows(list, ox, oy) {
       else if (o.type === 'grave') cast(ART.grave, x - 5, y - 12, y);
     } else if (it.e) {
       const e = it.e, x = Math.round(e.x - ox), y = Math.round(e.y - oy);
-      if (e.kind === 'slime') cast(ART.slime, x - 5, y - 8, y);
-      else if (e.kind === 'hare') cast(ART.hare, x - 5, y - 8, y);
-      else if (e.kind === 'wolf' && e.fade > 0.5) cast(ART.wolf[0], x - 8, y - 11, y);
-      else if (e.kind === 'boar') cast(ART.boar[0], x - 8, y - 11, y);
+      if (e.kind === 'slime') cast(ART.slime, x - 7, y - 11, y);
+      else if (e.kind === 'hare') cast(ART.hare, x - 7, y - 11, y);
+      else if (e.kind === 'wolf' && e.fade > 0.5) cast(ART.wolf[0], x - 11, y - 15, y);
+      else if (e.kind === 'boar') cast(ART.boar[0], x - 11, y - 14, y);
     } else {
       const e = it.me ? (P.dead ? null : P) : it.b || null; if (!e) continue;
       const art = it.me ? heroArt : e.art; cast(art[e.face][frameOf(e)], Math.round(e.x - 12 - ox), Math.round(e.y - 29 - oy), Math.round(e.y - oy));
@@ -2030,35 +2030,35 @@ function draw() {
       const e = it.e, x = Math.round(e.x - ox), y = Math.round(e.y - oy), jit = e.hit > 0 && hitStop > 0 ? Math.round(rand(-1, 1)) : 0;
       if (e.kind === 'slime') {
         const air = e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 5 : 0, sq = e.air > 0 ? 0 : Math.sin(e.t * 6) * 0.5;
-        vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 4, y - 1, 8, 2);
+        vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 6, y - 1, 12, 2);
         const im = e.hit > 0 ? ART.slimeHit : ART.slime, tell = e.air <= 0 && e.hop < 0.3 && e.aim ? 1 - e.hop / 0.3 : 0; // squash down before a hop at you, stretch in the air
         const kx = 1 + tell * 0.35 - (e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 0.18 : 0), w = Math.round(im.width * kx), h = Math.round(im.height / kx);
         vx.drawImage(im, x - Math.round(w / 2) + jit, Math.round(y - h - air + sq), w, h);
         if (tell > 0.4 && Math.floor(time * 16) % 2) { vx.globalAlpha = 0.5; vx.drawImage(ART.slimeHit, x - Math.round(w / 2), Math.round(y - h), w, h); vx.globalAlpha = 1; }
       } else if (e.kind === 'hare') {
         const air = e.air > 0 ? Math.sin(e.air * 12) * 3 : 0, s = e.face > 0 ? 'hare' : 'hareL';
-        vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(x - 3, y - 1, 7, 2);
-        vx.drawImage(e.hit > 0 ? ART[s + 'Hit'] : ART[s], x - 5 + jit, Math.round(y - 8 - Math.abs(air)));
+        vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(x - 5, y - 1, 10, 2);
+        vx.drawImage(e.hit > 0 ? ART[s + 'Hit'] : ART[s], x - 7 + jit, Math.round(y - 11 - Math.abs(air)));
       } else if (e.kind === 'wolf') {
         const fr = e.state === 'stalk' ? Math.floor(e.t * 8) % 2 : 0, set = e.face > 0 ? (e.hit > 0 ? ART.wolfHit : ART.wolf) : (e.hit > 0 ? ART.wolfLHit : ART.wolfL);
         vx.globalAlpha = Math.max(0, e.fade);
-        vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 7, y - 1, 14, 2);
-        if (e.state === 'crouch') { vx.drawImage(set[0], x - 8 + jit, y - 9, 17, 9); vx.fillStyle = '#ff5a6b'; vx.fillRect(x - 1, y - 19, 2, 5); vx.fillRect(x - 1, y - 13, 2, 2); }
-        else vx.drawImage(set[fr], x - 8 + jit, y - 11);
+        vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 10, y - 1, 20, 2);
+        if (e.state === 'crouch') { vx.drawImage(set[0], x - 11 + jit, y - 12, 22, 12); vx.fillStyle = '#ff5a6b'; vx.fillRect(x - 1, y - 23, 2, 5); vx.fillRect(x - 1, y - 17, 2, 2); }
+        else vx.drawImage(set[fr], x - 11 + jit, y - 15);
         vx.globalAlpha = 1;
       } else if (e.kind === 'ember') {
-        const Y = Math.round(y - e.h - 10), tell = e.state === 'tell';
+        const Y = Math.round(y - e.h - 15), tell = e.state === 'tell';
         vx.fillStyle = 'rgba(20,10,8,.3)'; vx.fillRect(x - 3, y - 1, 6, 2);
-        if (tell && Math.floor(time * 16) % 2) { vx.fillStyle = '#fff1b8'; vx.fillRect(x - 5, Y + 2, 11, 7); }
-        vx.drawImage(e.hit > 0 ? ART.emberHit : ART.ember, x - 4 + jit, Y);
+        if (tell && Math.floor(time * 16) % 2) { vx.fillStyle = '#fff1b8'; vx.fillRect(x - 7, Y + 4, 15, 10); }
+        vx.drawImage(e.hit > 0 ? ART.emberHit : ART.ember, x - 6 + jit, Y);
         if (Math.sin(time * 17 + e.max) > 0.3) { vx.fillStyle = '#ffb347'; vx.fillRect(x, Y - 1, 1, 1); }
       } else if (e.kind === 'boar') {
         const fr = e.state === 'charge' ? Math.floor(e.t * 16) % 2 : Math.floor(e.walk) % 2, R = e.face > 0;
         const set = R ? (e.hit > 0 ? ART.boarHit : ART.boar) : (e.hit > 0 ? ART.boarLHit : ART.boarL);
-        vx.fillStyle = 'rgba(10,8,12,.3)'; vx.fillRect(x - 7, y - 1, 14, 2);
-        vx.drawImage(set[fr], x - 8 + jit + (e.state === 'scrape' ? Math.round(Math.sin(e.t * 30)) : 0), y - 11);
-        if (e.state === 'scrape') { vx.fillStyle = '#ff5a3a'; vx.fillRect(x - 1, y - 21, 2, 5); vx.fillRect(x - 1, y - 15, 2, 2); }
-        if (e.state === 'daze') for (let k = 0; k < 3; k++) { const a = time * 6 + k * 2.1; vx.fillStyle = '#ffd23a'; vx.fillRect(Math.round(x + Math.cos(a) * 6), Math.round(y - 15 + Math.sin(a) * 2), 1, 1); }
+        vx.fillStyle = 'rgba(10,8,12,.3)'; vx.fillRect(x - 10, y - 1, 20, 2);
+        vx.drawImage(set[fr], x - 11 + jit + (e.state === 'scrape' ? Math.round(Math.sin(e.t * 30)) : 0), y - 14);
+        if (e.state === 'scrape') { vx.fillStyle = '#ff5a3a'; vx.fillRect(x - 1, y - 25, 2, 5); vx.fillRect(x - 1, y - 19, 2, 2); }
+        if (e.state === 'daze') for (let k = 0; k < 3; k++) { const a = time * 6 + k * 2.1; vx.fillStyle = '#ffd23a'; vx.fillRect(Math.round(x + Math.cos(a) * 6), Math.round(y - 18 + Math.sin(a) * 2), 1, 1); }
       } else {
         vx.globalAlpha = Math.max(0, e.fade) * 0.92;
         const bob = Math.round(Math.sin(e.t * 3) * 2);
@@ -2067,7 +2067,7 @@ function draw() {
           vx.drawImage(im, x - Math.round(w / 2) + jit, y - h + bob, w, h);
           if (Math.floor(time * 18) % 2) { vx.globalAlpha = 0.55; vx.drawImage(ART.shadeHit, x - Math.round(w / 2), y - h + bob, w, h); }
           vx.globalAlpha = 1; vx.fillStyle = '#ff5a3a'; vx.fillRect(x - 1, y - h - 7 + bob, 2, 4); vx.fillRect(x - 1, y - h - 2 + bob, 2, 1);
-        } else vx.drawImage(im, x - 6 + jit, y - 18 + bob);
+        } else vx.drawImage(im, x - 8 + jit, y - 24 + bob);
         vx.globalAlpha = 1;
       }
     } else if (it.b) drawPerson(it.b, it.b.art, ox, oy, { flash: it.b.iT > 0.4 });
@@ -2137,8 +2137,8 @@ function draw() {
   }
   vx.globalCompositeOperation = 'source-over';
   if (nightK > 0.2) for (const e of enemies) if (inView(e.x, e.y)) {
-    if (e.kind === 'wolf' && e.state !== 'crouch') { vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#ff6b7a'; vx.fillRect(Math.round(e.x - ox + (e.face > 0 ? 3 : -3)), Math.round(e.y - oy - 8), 1, 1); }
-    if (e.kind === 'shade') { const bob = Math.round(Math.sin(e.t * 3) * 2), X = Math.round(e.x - ox) - 6, Y = Math.round(e.y - oy) - 18 + bob + 6; vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#b6ffc4'; vx.fillRect(X + 4, Y, 1, 1); vx.fillRect(X + 7, Y, 1, 1); }
+    if (e.kind === 'wolf' && e.state !== 'crouch') { vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#ff6b7a'; vx.fillRect(Math.round(e.x - ox + (e.face > 0 ? 7 : -8)), Math.round(e.y - oy - 12), 1, 1); }
+    if (e.kind === 'shade') { const bob = Math.round(Math.sin(e.t * 3) * 2), X = Math.round(e.x - ox) - 8, Y = Math.round(e.y - oy) - 24 + bob + 6; vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#b6ffc4'; vx.fillRect(X + 5, Y, 2, 2); vx.fillRect(X + 9, Y, 2, 2); }
     vx.globalAlpha = 1;
   }
   drawCritters(ox, oy, true);

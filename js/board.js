@@ -1,5 +1,5 @@
 /* PocketRealms concept board: the title scene, the real world map, the bestiary, and the update log. */
-import { canvas, sprite, pixelize, drawHollow, SLIME, SHADE, HARE, WOLF, WOLF_PAL, avatar, makePine } from './art.js';
+import { canvas, sprite, pixelize, drawHollow, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, avatar, makePine } from './art.js';
 import { genWorld, renderMinimap, TILE_NAMES, TILE_COLORS, N, T } from './world.js';
 import { titleScene } from './scene.js';
 
@@ -16,10 +16,10 @@ document.getElementById('legend').innerHTML = [2, 3, 4, 5, 6, 1].map(i => `<span
 
 // bestiary and cast
 const put = (id, src, scale) => { const c = document.getElementById(id), x = c.getContext('2d'); c.width = src.width; c.height = src.height; x.drawImage(src, 0, 0); c.style.width = src.width * scale + 'px'; };
-put('bSlime', sprite(SLIME), 6);
-put('bShade', sprite(SHADE), 5);
-put('bHare', sprite(HARE), 6);
-put('bWolf', sprite(WOLF[0], WOLF_PAL), 4);
+put('bSlime', sprite(SLIME, SLIME_PAL), 4);
+put('bShade', sprite(SHADE, { e: '#e9fffb' }), 4);
+put('bHare', sprite(HARE, HARE_PAL), 4);
+put('bWolf', sprite(WOLF[0], WOLF_PAL), 3);
 const h = canvas(70, 92); drawHollow(h.getContext('2d'), 35, 26, 48, 0.6, { fade: 1.3 }); pixelize(h); put('bHollow', h, 2);
 put('cHero', avatar({ style: 'spiky', hair: 'silver', coat: 'night', eye: '#3b7be0', scarf: ['#d8403a', '#8f2430'] }).down[0], 3);
 put('cMira', avatar({ style: 'long', hair: 'ink', coat: 'crimson', eye: '#d04a3c', scarf: ['#e0b23a', '#9a7420'] }).down[0], 3);

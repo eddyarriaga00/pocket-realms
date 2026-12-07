@@ -205,34 +205,44 @@ export function avatar(look = {}) {
 /* ---------- Creatures ---------- */
 
 export const SLIME = [
-  '...kkkk...', '..kcceck..', '.kcceccck.', '.kccccccck', 'kcckcckcck', 'kcccccccck', 'kCCCCCCCCk', '.kkkkkkkk.',
+  '....kkkkkk....', '..kkaaaacckk..', '.kaaeeaccccck.', '.kaeeacccccck.', 'kaaaccccccccCk', 'kacckkcccckkCk',
+  'kccckecccckeCk', 'kcccccckkcccCk', 'kCccccccccccCk', '.kDCCCCCCCCDk.', '..kkkkkkkkkk..',
 ];
+export const SLIME_PAL = { a: '#9af0e0', D: '#1f6f6a' };
 export const SHADE = [
-  '.....kk.....', '....khhk....', '...khhhhk...', '..khhjhhhk..', '..khHHHHhk..', '.khHHHHHHhk.', '.khHgHHgHhk.',
-  '.khHHHHHHhk.', '.khhHHHHhhk.', 'khhhhyhhhhk.', 'khjhhhhhhjhk', 'khhjhhhhjhhk', '.khkhhkhhkh.', '..k..k..k...',
+  '......kkkk......', '....kkhhhhkk....', '...khhjjhhhhk...', '..khhjhhhhhhhk..', '..khhHHHHHHhhk..', '.khhHHHHHHHHhhk.',
+  '.khHHggHHggHHhk.', '.khHHgeHHgeHHhk.', '.khHHHHHHHHHHhk.', '.khhHHHHHHHHhhk.', '.kjhhhHHHHhhhhk.', 'kjhhhhhyyhhhhhhk',
+  'kjhhhhhhhhhhhHhk', 'kjhhHhhhhhhhhHhk', 'khhhHhhhjhhhHhhk', 'khhhHhhhjhhhHhhk', 'khhHhhhhjhhhHhhk', '.khHhhkhhhkhHhk.',
+  '.khhkk.khk.khhk.', '..kk....k...kk..',
 ];
 
 export const HARE = [
-  '..k.k.....', '.kwkwk....', '.kwwwk....', 'kwkwwwkkk.', 'kwwwwwwwwk', '.kwwwwwwWk', '..kWkkWWk.', '..k..kk...',
+  '.......kk.kk..', '......kwkkwk..', '......kwpkwpk.', '......kwpkwpk.', '..kkkkkwwwwwk.', '.kwwwwwwwwkwwk', 'kwwwwwwwwwwwpk',
+  'kwwWwwwwwwwwk.', '.kWWWwwwWWwk..', '..kWWkkkkWWk..', '..kkkk..kkkk..',
 ];
+export const HARE_PAL = { p: '#f29bb0' };
 const WOLF_TOP = [
-  '..........kk.kk..', '.........kdlkdlk.', 'k........kdddddk.', 'kdk.....kddeddddk', '.kdkkkkkddddddkkk',
-  '..kddddddddddddk.', '..kdddddddddddk..', '..klllllllllldk..',
+  '..............kk..kk..', '.............kdlkkdlk.', 'kk...........kdddddddk', 'kdk.........kdddddedlk', 'kdlk......kkdddddddllk',
+  '.kdlkkkkkklllddddddlkk', '..kdllllllllddddDlwwk.', '..kddddddddddddDDkkk..', '..kdddddddddddddlk....', '..kDdddDddddddddlk....',
+  '..kDDDDDDDDDDDDDk.....',
 ];
-export const WOLF = [[...WOLF_TOP, '..kdk..kdk.kdk...', '..kDk..kDk.kDk...', '..kk...kk..kk....'],
-  [...WOLF_TOP, '...kdk.kdk..kdk..', '...kDk.kDk..kDk..', '...kk..kk...kk...']];
-export const WOLF_PAL = { d: '#6f7b92', D: '#3b4456', l: '#a9b4c8', e: '#ff5a6b' };
+export const WOLF = [[...WOLF_TOP, '..kDk.kdk...kdk.kdk...', '..kDk.kdk...kdk.kdk...', '..kDk.kDk...kDk.kDk...', '..kkk.kkk...kkk.kkk...'],
+  [...WOLF_TOP, '.kDk...kdk.kdk...kdk..', '.kDk...kdk.kdk...kdk..', 'kDk....kDk.kDk....kDk.', 'kkk....kkk.kkk....kkk.']];
+export const WOLF_PAL = { d: '#6f7b92', D: '#3b4456', l: '#a9b4c8', e: '#ff5a6b', w: '#f4f7fb' };
 
 // Ashgrove: a living spark with two coal eyes, and a soot-black boar with an ember ridge
 export const EMBER = [
-  '....k....', '...kok...', '...koOk..', '..koyOk..', '.koyyyOk.', '.kyykyyk.', 'koyyyyyOk', 'koyWWyyOk', '.kooyyok.', '..kkkkk..',
+  '......k......', '.....kok.....', '.....kook....', '....koyok.k..', '...kooyook...', '..kOoyyyook..', '.kOoyyWyyook.', '.kOoyWWWyyok.',
+  'kOoyykWWkyyok', 'kOoyykWWkyyok', 'kOoyyWWWWyyok', 'kOooyyWWyyook', '.kOooyyyyook.', '..kOOooooOk..', '...kkkkkkk...',
 ];
 export const EMBER_PAL = { o: '#ff6a2b', O: '#b8321c', y: '#ffb347', W: '#fff1b8' };
 const BOAR_TOP = [
-  '......kkkkk......', '....kkrRrRrkk....', '..kkdddddddddkk..', '.kddddddddddddkk.', 'kdddddddddddddeDk', 'kdddddddddddddddk', 'kDdddddddddddddpk', '.kDDDDDDDDDDDdWk.',
+  '......kk.kk.kk.kk.....', '.....kRrkRrkRrkRrk....', '...kkrrRrrRrrRrrRkk...', '..kddddddddddddddddkk.', '.kdddddrdddddddddddddk',
+  'kkdddddrrdddddddddeddk', 'kddddddddddrdddddddppk', 'kDdddddddddrrddddWdppk', 'kDddddddddddddddWWkkk.', '.kDDddddddddddddkk....',
+  '.kDDDDDDDDDDDDDDk.....',
 ];
-export const BOAR = [[...BOAR_TOP, '..kdk.kdk.kdk.kk.', '..kDk.kDk.kDk....', '..kk..kk..kk.....'],
-  [...BOAR_TOP, '...kdk.kdk..kdkk.', '...kDk.kDk..kDk..', '...kk..kk...kk...']];
+export const BOAR = [[...BOAR_TOP, '..kDk.kdk...kdk.kdk...', '..kDk.kdk...kdk.kdk...', '..kkk.kkk...kkk.kkk...'],
+  [...BOAR_TOP, '.kDk...kdk.kdk...kdk..', '.kDk...kdk.kdk...kdk..', '.kkk...kkk.kkk...kkk..']];
 export const BOAR_PAL = { d: '#4a3c3c', D: '#2a2024', r: '#ff6a2b', R: '#ffd23a', e: '#ffd23a', p: '#7a5450', W: '#f2ecdc' };
 
 /* The Cinder Stag: Floor 2's boss. A charcoal stag with glowing cracks, an ember mane and antlers that burn at the tips.
