@@ -5,6 +5,8 @@
 | **M0 · Prototype** | ✅ done | 0.1.0 |
 | **v0.2 · The Long Night** | ✅ done | 0.2.0 |
 | **v0.2.1 · Light and shadow** | ✅ done | 0.2.1 |
+| **v0.3 · Sword Arts** (Floor 1 · Frostmere) | ✅ done | 0.3.0 |
+| Floors 2–5 | planned, see [PLAN §0](PLAN.md) | 0.4+ |
 | M1 · Feel and art | ⏭ next | 0.2.x |
 | M2 · Survival depth | planned | 0.3.x |
 | M3 · Online alpha | planned | 0.4.x |
@@ -54,10 +56,25 @@ Built from the playtest audit and research in [RESEARCH.md](RESEARCH.md).
 - [x] Swaying pines, round meadow oaks, richer ground detail, a better campfire with smoke
 - [x] Fireflies, butterflies, birds with shadows, footprints, impact sparks, glowing eyes, vignette
 
+## v0.3.0 · Sword Arts
+
+The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, characters and screens throughout.
+
+- [x] Avatars: 24×31 anime-style sprites drawn in code (big head, eyes with highlights, 4 hair styles, 8 hair colours, 6 eye, coat and scarf colours), auto-outlined
+- [x] Character creator on the start screen with a preview that turns and walks; the look is saved and sent to other tabs
+- [x] Sword arts with pre / act / post phases and movement lock: Comet Thrust (Lv 1, 5 s, a 64 px piercing lunge), Gale Whirl (Lv 3, 7 s, 2 spins, 3 hits around you), Sixfold Rush (Lv 5, 11 s, 6 cuts, the last ×3)
+- [x] Light ribbons with a white core, a glowing raised blade during the wind-up, art light in the night light map, name callouts
+- [x] Shatter deaths for every foe and the Hollow; expanding rings
+- [x] Floating HP bars, names and a target cursor
+- [x] Holographic HUD: player frame with HP colour and numbers, party frames, art buttons with cooldown sweeps and locks, a boss bar that takes the party slot
+- [x] The dive intro (skipped with `?nodive`, `?boss` or reduced motion), queued system banners: FLOOR 1 · FROSTMERE, LEVEL UP, VICTORY
+- [x] Sim players take damage, regenerate, and fire their own arts in boss fights
+- [x] Bigger pines and oaks to match the new scale
+
 ## How to test a build
 
 1. Open https://eddyarriaga00.github.io/pocket-realms/play.html on your phone.
-2. Name yourself, pick a scarf, enter.
+2. Make your avatar, name yourself, dive in.
 3. Follow the quest panel and the yellow arrow: chop, mine, craft a campfire, hunt a hare, cook and eat.
 4. Wait for night (about 3.5 minutes). Feed the fire with the gold button; stand in its light and shades and wolves stay out.
 5. Walk to the bell beside the shrine and tap **Ring**. Fight the Hollow and use ⚡ when it glows.

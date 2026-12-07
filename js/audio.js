@@ -70,6 +70,10 @@ const SFX = {
   step: () => noise({ dur: 0.03, vol: 0.035, f: vary(900, 0.2), q: 2 }),
   ui: () => tone({ type: 'square', f: 660, dur: 0.04, vol: 0.05 }),
   deny: () => tone({ type: 'square', f: 180, dur: 0.1, vol: 0.07 }),
+  artCharge: () => { tone({ type: 'sine', f: 300, f2: 1400, dur: 0.32, vol: 0.07, a: 0.02 }); noise({ dur: 0.3, vol: 0.06, f: 3000, f2: 7000, q: 4, a: 0.05 }); },
+  artRelease: () => { noise({ dur: 0.22, vol: 0.24, f: 5000, f2: 900, q: 1.2 }); tone({ type: 'square', f: 1320, f2: 660, dur: 0.12, vol: 0.06 }); tone({ type: 'triangle', f: 1980, dur: 0.18, vol: 0.05, at: 0.04 }); },
+  shatter: () => { for (let i = 0; i < 5; i++) tone({ type: 'triangle', f: vary(2600 - i * 300, 0.12), f2: 1200, dur: 0.07, vol: 0.05, at: i * 0.025 }); noise({ dur: 0.18, vol: 0.12, f: 6000, f2: 2500, q: 3 }); },
+  dive: () => { tone({ type: 'sine', f: 110, f2: 1760, dur: 1.3, vol: 0.09, a: 0.2 }); tone({ type: 'sine', f: 165, f2: 2640, dur: 1.3, vol: 0.05, a: 0.25 }); noise({ dur: 1.4, vol: 0.08, f: 400, f2: 8000, q: 0.8, a: 0.4 }); [1319, 1760, 2637].forEach((f, i) => tone({ type: 'triangle', f, dur: 0.5, vol: 0.05, at: 1.25 + i * 0.06 })); },
   howl: () => { tone({ type: 'sine', f: 400, f2: 720, dur: 0.5, vol: 0.06, a: 0.15 }); tone({ type: 'sine', f: 720, f2: 520, dur: 0.6, vol: 0.06, at: 0.5 }); },
 };
 export function sfx(name) {

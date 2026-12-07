@@ -3,13 +3,50 @@
 > **Survive the Hollow.** A pixel survival MMO for your phone. Everyone washes up on the same frozen island. Gather by
 > day, keep a fire lit through the night, and band together when the Hollow comes out of the north.
 
-Stage: **M1 in progress (v0.2.0 "The Long Night")**. Playable at [play.html](../play.html). This document is the
+Stage: **v0.3 "Sword Arts", Floor 1 · Frostmere**. Playable at [play.html](../play.html). This document is the
 source of truth for what we are building and in what order. The evidence behind it is in [RESEARCH.md](RESEARCH.md).
 
 ---
 
 
-## 0. v0.2 "The Long Night": what we're building now and why
+## 0. Direction from v0.3: an anime virtual world you dive into
+
+PocketRealms now leans into the anime "trapped in a game" genre: you **dive in** to a virtual world, the world is a
+stack of **floors** you climb one boss at a time, and you fight with named **sword arts** that glow. It borrows the
+genre's shape, not anyone's content: every name, character, place and screen is our own. No borrowed titles, heroes,
+skill names or UI layouts.
+
+**What makes it feel like the genre (and where it lives in the code)**
+
+| Ingredient | Ours |
+|---|---|
+| The dive | a light-tunnel intro, then a system banner: FLOOR 1 · FROSTMERE |
+| Avatars | anime-proportioned sprites with a creator (hair, eyes, coat, scarf) |
+| Sword skills | **sword arts**: wind-up glow, light ribbons, a called-out name, a cooldown, unlocked by level |
+| Death of a foe | it shatters into glowing shards |
+| Lock-on | floating HP bars, names and a target cursor |
+| System UI | translucent holographic panels, party frames, LEVEL UP and VICTORY banners |
+| Floors | each floor is its own island with a boss; beating it opens the way up |
+
+### The floors
+
+| Floor | Name | Biome | Floor boss | New foes | New sword arts |
+|---|---|---|---|---|---|
+| **1** | **Frostmere** (now) | frozen isle, pinewood, crags | **the Hollow** | slimes, shades, wolves, hares | Comet Thrust, Gale Whirl, Sixfold Rush |
+| 2 | Ashgrove | burnt forest, ember vents | the Cinder Stag | ember sprites, char boars | a fire-trailing upswing; a two-hit cross |
+| 3 | The Sunken Arcade | drowned ruins, tide pools | the Tide Archon | eels, shell knights | a parry art; a water-step dash art |
+| 4 | Glasspeak | crystal mountain, mirrors | the Prism Knight (a duel) | shard bats, mirror copies of you | a 4-hit chain art |
+| 5 | Starfall Spire | a tower above the clouds | the Last Lantern | everything, remixed | the finisher art |
+
+**How climbing works:** beating a floor boss opens the **Ascent Gate** at that floor's shrine. Your level, arts, gear and
+feats come with you; camps and fires stay on the floor you built them. Each floor adds 2 to 3 foes, one boss, 1 to 2 arts
+and a crafting tier. With M3's servers, floor bosses become **raids** for a party, and the first group to clear a floor
+on a shard gets their names on the gate.
+
+**Next for arts:** art chaining (start a second art within 0.25 s of the first ending for a damage bonus and no
+wind-up), art mastery (use raises an art's rank: faster wind-up, then a bigger ribbon), and a two-player link art in M3.
+
+## 0.1 v0.2 "The Long Night": what we built and why
 
 Ranked by impact for the effort, from the [research](RESEARCH.md). Every line answers a finding.
 
@@ -167,9 +204,11 @@ shared fire and chest (M4) → shrine raids where the Hollow attacks a camp (M4)
 
 | | Rule |
 |---|---|
-| Grid | 16 px tiles, 12×16 heroes, bosses 3 to 6 tiles tall |
+| Grid | 16 px tiles, 24×31 anime-proportioned avatars (from v0.3), bosses 3 to 6 tiles tall |
 | Palette | cool sky blues and pinewood greens, with three accent colours: **ember** (fire, warmth), **shade green** (the Hollow, danger), **storm blue** (your power) |
 | Light | dithered, stepped light pools at night; no smooth gradients in the world |
+| Sword arts | each art has one colour (comet blue, gale orange, rush violet); ribbons are white-hot at the blade and cool to that colour |
+| System UI | translucent navy glass, thin cyan edges, cut corners; one pixel font |
 | Motion | scarves and capes stream with movement; hit flash plus a short screen shake; lightning lasts 2 to 4 frames |
 | Pipeline | today, every sprite is drawn in code (`js/art.js`). From M1: Aseprite sheets → JSON atlas, with the code sprites kept as placeholders |
 

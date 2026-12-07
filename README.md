@@ -8,8 +8,8 @@ and nothing for sale.**
 **▶ Play the prototype:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Concept board:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Stage: v0.2.1 “The Long Night”, with the light-and-shadow graphics pass.** The whole loop is playable with a guided questline: gather, hunt, cook, keep
-> your fire fed, survive wolves and blizzards, forge iron, and drive back the Hollow. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
+> **Stage: v0.3 “Sword Arts”.** An anime-style virtual world you dive into: make your avatar, land on Floor 1 · Frostmere, and play the whole loop
+> with a guided questline: gather, hunt, cook, keep your fire fed, survive wolves and blizzards, level up into three sword arts, and drive back the Hollow. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
 > at milestone M3. See [docs/PLAN.md](docs/PLAN.md).
 
 A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocket-survival),
@@ -22,13 +22,14 @@ A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocke
 | Move | drag anywhere on the left | WASD / arrows |
 | Swing (hold) | ⚔ | Space / J |
 | Dash | DASH | Shift / K |
+| Sword arts: Comet Thrust, Gale Whirl, Sixfold Rush | ➹ ✺ ✦ (unlock at Lv 1, 3, 5) | 1 2 3 (or U I O) |
 | Storm strike | ⚡ (when it glows) | Q / L |
 | Use: eat, cook, feed fire, ring bell | the gold button (its label changes) | E |
-| Bag, crafting and feats | BAG | B / C |
+| Bag, crafting, sword arts and feats | ☰ MENU | B / C |
 | Map | tap the minimap | M |
 
 Follow the quest panel and the **yellow arrow**. Keep a **campfire** fed with wood through the night; every third night
-the Hollow comes on its own, or ring the **Hollow Bell** next to the shrine. Add `?boss` to the address to jump straight into the boss fight.
+the Hollow comes on its own, or ring the **Hollow Bell** next to the shrine. Add `?boss` to the address to jump straight into the boss fight, or `?nodive` to skip the intro.
 
 ## Docs
 

@@ -27,17 +27,17 @@
 
   <header class="top">
     <span class="brand"><img src="icons/icon.svg" alt="" width="24" height="24"> PocketRealms</span>
-    <span class="pill">v0.2.1 · The Long Night</span>
+    <span class="pill">v0.3 · Sword Arts</span>
   </header>
 
   <section class="hero">
-    <p class="kicker">A new Pocket game · v0.2 “The Long Night”</p>
+    <p class="kicker">A new Pocket game · v0.3 “Sword Arts”</p>
     <h1>Survive the <em>Hollow.</em></h1>
     <div class="poster">
       <canvas id="scene" aria-label="A towering hooded shade looms over a wanderer holding a lightning sword"></canvas>
     </div>
-    <p class="lede">A pixel survival MMO for your phone. Wash up on a frozen island with everyone else, gather what you can by day,
-      <b>keep a fire lit through the night</b>, and band together when the Hollow comes out of the north.</p>
+    <p class="lede">A pixel survival MMO for your phone, built like a virtual world you dive into. Make your avatar, drop onto Floor 1,
+      gather what you can by day, <b>keep a fire lit through the night</b>, chain glowing sword arts, and band together when the Hollow comes out of the north.</p>
     <div class="ctas">
       <a class="btn primary" href="play.html">▶ Play the prototype</a>
       <a class="btn" href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/PLAN.md">Read the plan</a>
@@ -50,12 +50,29 @@
     <h2>In the game</h2>
     <p class="sub">Real screenshots from a phone. Swipe →</p>
     <div class="shots">
+      <figure><img src="shots/whirl.webp" alt="Gale Whirl: a ring of orange light around the hero as slimes take hits" width="390" height="664" loading="lazy"><figcaption>Gale Whirl, a level 3 sword art</figcaption></figure>
+      <figure><img src="shots/raid.webp" alt="Players surround the Hollow at night; a purple sword art hits it" width="390" height="664" loading="lazy"><figcaption>A raid on the floor boss</figcaption></figure>
+      <figure><img src="shots/creator.webp" alt="The character creator with hair, eye, coat and scarf options" width="390" height="664" loading="lazy"><figcaption>Make your avatar</figcaption></figure>
+      <figure><img src="shots/dive.webp" alt="Streaks of coloured light rushing out of a white point" width="390" height="664" loading="lazy"><figcaption>The dive in</figcaption></figure>
+      <figure><img src="shots/victory.webp" alt="The VICTORY banner after the Hollow falls" width="390" height="664" loading="lazy"><figcaption>Floor boss defeated</figcaption></figure>
+      <figure><img src="shots/comet.webp" alt="Comet Thrust lunging into the Hollow" width="390" height="664" loading="lazy"><figcaption>Comet Thrust, from level 1</figcaption></figure>
       <figure><img src="shots/golden.webp" alt="Golden hour in an oak meadow, long shadows" width="390" height="664" loading="lazy"><figcaption>Golden hour: shadows follow the sun</figcaption></figure>
       <figure><img src="shots/night.webp" alt="A campfire at night with a wooden wall and fireflies" width="390" height="664" loading="lazy"><figcaption>Night camp: firelight, fireflies, a wall</figcaption></figure>
-      <figure><img src="shots/hollow.webp" alt="The Hollow looming over players at night" width="390" height="664" loading="lazy"><figcaption>The Hollow comes on night 3</figcaption></figure>
       <figure><img src="shots/shore.webp" alt="A lake shore with lapping foam" width="390" height="664" loading="lazy"><figcaption>Foam laps at every shore</figcaption></figure>
-      <figure><img src="shots/morning.webp" alt="Pink morning light over the shrine" width="390" height="664" loading="lazy"><figcaption>Dawn turns the snow pink</figcaption></figure>
       <figure><img src="shots/crags.webp" alt="Snowy crags with iron ore" width="390" height="664" loading="lazy"><figcaption>Iron up in the crags</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>New in v0.3: Sword Arts</h2>
+    <p class="sub">The anime virtual-world turn: you dive in, climb floors, and fight with named sword skills. Every name, character and screen here is our own.</p>
+    <div class="news">
+      <div class="new"><span class="ico">🧝</span><b>Your avatar</b><small>A bigger anime-style hero. Pick hair style and colour, eyes, coat and scarf; the preview turns and walks.</small></div>
+      <div class="new"><span class="ico">✨</span><b>Sword arts</b><small>Comet Thrust, Gale Whirl and Sixfold Rush. A glowing wind-up, light ribbons, a called-out name and a cooldown. They unlock at levels 1, 3 and 5.</small></div>
+      <div class="new"><span class="ico">💠</span><b>Shatter</b><small>Beaten foes break into glowing shards. The Hollow bursts into ninety of them.</small></div>
+      <div class="new"><span class="ico">🎯</span><b>Lock-on</b><small>Floating HP bars and names over foes, and a cursor over your target.</small></div>
+      <div class="new"><span class="ico">🪟</span><b>Holographic HUD</b><small>A glass player frame with HP numbers, party frames for nearby players, and a floor-boss bar.</small></div>
+      <div class="new"><span class="ico">🌀</span><b>The dive</b><small>A tunnel of light, then FLOOR 1 · FROSTMERE. Banners for level ups and VICTORY.</small></div>
     </div>
   </section>
 
@@ -147,7 +164,7 @@
     </div>
     <div class="cast">
       <canvas id="cHero"></canvas><canvas id="cMira"></canvas><canvas id="cKes"></canvas><canvas id="cPine"></canvas>
-      <p>Every player is the same wanderer with their own scarf and hair. Scarves stream behind you as you run.</p>
+      <p>Every player makes their own avatar: hair style and colour, eyes, coat and scarf. Scarves stream behind you as you run.</p>
     </div>
   </section>
 
@@ -183,7 +200,9 @@
     <h2>Roadmap</h2>
     <ol class="road">
       <li class="done"><b>M0 · Prototype</b><small>Move, gather, craft, day and night, shades, the Hollow, simulated players, tab sync.</small></li>
-      <li class="done"><b>v0.2 · The Long Night</b><small>Questline, XP and feats, combo combat, sound and music, wolves, hares, cooking, fuel, walls, bedroll, graves, blizzards. <em>You are here.</em></small></li>
+      <li class="done"><b>v0.2 · The Long Night</b><small>Questline, XP and feats, combo combat, sound and music, wolves, hares, cooking, fuel, walls, bedroll, graves, blizzards, light and shadow.</small></li>
+      <li class="done"><b>v0.3 · Sword Arts</b><small>Avatar creator, three sword arts, shatter, lock-on HP bars, holographic HUD, the dive, Floor 1 · Frostmere. <em>You are here.</em></small></li>
+      <li><b>Floors 2–5</b><small>Beat a floor boss to open the Ascent Gate. Ashgrove, the Sunken Arcade, Glasspeak and Starfall Spire, each with new foes, a boss and new sword arts.</small></li>
       <li><b>M1 · Feel and art</b><small>4-way attack frames, tile autotiling, an Aseprite sprite pipeline, controller support, the sim moved into <code>shared/</code>.</small></li>
       <li><b>M2 · Survival depth</b><small>Chests, tool tiers past iron, caves, a second biome boss.</small></li>
       <li><b>M3 · Online alpha</b><small>Authoritative server, accounts, one real shard, chat and parties. Friends can play together.</small></li>

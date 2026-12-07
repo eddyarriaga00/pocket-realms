@@ -23,32 +23,42 @@
 
 <div id="hud">
   <div class="tl">
-    <div class="bar hp"><span>HP</span><div><i id="hpBar"></i></div></div>
-    <div class="bar food"><span>FOOD</span><div><i id="foodBar"></i></div></div>
-    <div class="bar warm"><span>WARM</span><div><i id="warmBar"></i></div></div>
-    <div class="lvlrow"><b id="lvl">Lv 1</b><div class="xp"><i id="xpBar"></i></div></div>
+    <div class="pframe" id="pframe">
+      <div class="ptop"><b id="lvl">Lv 1</b><span id="pname">You</span><em id="hpNum">100/100</em></div>
+      <div class="hpbar"><i id="hpBar"></i></div>
+      <div class="subbars">
+        <div class="bar food"><span>FOOD</span><div><i id="foodBar"></i></div></div>
+        <div class="bar warm"><span>WARM</span><div><i id="warmBar"></i></div></div>
+      </div>
+      <div class="xp"><i id="xpBar"></i></div>
+    </div>
+    <div id="party"></div>
     <div id="clock"></div>
     <div id="buffs"></div>
     <div id="quest" class="quest"></div>
+    <div id="chat" aria-live="polite"></div>
   </div>
   <div class="tr">
     <canvas id="mini" width="128" height="128" aria-label="Map"></canvas>
     <button id="who">● 1 here</button>
-    <button id="mute" aria-label="Sound on or off">♪ on</button>
+    <div class="trrow"><button id="bBag" aria-label="Menu: bag, crafting and feats">☰ MENU</button><button id="mute" aria-label="Sound on or off">♪ on</button></div>
   </div>
-  <div id="chat" aria-live="polite"></div>
-  <div id="bossbar"><b>THE HOLLOW</b><div><i id="bossHp"></i></div></div>
+  <div id="bossbar"><b>THE HOLLOW</b><small>FLOOR BOSS</small><div><i id="bossHp"></i></div></div>
   <div id="toast"></div>
   <div id="inv"></div>
   <div id="pad"><div id="knob"></div></div>
   <div id="btns">
-    <button id="bBag" aria-label="Bag and crafting">BAG</button>
     <button id="bUse">Eat</button>
-    <button id="bStorm" aria-label="Storm strike">⚡</button>
     <button id="bDash">DASH</button>
+    <button id="bStorm" aria-label="Storm strike">⚡</button>
+    <button id="bA1" class="art" data-art="comet" aria-label="Sword art: Comet Thrust"><span>➹</span><em>1</em></button>
+    <button id="bA2" class="art" data-art="whirl" aria-label="Sword art: Gale Whirl"><span>✺</span><em>2</em></button>
+    <button id="bA3" class="art" data-art="flurry" aria-label="Sword art: Sixfold Rush"><span>✦</span><em>3</em></button>
     <button id="bAtk" aria-label="Attack">⚔</button>
   </div>
 </div>
+<div id="banner"><small></small><b></b><span></span></div>
+<canvas id="dive"></canvas>
 
 <div id="bag" role="dialog" aria-label="Bag">
   <div class="sheet">
@@ -69,16 +79,24 @@
 
 <div id="start" class="screen on">
   <div class="card">
-    <p class="kick">PocketRealms · v0.2 · The Long Night</p>
+    <p class="kick">PocketRealms · v0.3 · Sword Arts</p>
     <h1>Survive<br>the <em>Hollow</em></h1>
-    <canvas id="preview" width="12" height="16"></canvas>
+    <div class="creator">
+      <canvas id="preview" width="24" height="31"></canvas>
+      <div class="opts">
+        <div class="row"><span>Hair</span><div id="optStyle" class="chips"></div></div>
+        <div class="row"><span>Colour</span><div id="optHair" class="sw"></div></div>
+        <div class="row"><span>Eyes</span><div id="optEye" class="sw"></div></div>
+        <div class="row"><span>Coat</span><div id="optCoat" class="sw"></div></div>
+        <div class="row"><span>Scarf</span><div id="scarves" class="sw"></div></div>
+      </div>
+    </div>
     <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
-    <div id="scarves" aria-label="Scarf colour"></div>
-    <button id="enter" class="go">Enter the realm</button>
+    <button id="enter" class="go">Dive in</button>
     <div class="help">
-      <p><b>Phone:</b> drag on the left to move. ⚔ attack (hold), DASH, ⚡ storm strike when charged.</p>
-      <p><b>Keyboard:</b> WASD move · Space attack · Shift dash · Q storm · E use · B bag · M map</p>
-      <p>Follow the yellow arrow. Gather, light a fire and keep it fed, cook, and survive the night. Every third night the Hollow comes. Open a second tab and you'll see yourself there too.</p>
+      <p><b>Phone:</b> drag on the left to move. ⚔ attack (hold), DASH, ➹ ✺ ✦ sword arts, ⚡ storm strike when charged.</p>
+      <p><b>Keyboard:</b> WASD move · Space attack · Shift dash · 1 2 3 sword arts · Q storm · E use · B menu · M map</p>
+      <p>Follow the yellow arrow. Light a fire, survive the night, level up to unlock new sword arts, and beat the floor boss. Open a second tab and you'll see yourself there too.</p>
     </div>
     <a href="./" class="back">← About the game</a>
   </div>

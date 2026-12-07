@@ -89,6 +89,119 @@ export function heroSprites(scarf = ['#d8403a', '#8f2430'], hair = HAIRS.silver)
   return all;
 }
 
+/* ---------- Avatars: anime-style players (24 x 31), drawn from a "look" ----------
+   Every player is built in code from a hair style, hair, eye and coat colour, and a scarf. Four directions, four walk
+   frames (idle, step, pass, step), an automatic dark outline. The sword rides on the back; swings are drawn by the game. */
+export const HAIR_STYLES = ['spiky', 'long', 'pony', 'short'];
+export const HAIR_COLS = {
+  silver: ['#eef3fa', '#b9c6da', '#ffffff'], ink: ['#2e3248', '#1b1e2e', '#5d6688'], chestnut: ['#8a5a3a', '#5e3b25', '#bb8a5c'],
+  ember: ['#e0703a', '#a84a24', '#ffa86e'], rose: ['#f2a7c3', '#c97a9a', '#ffd8e6'], moss: ['#8fcf86', '#5e9a58', '#c8f2bb'],
+  gold: ['#f2d06a', '#c49a38', '#fff2b8'], azure: ['#6aa8f2', '#3f6fb8', '#b8dbff'],
+};
+export const COAT_COLS = {
+  night: ['#2a3550', '#1b2238', '#8fd3ff'], snow: ['#e6ecf5', '#b4c0d4', '#d8403a'], crimson: ['#a8323a', '#6e1f2a', '#f2c65a'],
+  forest: ['#3f7a52', '#28543a', '#e9d9a0'], violet: ['#6a4fa8', '#43307a', '#dccfff'], amber: ['#b8782e', '#7d4f1d', '#fff0c0'],
+};
+export const EYE_COLS = ['#3b7be0', '#3fae6a', '#d04a3c', '#9a5ae0', '#e0a02a', '#5a6078'];
+export const SCARF_COLS = [['#d8403a', '#8f2430'], ['#47b8ff', '#2a6fb0'], ['#e0b23a', '#9a7420'], ['#b47cff', '#6b44b0'], ['#7be08f', '#3f8f52'], ['#ff7aa8', '#b0456c']];
+const darken = (hex, k = 0.6) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
+export function outline(c, col = '#141a2a') {
+  const x = c.getContext('2d'), W = c.width, H = c.height, d = x.getImageData(0, 0, W, H), p = d.data, add = [];
+  const on = (i, j) => i >= 0 && j >= 0 && i < W && j < H && p[(j * W + i) * 4 + 3] > 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!on(i, j) && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) add.push(j * W + i);
+  const r = parseInt(col.slice(1, 3), 16), g = parseInt(col.slice(3, 5), 16), b = parseInt(col.slice(5, 7), 16);
+  for (const k of add) { p[k * 4] = r; p[k * 4 + 1] = g; p[k * 4 + 2] = b; p[k * 4 + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+
+export function avatar(look = {}) {
+  const st = HAIR_STYLES.includes(look.style) ? look.style : 'spiky';
+  const [h1, h2, h3] = HAIR_COLS[look.hair] || HAIR_COLS.silver, [c1, c2, ct] = COAT_COLS[look.coat] || COAT_COLS.night;
+  const eye = look.eye || EYE_COLS[0], eyeD = darken(eye, 0.55), [r1, r2] = look.scarf || SCARF_COLS[0];
+  const K = { s: '#f6d2b0', S: '#dba985', k: '#141a2a', pants: '#2f3448', pants2: '#1d2131', boot: '#5a3e2c', boot2: '#33241a', belt: '#2a2018',
+    gold: '#e9b74a', inner: '#dfe6f0', mouth: '#c98276', blush: '#f4b0a4', sheath: '#3c271a', grip: '#2a1c12' };
+  const out = { scarf: [r1, r2], look: { style: st, hair: look.hair || 'silver', coat: look.coat || 'night', eye, scarf: [r1, r2] } };
+  for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2, 3].map(f => draw(dir, f));
+  out.left = out.right.map(flip);
+  out.flash = {}; for (const d of ['down', 'up', 'right', 'left']) out.flash[d] = out[d].map(c => silhouette(c));
+  return out;
+
+  function draw(dir, f) {
+    const c = canvas(24, 31), x = c.getContext('2d');
+    x.translate(0, 1);
+    const R = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+    const B = f === 1 || f === 3 ? 1 : 0, hy = 1 + B;
+    if (dir === 'down' || dir === 'up') {
+      const front = dir === 'down', lL = f === 1 ? 1 : 0, lR = f === 3 ? 1 : 0, sw = f === 1 ? 1 : f === 3 ? -1 : 0;
+      // legs and boots
+      R(K.pants, 8, 21, 3, 5 - lL); R(K.pants2, 10, 21, 1, 5 - lL); R(K.boot, 7, 26 - lL, 4, 2); R(K.boot2, 7, 28 - lL, 4, 1);
+      R(K.pants, 13, 21, 3, 5 - lR); R(K.pants2, 15, 21, 1, 5 - lR); R(K.boot, 13, 26 - lR, 4, 2); R(K.boot2, 13, 28 - lR, 4, 1);
+      if (!front) { // the sheathed sword across the back
+        x.fillStyle = K.sheath; pline(x, 16, 12 + B, 7, 23 + B, 2); R('#aab4c5', 7, 23 + B, 1, 1);
+      }
+      // coat: body, flared skirt with an opening in front
+      R(c1, 7, 13 + B, 10, 8); R(c2, 15, 13 + B, 2, 8);
+      R(c1, 6, 20 + B, 12, 1);
+      if (front) { R(c1, 6, 21 + B, 4, 2); R(c1, 14, 21 + B, 4, 2); R(c2, 6, 23 + B, 3, 1); R(c2, 15, 23 + B, 3, 1); R(c2, 16, 21 + B, 2, 2); }
+      else { R(c1, 6, 21 + B, 5, 2); R(c1, 13, 21 + B, 5, 2); R(c2, 6, 23 + B, 4, 1); R(c2, 14, 23 + B, 4, 1); R(c2, 11, 15 + B, 1, 5); }
+      if (front) { R(K.inner, 11, 14 + B, 2, 6); R(ct, 10, 14 + B, 1, 6); R(ct, 13, 14 + B, 1, 6); }
+      R(K.belt, 7, 20 + B, 10, 1); if (front) R(K.gold, 11, 20 + B, 2, 1);
+      // arms swing opposite to the legs
+      R(c1, 5, 14 + B, 2, 6 + sw); R(c2, 5, 14 + B, 1, 6 + sw); R(ct, 5, 19 + B + sw, 2, 1); R(K.s, 5, 20 + B + sw, 2, 2);
+      R(c1, 17, 14 + B, 2, 6 - sw); R(c2, 18, 14 + B, 1, 6 - sw); R(ct, 17, 19 + B - sw, 2, 1); R(K.s, 17, 20 + B - sw, 2, 2);
+      R(c1, 6, 13 + B, 1, 1); R(c1, 17, 13 + B, 1, 1);
+      if (front) { R(K.grip, 6, 9 + B, 1, 3); R(K.gold, 5, 12 + B, 3, 1); } else { R(K.grip, 16, 9 + B, 2, 3); R(K.gold, 15, 12 + B, 4, 1); }
+      // scarf
+      R(r1, 7, 12 + B, 10, 2); R(r2, 7, 13 + B, 10, 1); if (front) { R(r2, 14, 14 + B, 2, 2); R(r1, 14, 14 + B, 1, 1); }
+      // head
+      if (front) {
+        R(K.s, 7, hy + 5, 10, 5); R(K.s, 8, hy + 10, 8, 1); R(K.s, 9, hy + 11, 6, 1); R(K.S, 7, hy + 6, 10, 1);
+        R(K.s, 6, hy + 7, 1, 2); R(K.s, 17, hy + 7, 1, 2);
+        R(K.k, 8, hy + 7, 3, 1); R(K.k, 13, hy + 7, 3, 1);
+        R(eye, 9, hy + 8, 2, 2); R(eye, 13, hy + 8, 2, 2); R('#ffffff', 9, hy + 8); R('#ffffff', 13, hy + 8); R(eyeD, 10, hy + 9); R(eyeD, 14, hy + 9);
+        R(K.blush, 8, hy + 10); R(K.blush, 15, hy + 10); R(K.mouth, 11, hy + 10, 2, 1);
+      } else { R(K.s, 6, hy + 7, 1, 2); R(K.s, 17, hy + 7, 1, 2); }
+      R(h1, 8, hy, 8, 1); R(h1, 7, hy + 1, 10, 1); R(h1, 6, hy + 2, 12, 4);
+      R(h1, 6, hy + 6, 1, 4); R(h1, 17, hy + 6, 1, 4);
+      if (front) {
+        R(h2, 6, hy + 5, 12, 1);
+        const bangs = { spiky: [7, 8, 10, 11, 13, 15, 16], long: [7, 8, 9, 11, 12, 14, 15, 16], pony: [7, 8, 9, 12, 13, 15, 16], short: [7, 8, 11, 12, 15, 16] }[st];
+        for (const i of bangs) R(h1, i, hy + 6);
+        for (const i of { spiky: [8, 11, 15], long: [8, 15], pony: [8, 16], short: [] }[st]) R(h2, i, hy + 7);
+      } else { R(h1, 6, hy + 6, 12, 4); R(h1, 7, hy + 10, 10, 1); R(h2, 7, hy + 9, 10, 2); }
+      R(h3, 9, hy + 2, 3, 1); R(h3, 12, hy + 1, 2, 1); R(h3, 8, hy + 3, 1, 1);
+      if (st === 'spiky') { R(h1, 9, hy - 1); R(h1, 13, hy - 1); R(h1, 5, hy + 4); R(h1, 18, hy + 4); if (!front) { R(h2, 8, hy + 11); R(h2, 11, hy + 11); R(h2, 14, hy + 11); } }
+      if (st === 'long') { R(h1, 5, hy + 4, 2, 13); R(h1, 17, hy + 4, 2, 13); R(h2, 5, hy + 13, 1, 4); R(h2, 18, hy + 13, 1, 4); if (!front) { R(h1, 6, hy + 10, 12, 7); R(h2, 6, hy + 15, 12, 2); R(h3, 9, hy + 11, 1, 3); } }
+      if (st === 'pony') { if (front) { R(h1, 18, hy + 2, 2, 7); R(h2, 19, hy + 6, 1, 4); R(ct, 18, hy + 2, 1, 1); } else { R(h1, 10, hy + 10, 4, 6); R(h2, 11, hy + 14, 3, 3); R(ct, 10, hy + 10, 4, 1); } }
+      if (st === 'short' && !front) R(K.S, 10, hy + 11, 4, 1);
+    } else { // facing right
+      const s = f === 1 ? 1 : f === 3 ? -1 : 0, xb = 11 - 2 * s, xf = 11 + 2 * s;
+      R(K.pants2, xb, 21, 3, 5); R(K.boot2, xb, 26, 4, 3);
+      R(K.pants, xf, 21, 3, 5); R(K.boot, xf, 26, 4, 2); R(K.boot2, xf, 28, 4, 1);
+      x.fillStyle = K.sheath; pline(x, 9, 12 + B, 6, 23 + B, 2); R(K.grip, 9, 8 + B, 1, 3); R(K.gold, 8, 11 + B, 3, 1);
+      R(c1, 8, 13 + B, 8, 8); R(c2, 8, 13 + B, 2, 8); R(ct, 15, 14 + B, 1, 6);
+      R(c1, 8, 20 + B, 8, 3); R(c2, 8, 22 + B, 8, 1);
+      R(c1, 6, 19 + B, 2, 4); R(c2, 5 - Math.abs(s), 21 + B, 2 + Math.abs(s), 2);
+      R(K.belt, 8, 20 + B, 8, 1); R(K.gold, 14, 20 + B, 1, 1);
+      const hx = s > 0 ? 14 : s < 0 ? 8 : 11, hh = s ? 19 : 20;
+      x.fillStyle = c1; pline(x, 11, 14 + B, hx, hh - 1 + B, 2); R(ct, hx, hh - 1 + B, 2, 1); R(K.s, hx, hh + B, 2, 2);
+      R(r1, 8, 12 + B, 8, 2); R(r2, 8, 13 + B, 8, 1);
+      R(K.s, 11, hy + 5, 6, 5); R(K.s, 12, hy + 10, 4, 1); R(K.s, 12, hy + 11, 3, 1); R(K.s, 17, hy + 8); R(K.S, 11, hy + 6, 6, 1);
+      R(K.k, 13, hy + 7, 3, 1); R(eye, 14, hy + 8, 2, 2); R('#ffffff', 14, hy + 8); R(eyeD, 15, hy + 9); R(K.blush, 15, hy + 10, 1, 1); R(K.mouth, 16, hy + 10);
+      R(h1, 8, hy, 8, 1); R(h1, 7, hy + 1, 10, 1); R(h1, 6, hy + 2, 12, 4); R(h1, 6, hy + 6, 5, 4); R(h1, 7, hy + 10, 3, 1);
+      R(K.S, 10, hy + 7, 1, 2); R(h2, 6, hy + 8, 4, 2); R(h2, 11, hy + 5, 6, 1);
+      R(h1, 16, hy + 4, 2, 2); R(h1, 13, hy + 6); R(h1, 15, hy + 6); R(h2, 16, hy + 6);
+      R(h3, 10, hy + 2, 4, 1); R(h3, 14, hy + 3, 1, 1);
+      if (st === 'spiky') { R(h1, 5, hy + 3); R(h1, 5, hy + 6); R(h1, 4, hy + 4); R(h1, 10, hy - 1); R(h1, 14, hy - 1); }
+      if (st === 'long') { R(h1, 6, hy + 10, 4, 7); R(h2, 6, hy + 14, 3, 3); }
+      if (st === 'pony') { const w = s ? 1 : 0; R(h1, 3 - w, hy + 3, 3, 2); R(h1, 2 - w, hy + 5, 3, 5); R(h2, 2 - w, hy + 8, 2, 2); R(ct, 6, hy + 3, 1, 2); }
+    }
+    return outline(c);
+  }
+}
+
 /* ---------- Creatures ---------- */
 
 export const SLIME = [
@@ -161,41 +274,43 @@ export function drawHollow(x, cx, cy, s, t, o = {}) {
 /* ---------- Props ---------- */
 
 export function makePine(snowy, seed = 0, sway = 0) {
-  const W = 19, H = 30, c = canvas(W, H), x = c.getContext('2d');
+  const W = 29, H = 46, c = canvas(W, H), x = c.getContext('2d');
   const out = '#163838', lit = snowy ? '#5fa88d' : '#4f9e7f', mid = snowy ? '#3f8770' : '#3a7f68', dark = '#2a6355';
-  x.fillStyle = '#3c271a'; x.fillRect(8, 23, 3, 6); x.fillStyle = '#6b4630'; x.fillRect(8, 23, 1, 6); x.fillStyle = '#2a1c12'; x.fillRect(10, 24, 1, 5);
-  const tiers = [[1, 10, 5], [6, 17, 7], [12, 24, 9]];
+  x.fillStyle = '#2a1c12'; x.fillRect(12, 36, 5, 10); x.fillStyle = '#5e3e28'; x.fillRect(13, 36, 3, 9); x.fillStyle = '#7a5236'; x.fillRect(13, 37, 1, 8);
+  const tiers = [[1, 13, 6], [8, 22, 9], [15, 30, 12], [23, 39, 14]];
   tiers.forEach(([top, bot, half], ti) => {
     for (let y = top; y <= bot; y++) {
       const hw = Math.max(1, Math.round((y - top + 1) / (bot - top + 1) * half));
-      const cx = 9 + (ti === 0 ? sway : ti === 1 && y < top + 5 ? sway : 0); // the tip bends first
+      const cx = 14 + (ti === 0 ? sway : ti === 1 && y < top + 6 ? sway : 0);
       for (let i = -hw; i <= hw; i++) {
         let col = i < -hw / 3 ? lit : i < hw / 3 ? mid : dark;
         if (Math.abs(i) === hw || y === bot) col = out;
-        if (snowy && y - top < 2 + (Math.abs(i) < 2 ? 1 : 0) && Math.abs(i) < hw) col = i < 1 ? '#eef5fc' : '#bccfe5';
-        else if (!snowy && y === bot - 1 && Math.abs(i) < hw && (i + seed) % 3 === 0) col = dark;
-        else if (!snowy && col === mid && ((i * 3 + y * 5 + seed) % 11 === 0)) col = lit; // needle glints
+        if (snowy && y - top < 2 + (Math.abs(i) < 3 ? 1 : 0) && Math.abs(i) < hw) col = i < 1 ? '#eef5fc' : '#bccfe5';
+        else if (y >= bot - 1 && y < bot && Math.abs(i) < hw && (i + seed) % 3 === 0) col = dark;
+        else if (!snowy && col === mid && ((i * 3 + y * 5 + seed) % 11 === 0)) col = lit;
+        else if (col === lit && ((i * 7 + y * 3 + seed) % 13 === 0)) col = '#76c49a';
         x.fillStyle = col; x.fillRect(cx + i, y, 1, 1);
       }
     }
   });
-  if (snowy) { x.fillStyle = '#eef5fc'; x.fillRect(6, 18, 2, 1); x.fillRect(13, 13, 2, 1); x.fillRect(4, 23, 3, 1); }
+  if (snowy) { x.fillStyle = '#eef5fc'; x.fillRect(8, 21, 3, 1); x.fillRect(19, 17, 3, 1); x.fillRect(5, 29, 4, 1); x.fillRect(20, 36, 4, 1); }
   return c;
 }
 
 /* A round meadow tree: overlapping leaf clumps lit from the top left, with a dark outline. */
 export function makeOak(seed = 0, sway = 0) {
-  const W = 22, H = 27, c = canvas(W, H), x = c.getContext('2d');
-  x.fillStyle = '#2a1c12'; x.fillRect(9, 15, 5, 11); x.fillStyle = '#5e3e28'; x.fillRect(10, 15, 3, 11); x.fillStyle = '#7a5236'; x.fillRect(10, 16, 1, 9);
-  x.fillStyle = '#2a1c12'; x.fillRect(7, 25, 2, 1); x.fillRect(14, 25, 2, 1); x.fillStyle = '#5e3e28'; x.fillRect(13, 18, 3, 1); x.fillRect(15, 17, 1, 1);
+  const W = 32, H = 38, c = canvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#2a1c12'; x.fillRect(13, 20, 6, 17); x.fillRect(11, 35, 10, 2); x.fillStyle = '#5e3e28'; x.fillRect(14, 20, 4, 16); x.fillRect(12, 35, 8, 1);
+  x.fillStyle = '#7a5236'; x.fillRect(14, 22, 1, 13); x.fillStyle = '#3c271a'; x.fillRect(17, 24, 1, 4); x.fillRect(15, 30, 1, 3);
+  x.fillStyle = '#5e3e28'; x.fillRect(18, 23, 4, 1); x.fillRect(21, 22, 1, 1); x.fillRect(10, 25, 4, 1);
   const k = seed % 2;
-  const clumps = [[11, 8, 7.2], [5.5 + k, 12, 4.8], [16.5 - k, 12, 4.8], [11, 4, 5], [7, 6.5, 4], [15, 6.5, 4]];
+  const clumps = [[16, 12, 10.5], [8.5 + k, 17, 7], [23.5 - k, 17, 7], [16, 6, 7.2], [10, 9.5, 5.8], [22, 9.5, 5.8]];
   const cols = ['#163838', '#2c6b4a', '#3d8a5c', '#55a86e', '#7cc68a'];
-  for (let j = 0; j < 20; j++) for (let i = 0; i < W; i++) {
-    const sx = j < 8 ? i - sway : i; let best = -1, inside = false, edge = true;
+  for (let j = 0; j < 27; j++) for (let i = 0; i < W; i++) {
+    const sx = j < 11 ? i - sway : i; let best = -1, inside = false, edge = true;
     for (const [cx, cy, r] of clumps) {
       const d = Math.hypot(sx - cx, j - cy) / r;
-      if (d < 1) { inside = true; if (d < 0.82) edge = false; const l = 1 - d - ((sx - cx) + (j - cy)) / r * 0.45; if (l > best) best = l; }
+      if (d < 1) { inside = true; if (d < 0.86) edge = false; const l = 1 - d - ((sx - cx) + (j - cy)) / r * 0.45; if (l > best) best = l; }
     }
     if (!inside) continue;
     let col = edge ? cols[0] : best > 0.95 ? cols[4] : best > 0.55 ? cols[3] : best > 0.2 ? cols[2] : cols[1];
