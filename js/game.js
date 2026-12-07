@@ -1409,7 +1409,7 @@ let netT = 0;
 const peerArt = new Map();
 
 /* ---------- draw ---------- */
-function frameOf(e) { return e.moving ? [1, 2, 3, 2][Math.floor(e.walk) % 4] : 0; }
+function frameOf(e) { if (e === P && P.atkT > 0) return P.combo % 2 ? 3 : 1; return e.moving ? [1, 2, 3, 2][Math.floor(e.walk) % 4] : 0; } // a swing uses a stride frame so the arms move
 const NECK = { down: [3, -15], up: [0, -15], right: [-3, -15], left: [3, -15] };
 function drawScarf(e, ox, oy, col) {
   const tr = e.trail, [dx, dy] = NECK[e.face] || NECK.down, nx = e.x + dx - ox, ny = e.y + dy - oy;
@@ -1817,7 +1817,7 @@ function draw() {
       if (p.atk && Math.random() < 0.2) slashes.push({ x: p.rx, y: p.ry - 12, a: DIRS[p.face || 'down'], life: 0.12, max: 0.16, by: p });
     } else if (it.me) {
       if (P.dead) { vx.globalAlpha = 0.5; vx.drawImage(heroArt.flash.right[0], Math.round(P.x - 15 - ox), Math.round(P.y - 9 - oy), 30, 10); vx.globalAlpha = 1; }
-      else if (P.art || !(P.iT > 0 && Math.floor(time * 14) % 2)) drawPerson(P, heroArt, ox, oy, { flash: P.hurtFlash > 0.15 });
+      else if (P.art || !(P.iT > 0 && Math.floor(time * 14) % 2)) { const k = P.atkT > 0 ? Math.sin(Math.min(1, P.atkT / 0.2) * Math.PI) * 2.5 : 0; drawPerson(P, heroArt, ox - Math.cos(P.angle) * k, oy - Math.sin(P.angle) * k, { flash: P.hurtFlash > 0.15 }); } // lean into each swing
     }
   }
   for (const p of parts) if (p.col === 'ghost') { vx.globalAlpha = p.life / p.max * 0.4; vx.drawImage(heroArt.flash[p.face][0], Math.round(p.x - 12 - ox), Math.round(p.y - 29 - oy)); vx.globalAlpha = 1; }
