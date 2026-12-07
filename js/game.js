@@ -1059,7 +1059,7 @@ function buildPlace() {
     for (const [k, v] of Object.entries(pc.cost)) give(k, v, w.x, w.y - 8); for (const [k, v] of Object.entries(w.inv || {})) give(k, v, w.x, w.y - 8); if (chestOpen === w) closeChest(); sfx('chop'); burst(w.x, w.y - 6, '#a5754c', 8, 30);
   } else {
     const pc = PIECES.find(p => p.k === buildPiece); for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v;
-    mkPiece(t.x, t.y, buildPiece); P.stats.walls++; sfx('build'); burst(t.x, t.y - 6, '#a5754c', 6, 25); shake(0.05);
+    mkPiece(t.x, t.y, buildPiece).pop = 0.2; P.stats.walls++; sfx('build'); burst(t.x, t.y - 6, '#a5754c', 6, 25); shake(0.05);
     if (walls.filter(w => !w.gone).length > 400) walls.find(w => !w.gone).gone = true;
   }
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
@@ -1096,7 +1096,8 @@ function drawCrop(w, X, Y) { // sprout, then a bush, then a bush heavy with berr
   vx.fillStyle = lit; vx.fillRect(X + 5, Y + 11 - h, 4, 1); vx.fillRect(X + 4, Y + 12 - h, 2, 1);
   if (g >= 1) { vx.fillStyle = fruit; for (const [a, b] of [[5, 5], [9, 4], [11, 7], [6, 8], [8, 6]]) vx.fillRect(X + a, Y + b, 2, 2); if (Math.sin(time * 5 + X) > 0.6) { vx.fillStyle = '#fff'; vx.fillRect(X + 9, Y + 4, 1, 1); } }
 }
-function updateDoors(dt = 1 / 60) { for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / 80);
+function updateDoors(dt = 1 / 60) { for (const w of walls) if (w.pop > 0) w.pop -= dt;
+  for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / 80);
   if (chestOpen && (chestOpen.gone || P.dead || Math.hypot(chestOpen.x - P.x, chestOpen.y - 6 - P.y) > 44)) closeChest();
  for (const w of walls) if (w.piece === 'door' && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
@@ -1956,11 +1957,12 @@ function draw() {
       else if (o.type === 'fire') drawFire(o, ox, oy);
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
-      else if (o.type === 'furn') { vx.drawImage(ART[o.piece], x - 8, y - 20);
-        if (o.piece === 'torch') { const f = Math.floor(time * 9 + o.x) % 3; vx.fillStyle = '#ff7a2a'; vx.fillRect(x - 2, y - 16 - f % 2, 4, 4 + f % 2); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 15, 2, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 1 + (f === 2), y - 14, 1, 1); } }
-      else if (o.type === 'wall') { const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : o.piece === 'swall' ? ART.swall : o.piece ? ART.hwall : ART.wall, x - 8, y - 20);
+      else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); vx.drawImage(ART[o.piece], x - 8, y - 20);
+        if (o.piece === 'torch') { const f = Math.floor(time * 9 + o.x) % 3; vx.fillStyle = '#ff7a2a'; vx.fillRect(x - 2, y - 16 - f % 2, 4, 4 + f % 2); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 15, 2, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 1 + (f === 2), y - 14, 1, 1); } if (dy) vx.translate(0, dy); }
+      else if (o.type === 'wall') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : o.piece === 'swall' ? ART.swall : o.piece ? ART.hwall : ART.wall, x - 8, y - 20);
         if (o.piece) { const tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); vx.fillStyle = '#2a1c12'; if (!wallSet.has((tx - 1) + ',' + ty)) vx.fillRect(x - 8, y - 20, 1, 22); if (!wallSet.has((tx + 1) + ',' + ty)) vx.fillRect(x + 7, y - 20, 1, 22); }
-        vx.globalAlpha = 1; }
+        if (o.piece === 'window' && clock.night) { vx.fillStyle = '#ffd27a'; vx.fillRect(x - 4, y - 14, 3, 3); vx.fillRect(x, y - 14, 4, 3); vx.fillRect(x - 4, y - 10, 3, 3); vx.fillRect(x, y - 10, 4, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 4, y - 14, 2, 1); } // lit from inside
+        vx.globalAlpha = 1; if (dy) vx.translate(0, dy); }
       else if (o.type === 'bed') vx.drawImage(ART.bed, x - 7, y - 4);
       else if (o.type === 'grave') vx.drawImage(ART.grave, x - 5, y - 12);
     } else if (it.e) {
@@ -2050,6 +2052,7 @@ function draw() {
     for (const o of orbs) glow(o.x, o.y, 18, o.fire ? '255,130,50' : '110,230,140', 0.9);
     if (ground.lava) { lx.imageSmoothingEnabled = true; lx.globalAlpha = 0.3 + 0.7 * nightK; lx.drawImage(ground.lava, ox / T, oy / T, VW / T, VH / T, -T / 2, -T / 2, VW, VH); lx.globalAlpha = 1; lx.imageSmoothingEnabled = false; }
     for (const e of enemies) if (e.kind === 'ember') glow(e.x, e.y - e.h - 6, e.state === 'tell' ? 36 : 26, '255,120,40', 0.9);
+    for (const w of walls) if (w.piece === 'window' && !w.gone && clock.night) glow(w.x, w.y - 6, 20, '255,200,120', 0.7);
     for (const w of walls) if (w.piece === 'torch' && !w.gone) glow(w.x, w.y - 12, 40 + Math.sin(time * 11 + w.x) * 1.5, '255,170,80', 1.1);
     for (const f of flames) glow(f.x, f.y - 3, 16, '255,110,40', Math.min(1, f.life) * 0.8);
     for (const it of list) if (it.o && (it.o.type === 'vent' || (it.o.type === 'gate' && gateOpen()))) it.o.type === 'vent' ? glow(it.o.x, it.o.y - 2, 30, '255,110,40', 0.75 * nightK + 0.2) : glow(it.o.x, it.o.y - 14, 46, '140,200,255', 0.8 * nightK + 0.1);
