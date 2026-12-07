@@ -623,6 +623,7 @@ function botArt(b) { // simulated players fire a whirl of their own now and then
 }
 
 /* ---------- the Hollow ---------- */
+let introT = 0;
 function summonBoss(why) {
   if (boss) return;
   const stag = FLOOR === 2, name = FLOORS[FLOOR].boss;
@@ -633,6 +634,8 @@ function summonBoss(why) {
     face: 1, pose: 'stand', run: 0, heat: 0.6, dash: null, pant: 0, rear: 0 };
   clock.hollowAt = 0;
   shake(0.6); flash = 0.3; sfx('roar'); music('boss');
+  introT = 2.6; document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 2600); // the camera turns to it between letterbox bars
+  banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : 'It comes with the third night', 'warn', 2600);
   toast(why || `${name} rises.`, 3200); chat('', `${name} has risen.`, 'sys');
   $('#bossbar b').textContent = name.toUpperCase(); $('#bossbar').classList.toggle('stag', stag);
   $('#bossbar').style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; $('#bossbar').classList.add('on'); document.body.classList.add('boss');
@@ -643,7 +646,8 @@ function hitBoss(n, bot = false, crit = false) {
   boss.hp -= n;
   if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? n + '!' : String(n), crit ? '#ffd23a' : n > 10 ? '#bfe6ff' : '#ffe08a', crit || n > 10); }
   if (!boss.rage && boss.hp < boss.max / 2) {
-    boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25;
+    boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', 'It moves faster now. Watch the tells.', 'warn', 2000);
+    for (let i = 0; i < 3; i++) rings.push({ x: boss.x, y: boss.y - 10, r: 40 + i * 24, max: 0.5 + i * 0.15, life: 0.5 + i * 0.15, col: boss.kind === 'stag' ? '#ff8a3a' : '#7be08f' });
     const stag = boss.kind === 'stag';
     toast(stag ? 'The Cinder Stag blazes! Its charges come in pairs now.' : 'The Hollow is enraged! It calls the shades.', 2600);
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; enemies.push(mkEnemy(stag ? 'ember' : 'shade', boss.x + Math.cos(a) * 40, boss.y + Math.sin(a) * 30, true)); }
@@ -1573,7 +1577,8 @@ function update(dt) {
   // camera with look-ahead
   const la = P.moving && !P.dead ? 1 : 0, k2 = 1 - Math.exp(-dt * 3);
   cam.lx += (Math.cos(P.angle) * 16 * la - cam.lx) * k2; cam.ly += (Math.sin(P.angle) * 22 * la - cam.ly) * k2;
-  const k = 1 - Math.exp(-dt * 8); cam.x += (P.x + cam.lx - cam.x) * k; cam.y += (P.y - 10 + cam.ly - cam.y) * k;
+  if (introT > 0 && boss) { introT -= dt; const k = 1 - Math.exp(-dt * 4), u = introT > 0.5 ? 0.8 : 0; cam.x += (P.x + (boss.x - P.x) * u - cam.x) * k; cam.y += (P.y - 10 + (boss.y - 24 - P.y) * u - cam.y) * k; }
+  else { const k = 1 - Math.exp(-dt * 8); cam.x += (P.x + cam.lx - cam.x) * k; cam.y += (P.y - 10 + cam.ly - cam.y) * k; }
   net.tick(dt);
   if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl }); }
   if ((saveT -= dt) <= 0) { saveT = 5; save(); }

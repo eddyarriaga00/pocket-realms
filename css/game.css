@@ -411,3 +411,12 @@ body.building.playing #buildbar { display: flex; } body.menu-open #buildbar { di
 #buildbar button.short img, #buildbar button.short b { opacity: .4; } #buildbar button.short small { color: #ff8a9a; }
 body.building #bAtk { background: radial-gradient(circle at 35% 30%, #ffe08a, #b8862a) !important; }
 @media (min-width: 720px) { #buildbar { bottom: 24px; } }
+
+/* boss intro: letterbox bars and a red warning banner */
+body::before, body::after { content: ''; position: fixed; left: 0; right: 0; height: 0; background: #05070d; z-index: 3; pointer-events: none; transition: height .35s ease-out; }
+body::before { top: 0; } body::after { bottom: 0; }
+body.cine::before, body.cine::after { height: 11vh; }
+#banner.warn b { color: #ffd9d9; text-shadow: 0 0 16px rgba(255, 70, 90, .95), 0 2px 0 #000; font-size: 30px; }
+#banner.warn small { color: #ff5a6e; animation: warnBlink .5s steps(2) infinite; }
+#banner.warn::before, #banner.warn::after { background: linear-gradient(90deg, transparent, #ff5a6e, transparent); box-shadow: 0 0 10px #ff5a6e; }
+@keyframes warnBlink { 50% { opacity: .35; } }
