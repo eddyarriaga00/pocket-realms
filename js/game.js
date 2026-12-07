@@ -45,7 +45,7 @@ const ART = {
   oak: [0, 1].map(v => [makeOak(v), makeOak(v, 1)]), clouds: makeClouds(128),
   rock: makeRock(false), rockSnow: makeRock(true), ore: makeRock(true, true), bush: makeBush(true), bushBare: makeBush(false),
   slime: sprite(SLIME), shade: sprite(SHADE), hare: sprite(HARE), wolf: WOLF.map(w => sprite(w, WOLF_PAL)),
-  wall: makeWall(), bed: makeBed(), grave: makeGrave(),
+  wall: makeWall(), ...makePieces(makeWall()), bed: makeBed(), grave: makeGrave(),
   charred: [0, 1].map(v => [makeCharred(v), makeCharred(v, 1)]), emberOak: [0, 1].map(v => [makeOak(v, 0, EMBER_LEAVES), makeOak(v, 1, EMBER_LEAVES)]),
   basalt: makeRock(false, false, true), cinderite: makeRock(false, true, true), emberBush: makeBush(true, true), emberBushBare: makeBush(false, true),
   ember: sprite(EMBER, EMBER_PAL), boar: BOAR.map(b => sprite(b, BOAR_PAL)),
@@ -146,6 +146,17 @@ let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], t
 let callout = null, flames = [], waves = [];
 let flockT = 12;
 const fires = [], walls = [];
+function makePieces(wall) { // door, open door, window and floor planks, drawn over the wall sprite
+  const mk = fn => { const c = canvas(16, 22), x = c.getContext('2d'); fn(x); return c; };
+  const door = mk(x => { x.drawImage(wall, 0, 0); x.fillStyle = '#2a1c12'; x.fillRect(2, 3, 12, 19); x.fillStyle = '#8a5a34'; x.fillRect(3, 4, 10, 18); x.fillStyle = '#b07a48'; x.fillRect(3, 4, 10, 1); x.fillRect(3, 4, 1, 18);
+    x.fillStyle = '#5a3a22'; x.fillRect(8, 4, 1, 18); x.fillRect(3, 12, 10, 1); x.fillStyle = '#e9b74a'; x.fillRect(10, 13, 2, 2); });
+  const doorOpen = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 2, 3, 20); x.fillRect(13, 2, 3, 20); x.fillRect(0, 2, 16, 2); x.fillStyle = '#7a5236'; x.fillRect(1, 3, 1, 19); x.fillRect(14, 3, 1, 19); x.fillRect(1, 3, 14, 1);
+    x.fillStyle = '#8a5a34'; x.fillRect(3, 5, 2, 17); x.fillStyle = '#e9b74a'; x.fillRect(3, 13, 1, 2); });
+  const window = mk(x => { x.drawImage(wall, 0, 0); x.fillStyle = '#2a1c12'; x.fillRect(3, 5, 10, 9); x.fillStyle = '#8fd3ff'; x.fillRect(4, 6, 8, 7); x.fillStyle = '#d8f0ff'; x.fillRect(4, 6, 3, 2); x.fillStyle = '#2a1c12'; x.fillRect(7, 6, 1, 7); x.fillRect(4, 9, 8, 1); });
+  const plank = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#8a6440'; x.fillRect(0, 0, 16, 16);
+    for (let j = 0; j < 4; j++) { x.fillStyle = '#a57a4e'; x.fillRect(0, j * 4, 16, 1); x.fillStyle = '#5e4128'; x.fillRect(0, j * 4 + 3, 16, 1); x.fillRect((j % 2 ? 5 : 11), j * 4, 1, 4); } return c; })();
+  return { door, doorOpen, window, plank };
+}
 let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
 let revive = null, stepT = 0;
@@ -198,7 +209,7 @@ function move(e, dx, dy, r = 4) {
   if (!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
   return moved;
 }
-const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
+const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.piece !== 'floor' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
 
 /* ---------- input ---------- */
 const input = { x: 0, y: 0 }, keys = {};
@@ -216,6 +227,7 @@ addEventListener('keydown', e => {
   }
   if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') toggleMap(false); else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
+  if (buildOn && /^Digit[1-5]$/.test(e.code)) { setPiece(PIECES[+e.code.slice(5) - 1].k); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
   if (e.code === 'KeyL' || e.code === 'KeyQ') storm();
@@ -225,6 +237,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit3' || e.code === 'KeyO') useArt(P.slots[2]);
   if (e.code === 'Digit4') useArt('flare');
   if (e.code === 'Digit5') useArt('cross');
+  if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
   if (e.code === 'Escape') { toggleBag(false); toggleMap(false); }
@@ -365,6 +378,7 @@ function aimTarget() {
 }
 function attack() {
   if (P.dead) return;
+  if (buildOn) { buildPlace(); return; }
   if (P.atkCd > 0) { P.buf = 0.12; return; } // buffered: fires as soon as the swing allows
   doAttack();
 }
@@ -924,7 +938,7 @@ function craft(id) {
     if (fires.length > 4) { const old = fires.shift(); old.gone = true; }
     toast('Campfire lit. Feed it wood to keep it going.'); toggleBag(false); sfx('build');
   }
-  if (id === 'wall') { const w = { ...spot, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); P.stats.walls++; if (walls.length > 40) walls.shift().gone = true; sfx('build'); burst(w.x, w.y - 6, '#a5754c', 8, 30); }
+  if (id === 'wall') { const w = { ...spot, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); P.stats.walls++; sfx('build'); burst(w.x, w.y - 6, '#a5754c', 8, 30); }
   if (id === 'bed') { if (bed) bed.gone = true; bed = { ...spot, type: 'bed', r: 0, solid: false }; world.add(bed); toast('Bedroll placed. You’ll wake here.'); toggleBag(false); sfx('build'); }
   if (id === 'pick') { P.pick = true; toast('Stone Pick made. Iron is in the grey crags.'); }
   if (id === 'bandage') { P.hp = Math.min(P.maxHp, P.hp + 40); float(P.x, P.y - 20, '+40 HP', '#3ddc84'); }
@@ -943,7 +957,48 @@ function renderInv() {
   $('#inv').innerHTML = have.map(k => `<span class="slot ${k === 'lantern' ? 'gold' : ''}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></span>`).join('');
 }
 
+/* ---------- build mode: tile-snapped pieces you place in front of you ---------- */
+const PIECES = [
+  { k: 'floor', name: 'Floor', cost: { wood: 1 } }, { k: 'wall', name: 'Wall', cost: { wood: 2 } }, { k: 'door', name: 'Door', cost: { wood: 3 } },
+  { k: 'window', name: 'Window', cost: { wood: 2, stone: 1 } }, { k: 'remove', name: 'Remove', cost: {} },
+];
+let buildOn = false, buildPiece = 'wall';
+const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
+const pieceAt = (tx, ty) => walls.find(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty);
+function buildOk() {
+  const t = buildTile(), have = pieceAt(t.tx, t.ty);
+  if (buildPiece === 'remove') return have ? t : null;
+  if (have || solidTile(world.tileAt(t.x, t.y)) || boss) return null;
+  const pc = PIECES.find(p => p.k === buildPiece); if (!Object.entries(pc.cost).every(([k, v]) => (P.inv[k] || 0) >= v)) return null;
+  let clash = false; nearObjects(t.x, t.y, 20, o => { if (!o.gone && !o.down && (o.solid || o.type === 'bed' || o.type === 'vent') && Math.abs(o.x - t.x) < 9 && Math.abs(o.y - t.y) < 9) clash = true; });
+  if (buildPiece !== 'floor' && Math.abs(P.x - t.x) < 9 && Math.abs(P.y - t.y) < 8) clash = true;
+  return clash ? null : t;
+}
+function mkPiece(x, y, piece) { const w = { x, y, type: piece === 'floor' ? 'plank' : 'wall', piece, r: 7, solid: piece !== 'floor' }; walls.push(w); world.add(w); return w; }
+function buildPlace() {
+  const t = buildOk(); if (!t) { sfx('deny'); return; }
+  if (buildPiece === 'remove') {
+    const w = pieceAt(t.tx, t.ty), pc = PIECES.find(p => p.k === (w.piece || 'wall')); w.gone = true; w.solid = false;
+    for (const [k, v] of Object.entries(pc.cost)) give(k, v, w.x, w.y - 8); sfx('chop'); burst(w.x, w.y - 6, '#a5754c', 8, 30);
+  } else {
+    const pc = PIECES.find(p => p.k === buildPiece); for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v;
+    mkPiece(t.x, t.y, buildPiece); P.stats.walls++; sfx('build'); burst(t.x, t.y - 6, '#a5754c', 6, 25); shake(0.05);
+    if (walls.filter(w => !w.gone).length > 400) walls.find(w => !w.gone).gone = true;
+  }
+  walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); renderInv(); renderBuild(); checkFeats(); save();
+}
+function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
+function toggleBuild(on = !buildOn) { buildOn = on; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast('Build mode: pick a piece, face a tile, tap ⚔ to place.', 2600); }
+function renderBuild() {
+  $('#buildbar').innerHTML = PIECES.map((p, i) => { const ok = Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
+    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${i + 1}</em></button>`; }).join('');
+}
+$('#buildbar').addEventListener('click', e => { const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
+$('#bBuild').addEventListener('click', () => toggleBuild());
+function updateDoors() { for (const w of walls) if (w.piece === 'door' && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
+
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
+const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.wall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), remove: icon('pick').toDataURL() };
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
 let itemSel = null, craftFilter = 'all', wipeArm = 0;
@@ -1350,6 +1405,7 @@ function update(dt) {
 
   updateClock(dt); updateFires(dt); spawnEnemies(dt); updateEnemies(dt); updateBots(dt);
   if (boss) updateBoss(dt);
+  updateDoors();
   for (const o of orbs) {
     o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
     const oc = o.fire ? '#ff6a2b' : '#7be08f';
@@ -1724,6 +1780,10 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   drawShadows(list, ox, oy);
   // ground telegraphs: an outline plus a fill that grows until the hit
+  for (const w of walls) if (w.piece === 'floor' && !w.gone) vx.drawImage(ART.plank, Math.round(w.x - 8 - ox), Math.round(w.y - 12 - oy));
+  if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost
+    vx.fillStyle = `rgba(${c},${0.22 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`; vx.fillRect(X, Y, T, 1); vx.fillRect(X, Y + T - 1, T, 1); vx.fillRect(X, Y, 1, T); vx.fillRect(X + T - 1, Y, 1, T);
+    if (ok && buildPiece !== 'remove' && buildPiece !== 'floor') { vx.globalAlpha = 0.55; vx.drawImage(ART[buildPiece === 'wall' ? 'wall' : buildPiece], X, Y - 8); vx.globalAlpha = 1; } }
   for (const g of ghosts) { vx.globalAlpha = g.life * 1.6; vx.drawImage(ghostArt(g.face), Math.round(g.x - 12 - ox), Math.round(g.y - 29 - oy)); } vx.globalAlpha = 1; // dash afterimages
   for (const f of flames) { // burning ground left by the Stag's charge
     const X = Math.round(f.x - ox), Y = Math.round(f.y - oy), k = Math.min(1, f.life / 0.8), h = Math.round((2 + Math.sin(time * 18 + f.x) * 1.5 + 2) * k);
@@ -1772,7 +1832,7 @@ function draw() {
       else if (o.type === 'fire') drawFire(o, ox, oy);
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
-      else if (o.type === 'wall') { const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(ART.wall, x - 8, y - 20); vx.globalAlpha = 1; }
+      else if (o.type === 'wall') { const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : ART.wall, x - 8, y - 20); vx.globalAlpha = 1; }
       else if (o.type === 'bed') vx.drawImage(ART.bed, x - 7, y - 4);
       else if (o.type === 'grave') vx.drawImage(ART.grave, x - 5, y - 12);
     } else if (it.e) {
@@ -2068,13 +2128,13 @@ $('#who').addEventListener('click', () => {
 
 /* ---------- save ---------- */
 function floorData() { // what you built on the floor you're on
-  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => [w.x, w.y]),
+  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => [w.x, w.y, w.piece || 'wall']),
     bed: bed && !bed.gone ? [bed.x, bed.y] : null, grave: grave ? [grave.x, grave.y, grave.items] : null };
 }
 function restoreFloor(d) {
   fires.length = 0; walls.length = 0; bed = null; grave = null; if (!d) return;
   for (const [x, y, fuel] of d.fires || []) { const f = { x, y, type: 'fire', r: 5, solid: true, fuel: fuel ?? 100 }; fires.push(f); world.add(f); }
-  for (const [x, y] of d.walls || []) { const w = { x, y, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); }
+  for (const [x, y, piece] of d.walls || []) mkPiece(x, y, piece || 'wall');
   if (d.bed) { bed = { x: d.bed[0], y: d.bed[1], type: 'bed', r: 0, solid: false }; world.add(bed); }
   if (d.grave) { grave = { x: d.grave[0], y: d.grave[1], items: d.grave[2], type: 'grave', r: 0, solid: false }; world.add(grave); }
 }

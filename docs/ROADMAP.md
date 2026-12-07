@@ -85,6 +85,13 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 - [x] 6 more quests, 4 more feats; per-floor saves (fires, walls, bed, grave stay on their floor); peers only see players on the same floor
 - [x] Dev: `?floor=2`
 
+## v0.5 · Building (a Minecraft / Terraria mix, top-down)
+
+- [x] B1 Build mode: tile-snapped ghost, piece bar, floor / wall / door / window, remove with refund, saved per floor
+- [ ] B2 Indoors: enclosed rooms count as shelter (warm, shades stay out, a Home buff); walls with top and side faces that join up; roofs that fade when you step in
+- [ ] B3 Furniture: workbench, chest storage, torch, table; stone walls and floors
+- [ ] B4 Shaping the land: dig and place dirt and stone tiles, farm plots for berries
+
 ## How to test a build
 
 1. Open https://eddyarriaga00.github.io/pocket-realms/play.html on your phone.
