@@ -143,3 +143,29 @@ flowchart LR
 Sources: [Colyseus pricing](https://colyseus.io/pricing) · [Fly.io pricing](https://fly.io/docs/about/pricing/) · [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Hathora shutdown](https://gamesbeat.com/hathora-acquired-will-exit-game-infrastructure-biz-and-hand-over-customers-to-nitrado/) · [Deno Deploy migration](https://docs.deno.com/deploy/migration_guide/) · [Firebase RTDB limits](https://firebase.google.com/docs/database/usage/limits) · [Supabase Realtime quotas](https://supabase.com/docs/guides/realtime/quotas) · [Gambetta: client-server](https://www.gabrielgambetta.com/client-server-game-architecture.html) · [Gaffer: snapshot interpolation](https://gafferongames.com/post/snapshot_interpolation/) · [Valve: Source networking](https://developer.valvesoftware.com/wiki/Source_Multiplayer_Networking)
 
 Game-feel sources: [critpoints: hit-stop](https://critpoints.net/2017/05/17/hitstophitfreezehitlaghitpausehitshit/) · [SSB hitlag](https://ssbwiki.com/Hitlag) · [Vlambeer advice](https://gamedeveloper.com/design/vlambeer-co-founder-shares-advice-on-building-better-action-games) · [Celeste forgiveness](https://maddymakesgames.com/articles/celeste_and_forgiveness/) · [Telegraphing](https://gamedeveloper.com/design/enemy-attacks-and-telegraphing) · [Reaction time study](https://web.cs.wpi.edu/~claypool/papers/reaction-time/paper.pdf) · [Thumbstick dead zones](https://www.gamedeveloper.com/disciplines/doing-thumbstick-dead-zones-right) · [Apple HIG game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls) · [vibrate support](https://caniuse.com/mdn-api_navigator_vibrate) · [WebKit audio session bug](https://bugs.webkit.org/show_bug.cgi?id=251532) · [web.dev audio scheduling](https://web.dev/articles/audio-scheduling) · [Red Blob autotiles](https://www.redblobgames.com/articles/autotile/claude/) · [Canvas memory on iOS](https://pqina.nl/blog/total-canvas-memory-use-exceeds-the-maximum-limit/)
+
+## 7. World of Warcraft: what to learn from it (December 2026)
+
+The player asked for this one. PocketRealms stays its own game with its own world, names and art; these are design lessons, not things to copy.
+
+**What made it work**
+
+- **Quests replace grinding.** Before it, the fastest way to level was to camp one monster spawn. It made a large number of simple quests the main road, so every kill has a reason and the game always tells you where to go next. This came out of a playtest where newcomers ran out of quests at once and had no idea what to do.
+- **Depth first, then accessibility.** The team designed the deep game, then made it approachable: a clear interface, and the whole level range playable alone.
+- **Vary the asks.** Its own designers later called "four kill quests in a row, then four collection quests in a row" bad design.
+- **Art reads at a glance.** Strong silhouettes, exaggerated shapes and bright but controlled colour, so you recognise a creature or a place from far away. This also ages well.
+- **Bosses stay simple.** Dungeon bosses are usually held to two phases and about three mechanics at once, and should leave the player choices rather than a script.
+- **Housing is social.** Its new housing puts homes in neighbourhoods, with shared goals that level the neighbourhood up and unlock more, and furniture earned from quests, feats and vendors.
+
+**What PocketRealms could take**
+
+1. A quest board in each camp with many short, mixed tasks (hunt, gather, deliver, build, explore, escort), never two of the same kind in a row, so there is always a next thing to do.
+2. A marker on the map and compass for the current quest.
+3. Rested bonus: sleeping in your own bed gives bonus XP for a while. We already have beds and "Rested"; this gives the house a purpose in the levelling loop.
+4. A small dungeon per floor: a few rooms, one boss with two phases and no more than three attacks.
+5. Roles when online: gear or sword arts that lean toward guarding, mending or striking, so a party of three has jobs.
+6. Furniture as rewards: trophies and decorations from bosses, feats and quests, placed in your house.
+7. Neighbours: when online, homes near each other form a hamlet with a shared goal.
+8. Keep checking every new sprite as a black silhouette at game size. If you cannot tell what it is, redraw it.
+
+Sources: gamedeveloper.com "Learning from World of Warcraft's quest design mistakes"; raphkoster.com notes on Rob Pardo's AGC keynote; pcgamer.com "Five ways World of Warcraft changed MMOs forever" and its piece on the questing playtest; 80.lv "The strings of environment design"; wowhead.com BlizzCon 2017 "Design a dungeon boss"; Blizzard "Come home to Azeroth with housing"; icy-veins.com neighbourhoods guide.
