@@ -1223,7 +1223,7 @@ function updateEnemies(dt) {
     let tgt = P.dead ? null : P, td = tgt ? dist(e, P) : 1e9;
     for (const b of bots) { const d = dist(e, b); if (d < td - 20) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
-      e.hop -= dt;
+      e.hop -= dt; e.aim = !!(tgt && td < 110);
       if (e.hop <= 0) { e.hop = rand(0.9, 1.4); const a = tgt && td < 110 ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : rand(0, 7); e.vx = Math.cos(a) * 42; e.vy = Math.sin(a) * 42; e.air = 0.35; }
       if (e.air > 0) { e.air -= dt; move(e, e.vx * dt, e.vy * dt, 3); }
       if (tgt === P && td < 7) hurt(7, e.x, e.y); else if (tgt && tgt.bot && td < 7) botHurt(tgt, 6);
@@ -1294,13 +1294,21 @@ function updateEnemies(dt) {
     } else { // shade
       if ((!clock.night && !e.fromBoss) || e.dying) { e.dying = true; e.fade -= dt * 0.8; if (e.fade <= 0) { e.dead = true; burst(e.x, e.y - 6, '#4f88bd', 6, 20, 0.6, -30); } continue; }
       e.fade = Math.min(1, e.fade + dt);
-      if (tgt && td < 170) {
+      if (e.sw > 0) { // wind-up: it stops, swells and its eyes flare, then lunges where you were
+        e.sw -= dt; if (e.sw <= 0) { e.sd = 0.26; sfx('dash'); }
+      } else if (e.sd > 0) {
+        e.sd -= dt; const nx = e.x + Math.cos(e.sa) * 150 * dt, ny = e.y + Math.sin(e.sa) * 150 * dt; if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } else e.sd = 0;
+        if (Math.random() < 0.7) parts.push({ x: e.x + rand(-3, 3), y: e.y - rand(2, 14), vx: 0, vy: -6, life: 0.3, max: 0.3, col: Math.random() < 0.5 ? '#3f74a8' : '#7be08f', grav: 0, sz: 1 });
+        if (tgt === P && td < 10) { hurt(11, e.x, e.y); e.sd = 0; } else if (tgt && tgt.bot && td < 10) { botHurt(tgt, 8); e.sd = 0; }
+        if (e.sd <= 0) e.sr = 0.7;
+      } else if (e.sr > 0) { e.sr -= dt;
+      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { e.sw = 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+      } else if (tgt && td < 170) {
         let a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.sin(e.t * 3) * 0.5;
         const sp = 32 + clock.day;
         let nx = e.x + Math.cos(a) * sp * dt, ny = e.y + Math.sin(a) * sp * dt;
         if (nearFire(nx, ny, 4) && !e.fromBoss) { a += Math.PI; nx = e.x + Math.cos(a) * sp * dt; ny = e.y + Math.sin(a) * sp * dt; }
         if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; }
-        if (tgt === P && td < 8) hurt(11, e.x, e.y); else if (tgt && tgt.bot && td < 8) botHurt(tgt, 8);
       }
     }
     if (dist(e, P) > 440) e.dead = true;
@@ -1853,7 +1861,10 @@ function draw() {
       if (e.kind === 'slime') {
         const air = e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 5 : 0, sq = e.air > 0 ? 0 : Math.sin(e.t * 6) * 0.5;
         vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 4, y - 1, 8, 2);
-        vx.drawImage(e.hit > 0 ? ART.slimeHit : ART.slime, x - 5 + jit, Math.round(y - 8 - air + sq));
+        const im = e.hit > 0 ? ART.slimeHit : ART.slime, tell = e.air <= 0 && e.hop < 0.3 && e.aim ? 1 - e.hop / 0.3 : 0; // squash down before a hop at you, stretch in the air
+        const kx = 1 + tell * 0.35 - (e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 0.18 : 0), w = Math.round(im.width * kx), h = Math.round(im.height / kx);
+        vx.drawImage(im, x - Math.round(w / 2) + jit, Math.round(y - h - air + sq), w, h);
+        if (tell > 0.4 && Math.floor(time * 16) % 2) { vx.globalAlpha = 0.5; vx.drawImage(ART.slimeHit, x - Math.round(w / 2), Math.round(y - h), w, h); vx.globalAlpha = 1; }
       } else if (e.kind === 'hare') {
         const air = e.air > 0 ? Math.sin(e.air * 12) * 3 : 0, s = e.face > 0 ? 'hare' : 'hareL';
         vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(x - 3, y - 1, 7, 2);
@@ -1881,7 +1892,13 @@ function draw() {
       } else {
         vx.globalAlpha = Math.max(0, e.fade) * 0.92;
         const bob = Math.round(Math.sin(e.t * 3) * 2);
-        vx.drawImage(e.hit > 0 ? ART.shadeHit : ART.shade, x - 6 + jit, y - 18 + bob); vx.globalAlpha = 1;
+        const im = e.hit > 0 ? ART.shadeHit : ART.shade;
+        if (e.sw > 0) { const k = 1 - e.sw / 0.42, w = Math.round(im.width * (1 + k * 0.25)), h = Math.round(im.height * (1 + k * 0.25)); // swelling before the lunge
+          vx.drawImage(im, x - Math.round(w / 2) + jit, y - h + bob, w, h);
+          if (Math.floor(time * 18) % 2) { vx.globalAlpha = 0.55; vx.drawImage(ART.shadeHit, x - Math.round(w / 2), y - h + bob, w, h); }
+          vx.globalAlpha = 1; vx.fillStyle = '#ff5a3a'; vx.fillRect(x - 1, y - h - 7 + bob, 2, 4); vx.fillRect(x - 1, y - h - 2 + bob, 2, 1);
+        } else vx.drawImage(im, x - 6 + jit, y - 18 + bob);
+        vx.globalAlpha = 1;
       }
     } else if (it.b) drawPerson(it.b, it.b.art, ox, oy, { flash: it.b.iT > 0.4 });
     else if (it.p) {
