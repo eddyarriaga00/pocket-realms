@@ -89,7 +89,7 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 
 - [x] B1 Build mode: tile-snapped ghost, piece bar, floor / wall / door / window, remove with refund, saved per floor
 - [x] B2a Indoors: an enclosed room (up to 60 tiles) counts as shelter: Home buff, warmth, lamplight at night
-- [ ] B2b Walls with top and side faces that join up; roofs that fade when you step in; foes can't path into rooms
+- [x] B2b Log walls with a top face that join up; shingled roofs over floored rooms that lift away when you step in; foes don't spawn in rooms
 - [ ] B3 Furniture: workbench, chest storage, torch, table; stone walls and floors
 - [ ] B4 Shaping the land: dig and place dirt and stone tiles, farm plots for berries
 
