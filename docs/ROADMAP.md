@@ -97,7 +97,8 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 - [ ] B4c Shaping the land: dig and place dirt and stone tiles
 - [x] B5a Beds you sleep in to skip the night and wake at, chairs, lanterns
 - [x] B5b Signs you can write on, a furnace that cooks all your meat and smelts stone into iron
-- [ ] B6 Bigger builds: a second storey and stairs, bridges over water, gates in fences, painting walls
+- [x] B6a Bridges that reach out over water (and lava) from a bank, gates in fences
+- [ ] B6b A second storey and stairs, painting walls, boats
 
 ## How to test a build
 
