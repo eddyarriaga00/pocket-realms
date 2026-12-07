@@ -850,9 +850,13 @@ function drawRoofs(ox, oy, dt) { // shingled roofs that lift away when you step 
       if (!r.cover.has((tx - 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y, 1, H); }
       if (!r.cover.has((tx + 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X + T - 1, Y, 1, H); }
     }
-    if (r.chim) { const X = r.chim[0] * T - ox + 4, Y = r.chim[1] * T - oy - 20; // a stone chimney that breathes smoke
-      vx.fillStyle = '#1c2230'; vx.fillRect(X, Y, 9, 13); vx.fillStyle = '#6b7586'; vx.fillRect(X + 1, Y + 1, 7, 11); vx.fillStyle = '#8792a3'; vx.fillRect(X + 1, Y + 1, 7, 1); vx.fillRect(X + 1, Y + 6, 3, 1); vx.fillStyle = '#3e4656'; vx.fillRect(X + 4, Y + 2, 1, 4); vx.fillRect(X + 1, Y + 5, 7, 1); vx.fillStyle = '#1c2230'; vx.fillRect(X + 2, Y, 5, 2);
-      if (r.a > 0.6 && Math.random() < 0.09 && parts.length < 420) parts.push({ x: r.chim[0] * T + 8 + rand(-1, 1), y: r.chim[1] * T - 21, vx: rand(2, 7) + (clock.blizzard ? 22 : 0), vy: -rand(8, 13), life: 2.6, max: 2.6, col: 'smoke', grav: -2, sz: 1 }); }
+    if (r.chim) { const X = r.chim[0] * T - ox + 3, Y = r.chim[1] * T - oy - 24; // a stone chimney that breathes smoke
+      vx.fillStyle = 'rgba(10,8,12,.3)'; vx.fillRect(X + 10, Y + 8, 4, 10); vx.fillRect(X + 2, Y + 17, 10, 2); // its shadow on the shingles
+      vx.fillStyle = '#12161f'; vx.fillRect(X, Y + 2, 10, 16); vx.fillRect(X - 1, Y, 12, 4);
+      vx.fillStyle = '#9aa4b4'; vx.fillRect(X + 1, Y + 3, 8, 14); vx.fillStyle = '#c4ccd8'; vx.fillRect(X, Y + 1, 10, 2); vx.fillStyle = '#e6ebf2'; vx.fillRect(X, Y + 1, 10, 1);
+      vx.fillStyle = '#6b7586'; vx.fillRect(X + 7, Y + 3, 2, 14); for (let b = 0; b < 3; b++) { vx.fillRect(X + 1, Y + 6 + b * 4, 8, 1); vx.fillRect(X + (b % 2 ? 3 : 5), Y + 3 + b * 4, 1, 3); }
+      vx.fillStyle = '#12161f'; vx.fillRect(X + 3, Y, 4, 1);
+      if (r.a > 0.6 && Math.random() < 0.09 && parts.length < 420) parts.push({ x: r.chim[0] * T + 8 + rand(-1, 1), y: r.chim[1] * T - 25, vx: rand(2, 7) + (clock.blizzard ? 22 : 0), vy: -rand(8, 13), life: 2.6, max: 2.6, col: 'smoke', grav: -2, sz: 1 }); }
     vx.globalAlpha = 1;
   }
 }
