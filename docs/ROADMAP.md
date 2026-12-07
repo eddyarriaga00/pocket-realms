@@ -92,7 +92,9 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 - [x] B2b Log walls with a top face that join up; shingled roofs over floored rooms that lift away when you step in; foes don't spawn in rooms
 - [x] B3a Stone walls and slab floors, standing torches that light the night, tables; furniture stands on floors
 - [x] B3b Workbench (needed nearby to build a chest) and chests that store your items
-- [ ] B4 Shaping the land: dig and place dirt and stone tiles, farm plots for berries
+- [x] B4a Farm plots: plant a berry, watch it grow, pick three
+- [ ] B4b Shaping the land: dig and place dirt and stone tiles, paths, fences
+- [ ] B5 More to make: beds and chairs, signs, a furnace that smelts ore, lanterns, a second storey
 
 ## How to test a build
 

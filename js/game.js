@@ -171,7 +171,9 @@ function makePieces(fence) { // house wall with a lit top face, door, open door,
     x.fillStyle = '#4a4f5c'; x.fillRect(3, 9, 6, 1); x.fillRect(3, 9, 1, 3); x.fillStyle = '#aab4c2'; x.fillRect(10, 8, 3, 2); x.fillStyle = '#7a5236'; x.fillRect(11, 10, 1, 3); });
   const chest = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(1, 7, 14, 14); x.fillStyle = '#a8703c'; x.fillRect(2, 8, 12, 5); x.fillStyle = '#c98f52'; x.fillRect(2, 8, 12, 1); x.fillStyle = '#8a5a34'; x.fillRect(2, 14, 12, 6); x.fillStyle = '#2a1c12'; x.fillRect(2, 13, 12, 1);
     x.fillStyle = '#e9b74a'; x.fillRect(2, 10, 12, 1); x.fillRect(4, 8, 1, 12); x.fillRect(11, 8, 1, 12); x.fillRect(7, 12, 2, 3); x.fillStyle = '#fff1b8'; x.fillRect(7, 12, 1, 1); });
-  return { door, doorOpen, window, plank, roof, hwall: wall, swall, slab, torch, table, bench, chest };
+  const plot = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#3a2618'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#5a3c24'; x.fillRect(1, 1, 14, 14);
+    for (let j = 0; j < 4; j++) { x.fillStyle = '#6e4c2e'; x.fillRect(1, 2 + j * 4, 14, 1); x.fillStyle = '#42291a'; x.fillRect(1, 4 + j * 4, 14, 1); } return c; })();
+  return { door, doorOpen, window, plank, roof, hwall: wall, swall, slab, torch, table, bench, chest, plot };
 }
 let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
@@ -950,6 +952,8 @@ function useAction() {
   if (bell && !boss) return { k: 'Ring', bell };
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
   if (ch) return { k: 'Chest', ch };
+  const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
+  if (plot) return { k: 'Pick', plot };
   const fire = nearest('fire', P.x, P.y, 26);
   if (fire && P.inv.meat > 0 && fire.fuel > 0) return { k: 'Cook', fire };
   if (fire && P.inv.wood > 0 && fire.fuel < 75) return { k: 'Feed', fire };
@@ -960,6 +964,7 @@ function use() {
   const a = useAction();
   if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
+  if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
   if (a.k === 'Ascend') { travel(2); return; }
   if (a.k === 'Descend') { travel(1); return; }
   if (a.k === 'Sealed') { toast('The Ascent Gate is sealed. Drive back the Hollow to open it.'); sfx('deny'); return; }
@@ -1029,16 +1034,16 @@ const PIECES = [
   { k: 'floor', name: 'Floor', cost: { wood: 1 } }, { k: 'wall', name: 'Wall', cost: { wood: 2 } }, { k: 'door', name: 'Door', cost: { wood: 3 } },
   { k: 'window', name: 'Window', cost: { wood: 2, stone: 1 } }, { k: 'sfloor', name: 'Slab', cost: { stone: 1 } }, { k: 'swall', name: 'Stone', cost: { stone: 2 } },
   { k: 'torch', name: 'Torch', cost: { wood: 2 } }, { k: 'table', name: 'Table', cost: { wood: 3 } },
-  { k: 'bench', name: 'Bench', cost: { wood: 4, stone: 2 } }, { k: 'chest', name: 'Chest', cost: { wood: 4 }, bench: true }, { k: 'remove', name: 'Remove', cost: {} },
+  { k: 'bench', name: 'Bench', cost: { wood: 4, stone: 2 } }, { k: 'chest', name: 'Chest', cost: { wood: 4 }, bench: true }, { k: 'plot', name: 'Plot', cost: { wood: 1, berry: 1 } }, { k: 'remove', name: 'Remove', cost: {} },
 ];
 let buildOn = false, buildPiece = 'wall';
 const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
-const kindOf = k => k === 'floor' || k === 'sfloor' ? 'plank' : k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
+const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' ? 'plank' : k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() {
   const t = buildTile(), have = pieceAt(t.tx, t.ty);
   if (buildPiece === 'remove') return have ? t : null;
-  if ((have && !(kindOf(buildPiece) === 'furn' && have.type === 'plank')) || solidTile(world.tileAt(t.x, t.y)) || boss) return null;
+  if ((have && !(kindOf(buildPiece) === 'furn' && have.type === 'plank' && have.piece !== 'plot')) || solidTile(world.tileAt(t.x, t.y)) || boss) return null;
   const pc = PIECES.find(p => p.k === buildPiece); if (!Object.entries(pc.cost).every(([k, v]) => (P.inv[k] || 0) >= v)) return null;
   if (pc.bench && !benchNear()) return null;
   let clash = false; nearObjects(t.x, t.y, 20, o => { if (!o.gone && !o.down && (o.solid || o.type === 'bed' || o.type === 'vent') && Math.abs(o.x - t.x) < 9 && Math.abs(o.y - t.y) < 9) clash = true; });
@@ -1063,7 +1068,7 @@ function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
 function toggleBuild(on = !buildOn) { buildOn = on; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast('Build mode: pick a piece, face a tile, tap ⚔ to place.', 2600); }
 function renderBuild() {
   $('#buildbar').innerHTML = PIECES.map((p, i) => { const ok = Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
-    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : (i + 1) % 10}</em></button>`; }).join('');
+    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i < 10 ? (i + 1) % 10 : ''}</em></button>`; }).join('');
   const on = $('#buildbar .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 $('#buildbar').addEventListener('click', e => { const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
@@ -1084,11 +1089,19 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
-function updateDoors() { if (chestOpen && (chestOpen.gone || P.dead || Math.hypot(chestOpen.x - P.x, chestOpen.y - 6 - P.y) > 44)) closeChest();
+function drawCrop(w, X, Y) { // sprout, then a bush, then a bush heavy with berries
+  const g = w.g || 0, leaf = FLOOR === 2 ? '#8a5a3a' : '#3f9a55', lit = FLOOR === 2 ? '#b07a4a' : '#62c274', fruit = FLOOR === 2 ? '#ff8a3a' : '#7f8cff';
+  if (g < 0.35) { vx.fillStyle = lit; for (const a of [3, 8, 12]) { vx.fillRect(X + a, Y + 6, 1, 2); vx.fillRect(X + a + 1, Y + 5, 1, 1); } return; }
+  const h = g < 1 ? 5 : 8; vx.fillStyle = '#1e3a26'; vx.fillRect(X + 3, Y + 11 - h, 10, h + 1); vx.fillStyle = leaf; vx.fillRect(X + 4, Y + 11 - h, 8, h); vx.fillRect(X + 3, Y + 13 - h, 10, h - 3);
+  vx.fillStyle = lit; vx.fillRect(X + 5, Y + 11 - h, 4, 1); vx.fillRect(X + 4, Y + 12 - h, 2, 1);
+  if (g >= 1) { vx.fillStyle = fruit; for (const [a, b] of [[5, 5], [9, 4], [11, 7], [6, 8], [8, 6]]) vx.fillRect(X + a, Y + b, 2, 2); if (Math.sin(time * 5 + X) > 0.6) { vx.fillStyle = '#fff'; vx.fillRect(X + 9, Y + 4, 1, 1); } }
+}
+function updateDoors(dt = 1 / 60) { for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / 80);
+  if (chestOpen && (chestOpen.gone || P.dead || Math.hypot(chestOpen.x - P.x, chestOpen.y - 6 - P.y) > 44)) closeChest();
  for (const w of walls) if (w.piece === 'door' && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
-const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), remove: icon('pick').toDataURL() };
+const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), remove: icon('pick').toDataURL() };
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
 let itemSel = null, craftFilter = 'all', wipeArm = 0;
@@ -1503,7 +1516,7 @@ function update(dt) {
 
   updateClock(dt); updateFires(dt); spawnEnemies(dt); updateEnemies(dt); updateBots(dt);
   if (boss) updateBoss(dt);
-  updateDoors(); if (roomsDirty) findRooms();
+  updateDoors(dt); if (roomsDirty) findRooms();
   for (const o of orbs) {
     o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
     const oc = o.fire ? '#ff6a2b' : '#7be08f';
@@ -1890,7 +1903,7 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   drawShadows(list, ox, oy);
   // ground telegraphs: an outline plus a fill that grows until the hit
-  for (const w of walls) if (w.type === 'plank' && !w.gone) vx.drawImage(w.piece === 'sfloor' ? ART.slab : ART.plank, Math.round(w.x - 8 - ox), Math.round(w.y - 12 - oy));
+  for (const w of walls) if (w.type === 'plank' && !w.gone) { const X = Math.round(w.x - 8 - ox), Y = Math.round(w.y - 12 - oy); vx.drawImage(w.piece === 'sfloor' ? ART.slab : w.piece === 'plot' ? ART.plot : ART.plank, X, Y); if (w.piece === 'plot') drawCrop(w, X, Y); }
   if (indoor && room) { vx.fillStyle = `rgba(255,190,110,0.16)`; for (const k of room) { const [tx, ty] = k.split(',').map(Number); vx.fillRect(tx * T - ox, ty * T - oy, T, T); } } // lamplight on the floor of your room
   if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost
     vx.fillStyle = `rgba(${c},${0.22 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`; vx.fillRect(X, Y, T, 1); vx.fillRect(X, Y + T - 1, T, 1); vx.fillRect(X, Y, 1, T); vx.fillRect(X + T - 1, Y, 1, T);
@@ -2256,13 +2269,13 @@ $('#who').addEventListener('click', () => {
 
 /* ---------- save ---------- */
 function floorData() { // what you built on the floor you're on
-  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => w.inv && Object.values(w.inv).some(v => v > 0) ? [w.x, w.y, w.piece, w.inv] : [w.x, w.y, w.piece || 'wall']),
+  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => w.inv && Object.values(w.inv).some(v => v > 0) ? [w.x, w.y, w.piece, w.inv] : w.piece === 'plot' ? [w.x, w.y, 'plot', { g: +(w.g || 0).toFixed(2) }] : [w.x, w.y, w.piece || 'wall']),
     bed: bed && !bed.gone ? [bed.x, bed.y] : null, grave: grave ? [grave.x, grave.y, grave.items] : null };
 }
 function restoreFloor(d) {
   roomsDirty = true; fires.length = 0; walls.length = 0; bed = null; grave = null; if (!d) return;
   for (const [x, y, fuel] of d.fires || []) { const f = { x, y, type: 'fire', r: 5, solid: true, fuel: fuel ?? 100 }; fires.push(f); world.add(f); }
-  for (const [x, y, piece, inv] of d.walls || []) { const w = mkPiece(x, y, piece || 'wall'); if (inv) w.inv = inv; }
+  for (const [x, y, piece, inv] of d.walls || []) { const w = mkPiece(x, y, piece || 'wall'); if (inv) piece === 'plot' ? w.g = inv.g : w.inv = inv; }
   if (d.bed) { bed = { x: d.bed[0], y: d.bed[1], type: 'bed', r: 0, solid: false }; world.add(bed); }
   if (d.grave) { grave = { x: d.grave[0], y: d.grave[1], items: d.grave[2], type: 'grave', r: 0, solid: false }; world.add(grave); }
 }
