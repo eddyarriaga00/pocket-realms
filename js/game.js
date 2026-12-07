@@ -1777,6 +1777,18 @@ function drawWater(ox, oy, i0, i1, j0, j1) { // foam that laps in and out along 
     if (solidTile(world.tileAt(wx, wy))) { vx.fillStyle = lava ? (i % 3 ? '#ffd23a' : '#fff1b8') : i % 3 ? '#7fb0e6' : '#d8ecff'; vx.fillRect(wx - ox, wy - oy, i % 3 ? (lava ? 2 : 3) : 1, 1); }
   }
 }
+function drawHeat(ox, oy) { // Floor 2: the air over lava wobbles, strip by strip
+  const c = vx.canvas, i0 = Math.floor(ox / T), i1 = Math.floor((ox + VW) / T), j0 = Math.floor(oy / T), j1 = Math.floor((oy + VH) / T);
+  const hot = (i, j) => solidTile(world.tileAt(i * T + 8, j * T + 8));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const on = hot(i, j), haze = !on && hot(i, j + 1); if (!on && !haze) continue; // the tile above a lava bank shimmers too
+    let e = i; while (e < i1 && hot(e + 1, j) === on && (on || hot(e + 1, j + 1))) e++;
+    const X = Math.max(0, i * T - ox), W = Math.min(VW, (e + 1) * T - ox) - X;
+    for (let r = haze ? 6 : 0; r < T; r += 2) { const Y = j * T + r - oy; if (Y < 0 || Y + 2 > VH || W < 3) continue;
+      const d = Math.round(Math.sin(time * 4.2 + (j * T + r) * 0.55) * (haze ? 0.8 : 1.25)); if (d) vx.drawImage(c, X, Y, W, 2, X + d, Y, W, 2); }
+    i = e;
+  }
+}
 function stepMark(e) { // footprints in snow and sand
   if (e.fx === undefined) { e.fx = e.x; e.fy = e.y; }
   if (Math.hypot(e.x - e.fx, e.y - e.fy) < 6) return;
@@ -1852,7 +1864,7 @@ function draw() {
   if (indoor && room) { vx.fillStyle = `rgba(255,190,110,0.16)`; for (const k of room) { const [tx, ty] = k.split(',').map(Number); vx.fillRect(tx * T - ox, ty * T - oy, T, T); } } // lamplight on the floor of your room
   if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost
     vx.fillStyle = `rgba(${c},${0.22 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`; vx.fillRect(X, Y, T, 1); vx.fillRect(X, Y + T - 1, T, 1); vx.fillRect(X, Y, 1, T); vx.fillRect(X + T - 1, Y, 1, T);
-    if (ok && buildPiece !== 'remove' && buildPiece !== 'floor') { vx.globalAlpha = 0.55; vx.drawImage(ART[buildPiece === 'wall' ? 'hwall' : buildPiece], X, Y - 8); vx.globalAlpha = 1; } }
+    if (ok && buildPiece !== 'remove' && kindOf(buildPiece) !== 'plank') { vx.globalAlpha = 0.55; vx.drawImage(ART[buildPiece === 'wall' ? 'hwall' : buildPiece], X, Y - 8); vx.globalAlpha = 1; } }
   for (const g of ghosts) { vx.globalAlpha = g.life * 1.6; vx.drawImage(ghostArt(g.face), Math.round(g.x - 12 - ox), Math.round(g.y - 29 - oy)); } vx.globalAlpha = 1; // dash afterimages
   for (const f of flames) { // burning ground left by the Stag's charge
     const X = Math.round(f.x - ox), Y = Math.round(f.y - oy), k = Math.min(1, f.life / 0.8), h = Math.round((2 + Math.sin(time * 18 + f.x) * 1.5 + 2) * k);
@@ -1963,6 +1975,7 @@ function draw() {
     }
   }
   for (const p of parts) if (p.col === 'ghost') { vx.globalAlpha = p.life / p.max * 0.4; vx.drawImage(heroArt.flash[p.face][0], Math.round(p.x - 12 - ox), Math.round(p.y - 29 - oy)); vx.globalAlpha = 1; }
+  if (FLOOR === 2) drawHeat(ox, oy);
   drawRoofs(ox, oy, 1 / 60);
   for (const s of slashes) drawSlash(s, ox, oy);
   for (const o of orbs) { const x = Math.round(o.x - ox), y = Math.round(o.y - oy), f = o.fire; vx.fillStyle = f ? '#b8321c' : '#2c8a4a'; vx.fillRect(x - 2, y - 2, 5, 5); vx.fillStyle = f ? '#ff8a3a' : '#7be08f'; vx.fillRect(x - 1, y - 2, 3, 5); vx.fillRect(x - 2, y - 1, 5, 3); vx.fillStyle = f ? '#fff1b8' : '#e9fff0'; vx.fillRect(x, y - 1, 1, 1);
