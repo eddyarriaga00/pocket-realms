@@ -1,7 +1,7 @@
 /* PocketRealms v0.2 "The Long Night": the playable slice.
    Gather, craft, keep your fire fed, survive the night, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { canvas, sprite, flip, silhouette, pixelize, heroSprites, HAIRS, SLIME, SHADE, HARE, WOLF, WOLF_PAL, drawHollow,
-  makePine, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
+  makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
 import { T, N, GRASS, FOREST, SNOW, SHORE, STONE, genWorld, renderGround, renderMinimap, solidTile } from './world.js';
 import { Net } from './net.js';
 import { unlock, sfx, music, setMuted, isMuted } from './audio.js';
@@ -16,13 +16,15 @@ const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 /* ---------- screen ---------- */
 const view = $('#view'), vx = view.getContext('2d');
 const ui = $('#ui'), ux = ui.getContext('2d');
-const lights = canvas(1, 1), lx = lights.getContext('2d');
+const lights = canvas(1, 1), lx = lights.getContext('2d', { willReadFrequently: true });
+const shadowC = canvas(1, 1), shx = shadowC.getContext('2d');
+let vig = null;
 let S = 2, VW = 200, VH = 400, DPR = 1;
 function resize() {
   const w = innerWidth, h = innerHeight;
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
-  view.width = lights.width = VW; view.height = lights.height = VH;
+  view.width = lights.width = shadowC.width = VW; view.height = lights.height = shadowC.height = VH; vig = makeVignette(VW, VH);
   view.style.width = VW * S + 'px'; view.style.height = VH * S + 'px';
   DPR = Math.min(2, devicePixelRatio || 1);
   ui.width = w * DPR; ui.height = h * DPR; ui.style.width = w + 'px'; ui.style.height = h + 'px';
@@ -36,7 +38,8 @@ const world = genWorld(SEED);
 const ground = renderGround(world);
 const miniBase = renderMinimap(world);
 const ART = {
-  pine: [0, 1, 2, 3].map(v => makePine(false, v)), pineSnow: [0, 1, 2, 3].map(v => makePine(true, v)),
+  pine: [0, 1, 2, 3].map(v => [makePine(false, v), makePine(false, v, 1)]), pineSnow: [0, 1, 2, 3].map(v => [makePine(true, v), makePine(true, v, 1)]),
+  oak: [0, 1].map(v => [makeOak(v), makeOak(v, 1)]), clouds: makeClouds(128),
   rock: makeRock(false), rockSnow: makeRock(true), ore: makeRock(true, true), bush: makeBush(true), bushBare: makeBush(false),
   slime: sprite(SLIME), shade: sprite(SHADE), hare: sprite(HARE), wolf: WOLF.map(w => sprite(w, WOLF_PAL)),
   wall: makeWall(), bed: makeBed(), grave: makeGrave(),
@@ -105,7 +108,8 @@ const P = {
 };
 let heroArt = heroSprites(P.scarf);
 const clock = { t: 0.06, day: 1, night: false, blizzard: false, hollowAt: 0 };
-let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], teles = [], flakes = [], decals = [];
+let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], teles = [], flakes = [], decals = [], critters = [], impacts = [];
+let flockT = 12;
 const fires = [], walls = [];
 let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
@@ -312,7 +316,7 @@ function doAttack() {
 function harvest(o) {
   o.wob = 0.25;
   if (o.type === 'rock' && o.ore && !P.pick) { float(o.x, o.y - 12, 'Needs a Stone Pick', '#ffb347'); sfx('deny'); return; }
-  P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025);
+  P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025); impacts.push({ x: o.x, y: o.y - (o.type === 'tree' ? 10 : 5), life: 0.1, max: 0.1 });
   if (o.type === 'tree') {
     o.hp--; sfx('chop'); give('wood', 1, o.x, o.y - 14); gainXP(1); burst(o.x, o.y - 10, o.snowy ? '#eef5fc' : '#4f9e7f', 5, 30);
     if (o.hp <= 0) { o.down = true; o.regrow = 100; sfx('fell'); give('wood', 2, o.x, o.y - 22, true); burst(o.x, o.y - 12, '#6b4630', 10, 50); shake(0.15); }
@@ -340,7 +344,7 @@ function damage(e, n, a, o = {}) {
     sfx(o.crit ? 'crit' : 'hit'); stop(o.crit ? 0.09 : o.fin ? 0.1 : 0.045); shake(o.crit || o.fin ? 0.25 : 0.12, a, o.fin ? 3 : 1.5);
     buzz(o.crit ? 15 : 8);
   }
-  burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35);
+  burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
     e.dead = true; P.stats.kills++;
     burst(e.x, e.y - 4, KIND[e.kind].col, 14, 65, 0.6); burst(e.x, e.y - 4, '#ffffff', 4, 30, 0.2);
@@ -398,7 +402,7 @@ function summonBoss(why) {
 function hitBoss(n, bot = false, crit = false) {
   if (!boss || boss.phase !== 'fight') return;
   boss.hp -= n;
-  if (!bot) { boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? n + '!' : String(n), crit ? '#ffd23a' : n > 10 ? '#bfe6ff' : '#ffe08a', crit || n > 10); }
+  if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? n + '!' : String(n), crit ? '#ffd23a' : n > 10 ? '#bfe6ff' : '#ffe08a', crit || n > 10); }
   if (!boss.rage && boss.hp < boss.max / 2) {
     boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; toast('The Hollow is enraged! It calls the shades.', 2600);
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; enemies.push(mkEnemy('shade', boss.x + Math.cos(a) * 40, boss.y + Math.sin(a) * 30, true)); }
@@ -497,6 +501,7 @@ function updateSurvival(dt) {
 }
 function updateFires(dt) {
   for (const f of fires) if (f.fuel > 0 && !f.gone) {
+    if ((f.smokeT = (f.smokeT || 0) - dt) <= 0 && parts.length < 420) { f.smokeT = 0.16; parts.push({ x: f.x + rand(-1.5, 1.5), y: f.y - 9, vx: rand(1, 5) + (clock.blizzard ? 22 : 0), vy: -rand(9, 14), life: 2.4, max: 2.4, col: 'smoke', grav: -2, sz: 1 }); }
     f.fuel = Math.max(0, f.fuel - dt * 100 / 170);
     if (f.fuel === 0) { burst(f.x, f.y - 3, '#6b7789', 8, 20, 0.8, -20); if (Math.hypot(f.x - P.x, f.y - P.y) < 120) toast('A fire went out. Feed it wood to relight it.'); }
   }
@@ -795,6 +800,9 @@ function update(dt) {
   } else if (revive) updateRevive(dt);
   P.trail.unshift({ x: P.x, y: P.y }); if (P.trail.length > 10) P.trail.pop();
   for (const b of bots) { b.trail.unshift({ x: b.x, y: b.y }); if (b.trail.length > 10) b.trail.pop(); }
+  if (!P.dead) stepMark(P); for (const b of bots) stepMark(b);
+  updateCritters(dt);
+  for (const s of impacts) s.life -= dt; impacts = impacts.filter(s => s.life > 0);
 
   updateClock(dt); updateFires(dt); spawnEnemies(dt); updateEnemies(dt); updateBots(dt);
   if (boss) updateBoss(dt);
@@ -875,17 +883,18 @@ function drawSlash(s, ox, oy) {
 }
 function drawFire(f, ox, oy) {
   const x = Math.round(f.x - ox), y = Math.round(f.y - oy);
-  vx.fillStyle = '#6b7789'; for (const [a, b] of [[-5, 0], [4, 0], [-3, 2], [2, 2], [-1, -1]]) vx.fillRect(x + a, y + b, 2, 2);
-  vx.fillStyle = '#5a3b26'; vx.fillRect(x - 4, y - 1, 8, 2); vx.fillStyle = '#7a5236'; vx.fillRect(x - 2, y - 2, 5, 1);
-  if (f.fuel <= 0) { vx.fillStyle = Math.sin(time * 3 + f.x) > 0 ? '#ff6a2b' : '#8a2a10'; vx.fillRect(x - 1, y - 2, 2, 1); return; }
-  const hmax = 2 + f.fuel / 100 * 4;
-  for (let i = 0; i < 7; i++) {
-    const h = Math.round(1 + (Math.sin(time * 13 + i * 2.1) + 1) * hmax / 2), fx = x - 3 + i;
-    vx.fillStyle = '#ff6a2b'; vx.fillRect(fx, y - 2 - h, 1, h);
-    if (h > 3) { vx.fillStyle = '#ffb347'; vx.fillRect(fx, y - 1 - h + 2, 1, h - 3); }
-    if (h > 5 && i > 1 && i < 5) { vx.fillStyle = '#fff1b8'; vx.fillRect(fx, y - 3, 1, 2); }
+  vx.fillStyle = 'rgba(20,14,10,.35)'; vx.fillRect(x - 6, y - 1, 13, 3); // scorched ground
+  for (const [a, b, c] of [[-6, -1, '#5e6a80'], [5, -1, '#5e6a80'], [-4, 1, '#6f7b90'], [3, 1, '#6f7b90'], [-1, 2, '#848fa3'], [-5, -3, '#848fa3'], [4, -3, '#848fa3']]) { vx.fillStyle = '#2b3242'; vx.fillRect(x + a, y + b + 1, 2, 1); vx.fillStyle = c; vx.fillRect(x + a, y + b, 2, 1); }
+  vx.fillStyle = '#3c271a'; vx.fillRect(x - 4, y - 1, 9, 2); vx.fillStyle = '#7a5236'; vx.fillRect(x - 4, y - 2, 4, 1); vx.fillRect(x + 1, y - 2, 4, 1); vx.fillStyle = '#a5754c'; vx.fillRect(x - 3, y - 2, 2, 1);
+  if (f.fuel <= 0) { vx.fillStyle = Math.sin(time * 3 + f.x) > 0 ? '#ff6a2b' : '#8a2a10'; vx.fillRect(x - 1, y - 2, 2, 1); vx.fillStyle = '#2a1c12'; vx.fillRect(x - 3, y - 2, 1, 1); return; }
+  vx.fillStyle = '#ffb347'; vx.fillRect(x - 3, y - 1, 7, 1); // coals
+  const hmax = 3 + f.fuel / 100 * 5, LAY = ['#b8321c', '#ff6a2b', '#ffb347', '#fff1b8'];
+  for (let i = 0; i < 9; i++) {
+    const edge = Math.abs(i - 4), fx = x - 4 + i;
+    const h = Math.round((hmax - edge * 1.15) * (0.72 + 0.28 * Math.sin(time * 14 + i * 1.9)) + (Math.sin(time * 31 + i * 5) > 0.92 ? 2 : 0));
+    for (let l = 0; l < 4; l++) { const hh = h - l * 2; if (hh <= 0) break; vx.fillStyle = LAY[l]; vx.fillRect(fx, y - 2 - hh, 1, hh); }
   }
-  if (Math.random() < 0.15) parts.push({ x: f.x + rand(-2, 2), y: f.y - 6, vx: rand(-4, 4), vy: -20, life: 0.8, max: 0.8, col: '#ffb347', grav: 0, sz: 1 });
+  if (Math.random() < 0.18) parts.push({ x: f.x + rand(-2, 2), y: f.y - 7, vx: rand(-6, 6), vy: -rand(18, 30), life: rand(0.5, 1), max: 1, col: Math.random() < 0.5 ? '#ffb347' : '#ffe08a', grav: 0, sz: 1 });
 }
 function drawShrine(o, ox, oy) {
   const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
@@ -904,6 +913,7 @@ function drawBell(o, ox, oy) {
 function drawDecal(d, ox, oy) {
   const x = Math.round(d.x - ox), y = Math.round(d.y - oy), a = Math.min(1, d.life / 6);
   vx.globalAlpha = a * 0.8;
+  if (d.kind === 'foot') { vx.fillStyle = d.snow ? '#a3b6d2' : '#a2a98c'; vx.fillRect(x, y, d.side ? 2 : 1, d.side ? 1 : 2); vx.globalAlpha = 1; return; }
   if (d.kind === 'slime') { vx.fillStyle = '#2e9488'; vx.fillRect(x - 4, y - 1, 8, 2); vx.fillRect(x - 2, y - 2, 5, 1); vx.fillStyle = '#5fd6c4'; vx.fillRect(x - 1, y - 1, 2, 1); }
   else if (d.kind === 'shade') { vx.fillStyle = '#1a2f5a'; vx.fillRect(x - 3, y - 1, 6, 2); vx.fillRect(x + 3, y, 2, 1); vx.fillStyle = '#7be08f'; vx.fillRect(x, y - 1, 1, 1); }
   else { vx.fillStyle = '#c3cfe0'; vx.fillRect(x - 3, y - 1, 2, 1); vx.fillRect(x + 1, y, 3, 1); vx.fillRect(x - 1, y + 1, 1, 1); }
@@ -924,39 +934,177 @@ function questTarget() {
   return best;
 }
 let qtCache = null, qtT = 0;
+
+/* ---------- light, shadow, water, life ---------- */
+const AMB = [[0, [50, 62, 128]], [0.025, [92, 86, 150]], [0.06, [255, 176, 160]], [0.11, [255, 236, 220]], [0.18, [255, 255, 255]],
+  [0.44, [255, 255, 255]], [0.52, [255, 234, 194]], [0.58, [255, 184, 126]], [0.625, [210, 120, 122]], [0.66, [96, 82, 150]], [0.69, [50, 62, 128]], [1, [50, 62, 128]]];
+function ambient() {
+  const t = clock.t; let k = 1; while (k < AMB.length - 1 && AMB[k][0] < t) k++;
+  const [t0, a] = AMB[k - 1], [t1, b] = AMB[k], u = clamp((t - t0) / (t1 - t0 || 1), 0, 1);
+  let c = a.map((v, i) => v + (b[i] - v) * u);
+  if (clock.blizzard) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.5 + g * 0.42, c[1] * 0.5 + g * 0.47, c[2] * 0.5 + g * 0.55]; }
+  if (boss) c = [c[0] * 0.8, c[1] * 0.92, c[2] * 0.86];
+  return c;
+}
+const BAYD = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+function ditherLight(ox, oy) { // ordered-dither the light map into 20-step bands, anchored to the world so it doesn't crawl
+  const id = lx.getImageData(0, 0, VW, VH), a = id.data, ST = 20;
+  for (let y = 0; y < VH; y++) {
+    const row = ((y + oy) & 3) * 4;
+    for (let x = 0, i = y * VW * 4; x < VW; x++, i += 4) {
+      const th = BAYD[row + ((x + ox) & 3)] * ST;
+      a[i] = ((a[i] + th) / ST | 0) * ST; a[i + 1] = ((a[i + 1] + th) / ST | 0) * ST; a[i + 2] = ((a[i + 2] + th) / ST | 0) * ST;
+    }
+  }
+  lx.putImageData(id, 0, 0);
+}
+function sunVec() { // shadows swing from west (morning) to east (evening) and stretch when the sun is low
+  const u = clamp((clock.t - 0.02) / 0.62, 0, 1), c = Math.cos(u * Math.PI);
+  const day = clamp(Math.min((clock.t - 0.03) / 0.05, (0.63 - clock.t) / 0.05), 0, 1);
+  return { kx: -c * 1.05, ky: 0.3 + 0.34 * Math.abs(c), a: 0.32 * day * (clock.blizzard ? 0.4 : 1) };
+}
+function drawShadows(list, ox, oy) {
+  const sv = sunVec(); if (sv.a < 0.02) return;
+  shx.setTransform(1, 0, 0, 1, 0, 0); shx.globalCompositeOperation = 'source-over'; shx.clearRect(0, 0, VW, VH);
+  const cast = (img, dx, dy, base) => { const h = base - dy; shx.setTransform(1, 0, -sv.kx, -sv.ky, Math.round(dx + sv.kx * h), Math.round(base + sv.ky * h)); shx.drawImage(img, 0, 0); };
+  for (const it of list) {
+    if (it.o) {
+      const o = it.o, x = Math.round(o.x - ox), y = Math.round(o.y - oy);
+      if (o.type === 'tree' && !o.down) { if (o.oak) cast(ART.oak[o.v % 2][0], x - 11, y - 26, y); else cast((o.snowy ? ART.pineSnow : ART.pine)[o.v][0], x - 9, y - 28, y); }
+      else if (o.type === 'rock' && !o.down) cast(ART.rock, x - 7, y - 9, y);
+      else if (o.type === 'bush') cast(ART.bush, x - 6, y - 9, y);
+      else if (o.type === 'wall') cast(ART.wall, x - 8, y - 20, y + 1);
+      else if (o.type === 'grave') cast(ART.grave, x - 5, y - 12, y);
+    } else if (it.e) {
+      const e = it.e, x = Math.round(e.x - ox), y = Math.round(e.y - oy);
+      if (e.kind === 'slime') cast(ART.slime, x - 5, y - 8, y);
+      else if (e.kind === 'hare') cast(ART.hare, x - 5, y - 8, y);
+      else if (e.kind === 'wolf' && e.fade > 0.5) cast(ART.wolf[0], x - 8, y - 11, y);
+    } else {
+      const e = it.me ? (P.dead ? null : P) : it.b || null; if (!e) continue;
+      const art = it.me ? heroArt : e.art; cast(art[e.face][frameOf(e)], Math.round(e.x - 6 - ox), Math.round(e.y - 16 - oy), Math.round(e.y - oy));
+    }
+  }
+  shx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const c of critters) if (c.kind === 'bird') shx.fillRect(Math.round(c.x - ox + sv.kx * c.h) - 1, Math.round(c.y - oy + sv.ky * c.h), 3, 1);
+  shx.globalCompositeOperation = 'source-in'; shx.fillStyle = '#16244a'; shx.fillRect(0, 0, VW, VH); shx.globalCompositeOperation = 'source-over';
+  vx.globalAlpha = sv.a; vx.drawImage(shadowC, 0, 0); vx.globalAlpha = 1;
+}
+function drawClouds(ox, oy) {
+  const sv = sunVec(); if (sv.a < 0.02) return;
+  const size = 384, wx = time * 7, wy = time * 2.5;
+  const sx0 = -((((ox - wx) % size) + size) % size), sy0 = -((((oy - wy) % size) + size) % size);
+  vx.imageSmoothingEnabled = true; vx.globalAlpha = 0.16 * sv.a / 0.32;
+  for (let y = sy0; y < VH; y += size) for (let x = sx0; x < VW; x += size) vx.drawImage(ART.clouds, x, y, size, size);
+  vx.globalAlpha = 1; vx.imageSmoothingEnabled = false;
+}
+function drawWater(ox, oy, i0, i1, j0, j1) { // foam that laps in and out along every shore
+  const ph = time * 1.3;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const arr = ground.foam[j * N + i]; if (!arr) continue;
+    for (let k = 0; k < arr.length; k++) {
+      const v = arr[k], X = v & 2047, Y = (v >> 11) & 2047, d = v >> 22;
+      const reach = 2.2 + 2.1 * Math.sin(ph + X * 0.05 + Y * 0.035);
+      if (d > reach + 0.5) continue;
+      vx.fillStyle = d > reach - 0.6 ? '#f4f9ff' : d <= 1 ? 'rgba(236,246,255,.75)' : 'rgba(170,210,248,.45)';
+      vx.fillRect(X - ox, Y - oy, 1, 1);
+    }
+  }
+  const tick = Math.floor(time * 2);
+  for (let i = 0; i < 18; i++) { // glints on open water
+    const wx = ox + ((i * 97 + tick * 31) % VW), wy = oy + ((i * 53 + tick * 17) % VH);
+    if (solidTile(world.tileAt(wx, wy))) { vx.fillStyle = i % 3 ? '#7fb0e6' : '#d8ecff'; vx.fillRect(wx - ox, wy - oy, i % 3 ? 3 : 1, 1); }
+  }
+}
+function stepMark(e) { // footprints in snow and sand
+  if (e.fx === undefined) { e.fx = e.x; e.fy = e.y; }
+  if (Math.hypot(e.x - e.fx, e.y - e.fy) < 6) return;
+  e.fx = e.x; e.fy = e.y; const t = world.tileAt(e.x, e.y); if (t !== SNOW && t !== SHORE) return;
+  e.side = -(e.side || 1); const side = e.face === 'left' || e.face === 'right';
+  decals.push({ kind: 'foot', x: e.x + (side ? 0 : e.side * 1.5), y: e.y + (side ? e.side : 0), life: 22, snow: t === SNOW, side });
+  if (decals.length > 260) decals.shift();
+}
+function updateCritters(dt) {
+  const count = k => { let n = 0; for (const c of critters) if (c.kind === k) n++; return n; };
+  const spot = () => { const x = P.x + rand(-VW / 2, VW / 2), y = P.y + rand(-VH / 2, VH / 2); return [x, y, world.tileAt(x, y)]; };
+  if (clock.night && count('fly') < 18 && Math.random() < dt * 8) { const [x, y, t] = spot(); if ((t === GRASS || t === FOREST) && !clock.blizzard) critters.push({ kind: 'fly', x, y, h: rand(3, 12), t: rand(0, 9), life: rand(8, 16), glow: 0 }); }
+  if (!clock.night && !clock.blizzard && clock.t > 0.08 && count('bfly') < 4 && Math.random() < dt * 0.7) { const [x, y, t] = spot(); if (t === GRASS) critters.push({ kind: 'bfly', x, y, h: 8, t: rand(0, 9), life: rand(12, 24), vx: rand(-10, 10), vy: rand(-8, 8), col: pick(['#f2e6a0', '#f4b6c8', '#b9d4ff', '#ffffff']) }); }
+  if ((flockT -= dt) <= 0) {
+    flockT = rand(22, 45);
+    if (!clock.night) { const dir = Math.random() < 0.5 ? 1 : -1, y0 = P.y + rand(-VH / 3, VH / 4), n = 3 + (Math.random() * 4 | 0);
+      for (let k = 0; k < n; k++) critters.push({ kind: 'bird', x: P.x - dir * (VW / 2 + 30 + k * 7), y: y0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6, h: 50 + rand(-6, 6), vx: dir * rand(44, 50), t: rand(0, 3), life: 14 }); }
+  }
+  for (const c of critters) {
+    c.t += dt; c.life -= dt;
+    if (c.kind === 'fly') { c.x += Math.sin(c.t * 0.9 + c.h) * 9 * dt; c.y += Math.cos(c.t * 0.7 + c.h) * 7 * dt; c.glow = Math.max(0, Math.sin(c.t * 2.4 + c.h * 3)) * Math.min(1, c.life / 2); if (!clock.night) c.life = Math.min(c.life, 1); }
+    else if (c.kind === 'bfly') { c.vx = clamp(c.vx + rand(-50, 50) * dt, -16, 16); c.vy = clamp(c.vy + rand(-50, 50) * dt, -12, 12); c.x += c.vx * dt; c.y += c.vy * dt; c.h = 9 + Math.sin(c.t * 2.5) * 3; if (clock.night) c.life = 0; }
+    else c.x += c.vx * dt;
+  }
+  critters = critters.filter(c => c.life > 0 && Math.abs(c.x - P.x) < 420 && Math.abs(c.y - P.y) < 520);
+}
+function drawCritters(ox, oy, glowPass) {
+  for (const c of critters) {
+    const X = Math.round(c.x - ox), Y = Math.round(c.y - c.h - oy);
+    if (X < -4 || Y < -4 || X > VW + 4 || Y > VH + 4) continue;
+    if (glowPass) {
+      if (c.kind !== 'fly' || c.glow < 0.05) continue;
+      vx.globalAlpha = c.glow; vx.fillStyle = '#f2ffb0'; vx.fillRect(X, Y, 1, 1);
+      vx.globalAlpha = c.glow * 0.35; vx.fillStyle = '#c8ff70'; vx.fillRect(X - 1, Y, 3, 1); vx.fillRect(X, Y - 1, 1, 3); vx.globalAlpha = 1;
+    } else if (c.kind === 'bfly') {
+      const open = Math.floor(c.t * 10) % 2; vx.fillStyle = c.col;
+      if (open) { vx.fillRect(X - 1, Y - 1, 1, 2); vx.fillRect(X + 1, Y - 1, 1, 2); } else vx.fillRect(X, Y - 2, 1, 2);
+      vx.fillStyle = '#26303f'; vx.fillRect(X, Y, 1, 1);
+    } else if (c.kind === 'bird') {
+      const up = Math.floor(c.t * 5 + c.h) % 2; vx.fillStyle = '#26303f';
+      vx.fillRect(X, Y, 1, 1); vx.fillRect(X - 1, Y - up, 1, 1); vx.fillRect(X + 1, Y - up, 1, 1);
+      vx.fillRect(X - 2, Y + (up ? -2 : 1), 1, 1); vx.fillRect(X + 2, Y + (up ? -2 : 1), 1, 1);
+    }
+  }
+}
+function makeVignette(w, h) {
+  const c = canvas(w, h), x = c.getContext('2d'), g = x.createRadialGradient(w / 2, h * 0.47, Math.min(w, h) * 0.42, w / 2, h * 0.47, Math.max(w, h) * 0.72);
+  g.addColorStop(0, 'rgba(6,10,24,0)'); g.addColorStop(1, 'rgba(6,10,24,.42)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  return c;
+}
+
 function draw() {
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
   const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy);
   vx.fillStyle = '#27497d'; vx.fillRect(0, 0, VW, VH);
   vx.drawImage(ground, ox, oy, VW, VH, 0, 0, VW, VH);
-  for (let i = 0; i < 14; i++) { const wx = ox + ((i * 97 + Math.floor(time * 2) * 31) % VW), wy = oy + ((i * 53 + Math.floor(time * 2) * 17) % VH); if (solidTile(world.tileAt(wx, wy))) { vx.fillStyle = '#8fb8e6'; vx.fillRect(wx - ox, wy - oy, 3, 1); } }
-  for (const d of decals) drawDecal(d, ox, oy);
-  // ground telegraphs: an outline plus a fill that grows until the hit
-  for (const t of teles) {
-    const u = 1 - t.t / t.max; vx.fillStyle = `rgba(123,224,143,${0.35 + u * 0.4})`;
-    for (let a = 0; a < 6.28; a += 0.08) vx.fillRect(Math.round(t.x - ox + Math.cos(a) * t.r), Math.round(t.y - oy + Math.sin(a) * t.r * 0.6), 2, 1);
-    vx.fillStyle = `rgba(123,224,143,${0.12 + u * 0.22})`; vx.beginPath(); vx.ellipse(t.x - ox, t.y - oy, t.r * u, t.r * u * 0.6, 0, 0, 7); vx.fill();
-  }
-  const list = [];
-  const inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
   const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);
   const j0 = Math.max(0, Math.floor(oy / T) - 2), j1 = Math.min(N - 1, Math.floor((oy + VH) / T) + 3);
+  drawWater(ox, oy, i0, i1, j0, j1);
+  for (const d of decals) drawDecal(d, ox, oy);
+  const list = [];
+  const inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) if (!o.gone) list.push({ y: o.type === 'bed' || o.type === 'grave' ? o.y - 6 : o.y, o });
   for (const e of enemies) if (inView(e.x, e.y)) list.push({ y: e.y, e });
   for (const b of bots) if (inView(b.x, b.y)) list.push({ y: b.y, b });
   for (const [, p] of net.peers) if (inView(p.rx, p.ry)) list.push({ y: p.ry, p });
   list.push({ y: P.y, me: true });
   list.sort((a, b) => a.y - b.y);
+  drawShadows(list, ox, oy);
+  // ground telegraphs: an outline plus a fill that grows until the hit
+  for (const t of teles) {
+    const u = 1 - t.t / t.max; vx.fillStyle = `rgba(123,224,143,${0.35 + u * 0.4})`;
+    for (let a = 0; a < 6.28; a += 0.08) vx.fillRect(Math.round(t.x - ox + Math.cos(a) * t.r), Math.round(t.y - oy + Math.sin(a) * t.r * 0.6), 2, 1);
+    vx.fillStyle = `rgba(123,224,143,${0.12 + u * 0.22})`; vx.beginPath(); vx.ellipse(t.x - ox, t.y - oy, t.r * u, t.r * u * 0.6, 0, 0, 7); vx.fill();
+  }
   for (const it of list) {
     if (it.o) {
       const o = it.o, x = Math.round(o.x - ox), y = Math.round(o.y - oy), w = o.wob > 0 ? Math.round(Math.sin(o.wob * 60)) : 0;
       if (o.type === 'tree') {
         if (o.down) vx.drawImage(ART.stump, x - 3, y - 3);
         else {
+          vx.fillStyle = 'rgba(12,28,36,.3)'; vx.fillRect(x - 4, y - 1, 9, 2); vx.fillRect(x - 3, y + 1, 7, 1);
           const behind = !P.dead && P.y < o.y && P.y > o.y - 30 && Math.abs(P.x - o.x) < 11; // canopy fade
           if (behind) vx.globalAlpha = 0.42;
-          vx.drawImage((o.snowy ? ART.pineSnow : ART.pine)[o.v], x - 9 + w, y - 28); vx.globalAlpha = 1;
+          const sw = Math.sin(time * (clock.blizzard ? 3.4 : 1.7) + o.x * 0.11 + o.y * 0.07) > (clock.blizzard ? -0.1 : 0.55) ? 1 : 0;
+          if (o.oak) vx.drawImage(ART.oak[o.v % 2][sw], x - 11 + w, y - 26);
+          else vx.drawImage((o.snowy ? ART.pineSnow : ART.pine)[o.v][sw], x - 9 + w, y - 28);
+          vx.globalAlpha = 1;
         }
       }
       else if (o.type === 'rock') { if (!o.down) vx.drawImage(o.ore ? ART.ore : o.snowy ? ART.rockSnow : ART.rock, x - 7 + w, y - 9); }
@@ -1002,34 +1150,60 @@ function draw() {
   for (const p of parts) if (p.col === 'ghost') { vx.globalAlpha = p.life / p.max * 0.4; vx.drawImage(heroArt.flash[p.face][0], Math.round(p.x - 6 - ox), Math.round(p.y - 10 - oy)); vx.globalAlpha = 1; }
   for (const s of slashes) drawSlash(s, ox, oy);
   for (const o of orbs) { const x = Math.round(o.x - ox), y = Math.round(o.y - oy); vx.fillStyle = '#2c8a4a'; vx.fillRect(x - 2, y - 2, 5, 5); vx.fillStyle = '#7be08f'; vx.fillRect(x - 1, y - 2, 3, 5); vx.fillRect(x - 2, y - 1, 5, 3); vx.fillStyle = '#e9fff0'; vx.fillRect(x, y - 1, 1, 1); }
-  for (const p of parts) if (p.col !== 'ghost') { vx.globalAlpha = Math.min(1, p.life / p.max * 1.5); vx.fillStyle = p.col; vx.fillRect(Math.round(p.x - ox), Math.round(p.y - oy), p.sz, p.sz); }
-  vx.globalAlpha = 1;
-
-  // night: stepped pools of light cut out of the dark
-  const dk = Math.min(0.9, darkness(clock.t) + (boss ? 0.1 : 0) + (clock.blizzard && clock.night ? 0.06 : 0));
-  if (dk > 0.01) {
-    lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, VW, VH);
-    lx.fillStyle = `rgba(8,12,34,${dk})`; lx.fillRect(0, 0, VW, VH);
-    lx.globalCompositeOperation = 'destination-out';
-    const hole = (x, y, r) => { for (const [k, a] of [[1, 0.3], [0.78, 0.55], [0.56, 1]]) { lx.fillStyle = `rgba(0,0,0,${a})`; lx.beginPath(); lx.arc(Math.round(x - ox), Math.round(y - oy), r * k, 0, 7); lx.fill(); } };
-    hole(P.x, P.y - 6, 30 + (P.blade >= 2 ? 8 : 0));
-    for (const f of fires) if (!f.gone) hole(f.x, f.y - 4, fireR(f) + Math.sin(time * 9 + f.x) * 2);
-    hole(world.spawn.x, world.spawn.y - 10, 46);
-    for (const b of bots) if (inView(b.x, b.y)) hole(b.x, b.y - 6, 18);
-    for (const o of orbs) hole(o.x, o.y, 12);
-    for (const b of bolts) hole(b.x1, b.y1, 40);
-    vx.drawImage(lights, 0, 0);
-    vx.globalCompositeOperation = 'lighter';
-    for (const f of fires) if (f.fuel > 0 && !f.gone) { vx.fillStyle = `rgba(255,120,40,${0.07 * dk})`; vx.beginPath(); vx.arc(f.x - ox, f.y - 4 - oy, fireR(f) * 0.7, 0, 7); vx.fill(); }
-    vx.globalCompositeOperation = 'source-over';
-    for (const e of enemies) if (e.kind === 'wolf' && inView(e.x, e.y)) { vx.fillStyle = '#ff5a6b'; vx.fillRect(Math.round(e.x - ox + (e.face > 0 ? 3 : -4)), Math.round(e.y - oy - 8), 1, 1); }
+  for (const p of parts) {
+    if (p.col === 'ghost') continue;
+    if (p.col === 'smoke') { const u = 1 - p.life / p.max, z = 1 + Math.floor(u * 3.5); vx.fillStyle = `rgba(196,204,218,${0.55 * (1 - u)})`; vx.fillRect(Math.round(p.x - ox - z / 2), Math.round(p.y - oy - z / 2), z, z); continue; }
+    vx.globalAlpha = Math.min(1, p.life / p.max * 1.5); vx.fillStyle = p.col; vx.fillRect(Math.round(p.x - ox), Math.round(p.y - oy), p.sz, p.sz);
   }
-  if (clock.t > 0.54 && clock.t < 0.68) { vx.fillStyle = `rgba(255,120,70,${0.09 * Math.sin((clock.t - 0.54) / 0.14 * Math.PI)})`; vx.fillRect(0, 0, VW, VH); }
+  vx.globalAlpha = 1;
+  drawCritters(ox, oy, false);
+  drawClouds(ox, oy);
+
+  // light: an ambient colour for the time of day plus coloured lights, dithered into bands and multiplied over the scene
+  const amb = ambient(), lum = amb[0] + amb[1] + amb[2], nightK = clamp((700 - lum) / 420, 0, 1);
+  if (lum < 762 || bolts.length) {
+    lx.globalCompositeOperation = 'source-over'; lx.fillStyle = `rgb(${amb[0] | 0},${amb[1] | 0},${amb[2] | 0})`; lx.fillRect(0, 0, VW, VH);
+    lx.globalCompositeOperation = 'lighter';
+    const glow = (x, y, r, c, k) => {
+      const X = Math.round(x - ox), Y = Math.round(y - oy); if (k <= 0.01 || X < -r || Y < -r || X > VW + r || Y > VH + r) return;
+      const g = lx.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(${c},${k})`); g.addColorStop(0.5, `rgba(${c},${k * 0.6})`); g.addColorStop(1, `rgba(${c},0)`);
+      lx.fillStyle = g; lx.fillRect(X - r, Y - r, r * 2, r * 2);
+    };
+    if (!P.dead) glow(P.x, P.y - 6, 40 + (P.blade >= 2 ? 10 : 0), P.blade >= 2 ? '140,185,255' : '160,172,210', 0.8 * nightK);
+    for (const f of fires) if (!f.gone) glow(f.x, f.y - 4, (f.fuel > 0 ? fireR(f) * 1.5 : 14) + Math.sin(time * 9 + f.x) * 2 + Math.sin(time * 23 + f.y), '255,128,44', (f.fuel > 0 ? 1.3 : 0.45) * nightK);
+    glow(world.spawn.x, world.spawn.y - 14, 50, '90,200,130', 0.5 * nightK);
+    for (const b of bots) glow(b.x, b.y - 6, 24, '160,172,210', 0.45 * nightK);
+    for (const o of orbs) glow(o.x, o.y, 18, '110,230,140', 0.9);
+    for (const b of bolts) glow(b.x1, b.y1, 70, '190,225,255', b.life / b.max * 1.6);
+    for (const c of critters) if (c.kind === 'fly') glow(c.x, c.y - c.h, 9, '210,255,120', c.glow * 0.6 * nightK);
+    ditherLight(ox, oy);
+    vx.globalCompositeOperation = 'multiply'; vx.drawImage(lights, 0, 0); vx.globalCompositeOperation = 'source-over';
+  }
+  // things that glow sit on top of the light: flames, eyes, fireflies, sparks
+  vx.globalCompositeOperation = 'lighter';
+  for (const f of fires) if (f.fuel > 0 && !f.gone && inView(f.x, f.y)) {
+    const X = Math.round(f.x - ox), Y = Math.round(f.y - 7 - oy), r = 12 + Math.sin(time * 11 + f.x) * 2;
+    const g = vx.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(255,150,60,${0.25 + nightK * 0.3})`); g.addColorStop(1, 'rgba(255,150,60,0)'); vx.fillStyle = g; vx.fillRect(X - r, Y - r, r * 2, r * 2);
+    if (nightK > 0.05) { const R2 = fireR(f) * 1.15, g2 = vx.createRadialGradient(X, Y + 3, 0, X, Y + 3, R2); g2.addColorStop(0, `rgba(255,110,30,${0.2 * nightK})`); g2.addColorStop(0.6, `rgba(255,90,20,${0.08 * nightK})`); g2.addColorStop(1, 'rgba(255,90,20,0)'); vx.fillStyle = g2; vx.fillRect(X - R2, Y + 3 - R2, R2 * 2, R2 * 2); }
+  }
+  vx.globalCompositeOperation = 'source-over';
+  if (nightK > 0.2) for (const e of enemies) if (inView(e.x, e.y)) {
+    if (e.kind === 'wolf' && e.state !== 'crouch') { vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#ff6b7a'; vx.fillRect(Math.round(e.x - ox + (e.face > 0 ? 3 : -3)), Math.round(e.y - oy - 8), 1, 1); }
+    if (e.kind === 'shade') { const bob = Math.round(Math.sin(e.t * 3) * 2), X = Math.round(e.x - ox) - 6, Y = Math.round(e.y - oy) - 18 + bob + 6; vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#b6ffc4'; vx.fillRect(X + 4, Y, 1, 1); vx.fillRect(X + 7, Y, 1, 1); }
+    vx.globalAlpha = 1;
+  }
+  drawCritters(ox, oy, true);
+  for (const sp of impacts) {
+    const u = 1 - sp.life / sp.max, X = Math.round(sp.x - ox), Y = Math.round(sp.y - oy), r = Math.round((sp.big ? 4 : 2) + u * (sp.big ? 6 : 4));
+    vx.fillStyle = u < 0.5 ? '#ffffff' : '#ffe08a'; vx.fillRect(X - r, Y, r * 2 + 1, 1); vx.fillRect(X, Y - r, 1, r * 2 + 1);
+    if (u < 0.6) { const q = Math.round(r * 0.6); for (const [a, b] of [[-q, -q], [q, -q], [-q, q], [q, q]]) vx.fillRect(X + a, Y + b, 1, 1); }
+  }
   if (boss) drawBoss(ox, oy);
   for (const b of bolts) drawBolt(vx, b, ox, oy, b.life / b.max > 0.5 || Math.random() < 0.7 ? 1 : 0.3);
   vx.fillStyle = '#f2f7ff';
   for (const f of flakes) { if (clock.blizzard) { vx.globalAlpha = 0.7; pline(vx, f.x, f.y, f.x - 3, f.y - 1, 1); vx.globalAlpha = 1; } else vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
   if (clock.blizzard && clock.night) { vx.fillStyle = `rgba(220,235,255,${0.06 + Math.sin(time * 1.3) * 0.03})`; vx.fillRect(0, 0, VW, VH); }
+  if (vig) vx.drawImage(vig, 0, 0);
   if (flash > 0) { vx.fillStyle = `rgba(220,240,255,${flash * 0.6})`; vx.fillRect(0, 0, VW, VH); }
   if (P.hurtFlash > 0) { vx.fillStyle = `rgba(255,40,60,${P.hurtFlash * 0.5})`; vx.fillRect(0, 0, VW, VH); }
 

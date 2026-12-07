@@ -61,7 +61,7 @@ export function genWorld(seed) {
     const t = tiles[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r();
     if (Math.hypot(x - spawn.x, y - spawn.y) < 96) continue;
     const snowy = t === SNOW;
-    if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (snowy && p < 0.12)) add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v: (r() * 4) | 0 });
+    if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (snowy && p < 0.12)) { const v = (r() * 4) | 0; add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v, oak: t === GRASS && v < 3 }); }
     else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.27)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0 });
     else if ((t === GRASS && p < 0.11) || (snowy && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : snowy && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || t === STONE, ore }); }
   }
@@ -69,47 +69,120 @@ export function genWorld(seed) {
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-const RGB = TILE_COLORS.map(p => p.map(hex));
+// three tones per ground type (dark, mid, light), blended with an ordered dither
+const TONES = [
+  ['#203b68', '#25467a', '#2a4e86'], ['#2f5b94', '#33619b', '#3a6ba6'], ['#bdc4a5', '#c9cfb4', '#d7dcc3'], ['#438a60', '#4e9a6c', '#5ca978'],
+  ['#2e684a', '#367653', '#3e825d'], ['#c8d8eb', '#d6e3f1', '#e6eff9'], ['#6c778c', '#7a8599', '#8a93a7'],
+].map(p => p.map(hex));
+const SHALLOW = ['#4c86c4', '#3f76b4', '#3769a6'].map(hex); // water near land, by distance band
+const HEIGHT = [0, 1, 2, 3, 3, 4, 5];                   // terraces: higher ground casts a face onto lower ground
+const FACE = {                                           // the visible face where a terrace drops to the south
+  [SHORE]: { h: 2, c: ['#a9b091', '#959c80'] }, [GRASS]: { h: 3, c: ['#3c7a52', '#6b4a33', '#563a27'] },
+  [FOREST]: { h: 3, c: ['#2f6a4b', '#5a3d2a', '#46301f'] }, [SNOW]: { h: 3, c: ['#f2f7fc', '#b9cbe2', '#9fb4d0'] },
+  [STONE]: { h: 6, c: ['#97a0b2', '#626d82', '#545e73', '#454e62'] },
+};
+const FACE_RGB = {}; for (const k in FACE) FACE_RGB[k] = FACE[k].c.map(hex);
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
-/* The ground is painted once into one big canvas: tile edges are jittered so biomes meet in organic, pixel-y lines. */
+/* The ground is painted once into one big canvas. Biome edges are jittered, higher ground (crag > snow > meadow >
+   shore > water) gets a lit rim and a face on its south side with a shadow below, water shades by depth, and the
+   shoreline pixels are kept in per-tile lists so the foam can be animated cheaply every frame. */
 export function renderGround(w) {
   const S = N * T, c = canvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, s = w.seed;
-  // work in 2x2 blocks: chunkier edges, a quarter of the noise
+  const pt = new Uint8Array(S * S), shade = new Float32Array((S / 2) * (S / 2));
+  // 1. jittered tile id per pixel (2x2 blocks) and a shading value per block
   for (let by = 0; by < S / 2; by++) for (let bx = 0; bx < S / 2; bx++) {
     const px = bx * 2, py = by * 2;
     const jx = Math.floor((hash(bx, by, s + 3) - 0.5) * 6 + (vnoise(px / 9, py / 9, s + 5) - 0.5) * 10);
     const jy = Math.floor((hash(bx, by, s + 4) - 0.5) * 6 + (vnoise(px / 9 + 50, py / 9, s + 5) - 0.5) * 10);
     const tx = Math.min(N - 1, Math.max(0, (px + jx) >> 4)), ty = Math.min(N - 1, Math.max(0, (py + jy) >> 4));
-    const t = w.tiles[ty * N + tx];
-    const tone = vnoise(px / 5, py / 5, s + t) > 0.5 ? 1 : 0;
-    const [R, G, B] = RGB[t][tone];
-    for (let q = 0; q < 4; q++) {
-      const X = px + (q & 1), Y = py + (q >> 1), h = hash(X, Y, s), v = h > 0.985 ? 14 : h < 0.012 ? -12 : 0;
-      const i = (Y * S + X) * 4; d[i] = R + v; d[i + 1] = G + v; d[i + 2] = B + v; d[i + 3] = 255;
+    const t = w.tiles[ty * N + tx], i = py * S + px;
+    pt[i] = pt[i + 1] = pt[i + S] = pt[i + S + 1] = t;
+    shade[by * (S / 2) + bx] = vnoise(px / 46, py / 46, s + 11) * 0.62 + vnoise(px / 11, py / 11, s + 12) * 0.38;
+  }
+  // 2. faces: a pixel just south of higher ground shows that ground's face; below the face, a shadow
+  const face = new Uint8Array(S * S); // 0 none, 1.. row of face (1 = top), 200+ shadow rows
+  const faceOf = new Uint8Array(S * S);
+  for (let X = 0; X < S; X++) {
+    let run = 0, upT = 0, fh = 0;
+    for (let Y = 1; Y < S; Y++) {
+      const i = Y * S + X, t = pt[i], u = pt[i - S];
+      if (HEIGHT[u] > HEIGHT[t] && FACE[u] && (u !== FOREST || t !== GRASS)) { upT = u; fh = FACE[u].h; run = 1; }
+      else if (run) run++;
+      if (!run) continue;
+      if (HEIGHT[t] >= HEIGHT[upT] && run > 1) { run = 0; continue; }
+      if (run <= fh) { face[i] = run; faceOf[i] = upT; }
+      else if (run <= fh + 2) { face[i] = 200 + run - fh; faceOf[i] = upT; }
+      else run = 0;
     }
+  }
+  // 3. distance from water to the nearest land or face pixel (chamfer, capped)
+  const dist = new Uint8Array(S * S);
+  for (let i = 0; i < S * S; i++) dist[i] = pt[i] <= WATER && !(face[i] && face[i] < 200) ? 30 : 0;
+  for (let Y = 1; Y < S; Y++) for (let X = 1; X < S - 1; X++) { const i = Y * S + X; if (dist[i]) dist[i] = Math.min(dist[i], dist[i - 1] + 1, dist[i - S] + 1, dist[i - S - 1] + 1, dist[i - S + 1] + 1); }
+  for (let Y = S - 2; Y >= 0; Y--) for (let X = S - 2; X > 0; X--) { const i = Y * S + X; if (dist[i]) dist[i] = Math.min(dist[i], dist[i + 1] + 1, dist[i + S] + 1, dist[i + S + 1] + 1, dist[i + S - 1] + 1); }
+  // 4. colour
+  for (let Y = 0; Y < S; Y++) for (let X = 0; X < S; X++) {
+    const i = Y * S + X, o = i * 4, t = pt[i], f = face[i], B = BAYER[(Y & 3) * 4 + (X & 3)];
+    let R, G, Bl;
+    if (f && f < 200) {
+      const pal = FACE_RGB[faceOf[i]], fh = FACE[faceOf[i]].h;
+      let k;
+      if (faceOf[i] === STONE) k = f === 1 ? 0 : f === fh ? 3 : (hash(X, 0, s + 21) < 0.28 ? 3 : (X + (f >> 1)) % 5 === 0 ? 2 : 1);
+      else k = f === 1 ? 0 : f === fh ? pal.length - 1 : 1;
+      [R, G, Bl] = pal[k];
+    } else {
+      const v = shade[(Y >> 1) * (S / 2) + (X >> 1)] + (B - 0.5) * 0.2;
+      let tone = v < 0.4 ? 0 : v < 0.63 ? 1 : 2;
+      if (t <= WATER && dist[i] < 30) {
+        const dd = dist[i] + (B - 0.5) * 3;
+        [R, G, Bl] = dd < 4 ? SHALLOW[0] : dd < 9 ? SHALLOW[1] : dd < 16 ? SHALLOW[2] : TONES[t][tone];
+      } else [R, G, Bl] = TONES[t][tone];
+      // lit rim where this ground meets lower ground to the north, darker sides to the east and west
+      if (Y > 0 && t > WATER && HEIGHT[pt[i - S]] < HEIGHT[t] && !face[i - S]) { R += 22; G += 22; Bl += 22; }
+      else if (X > 0 && X < S - 1 && t > WATER && (HEIGHT[pt[i - 1]] < HEIGHT[t] || HEIGHT[pt[i + 1]] < HEIGHT[t])) { R -= 14; G -= 14; Bl -= 10; }
+      if (f >= 200) { const m = f === 201 ? 0.7 : 0.84; R *= m; G *= m; Bl *= m * 1.05; }
+      const h = hash(X, Y, s); if (h > 0.985) { R += 12; G += 12; Bl += 12; } else if (h < 0.012) { R -= 10; G -= 10; Bl -= 10; }
+    }
+    d[o] = R; d[o + 1] = G; d[o + 2] = Bl; d[o + 3] = 255;
   }
   x.putImageData(img, 0, 0);
-  // details
-  const r = rng(s + 77);
+  // 5. details, only where the pixel really is that ground and not a face
+  const r = rng(s + 77), open = (a, b, t) => a > 0 && b > 0 && a < S && b < S && pt[b * S + a] === t && !face[b * S + a];
+  const px = (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const t = w.tiles[j * N + i], X = i * T, Y = j * T;
-    for (let k = 0; k < 3; k++) {
-      const a = X + 2 + r() * 12 | 0, b = Y + 2 + r() * 12 | 0, p = r();
+    for (let k = 0; k < 4; k++) {
+      const a = X + 1 + r() * 14 | 0, b = Y + 1 + r() * 14 | 0, p = r();
+      if (!open(a, b, t) || !open(a + 3, b + 3, t)) continue;
       if (t === GRASS || t === FOREST) {
-        x.fillStyle = t === GRASS ? '#6dba86' : '#4c9468';
-        if (p < 0.6) { x.fillRect(a, b, 1, 2); x.fillRect(a + 2, b, 1, 2); x.fillRect(a + 1, b + 1, 1, 1); }
-        else if (t === GRASS && p < 0.68) { x.fillStyle = ['#f2e6a0', '#f4b6c8', '#b9d4ff'][(p * 100) % 3 | 0]; x.fillRect(a, b, 1, 1); }
-      } else if (t === SNOW) { if (p < 0.5) { x.fillStyle = '#f6fbff'; x.fillRect(a, b, 2, 1); } else if (p < 0.6) { x.fillStyle = '#b7cbe2'; x.fillRect(a, b, 3, 1); } }
-      else if (t === STONE) { if (p < 0.5) { x.fillStyle = '#69748a'; x.fillRect(a, b, 3, 1); x.fillRect(a + 2, b + 1, 1, 1); } }
-      else if (t === WATER || t === DEEP) { if (p < 0.35) { x.fillStyle = t === WATER ? '#5a8bc6' : '#3a62a0'; x.fillRect(a, b, 4, 1); } }
-      else if (t === SHORE) { if (p < 0.4) { x.fillStyle = '#a7ae94'; x.fillRect(a, b, 1, 1); } }
-    }
-    // a lip where land drops into water below it
-    if (t <= WATER && j > 0 && w.tiles[(j - 1) * N + i] > WATER) {
-      x.fillStyle = '#1f3c66'; x.fillRect(X, Y, T, 3); x.fillStyle = '#8fb8e6';
-      for (let q = 0; q < T; q += 3) if (r() < 0.6) x.fillRect(X + q, Y + 3, 2, 1);
+        const dark = t === GRASS ? '#3f8058' : '#285c41', lite = t === GRASS ? '#74c08c' : '#4f9469';
+        if (p < 0.45) { px(a, b + 1, dark); px(a + 1, b, lite); px(a + 1, b + 1, dark); px(a + 2, b + 1, lite); px(a + 3, b, dark); }
+        else if (t === GRASS && p < 0.53) { const fl = ['#f2e6a0', '#f4b6c8', '#b9d4ff', '#ffffff'][(p * 1000 | 0) % 4]; px(a, b, fl); px(a + 2, b + 1, fl); px(a + 1, b + 3, fl); px(a + 1, b + 1, '#2f6b48'); }
+        else if (t === FOREST && p < 0.5) { px(a, b, '#6b5a34'); px(a + 1, b + 1, '#6b5a34'); px(a + 3, b, '#7a6a3c'); }
+        else if (t === FOREST && p < 0.51) { px(a, b, '#d8403a'); px(a + 1, b, '#d8403a'); px(a, b - 1, '#ff7a6b'); px(a + 1, b, '#ffffff'); px(a, b + 1, '#e9e2d0'); }
+        else if (p < 0.6) { px(a, b, '#8e9ab0'); px(a + 1, b, '#6c778c'); }
+      } else if (t === SNOW) {
+        if (p < 0.4) { px(a, b, '#ffffff'); px(a + 1, b, '#f6fbff'); }
+        else if (p < 0.58) { x.fillStyle = '#b9cbe2'; x.fillRect(a, b + 1, 4, 1); x.fillStyle = '#f6fbff'; x.fillRect(a + 1, b, 3, 1); }
+        else if (p < 0.62) { px(a, b, '#3e825d'); px(a + 1, b - 1, '#4e9a6c'); }
+      } else if (t === STONE) {
+        if (p < 0.35) { px(a, b, '#545e73'); px(a + 1, b + 1, '#545e73'); px(a + 2, b + 1, '#545e73'); px(a + 1, b, '#97a0b2'); }
+        else if (p < 0.55) { px(a, b, '#97a0b2'); px(a, b + 1, '#545e73'); }
+      } else if (t === SHORE) {
+        if (p < 0.3) { px(a, b, '#a7ae94'); } else if (p < 0.36) { px(a, b, '#f2c6b4'); px(a + 1, b, '#d9a593'); }
+        else if (p < 0.4) { x.fillStyle = '#8a6a4a'; x.fillRect(a, b, 4, 1); px(a + 4, b - 1, '#6b4a33'); }
+      } else if (t <= WATER && p < 0.25 && dist[b * S + a] > 14) { x.fillStyle = t === WATER ? '#4a7bb6' : '#30579a'; x.fillRect(a, b, 3, 1); }
     }
   }
+  // 6. foam lists: water pixels 1..6 px from the shore, bucketed by tile
+  const foam = new Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const out = [];
+    for (let Y = j * T; Y < j * T + T; Y++) for (let X = i * T; X < i * T + T; X++) { const dd = dist[Y * S + X]; if (dd >= 1 && dd <= 6) out.push(X | (Y << 11) | (dd << 22)); }
+    foam[j * N + i] = out.length ? Int32Array.from(out) : null;
+  }
+  c.foam = foam;
   return c;
 }
 

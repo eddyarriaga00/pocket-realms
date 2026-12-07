@@ -160,23 +160,64 @@ export function drawHollow(x, cx, cy, s, t, o = {}) {
 
 /* ---------- Props ---------- */
 
-export function makePine(snowy, seed = 0) {
+export function makePine(snowy, seed = 0, sway = 0) {
   const W = 19, H = 30, c = canvas(W, H), x = c.getContext('2d');
   const out = '#163838', lit = snowy ? '#5fa88d' : '#4f9e7f', mid = snowy ? '#3f8770' : '#3a7f68', dark = '#2a6355';
-  x.fillStyle = '#3c271a'; x.fillRect(8, 23, 3, 6); x.fillStyle = '#6b4630'; x.fillRect(8, 23, 1, 6);
+  x.fillStyle = '#3c271a'; x.fillRect(8, 23, 3, 6); x.fillStyle = '#6b4630'; x.fillRect(8, 23, 1, 6); x.fillStyle = '#2a1c12'; x.fillRect(10, 24, 1, 5);
   const tiers = [[1, 10, 5], [6, 17, 7], [12, 24, 9]];
-  const cx = 9 + ((seed * 7) % 2 ? 0 : 0);
-  for (const [top, bot, half] of tiers) for (let y = top; y <= bot; y++) {
-    const hw = Math.max(1, Math.round((y - top + 1) / (bot - top + 1) * half));
-    for (let i = -hw; i <= hw; i++) {
-      let col = i < -hw / 3 ? lit : i < hw / 3 ? mid : dark;
-      if (Math.abs(i) === hw || y === bot) col = out;
-      if (snowy && y - top < 2 + (Math.abs(i) < 2 ? 1 : 0) && Math.abs(i) < hw) col = i < 1 ? '#eef5fc' : '#bccfe5';
-      else if (!snowy && y === bot - 1 && Math.abs(i) < hw && (i + seed) % 3 === 0) col = dark;
-      x.fillStyle = col; x.fillRect(cx + i, y, 1, 1);
+  tiers.forEach(([top, bot, half], ti) => {
+    for (let y = top; y <= bot; y++) {
+      const hw = Math.max(1, Math.round((y - top + 1) / (bot - top + 1) * half));
+      const cx = 9 + (ti === 0 ? sway : ti === 1 && y < top + 5 ? sway : 0); // the tip bends first
+      for (let i = -hw; i <= hw; i++) {
+        let col = i < -hw / 3 ? lit : i < hw / 3 ? mid : dark;
+        if (Math.abs(i) === hw || y === bot) col = out;
+        if (snowy && y - top < 2 + (Math.abs(i) < 2 ? 1 : 0) && Math.abs(i) < hw) col = i < 1 ? '#eef5fc' : '#bccfe5';
+        else if (!snowy && y === bot - 1 && Math.abs(i) < hw && (i + seed) % 3 === 0) col = dark;
+        else if (!snowy && col === mid && ((i * 3 + y * 5 + seed) % 11 === 0)) col = lit; // needle glints
+        x.fillStyle = col; x.fillRect(cx + i, y, 1, 1);
+      }
     }
+  });
+  if (snowy) { x.fillStyle = '#eef5fc'; x.fillRect(6, 18, 2, 1); x.fillRect(13, 13, 2, 1); x.fillRect(4, 23, 3, 1); }
+  return c;
+}
+
+/* A round meadow tree: overlapping leaf clumps lit from the top left, with a dark outline. */
+export function makeOak(seed = 0, sway = 0) {
+  const W = 22, H = 27, c = canvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#2a1c12'; x.fillRect(9, 15, 5, 11); x.fillStyle = '#5e3e28'; x.fillRect(10, 15, 3, 11); x.fillStyle = '#7a5236'; x.fillRect(10, 16, 1, 9);
+  x.fillStyle = '#2a1c12'; x.fillRect(7, 25, 2, 1); x.fillRect(14, 25, 2, 1); x.fillStyle = '#5e3e28'; x.fillRect(13, 18, 3, 1); x.fillRect(15, 17, 1, 1);
+  const k = seed % 2;
+  const clumps = [[11, 8, 7.2], [5.5 + k, 12, 4.8], [16.5 - k, 12, 4.8], [11, 4, 5], [7, 6.5, 4], [15, 6.5, 4]];
+  const cols = ['#163838', '#2c6b4a', '#3d8a5c', '#55a86e', '#7cc68a'];
+  for (let j = 0; j < 20; j++) for (let i = 0; i < W; i++) {
+    const sx = j < 8 ? i - sway : i; let best = -1, inside = false, edge = true;
+    for (const [cx, cy, r] of clumps) {
+      const d = Math.hypot(sx - cx, j - cy) / r;
+      if (d < 1) { inside = true; if (d < 0.82) edge = false; const l = 1 - d - ((sx - cx) + (j - cy)) / r * 0.45; if (l > best) best = l; }
+    }
+    if (!inside) continue;
+    let col = edge ? cols[0] : best > 0.95 ? cols[4] : best > 0.55 ? cols[3] : best > 0.2 ? cols[2] : cols[1];
+    if (!edge && col === cols[3] && ((i * 7 + j * 3 + seed) % 13 === 0)) col = cols[4];
+    if (!edge && col === cols[2] && ((i * 5 + j * 11 + seed) % 9 === 0)) col = cols[1];
+    x.fillStyle = col; x.fillRect(i, j, 1, 1);
   }
-  if (snowy) { x.fillStyle = '#eef5fc'; x.fillRect(cx - 3, 18, 2, 1); x.fillRect(cx + 4, 13, 2, 1); }
+  return c;
+}
+
+/* A tileable dithered cloud texture (opaque where the cloud is) for drifting cloud shadows. */
+export function makeClouds(size = 128, seed = 5) {
+  const c = canvas(size, size), x = c.getContext('2d'), img = x.createImageData(size, size), d = img.data, P = 8;
+  const h = (i, j) => { i = ((i % P) + P) % P; j = ((j % P) + P) % P; let v = Math.imul(i, 374761393) + Math.imul(j, 668265263) + seed * 2246822519; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+  const n = (u, v) => { const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = fu * fu * (3 - 2 * fu), b = fv * fv * (3 - 2 * fv);
+    return h(i, j) * (1 - a) * (1 - b) + h(i + 1, j) * a * (1 - b) + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b; };
+  for (let y = 0; y < size; y++) for (let X = 0; X < size; X++) {
+    const u = X / size * P, v = y / size * P, val = n(u, v) * 0.7 + n(u * 2, v * 2) * 0.3;
+    const a = (val - 0.56) / 0.14;
+    const o = (y * size + X) * 4; d[o] = 18; d[o + 1] = 26; d[o + 2] = 40; d[o + 3] = Math.max(0, Math.min(1, a)) * 255;
+  }
+  x.putImageData(img, 0, 0);
   return c;
 }
 

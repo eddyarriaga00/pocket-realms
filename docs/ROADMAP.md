@@ -4,6 +4,7 @@
 |---|---|---|
 | **M0 · Prototype** | ✅ done | 0.1.0 |
 | **v0.2 · The Long Night** | ✅ done | 0.2.0 |
+| **v0.2.1 · Light and shadow** | ✅ done | 0.2.1 |
 | M1 · Feel and art | ⏭ next | 0.2.x |
 | M2 · Survival depth | planned | 0.3.x |
 | M3 · Online alpha | planned | 0.4.x |
@@ -43,6 +44,15 @@ Built from the playtest audit and research in [RESEARCH.md](RESEARCH.md).
 - [x] The Hollow: wind-ups, a 45 s warning, a rage phase that summons shades; sim players only chip in
 - [x] Full-screen map; thinner forests and a clearing around the shrine; 6-minute day
 - [x] Save v2 (migrates v1 saves)
+
+## v0.2.1 · Light and shadow (graphics pass)
+
+- [x] Ambient colour by time of day, multiplied over the scene; coloured lights; the light map is ordered-dithered into bands, anchored to the world
+- [x] Cast shadows for trees, rocks, bushes, walls, players and creatures, skewed by the sun's angle and length; cloud shadows
+- [x] Terrain terraces: lit rims, south-facing faces (crag cliffs, snow ledges, dirt and sand banks) and shadows beneath
+- [x] Water depth bands and animated foam from per-tile shoreline lists
+- [x] Swaying pines, round meadow oaks, richer ground detail, a better campfire with smoke
+- [x] Fireflies, butterflies, birds with shadows, footprints, impact sparks, glowing eyes, vignette
 
 ## How to test a build
 

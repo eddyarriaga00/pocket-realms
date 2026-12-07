@@ -8,7 +8,7 @@ and nothing for sale.**
 **▶ Play the prototype:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Concept board:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Stage: v0.2.0 “The Long Night”.** The whole loop is playable with a guided questline: gather, hunt, cook, keep
+> **Stage: v0.2.1 “The Long Night”, with the light-and-shadow graphics pass.** The whole loop is playable with a guided questline: gather, hunt, cook, keep
 > your fire fed, survive wolves and blizzards, forge iron, and drive back the Hollow. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
 > at milestone M3. See [docs/PLAN.md](docs/PLAN.md).
 
