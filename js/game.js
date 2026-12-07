@@ -148,9 +148,16 @@ let flockT = 12;
 const fires = [], walls = [];
 function makePieces(fence) { // house wall with a lit top face, door, open door, window, floor planks and roof shingles
   const mk = fn => { const c = canvas(16, 22), x = c.getContext('2d'); fn(x); return c; };
-  const wall = mk(x => { x.fillStyle = '#c99a66'; x.fillRect(0, 0, 16, 7); x.fillStyle = '#e0b580'; x.fillRect(0, 0, 16, 1); x.fillStyle = '#a57a4e'; x.fillRect(0, 3, 16, 1); x.fillStyle = '#2a1c12'; x.fillRect(0, 7, 16, 1);
-    x.fillStyle = '#7a5236'; x.fillRect(0, 8, 16, 14); for (let j = 0; j < 3; j++) { x.fillStyle = '#946a44'; x.fillRect(0, 8 + j * 5, 16, 1); x.fillStyle = '#4a2f1e'; x.fillRect(0, 12 + j * 5, 16, 1); x.fillRect(j % 2 ? 4 : 11, 8 + j * 5, 1, 5); }
-    x.fillStyle = '#2a1c12'; x.fillRect(0, 21, 16, 1); });
+  const wallOf = ([top, lit, mid, out, face, hi, lo]) => mk(x => { x.fillStyle = top; x.fillRect(0, 0, 16, 7); x.fillStyle = lit; x.fillRect(0, 0, 16, 1); x.fillStyle = mid; x.fillRect(0, 3, 16, 1); x.fillStyle = out; x.fillRect(0, 7, 16, 1);
+    x.fillStyle = face; x.fillRect(0, 8, 16, 14); for (let j = 0; j < 3; j++) { x.fillStyle = hi; x.fillRect(0, 8 + j * 5, 16, 1); x.fillStyle = lo; x.fillRect(0, 12 + j * 5, 16, 1); x.fillRect(j % 2 ? 4 : 11, 8 + j * 5, 1, 5); }
+    x.fillStyle = out; x.fillRect(0, 21, 16, 1); });
+  const wall = wallOf(['#c99a66', '#e0b580', '#a57a4e', '#2a1c12', '#7a5236', '#946a44', '#4a2f1e']);
+  const swall = wallOf(['#aab4c2', '#d2dae4', '#8a94a4', '#1c2230', '#6b7586', '#8792a3', '#3e4656']);
+  const slab = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#7d8798'; x.fillRect(0, 0, 16, 16);
+    for (const [a, b, w, h] of [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 5, 8], [5, 8, 11, 8]]) { x.fillStyle = '#98a2b2'; x.fillRect(a, b, w, 1); x.fillRect(a, b, 1, h); x.fillStyle = '#4c5464'; x.fillRect(a, b + h - 1, w, 1); x.fillRect(a + w - 1, b, 1, h); } return c; })();
+  const torch = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(6, 9, 4, 13); x.fillStyle = '#7a5236'; x.fillRect(7, 10, 2, 11); x.fillStyle = '#4a4f5c'; x.fillRect(5, 8, 6, 2); x.fillStyle = '#1c2230'; x.fillRect(5, 10, 6, 1); });
+  const table = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 7, 16, 9); x.fillRect(1, 16, 3, 5); x.fillRect(12, 16, 3, 5); x.fillStyle = '#b07a48'; x.fillRect(1, 8, 14, 5); x.fillStyle = '#d09a62'; x.fillRect(1, 8, 14, 1); x.fillStyle = '#7a5236'; x.fillRect(1, 13, 14, 2); x.fillRect(2, 16, 1, 4); x.fillRect(13, 16, 1, 4);
+    x.fillStyle = '#e8eef6'; x.fillRect(4, 9, 4, 2); x.fillStyle = '#d6453a'; x.fillRect(10, 9, 2, 2); });
   const roof = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#a8553a'; x.fillRect(0, 0, 16, 16);
     for (let j = 0; j < 4; j++) { x.fillStyle = '#c46a48'; x.fillRect(0, j * 4, 16, 1); x.fillStyle = '#6e3324'; x.fillRect(0, j * 4 + 3, 16, 1); for (let i = (j % 2) * 4; i < 16; i += 8) x.fillRect(i, j * 4, 1, 4); } return c; })();
   const door = mk(x => { x.drawImage(wall, 0, 0); x.fillStyle = '#2a1c12'; x.fillRect(2, 3, 12, 19); x.fillStyle = '#8a5a34'; x.fillRect(3, 4, 10, 18); x.fillStyle = '#b07a48'; x.fillRect(3, 4, 10, 1); x.fillRect(3, 4, 1, 18);
@@ -160,7 +167,7 @@ function makePieces(fence) { // house wall with a lit top face, door, open door,
   const window = mk(x => { x.drawImage(wall, 0, 0); x.fillStyle = '#2a1c12'; x.fillRect(3, 5, 10, 9); x.fillStyle = '#8fd3ff'; x.fillRect(4, 6, 8, 7); x.fillStyle = '#d8f0ff'; x.fillRect(4, 6, 3, 2); x.fillStyle = '#2a1c12'; x.fillRect(7, 6, 1, 7); x.fillRect(4, 9, 8, 1); });
   const plank = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#8a6440'; x.fillRect(0, 0, 16, 16);
     for (let j = 0; j < 4; j++) { x.fillStyle = '#a57a4e'; x.fillRect(0, j * 4, 16, 1); x.fillStyle = '#5e4128'; x.fillRect(0, j * 4 + 3, 16, 1); x.fillRect((j % 2 ? 5 : 11), j * 4, 1, 4); } return c; })();
-  return { door, doorOpen, window, plank, roof, hwall: wall };
+  return { door, doorOpen, window, plank, roof, hwall: wall, swall, slab, torch, table };
 }
 let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
@@ -214,7 +221,7 @@ function move(e, dx, dy, r = 4) {
   if (!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
   return moved;
 }
-const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.piece !== 'floor' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
+const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
 
 /* ---------- input ---------- */
 const input = { x: 0, y: 0 }, keys = {};
@@ -232,7 +239,7 @@ addEventListener('keydown', e => {
   }
   if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') toggleMap(false); else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
-  if (buildOn && /^Digit[1-5]$/.test(e.code)) { setPiece(PIECES[+e.code.slice(5) - 1].k); return; }
+  if (buildOn && /^Digit[1-9]$/.test(e.code)) { setPiece(PIECES[+e.code.slice(5) - 1].k); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
   if (e.code === 'KeyL' || e.code === 'KeyQ') storm();
@@ -785,7 +792,7 @@ let rooms = [], roomsDirty = true, wallSet = new Set();
 const tkey = (x, y) => Math.floor(x / T) + ',' + Math.floor(y / T);
 function findRooms() { // every floored space that walls close off (up to 60 tiles) is a room, and gets a roof
   roomsDirty = false; wallSet = new Set(); const floors = [];
-  for (const w of walls) if (!w.gone) { if (w.piece === 'floor') floors.push(w); else wallSet.add(tkey(w.x, w.y)); }
+  for (const w of walls) if (!w.gone) { if (w.type === 'plank') floors.push(w); else if (w.type === 'wall') wallSet.add(tkey(w.x, w.y)); }
   const old = rooms, done = new Set(); rooms = [];
   for (const f of floors) {
     const k0 = tkey(f.x, f.y); if (done.has(k0)) continue;
@@ -817,7 +824,7 @@ function drawRoofs(ox, oy, dt) { // shingled roofs that lift away when you step 
 }
 function checkIndoor() { // flood out from your tile; if walls, doors and windows stop it within 60 tiles, you're in a room
   const sx = Math.floor(P.x / T), sy = Math.floor((P.y - 3) / T), solid = new Set();
-  for (const w of walls) if (!w.gone && w.piece !== 'floor') solid.add(Math.floor(w.x / T) + ',' + Math.floor(w.y / T));
+  for (const w of walls) if (!w.gone && w.type === 'wall') solid.add(Math.floor(w.x / T) + ',' + Math.floor(w.y / T));
   if (!solid.size || solid.has(sx + ',' + sy)) { room = null; return false; }
   const seen = new Set([sx + ',' + sy]), q = [[sx, sy]];
   while (q.length) { const [x, y] = q.pop(); if (seen.size > 60) { room = null; return false; }
@@ -1011,21 +1018,23 @@ function renderInv() {
 /* ---------- build mode: tile-snapped pieces you place in front of you ---------- */
 const PIECES = [
   { k: 'floor', name: 'Floor', cost: { wood: 1 } }, { k: 'wall', name: 'Wall', cost: { wood: 2 } }, { k: 'door', name: 'Door', cost: { wood: 3 } },
-  { k: 'window', name: 'Window', cost: { wood: 2, stone: 1 } }, { k: 'remove', name: 'Remove', cost: {} },
+  { k: 'window', name: 'Window', cost: { wood: 2, stone: 1 } }, { k: 'sfloor', name: 'Slab', cost: { stone: 1 } }, { k: 'swall', name: 'Stone', cost: { stone: 2 } },
+  { k: 'torch', name: 'Torch', cost: { wood: 2 } }, { k: 'table', name: 'Table', cost: { wood: 3 } }, { k: 'remove', name: 'Remove', cost: {} },
 ];
 let buildOn = false, buildPiece = 'wall';
 const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
-const pieceAt = (tx, ty) => walls.find(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty);
+const kindOf = k => k === 'floor' || k === 'sfloor' ? 'plank' : k === 'torch' || k === 'table' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
+const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() {
   const t = buildTile(), have = pieceAt(t.tx, t.ty);
   if (buildPiece === 'remove') return have ? t : null;
-  if (have || solidTile(world.tileAt(t.x, t.y)) || boss) return null;
+  if ((have && !(kindOf(buildPiece) === 'furn' && have.type === 'plank')) || solidTile(world.tileAt(t.x, t.y)) || boss) return null;
   const pc = PIECES.find(p => p.k === buildPiece); if (!Object.entries(pc.cost).every(([k, v]) => (P.inv[k] || 0) >= v)) return null;
   let clash = false; nearObjects(t.x, t.y, 20, o => { if (!o.gone && !o.down && (o.solid || o.type === 'bed' || o.type === 'vent') && Math.abs(o.x - t.x) < 9 && Math.abs(o.y - t.y) < 9) clash = true; });
   if (buildPiece !== 'floor' && Math.abs(P.x - t.x) < 9 && Math.abs(P.y - t.y) < 8) clash = true;
   return clash ? null : t;
 }
-function mkPiece(x, y, piece) { roomsDirty = true; const w = { x, y, type: piece === 'floor' ? 'plank' : 'wall', piece, r: 7, solid: piece !== 'floor' }; walls.push(w); world.add(w); return w; }
+function mkPiece(x, y, piece) { roomsDirty = true; const w = { x, y, type: kindOf(piece), piece, r: piece === 'torch' ? 4 : 7, solid: kindOf(piece) !== 'plank' }; walls.push(w); world.add(w); return w; }
 function buildPlace() {
   const t = buildOk(); if (!t) { sfx('deny'); return; }
   if (buildPiece === 'remove') {
@@ -1049,7 +1058,7 @@ $('#bBuild').addEventListener('click', () => toggleBuild());
 function updateDoors() { for (const w of walls) if (w.piece === 'door' && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
-const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), remove: icon('pick').toDataURL() };
+const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), remove: icon('pick').toDataURL() };
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
 let itemSel = null, craftFilter = 'all', wipeArm = 0;
@@ -1839,7 +1848,7 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   drawShadows(list, ox, oy);
   // ground telegraphs: an outline plus a fill that grows until the hit
-  for (const w of walls) if (w.piece === 'floor' && !w.gone) vx.drawImage(ART.plank, Math.round(w.x - 8 - ox), Math.round(w.y - 12 - oy));
+  for (const w of walls) if (w.type === 'plank' && !w.gone) vx.drawImage(w.piece === 'sfloor' ? ART.slab : ART.plank, Math.round(w.x - 8 - ox), Math.round(w.y - 12 - oy));
   if (indoor && room) { vx.fillStyle = `rgba(255,190,110,0.16)`; for (const k of room) { const [tx, ty] = k.split(',').map(Number); vx.fillRect(tx * T - ox, ty * T - oy, T, T); } } // lamplight on the floor of your room
   if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost
     vx.fillStyle = `rgba(${c},${0.22 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`; vx.fillRect(X, Y, T, 1); vx.fillRect(X, Y + T - 1, T, 1); vx.fillRect(X, Y, 1, T); vx.fillRect(X + T - 1, Y, 1, T);
@@ -1892,7 +1901,9 @@ function draw() {
       else if (o.type === 'fire') drawFire(o, ox, oy);
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
-      else if (o.type === 'wall') { const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : o.piece ? ART.hwall : ART.wall, x - 8, y - 20);
+      else if (o.type === 'furn') { vx.drawImage(ART[o.piece], x - 8, y - 20);
+        if (o.piece === 'torch') { const f = Math.floor(time * 9 + o.x) % 3; vx.fillStyle = '#ff7a2a'; vx.fillRect(x - 2, y - 16 - f % 2, 4, 4 + f % 2); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 15, 2, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 1 + (f === 2), y - 14, 1, 1); } }
+      else if (o.type === 'wall') { const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : o.piece === 'swall' ? ART.swall : o.piece ? ART.hwall : ART.wall, x - 8, y - 20);
         if (o.piece) { const tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); vx.fillStyle = '#2a1c12'; if (!wallSet.has((tx - 1) + ',' + ty)) vx.fillRect(x - 8, y - 20, 1, 22); if (!wallSet.has((tx + 1) + ',' + ty)) vx.fillRect(x + 7, y - 20, 1, 22); }
         vx.globalAlpha = 1; }
       else if (o.type === 'bed') vx.drawImage(ART.bed, x - 7, y - 4);
@@ -1983,6 +1994,7 @@ function draw() {
     for (const o of orbs) glow(o.x, o.y, 18, o.fire ? '255,130,50' : '110,230,140', 0.9);
     if (ground.lava) { lx.imageSmoothingEnabled = true; lx.globalAlpha = 0.3 + 0.7 * nightK; lx.drawImage(ground.lava, ox / T, oy / T, VW / T, VH / T, -T / 2, -T / 2, VW, VH); lx.globalAlpha = 1; lx.imageSmoothingEnabled = false; }
     for (const e of enemies) if (e.kind === 'ember') glow(e.x, e.y - e.h - 6, e.state === 'tell' ? 36 : 26, '255,120,40', 0.9);
+    for (const w of walls) if (w.piece === 'torch' && !w.gone) glow(w.x, w.y - 12, 40 + Math.sin(time * 11 + w.x) * 1.5, '255,170,80', 1.1);
     for (const f of flames) glow(f.x, f.y - 3, 16, '255,110,40', Math.min(1, f.life) * 0.8);
     for (const it of list) if (it.o && (it.o.type === 'vent' || (it.o.type === 'gate' && gateOpen()))) it.o.type === 'vent' ? glow(it.o.x, it.o.y - 2, 30, '255,110,40', 0.75 * nightK + 0.2) : glow(it.o.x, it.o.y - 14, 46, '140,200,255', 0.8 * nightK + 0.1);
     if (boss && boss.kind === 'stag') glow(boss.x + boss.face * 12, boss.y - 72, 70, '255,130,50', 1.1 * boss.rise);
