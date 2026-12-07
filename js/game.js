@@ -775,12 +775,24 @@ function drawBoss(ox, oy) {
 
 /* ---------- survival ---------- */
 const fireR = f => f.fuel > 0 ? 34 + f.fuel * 0.3 : 9;
+let indoor = false, indoorT = 0, room = null;
+function checkIndoor() { // flood out from your tile; if walls, doors and windows stop it within 60 tiles, you're in a room
+  const sx = Math.floor(P.x / T), sy = Math.floor((P.y - 3) / T), solid = new Set();
+  for (const w of walls) if (!w.gone && w.piece !== 'floor') solid.add(Math.floor(w.x / T) + ',' + Math.floor(w.y / T));
+  if (!solid.size || solid.has(sx + ',' + sy)) { room = null; return false; }
+  const seen = new Set([sx + ',' + sy]), q = [[sx, sy]];
+  while (q.length) { const [x, y] = q.pop(); if (seen.size > 60) { room = null; return false; }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (seen.has(k) || solid.has(k)) continue; if (solidTile(world.tileAt((x + a) * T + 8, (y + b) * T + 8))) continue; seen.add(k); q.push([x + a, y + b]); } }
+  room = seen; return true;
+}
 function nearFire(x, y, pad = 0) {
+  if (indoor && Math.abs(x - P.x) < 2 && Math.abs(y - P.y) < 2) return { home: true, vent: true };
   for (const f of fires) if (f.fuel > 0 && !f.gone && Math.hypot(f.x - x, f.y - y) < fireR(f) * 0.85 + pad) return f;
   if (FLOOR === 2) { let v = null; nearObjects(x, y, 30 + pad, o => { if (!v && o.type === 'vent' && Math.hypot(o.x - x, o.y - y) < 24 + pad) v = o; }); if (v) return { vent: true }; }
   return Math.hypot(world.spawn.x - x, world.spawn.y - y) < 44 + pad ? { shrine: true } : null;
 }
 function updateSurvival(dt) {
+  if ((indoorT -= dt) <= 0) { indoorT = 0.4; const was = indoor; indoor = checkIndoor(); if (indoor && !was) { float(P.x, P.y - 34, 'Home', '#ffd9a0', true); sfx('ui'); P.stats.homes = (P.stats.homes || 0) + 1; } }
   const tile = world.tileAt(P.x, P.y), cold = tile === SNOW && FLOOR === 1, fire = nearFire(P.x, P.y);
   P.food = Math.max(0, P.food - dt * 0.24);
   let dw;
@@ -1781,6 +1793,7 @@ function draw() {
   drawShadows(list, ox, oy);
   // ground telegraphs: an outline plus a fill that grows until the hit
   for (const w of walls) if (w.piece === 'floor' && !w.gone) vx.drawImage(ART.plank, Math.round(w.x - 8 - ox), Math.round(w.y - 12 - oy));
+  if (indoor && room) { vx.fillStyle = `rgba(255,190,110,0.16)`; for (const k of room) { const [tx, ty] = k.split(',').map(Number); vx.fillRect(tx * T - ox, ty * T - oy, T, T); } } // lamplight on the floor of your room
   if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost
     vx.fillStyle = `rgba(${c},${0.22 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`; vx.fillRect(X, Y, T, 1); vx.fillRect(X, Y + T - 1, T, 1); vx.fillRect(X, Y, 1, T); vx.fillRect(X + T - 1, Y, 1, T);
     if (ok && buildPiece !== 'remove' && buildPiece !== 'floor') { vx.globalAlpha = 0.55; vx.drawImage(ART[buildPiece === 'wall' ? 'wall' : buildPiece], X, Y - 8); vx.globalAlpha = 1; } }
@@ -1904,6 +1917,7 @@ function draw() {
       lx.fillStyle = g; lx.fillRect(X - r, Y - r, r * 2, r * 2);
     };
     if (!P.dead) glow(P.x, P.y - 14, 40 + (P.blade >= 2 ? 10 : 0), P.blade >= 2 ? '140,185,255' : '160,172,210', 0.8 * nightK);
+    if (indoor && !P.dead) glow(P.x, P.y - 8, 78, '255,190,110', 0.95 * nightK); // lamplight in your home
     for (const f of fires) if (!f.gone) glow(f.x, f.y - 4, (f.fuel > 0 ? fireR(f) * 1.5 : 14) + Math.sin(time * 9 + f.x) * 2 + Math.sin(time * 23 + f.y), '255,128,44', (f.fuel > 0 ? 1.3 : 0.45) * nightK);
     glow(world.spawn.x, world.spawn.y - 14, 50, FLOOR === 2 ? '255,170,90' : '90,200,130', 0.5 * nightK);
     for (const b of bots) glow(b.x, b.y - 14, 24, '160,172,210', 0.45 * nightK);
@@ -2056,7 +2070,7 @@ function hud(dt) {
   $('#lvl').textContent = 'Lv ' + P.lvl; $('#pname').textContent = P.name || 'You';
   $('#party').innerHTML = bots.slice().sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 3)
     .map(b => `<div class="pm" style="--c:${b.art.scarf[0]}"><b>${b.name}</b><div><i style="width:${(b.hp / b.max * 100).toFixed(0)}%;background:${b.hp / b.max > 0.5 ? '#5fe08a' : b.hp / b.max > 0.25 ? '#ffd23a' : '#ff5a5a'}"></i></div></div>`).join('');
-  $('#buffs').innerHTML = (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
+  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">🏠 Home</span>` : '') + (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
   $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
   $('#bBag').classList.toggle('has', gearReady() > 0);
   renderQuest();
@@ -2271,5 +2285,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { P, clock, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { P, clock, mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
