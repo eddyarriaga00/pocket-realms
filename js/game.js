@@ -818,11 +818,12 @@ function drawRoofs(ox, oy, dt) { // shingled roofs that lift away when you step 
     const inside = r.tiles.has(pk) || buildOn; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); if (r.a < 0.02) continue;
     vx.globalAlpha = r.a;
     for (const k of r.cover) { const [tx, ty] = k.split(',').map(Number), X = tx * T - ox, Y = ty * T - oy - 10; if (X < -T || Y < -T || X > VW || Y > VH + T) continue;
-      vx.drawImage(ART.roof, X, Y);
-      if (!r.cover.has(tx + ',' + (ty + 1))) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y + T, T, 2); vx.fillStyle = 'rgba(10,8,12,.35)'; vx.fillRect(X, Y + T + 2, T, 3); } // eave and its shadow
+      const front = !r.cover.has(tx + ',' + (ty + 1)), H = front ? 9 : T; // the front row stops at the wall top, so doors and windows show
+      vx.drawImage(ART.roof, 0, 0, T, H, X, Y, T, H);
+      if (front) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y + H, T, 2); vx.fillStyle = 'rgba(10,8,12,.35)'; vx.fillRect(X, Y + H + 2, T, 2); } // eave and its shadow
       if (!r.cover.has(tx + ',' + (ty - 1))) { vx.fillStyle = '#d98a5a'; vx.fillRect(X, Y, T, 1); }
-      if (!r.cover.has((tx - 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y, 1, T); }
-      if (!r.cover.has((tx + 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X + T - 1, Y, 1, T); }
+      if (!r.cover.has((tx - 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y, 1, H); }
+      if (!r.cover.has((tx + 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X + T - 1, Y, 1, H); }
     }
     vx.globalAlpha = 1;
   }
