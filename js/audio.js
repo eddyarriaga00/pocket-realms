@@ -3,6 +3,7 @@
    and is scheduled a little ahead of time so it never stutters. */
 
 let ctx = null, master, sfxBus, musBus, noiseBuf, muted = localStorage.getItem('pocketrealms.muted') === '1';
+const vol = (() => { try { return { sfx: 1, music: 1, ...JSON.parse(localStorage.getItem('pocketrealms.volume') || '{}') }; } catch { return { sfx: 1, music: 1 }; } })();
 const last = {};
 
 export function unlock() {
@@ -11,8 +12,8 @@ export function unlock() {
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.55; sfxBus.connect(comp);
-    musBus = ctx.createGain(); musBus.gain.value = 0.22; musBus.connect(comp);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.55 * vol.sfx; sfxBus.connect(comp);
+    musBus = ctx.createGain(); musBus.gain.value = 0.22 * vol.music; musBus.connect(comp);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // iOS: a silent buffer started inside the gesture wakes the context
@@ -22,6 +23,11 @@ export function unlock() {
 }
 export function setMuted(m) { muted = m; localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
+export const getVolume = k => vol[k];
+export function setVolume(k, v) { // 0..1 for 'sfx' or 'music', kept between visits
+  vol[k] = Math.max(0, Math.min(1, v)); localStorage.setItem('pocketrealms.volume', JSON.stringify(vol));
+  const bus = k === 'sfx' ? sfxBus : musBus; if (bus) bus.gain.setTargetAtTime((k === 'sfx' ? 0.55 : 0.22) * vol[k], ctx.currentTime, 0.05);
+}
 document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : (!muted && ctx.resume()); });
 
 function tone({ type = 'square', f = 440, f2 = null, dur = 0.1, vol = 0.2, a = 0.004, at = 0, bus = null, slide = 'exp' }) {

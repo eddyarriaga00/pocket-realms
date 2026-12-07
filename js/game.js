@@ -5,7 +5,7 @@ import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_C
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderGround, renderMinimap, solidTile } from './world.js';
 import { Net } from './net.js';
-import { unlock, sfx, music, setMuted, isMuted } from './audio.js';
+import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -205,6 +205,16 @@ const input = { x: 0, y: 0 }, keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true; unlock();
   if (!started || P.dead) return;
+  if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
+    const i = TABS.indexOf(menuTab);
+    if (e.code === 'ArrowRight' || e.code === 'KeyE') setTab(TABS[(i + 1) % TABS.length]);
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') setTab(TABS[(i + TABS.length - 1) % TABS.length]);
+    else if (/^Digit[1-6]$/.test(e.code)) setTab(TABS[+e.code.slice(5) - 1]);
+    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab') { toggleBag(false); e.preventDefault(); }
+    else if (e.code === 'KeyM') { toggleBag(false); toggleMap(true); }
+    return;
+  }
+  if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') toggleMap(false); else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
@@ -252,8 +262,10 @@ addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch
 const tap = (id, fn) => { const b = $(id); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); fn(); }, { passive: false }); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
-$('#bBag').addEventListener('click', () => { sfx('ui'); toggleBag(); }); $('#bagClose').addEventListener('click', () => toggleBag(false));
-$('#mini').addEventListener('click', () => toggleMap()); $('#map').addEventListener('click', () => toggleMap(false));
+$('#bBag').addEventListener('click', () => { sfx('ui'); toggleBag(); }); $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); });
+$('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
+$('#mini').addEventListener('click', () => toggleMap()); $('#mapClose').addEventListener('click', () => toggleMap(false));
+$('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
 $('#mute').addEventListener('click', () => { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; });
 $('#mute').textContent = isMuted() ? '♪ off' : '♪ on';
 let holdAtk = false;
@@ -267,7 +279,9 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
 }
 function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
-function shake(a, dirA = null, k = 0) { trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
+const SET = (() => { try { return { shake: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true }; } })();
+const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
+function shake(a, dirA = null, k = 0) { if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
 function stop(s) { hitStop = Math.max(hitStop, s); }
 let toastT = 0;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
@@ -787,7 +801,10 @@ function die() {
   if (helper) $('#reviveBtn').textContent = `Wait for ${helper.name} to revive you`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
   $('#respawn').textContent = bed && !bed.gone ? 'Wake at your bedroll' : 'Wake at the shrine';
-  $('#deadMsg').textContent = 'Your materials stay in a grave where you fell. Walk over it to get them back. Your gear is safe.';
+  const held = MATERIALS.filter(k => P.inv[k] > 0), home = bed && !bed.gone ? 'your bedroll' : 'the shrine';
+  $('#deadInfo').innerHTML = `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay in a grave</b> where you fell. Walk over it to get them back.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
+    <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${BLADES[P.blade]}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
+    <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
   setTimeout(() => $('#dead').classList.add('on'), 700);
 }
 $('#respawn').addEventListener('click', () => {
@@ -867,14 +884,21 @@ function use() {
     P.inv.wood--; const was = a.fire.fuel; a.fire.fuel = Math.min(100, a.fire.fuel + 25); P.stats.fed++; sfx('build');
     burst(a.fire.x, a.fire.y - 4, '#ffb347', 10, 35, 0.5, -40); float(a.fire.x, a.fire.y - 14, was ? 'Fire fed' : 'Relit!', '#ffb347'); renderInv(); checkFeats(); return;
   }
-  const eat = (k, food, hp, txt, col) => { P.inv[k]--; P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); float(P.x, P.y - 20, txt, col); sfx('eat'); };
-  if (P.inv.cooked > 0) { eat('cooked', 32, 6, '+32 food', '#ffb347'); P.stats.ateCooked++; checkQuest(); }
-  else if (P.inv.pepper > 0) { eat('pepper', 18, 4, '+18 food · warm', '#ff8a3a'); P.warm = Math.min(100, P.warm + 10); }
-  else if (P.inv.berry > 0) eat('berry', 14, 3, '+14 food', '#a9b6ff');
-  else if (P.inv.gel > 0) eat('gel', 8, 0, '+8 food', '#5fd6c4');
-  else if (P.inv.meat > 0) eat('meat', 6, -3, 'raw... +6 food', '#e8738a');
-  else { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); }
+  if (EAT_ORDER.some(eatItem)) return;
+  { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); }
   renderInv();
+}
+
+// what each food does: [food, hp, colour, warmth]; the use button eats the best one you have
+const FOOD = { cooked: [32, 6, '#ffb347'], pepper: [18, 4, '#ff8a3a', 10], berry: [14, 3, '#a9b6ff'], gel: [8, 0, '#5fd6c4'], meat: [6, -3, '#e8738a'] };
+const EAT_ORDER = ['cooked', 'pepper', 'berry', 'gel', 'meat'];
+function eatItem(k) {
+  if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
+  const [food, hp, col, warm] = FOOD[k]; P.inv[k]--;
+  P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); if (warm) P.warm = Math.min(100, P.warm + warm);
+  float(P.x, P.y - 20, k === 'meat' ? 'raw... +6 food' : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat');
+  if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
+  renderInv(); return true;
 }
 
 /* ---------- crafting and building ---------- */
@@ -910,34 +934,186 @@ function craft(id) {
   if (id !== 'wall' && id !== 'fire' && id !== 'bed') sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
 }
-function toggleBag(open) {
-  const b = $('#bag'), on = open ?? !b.classList.contains('open');
-  b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); if (on) renderBag();
-}
 const ICON_URL = {}; for (const k of ITEMS) ICON_URL[k] = icon(k).toDataURL();
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
   $('#inv').innerHTML = have.map(k => `<span class="slot ${k === 'lantern' ? 'gold' : ''}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></span>`).join('');
 }
-function renderBag() {
-  $('#bagItems').innerHTML = ITEMS.map(k => `<div class="item ${P.inv[k] ? '' : 'none'}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></div>`).join('');
-  $('#bagGear').innerHTML = `<b>Lv ${P.lvl}</b> · ${BLADES[P.blade]} · ${P.cloak ? 'Storm Cloak' : 'no cloak'}${P.plate ? ' · Cinderplate' : ''} · ${P.pick ? 'Stone Pick' : 'no pick'}<br>Floor ${FLOOR} · Slain ${P.stats.kills} · Nights ${P.stats.nights} · Hollows ${P.bossKills}${P.stats.stags ? ' · Stags ' + P.stats.stags : ''}`;
-  $('#arts').innerHTML = Object.entries(ARTS).map(([id, A]) => { const open = artOpen(A), at = P.slots.indexOf(id);
-    return `<div class="feat art ${open ? 'got' : ''}" style="--ac:${A.col}"><b>${open ? ART_ICON[id] : '◇'} ${A.name}</b><small>${open ? A.desc + ` ${A.cd}s cooldown.` : artNeed(A) + ' to learn it.'}</small>${open ? `<div class="slotbtns">${[0, 1, 2].map(i => `<button data-slot="${i}" data-id="${id}" class="${at === i ? 'on' : ''}">${i + 1}</button>`).join('')}</div>` : ''}</div>`; }).join('');
-  $('#recipes').innerHTML = RECIPES.map(r => {
-    const done = r.once && r.once(), locked = r.need && !r.need();
-    const cost = Object.entries(r.cost).map(([k, v]) => `<span class="${(P.inv[k] || 0) >= v ? '' : 'short'}"><img src="${ICON_URL[k]}" alt="">${P.inv[k] || 0}/${v}</span>`).join('');
-    return `<div class="recipe ${done ? 'done' : ''}"><div><b>${r.name}</b><small>${r.note}</small><div class="cost">${cost}</div></div>
-      <button data-craft="${r.id}" ${canCraft(r) ? '' : 'disabled'}>${done ? 'Owned' : locked ? 'Locked' : 'Craft'}</button></div>`;
-  }).join('');
-  $('#feats').innerHTML = FEATS.map(([id, name, desc]) => `<div class="feat ${P.feats[id] ? 'got' : ''}"><b>${P.feats[id] ? '★' : '☆'} ${name}</b><small>${desc}</small></div>`).join('');
+
+/* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
+const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
+let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
+let itemSel = null, craftFilter = 'all', wipeArm = 0;
+for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) ICON_URL[k] = icon(k).toDataURL();
+const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate' };
+const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp' };
+const ITEM_INFO = {
+  wood: ['Logs for fires, walls, beds and tools.', 'Chop any tree.'],
+  stone: ['Rough stone for campfires and picks.', 'Hit grey rocks.'],
+  iron: ['Ore for the Iron Blade and Cinderplate.', 'Orange-speckled rocks up in the crags. Needs a Stone Pick.'],
+  berry: ['Frostberries. Eat for +14 food and +3 HP.', 'Blue-berried bushes on Floor 1.'],
+  meat: ['Raw meat. Cook it at a fire first: raw it gives +6 food and costs 3 HP.', 'Hares, wolves and boars.'],
+  cooked: ['Cooked meat. +32 food and +6 HP: the best meal there is.', 'Stand by a lit fire with raw meat and tap Cook.'],
+  hide: ['Tough hide for bedrolls, the Storm Cloak and Cinderplate.', 'Hares, wolves and boars.'],
+  gel: ['Slime gel. For bandages and the Storm Cloak; +8 food in a pinch.', 'Frost slimes.'],
+  essence: ['Shade essence. It feeds storm gear.', 'Shades, which only come out at night.'],
+  lantern: ['The Hollow’s charm. It forges the Stormglass Blade.', 'Dropped by the Hollow, Floor 1’s boss.'],
+  ember: ['An ember mote: a spark that never goes out.', 'Ember sprites on Floor 2.'],
+  cinder: ['Cinderite, red-veined ore for Floor 2 gear.', 'Basalt rocks with glowing veins, Floor 2 crags. Needs a Stone Pick.'],
+  pepper: ['Emberberries. +18 food, +4 HP and +10 warmth.', 'Ember bushes on Floor 2.'],
+  antler: ['The Cinder Stag’s antler. It forges the Emberbrand.', 'Dropped by the Cinder Stag, Floor 2’s boss.'],
+};
+const mAv = $('#mAvatar').getContext('2d'); let mBig = null, mT = 0;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100)).toFixed(1) + '%';
+const img = (k, cls = 'pix') => `<img class="${cls}" src="${ICON_URL[k]}" alt="">`;
+const gearReady = () => RECIPES.filter(r => r.once && canCraft(r)).length;
+function toggleBag(open) {
+  const b = $('#bag'), on = open ?? !b.classList.contains('open');
+  if (on && $('#map').classList.contains('open')) toggleMap(false);
+  b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
+  if (on) { itemSel = null; wipeArm = 0; renderBag(); }
 }
-$('#recipes').addEventListener('click', e => { const b = e.target.closest('[data-craft]'); if (b) craft(b.dataset.craft); });
-$('#arts').addEventListener('click', e => { // put an art on button 1, 2 or 3 (swapping with whatever was there)
-  const b = e.target.closest('[data-slot]'); if (!b) return;
-  const i = +b.dataset.slot, id = b.dataset.id, was = P.slots.indexOf(id);
-  if (was >= 0) P.slots[was] = P.slots[i]; P.slots[i] = id; sfx('ui'); renderBag(); save();
+function setTab(t) {
+  if (!TABS.includes(t)) return;
+  if (t !== menuTab) sfx('ui');
+  menuTab = t; localStorage.setItem('pocketrealms.tab', t); $('#tabbody').scrollTop = 0; renderBag();
+}
+document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+function renderBag() {
+  $('#bBag').classList.toggle('has', gearReady() > 0);
+  if (!$('#bag').classList.contains('open')) return;
+  $('#mName').textContent = P.name || 'You';
+  $('#mSub').textContent = `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
+  $('#mXp').style.width = pct(P.xp, needXP(P.lvl));
+  for (const b of document.querySelectorAll('#bag .tabs button')) { const on = b.dataset.tab === menuTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+  $('#craftBadge').textContent = RECIPES.filter(canCraft).length || '';
+  const fine = matchMedia('(hover: hover)').matches;
+  $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
+  $('#tabbody').innerHTML = MENU[menuTab]();
+  if (menuTab === 'status') { mBig = $('#mBig').getContext('2d'); }
+  drawMenuAvatar(0);
+}
+function drawMenuAvatar(dt) { // the little portrait in the header, and on Status a big one that turns
+  mT += dt;
+  mAv.clearRect(0, 0, 24, 31); mAv.drawImage(heroArt.down[1], 0, 0);
+  if (menuTab === 'status' && mBig && mBig.canvas.isConnected) {
+    const dir = ['down', 'right', 'up', 'left'][Math.floor(mT / 1.8) % 4], f = [1, 2, 3, 2][Math.floor(mT * 6) % 4];
+    mBig.clearRect(0, 0, 24, 31); mBig.drawImage(heroArt[dir][f], 0, 0);
+  }
+}
+const MENU = {
+  status() {
+    const vb = (n, v, m, col, txt) => `<div class="vbar"><span>${n}</span><div><i style="width:${pct(v, m)};background:${col};box-shadow:0 0 6px ${col}"></i></div><b>${txt}</b></div>`;
+    const hr = P.hp / P.maxHp;
+    const slot = (label, k, name, sub, have) => `<div class="gslot box ${have ? '' : 'empty'}"><small>${label}</small>${img(k)}<b>${have ? name : 'None'}</b><span>${have ? sub : '—'}</span></div>`;
+    const q = QUESTS[P.quest], qp = q ? Math.min(q.goal, q.prog()) : 0;
+    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Falls'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor']];
+    return `<div class="stat-cols"><div>
+      <div class="sec">Character</div>
+      <div class="stat-top"><div class="stage"><canvas id="mBig" width="24" height="31"></canvas></div>
+        <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#e0b23a', Math.round(P.food) + '%')}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
+      <div class="sec">Equipment</div>
+      <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade], true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
+    </div><div>
+      <div class="sec">Quest</div>
+      ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
+      <div class="sec">Record</div>
+      <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
+    </div></div>`;
+  },
+  items() {
+    const order = ITEMS.slice().sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
+    if (!itemSel) itemSel = order.find(k => P.inv[k] > 0) || null;
+    const tiles = order.map(k => `<button class="itile ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''} ${k === 'lantern' || k === 'antler' ? 'gold' : ''}" data-item="${k}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
+    let det = '<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
+    if (itemSel) {
+      const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
+      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>Eat</button>` : ''}</div>`;
+    }
+    const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
+    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>`;
+  },
+  arts() {
+    const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
+    const list = Object.entries(ARTS).map(([id, A]) => {
+      const open = artOpen(A), at = P.slots.indexOf(id);
+      return `<div class="acard ${open ? 'open' : 'locked'}" style="--ac:${A.col}"><div class="orb">${open ? ART_ICON[id] : '🔒'}</div><div>
+        <h4>${A.name}<small>LV ${A.lvl}${A.floor ? ' · FLOOR ' + A.floor : ''} · ${A.cd}S COOLDOWN · KEY ${at >= 0 ? at + 1 : A.key}</small></h4><p>${A.desc}</p>
+        ${open ? `<div class="slotbtns">Button ${[0, 1, 2].map(i => `<button data-slot="${i}" data-id="${id}" class="${at === i ? 'on' : ''}" aria-label="Put ${A.name} on button ${i + 1}">${i + 1}</button>`).join('')}</div>` : `<span class="lock">🔒 ${artNeed(A)} to learn it</span>`}
+      </div></div>`;
+    }).join('');
+    const learned = Object.values(ARTS).filter(artOpen).length;
+    return `<div class="sec">Loadout <em>the three round buttons</em></div><div class="loadout">${slots}</div>
+      <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list}</div>`;
+  },
+  craft() {
+    const st = r => r.once && r.once() ? 'done' : r.need && !r.need() ? 'locked' : canCraft(r) ? 'ready' : 'short';
+    const rank = { ready: 0, short: 1, locked: 2, done: 3 };
+    let list = RECIPES.slice().sort((a, b) => rank[st(a)] - rank[st(b)]);
+    const ready = list.filter(r => st(r) === 'ready').length;
+    if (craftFilter === 'ready') list = list.filter(r => st(r) === 'ready');
+    else if (craftFilter === 'gear') list = list.filter(r => !RECIPE_KIND[r.id]);
+    else if (craftFilter === 'camp') list = list.filter(r => RECIPE_KIND[r.id]);
+    const f = (k, t) => `<button data-filter="${k}" class="${craftFilter === k ? 'on' : ''}">${t}</button>`;
+    const cards = list.map(r => {
+      const s2 = st(r), cost = Object.entries(r.cost).map(([k, v]) => `<span class="${(P.inv[k] || 0) >= v ? '' : 'short'}" title="${ITEM_NAMES[k]}">${img(k, '')}${P.inv[k] || 0}/${v}</span>`).join('');
+      return `<div class="recipe box ${s2}">${img(RECIPE_ICON[r.id])}<div><h4>${r.name}</h4><p>${r.note}</p><div class="cost">${cost}</div></div>
+        <button class="btn" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button></div>`;
+    }).join('');
+    return `<div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Camp')}</div>
+      <div class="rlist">${cards || '<div class="empty-note">Nothing you can make yet. Gather more and check back.</div>'}</div>`;
+  },
+  feats() {
+    const got = FEATS.filter(([id]) => P.feats[id]).length;
+    const list = FEATS.slice().sort((a, b) => !!P.feats[b[0]] - !!P.feats[a[0]]).map(([id, name, desc]) => `<div class="feat ${P.feats[id] ? 'got' : ''}"><i>${P.feats[id] ? '★' : '☆'}</i><div><b>${name}</b><small>${desc}</small></div></div>`).join('');
+    return `<div class="fprog"><div><i style="width:${pct(got, FEATS.length)}"></i></div><span>${got} / ${FEATS.length} feats</span></div><div class="fgrid">${list}</div>`;
+  },
+  system() {
+    const sl = (k, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><input type="range" min="0" max="100" value="${Math.round(getVolume(k) * 100)}" data-vol="${k}" style="--v:${Math.round(getVolume(k) * 100)}%" aria-label="${t}"></div>`;
+    const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
+    return `<div class="sys-cols"><div>
+      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
+      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}
+      <div class="sec">Game</div>
+      <div class="setting"><div><b>Saving</b><small>Your game saves on this device by itself.</small></div><span style="color:var(--green);font-size:12px">● Saved</span></div>
+      <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
+    </div><div>
+      <div class="sec">Controls</div>
+      <table class="keys"><tr><td>Move</td><td>drag on the left · WASD</td></tr><tr><td>Attack</td><td>⚔ (hold) · Space</td></tr><tr><td>Dash</td><td>DASH · Shift</td></tr>
+        <tr><td>Sword arts</td><td>round buttons · 1 2 3 · 4 5</td></tr><tr><td>Storm strike</td><td>⚡ · Q</td></tr><tr><td>Use / eat</td><td>gold button · E</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M</td></tr></table>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.4.1. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+    </div></div>`;
+  },
+};
+$('#tabbody').addEventListener('click', e => {
+  const t = e.target;
+  const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; sfx('ui'); renderBag(); return; }
+  const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
+  const cr = t.closest('[data-craft]'); if (cr) { craft(cr.dataset.craft); return; }
+  const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
+  const sb = t.closest('[data-slot]'); if (sb) { // put an art on button 1, 2 or 3, swapping with whatever was there
+    const i = +sb.dataset.slot, id = sb.dataset.id, was = P.slots.indexOf(id);
+    if (was >= 0) P.slots[was] = P.slots[i]; P.slots[i] = id; sfx('ui'); renderBag(); save(); return;
+  }
+  const st = t.closest('[data-set]'); if (st) {
+    if (st.dataset.set === 'sound') { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }
+    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); if (st.dataset.set === 'shake') shake(0.3); }
+    sfx('ui'); renderBag(); return;
+  }
+  const ac = t.closest('[data-act]'); if (ac) {
+    if (ac.dataset.act === 'title') { save(); location.reload(); }
+    if (ac.dataset.act === 'wipe') {
+      if (!wipeArm) { wipeArm = 1; sfx('deny'); renderBag(); setTimeout(() => { if (wipeArm) { wipeArm = 0; renderBag(); } }, 3000); return; }
+      started = false; localStorage.removeItem(SAVE_KEY); location.href = location.pathname;
+    }
+  }
 });
+$('#tabbody').addEventListener('input', e => {
+  const r = e.target.closest('[data-vol]'); if (!r) return;
+  setVolume(r.dataset.vol, r.value / 100); r.style.setProperty('--v', r.value + '%');
+});
+$('#tabbody').addEventListener('change', e => { if (e.target.closest('[data-vol="sfx"]')) sfx('hit'); });
 
 /* ---------- creatures ---------- */
 function walkable(x, y) { const t = world.tileAt(x, y); return t === GRASS || t === FOREST || t === SNOW || t === SHORE || t === STONE; }
@@ -1801,6 +1977,7 @@ function hud(dt) {
     .map(b => `<div class="pm" style="--c:${b.art.scarf[0]}"><b>${b.name}</b><div><i style="width:${(b.hp / b.max * 100).toFixed(0)}%;background:${b.hp / b.max > 0.5 ? '#5fe08a' : b.hp / b.max > 0.25 ? '#ffd23a' : '#ff5a5a'}"></i></div></div>`).join('');
   $('#buffs').innerHTML = (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
   $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
+  $('#bBag').classList.toggle('has', gearReady() > 0);
   renderQuest();
   mx.drawImage(miniBase, 0, 0);
   const dot = (x, y, c, s = 3) => { mx.fillStyle = c; mx.fillRect(Math.round(x / T - s / 2), Math.round(y / T - s / 2), s, s); };
@@ -1818,20 +1995,50 @@ function hud(dt) {
 }
 function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
-  m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); if (on) { drawBigMap(); sfx('ui'); }
+  if (on && $('#bag').classList.contains('open')) toggleBag(false);
+  m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused); if (on) { drawBigMap(); sfx('ui'); }
 }
 function drawBigMap() {
-  const c = $('#bigmap'), x = c.getContext('2d'); c.width = c.height = N * 4; x.imageSmoothingEnabled = false;
-  x.drawImage(miniBase, 0, 0, N * 4, N * 4);
-  const mark = (wx, wy, col, label, s = 10, below = false) => { const X = wx / T * 4, Y = wy / T * 4; x.fillStyle = '#0b1020'; x.fillRect(X - s / 2 - 2, Y - s / 2 - 2, s + 4, s + 4); x.fillStyle = col; x.fillRect(X - s / 2, Y - s / 2, s, s); if (label) { x.font = '700 18px "Pixelify Sans", monospace'; x.lineWidth = 4; x.strokeStyle = '#0b1020'; const LX = below ? X - x.measureText(label).width / 2 : X + s, LY = below ? Y + s + 18 : Y + 6; x.strokeText(label, LX, LY); x.fillStyle = col; x.fillText(label, LX, LY); } };
-  mark(world.spawn.x, world.spawn.y, '#7be08f', 'Shrine');
-  { const g = world.objects.find(o => o.type === 'gate'); if (g) mark(g.x, g.y, gateOpen() ? '#8fd3ff' : '#6b7789', 'Gate', 10, true); }
-  for (const f of fires) if (!f.gone) mark(f.x, f.y, f.fuel > 0 ? '#ffb347' : '#6b7789', '', 8);
-  if (bed && !bed.gone) mark(bed.x, bed.y, '#d8403a', 'Bed');
-  if (grave) mark(grave.x, grave.y, '#c3cfe0', 'Grave');
-  for (const b of bots) mark(b.x, b.y, b.art.scarf[0], '', 7);
-  if (qtCache && !(qtCache.dead || qtCache.gone)) mark(qtCache.x, qtCache.y, '#ffd23a', 'Goal');
-  mark(P.x, P.y, '#ffffff', 'You', 12, true);
+  const c = $('#bigmap'), x = c.getContext('2d'), S = 5; c.width = c.height = N * S; x.imageSmoothingEnabled = false;
+  $('#mapFloor').textContent = `FLOOR ${FLOOR} · DAY ${clock.day}`; $('#mapName').textContent = FLOORS[FLOOR].name;
+  x.drawImage(miniBase, 0, 0, N * S, N * S);
+  x.fillStyle = 'rgba(11,16,32,.18)'; // a faint holo grid every 16 tiles
+  for (let g = 16; g < N; g += 16) { x.fillRect(g * S, 0, 1, N * S); x.fillRect(0, g * S, N * S, 1); }
+  const grad = x.createRadialGradient(N * S / 2, N * S / 2, N * S * 0.3, N * S / 2, N * S / 2, N * S * 0.72); grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(3,6,14,.55)'); x.fillStyle = grad; x.fillRect(0, 0, N * S, N * S);
+  const P2 = (wx, wy) => [wx / T * S, wy / T * S];
+  const pins = [], labels = [];
+  const pin = (wx, wy, col, label, s = 12, prio = 1) => { const [X, Y] = P2(wx, wy); pins.push({ X, Y, col, s }); if (label) labels.push({ X, Y, s, col, label, prio }); };
+  const gate = world.objects.find(o => o.type === 'gate');
+  pin(world.spawn.x, world.spawn.y, '#7be08f', 'Shrine', 12, 2);
+  if (gate) pin(gate.x, gate.y, gateOpen() ? '#8fd3ff' : '#6b7789', gateOpen() ? 'Gate' : 'Gate (sealed)', 12, 2);
+  for (const f of fires) if (!f.gone) pin(f.x, f.y, f.fuel > 0 ? '#ffb347' : '#6b7789', '', 10);
+  if (bed && !bed.gone) pin(bed.x, bed.y, '#d8403a', 'Bed', 11, 2);
+  if (grave) pin(grave.x, grave.y, '#c3cfe0', 'Your grave', 12, 3);
+  for (const b of bots) pin(b.x, b.y, b.art.scarf[0], '', 8);
+  if (qtCache && !(qtCache.dead || qtCache.gone)) pin(qtCache.x, qtCache.y, '#ffd23a', 'Goal', 12, 3);
+  if (boss) pin(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 'BOSS', 16, 4);
+  for (const p of pins) { x.fillStyle = '#0b1020'; x.fillRect(p.X - p.s / 2 - 2, p.Y - p.s / 2 - 2, p.s + 4, p.s + 4); x.fillStyle = p.col; x.fillRect(p.X - p.s / 2, p.Y - p.s / 2, p.s, p.s); }
+  // you: a white arrow pointing the way you face, in a ring
+  const [PX, PY] = P2(P.x, P.y), a = P.angle;
+  x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 2; x.beginPath(); x.arc(PX, PY, 15, 0, 6.29); x.stroke();
+  x.fillStyle = '#0b1020'; x.beginPath(); for (const [r, d] of [[14, 0], [9, 2.5], [9, -2.5]]) x.lineTo(PX + Math.cos(a + d) * r, PY + Math.sin(a + d) * r); x.closePath(); x.lineWidth = 5; x.strokeStyle = '#0b1020'; x.stroke();
+  x.fillStyle = '#ffffff'; x.fill();
+  labels.push({ X: PX, Y: PY, s: 34, col: '#ffffff', label: 'You', prio: 5 });
+  // labels: highest priority first, each tries right, left, below, above and is skipped if all four overlap
+  x.font = '700 22px "Pixelify Sans", monospace'; x.textBaseline = 'middle';
+  const used = [[PX - 16, PY - 16, 32, 32]]; // labels dodge each other and your arrow, not the small pins
+  const hit = r => used.some(u => r[0] < u[0] + u[2] && r[0] + r[2] > u[0] && r[1] < u[1] + u[3] && r[1] + r[3] > u[1]);
+  for (const l of labels.sort((a, b) => b.prio - a.prio)) {
+    const w = x.measureText(l.label).width + 6, h = 24, g = l.s / 2 + 6;
+    const tries = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]];
+    const spot = tries.find(([X, Y]) => X > 0 && Y > 0 && X + w < N * S && Y + h < N * S && !hit([X, Y, w, h])); if (!spot) continue;
+    used.push([spot[0], spot[1], w, h]);
+    x.fillStyle = 'rgba(11,16,32,.72)'; x.fillRect(spot[0], spot[1], w, h);
+    x.fillStyle = l.col; x.fillText(l.label, spot[0] + 3, spot[1] + h / 2 + 1);
+  }
+  const lg = [['#ffffff', 'You'], ['#7be08f', 'Shrine'], ['#8fd3ff', 'Ascent Gate'], ['#ffb347', 'Your fires'], ['#d8403a', 'Bed'], ['#ffd23a', 'Quest goal'], ['#c99bff', 'Players']];
+  if (grave) lg.push(['#c3cfe0', 'Grave']);
+  $('#legend').innerHTML = lg.map(([c, t]) => `<span><i style="--c:${c}"></i>${t}</span>`).join('') + `<span style="width:100%;justify-content:center">${matchMedia('(hover: hover)').matches ? 'Close with Esc or M' : 'Close with ✕ or the minimap'}</span>`;
 }
 $('#who').addEventListener('click', () => {
   const peers = [...net.peers.values()].map(p => `${p.name || 'Wanderer'} (another tab)`);
@@ -1900,11 +2107,22 @@ for (const [sel, field, items] of OPTS) {
   });
 }
 $('#enter').textContent = had ? 'Continue' : 'Dive in';
+if (had) {
+  $('#start').classList.add('returning'); $('#contName').textContent = P.name || 'Wanderer';
+  $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
+}
+$('#editLook').addEventListener('click', () => { $('#start').classList.add('editing'); sfx('ui'); });
+$('#shuffle').addEventListener('click', () => { // a random look, and the chips follow
+  for (const [sel, field, items] of OPTS) { const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
+  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui');
+});
+const contAv = $('#contAv').getContext('2d');
 const pv = $('#preview'), pvx = pv.getContext('2d');
 let pvT = 0;
 function preview(dt) { // the creator preview turns on the spot and walks, so you see every side of your avatar
   pvT += dt; const dir = ['down', 'right', 'up', 'left'][Math.floor(pvT / 1.6) % 4], f = [1, 2, 3, 2][Math.floor(pvT * 7) % 4];
   pvx.clearRect(0, 0, pv.width, pv.height); pvx.imageSmoothingEnabled = false; pvx.drawImage(heroArt[dir][f], 0, 0);
+  if (had) { contAv.clearRect(0, 0, 24, 31); contAv.drawImage(heroArt.down[[1, 2, 1, 3][Math.floor(pvT * 3) % 4] ], 0, 0); }
 }
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world
   const c = $('#dive'), x = c.getContext('2d'), W = c.width = Math.max(120, VW), H = c.height = Math.max(200, VH);
@@ -1967,7 +2185,7 @@ function loop(now) {
     }
     if (n >= 5) acc = 0;
     hud(frame);
-  } else { time += frame; net.tick(frame); if (!started) preview(frame); }
+  } else { time += frame; net.tick(frame); if (!started) preview(frame); else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
   draw();
   requestAnimationFrame(loop);
 }
