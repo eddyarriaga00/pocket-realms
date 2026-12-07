@@ -3,7 +3,7 @@
 > **Survive the Hollow.** A pixel survival MMO for your phone. Everyone washes up on the same frozen island. Gather by
 > day, keep a fire lit through the night, and band together when the Hollow comes out of the north.
 
-Stage: **v0.3 "Sword Arts", Floor 1 · Frostmere**. Playable at [play.html](../play.html). This document is the
+Stage: **v0.4 "Ashgrove", Floors 1 and 2**. Playable at [play.html](../play.html). This document is the
 source of truth for what we are building and in what order. The evidence behind it is in [RESEARCH.md](RESEARCH.md).
 
 ---
@@ -32,8 +32,8 @@ skill names or UI layouts.
 
 | Floor | Name | Biome | Floor boss | New foes | New sword arts |
 |---|---|---|---|---|---|
-| **1** | **Frostmere** (now) | frozen isle, pinewood, crags | **the Hollow** | slimes, shades, wolves, hares | Comet Thrust, Gale Whirl, Sixfold Rush |
-| 2 | Ashgrove | burnt forest, ember vents | the Cinder Stag | ember sprites, char boars | a fire-trailing upswing; a two-hit cross |
+| **1** | **Frostmere** ✅ | frozen isle, pinewood, crags | **the Hollow** | slimes, shades, wolves, hares | Comet Thrust, Gale Whirl, Sixfold Rush |
+| **2** | **Ashgrove** ✅ (v0.4) | burnt forest, ember vents, lava | **the Cinder Stag** | ember sprites, char boars | Flare Rise; Cross Ember |
 | 3 | The Sunken Arcade | drowned ruins, tide pools | the Tide Archon | eels, shell knights | a parry art; a water-step dash art |
 | 4 | Glasspeak | crystal mountain, mirrors | the Prism Knight (a duel) | shard bats, mirror copies of you | a 4-hit chain art |
 | 5 | Starfall Spire | a tower above the clouds | the Last Lantern | everything, remixed | the finisher art |

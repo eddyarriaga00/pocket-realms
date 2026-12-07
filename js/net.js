@@ -15,6 +15,7 @@ export class Net {
   recv(m) {
     if (!m || m.id === this.id) return;
     if (m.t === 'state') {
+      if ((m.floor || 1) !== (this.floor || 1)) { this.peers.delete(m.id); return; } // other floors are other worlds
       const p = this.peers.get(m.id);
       if (p) { Object.assign(p, m, { seen: performance.now() }); }
       else this.peers.set(m.id, { ...m, rx: m.x, ry: m.y, seen: performance.now() });

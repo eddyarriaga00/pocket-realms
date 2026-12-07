@@ -8,8 +8,9 @@ and nothing for sale.**
 **▶ Play the prototype:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Concept board:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Stage: v0.3 “Sword Arts”.** An anime-style virtual world you dive into: make your avatar, land on Floor 1 · Frostmere, and play the whole loop
-> with a guided questline: gather, hunt, cook, keep your fire fed, survive wolves and blizzards, level up into three sword arts, and drive back the Hollow. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
+> **Stage: v0.4 “Ashgrove”.** An anime-style virtual world you dive into: make your avatar, land on Floor 1 · Frostmere, and play the whole loop
+> with a guided questline: gather, hunt, cook, keep your fire fed, survive wolves and blizzards, level up into sword arts, and drive back the Hollow.
+> Then climb the Ascent Gate to **Floor 2 · Ashgrove**, a burnt wood over lava, and take on **the Cinder Stag**. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
 > at milestone M3. See [docs/PLAN.md](docs/PLAN.md).
 
 A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocket-survival),
@@ -22,14 +23,15 @@ A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocke
 | Move | drag anywhere on the left | WASD / arrows |
 | Swing (hold) | ⚔ | Space / J |
 | Dash | DASH | Shift / K |
-| Sword arts: Comet Thrust, Gale Whirl, Sixfold Rush | ➹ ✺ ✦ (unlock at Lv 1, 3, 5) | 1 2 3 (or U I O) |
+| Sword arts on buttons 1–3 (pick which in MENU) | ➹ ✺ ✦ (Comet Thrust Lv 1, Gale Whirl Lv 3, Sixfold Rush Lv 5) | 1 2 3 (or U I O) |
+| Floor 2 arts: Flare Rise, Cross Ember | put them on a button in MENU → Sword arts | 4 5 |
 | Storm strike | ⚡ (when it glows) | Q / L |
-| Use: eat, cook, feed fire, ring bell | the gold button (its label changes) | E |
+| Use: eat, cook, feed fire, ring bell, climb the gate | the gold button (its label changes) | E |
 | Bag, crafting, sword arts and feats | ☰ MENU | B / C |
 | Map | tap the minimap | M |
 
 Follow the quest panel and the **yellow arrow**. Keep a **campfire** fed with wood through the night; every third night
-the Hollow comes on its own, or ring the **Hollow Bell** next to the shrine. Add `?boss` to the address to jump straight into the boss fight, or `?nodive` to skip the intro.
+the Hollow comes on its own, or ring the **Hollow Bell** next to the shrine. Beat the Hollow and the **Ascent Gate** beside the shrine opens to Floor 2. Add `?boss` to the address to jump straight into the boss fight, `?floor=2` to start in Ashgrove, or `?nodive` to skip the intro.
 
 ## Docs
 

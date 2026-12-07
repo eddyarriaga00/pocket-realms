@@ -223,6 +223,77 @@ export const WOLF = [[...WOLF_TOP, '..kdk..kdk.kdk...', '..kDk..kDk.kDk...', '..
   [...WOLF_TOP, '...kdk.kdk..kdk..', '...kDk.kDk..kDk..', '...kk..kk...kk...']];
 export const WOLF_PAL = { d: '#6f7b92', D: '#3b4456', l: '#a9b4c8', e: '#ff5a6b' };
 
+// Ashgrove: a living spark with two coal eyes, and a soot-black boar with an ember ridge
+export const EMBER = [
+  '....k....', '...kok...', '...koOk..', '..koyOk..', '.koyyyOk.', '.kyykyyk.', 'koyyyyyOk', 'koyWWyyOk', '.kooyyok.', '..kkkkk..',
+];
+export const EMBER_PAL = { o: '#ff6a2b', O: '#b8321c', y: '#ffb347', W: '#fff1b8' };
+const BOAR_TOP = [
+  '......kkkkk......', '....kkrRrRrkk....', '..kkdddddddddkk..', '.kddddddddddddkk.', 'kdddddddddddddeDk', 'kdddddddddddddddk', 'kDdddddddddddddpk', '.kDDDDDDDDDDDdWk.',
+];
+export const BOAR = [[...BOAR_TOP, '..kdk.kdk.kdk.kk.', '..kDk.kDk.kDk....', '..kk..kk..kk.....'],
+  [...BOAR_TOP, '...kdk.kdk..kdkk.', '...kDk.kDk..kDk..', '...kk..kk...kk...']];
+export const BOAR_PAL = { d: '#4a3c3c', D: '#2a2024', r: '#ff6a2b', R: '#ffd23a', e: '#ffd23a', p: '#7a5450', W: '#f2ecdc' };
+
+/* The Cinder Stag: Floor 2's boss. A charcoal stag with glowing cracks, an ember mane and antlers that burn at the tips.
+   Drawn facing right with shapes at any size, then pixelized by the caller. bx, by is where its hooves meet the ground;
+   s is its body length. o.pose: 'stand' | 'lower' (charging) | 'rear' (before a flare or a stomp). */
+export function drawStag(x, bx, by, s, t, o = {}) {
+  const pose = o.pose || 'stand', run = o.run || 0, heat = o.heat ?? 0.6, P = (u, v) => [bx + u * s, by + v * s];
+  x.save();
+  if (pose === 'rear') { x.translate(...P(-0.38, 0)); x.rotate(-0.32); x.translate(-(bx - 0.38 * s), -by); }
+  const leg = (u, ph) => { // thin legs with a hock, swinging when it runs
+    const sw = Math.sin(t * 14 + ph) * run * 0.09, [hx, hy] = P(u, -0.52), [kx, ky] = P(u + sw - 0.03, -0.27), [fx, fy] = P(u + sw * 1.6, 0);
+    x.strokeStyle = '#120c0e'; x.lineWidth = Math.max(2, s * 0.07); x.beginPath(); x.moveTo(hx, hy); x.lineTo(kx, ky); x.lineTo(fx, fy); x.stroke();
+    x.strokeStyle = '#2e2428'; x.lineWidth = Math.max(1, s * 0.035); x.beginPath(); x.moveTo(hx, hy); x.lineTo(kx, ky); x.lineTo(fx, fy); x.stroke();
+    x.fillStyle = '#ff6a2b'; x.fillRect(fx - 1, fy - 2, 3, 2);
+  };
+  leg(-0.32, 0); leg(0.28, 2.2); // far legs
+  // body
+  let g = x.createLinearGradient(0, by - 0.8 * s, 0, by - 0.35 * s); g.addColorStop(0, '#3a2e32'); g.addColorStop(1, '#16101a');
+  x.fillStyle = g; x.beginPath(); x.ellipse(...P(0, -0.62), 0.5 * s, 0.22 * s, 0, 0, 7); x.fill();
+  // neck and head
+  const hd = pose === 'lower' ? [0.62, -0.42] : [0.52, -1.02], nk = pose === 'lower' ? [0.46, -0.6] : [0.42, -0.86];
+  x.fillStyle = '#241a20'; x.beginPath(); x.moveTo(...P(0.22, -0.78)); x.quadraticCurveTo(...P(nk[0], nk[1] - 0.08), ...P(hd[0] - 0.06, hd[1] - 0.06));
+  x.lineTo(...P(hd[0] + 0.04, hd[1] + 0.08)); x.quadraticCurveTo(...P(nk[0] + 0.06, nk[1] + 0.12), ...P(0.36, -0.48)); x.closePath(); x.fill();
+  x.fillStyle = '#2e2228'; x.beginPath(); x.ellipse(...P(hd[0], hd[1]), 0.12 * s, 0.085 * s, pose === 'lower' ? 0.6 : 0.25, 0, 7); x.fill();
+  x.fillStyle = '#1a1216'; x.beginPath(); x.ellipse(...P(hd[0] + 0.12, hd[1] + 0.05), 0.06 * s, 0.045 * s, 0.3, 0, 7); x.fill();
+  // ember mane down the neck and the cracks on the body, pulsing with heat
+  const glow = 0.55 + heat * 0.45 + Math.sin(t * 6) * 0.1;
+  x.strokeStyle = `rgba(255,106,43,${glow})`; x.lineWidth = Math.max(1, s * 0.03);
+  for (const [a, b, c2, d2] of [[-0.3, -0.7, -0.12, -0.6], [-0.12, -0.6, -0.02, -0.66], [0.06, -0.72, 0.2, -0.62], [-0.38, -0.56, -0.26, -0.5], [0.1, -0.5, 0.24, -0.56]]) { x.beginPath(); x.moveTo(...P(a, b)); x.lineTo(...P(c2, d2)); x.stroke(); }
+  x.fillStyle = `rgba(255,179,71,${glow})`;
+  for (let i = 0; i < 6; i++) { const u = i / 5, [mx, my] = P(0.24 + (hd[0] - 0.3) * u, -0.84 + (hd[1] + 0.84) * u); x.beginPath(); x.ellipse(mx - 0.03 * s, my - 0.02 * s + Math.sin(t * 9 + i) * 0.015 * s, 0.035 * s, 0.05 * s, 0, 0, 7); x.fill(); }
+  // eye
+  x.fillStyle = o.eye || '#fff1b8'; const [ex, ey] = P(hd[0] + 0.03, hd[1] - 0.025); x.fillRect(ex - 1, ey - 1, 3, 2);
+  // antlers: two branching beams; flames at every tip
+  const tips = [];
+  const beam = (side) => {
+    const base = P(hd[0] - 0.05 + side * 0.06, hd[1] - 0.06), dir = pose === 'lower' ? 0.9 : 0, k = side ? 1 : 0.85;
+    let [cx, cy] = base, a = -Math.PI / 2 + (side ? 0.2 : -0.62) - dir * 0.1;
+    x.strokeStyle = side ? '#3a2a24' : '#2a1e1a'; x.lineCap = 'round';
+    for (let seg = 0; seg < 4; seg++) {
+      const L = s * 0.17 * k, nx = cx + Math.cos(a) * L, ny = cy + Math.sin(a) * L;
+      x.lineWidth = Math.max(1, s * (0.05 - seg * 0.009)); x.beginPath(); x.moveTo(cx, cy); x.lineTo(nx, ny); x.stroke();
+      const ta = a + (seg % 2 ? 0.9 : -0.9), tl = s * 0.11 * k, tx = nx + Math.cos(ta) * tl, ty = ny + Math.sin(ta) * tl;
+      x.lineWidth = Math.max(1, s * 0.025); x.beginPath(); x.moveTo(nx, ny); x.lineTo(tx, ty); x.stroke(); tips.push([tx, ty]);
+      cx = nx; cy = ny; a += seg % 2 ? -0.32 : 0.22;
+    }
+    tips.push([cx, cy]);
+  };
+  beam(0); beam(1);
+  for (const [i, [tx, ty]] of tips.entries()) {
+    const f = 0.7 + Math.sin(t * 13 + i * 1.7) * 0.3, r = s * 0.05 * f * (0.8 + heat * 0.6);
+    x.fillStyle = '#ff6a2b'; x.beginPath(); x.ellipse(tx, ty - r * 0.6, r, r * 1.6, 0, 0, 7); x.fill();
+    x.fillStyle = '#ffd23a'; x.beginPath(); x.ellipse(tx, ty - r * 0.3, r * 0.55, r * 0.9, 0, 0, 7); x.fill();
+  }
+  leg(-0.38, 1.1); leg(0.34, 3.3); // near legs
+  // tail
+  x.fillStyle = '#ff8a3a'; x.beginPath(); x.ellipse(...P(-0.5, -0.7), 0.04 * s, 0.06 * s, -0.5, 0, 7); x.fill();
+  x.restore();
+  return tips;
+}
+
 /* The Hollow: a towering hooded shade with a gold charm on a cord. Drawn with shapes at any size, then pixelized
    by the caller. cx, cy is the middle of the face; s is roughly the hood's width in pixels. */
 export function drawHollow(x, cx, cy, s, t, o = {}) {
@@ -298,14 +369,13 @@ export function makePine(snowy, seed = 0, sway = 0) {
 }
 
 /* A round meadow tree: overlapping leaf clumps lit from the top left, with a dark outline. */
-export function makeOak(seed = 0, sway = 0) {
+export function makeOak(seed = 0, sway = 0, cols = ['#163838', '#2c6b4a', '#3d8a5c', '#55a86e', '#7cc68a']) {
   const W = 32, H = 38, c = canvas(W, H), x = c.getContext('2d');
   x.fillStyle = '#2a1c12'; x.fillRect(13, 20, 6, 17); x.fillRect(11, 35, 10, 2); x.fillStyle = '#5e3e28'; x.fillRect(14, 20, 4, 16); x.fillRect(12, 35, 8, 1);
   x.fillStyle = '#7a5236'; x.fillRect(14, 22, 1, 13); x.fillStyle = '#3c271a'; x.fillRect(17, 24, 1, 4); x.fillRect(15, 30, 1, 3);
   x.fillStyle = '#5e3e28'; x.fillRect(18, 23, 4, 1); x.fillRect(21, 22, 1, 1); x.fillRect(10, 25, 4, 1);
   const k = seed % 2;
   const clumps = [[16, 12, 10.5], [8.5 + k, 17, 7], [23.5 - k, 17, 7], [16, 6, 7.2], [10, 9.5, 5.8], [22, 9.5, 5.8]];
-  const cols = ['#163838', '#2c6b4a', '#3d8a5c', '#55a86e', '#7cc68a'];
   for (let j = 0; j < 27; j++) for (let i = 0; i < W; i++) {
     const sx = j < 11 ? i - sway : i; let best = -1, inside = false, edge = true;
     for (const [cx, cy, r] of clumps) {
@@ -321,6 +391,19 @@ export function makeOak(seed = 0, sway = 0) {
   return c;
 }
 
+export const EMBER_LEAVES = ['#2a0e0c', '#7a2418', '#b8421e', '#e8702a', '#ffb04a'];
+/* Ashgrove's dead trees: a charred trunk with forked branches and ember cracks that glow. */
+export function makeCharred(seed = 0, sway = 0) {
+  const W = 26, H = 44, c = canvas(W, H), x = c.getContext('2d'), k = seed % 2;
+  const limb = (x0, y0, x1, y1, w, top) => { const sw = top ? sway : 0; x.fillStyle = '#120c0e'; pline(x, x0, y0, x1 + sw, y1, w + 1); x.fillStyle = '#2a2024'; pline(x, x0, y0, x1 + sw, y1, w); };
+  x.fillStyle = '#120c0e'; x.fillRect(10, 14, 7, 30); x.fillStyle = '#2a2024'; x.fillRect(11, 14, 5, 29); x.fillStyle = '#3e3236'; x.fillRect(11, 16, 1, 26);
+  x.fillStyle = '#120c0e'; x.fillRect(8, 41, 11, 3); x.fillStyle = '#2a2024'; x.fillRect(9, 41, 9, 2);
+  limb(13, 16, 13, 2, 3, 1); limb(12, 22, 4 + k, 10, 2, 1); limb(15, 19, 23 - k, 8, 2, 1); limb(8, 15, 2, 12, 1, 1); limb(21, 12, 24, 5, 1, 1);
+  limb(13, 8, 9, 1, 1, 1); limb(14, 6, 18, 0, 1, 1); limb(11, 30, 5, 26, 1, 0);
+  for (const [a, b, col] of [[12, 24, '#ff6a2b'], [13, 25, '#ffb347'], [13, 26, '#ff6a2b'], [14, 33, '#b8321c'], [12, 35, '#ff6a2b'], [15, 18, '#b8321c'], [11, 39, '#ff6a2b']]) { x.fillStyle = col; x.fillRect(a, b, 1, 1); }
+  for (const [a, b] of [[13 + sway, 1], [4 + k + sway, 9], [23 - k + sway, 7]]) { x.fillStyle = '#ff8a3a'; x.fillRect(a, b, 1, 1); }
+  return c;
+}
 /* A tileable dithered cloud texture (opaque where the cloud is) for drifting cloud shadows. */
 export function makeClouds(size = 128, seed = 5) {
   const c = canvas(size, size), x = c.getContext('2d'), img = x.createImageData(size, size), d = img.data, P = 8;
@@ -349,10 +432,16 @@ function blob(W, H, rx, ry, cols, dots) {
   if (dots) for (const [i, j, col] of dots) { x.fillStyle = col; x.fillRect(i, j, 1, 1); }
   return c;
 }
-export const makeRock = (snowy, ore) => {
-  const r = ore ? blob(15, 11, 7.4, 5.4, ['#3a2f2c', '#5c4a42', '#7a6458', '#9a8272'])
+export const makeRock = (snowy, ore, basalt) => {
+  const r = basalt ? blob(15, 11, 7.4, 5.4, ['#141016', '#2a2530', '#3e3846', '#5a5266'])
+    : ore ? blob(15, 11, 7.4, 5.4, ['#3a2f2c', '#5c4a42', '#7a6458', '#9a8272'])
     : blob(15, 11, 7.4, 5.4, ['#3b4456', '#626d82', '#848fa3', '#aab4c5']);
   const x = r.getContext('2d');
+  if (basalt) { // cinderite veins glow red-gold; plain basalt only has a hairline crack
+    const v = ore ? [[3, 5, '#ff3a2a'], [4, 4, '#ff8a3a'], [5, 4, '#ffd23a'], [6, 5, '#ff8a3a'], [9, 3, '#ff3a2a'], [10, 4, '#ffd23a'], [10, 6, '#ff8a3a'], [7, 7, '#ff3a2a'], [8, 6, '#ffd23a']] : [[5, 5, '#1a161e'], [6, 6, '#1a161e'], [7, 6, '#1a161e']];
+    for (const [i, j, c] of v) { x.fillStyle = c; x.fillRect(i, j, 1, 1); }
+    return r;
+  }
   if (ore) for (const [i, j, c] of [[4, 4, '#e07a3a'], [5, 4, '#ffb347'], [9, 3, '#e07a3a'], [10, 6, '#ffb347'], [6, 7, '#e07a3a'], [8, 5, '#ffd27a']]) { x.fillStyle = c; x.fillRect(i, j, 1, 1); }
   if (snowy && !ore) { x.fillStyle = '#eef5fc'; x.fillRect(4, 1, 6, 1); x.fillRect(3, 2, 5, 1); }
   return r;
@@ -384,7 +473,9 @@ export function makeGrave() {
   x.fillStyle = '#4e9a6c'; x.fillRect(0, 12, 10, 1);
   return c;
 }
-export const makeBush = (berries) => blob(13, 11, 6.4, 5.2, ['#1d4a3c', '#2f6b52', '#3f8a66', '#5aa97c'],
+export const makeBush = (berries, ember) => ember
+  ? blob(13, 11, 6.4, 5.2, ['#2a0e0c', '#5a1e16', '#8a3220', '#b8501e'], berries ? [[3, 4, '#ffd23a'], [4, 4, '#fff1b8'], [8, 3, '#ffd23a'], [9, 6, '#ffb347'], [6, 7, '#ffd23a'], [8, 2, '#fff1b8']] : null)
+  : blob(13, 11, 6.4, 5.2, ['#1d4a3c', '#2f6b52', '#3f8a66', '#5aa97c'],
   berries ? [[3, 4, '#5b6ee1'], [4, 4, '#8a9bff'], [8, 3, '#5b6ee1'], [9, 6, '#5b6ee1'], [6, 7, '#5b6ee1'], [8, 2, '#8a9bff']] : null);
 
 /* ---------- Item icons (9x9) ---------- */
@@ -398,12 +489,16 @@ const ICONS = {
   meat: ['.........', '..kkkk...', '.kpqppk..', 'kpqppppk.', 'kppppqpk.', '.kpppppkk', '..kkkkkWk', '.......k.', '.........'],
   cooked: ['.........', '..kkkk...', '.kbybbk..', 'kbybbbbk.', 'kbbbbybk.', '.kbbbbbkk', '..kkkkkWk', '.......k.', '.........'],
   hide: ['.........', '.kk...kk.', '.khkkkhk.', '..khhhk..', '..khthk..', '..khhhk..', '.khkkkhk.', '.kk...kk.', '.........'],
+  ember: ['....k....', '...kok...', '..koyok..', '.koyWyok.', '.koyyyok.', '..kooook.', '...kkkk..', '.........', '.........'],
+  cinder: ['.........', '...kkk...', '..kMrMk..', '.kMMMyMk.', '.kMrMMMk.', 'kMMMMrMMk', 'kMMMMMMMk', '.kkkkkkk.', '.........'],
+  pepper: ['....kk...', '...kgk...', '..kkkkk..', '.kyokyok.', '.kookook.', '..kkyok..', '...kook..', '....kk...', '.........'],
+  antler: ['k.....k..', 'kk...kk..', '.kk.kk.k.', '..kkk.kk.', '..kWk.k..', '...kWkk..', '...kWWk..', '....kok..', '.....k...'],
   lantern: ['...kkk...', '..k...k..', '.kkkkkkk.', '.kyeeeyk.', '.kyegeyk.', '.kyeeeyk.', '.kkkkkkk.', '..kyyyk..', '.........'],
 };
 const ICON_PAL = { m: '#8e9ab0', M: '#5e6a80', W: '#c8d2e2', p: '#5b6ee1', q: '#a9b6ff', g: '#7be08f', e: '#e9fff0', o: '#e07a3a', h: '#c9a27a', t: '#8a6440' };
-const ICON_OVR = { meat: { p: '#e8738a', q: '#ffb3c1', W: '#f2ecdc' }, cooked: { b: '#8a4a2a', y: '#c4733f', W: '#f2ecdc' } };
+const ICON_OVR = { ember: { o: '#ff6a2b', y: '#ffb347', W: '#fff1b8' }, cinder: { M: '#2e2a33', r: '#ff3a2a', y: '#ffd23a' }, pepper: { y: '#ffd23a', o: '#e8702a', g: '#8a3220' }, antler: { W: '#4a3a34', o: '#ff6a2b' }, meat: { p: '#e8738a', q: '#ffb3c1', W: '#f2ecdc' }, cooked: { b: '#8a4a2a', y: '#c4733f', W: '#f2ecdc' } };
 export const icon = name => sprite(ICONS[name], { ...ICON_PAL, ...(ICON_OVR[name] || {}) });
-export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', iron: 'Iron ore', berry: 'Frostberries', meat: 'Raw meat', cooked: 'Cooked meat', hide: 'Hide', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm' };
+export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', iron: 'Iron ore', berry: 'Frostberries', meat: 'Raw meat', cooked: 'Cooked meat', hide: 'Hide', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm', ember: 'Ember mote', cinder: 'Cinderite', pepper: 'Emberberries', antler: 'Cinder antler' };
 
 /* ---------- Line and lightning helpers (pixel-true) ---------- */
 export function pline(x, x0, y0, x1, y1, w = 1) {

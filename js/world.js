@@ -1,5 +1,6 @@
-/* PocketRealms: the world. One seeded island, the same for every player (that is what makes it shared).
-   128 x 128 tiles of 16 px. The north is frozen; the Hollow comes from there. */
+/* PocketRealms: the world. Each floor is one seeded island, the same for every player (that is what makes it shared).
+   128 x 128 tiles of 16 px. Floor 1, Frostmere: the north is frozen; the Hollow comes from there.
+   Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
 import { canvas } from './art.js';
 
 export const T = 16, N = 128;
@@ -10,6 +11,15 @@ export const TILE_COLORS = [
   ['#3d805c', '#367653'], ['#dce8f4', '#d0deee'], ['#848fa3', '#7a8599'],
 ];
 export const solidTile = t => t <= WATER;
+export const FLOORS = {
+  1: { name: 'Frostmere', sub: 'The isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
+  2: { name: 'Ashgrove', sub: 'The burnt wood of the Cinder Stag', boss: 'The Cinder Stag', tiles: ['Deep lava', 'Lava', 'Black sand', 'Ash meadow', 'Charred wood', 'Cinderfield', 'Basalt'], seed: 20261207 + 1009 },
+};
+const TILE_COLORS2 = [
+  ['#ffb43a', '#ffc85a'], ['#e8541c', '#f06a22'], ['#3e3846', '#443e4a'], ['#7a6c62', '#86786c'],
+  ['#4e4240', '#544644'], ['#b6aeaa', '#c4bcb8'], ['#38333e', '#433d4a'],
+];
+export const tileColors = f => f === 2 ? TILE_COLORS2 : TILE_COLORS;
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -32,7 +42,7 @@ function vnoise(x, y, s) {
 }
 function fbm(x, y, s) { let v = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) { v += vnoise(x * f, y * f, s + o) * a; a *= 0.5; f *= 2; } return v / 0.9375; }
 
-export function genWorld(seed) {
+export function genWorld(seed, floor = 1) {
   const tiles = new Uint8Array(N * N), r = rng(seed);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const dx = i / N - 0.5, dy = j / N - 0.52, d = Math.sqrt(dx * dx + dy * dy) * 2;
@@ -57,15 +67,18 @@ export function genWorld(seed) {
   const add = o => { objects.push(o); grid[((o.y / T) | 0) * N + ((o.x / T) | 0)].push(o); return o; };
   add({ type: 'shrine', x: spawn.x, y: spawn.y - 4, r: 7, solid: true });
   add({ type: 'bell', x: spawn.x + 30, y: spawn.y - 10, r: 4, solid: true });
+  add({ type: 'gate', x: spawn.x - 36, y: spawn.y - 12, r: 6, solid: true });
+  const ash = floor === 2;
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
     const t = tiles[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r();
     if (Math.hypot(x - spawn.x, y - spawn.y) < 96) continue;
-    const snowy = t === SNOW;
-    if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (snowy && p < 0.12)) { const v = (r() * 4) | 0; add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v, oak: t === GRASS && v < 3 }); }
-    else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.27)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0 });
-    else if ((t === GRASS && p < 0.11) || (snowy && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : snowy && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || t === STONE, ore }); }
+    const snowy = t === SNOW && !ash;
+    if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (t === SNOW && p < 0.12)) { const v = (r() * 4) | 0; add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v, oak: t === GRASS && v < 3, ember: ash, charred: ash && !(t === GRASS && v < 3) }); }
+    else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.27)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0, ember: ash });
+    else if ((t === GRASS && p < 0.11) || (t === SNOW && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : t === SNOW && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && !ash), ore, basalt: ash }); }
+    else if (ash && (t === SNOW || t === GRASS) && p < 0.125) add({ type: 'vent', x, y, r: 0, solid: false });
   }
-  return { seed, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
+  return { seed, floor, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
@@ -82,13 +95,26 @@ const FACE = {                                           // the visible face whe
   [STONE]: { h: 6, c: ['#97a0b2', '#626d82', '#545e73', '#454e62'] },
 };
 const FACE_RGB = {}; for (const k in FACE) FACE_RGB[k] = FACE[k].c.map(hex);
+// Ashgrove: lava glows brightest in the middle and crusts over at the edges; ash and basalt in place of snow and granite
+const TONES2 = [
+  ['#ffa82e', '#ffc04a', '#ffd878'], ['#e0501a', '#ec6420', '#f6802a'], ['#38323e', '#423c48', '#4c4654'], ['#6e6158', '#7a6c62', '#86786c'],
+  ['#463a38', '#504240', '#5a4c48'], ['#a8a09c', '#b6aeaa', '#c4bcb8'], ['#2e2a33', '#38333e', '#433d4a'],
+].map(p => p.map(hex));
+const SHALLOW2 = ['#2e1612', '#6e2414', '#b23a16'].map(hex);
+const FACE2 = {
+  [SHORE]: { h: 2, c: ['#2c2832', '#221e28'] }, [GRASS]: { h: 3, c: ['#62564e', '#4a3228', '#3a261e'] },
+  [FOREST]: { h: 3, c: ['#3c3234', '#3a2a22', '#2c1e18'] }, [SNOW]: { h: 3, c: ['#d0c8c4', '#968e8a', '#807874'] },
+  [STONE]: { h: 6, c: ['#55505e', '#2a2530', '#221e28', '#1a161e'] },
+};
+const FACE2_RGB = {}; for (const k in FACE2) FACE2_RGB[k] = FACE2[k].c.map(hex);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
 /* The ground is painted once into one big canvas. Biome edges are jittered, higher ground (crag > snow > meadow >
    shore > water) gets a lit rim and a face on its south side with a shadow below, water shades by depth, and the
    shoreline pixels are kept in per-tile lists so the foam can be animated cheaply every frame. */
 export function renderGround(w) {
-  const S = N * T, c = canvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, s = w.seed;
+  const S = N * T, c = canvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, s = w.seed, ash = w.floor === 2;
+  const TONES_ = ash ? TONES2 : TONES, SHALLOW_ = ash ? SHALLOW2 : SHALLOW, FACE_ = ash ? FACE2 : FACE, FACE_RGB_ = ash ? FACE2_RGB : FACE_RGB;
   const pt = new Uint8Array(S * S), shade = new Float32Array((S / 2) * (S / 2));
   // 1. jittered tile id per pixel (2x2 blocks) and a shading value per block
   for (let by = 0; by < S / 2; by++) for (let bx = 0; bx < S / 2; bx++) {
@@ -107,7 +133,7 @@ export function renderGround(w) {
     let run = 0, upT = 0, fh = 0;
     for (let Y = 1; Y < S; Y++) {
       const i = Y * S + X, t = pt[i], u = pt[i - S];
-      if (HEIGHT[u] > HEIGHT[t] && FACE[u] && (u !== FOREST || t !== GRASS)) { upT = u; fh = FACE[u].h; run = 1; }
+      if (HEIGHT[u] > HEIGHT[t] && FACE_[u] && (u !== FOREST || t !== GRASS)) { upT = u; fh = FACE_[u].h; run = 1; }
       else if (run) run++;
       if (!run) continue;
       if (HEIGHT[t] >= HEIGHT[upT] && run > 1) { run = 0; continue; }
@@ -126,18 +152,19 @@ export function renderGround(w) {
     const i = Y * S + X, o = i * 4, t = pt[i], f = face[i], B = BAYER[(Y & 3) * 4 + (X & 3)];
     let R, G, Bl;
     if (f && f < 200) {
-      const pal = FACE_RGB[faceOf[i]], fh = FACE[faceOf[i]].h;
+      const pal = FACE_RGB_[faceOf[i]], fh = FACE_[faceOf[i]].h;
       let k;
       if (faceOf[i] === STONE) k = f === 1 ? 0 : f === fh ? 3 : (hash(X, 0, s + 21) < 0.28 ? 3 : (X + (f >> 1)) % 5 === 0 ? 2 : 1);
       else k = f === 1 ? 0 : f === fh ? pal.length - 1 : 1;
       [R, G, Bl] = pal[k];
+      if (ash && faceOf[i] === STONE && f > 1 && hash(X, f, s + 31) < 0.03) [R, G, Bl] = [255, 106, 43]; // ember seams in the basalt
     } else {
       const v = shade[(Y >> 1) * (S / 2) + (X >> 1)] + (B - 0.5) * 0.2;
       let tone = v < 0.4 ? 0 : v < 0.63 ? 1 : 2;
       if (t <= WATER && dist[i] < 30) {
         const dd = dist[i] + (B - 0.5) * 3;
-        [R, G, Bl] = dd < 4 ? SHALLOW[0] : dd < 9 ? SHALLOW[1] : dd < 16 ? SHALLOW[2] : TONES[t][tone];
-      } else [R, G, Bl] = TONES[t][tone];
+        [R, G, Bl] = dd < 4 ? SHALLOW_[0] : dd < 9 ? SHALLOW_[1] : dd < 16 ? SHALLOW_[2] : TONES_[t][tone];
+      } else [R, G, Bl] = TONES_[t][tone];
       // lit rim where this ground meets lower ground to the north, darker sides to the east and west
       if (Y > 0 && t > WATER && HEIGHT[pt[i - S]] < HEIGHT[t] && !face[i - S]) { R += 22; G += 22; Bl += 22; }
       else if (X > 0 && X < S - 1 && t > WATER && (HEIGHT[pt[i - 1]] < HEIGHT[t] || HEIGHT[pt[i + 1]] < HEIGHT[t])) { R -= 14; G -= 14; Bl -= 10; }
@@ -155,7 +182,14 @@ export function renderGround(w) {
     for (let k = 0; k < 4; k++) {
       const a = X + 1 + r() * 14 | 0, b = Y + 1 + r() * 14 | 0, p = r();
       if (!open(a, b, t) || !open(a + 3, b + 3, t)) continue;
-      if (t === GRASS || t === FOREST) {
+      if (ash) {
+        if (t === GRASS) { if (p < 0.4) { px(a, b + 1, '#5e5048'); px(a + 1, b, '#c4a46a'); px(a + 2, b + 1, '#a08a5a'); px(a + 3, b, '#c4a46a'); } else if (p < 0.46) { px(a, b, '#ff6a2b'); px(a + 1, b + 1, '#ffb347'); px(a, b + 1, '#4a3a30'); } else if (p < 0.55) { px(a, b, '#3a302c'); px(a + 1, b, '#3a302c'); } }
+        else if (t === FOREST) { if (p < 0.35) { px(a, b, '#2a2224'); px(a + 1, b + 1, '#2a2224'); px(a + 2, b, '#3a302c'); } else if (p < 0.42) { px(a, b, '#ff6a2b'); px(a + 1, b, '#b8321c'); } else if (p < 0.55) { x.fillStyle = '#2c1e18'; x.fillRect(a, b, 4, 1); px(a + 4, b - 1, '#3a2a22'); } }
+        else if (t === SNOW) { if (p < 0.4) { px(a, b, '#d6d0cc'); px(a + 1, b, '#ccc4c0'); } else if (p < 0.58) { x.fillStyle = '#968e8a'; x.fillRect(a, b + 1, 4, 1); x.fillStyle = '#d6d0cc'; x.fillRect(a + 1, b, 3, 1); } else if (p < 0.62) { px(a, b, '#2a2224'); px(a + 1, b, '#ff6a2b'); } }
+        else if (t === STONE) { if (p < 0.35) { px(a, b, '#1a161e'); px(a + 1, b + 1, '#1a161e'); px(a + 1, b, '#55505e'); } else if (p < 0.45) { px(a, b, '#ff6a2b'); px(a + 1, b, '#b8321c'); } }
+        else if (t === SHORE) { if (p < 0.3) px(a, b, '#2a2630'); else if (p < 0.38) { px(a, b, '#8a7aa8'); px(a + 1, b, '#5a4a78'); } }
+        else if (t <= WATER && p < 0.3 && dist[b * S + a] > 10) { x.fillStyle = p < 0.12 ? '#ffe08a' : '#a8301a'; x.fillRect(a, b, p < 0.12 ? 2 : 3, 1); }
+      } else if (t === GRASS || t === FOREST) {
         const dark = t === GRASS ? '#3f8058' : '#285c41', lite = t === GRASS ? '#74c08c' : '#4f9469';
         if (p < 0.45) { px(a, b + 1, dark); px(a + 1, b, lite); px(a + 1, b + 1, dark); px(a + 2, b + 1, lite); px(a + 3, b, dark); }
         else if (t === GRASS && p < 0.53) { const fl = ['#f2e6a0', '#f4b6c8', '#b9d4ff', '#ffffff'][(p * 1000 | 0) % 4]; px(a, b, fl); px(a + 2, b + 1, fl); px(a + 1, b + 3, fl); px(a + 1, b + 1, '#2f6b48'); }
@@ -183,13 +217,19 @@ export function renderGround(w) {
     foam[j * N + i] = out.length ? Int32Array.from(out) : null;
   }
   c.foam = foam;
+  if (ash) { // a tile-sized emission mask: drawn blurred and scaled up into the light map, so lava glows at night
+    const m = canvas(N, N), mx = m.getContext('2d');
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = w.tiles[j * N + i]; if (t <= WATER) { mx.fillStyle = t === DEEP ? 'rgb(255,150,60)' : 'rgb(240,96,30)'; mx.fillRect(i, j, 1, 1); } }
+    c.lava = m;
+  }
   return c;
 }
 
 export function renderMinimap(w) {
   const c = canvas(N, N), x = c.getContext('2d');
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { x.fillStyle = TILE_COLORS[w.tiles[j * N + i]][0]; x.fillRect(i, j, 1, 1); }
-  x.fillStyle = 'rgba(20,60,50,.55)';
+  const TC = tileColors(w.floor);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { x.fillStyle = TC[w.tiles[j * N + i]][0]; x.fillRect(i, j, 1, 1); }
+  x.fillStyle = w.floor === 2 ? 'rgba(20,14,16,.6)' : 'rgba(20,60,50,.55)';
   for (const o of w.objects) if (o.type === 'tree') x.fillRect((o.x / T) | 0, (o.y / T) | 0, 1, 1);
   return c;
 }

@@ -6,7 +6,8 @@
 | **v0.2 · The Long Night** | ✅ done | 0.2.0 |
 | **v0.2.1 · Light and shadow** | ✅ done | 0.2.1 |
 | **v0.3 · Sword Arts** (Floor 1 · Frostmere) | ✅ done | 0.3.0 |
-| Floors 2–5 | planned, see [PLAN §0](PLAN.md) | 0.4+ |
+| **v0.4 · Ashgrove** (Floor 2, the Cinder Stag) | ✅ done | 0.4.0 |
+| Floors 3–5 | planned, see [PLAN §0](PLAN.md) | 0.5+ |
 | M1 · Feel and art | ⏭ next | 0.2.x |
 | M2 · Survival depth | planned | 0.3.x |
 | M3 · Online alpha | planned | 0.4.x |
@@ -70,6 +71,19 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 - [x] The dive intro (skipped with `?nodive`, `?boss` or reduced motion), queued system banners: FLOOR 1 · FROSTMERE, LEVEL UP, VICTORY
 - [x] Sim players take damage, regenerate, and fire their own arts in boss fights
 - [x] Bigger pines and oaks to match the new scale
+
+## v0.4.0 · Ashgrove
+
+- [x] The Ascent Gate beside the shrine: sealed until the Hollow falls, then **Ascend** with the use button; a dive, then FLOOR 2 · ASHGROVE. **Descend** goes back
+- [x] Floor 2 world from its own seed: lava rivers with a crust edge that glow in the light map, black sand, ash meadows, charred wood, cinderfields, basalt crags with ember seams
+- [x] Props: charred trees, ember oaks, basalt rocks, cinderite (red-veined ore), ember bushes (emberberries), smoking vents that keep you warm
+- [x] Ash fall and rising embers; a warm smoky ambient; no cold or blizzards on Floor 2, a softer night drain
+- [x] Ember sprites (drift, flash, spit fireballs) and char boars (scrape, charge, crash and get dazed for double damage)
+- [x] The Cinder Stag: lane-telegraphed charges that leave burning ground, flare rings and ember volleys from its antlers, 3-ring stomp shockwaves you dash through, rage at half HP (chained charges, summons ember sprites)
+- [x] Sword arts Flare Rise (Lv 6, 3 fire geysers) and Cross Ember (Lv 8, an X that bursts), keys 4 and 5; a loadout in MENU puts any art on buttons 1 to 3
+- [x] Cinderplate (+30 max HP, immune to burning ground) and the Emberbrand (damage 7, flame slashes, needs the Cinder antler)
+- [x] 6 more quests, 4 more feats; per-floor saves (fires, walls, bed, grave stay on their floor); peers only see players on the same floor
+- [x] Dev: `?floor=2`
 
 ## How to test a build
 
