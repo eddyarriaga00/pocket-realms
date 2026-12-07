@@ -428,7 +428,9 @@ function damage(e, n, a, o = {}) {
   e.hp -= n; e.hit = 0.12; const kb = e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
   if (e.kind === 'wolf' && e.state === 'crouch') { e.state = 'recover'; e.st = 0.5; } // a hit interrupts the lunge
   if (o.by !== 'bot') {
-    float(e.x, e.y - 14, o.crit ? n + '!' : String(n), o.col || (o.crit ? '#ffd23a' : o.fin ? '#ffffff' : '#ffe08a'), o.crit || o.fin || !!o.col);
+    chain.n++; chain.t = 2.6; chain.pop = 1;
+    if (chain.n % 10 === 0) { P.charge = Math.min(100, P.charge + 8); float(P.x, P.y - 40, chain.n + ' HIT CHAIN', '#8fd3ff', true); }
+    float(e.x + rand(-7, 7), e.y - 14 - rand(0, 5), o.crit ? 'CRIT ' + n : String(n), o.col || (o.crit ? '#ffd23a' : o.fin ? '#ffffff' : '#ffe08a'), o.crit || o.fin || !!o.col);
     sfx(o.crit ? 'crit' : 'hit'); stop(o.crit ? 0.09 : o.fin ? 0.1 : 0.045); shake(o.crit || o.fin ? 0.25 : 0.12, a, o.fin ? 3 : 1.5);
     buzz(o.crit ? 15 : 8);
   }
@@ -448,9 +450,10 @@ function damage(e, n, a, o = {}) {
     checkQuest();
   }
 }
+let chain = { n: 0, t: 0, pop: 0 }, ghosts = [];
 function hurt(n, fx, fy) {
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
-  P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; const a = Math.atan2(P.y - fy, P.x - fx);
+  P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
   if (P.hp <= 0) die();
@@ -1082,7 +1085,7 @@ const MENU = {
       <div class="sec">Controls</div>
       <table class="keys"><tr><td>Move</td><td>drag on the left · WASD</td></tr><tr><td>Attack</td><td>⚔ (hold) · Space</td></tr><tr><td>Dash</td><td>DASH · Shift</td></tr>
         <tr><td>Sword arts</td><td>round buttons · 1 2 3 · 4 5</td></tr><tr><td>Storm strike</td><td>⚡ · Q</td></tr><tr><td>Use / eat</td><td>gold button · E</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M</td></tr></table>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.4.1. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.4.2. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -1336,6 +1339,9 @@ function update(dt) {
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
+  if ((P.dashT > 0 || (P.art && P.art.ph === 'act')) && (!ghosts.length || Math.hypot(ghosts[ghosts.length - 1].x - P.x, ghosts[ghosts.length - 1].y - P.y) > 5)) ghosts.push({ x: P.x, y: P.y, face: P.face, life: 0.28 });
+  for (const g of ghosts) g.life -= dt; ghosts = ghosts.filter(g => g.life > 0);
+  if (chain.t > 0 && (chain.t -= dt) <= 0) chain.n = 0;
   P.trail.unshift({ x: P.x, y: P.y }); if (P.trail.length > 10) P.trail.pop();
   for (const b of bots) { b.trail.unshift({ x: b.x, y: b.y }); if (b.trail.length > 10) b.trail.pop(); }
   if (!P.dead) stepMark(P); for (const b of bots) stepMark(b);
@@ -1426,12 +1432,21 @@ function drawPerson(e, art, ox, oy, opts = {}) {
   vx.globalAlpha = 1;
   if (e.face === 'up') drawScarf(e, ox, oy, art.scarf);
 }
+let ghostSrc = null, ghostSet = {};
+function ghostArt(face) { // a cyan silhouette of the hero for afterimages, rebuilt when the look changes
+  if (ghostSrc !== heroArt) { ghostSrc = heroArt; ghostSet = {}; }
+  if (!ghostSet[face]) { const c = canvas(24, 31), x = c.getContext('2d'); x.drawImage(heroArt[face][2], 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#8fd3ff'; x.fillRect(0, 0, 24, 31); ghostSet[face] = c; }
+  return ghostSet[face];
+}
 function drawSlash(s, ox, oy) {
   const u = 1 - s.life / s.max, w = s.fin ? 1.7 : 1.3, a0 = s.a - w, a1 = s.a + w, cur = a0 + (a1 - a0) * Math.min(1, u * 1.6);
   const cx = s.x - ox, cy = s.y - oy, storm = s.by === P && P.blade >= 2, fire = s.by === P && P.blade >= 5, R0 = s.fin ? 17 : 13;
   const bladeCol = s.by === P ? ['', '#e8f3ff', '#cfeaff', '#f0f4fa', '#bfe6ff', '#ffd9a0'][P.blade] : '#e8f3ff';
   vx.fillStyle = bladeCol; pline(vx, cx + Math.cos(cur) * 4, cy + Math.sin(cur) * 4, cx + Math.cos(cur) * (R0 + 2), cy + Math.sin(cur) * (R0 + 2), 1);
   vx.fillStyle = '#c9893f'; pline(vx, cx + Math.cos(cur) * 2, cy + Math.sin(cur) * 2, cx + Math.cos(cur) * 4, cy + Math.sin(cur) * 4, 2);
+  vx.globalCompositeOperation = 'lighter'; // a soft crescent of light under the pixels
+  for (let a = a0; a < cur; a += 0.07) { const f = (a - a0) / (cur - a0 + 0.001), r = R0 + f * 3, w = Math.round(1 + f * (s.fin ? 6 : 4)); vx.globalAlpha = 0.1 + f * 0.3; vx.fillStyle = fire ? '#ff8a3a' : storm ? '#6fc2ff' : '#bcd0e8'; vx.fillRect(Math.round(cx + Math.cos(a) * (r - w / 2)) - 1, Math.round(cy + Math.sin(a) * (r - w / 2)) - 1, w, w); }
+  vx.globalCompositeOperation = 'source-over'; vx.globalAlpha = 1;
   for (let a = a0; a < cur; a += 0.1) {
     const f = (a - a0) / (cur - a0 + 0.001), r = R0 + f * 3;
     vx.fillStyle = f > 0.7 ? (fire ? '#fff1b8' : '#ffffff') : fire ? (f > 0.35 ? '#ffb347' : '#ff6a2b') : storm ? '#8fd3ff' : '#cfe0f2';
@@ -1709,6 +1724,7 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   drawShadows(list, ox, oy);
   // ground telegraphs: an outline plus a fill that grows until the hit
+  for (const g of ghosts) { vx.globalAlpha = g.life * 1.6; vx.drawImage(ghostArt(g.face), Math.round(g.x - 12 - ox), Math.round(g.y - 29 - oy)); } vx.globalAlpha = 1; // dash afterimages
   for (const f of flames) { // burning ground left by the Stag's charge
     const X = Math.round(f.x - ox), Y = Math.round(f.y - oy), k = Math.min(1, f.life / 0.8), h = Math.round((2 + Math.sin(time * 18 + f.x) * 1.5 + 2) * k);
     vx.fillStyle = 'rgba(30,14,10,.5)'; vx.fillRect(X - 4, Y - 1, 9, 2);
@@ -1918,7 +1934,7 @@ function draw() {
   }
   const ua = useAction();
   if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y - 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
-  for (const t of texts) { const [x, y] = toS(t.x, t.y); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? 14 : 10) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
+  for (const t of texts) { const [x, y] = toS(t.x, t.y); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
   // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
   if ((qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const qt = qtCache;
@@ -1964,8 +1980,13 @@ function hud(dt) {
     if (b.dataset.art !== id) { b.dataset.art = id; b.querySelector('span').textContent = ART_ICON[id]; b.style.setProperty('--ac', A.col); b.setAttribute('aria-label', 'Sword art: ' + A.name); }
     b.classList.toggle('locked', locked); b.classList.toggle('ready', !locked && cd <= 0);
     b.style.setProperty('--cd', locked ? '0%' : (cd / A.cd * 100).toFixed(1) + '%');
+    const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b.querySelector('em'); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
   });
   $('#xpBar').style.width = P.xp / needXP(P.lvl) * 100 + '%';
+  { const c = $('#combo'), show = chain.n >= 3; c.classList.toggle('on', show);
+    if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+      c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
+    const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
   const ua = useAction().k; if (ua !== lastUse) { lastUse = ua; $('#bUse').textContent = ua; $('#bUse').classList.toggle('hot', ua !== 'Eat'); }
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
