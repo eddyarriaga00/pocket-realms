@@ -93,7 +93,8 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 - [x] B3a Stone walls and slab floors, standing torches that light the night, tables; furniture stands on floors
 - [x] B3b Workbench (needed nearby to build a chest) and chests that store your items
 - [x] B4a Farm plots: plant a berry, watch it grow, pick three
-- [ ] B4b Shaping the land: dig and place dirt and stone tiles, paths, fences
+- [x] B4b Stone paths you walk faster on, and fences that join up and keep foes out
+- [ ] B4c Shaping the land: dig and place dirt and stone tiles
 - [ ] B5 More to make: beds and chairs, signs, a furnace that smelts ore, lanterns, a second storey
 
 ## How to test a build
