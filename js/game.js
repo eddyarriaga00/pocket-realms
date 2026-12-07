@@ -96,6 +96,7 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['jobs', 'Odd-jobber', 'Finish 10 jobs from the board', () => (P.stats.jobsDone || 0) >= 10],
   ['first', 'First blood', 'Defeat a creature', () => P.stats.kills >= 1],
   ['lumber', 'Lumberjack', 'Chop 100 wood', () => (P.stats.got.wood || 0) >= 100],
   ['owl', 'Night owl', 'Survive 3 nights', () => P.stats.nights >= 3],
@@ -367,6 +368,7 @@ function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch 
 
 /* ---------- progression ---------- */
 function gainXP(n) {
+  if (P.stats.restXP > 0) { const b = Math.min(P.stats.restXP, Math.ceil(n * 0.5)); P.stats.restXP -= b; n += b; } // well rested: half again as much, until the pool runs dry
   P.xp += n;
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp;
@@ -486,7 +488,7 @@ function damage(e, n, a, o = {}) {
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++;
+    e.dead = true; P.stats.kills++; (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -980,6 +982,8 @@ function useAction() {
   if (gate && !boss) return { k: FLOOR === 1 ? (P.cleared[1] ? 'Ascend' : 'Sealed') : 'Descend', gate };
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) return { k: 'Ring', bell };
+  const qb = nearest('qboard', P.x, P.y, 30);
+  if (qb) return { k: 'Jobs', qb };
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
   if (ch) return { k: 'Chest', ch };
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
@@ -998,6 +1002,7 @@ function use() {
   if (P.dead) return;
   const a = useAction();
   if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
+  if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
   if (a.k === 'Sleep') {
@@ -1006,7 +1011,7 @@ function use() {
     if (sleeping) return; sleeping = true; $('#sleepfx').classList.add('on'); sfx('ui'); // the screen goes dark, then it is morning
     setTimeout(() => { sleeping = false; $('#sleepfx').classList.remove('on'); if (P.dead || boss) return;
       enemies = []; if (clock.t > 0.5) updateClock((1 - clock.t) * DAY + 0.001); clock.t = 0.025; clock.night = false;
-      P.hp = P.maxHp; P.warm = 100; P.rested = 150; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', 'You slept through the night · fully healed and rested', 'level', 2600); save(); }, 900);
+      P.hp = P.maxHp; P.warm = 100; P.rested = 150; P.stats.restXP = 60 + P.lvl * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
     return;
   }
   if (a.k === 'Cook all') { const n = P.inv.meat; P.inv.meat = 0; P.inv.cooked = (P.inv.cooked || 0) + n; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} Cooked meat`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
@@ -1145,6 +1150,69 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
+const JOB_POOL = {
+  1: [['hunt', 'slime', 4, 'Clear out 4 frost slimes'], ['hunt', 'hare', 3, 'Hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Put down 2 rime wolves (they come at night)'], ['hunt', 'shade', 2, 'Banish 2 shades (they come at night)'],
+    ['gather', 'wood', 12, 'Chop 12 wood'], ['gather', 'stone', 8, 'Mine 8 stone'], ['gather', 'iron', 3, 'Mine 3 iron in the crags'],
+    ['deliver', 'cooked', 3, 'Bring 3 cooked meat for the camp'], ['deliver', 'hide', 3, 'Bring 3 hides for winter coats'], ['deliver', 'wood', 10, 'Bring 10 wood for the shrine fire'],
+    ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat']],
+  2: [['hunt', 'ember', 4, 'Put out 4 ember sprites'], ['hunt', 'boar', 3, 'Bring down 3 char boars'],
+    ['gather', 'cinder', 4, 'Mine 4 cinderite'], ['gather', 'wood', 10, 'Chop 10 charred wood'], ['gather', 'stone', 8, 'Mine 8 basalt'],
+    ['deliver', 'ember', 4, 'Bring 4 embers to the board'], ['deliver', 'hide', 3, 'Bring 3 boar hides'], ['deliver', 'cooked', 4, 'Bring 4 cooked meat for the camp'],
+    ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat']],
+};
+const JOB_GIFT = { 1: [['cooked', 2], ['iron', 1], ['berry', 3], ['essence', 1]], 2: [['cooked', 3], ['cinder', 1], ['ember', 2], ['iron', 2]] };
+const JOB_ICON = { hunt: '⚔', gather: '⛏', deliver: '📦', build: '🔨', survive: '🌙', cook: '🍖' };
+let jobsOpen = null;
+function jobCount(j) { return j.t === 'hunt' ? (P.stats.k || {})[j.key] || 0 : j.t === 'gather' ? P.stats.got[j.key] || 0 : j.t === 'build' ? P.stats.walls : j.t === 'survive' ? P.stats.nights : P.stats.cooked; }
+function jobProg(j) { return Math.max(0, Math.min(j.n, j.t === 'deliver' ? P.inv[j.key] || 0 : jobCount(j) - j.base)); }
+function rollJob(list, not) {
+  const pool = (JOB_POOL[FLOOR] || JOB_POOL[1]).filter(d => d[3] !== not && !list.some(j => j && (j.t === d[0] || j.text === d[3])));
+  const d = pool[Math.floor(Math.random() * pool.length)], gifts = JOB_GIFT[FLOOR] || JOB_GIFT[1];
+  const j = { t: d[0], key: d[1], n: d[2], text: d[3], xp: 20 + FLOOR * 10 + P.lvl * 2 + (d[0] === 'deliver' ? 10 : 0), gift: gifts[Math.floor(Math.random() * gifts.length)] };
+  j.base = j.t === 'deliver' ? 0 : jobCount(j); return j;
+}
+function jobsNow() {
+  const all = (P.stats.jobs ||= {}), list = (all[FLOOR] ||= []);
+  for (let i = 0; i < 3; i++) if (!list[i]) list[i] = rollJob(list);
+  return list;
+}
+function openJobs(o) { jobsOpen = o; closeChest(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
+function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
+function renderJobs() {
+  if (!jobsOpen) return;
+  $('#jobList').innerHTML = jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+  $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
+}
+$('#jobbox').addEventListener('click', e => {
+  if (e.target.closest('#jobClose')) { closeJobs(); sfx('ui'); return; }
+  const b = e.target.closest('[data-job]'); if (!b || !jobsOpen) return;
+  const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
+  if (j.t === 'deliver') P.inv[j.key] -= j.n;
+  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1;
+  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#ffd23a', 14, 50, 0.7, -20);
+  toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
+  renderJobs(); renderInv(); checkFeats(); save();
+});
+function jobsReady() { return started ? jobsNow().filter(j => jobProg(j) >= j.n).length : 0; }
+function jobsTick() { // tell the player once when a job is ready, and keep the open board fresh
+  if (!started) return;
+  for (const j of jobsNow()) { const ok = jobProg(j) >= j.n; if (ok && !j.told && j.t !== 'deliver') { j.told = 1; toast('📋 Job ready: claim it at the board by the shrine.'); sfx('ui'); } else if (!ok) j.told = 0; }
+  if (jobsOpen) { if (P.dead || dist(jobsOpen, P) > 48) closeJobs(); else renderJobs(); }
+}
+function drawQBoard(o, ox, oy) {
+  const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
+  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 9, y - 1, 19, 2);
+  vx.fillStyle = '#141a2a'; vx.fillRect(x - 11, y - 20, 23, 14); vx.fillRect(x - 9, y - 6, 4, 7); vx.fillRect(x + 6, y - 6, 4, 7); vx.fillRect(x - 12, y - 23, 25, 4);
+  vx.fillStyle = '#6e4b33'; vx.fillRect(x - 8, y - 6, 2, 6); vx.fillRect(x + 7, y - 6, 2, 6);
+  vx.fillStyle = '#8a6242'; vx.fillRect(x - 10, y - 19, 21, 12); vx.fillStyle = '#a5754c'; vx.fillRect(x - 10, y - 19, 21, 1); vx.fillStyle = '#6e4b33'; vx.fillRect(x - 10, y - 13, 21, 1);
+  vx.fillStyle = '#b8424a'; vx.fillRect(x - 11, y - 22, 23, 2); vx.fillStyle = '#d8606a'; vx.fillRect(x - 11, y - 22, 23, 1); // a little red roof
+  vx.fillStyle = '#f4ecd8'; vx.fillRect(x - 8, y - 17, 5, 6); vx.fillRect(x - 1, y - 18, 4, 5); vx.fillRect(x + 5, y - 16, 4, 6);
+  vx.fillStyle = '#b9ad94'; vx.fillRect(x - 7, y - 15, 3, 1); vx.fillRect(x - 7, y - 13, 2, 1); vx.fillRect(x, y - 16, 2, 1); vx.fillRect(x + 6, y - 14, 2, 1); vx.fillRect(x + 6, y - 12, 2, 1);
+  vx.fillStyle = '#d8403a'; vx.fillRect(x - 6, y - 17, 1, 1); vx.fillRect(x + 1, y - 18, 1, 1); vx.fillStyle = '#ffd23a'; vx.fillRect(x + 7, y - 16, 1, 1);
+  if (jobsReady()) { const b = Math.round(Math.sin(time * 5) * 1.5); vx.fillStyle = '#141a2a'; vx.fillRect(x - 2, y - 34 + b, 5, 9); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 33 + b, 3, 4); vx.fillRect(x, y - 29 + b, 1, 1); vx.fillRect(x - 1, y - 27 + b, 3, 1); vx.fillRect(x, y - 28 + b, 1, 2); }
+}
 function drawCrop(w, X, Y) { // sprout, then a bush, then a bush heavy with berries
   const g = w.g || 0, leaf = FLOOR === 2 ? '#8a5a3a' : '#3f9a55', lit = FLOOR === 2 ? '#b07a4a' : '#62c274', fruit = FLOOR === 2 ? '#ff8a3a' : '#7f8cff';
   if (g < 0.35) { vx.fillStyle = lit; for (const a of [3, 8, 12]) { vx.fillRect(X + a, Y + 6, 1, 2); vx.fillRect(X + a + 1, Y + 5, 1, 1); } return; }
@@ -2015,6 +2083,7 @@ function draw() {
       else if (o.type === 'fire') drawFire(o, ox, oy);
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
+      else if (o.type === 'qboard') drawQBoard(o, ox, oy);
       else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const fx = Math.floor(o.x / T), fy = Math.floor(o.y / T), isF = (a, b) => { const q = o.piece === 'fence' && pieceAt(fx + a, fy + b); return q && (q.piece === 'fence' || q.piece === 'fgate'); }, up = isF(0, -1), side = isF(-1, 0) || isF(1, 0);
         vx.drawImage(o.piece === 'fence' && !side && (up || isF(0, 1)) ? ART.post : o.piece === 'fgate' && o.open ? ART.fgateOpen : ART[o.piece], x - 8, y - 20);
         if (up) { vx.fillStyle = '#2a1c12'; vx.fillRect(x - 3, y - 24, 4, 12); vx.fillStyle = '#b88a58'; vx.fillRect(x - 2, y - 24, 1, 12); vx.fillStyle = '#8a6440'; vx.fillRect(x - 1, y - 24, 1, 12); } // a rail up to the fence behind
@@ -2258,19 +2327,20 @@ function hud(dt) {
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
   const ua = useAction().k; if (ua !== lastUse) { lastUse = ua; $('#bUse').textContent = ua; $('#bUse').classList.toggle('hot', ua !== 'Eat'); }
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
-  if ((hudT -= dt) > 0) return; hudT = 0.25;
+  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick();
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `F${FLOOR} · <b>${clock.night ? '☾' : '☀'}</b> Day ${clock.day} · ${String(hrs).padStart(2, '0')}:00`;
   $('#lvl').textContent = 'Lv ' + P.lvl; $('#pname').textContent = P.name || 'You';
   $('#party').innerHTML = bots.slice().sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 3)
     .map(b => `<div class="pm" style="--c:${b.art.scarf[0]}"><b>${b.name}</b><div><i style="width:${(b.hp / b.max * 100).toFixed(0)}%;background:${b.hp / b.max > 0.5 ? '#5fe08a' : b.hp / b.max > 0.25 ? '#ffd23a' : '#ff5a5a'}"></i></div></div>`).join('');
-  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">🏠 Home</span>` : '') + (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
+  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">🏠 Home</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
   $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
   $('#bBag').classList.toggle('has', gearReady() > 0);
   renderQuest();
   mx.drawImage(miniBase, 0, 0);
   const dot = (x, y, c, s = 3) => { mx.fillStyle = c; mx.fillRect(Math.round(x / T - s / 2), Math.round(y / T - s / 2), s, s); };
   dot(world.spawn.x, world.spawn.y, '#7be08f', 4);
+  { const b = world.objects.find(o => o.type === 'qboard'); if (b) dot(b.x, b.y, '#ffd23a', 3); }
   { const g = world.objects.find(o => o.type === 'gate'); if (g) dot(g.x, g.y, gateOpen() ? '#8fd3ff' : '#6b7789', 4); }
   for (const f of fires) if (!f.gone) dot(f.x, f.y, f.fuel > 0 ? '#ffb347' : '#6b7789', 3);
   if (bed && !bed.gone) dot(bed.x, bed.y, '#d8403a', 3);

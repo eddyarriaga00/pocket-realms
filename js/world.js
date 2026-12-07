@@ -68,6 +68,7 @@ export function genWorld(seed, floor = 1) {
   add({ type: 'shrine', x: spawn.x, y: spawn.y - 4, r: 7, solid: true });
   add({ type: 'bell', x: spawn.x + 30, y: spawn.y - 10, r: 4, solid: true });
   add({ type: 'gate', x: spawn.x - 36, y: spawn.y - 12, r: 6, solid: true });
+  add({ type: 'qboard', x: spawn.x + 36, y: spawn.y + 26, r: 6, solid: true });
   const ash = floor === 2;
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
     const t = tiles[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r();

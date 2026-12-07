@@ -407,6 +407,19 @@ body.building.playing #buildbar { display: flex; } body.menu-open #buildbar { di
 #chestbox small { font-size: 9px; letter-spacing: .08em; color: var(--mute); text-transform: uppercase; }
 #chestbox .cgrid { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; align-items: center; } #chestbox i { font-size: 10px; color: var(--mute); font-style: normal; }
 #chestbox .slot { background: rgba(5, 8, 18, .6); border: 1px solid var(--edge2); color: var(--text); padding: 4px 7px 4px 4px; font: inherit; font-size: 12px; }
+#jobbox { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + 148px); z-index: 5; display: none; gap: 5px; width: min(calc(100vw - 16px), 330px); padding: 8px 10px 10px; background: var(--glass); border: 1px solid var(--gold); box-shadow: 0 0 14px rgba(255, 210, 58, .3); }
+#jobbox.open { display: grid; } body.menu-open #jobbox, body.building #jobbox { display: none; }
+#jobbox header { display: flex; justify-content: space-between; align-items: center; color: var(--gold); font-size: 14px; }
+#jobbox header button { background: none; border: 0; color: var(--mute); font-size: 14px; padding: 2px 6px; }
+#jobbox small { font-size: 9px; letter-spacing: .08em; color: var(--mute); text-transform: uppercase; }
+#jobbox .job { display: grid; grid-template-columns: 22px 1fr auto; gap: 7px; align-items: center; padding: 6px 7px; background: rgba(5, 8, 18, .55); border: 1px solid var(--edge2); }
+#jobbox .job.ok { border-color: var(--gold); box-shadow: inset 0 0 12px rgba(255, 210, 58, .12); }
+#jobbox .job > i { font-style: normal; font-size: 15px; text-align: center; } #jobbox .job b { display: block; font-size: 12px; color: var(--text); font-weight: 600; }
+#jobbox .job small { display: flex; align-items: center; gap: 3px; text-transform: none; letter-spacing: 0; font-size: 10px; } #jobbox .job img { width: 12px; height: 12px; image-rendering: pixelated; }
+#jobbox .jbar { display: block; height: 3px; margin: 3px 0; background: rgba(255, 255, 255, .1); } #jobbox .jbar u { display: block; height: 100%; background: var(--gold); }
+#jobbox .job button { font: inherit; font-size: 11px; padding: 6px 9px; color: #1a1408; background: var(--gold); border: 0; } #jobbox .job button:disabled { background: none; color: var(--mute); border: 1px solid var(--edge2); }
+#jobbox #jobList { display: grid; gap: 5px; }
+@media (min-width: 720px) { #jobbox { bottom: 110px; zoom: 1.2; } }
 @media (min-width: 720px) { #chestbox { bottom: 110px; zoom: 1.2; } }
 #buildbar button { position: relative; display: grid; justify-items: center; flex: 0 0 auto; width: 50px; padding: 4px 2px 3px; background: rgba(5, 8, 18, .6); border: 1px solid var(--edge2); color: var(--text); }
 #buildbar img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
