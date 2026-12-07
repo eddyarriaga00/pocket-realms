@@ -182,6 +182,9 @@ function makePieces(fence) { // house wall with a lit top face, door, open door,
       x.fillStyle = '#c0483a'; x.fillRect(2, 13, 12, 7); x.fillStyle = '#d8604e'; x.fillRect(2, 13, 12, 1); x.fillStyle = '#8f3028'; x.fillRect(2, 19, 12, 1); x.fillStyle = '#e9b74a'; x.fillRect(2, 16, 12, 1); x.fillStyle = '#5e4128'; x.fillRect(2, 20, 12, 1); }),
     chair: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(4, 6, 8, 16); x.fillStyle = '#946a44'; x.fillRect(5, 7, 6, 7); x.fillStyle = '#c99a66'; x.fillRect(5, 7, 6, 1); x.fillStyle = '#5e4128'; x.fillRect(6, 9, 1, 4); x.fillRect(9, 9, 1, 4); x.fillStyle = '#b07a48'; x.fillRect(5, 14, 6, 3); x.fillStyle = '#7a5236'; x.fillRect(5, 17, 1, 4); x.fillRect(10, 17, 1, 4); }),
     lamp: mk(x => { x.fillStyle = '#1c2230'; x.fillRect(7, 12, 2, 10); x.fillRect(5, 20, 6, 2); x.fillRect(4, 3, 8, 10); x.fillStyle = '#4a4f5c'; x.fillRect(5, 3, 6, 1); x.fillRect(6, 2, 4, 1); x.fillStyle = '#bfe6ff'; x.fillRect(5, 5, 6, 7); x.fillStyle = '#ffffff'; x.fillRect(7, 6, 2, 4); x.fillStyle = '#1c2230'; x.fillRect(5, 8, 6, 1); }),
+    sign: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(7, 13, 3, 9); x.fillRect(1, 4, 14, 10); x.fillStyle = '#7a5236'; x.fillRect(8, 14, 1, 7); x.fillStyle = '#c99a66'; x.fillRect(2, 5, 12, 8); x.fillStyle = '#e0b580'; x.fillRect(2, 5, 12, 1); x.fillStyle = '#7a5236'; x.fillRect(4, 7, 8, 1); x.fillRect(4, 9, 6, 1); x.fillRect(4, 11, 7, 1); }),
+    furnace: mk(x => { x.fillStyle = '#1c2230'; x.fillRect(1, 2, 14, 20); x.fillStyle = '#6b7586'; x.fillRect(2, 3, 12, 18); x.fillStyle = '#8792a3'; x.fillRect(2, 3, 12, 1); x.fillRect(2, 8, 12, 1); x.fillStyle = '#3e4656'; x.fillRect(2, 7, 12, 1); x.fillRect(7, 3, 1, 4); x.fillRect(4, 9, 1, 3); x.fillRect(11, 9, 1, 3);
+      x.fillStyle = '#1c2230'; x.fillRect(4, 12, 8, 8); x.fillStyle = '#3a1410'; x.fillRect(5, 13, 6, 6); }),
     post: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(5, 6, 5, 16); x.fillStyle = '#a57a4e'; x.fillRect(6, 7, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(6, 7, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(8, 8, 1, 13); }) };
 }
 let bed = null, grave = null, boss = null;
@@ -970,6 +973,9 @@ function useAction() {
   if (plot) return { k: 'Pick', plot };
   const hb = clock.night && !boss && walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26);
   if (hb) return { k: 'Sleep', hb };
+  const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
+  const fz = near('furnace'); if (fz && P.inv.meat > 0) return { k: 'Cook all', fz }; if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) return { k: 'Smelt', fz };
+  const sg = near('sign'); if (sg) return { k: 'Write', sg };
   const fire = nearest('fire', P.x, P.y, 26);
   if (fire && P.inv.meat > 0 && fire.fuel > 0) return { k: 'Cook', fire };
   if (fire && P.inv.wood > 0 && fire.fuel < 75) return { k: 'Feed', fire };
@@ -987,6 +993,9 @@ function use() {
     enemies = []; if (clock.t > 0.5) updateClock((1 - clock.t) * DAY + 0.001); clock.t = 0.025; clock.night = false;
     P.hp = P.maxHp; P.warm = 100; P.rested = 150; flash = 0.6; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', 'You slept through the night · fully healed and rested', 'level', 2600); save(); return;
   }
+  if (a.k === 'Cook all') { const n = P.inv.meat; P.inv.meat = 0; P.inv.cooked = (P.inv.cooked || 0) + n; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} Cooked meat`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
+  if (a.k === 'Smelt') { P.inv.stone -= 4; P.inv.wood -= 1; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); give('iron', 1, a.fz.x, a.fz.y - 14); renderInv(); save(); return; }
+  if (a.k === 'Write') { for (const k in keys) keys[k] = false; const t = prompt('What should the sign say? (up to 28 letters)', a.sg.text || ''); if (t !== null) { a.sg.text = t.trim().slice(0, 28); sfx('ui'); save(); } return; }
   if (a.k === 'Ascend') { travel(2); return; }
   if (a.k === 'Descend') { travel(1); return; }
   if (a.k === 'Sealed') { toast('The Ascent Gate is sealed. Drive back the Hollow to open it.'); sfx('deny'); return; }
@@ -1057,13 +1066,14 @@ const PIECES = [
   { k: 'window', name: 'Window', cost: { wood: 2, stone: 1 } }, { k: 'sfloor', name: 'Slab', cost: { stone: 1 } }, { k: 'swall', name: 'Stone', cost: { stone: 2 } },
   { k: 'torch', name: 'Torch', cost: { wood: 2 } }, { k: 'table', name: 'Table', cost: { wood: 3 } },
   { k: 'bench', name: 'Bench', cost: { wood: 4, stone: 2 } }, { k: 'chest', name: 'Chest', cost: { wood: 4 }, bench: true }, { k: 'plot', name: 'Plot', cost: { wood: 1, berry: 1 } }, { k: 'path', name: 'Path', cost: { stone: 1 } }, { k: 'fence', name: 'Fence', cost: { wood: 1 } },
-  { k: 'hbed', name: 'Bed', cost: { wood: 4, hide: 2 }, bench: true }, { k: 'chair', name: 'Chair', cost: { wood: 2 } }, { k: 'lamp', name: 'Lantern', cost: { stone: 2, essence: 1 }, bench: true }, { k: 'remove', name: 'Remove', cost: {} },
+  { k: 'hbed', name: 'Bed', cost: { wood: 4, hide: 2 }, bench: true }, { k: 'chair', name: 'Chair', cost: { wood: 2 } }, { k: 'lamp', name: 'Lantern', cost: { stone: 2, essence: 1 }, bench: true },
+  { k: 'sign', name: 'Sign', cost: { wood: 1 } }, { k: 'furnace', name: 'Furnace', cost: { stone: 8 }, bench: true }, { k: 'remove', name: 'Remove', cost: {} },
 ];
-const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor', 'swall']], ['home', 'Home', ['torch', 'lamp', 'table', 'chair', 'hbed', 'chest']], ['yard', 'Yard', ['bench', 'plot', 'path', 'fence']]];
+const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor', 'swall']], ['home', 'Home', ['torch', 'lamp', 'table', 'chair', 'hbed', 'chest']], ['yard', 'Yard', ['bench', 'furnace', 'plot', 'path', 'fence', 'sign']]];
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
 const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
-const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' ? 'plank' : k === 'fence' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
+const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' ? 'plank' : k === 'fence' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() {
   const t = buildTile(), have = pieceAt(t.tx, t.ty);
@@ -1124,13 +1134,13 @@ function drawCrop(w, X, Y) { // sprout, then a bush, then a bush heavy with berr
   vx.fillStyle = lit; vx.fillRect(X + 5, Y + 11 - h, 4, 1); vx.fillRect(X + 4, Y + 12 - h, 2, 1);
   if (g >= 1) { vx.fillStyle = fruit; for (const [a, b] of [[5, 5], [9, 4], [11, 7], [6, 8], [8, 6]]) vx.fillRect(X + a, Y + b, 2, 2); if (Math.sin(time * 5 + X) > 0.6) { vx.fillStyle = '#fff'; vx.fillRect(X + 9, Y + 4, 1, 1); } }
 }
-function updateDoors(dt = 1 / 60) { for (const w of walls) if (w.pop > 0) w.pop -= dt;
+function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / 80);
   if (chestOpen && (chestOpen.gone || P.dead || Math.hypot(chestOpen.x - P.x, chestOpen.y - 6 - P.y) > 44)) closeChest();
  for (const w of walls) if (w.piece === 'door' && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
-const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), remove: icon('pick').toDataURL() };
+const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), remove: icon('pick').toDataURL() };
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
 let itemSel = null, craftFilter = 'all', wipeArm = 0;
@@ -1990,6 +2000,7 @@ function draw() {
       else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const fx = Math.floor(o.x / T), fy = Math.floor(o.y / T), isF = (a, b) => { const q = o.piece === 'fence' && pieceAt(fx + a, fy + b); return q && q.piece === 'fence'; }, up = isF(0, -1), side = isF(-1, 0) || isF(1, 0);
         vx.drawImage(o.piece === 'fence' && !side && (up || isF(0, 1)) ? ART.post : ART[o.piece], x - 8, y - 20);
         if (up) { vx.fillStyle = '#2a1c12'; vx.fillRect(x - 3, y - 24, 4, 12); vx.fillStyle = '#b88a58'; vx.fillRect(x - 2, y - 24, 1, 12); vx.fillStyle = '#8a6440'; vx.fillRect(x - 1, y - 24, 1, 12); } // a rail up to the fence behind
+        if (o.piece === 'furnace') { const f = Math.floor(time * 8 + o.x) % 3, hot = o.hot > 0; vx.fillStyle = hot ? '#ffd23a' : '#c8501e'; vx.fillRect(x - 2, y - 4 - f, 4, 2 + f); vx.fillStyle = hot ? '#fff3c0' : '#ff8a3a'; vx.fillRect(x - 1, y - 3, 2, 1 + (f > 0)); }
         if (o.piece === 'torch') { const f = Math.floor(time * 9 + o.x) % 3; vx.fillStyle = '#ff7a2a'; vx.fillRect(x - 2, y - 16 - f % 2, 4, 4 + f % 2); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 15, 2, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 1 + (f === 2), y - 14, 1, 1); } if (dy) vx.translate(0, dy); }
       else if (o.type === 'wall') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : o.piece === 'swall' ? ART.swall : o.piece ? ART.hwall : ART.wall, x - 8, y - 20);
         if (o.piece) { const tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); vx.fillStyle = '#2a1c12'; if (!wallSet.has((tx - 1) + ',' + ty)) vx.fillRect(x - 8, y - 20, 1, 22); if (!wallSet.has((tx + 1) + ',' + ty)) vx.fillRect(x + 7, y - 20, 1, 22); }
@@ -2085,6 +2096,7 @@ function draw() {
     if (ground.lava) { lx.imageSmoothingEnabled = true; lx.globalAlpha = 0.3 + 0.7 * nightK; lx.drawImage(ground.lava, ox / T, oy / T, VW / T, VH / T, -T / 2, -T / 2, VW, VH); lx.globalAlpha = 1; lx.imageSmoothingEnabled = false; }
     for (const e of enemies) if (e.kind === 'ember') glow(e.x, e.y - e.h - 6, e.state === 'tell' ? 36 : 26, '255,120,40', 0.9);
     for (const w of walls) if (w.piece === 'window' && !w.gone && clock.night) glow(w.x, w.y - 6, 20, '255,200,120', 0.7);
+    for (const w of walls) if (w.piece === 'furnace' && !w.gone) glow(w.x, w.y - 4, w.hot > 0 ? 36 : 24, '255,140,50', w.hot > 0 ? 1.2 : 0.8);
     for (const w of walls) if (w.piece === 'lamp' && !w.gone) glow(w.x, w.y - 12, 58, '170,215,255', 1.1);
     for (const w of walls) if (w.piece === 'torch' && !w.gone) glow(w.x, w.y - 12, 40 + Math.sin(time * 11 + w.x) * 1.5, '255,170,80', 1.1);
     for (const f of flames) glow(f.x, f.y - 3, 16, '255,110,40', Math.min(1, f.life) * 0.8);
@@ -2164,6 +2176,7 @@ function draw() {
     ux.shadowColor = callout.col; ux.shadowBlur = 10 * DPR; label(x, y, callout.text, '#ffffff', sz, callout.col === '#ffb347' ? '#5a3010' : '#0b1a3a'); ux.shadowBlur = 0;
     ux.globalAlpha = 1;
   }
+  for (const w of walls) if (w.piece === 'sign' && w.text && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 70) { const [x, y] = toS(w.x, w.y - (Math.hypot(w.x - P.x, w.y - P.y) < 24 ? 50 : 24)); label(x, y, w.text, '#ffe9c0', 10); } // signs speak when you come close
   for (const f of fires) if (!f.gone && Math.hypot(f.x - P.x, f.y - P.y) < 60) { // fuel gauge over nearby fires
     const [x, y] = toS(f.x, f.y - 14), w = 22 * DPR, h = 3 * DPR;
     ux.fillStyle = '#0b1020'; ux.fillRect(x - w / 2 - DPR, y - h - DPR, w + 2 * DPR, h + 2 * DPR);
@@ -2305,13 +2318,13 @@ $('#who').addEventListener('click', () => {
 
 /* ---------- save ---------- */
 function floorData() { // what you built on the floor you're on
-  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => w.inv && Object.values(w.inv).some(v => v > 0) ? [w.x, w.y, w.piece, w.inv] : w.piece === 'plot' ? [w.x, w.y, 'plot', { g: +(w.g || 0).toFixed(2) }] : [w.x, w.y, w.piece || 'wall']),
+  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => w.inv && Object.values(w.inv).some(v => v > 0) ? [w.x, w.y, w.piece, w.inv] : w.piece === 'plot' ? [w.x, w.y, 'plot', { g: +(w.g || 0).toFixed(2) }] : w.piece === 'sign' && w.text ? [w.x, w.y, 'sign', { s: w.text }] : [w.x, w.y, w.piece || 'wall']),
     bed: bed && !bed.gone ? [bed.x, bed.y] : null, grave: grave ? [grave.x, grave.y, grave.items] : null };
 }
 function restoreFloor(d) {
   roomsDirty = true; fires.length = 0; walls.length = 0; bed = null; grave = null; if (!d) return;
   for (const [x, y, fuel] of d.fires || []) { const f = { x, y, type: 'fire', r: 5, solid: true, fuel: fuel ?? 100 }; fires.push(f); world.add(f); }
-  for (const [x, y, piece, inv] of d.walls || []) { const w = mkPiece(x, y, piece || 'wall'); if (inv) piece === 'plot' ? w.g = inv.g : w.inv = inv; }
+  for (const [x, y, piece, inv] of d.walls || []) { const w = mkPiece(x, y, piece || 'wall'); if (inv) { if (piece === 'plot') w.g = inv.g; else if (piece === 'sign') w.text = String(inv.s || '').slice(0, 28); else w.inv = inv; } }
   if (d.bed) { bed = { x: d.bed[0], y: d.bed[1], type: 'bed', r: 0, solid: false }; world.add(bed); }
   if (d.grave) { grave = { x: d.grave[0], y: d.grave[1], items: d.grave[2], type: 'grave', r: 0, solid: false }; world.add(grave); }
 }
