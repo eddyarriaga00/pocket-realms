@@ -3,10 +3,40 @@
 > **Survive the Hollow.** A pixel survival MMO for your phone. Everyone washes up on the same frozen island. Gather by
 > day, keep a fire lit through the night, and band together when the Hollow comes out of the north.
 
-Stage: **M0 prototype (v0.1.0)**. Playable at [play.html](../play.html). This document is the source of truth for
-what we are building and in what order.
+Stage: **M1 in progress (v0.2.0 "The Long Night")**. Playable at [play.html](../play.html). This document is the
+source of truth for what we are building and in what order. The evidence behind it is in [RESEARCH.md](RESEARCH.md).
 
 ---
+
+
+## 0. v0.2 "The Long Night": what we're building now and why
+
+Ranked by impact for the effort, from the [research](RESEARCH.md). Every line answers a finding.
+
+| # | Feature | Why (finding) | Design numbers |
+|---|---|---|---|
+| 1 | **Sound**: ~30 synthesised SFX, day/night/boss music, mute | v0.1 was silent | compressor on master, ±8% pitch variation, iOS audio session = playback |
+| 2 | **Hit-stop + trauma shake + directional kick** | the top game-feel upgrade in every source | 40 ms hit, 100 ms finisher/crit, 250 ms boss kill; shake = trauma² × 6 px |
+| 3 | **3-hit combo + 120 ms input buffer** | one swing felt flat | 0.25 / 0.30 / 0.45 s; 3rd hit: wider arc, ×1.6 dmg, big knockback |
+| 4 | **Crits, kill pops, marks left on the ground** | kill feedback | 12% crit ×2; marks fade over 25 s |
+| 5 | **Canopy fade + thinner forests + open shrine clearing** | hero vanished, forest was a maze | trees at 45% alpha when you're behind them; pinewood 42% → 22% |
+| 6 | **Objective tracker: a 10-step first questline with a direction arrow** | no goal after the first tip | one goal on screen at all times; each step gives XP |
+| 7 | **XP and levels** | progress you can feel | level n needs 30 + 25n XP; +6 max HP per level |
+| 8 | **Fire fuel**: fires burn wood, light radius = fuel; feed them | "light as a hard safe zone with a fuel gauge" | 100 fuel ≈ 170 s; +25 per wood; radius 34–64 px |
+| 9 | **Rested buff** after 8 s by your fire | Valheim comfort | 150 s: ×2 regen, −40% warmth loss, +20% storm charge |
+| 10 | **Gravestone death + sim-player revive** | loot loss is the #1 quit reason; revives make death social | gear is kept; materials go in a grave you walk back to; a nearby sim player can revive you at 50% HP |
+| 11 | **Hollow rework**: 45 s warning with an edge arrow, charge-up tells, phase 2 at 50% | readable bosses, warning stings | orb rings wind up 0.6 s; slam 1.0 s; phase 2 summons shades + spiral |
+| 12 | **Tool tiers**: Stone Pick → iron ore in the crags → Iron Blade → Stormglass (needs the Hollow's charm) | boss- and tool-gated progression | blade dmg 2 / 3 / 4 / 5; ore rocks are speckled orange |
+| 13 | **Snow hares (meat, hide) + cooking** | berries were the only food | cooked meat +32 food; raw +6 and a little damage |
+| 14 | **Wolves at night**: packs, howl, a 0.45 s crouch tell, then a lunge | telegraphs you can read | 8 HP, 10 dmg, drop hide + meat |
+| 15 | **Building**: wooden walls (block foes), bedroll (your respawn point) | comfort, a reason to build | walls snap to the 16 px grid, 40 max |
+| 16 | **Blizzard nights** | weather, tension | 35% of nights from night 2: −50% warmth faster, wind streaks |
+| 17 | **Better controls**: joystick dead zone 12% remapped, base follows the thumb, 20 px edge guard, aim cone ±40° with target memory, camera look-ahead | research numbers | see RESEARCH §4 |
+| 18 | **Full-screen map** with markers (you, fires, bell, grave, bed, quest target) | where am I, where's the bell | tap the minimap |
+| 19 | **Feats** (achievements) | collections are respected; streaks are not | 12 feats, never expire, no daily anything |
+| 20 | **Fixed 60 Hz step** | first step toward a shared sim for M3 | accumulator, max 5 steps a frame |
+
+**Explicitly not in v0.2:** real servers (M3), chests, PvP, classes, daily rewards (never).
 
 ## 1. Pillars
 
@@ -114,9 +144,17 @@ flowchart LR
 4. **Interest management:** a player only receives entities within ~1.5 screens.
 5. **Persistence:** accounts on the series' shared Firebase project (same as the other Pocket games), and world state
    (camps, chests) in Postgres when we get there. Saves every 30 s and on important events.
-6. **Library:** start with plain `ws` and our own protocol (we already have the `Net` seam). Move to Colyseus only if
-   rooms and matchmaking get painful.
-7. **Hosting:** Fly.io or Railway, one region to start. The static client stays on GitHub Pages.
+6. **Library:** plain Node `ws` and our own protocol (we already have the `Net` seam). Self-hosted Colyseus is plan B
+   if rooms and reconnection get painful. Firebase RTDB and Supabase Realtime were ruled out for gameplay (relay
+   only, and their quotas run out within hours at 50 players). Hathora and Deno Deploy shut down in 2026.
+7. **Hosting:** Fly.io, one 512 MB machine in one region (~$0–4 a month). Cloudflare Durable Objects (~$5 a month) is the
+   zero-ops alternative. The static client stays on GitHub Pages.
+8. **Messages** (JSON first, binary later behind a codec):
+   `{"t":"in","seq":812,"tick":4410,"mx":-1,"my":0,"act":1}` up, and
+   `{"t":"snap","tick":4412,"ack":812,"ents":[[17,1032,877,3,90]],"rm":[22]}` down. Positions are fixed-point ×16.
+9. **Do now in the client:** fixed-step sim (done in v0.2), then in M1: move the sim into `shared/` with seeded
+   randomness and tick-based cooldowns; local, bot and remote heroes all driven by one `applyInput`; numeric
+   entity IDs; a LoopbackNet with fake latency for testing; world changes as an event log on top of the seed.
 
 **What exists today:** `js/net.js` is the transport seam. It uses BroadcastChannel so every open tab shares the
 world, and five **simulated players** fill the island so the shared-world feel can be tuned before the server exists.
@@ -156,8 +194,8 @@ one-time "supporter" purchase with cosmetic scarves, or a tip jar. That is an op
 
 | # | Name | Done when | Size |
 |---|---|---|---|
-| **M0** | Prototype ✅ | the loop is playable on a phone in under a minute | done |
-| M1 | Feel and art | 4-way attack frames, SFX and music, autotiling, sim/client split, 60 fps on an iPhone 11 | 2–3 wks |
+| **M0** | Prototype ✅ v0.1 | the loop is playable on a phone in under a minute | done |
+| M1 | Feel and art | **v0.2 ships the feel, sound, questline and progression half (see §0)**; still to come: 4-way attack frames, autotiling, sim/client split | 2–3 wks |
 | M2 | Survival depth | walls, chests, beds (respawn points), cooking, tool tiers, blizzards, the Crag golem | 3–4 wks |
 | M3 | Online alpha | `ws` server on Fly.io, accounts, one shard, chat, parties, reconnect | 4–6 wks |
 | M4 | Shared world | persistent camps, trading post, guild camps, shrine raids | 4–6 wks |

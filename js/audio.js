@@ -1,0 +1,115 @@
+/* PocketRealms: sound. Every effect and every note is synthesised with WebAudio: no audio files.
+   iOS only allows audio after a touch, so unlock() runs on the first tap. Music has three moods (day, night, boss)
+   and is scheduled a little ahead of time so it never stutters. */
+
+let ctx = null, master, sfxBus, musBus, noiseBuf, muted = localStorage.getItem('pocketrealms.muted') === '1';
+const last = {};
+
+export function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.55; sfxBus.connect(comp);
+    musBus = ctx.createGain(); musBus.gain.value = 0.22; musBus.connect(comp);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // iOS: a silent buffer started inside the gesture wakes the context
+    const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+export function setMuted(m) { muted = m; localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
+export const isMuted = () => muted;
+document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : (!muted && ctx.resume()); });
+
+function tone({ type = 'square', f = 440, f2 = null, dur = 0.1, vol = 0.2, a = 0.004, at = 0, bus = null, slide = 'exp' }) {
+  const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) slide === 'exp' ? o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur) : o.frequency.linearRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(bus || sfxBus); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise({ dur = 0.1, vol = 0.2, f = 1200, f2 = null, q = 1, type = 'bandpass', at = 0, a = 0.003 }) {
+  const t = ctx.currentTime + at, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl).connect(g).connect(sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+}
+const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
+
+const SFX = {
+  swing: () => noise({ dur: 0.09, vol: 0.16, f: vary(2600), f2: 900, q: 0.8 }),
+  swing3: () => { noise({ dur: 0.14, vol: 0.22, f: vary(3200), f2: 700, q: 0.7 }); tone({ type: 'triangle', f: 900, f2: 1600, dur: 0.08, vol: 0.05 }); },
+  hit: () => { tone({ type: 'square', f: vary(220), f2: 70, dur: 0.09, vol: 0.18 }); noise({ dur: 0.05, vol: 0.2, f: 1800, q: 1.5 }); },
+  crit: () => { tone({ type: 'square', f: vary(330), f2: 60, dur: 0.14, vol: 0.22 }); noise({ dur: 0.1, vol: 0.25, f: 2400, f2: 500, q: 1 }); },
+  chop: () => { noise({ dur: 0.07, vol: 0.22, f: vary(700), q: 3 }); tone({ type: 'triangle', f: vary(180), f2: 120, dur: 0.06, vol: 0.12 }); },
+  mine: () => { tone({ type: 'square', f: vary(1300), f2: 1100, dur: 0.05, vol: 0.08 }); noise({ dur: 0.05, vol: 0.18, f: 3500, q: 4 }); },
+  rustle: () => noise({ dur: 0.12, vol: 0.12, f: vary(4000), q: 0.6, a: 0.02 }),
+  fell: () => { noise({ dur: 0.35, vol: 0.2, f: 500, f2: 120, q: 1, a: 0.03 }); tone({ type: 'triangle', f: 90, f2: 50, dur: 0.3, vol: 0.18, at: 0.12 }); },
+  pickup: () => { tone({ type: 'square', f: vary(880, 0.03), dur: 0.05, vol: 0.06 }); tone({ type: 'square', f: vary(1320, 0.03), dur: 0.07, vol: 0.06, at: 0.045 }); },
+  hurt: () => { tone({ type: 'sawtooth', f: 300, f2: 90, dur: 0.18, vol: 0.18 }); noise({ dur: 0.12, vol: 0.15, f: 900, q: 1 }); },
+  dash: () => noise({ dur: 0.16, vol: 0.14, f: 600, f2: 3000, q: 0.7, a: 0.01 }),
+  storm: () => { noise({ dur: 0.7, vol: 0.4, f: 3000, f2: 200, q: 0.4 }); tone({ type: 'sawtooth', f: 60, f2: 30, dur: 0.7, vol: 0.25 }); for (let i = 0; i < 4; i++) noise({ dur: 0.05, vol: 0.3, f: 5000, q: 2, at: i * 0.06 }); },
+  zap: () => { noise({ dur: 0.08, vol: 0.2, f: 5000, q: 2 }); tone({ type: 'square', f: vary(1800), f2: 300, dur: 0.07, vol: 0.06 }); },
+  orb: () => tone({ type: 'sine', f: vary(500), f2: 900, dur: 0.12, vol: 0.06 }),
+  slamWarn: () => tone({ type: 'sine', f: 140, f2: 280, dur: 0.9, vol: 0.12, a: 0.3 }),
+  slam: () => { noise({ dur: 0.45, vol: 0.4, f: 300, f2: 60, q: 0.7 }); tone({ type: 'sine', f: 70, f2: 30, dur: 0.45, vol: 0.35 }); },
+  roar: () => { tone({ type: 'sawtooth', f: 110, f2: 55, dur: 1.4, vol: 0.2, a: 0.2 }); tone({ type: 'sawtooth', f: 116, f2: 52, dur: 1.4, vol: 0.15, a: 0.25 }); noise({ dur: 1.4, vol: 0.12, f: 400, f2: 150, q: 0.5, a: 0.3 }); },
+  bossDie: () => { for (let i = 0; i < 6; i++) tone({ type: 'square', f: 880 - i * 110, f2: 60, dur: 0.3, vol: 0.12, at: i * 0.09 }); noise({ dur: 1.2, vol: 0.3, f: 2000, f2: 100, q: 0.5 }); },
+  craft: () => { [523, 659, 784].forEach((f, i) => tone({ type: 'square', f, dur: 0.09, vol: 0.07, at: i * 0.07 })); },
+  build: () => { noise({ dur: 0.08, vol: 0.2, f: 600, q: 2 }); noise({ dur: 0.08, vol: 0.2, f: 500, q: 2, at: 0.1 }); },
+  eat: () => { for (let i = 0; i < 3; i++) noise({ dur: 0.04, vol: 0.12, f: vary(1400), q: 3, at: i * 0.08 }); },
+  quest: () => { [659, 784, 988, 1319].forEach((f, i) => tone({ type: 'square', f, dur: 0.12, vol: 0.07, at: i * 0.08 })); },
+  level: () => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone({ type: i > 3 ? 'triangle' : 'square', f, dur: 0.14, vol: 0.08, at: i * 0.07 })); },
+  bell: () => { for (const [f, v] of [[392, 0.2], [784, 0.08], [1176, 0.05]]) tone({ type: 'sine', f, dur: 2.2, vol: v, a: 0.005 }); },
+  slime: () => tone({ type: 'sine', f: vary(300), f2: 180, dur: 0.1, vol: 0.05 }),
+  shadeDie: () => tone({ type: 'triangle', f: 700, f2: 120, dur: 0.35, vol: 0.1 }),
+  step: () => noise({ dur: 0.03, vol: 0.035, f: vary(900, 0.2), q: 2 }),
+  ui: () => tone({ type: 'square', f: 660, dur: 0.04, vol: 0.05 }),
+  deny: () => tone({ type: 'square', f: 180, dur: 0.1, vol: 0.07 }),
+  howl: () => { tone({ type: 'sine', f: 400, f2: 720, dur: 0.5, vol: 0.06, a: 0.15 }); tone({ type: 'sine', f: 720, f2: 520, dur: 0.6, vol: 0.06, at: 0.5 }); },
+};
+export function sfx(name) {
+  if (!ctx || muted || ctx.state !== 'running') return;
+  const now = performance.now(); if (now - (last[name] || 0) < 35) return; last[name] = now;
+  SFX[name]?.();
+}
+
+/* ---------- music ---------- */
+const MOODS = {
+  day: { bpm: 92, root: 62, scale: [0, 2, 4, 7, 9], bass: [0, 0, 7, 0, 5, 5, 7, 4], lead: 'square', leadVol: 0.05, density: 0.55 },
+  night: { bpm: 66, root: 57, scale: [0, 3, 5, 7, 10], bass: [0, 0, 0, 3, 5, 5, 3, 0], lead: 'triangle', leadVol: 0.07, density: 0.35 },
+  boss: { bpm: 140, root: 52, scale: [0, 1, 3, 7, 8], bass: [0, 0, 12, 0, 0, 1, 12, 0], lead: 'square', leadVol: 0.05, density: 0.75 },
+};
+let mood = null, nextT = 0, step = 0, timer = null, deg = 2;
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+export function music(m) {
+  if (m === mood) return; mood = m;
+  if (!ctx) return;
+  if (!timer) timer = setInterval(schedule, 60);
+  nextT = Math.max(nextT, ctx.currentTime + 0.05);
+}
+function schedule() {
+  if (!ctx || !mood || ctx.state !== 'running') return;
+  const M = MOODS[mood], spb = 60 / M.bpm / 2; // eighth notes
+  while (nextT < ctx.currentTime + 0.3) {
+    const at = nextT - ctx.currentTime, s = step % 8, bar = Math.floor(step / 8) % 4;
+    const shift = [0, 0, 5, 7][bar] * (mood === 'boss' ? 0 : 1);
+    // bass
+    if (s % 2 === 0 || mood === 'boss') tone({ type: 'triangle', f: mtof(M.root - 24 + M.bass[s] + shift), dur: spb * (mood === 'boss' ? 0.9 : 1.8), vol: 0.16, a: 0.01, at, bus: musBus });
+    // lead: a wandering walk through the scale
+    if (Math.random() < M.density) {
+      deg = Math.max(0, Math.min(9, deg + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0]));
+      const n = M.root + M.scale[deg % 5] + 12 * Math.floor(deg / 5) + shift;
+      tone({ type: M.lead, f: mtof(n), dur: spb * (Math.random() < 0.3 ? 2 : 0.9), vol: M.leadVol, a: 0.01, at, bus: musBus });
+    }
+    // percussion
+    if (mood !== 'night' && s % 4 === 2) noise({ dur: 0.03, vol: mood === 'boss' ? 0.07 : 0.03, f: 7000, q: 1, at });
+    if (mood === 'boss' && s % 4 === 0) tone({ type: 'sine', f: 120, f2: 45, dur: 0.12, vol: 0.3, at, bus: musBus });
+    if (mood === 'night' && s === 0 && bar % 2 === 0) tone({ type: 'sine', f: mtof(M.root + 24 + M.scale[(Math.random() * 5) | 0]), dur: 2.5, vol: 0.025, a: 0.6, at, bus: musBus });
+    nextT += spb; step++;
+  }
+}
