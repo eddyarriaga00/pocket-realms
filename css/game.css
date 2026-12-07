@@ -427,3 +427,6 @@ body.cine::before, body.cine::after { height: 11vh; }
 @keyframes warnBlink { 50% { opacity: .35; } }
 #sleepfx { position: fixed; inset: 0; z-index: 9; background: #05070d; opacity: 0; pointer-events: none; transition: opacity .7s ease-in-out; }
 #sleepfx.on { opacity: 1; }
+@media (min-width: 720px) { body.menu-open #hud .tr { visibility: hidden; } } /* the drawer covers that corner; keep its close button clickable */
+#bag .panel { grid-template-columns: minmax(0, 1fr); } #bag .panel > * { min-width: 0; } /* nothing inside may push the drawer wider than itself */
+@media (min-width: 720px) { #bag .tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 8px; } #bag .tabs button { font-size: 10px; gap: 3px; letter-spacing: 0; } #bag .tabs button i { font-size: 12px; } }

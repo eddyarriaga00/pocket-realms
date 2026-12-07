@@ -1,4 +1,5 @@
 [
+  {"id": "2026-12-07za", "v": "0.5.19", "date": "Dec 7", "name": "Desktop menu fix", "lines": [["fix", "On desktop the menu drawer ran off the right edge of the screen, hiding its close button and clipping the tabs and stats. It now fits"], ["fix", "You can no longer remove a bridge tile while standing out on the bridge"]]},
   {"id": "2026-12-07z", "v": "0.5.18", "date": "Dec 7", "name": "Clearer chimneys", "lines": [["look", "Chimneys are taller, with a pale stone cap, brick lines and a shadow on the roof, so they stand out against the shingles"]]},
   {"id": "2026-12-07y", "v": "0.5.17", "date": "Dec 7", "name": "Bridges and gates", "lines": [["new", "Bridges: 2 wood a tile. Start at a bank and build out over water, or over lava on Floor 2, then walk across"], ["new", "Fence gates that swing open when you walk up, like doors"]]},
   {"id": "2026-12-07x", "v": "0.5.16", "date": "Dec 7", "name": "Chimneys", "lines": [["look", "Every roofed home gets a stone chimney that breathes smoke"], ["look", "Going to sleep fades the screen to black, then it is morning"]]},

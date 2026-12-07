@@ -1093,7 +1093,7 @@ const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'pa
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() {
   const t = buildTile(), have = pieceAt(t.tx, t.ty);
-  if (buildPiece === 'remove') return have ? t : null;
+  if (buildPiece === 'remove') return have && !(have.piece === 'bridge' && solidTile(world.tileAt(P.x, P.y))) ? t : null; // no pulling up a bridge while you stand out on it
   if ((have && !(kindOf(buildPiece) === 'furn' && have.type === 'plank' && have.piece !== 'plot' && have.piece !== 'bridge' && !(buildPiece === 'fence' && have.piece !== 'path'))) || boss) return null;
   const wet = solidTile(world.tileAt(t.x, t.y)), land = (a, b) => !solidTile(world.tileAt(t.x + a * T, t.y + b * T)) || bridgeSet.has((t.tx + a) + ',' + (t.ty + b));
   if (buildPiece === 'bridge' ? !wet || !(land(1, 0) || land(-1, 0) || land(0, 1) || land(0, -1)) : wet && !bridgeSet.has(t.tx + ',' + t.ty)) return null; // bridges start from a bank and reach out over water
