@@ -95,7 +95,8 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 - [x] B4a Farm plots: plant a berry, watch it grow, pick three
 - [x] B4b Stone paths you walk faster on, and fences that join up and keep foes out
 - [ ] B4c Shaping the land: dig and place dirt and stone tiles
-- [ ] B5 More to make: beds and chairs, signs, a furnace that smelts ore, lanterns, a second storey
+- [x] B5a Beds you sleep in to skip the night and wake at, chairs, lanterns
+- [ ] B5b Signs you can write on, a furnace that smelts ore, a second storey
 
 ## How to test a build
 
