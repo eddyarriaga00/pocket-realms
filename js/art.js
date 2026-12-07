@@ -99,6 +99,17 @@ export const SHADE = [
   '.khHHHHHHhk.', '.khhHHHHhhk.', 'khhhhyhhhhk.', 'khjhhhhhhjhk', 'khhjhhhhjhhk', '.khkhhkhhkh.', '..k..k..k...',
 ];
 
+export const HARE = [
+  '..k.k.....', '.kwkwk....', '.kwwwk....', 'kwkwwwkkk.', 'kwwwwwwwwk', '.kwwwwwwWk', '..kWkkWWk.', '..k..kk...',
+];
+const WOLF_TOP = [
+  '..........kk.kk..', '.........kdlkdlk.', 'k........kdddddk.', 'kdk.....kddeddddk', '.kdkkkkkddddddkkk',
+  '..kddddddddddddk.', '..kdddddddddddk..', '..klllllllllldk..',
+];
+export const WOLF = [[...WOLF_TOP, '..kdk..kdk.kdk...', '..kDk..kDk.kDk...', '..kk...kk..kk....'],
+  [...WOLF_TOP, '...kdk.kdk..kdk..', '...kDk.kDk..kDk..', '...kk..kk...kk...']];
+export const WOLF_PAL = { d: '#6f7b92', D: '#3b4456', l: '#a9b4c8', e: '#ff5a6b' };
+
 /* The Hollow: a towering hooded shade with a gold charm on a cord. Drawn with shapes at any size, then pixelized
    by the caller. cx, cy is the middle of the face; s is roughly the hood's width in pixels. */
 export function drawHollow(x, cx, cy, s, t, o = {}) {
@@ -182,11 +193,41 @@ function blob(W, H, rx, ry, cols, dots) {
   if (dots) for (const [i, j, col] of dots) { x.fillStyle = col; x.fillRect(i, j, 1, 1); }
   return c;
 }
-export const makeRock = (snowy) => {
-  const r = blob(15, 11, 7.4, 5.4, ['#3b4456', '#626d82', '#848fa3', '#aab4c5']);
-  if (snowy) { const x = r.getContext('2d'); x.fillStyle = '#eef5fc'; x.fillRect(4, 1, 6, 1); x.fillRect(3, 2, 5, 1); }
+export const makeRock = (snowy, ore) => {
+  const r = ore ? blob(15, 11, 7.4, 5.4, ['#3a2f2c', '#5c4a42', '#7a6458', '#9a8272'])
+    : blob(15, 11, 7.4, 5.4, ['#3b4456', '#626d82', '#848fa3', '#aab4c5']);
+  const x = r.getContext('2d');
+  if (ore) for (const [i, j, c] of [[4, 4, '#e07a3a'], [5, 4, '#ffb347'], [9, 3, '#e07a3a'], [10, 6, '#ffb347'], [6, 7, '#e07a3a'], [8, 5, '#ffd27a']]) { x.fillStyle = c; x.fillRect(i, j, 1, 1); }
+  if (snowy && !ore) { x.fillStyle = '#eef5fc'; x.fillRect(4, 1, 6, 1); x.fillRect(3, 2, 5, 1); }
   return r;
 };
+export function makeWall() {
+  const c = canvas(16, 22), x = c.getContext('2d');
+  for (let i = 0; i < 4; i++) {
+    const X = i * 4, top = 2 + (i % 2) * 2;
+    x.fillStyle = '#2a1c12'; x.fillRect(X, top, 4, 22 - top);
+    x.fillStyle = '#7a5236'; x.fillRect(X + 1, top + 1, 2, 20 - top);
+    x.fillStyle = '#a5754c'; x.fillRect(X + 1, top + 1, 1, 20 - top);
+    x.fillStyle = '#2a1c12'; x.fillRect(X + 1, top - 1, 2, 1);
+  }
+  x.fillStyle = '#3c271a'; x.fillRect(0, 9, 16, 2); x.fillRect(0, 16, 16, 2);
+  return c;
+}
+export function makeBed() {
+  const c = canvas(14, 9), x = c.getContext('2d');
+  x.fillStyle = '#141a2a'; x.fillRect(0, 1, 14, 8);
+  x.fillStyle = '#8f2430'; x.fillRect(1, 2, 12, 6); x.fillStyle = '#d8403a'; x.fillRect(5, 2, 8, 5);
+  x.fillStyle = '#e9e2d0'; x.fillRect(1, 3, 3, 4); x.fillStyle = '#f2c65a'; for (let i = 6; i < 13; i += 2) x.fillRect(i, 4, 1, 1);
+  return c;
+}
+export function makeGrave() {
+  const c = canvas(10, 13), x = c.getContext('2d');
+  x.fillStyle = '#141a2a'; x.fillRect(1, 0, 8, 13); x.fillRect(0, 2, 10, 11);
+  x.fillStyle = '#848fa3'; x.fillRect(2, 1, 6, 11); x.fillRect(1, 3, 8, 9); x.fillStyle = '#aab4c5'; x.fillRect(2, 1, 2, 10);
+  x.fillStyle = '#3b4456'; x.fillRect(4, 3, 2, 6); x.fillRect(3, 4, 4, 2);
+  x.fillStyle = '#4e9a6c'; x.fillRect(0, 12, 10, 1);
+  return c;
+}
 export const makeBush = (berries) => blob(13, 11, 6.4, 5.2, ['#1d4a3c', '#2f6b52', '#3f8a66', '#5aa97c'],
   berries ? [[3, 4, '#5b6ee1'], [4, 4, '#8a9bff'], [8, 3, '#5b6ee1'], [9, 6, '#5b6ee1'], [6, 7, '#5b6ee1'], [8, 2, '#8a9bff']] : null);
 
@@ -197,11 +238,16 @@ const ICONS = {
   berry: ['....kk...', '...kgk...', '..kkkkk..', '.kpqkpqk.', '.kppkppk.', '..kkpqk..', '...kppk..', '....kk...', '.........'],
   gel: ['.........', '....k....', '...kck...', '..kceck..', '.kcceck..', '.kccccCk.', '.kCcccCk.', '..kkkkk..', '.........'],
   essence: ['....k....', '...kgk...', '..kgegk..', '.kgeeegk.', 'kggeeeggk', '.kgggggk.', '..kgggk..', '...kgk...', '....k....'],
+  iron: ['.........', '...kkk...', '..kMoMk..', '.kMMMoMk.', '.kMoMMMk.', 'kMMMMoMMk', 'kMMMMMMMk', '.kkkkkkk.', '.........'],
+  meat: ['.........', '..kkkk...', '.kpqppk..', 'kpqppppk.', 'kppppqpk.', '.kpppppkk', '..kkkkkWk', '.......k.', '.........'],
+  cooked: ['.........', '..kkkk...', '.kbybbk..', 'kbybbbbk.', 'kbbbbybk.', '.kbbbbbkk', '..kkkkkWk', '.......k.', '.........'],
+  hide: ['.........', '.kk...kk.', '.khkkkhk.', '..khhhk..', '..khthk..', '..khhhk..', '.khkkkhk.', '.kk...kk.', '.........'],
   lantern: ['...kkk...', '..k...k..', '.kkkkkkk.', '.kyeeeyk.', '.kyegeyk.', '.kyeeeyk.', '.kkkkkkk.', '..kyyyk..', '.........'],
 };
-const ICON_PAL = { m: '#8e9ab0', M: '#5e6a80', W: '#c8d2e2', p: '#5b6ee1', q: '#a9b6ff', g: '#7be08f', e: '#e9fff0' };
-export const icon = name => sprite(ICONS[name], ICON_PAL);
-export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', berry: 'Frostberries', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm' };
+const ICON_PAL = { m: '#8e9ab0', M: '#5e6a80', W: '#c8d2e2', p: '#5b6ee1', q: '#a9b6ff', g: '#7be08f', e: '#e9fff0', o: '#e07a3a', h: '#c9a27a', t: '#8a6440' };
+const ICON_OVR = { meat: { p: '#e8738a', q: '#ffb3c1', W: '#f2ecdc' }, cooked: { b: '#8a4a2a', y: '#c4733f', W: '#f2ecdc' } };
+export const icon = name => sprite(ICONS[name], { ...ICON_PAL, ...(ICON_OVR[name] || {}) });
+export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', iron: 'Iron ore', berry: 'Frostberries', meat: 'Raw meat', cooked: 'Cooked meat', hide: 'Hide', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm' };
 
 /* ---------- Line and lightning helpers (pixel-true) ---------- */
 export function pline(x, x0, y0, x1, y1, w = 1) {

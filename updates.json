@@ -1,11 +1,4 @@
 [
-  { "id": "2026-12-07a", "v": "0.1.0", "date": "Dec 7", "name": "First night",
-    "lines": [
-      ["new", "PocketRealms begins: the plan, this page, and a playable prototype"],
-      ["new", "Gather, craft campfires, eat, and keep warm through a 4-minute day"],
-      ["new", "Shades at night, slimes by day, and the Hollow every third night (or ring the bell)"],
-      ["feel", "Storm strike: fill the meter by fighting, then call lightning down through your blade"],
-      ["look", "Every sprite drawn in code, scarves that stream in the wind, dithered night light"],
-      ["new", "Five simulated players, and every open tab shares the world"]
-    ] }
+  {"id": "2026-12-07b", "v": "0.2.0", "date": "Dec 7", "name": "The Long Night", "lines": [["new", "An 11-step questline with a yellow arrow, XP and levels, and 12 feats to earn"], ["feel", "3-hit combo, crits, hit-stop, directional screen kick, input buffer, aim assist, camera look-ahead"], ["new", "Sound: 30 synthesised effects and day, night and boss music (♪ button to mute)"], ["new", "Snow hares to hunt, and frost wolf packs that stalk, crouch and lunge from night 2"], ["new", "Cooking, fire fuel, the Rested buff, blizzards, a stone pick, iron ore, the Iron Blade"], ["new", "Wooden walls, a bedroll to wake at, and a full-screen map (tap the minimap)"], ["fix", "Death no longer takes your things: they wait in a grave, or a nearby player revives you"], ["feel", "The Hollow winds up before it attacks, warns you 45 s ahead, and rages at half health"], ["fix", "You fade the trees you walk behind, forests are thinner, and the day is 6 minutes"]]},
+  {"id": "2026-12-07a", "v": "0.1.0", "date": "Dec 7", "name": "First night", "lines": [["new", "PocketRealms begins: the plan, this page, and a playable prototype"], ["new", "Gather, craft campfires, eat, and keep warm through a 4-minute day"], ["new", "Shades at night, slimes by day, and the Hollow every third night (or ring the bell)"], ["feel", "Storm strike: fill the meter by fighting, then call lightning down through your blade"], ["look", "Every sprite drawn in code, scarves that stream in the wind, dithered night light"], ["new", "Five simulated players, and every open tab shares the world"]]}
 ]

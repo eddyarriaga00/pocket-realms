@@ -81,3 +81,14 @@ footer { color: var(--mute); font-size: 13px; border-top: 2px solid var(--line);
 footer p { margin: 0 0 8px; }
 
 @media (min-width: 700px) { h1 { font-size: 64px; } }
+
+/* v0.2 */
+.news { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.new { background: var(--panel); border: 2px solid var(--line); padding: 10px; display: grid; gap: 3px; align-content: start; }
+.new .ico { font-size: 22px; } .new b { font: 700 15px/1.1 var(--px); } .new small { color: var(--mute); font-size: 12px; line-height: 1.35; }
+.quests { list-style: none; counter-reset: q; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.quests li { counter-increment: q; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 2px solid var(--line); border-left: 4px solid #8a6a2a; padding: 7px 8px; font: 600 13px/1.2 var(--px); }
+.quests li::before { content: counter(q); color: #ffd23a; font-weight: 700; min-width: 16px; }
+.quests li i { font-style: normal; }
+.quests li.key { border-color: #4f88bd; border-left-color: #8fd3ff; background: #142244; }
+.quests li.boss { grid-column: span 2; border-color: #3f74a8; border-left-color: var(--green); color: var(--green); }

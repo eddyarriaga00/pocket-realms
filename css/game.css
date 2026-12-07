@@ -23,23 +23,35 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes blink { 50% { opacity: .3; } }
 #clock { font-size: 12px; margin-top: 2px; text-shadow: 0 1px 0 #000, 0 0 4px #000; }
 #clock b { color: var(--food); }
+#clock .warn { color: var(--warm); animation: blink .8s steps(2) infinite; }
+.lvlrow { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 6px; }
+#lvl { font-size: 11px; color: #ffe08a; text-shadow: 0 1px 0 #000; }
+.xp { height: 4px; background: #0b1020; box-shadow: 0 0 0 2px #0b1020; }
+.xp i { display: block; height: 100%; background: #ffe08a; transition: width .3s; }
+#buffs { display: flex; flex-wrap: wrap; gap: 4px; }
+.buff { font-size: 10px; padding: 1px 5px; background: var(--panel); border: 2px solid var(--line); }
+.buff.rest { color: #ffe08a; border-color: #8a6a2a; } .buff.bliz { color: #bfe6ff; border-color: #3f6f9f; } .buff.warm { color: var(--warm); border-color: #8a4a2a; }
+.quest { margin-top: 2px; background: var(--panel); border: 2px solid #8a6a2a; border-left-width: 4px; padding: 4px 7px; display: grid; gap: 1px; width: min(58vw, 230px); }
+.quest b { font-size: 12px; color: #ffd23a; } .quest b em { font-style: normal; color: var(--text); }
+.quest small { font-size: 11px; color: var(--mute); line-height: 1.25; }
 
 .tr { position: absolute; right: calc(var(--sr) + 10px); top: calc(var(--st) + 10px); display: grid; gap: 4px; justify-items: end; }
 #mini { width: 84px; height: 84px; image-rendering: pixelated; box-shadow: 0 0 0 2px #0b1020, 0 0 0 4px var(--line); }
+#mute { background: var(--panel); border: 2px solid var(--line); color: var(--mute); font-size: 11px; padding: 2px 6px; }
 #who { background: var(--panel); border: 2px solid var(--line); color: var(--green); font-size: 11px; padding: 2px 6px; }
 
-#chat { position: absolute; left: calc(var(--sl) + 10px); top: calc(var(--st) + 128px); width: min(62vw, 300px); display: grid; gap: 2px; pointer-events: none !important; }
+#chat { position: absolute; left: calc(var(--sl) + 10px); top: calc(var(--st) + 210px); width: min(62vw, 300px); display: grid; gap: 2px; pointer-events: none !important; }
 #chat .line { font-size: 12px; text-shadow: 0 1px 0 #000, 0 0 3px #000; transition: opacity 1.2s; }
 #chat .line b { color: #a9c6ff; } #chat .line.sys span { color: var(--green); }
 #chat .line.old { opacity: 0; }
 
-#bossbar { position: absolute; left: 50%; top: calc(var(--st) + 98px); transform: translateX(-50%); width: min(80vw, 340px); text-align: center; display: none; pointer-events: none !important; }
+#bossbar { position: absolute; left: calc(var(--sl) + 12px); bottom: calc(var(--sb) + 48px); width: min(52vw, 300px); text-align: left; display: none; pointer-events: none !important; }
 #bossbar.on { display: block; }
 #bossbar b { font-size: 12px; letter-spacing: .2em; color: var(--green); text-shadow: 0 1px 0 #000; }
 #bossbar div { height: 8px; margin-top: 2px; background: #0b1020; box-shadow: 0 0 0 2px #0b1020, 0 0 0 4px #1a2f5a; }
 #bossbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #3f74a8, #7be08f); transition: width .15s; }
 
-#toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 84vw; text-align: center; background: var(--panel);
+#toast { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); max-width: 84vw; text-align: center; background: var(--panel);
   border: 2px solid var(--line); padding: 8px 12px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
 #toast.on { opacity: 1; }
 
@@ -62,6 +74,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #bStorm.ready { animation: charged 0.5s steps(2) infinite; }
 @keyframes charged { 50% { box-shadow: 0 0 0 2px #0b1020, 0 0 0 4px #fff, 0 0 18px 6px var(--storm); } }
 #bUse { right: 96px; bottom: 64px; width: 58px; height: 40px; border-radius: 12px; font-size: 13px; }
+#bUse.hot { background: #6b4a1a !important; box-shadow: 0 0 0 2px #0b1020, 0 0 0 4px #ffb347, 3px 5px 0 4px rgba(0, 0, 0, .3); color: #ffe08a; }
 #bBag { right: 100px; bottom: 120px; width: 50px; height: 36px; border-radius: 10px; font-size: 11px; }
 
 #bag { position: fixed; inset: 0; background: rgba(5, 8, 18, .55); display: none; align-items: flex-end; justify-content: center; z-index: 5; }
@@ -72,6 +85,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #bagItems { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
 .item { display: flex; align-items: center; gap: 6px; background: #0b1020; border: 2px solid var(--line); padding: 4px 6px; font-size: 13px; }
 .item b { margin-left: auto; }
+.item.none { opacity: .35; }
+#feats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.feat { background: #0b1020; border: 2px solid var(--line); padding: 4px 6px; display: grid; opacity: .5; }
+.feat b { font-size: 12px; } .feat small { font-size: 11px; color: var(--mute); }
+.feat.got { opacity: 1; border-color: #8a6a2a; } .feat.got b { color: #ffd23a; }
+#map { position: fixed; inset: 0; z-index: 6; background: rgba(5, 8, 18, .8); display: none; place-items: center; align-content: center; gap: 6px; }
+#map.open { display: grid; }
+#bigmap { width: min(94vw, 78vh); height: min(94vw, 78vh); image-rendering: pixelated; box-shadow: 0 0 0 3px #0b1020, 0 0 0 6px var(--line); }
+#map p { margin: 0; color: var(--mute); font-size: 12px; }
+#mini { cursor: pointer; }
 #bagGear { color: var(--mute); font-size: 12px; }
 .sheet h3 { margin: 10px 0 6px; font-size: 16px; color: var(--food); }
 .recipe { display: flex; gap: 8px; align-items: center; background: #0b1020; border: 2px solid var(--line); padding: 8px; margin-bottom: 6px; }
@@ -97,6 +120,8 @@ input:focus { border-color: var(--storm); }
 #scarves button { width: 34px; height: 34px; background: var(--s); border: 3px solid #0b1020; }
 #scarves button.on { outline: 3px solid #fff; }
 .go { font-size: 20px; font-weight: 700; background: #d8403a; border: 0; padding: 14px; box-shadow: 0 0 0 3px #0b1020, 4px 6px 0 3px rgba(0, 0, 0, .4); }
+.go.alt { background: #2e6b3e; font-size: 16px; }
+#dead .card { gap: 12px; } #deadMsg { color: var(--mute); }
 .go:active { transform: translateY(3px); }
 .help { text-align: left; font-size: 12px; color: var(--mute); background: rgba(11, 16, 32, .7); border: 2px solid var(--line); padding: 4px 10px; }
 .help p { margin: 6px 0; } .help b { color: var(--text); }

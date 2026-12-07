@@ -59,11 +59,11 @@ export function genWorld(seed) {
   add({ type: 'bell', x: spawn.x + 30, y: spawn.y - 10, r: 4, solid: true });
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
     const t = tiles[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r();
-    if (Math.hypot(x - spawn.x, y - spawn.y) < 70) continue;
+    if (Math.hypot(x - spawn.x, y - spawn.y) < 96) continue;
     const snowy = t === SNOW;
-    if ((t === FOREST && p < 0.42) || (t === GRASS && p < 0.045) || (snowy && p < 0.12)) add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v: (r() * 4) | 0 });
-    else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.47)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0 });
-    else if ((t === GRASS && p < 0.11) || (snowy && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) add({ type: 'rock', x, y, r: 5, solid: true, hp: 5, max: 5, snowy: snowy || t === STONE });
+    if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (snowy && p < 0.12)) add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v: (r() * 4) | 0 });
+    else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.27)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0 });
+    else if ((t === GRASS && p < 0.11) || (snowy && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : snowy && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || t === STONE, ore }); }
   }
   return { seed, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }

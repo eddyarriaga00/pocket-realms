@@ -1,5 +1,5 @@
 /* PocketRealms concept board: the title scene, the real world map, the bestiary, and the update log. */
-import { canvas, sprite, pixelize, drawHollow, SLIME, SHADE, heroSprites, HAIRS, makePine } from './art.js';
+import { canvas, sprite, pixelize, drawHollow, SLIME, SHADE, HARE, WOLF, WOLF_PAL, heroSprites, HAIRS, makePine } from './art.js';
 import { genWorld, renderMinimap, TILE_NAMES, TILE_COLORS, N, T } from './world.js';
 import { titleScene } from './scene.js';
 
@@ -18,6 +18,8 @@ document.getElementById('legend').innerHTML = [2, 3, 4, 5, 6, 1].map(i => `<span
 const put = (id, src, scale) => { const c = document.getElementById(id), x = c.getContext('2d'); c.width = src.width; c.height = src.height; x.drawImage(src, 0, 0); c.style.width = src.width * scale + 'px'; };
 put('bSlime', sprite(SLIME), 6);
 put('bShade', sprite(SHADE), 5);
+put('bHare', sprite(HARE), 6);
+put('bWolf', sprite(WOLF[0], WOLF_PAL), 4);
 const h = canvas(70, 92); drawHollow(h.getContext('2d'), 35, 26, 48, 0.6, { fade: 1.3 }); pixelize(h); put('bHollow', h, 2);
 put('cHero', heroSprites().down[0], 5);
 put('cMira', heroSprites(['#e0b23a', '#9a7420'], HAIRS.ink).down[0], 5);

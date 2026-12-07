@@ -3,6 +3,7 @@
 | Milestone | Status | Version |
 |---|---|---|
 | **M0 · Prototype** | ✅ done | 0.1.0 |
+| **v0.2 · The Long Night** | ✅ done | 0.2.0 |
 | M1 · Feel and art | ⏭ next | 0.2.x |
 | M2 · Survival depth | planned | 0.3.x |
 | M3 · Online alpha | planned | 0.4.x |
@@ -26,15 +27,33 @@
 - [x] Minimap, chat log, boss bar, bag sheet, local save
 - [x] PWA: installable, plays offline once loaded
 
+## v0.2.0 · The Long Night
+
+Built from the playtest audit and research in [RESEARCH.md](RESEARCH.md).
+
+- [x] 11-step questline with a tracker panel, an on-screen arrow and a minimap marker
+- [x] XP and levels (+6 max HP each), 12 feats in the bag
+- [x] Combat feel: 3-hit combo, 12% crits, hit-stop, trauma shake with directional kick, 120 ms input buffer, aim cone with target memory
+- [x] Fixed 60 Hz simulation step; camera look-ahead; canopy fade when you're behind a tree
+- [x] Sound: ~30 synthesised effects, day/night/boss music, mute button, iOS audio unlock
+- [x] Snow hares (meat, hide) and frost wolf packs (stalk, crouch, lunge; fear fire and walls)
+- [x] Fire fuel and feeding, cooking, Rested buff, blizzards, dusk warning
+- [x] Stone pick, iron ore, Iron Blade; wooden walls; bedroll respawn
+- [x] Graves hold your materials; a nearby player can revive you
+- [x] The Hollow: wind-ups, a 45 s warning, a rage phase that summons shades; sim players only chip in
+- [x] Full-screen map; thinner forests and a clearing around the shrine; 6-minute day
+- [x] Save v2 (migrates v1 saves)
+
 ## How to test a build
 
 1. Open https://eddyarriaga00.github.io/pocket-realms/play.html on your phone.
 2. Name yourself, pick a scarf, enter.
-3. Hit trees and rocks until you have 6 wood and 3 stone. Open **BAG** and craft a campfire.
-4. Wait for night (or play about 2.5 minutes). Stand by the fire: shades shouldn't come in.
+3. Follow the quest panel and the yellow arrow: chop, mine, craft a campfire, hunt a hare, cook and eat.
+4. Wait for night (about 3.5 minutes). Feed the fire with the gold button; stand in its light and shades and wolves stay out.
 5. Walk to the bell beside the shrine and tap **Ring**. Fight the Hollow and use ⚡ when it glows.
-6. Shortcut for testing: `play.html?boss` starts straight into a boss fight.
-7. Open a second tab: you should see the other tab's hero with a green name.
+6. Let yourself die once: your materials should be in a grave you can walk over, or choose to be revived.
+7. Shortcut for testing: `play.html?boss` starts straight into a boss fight.
+8. Open a second tab: you should see the other tab's hero with a green name.
 
 ## Rollback
 

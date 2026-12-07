@@ -8,8 +8,8 @@ and nothing for sale.**
 **▶ Play the prototype:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Concept board:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Stage: prototype (v0.1.0).** The whole loop is playable: gather, craft, light fires, survive the night, fight the
-> Hollow. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
+> **Stage: v0.2.0 “The Long Night”.** The whole loop is playable with a guided questline: gather, hunt, cook, keep
+> your fire fed, survive wolves and blizzards, forge iron, and drive back the Hollow. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
 > at milestone M3. See [docs/PLAN.md](docs/PLAN.md).
 
 A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocket-survival),
@@ -23,17 +23,19 @@ A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocke
 | Swing (hold) | ⚔ | Space / J |
 | Dash | DASH | Shift / K |
 | Storm strike | ⚡ (when it glows) | Q / L |
-| Eat / ring the bell | Eat / Ring | E |
-| Bag and crafting | BAG | B / C |
+| Use: eat, cook, feed fire, ring bell | the gold button (its label changes) | E |
+| Bag, crafting and feats | BAG | B / C |
+| Map | tap the minimap | M |
 
-Gather wood and stone, craft a **campfire** before night, and when you're ready, ring the **Hollow Bell** next to the
-shrine. Add `?boss` to the address to jump straight into the boss fight.
+Follow the quest panel and the **yellow arrow**. Keep a **campfire** fed with wood through the night; every third night
+the Hollow comes on its own, or ring the **Hollow Bell** next to the shrine. Add `?boss` to the address to jump straight into the boss fight.
 
 ## Docs
 
 | | |
 |---|---|
 | [PLAN.md](docs/PLAN.md) | Pillars, loop, survival, combat, world, MMO architecture, art, milestones, risks |
+| [RESEARCH.md](docs/RESEARCH.md) | Playtest audit, genre findings, game-feel numbers, sound, online options |
 | [ROADMAP.md](docs/ROADMAP.md) | Status, what's in each build, test steps, rollback |
 
 ## Run it locally
@@ -45,8 +47,8 @@ python3 tools/serve.py        # http://localhost:48252/
 ## How it is built
 
 Plain JavaScript modules and Canvas 2D, with no build step. The world renders at a low resolution and is scaled up
-with crisp pixels. Every sprite (the hero, slimes, shades, the Hollow, trees, icons) is drawn in code in
-[`js/art.js`](js/art.js); `tools/icons.py` makes the app icons. It's a PWA with a network-first service worker and is
+with crisp pixels. Every sprite (the hero, slimes, shades, hares, wolves, the Hollow, trees, icons) is drawn in code in
+[`js/art.js`](js/art.js), and every sound and all the music are synthesised in [`js/audio.js`](js/audio.js); `tools/icons.py` makes the app icons. It's a PWA with a network-first service worker and is
 hosted on GitHub Pages from `main`.
 
 The world, names and art are all its own and fictional.

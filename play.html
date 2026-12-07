@@ -26,11 +26,15 @@
     <div class="bar hp"><span>HP</span><div><i id="hpBar"></i></div></div>
     <div class="bar food"><span>FOOD</span><div><i id="foodBar"></i></div></div>
     <div class="bar warm"><span>WARM</span><div><i id="warmBar"></i></div></div>
+    <div class="lvlrow"><b id="lvl">Lv 1</b><div class="xp"><i id="xpBar"></i></div></div>
     <div id="clock"></div>
+    <div id="buffs"></div>
+    <div id="quest" class="quest"></div>
   </div>
   <div class="tr">
     <canvas id="mini" width="128" height="128" aria-label="Map"></canvas>
     <button id="who">● 1 here</button>
+    <button id="mute" aria-label="Sound on or off">♪ on</button>
   </div>
   <div id="chat" aria-live="polite"></div>
   <div id="bossbar"><b>THE HOLLOW</b><div><i id="bossHp"></i></div></div>
@@ -53,12 +57,19 @@
     <p id="bagGear"></p>
     <h3>Craft</h3>
     <div id="recipes"></div>
+    <h3>Feats</h3>
+    <div id="feats"></div>
   </div>
+</div>
+
+<div id="map" role="dialog" aria-label="Map">
+  <canvas id="bigmap"></canvas>
+  <p>Tap anywhere to close · M</p>
 </div>
 
 <div id="start" class="screen on">
   <div class="card">
-    <p class="kick">PocketRealms · prototype v0.1</p>
+    <p class="kick">PocketRealms · v0.2 · The Long Night</p>
     <h1>Survive<br>the <em>Hollow</em></h1>
     <canvas id="preview" width="12" height="16"></canvas>
     <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
@@ -66,8 +77,8 @@
     <button id="enter" class="go">Enter the realm</button>
     <div class="help">
       <p><b>Phone:</b> drag on the left to move. ⚔ attack (hold), DASH, ⚡ storm strike when charged.</p>
-      <p><b>Keyboard:</b> WASD move · Space attack · Shift dash · Q storm · E use/eat · B bag</p>
-      <p>Gather, craft a campfire before night, and ring the bell at the shrine when you're ready for the Hollow. Open a second tab and you'll see yourself there too.</p>
+      <p><b>Keyboard:</b> WASD move · Space attack · Shift dash · Q storm · E use · B bag · M map</p>
+      <p>Follow the yellow arrow. Gather, light a fire and keep it fed, cook, and survive the night. Every third night the Hollow comes. Open a second tab and you'll see yourself there too.</p>
     </div>
     <a href="./" class="back">← About the game</a>
   </div>
@@ -77,6 +88,7 @@
   <div class="card">
     <h1>You <em>fell</em></h1>
     <p id="deadMsg"></p>
+    <button id="reviveBtn" class="go alt">Wait for a friend</button>
     <button id="respawn" class="go">Wake at the shrine</button>
   </div>
 </div>

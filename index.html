@@ -27,11 +27,11 @@
 
   <header class="top">
     <span class="brand"><img src="icons/icon.svg" alt="" width="24" height="24"> PocketRealms</span>
-    <span class="pill">v0.1.0 · prototype</span>
+    <span class="pill">v0.2.0 · The Long Night</span>
   </header>
 
   <section class="hero">
-    <p class="kicker">A new Pocket game · prototype</p>
+    <p class="kicker">A new Pocket game · v0.2 “The Long Night”</p>
     <h1>Survive the <em>Hollow.</em></h1>
     <div class="poster">
       <canvas id="scene" aria-label="A towering hooded shade looms over a wanderer holding a lightning sword"></canvas>
@@ -41,8 +41,34 @@
     <div class="ctas">
       <a class="btn primary" href="play.html">▶ Play the prototype</a>
       <a class="btn" href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/PLAN.md">Read the plan</a>
+      <a class="btn" href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/RESEARCH.md">The research</a>
     </div>
     <p class="note">Works on phone and desktop. Add it to your home screen for full screen. Open two tabs to see yourself walk around in both.</p>
+  </section>
+
+  <section>
+    <h2>New in v0.2</h2>
+    <p class="sub">Rebuilt from a playtest audit and three rounds of research into the genre, game feel and netcode.</p>
+    <div class="news">
+      <div class="new"><span class="ico">🧭</span><b>Always a goal</b><small>An 11-step questline with a yellow arrow, from your first log to the Stormglass Blade. XP, levels and 12 feats.</small></div>
+      <div class="new"><span class="ico">⚔️</span><b>Hits that land</b><small>3-hit combo, crits, hit-stop, directional screen kick, input buffer and aim assist.</small></div>
+      <div class="new"><span class="ico">🔊</span><b>Sound and music</b><small>30 synthesised effects and day, night and boss music. No audio files at all.</small></div>
+      <div class="new"><span class="ico">🐺</span><b>Wolves and hares</b><small>Hunt hares for meat and hide. From night 2, wolf packs stalk, crouch and lunge.</small></div>
+      <div class="new"><span class="ico">🔥</span><b>Fires need wood</b><small>Fires burn down: feed them. Cook meat, rest by the fire for the Rested buff, and watch for blizzards.</small></div>
+      <div class="new"><span class="ico">⛏️</span><b>Tools and building</b><small>Stone pick, iron ore, the Iron Blade, wooden walls and a bedroll to wake at.</small></div>
+      <div class="new"><span class="ico">🪦</span><b>Kinder death</b><small>Your things wait in a grave you can walk back to, or a nearby player revives you.</small></div>
+      <div class="new"><span class="ico">👁️</span><b>A meaner Hollow</b><small>Wind-ups you can read, a 45 s warning, and a rage phase at half health that calls shades.</small></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Your first night</h2>
+    <p class="sub">The questline teaches the whole game in about ten minutes. Step 6 is the one that matters.</p>
+    <ol class="quests">
+      <li><i>🪵</i>Chop 5 wood</li><li><i>🪨</i>Mine 3 stone</li><li><i>🔥</i>Light a campfire</li><li><i>🐇</i>Hunt a snow hare</li>
+      <li><i>🍖</i>Cook and eat</li><li class="key"><i>🌙</i>Survive the night</li><li><i>⛏️</i>Craft a stone pick</li><li><i>🟠</i>Mine 3 iron</li>
+      <li><i>🗡️</i>Forge the Iron Blade</li><li class="boss"><i>🔔</i>Ring the bell, beat the Hollow</li><li><i>⚡</i>Forge Stormglass</li>
+    </ol>
   </section>
 
   <section>
@@ -66,27 +92,27 @@
         <path d="M98 230 A104 104 0 0 1 74 170"/><path d="M84 118 A104 104 0 0 1 138 70"/><path d="M168 62 A104 104 0 0 1 192 62" opacity="0"/>
       </g>
       <g font-family="Pixelify Sans, monospace" text-anchor="middle">
-        <g transform="translate(180,48)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#5aa97c" stroke-width="2"/><text y="-4" fill="#9fe0b0" font-size="14" font-weight="700">GATHER</text><text y="11" fill="#9fb0c8" font-size="9">wood, stone, berries</text></g>
-        <g transform="translate(296,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#e0b23a" stroke-width="2"/><text y="-4" fill="#f2d27a" font-size="14" font-weight="700">CRAFT</text><text y="11" fill="#9fb0c8" font-size="9">fires, gear, bandages</text></g>
+        <g transform="translate(180,48)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#5aa97c" stroke-width="2"/><text y="-4" fill="#9fe0b0" font-size="14" font-weight="700">GATHER</text><text y="11" fill="#9fb0c8" font-size="9">wood, stone, iron, meat</text></g>
+        <g transform="translate(296,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#e0b23a" stroke-width="2"/><text y="-4" fill="#f2d27a" font-size="14" font-weight="700">CRAFT</text><text y="11" fill="#9fb0c8" font-size="9">fires, walls, blades</text></g>
         <g transform="translate(296,252)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#ff8a3a" stroke-width="2"/><text y="-4" fill="#ffb07a" font-size="14" font-weight="700">LIGHT A FIRE</text><text y="11" fill="#9fb0c8" font-size="9">warmth + safety</text></g>
-        <g transform="translate(180,290)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#4f88bd" stroke-width="2"/><text y="-4" fill="#a9c6ff" font-size="14" font-weight="700">SURVIVE NIGHT</text><text y="11" fill="#9fb0c8" font-size="9">shades in the dark</text></g>
+        <g transform="translate(180,290)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#4f88bd" stroke-width="2"/><text y="-4" fill="#a9c6ff" font-size="14" font-weight="700">SURVIVE NIGHT</text><text y="11" fill="#9fb0c8" font-size="9">shades and wolves</text></g>
         <g transform="translate(64,252)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#7be08f" stroke-width="2"/><text y="-4" fill="#7be08f" font-size="14" font-weight="700">HUNT HOLLOW</text><text y="11" fill="#9fb0c8" font-size="9">every 3rd night</text></g>
         <g transform="translate(64,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#8fd3ff" stroke-width="2"/><text y="-4" fill="#bfe6ff" font-size="14" font-weight="700">UPGRADE</text><text y="11" fill="#9fb0c8" font-size="9">blades, cloak, camp</text></g>
-        <text x="180" y="160" fill="#eaf4ff" font-size="16" font-weight="700">ONE DAY</text><text x="180" y="178" fill="#9fb0c8" font-size="11">4 minutes</text>
+        <text x="180" y="160" fill="#eaf4ff" font-size="16" font-weight="700">ONE DAY</text><text x="180" y="178" fill="#9fb0c8" font-size="11">6 minutes</text>
       </g>
     </svg>
   </section>
 
   <section>
     <h2>A day on the island</h2>
-    <p class="sub">The prototype runs a 4-minute day. The real game will run closer to 20.</p>
+    <p class="sub">v0.2 runs a 6-minute day, so a whole day fits in one phone session. You get a warning before dusk.</p>
     <div class="day">
-      <div class="seg dawn" style="flex:5">☼</div>
-      <div class="seg sun" style="flex:55">day: gather, explore, craft</div>
+      <div class="seg dawn" style="flex:4">☼</div>
+      <div class="seg sun" style="flex:52">day: gather, hunt, craft</div>
       <div class="seg dusk" style="flex:8">dusk</div>
-      <div class="seg night" style="flex:32">night: shades hunt</div>
+      <div class="seg night" style="flex:36">night: shades, wolves</div>
     </div>
-    <div class="daykey"><span>🌡️ warmth drops at night and in the snow</span><span>🍖 food always drops</span><span>👁️ night 3, 6, 9…: the Hollow</span></div>
+    <div class="daykey"><span>🌡️ warmth drops at night and in the snow</span><span>🍖 food always drops</span><span>🔥 fires burn down: feed them</span><span>❄️ blizzards from night 2</span><span>👁️ night 3, 6, 9…: the Hollow</span></div>
   </section>
 
   <section>
@@ -100,6 +126,8 @@
     <div class="beasts">
       <div class="beast"><canvas id="bSlime"></canvas><b>Frost slime</b><small>Day and night. Hops at you. Drops gel.</small></div>
       <div class="beast"><canvas id="bShade"></canvas><b>Shade</b><small>Night only. Fears firelight. Drops essence.</small></div>
+      <div class="beast"><canvas id="bHare"></canvas><b>Snow hare</b><small>Day. Bolts when you get close. Meat and hide.</small></div>
+      <div class="beast"><canvas id="bWolf"></canvas><b>Frost wolf</b><small>Night 2 on, in packs. Crouches, then lunges. Hates fire.</small></div>
       <div class="beast boss"><canvas id="bHollow"></canvas><b>The Hollow</b><small>Boss. Soul orbs, volleys and a ground slam. Drops its charm.</small></div>
     </div>
     <div class="cast">
@@ -128,7 +156,7 @@
           <text x="220" y="208" fill="#cfe0f2" font-size="11">accounts, bags, camps</text><text x="220" y="224" fill="#cfe0f2" font-size="11">Firebase or Postgres</text></g>
         <path d="M280 120 V162" stroke="#b47cff" stroke-width="3" marker-end="url(#ar2)"/>
         <g><rect x="10" y="166" width="140" height="120" fill="none" stroke="#4f88bd" stroke-width="2" stroke-dasharray="5 4"/>
-          <text x="22" y="188" fill="#a9c6ff" font-size="14" font-weight="700">TODAY (v0.1)</text>
+          <text x="22" y="188" fill="#a9c6ff" font-size="14" font-weight="700">TODAY (v0.2)</text>
           <text x="22" y="208" fill="#cfe0f2" font-size="11">tabs share the world</text><text x="22" y="224" fill="#cfe0f2" font-size="11">over BroadcastChannel</text>
           <text x="22" y="244" fill="#cfe0f2" font-size="11">5 simulated players</text><text x="22" y="260" fill="#cfe0f2" font-size="11">the same Net interface</text><text x="22" y="276" fill="#9fb0c8" font-size="11">the server plugs into</text></g>
       </g>
@@ -139,9 +167,10 @@
   <section>
     <h2>Roadmap</h2>
     <ol class="road">
-      <li class="done"><b>M0 · Prototype</b><small>Move, gather, craft, day and night, shades, the Hollow, simulated players, tab sync. <em>You are here.</em></small></li>
-      <li><b>M1 · Feel and art</b><small>4-way attack frames, sound and music, tile autotiling, an Aseprite sprite pipeline, controller support.</small></li>
-      <li><b>M2 · Survival depth</b><small>Walls, chests and beds, cooking, tool tiers, blizzards, a second biome boss.</small></li>
+      <li class="done"><b>M0 · Prototype</b><small>Move, gather, craft, day and night, shades, the Hollow, simulated players, tab sync.</small></li>
+      <li class="done"><b>v0.2 · The Long Night</b><small>Questline, XP and feats, combo combat, sound and music, wolves, hares, cooking, fuel, walls, bedroll, graves, blizzards. <em>You are here.</em></small></li>
+      <li><b>M1 · Feel and art</b><small>4-way attack frames, tile autotiling, an Aseprite sprite pipeline, controller support, the sim moved into <code>shared/</code>.</small></li>
+      <li><b>M2 · Survival depth</b><small>Chests, tool tiers past iron, caves, a second biome boss.</small></li>
       <li><b>M3 · Online alpha</b><small>Authoritative server, accounts, one real shard, chat and parties. Friends can play together.</small></li>
       <li><b>M4 · Shared world</b><small>Persistent camps, trading, guild camps, Hollow raids at every shrine.</small></li>
       <li><b>M5 · Seasons</b><small>New bosses and caves; the Long Night season ending that resets the island.</small></li>
