@@ -425,3 +425,5 @@ body.cine::before, body.cine::after { height: 11vh; }
 #banner.warn small { color: #ff5a6e; animation: warnBlink .5s steps(2) infinite; }
 #banner.warn::before, #banner.warn::after { background: linear-gradient(90deg, transparent, #ff5a6e, transparent); box-shadow: 0 0 10px #ff5a6e; }
 @keyframes warnBlink { 50% { opacity: .35; } }
+#sleepfx { position: fixed; inset: 0; z-index: 9; background: #05070d; opacity: 0; pointer-events: none; transition: opacity .7s ease-in-out; }
+#sleepfx.on { opacity: 1; }

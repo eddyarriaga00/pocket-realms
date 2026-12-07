@@ -827,7 +827,8 @@ function findRooms() { // every floored space that walls close off (up to 60 til
     if (open) continue;
     const cover = new Set(seen); // the roof also covers the walls around the room
     for (const k of seen) { const [x, y] = k.split(',').map(Number); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (wallSet.has((x + a) + ',' + (y + b))) cover.add((x + a) + ',' + (y + b)); }
-    const prev = old.find(r => r.tiles.has(k0)); rooms.push({ tiles: seen, cover, a: prev ? prev.a : 1 });
+    const prev = old.find(r => r.tiles.has(k0)); let chim = null; for (const k of seen) { const [x, y] = k.split(',').map(Number); if (!chim || y < chim[1] || (y === chim[1] && x > chim[0])) chim = [x, y]; } // the chimney sits at the back right
+    rooms.push({ tiles: seen, cover, chim, a: prev ? prev.a : 1 });
   }
 }
 const inRoom = (x, y) => { const k = tkey(x, y); return rooms.some(r => r.tiles.has(k)); };
@@ -844,6 +845,9 @@ function drawRoofs(ox, oy, dt) { // shingled roofs that lift away when you step 
       if (!r.cover.has((tx - 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y, 1, H); }
       if (!r.cover.has((tx + 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X + T - 1, Y, 1, H); }
     }
+    if (r.chim) { const X = r.chim[0] * T - ox + 4, Y = r.chim[1] * T - oy - 20; // a stone chimney that breathes smoke
+      vx.fillStyle = '#1c2230'; vx.fillRect(X, Y, 9, 13); vx.fillStyle = '#6b7586'; vx.fillRect(X + 1, Y + 1, 7, 11); vx.fillStyle = '#8792a3'; vx.fillRect(X + 1, Y + 1, 7, 1); vx.fillRect(X + 1, Y + 6, 3, 1); vx.fillStyle = '#3e4656'; vx.fillRect(X + 4, Y + 2, 1, 4); vx.fillRect(X + 1, Y + 5, 7, 1); vx.fillStyle = '#1c2230'; vx.fillRect(X + 2, Y, 5, 2);
+      if (r.a > 0.6 && Math.random() < 0.09 && parts.length < 420) parts.push({ x: r.chim[0] * T + 8 + rand(-1, 1), y: r.chim[1] * T - 21, vx: rand(2, 7) + (clock.blizzard ? 22 : 0), vy: -rand(8, 13), life: 2.6, max: 2.6, col: 'smoke', grav: -2, sz: 1 }); }
     vx.globalAlpha = 1;
   }
 }
@@ -990,8 +994,11 @@ function use() {
   if (a.k === 'Sleep') {
     if (clock.hollowAt) { toast('Something huge is stirring. You can’t sleep tonight.'); sfx('deny'); return; }
     if (enemies.some(e => dist(e, P) < 110)) { toast('Not safe to sleep: foes are close.'); sfx('deny'); return; }
-    enemies = []; if (clock.t > 0.5) updateClock((1 - clock.t) * DAY + 0.001); clock.t = 0.025; clock.night = false;
-    P.hp = P.maxHp; P.warm = 100; P.rested = 150; flash = 0.6; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', 'You slept through the night · fully healed and rested', 'level', 2600); save(); return;
+    if (sleeping) return; sleeping = true; $('#sleepfx').classList.add('on'); sfx('ui'); // the screen goes dark, then it is morning
+    setTimeout(() => { sleeping = false; $('#sleepfx').classList.remove('on'); if (P.dead || boss) return;
+      enemies = []; if (clock.t > 0.5) updateClock((1 - clock.t) * DAY + 0.001); clock.t = 0.025; clock.night = false;
+      P.hp = P.maxHp; P.warm = 100; P.rested = 150; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', 'You slept through the night · fully healed and rested', 'level', 2600); save(); }, 900);
+    return;
   }
   if (a.k === 'Cook all') { const n = P.inv.meat; P.inv.meat = 0; P.inv.cooked = (P.inv.cooked || 0) + n; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} Cooked meat`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
   if (a.k === 'Smelt') { P.inv.stone -= 4; P.inv.wood -= 1; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); give('iron', 1, a.fz.x, a.fz.y - 14); renderInv(); save(); return; }
@@ -1112,7 +1119,7 @@ function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][
 $('#buildbar').addEventListener('click', e => { const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
 $('#bBuild').addEventListener('click', () => toggleBuild());
 /* chests: tap a stack to move it between your bag and the chest */
-let chestOpen = null;
+let chestOpen = null, sleeping = false;
 function closeChest() { chestOpen = null; $('#chestbox').classList.remove('open'); }
 function openChest(w) { chestOpen = w; w.inv = w.inv || {}; renderChest(); $('#chestbox').classList.add('open'); sfx('ui'); }
 function renderChest() {
