@@ -254,7 +254,8 @@ addEventListener('keydown', e => {
   }
   if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') toggleMap(false); else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
-  if (buildOn && /^Digit\d$/.test(e.code)) { setPiece(PIECES[(+e.code.slice(5) + 9) % 10].k); return; }
+  if (buildOn && /^Digit[1-9]$/.test(e.code)) { const k = GROUPS.find(g => g[0] === buildGroup)[2][+e.code.slice(5) - 1]; if (k) setPiece(k); return; }
+  if (buildOn && e.code === 'KeyR') { setGroup(GROUPS[(GROUPS.findIndex(g => g[0] === buildGroup) + 1) % GROUPS.length][0]); return; }
   if (buildOn && e.code === 'KeyX') { setPiece('remove'); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
@@ -1058,7 +1059,9 @@ const PIECES = [
   { k: 'bench', name: 'Bench', cost: { wood: 4, stone: 2 } }, { k: 'chest', name: 'Chest', cost: { wood: 4 }, bench: true }, { k: 'plot', name: 'Plot', cost: { wood: 1, berry: 1 } }, { k: 'path', name: 'Path', cost: { stone: 1 } }, { k: 'fence', name: 'Fence', cost: { wood: 1 } },
   { k: 'hbed', name: 'Bed', cost: { wood: 4, hide: 2 }, bench: true }, { k: 'chair', name: 'Chair', cost: { wood: 2 } }, { k: 'lamp', name: 'Lantern', cost: { stone: 2, essence: 1 }, bench: true }, { k: 'remove', name: 'Remove', cost: {} },
 ];
-let buildOn = false, buildPiece = 'wall';
+const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor', 'swall']], ['home', 'Home', ['torch', 'lamp', 'table', 'chair', 'hbed', 'chest']], ['yard', 'Yard', ['bench', 'plot', 'path', 'fence']]];
+const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
+let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
 const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
 const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' ? 'plank' : k === 'fence' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
@@ -1089,12 +1092,14 @@ function buildPlace() {
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
 function toggleBuild(on = !buildOn) { buildOn = on; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast('Build mode: pick a piece, face a tile, tap ⚔ to place.', 2600); }
-function renderBuild() {
-  $('#buildbar').innerHTML = PIECES.map((p, i) => { const ok = Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
-    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i < 10 ? (i + 1) % 10 : ''}</em></button>`; }).join('');
-  const on = $('#buildbar .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+function renderBuild() { // three groups of pieces, with Remove always at the end
+  const btn = (p, i) => { const ok = Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
+    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
+  const list = GROUPS.find(g => g[0] === buildGroup)[2].map(k => PIECES.find(p => p.k === k));
+  $('#buildbar').innerHTML = `<div class="bgroups">${GROUPS.map(g => `<button data-group="${g[0]}" class="${g[0] === buildGroup ? 'on' : ''}">${g[1]}</button>`).join('')}<span>R: next</span></div><div class="brow">${list.map(btn).join('')}${btn(PIECES.find(p => p.k === 'remove'))}</div>`;
 }
-$('#buildbar').addEventListener('click', e => { const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
+function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][0]); }
+$('#buildbar').addEventListener('click', e => { const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
 $('#bBuild').addEventListener('click', () => toggleBuild());
 /* chests: tap a stack to move it between your bag and the chest */
 let chestOpen = null;
