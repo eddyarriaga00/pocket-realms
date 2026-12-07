@@ -1,0 +1,11 @@
+[
+  { "id": "2026-12-07a", "v": "0.1.0", "date": "Dec 7", "name": "First night",
+    "lines": [
+      ["new", "PocketRealms begins: the plan, this page, and a playable prototype"],
+      ["new", "Gather, craft campfires, eat, and keep warm through a 4-minute day"],
+      ["new", "Shades at night, slimes by day, and the Hollow every third night (or ring the bell)"],
+      ["feel", "Storm strike: fill the meter by fighting, then call lightning down through your blade"],
+      ["look", "Every sprite drawn in code, scarves that stream in the wind, dithered night light"],
+      ["new", "Five simulated players, and every open tab shares the world"]
+    ] }
+]

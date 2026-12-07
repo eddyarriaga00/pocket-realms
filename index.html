@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PocketRealms">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="PocketRealms: a pixel survival MMO for your phone. Gather, light fires, survive the night, and face the Hollow together. Playable prototype.">
+<meta property="og:title" content="PocketRealms: Survive the Hollow">
+<meta property="og:description" content="A pixel survival MMO for your phone. One shared island, nights that bite, storm-blade combat, nothing for sale.">
+<meta property="og:image" content="icons/icon-512.png">
+<title>PocketRealms: Survive the Hollow</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <span class="brand"><img src="icons/icon.svg" alt="" width="24" height="24"> PocketRealms</span>
+    <span class="pill">v0.1.0 · prototype</span>
+  </header>
+
+  <section class="hero">
+    <p class="kicker">A new Pocket game · prototype</p>
+    <h1>Survive the <em>Hollow.</em></h1>
+    <div class="poster">
+      <canvas id="scene" aria-label="A towering hooded shade looms over a wanderer holding a lightning sword"></canvas>
+    </div>
+    <p class="lede">A pixel survival MMO for your phone. Wash up on a frozen island with everyone else, gather what you can by day,
+      <b>keep a fire lit through the night</b>, and band together when the Hollow comes out of the north.</p>
+    <div class="ctas">
+      <a class="btn primary" href="play.html">▶ Play the prototype</a>
+      <a class="btn" href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/PLAN.md">Read the plan</a>
+    </div>
+    <p class="note">Works on phone and desktop. Add it to your home screen for full screen. Open two tabs to see yourself walk around in both.</p>
+  </section>
+
+  <section>
+    <h2>Four promises</h2>
+    <div class="cards">
+      <div class="card"><span class="ico">🔥</span><h3>Survival that bites</h3><p>Hunger, warmth and the dark. Night is a real threat, and a campfire is the difference between a camp and a grave.</p></div>
+      <div class="card"><span class="ico">🏝️</span><h3>One shared island</h3><p>Everyone plays the same hand-tuned, seeded world. Camps, raids and trades are with real people, not menus.</p></div>
+      <div class="card"><span class="ico">⚡</span><h3>Storm-blade combat</h3><p>One-thumb swings, a dash with i-frames, and a lightning finisher you charge by fighting. It plays like the ad looks.</p></div>
+      <div class="card"><span class="ico">🚫</span><h3>Nothing for sale</h3><p>No energy, no timers, no pay-to-win. The Pocket series rule: your time is respected, and nothing bad happens while you're away.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The loop</h2>
+    <p class="sub">Every day on the island runs the same circle. Each pass you come back stronger.</p>
+    <svg class="loop" viewBox="0 0 360 330" role="img" aria-label="Gather, craft, light a fire, survive the night, hunt the Hollow, upgrade, then gather again">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4f88bd"/></marker></defs>
+      <circle cx="180" cy="165" r="104" fill="none" stroke="#1f2a46" stroke-width="18"/>
+      <g fill="none" stroke="#4f88bd" stroke-width="3" marker-end="url(#ar)">
+        <path d="M222 70 A104 104 0 0 1 276 118"/><path d="M286 170 A104 104 0 0 1 262 230"/><path d="M220 262 A104 104 0 0 1 140 262"/>
+        <path d="M98 230 A104 104 0 0 1 74 170"/><path d="M84 118 A104 104 0 0 1 138 70"/><path d="M168 62 A104 104 0 0 1 192 62" opacity="0"/>
+      </g>
+      <g font-family="Pixelify Sans, monospace" text-anchor="middle">
+        <g transform="translate(180,48)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#5aa97c" stroke-width="2"/><text y="-4" fill="#9fe0b0" font-size="14" font-weight="700">GATHER</text><text y="11" fill="#9fb0c8" font-size="9">wood, stone, berries</text></g>
+        <g transform="translate(296,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#e0b23a" stroke-width="2"/><text y="-4" fill="#f2d27a" font-size="14" font-weight="700">CRAFT</text><text y="11" fill="#9fb0c8" font-size="9">fires, gear, bandages</text></g>
+        <g transform="translate(296,252)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#ff8a3a" stroke-width="2"/><text y="-4" fill="#ffb07a" font-size="14" font-weight="700">LIGHT A FIRE</text><text y="11" fill="#9fb0c8" font-size="9">warmth + safety</text></g>
+        <g transform="translate(180,290)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#4f88bd" stroke-width="2"/><text y="-4" fill="#a9c6ff" font-size="14" font-weight="700">SURVIVE NIGHT</text><text y="11" fill="#9fb0c8" font-size="9">shades in the dark</text></g>
+        <g transform="translate(64,252)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#7be08f" stroke-width="2"/><text y="-4" fill="#7be08f" font-size="14" font-weight="700">HUNT HOLLOW</text><text y="11" fill="#9fb0c8" font-size="9">every 3rd night</text></g>
+        <g transform="translate(64,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#8fd3ff" stroke-width="2"/><text y="-4" fill="#bfe6ff" font-size="14" font-weight="700">UPGRADE</text><text y="11" fill="#9fb0c8" font-size="9">blades, cloak, camp</text></g>
+        <text x="180" y="160" fill="#eaf4ff" font-size="16" font-weight="700">ONE DAY</text><text x="180" y="178" fill="#9fb0c8" font-size="11">4 minutes</text>
+      </g>
+    </svg>
+  </section>
+
+  <section>
+    <h2>A day on the island</h2>
+    <p class="sub">The prototype runs a 4-minute day. The real game will run closer to 20.</p>
+    <div class="day">
+      <div class="seg dawn" style="flex:5">☼</div>
+      <div class="seg sun" style="flex:55">day: gather, explore, craft</div>
+      <div class="seg dusk" style="flex:8">dusk</div>
+      <div class="seg night" style="flex:32">night: shades hunt</div>
+    </div>
+    <div class="daykey"><span>🌡️ warmth drops at night and in the snow</span><span>🍖 food always drops</span><span>👁️ night 3, 6, 9…: the Hollow</span></div>
+  </section>
+
+  <section>
+    <h2>The island</h2>
+    <p class="sub">This is the real map the prototype makes from its seed: the same one for every player. The north is frozen.</p>
+    <div class="mapwrap"><canvas id="map" aria-label="World map"></canvas><div id="legend"></div></div>
+  </section>
+
+  <section>
+    <h2>Who you'll meet</h2>
+    <div class="beasts">
+      <div class="beast"><canvas id="bSlime"></canvas><b>Frost slime</b><small>Day and night. Hops at you. Drops gel.</small></div>
+      <div class="beast"><canvas id="bShade"></canvas><b>Shade</b><small>Night only. Fears firelight. Drops essence.</small></div>
+      <div class="beast boss"><canvas id="bHollow"></canvas><b>The Hollow</b><small>Boss. Soul orbs, volleys and a ground slam. Drops its charm.</small></div>
+    </div>
+    <div class="cast">
+      <canvas id="cHero"></canvas><canvas id="cMira"></canvas><canvas id="cKes"></canvas><canvas id="cPine"></canvas>
+      <p>Every player is the same wanderer with their own scarf and hair. Scarves stream behind you as you run.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>How the MMO part works</h2>
+    <p class="sub">Small shared worlds, a server that owns the truth, and a phone that only predicts.</p>
+    <svg class="arch" viewBox="0 0 360 300" role="img" aria-label="Phones send inputs to a zone server over WebSocket; the server runs the world and saves to a database">
+      <g font-family="Pixelify Sans, monospace">
+        <g><rect x="10" y="14" width="140" height="104" fill="#10182c" stroke="#d8403a" stroke-width="2"/>
+          <text x="22" y="36" fill="#ff8a80" font-size="14" font-weight="700">📱 PHONE (PWA)</text>
+          <text x="22" y="56" fill="#cfe0f2" font-size="11">canvas renderer</text><text x="22" y="72" fill="#cfe0f2" font-size="11">touch input</text>
+          <text x="22" y="88" fill="#cfe0f2" font-size="11">predicts own moves</text><text x="22" y="104" fill="#cfe0f2" font-size="11">smooths others</text></g>
+        <g><rect x="210" y="14" width="140" height="104" fill="#10182c" stroke="#7be08f" stroke-width="2"/>
+          <text x="220" y="36" fill="#7be08f" font-size="14" font-weight="700">🖥 ZONE SERVER</text>
+          <text x="220" y="56" fill="#cfe0f2" font-size="11">Node + WebSocket</text><text x="220" y="72" fill="#cfe0f2" font-size="11">20 ticks a second</text>
+          <text x="220" y="88" fill="#cfe0f2" font-size="11">~60 players a shard</text><text x="220" y="104" fill="#cfe0f2" font-size="11">runs AI, loot, bosses</text></g>
+        <g stroke-width="3" fill="none"><path d="M152 52 H206" stroke="#e0b23a" marker-end="url(#ar2)"/><path d="M208 84 H154" stroke="#8fd3ff" marker-end="url(#ar2)"/></g>
+        <text x="180" y="45" fill="#e0b23a" font-size="9" text-anchor="middle">inputs</text><text x="180" y="78" fill="#8fd3ff" font-size="9" text-anchor="middle">world</text>
+        <g><rect x="210" y="166" width="140" height="74" fill="#10182c" stroke="#b47cff" stroke-width="2"/>
+          <text x="220" y="188" fill="#cfa8ff" font-size="14" font-weight="700">🗄 SAVES</text>
+          <text x="220" y="208" fill="#cfe0f2" font-size="11">accounts, bags, camps</text><text x="220" y="224" fill="#cfe0f2" font-size="11">Firebase or Postgres</text></g>
+        <path d="M280 120 V162" stroke="#b47cff" stroke-width="3" marker-end="url(#ar2)"/>
+        <g><rect x="10" y="166" width="140" height="120" fill="none" stroke="#4f88bd" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="22" y="188" fill="#a9c6ff" font-size="14" font-weight="700">TODAY (v0.1)</text>
+          <text x="22" y="208" fill="#cfe0f2" font-size="11">tabs share the world</text><text x="22" y="224" fill="#cfe0f2" font-size="11">over BroadcastChannel</text>
+          <text x="22" y="244" fill="#cfe0f2" font-size="11">5 simulated players</text><text x="22" y="260" fill="#cfe0f2" font-size="11">the same Net interface</text><text x="22" y="276" fill="#9fb0c8" font-size="11">the server plugs into</text></g>
+      </g>
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#cfe0f2"/></marker></defs>
+    </svg>
+  </section>
+
+  <section>
+    <h2>Roadmap</h2>
+    <ol class="road">
+      <li class="done"><b>M0 · Prototype</b><small>Move, gather, craft, day and night, shades, the Hollow, simulated players, tab sync. <em>You are here.</em></small></li>
+      <li><b>M1 · Feel and art</b><small>4-way attack frames, sound and music, tile autotiling, an Aseprite sprite pipeline, controller support.</small></li>
+      <li><b>M2 · Survival depth</b><small>Walls, chests and beds, cooking, tool tiers, blizzards, a second biome boss.</small></li>
+      <li><b>M3 · Online alpha</b><small>Authoritative server, accounts, one real shard, chat and parties. Friends can play together.</small></li>
+      <li><b>M4 · Shared world</b><small>Persistent camps, trading, guild camps, Hollow raids at every shrine.</small></li>
+      <li><b>M5 · Seasons</b><small>New bosses and caves; the Long Night season ending that resets the island.</small></li>
+      <li><b>M6 · Launch</b><small>App Store and Play via Capacitor, moderation, anti-cheat, more shards.</small></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Updates</h2>
+    <ol id="updates" class="updates"></ol>
+  </section>
+
+  <footer>
+    <p>A Pocket game, alongside <a href="https://eddyarriaga00.github.io/pocket-survival/">PocketSurvival</a>, <a href="https://eddyarriaga00.github.io/pocket-soccer/">PocketSoccer</a> and <a href="https://eddyarriaga00.github.io/pocketfall/">PocketFall</a>.</p>
+    <p>The world, names and art are its own and fictional. Every sprite is drawn in code. Nothing is sold here.</p>
+    <p><a href="https://github.com/eddyarriaga00/pocket-realms">Source on GitHub</a> · <a href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/PLAN.md">Plan</a> · <a href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/ROADMAP.md">Roadmap</a></p>
+  </footer>
+</div>
+<script type="module" src="js/board.js"></script>
+</body>
+</html>

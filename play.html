@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PocketRealms">
+<meta name="theme-color" content="#0b1020">
+<title>Play · PocketRealms</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="ui"></canvas>
+
+<div id="hud">
+  <div class="tl">
+    <div class="bar hp"><span>HP</span><div><i id="hpBar"></i></div></div>
+    <div class="bar food"><span>FOOD</span><div><i id="foodBar"></i></div></div>
+    <div class="bar warm"><span>WARM</span><div><i id="warmBar"></i></div></div>
+    <div id="clock"></div>
+  </div>
+  <div class="tr">
+    <canvas id="mini" width="128" height="128" aria-label="Map"></canvas>
+    <button id="who">● 1 here</button>
+  </div>
+  <div id="chat" aria-live="polite"></div>
+  <div id="bossbar"><b>THE HOLLOW</b><div><i id="bossHp"></i></div></div>
+  <div id="toast"></div>
+  <div id="inv"></div>
+  <div id="pad"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bBag" aria-label="Bag and crafting">BAG</button>
+    <button id="bUse">Eat</button>
+    <button id="bStorm" aria-label="Storm strike">⚡</button>
+    <button id="bDash">DASH</button>
+    <button id="bAtk" aria-label="Attack">⚔</button>
+  </div>
+</div>
+
+<div id="bag" role="dialog" aria-label="Bag">
+  <div class="sheet">
+    <header><b>Bag</b><button id="bagClose" aria-label="Close">✕</button></header>
+    <div id="bagItems"></div>
+    <p id="bagGear"></p>
+    <h3>Craft</h3>
+    <div id="recipes"></div>
+  </div>
+</div>
+
+<div id="start" class="screen on">
+  <div class="card">
+    <p class="kick">PocketRealms · prototype v0.1</p>
+    <h1>Survive<br>the <em>Hollow</em></h1>
+    <canvas id="preview" width="12" height="16"></canvas>
+    <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
+    <div id="scarves" aria-label="Scarf colour"></div>
+    <button id="enter" class="go">Enter the realm</button>
+    <div class="help">
+      <p><b>Phone:</b> drag on the left to move. ⚔ attack (hold), DASH, ⚡ storm strike when charged.</p>
+      <p><b>Keyboard:</b> WASD move · Space attack · Shift dash · Q storm · E use/eat · B bag</p>
+      <p>Gather, craft a campfire before night, and ring the bell at the shrine when you're ready for the Hollow. Open a second tab and you'll see yourself there too.</p>
+    </div>
+    <a href="./" class="back">← About the game</a>
+  </div>
+</div>
+
+<div id="dead" class="screen">
+  <div class="card">
+    <h1>You <em>fell</em></h1>
+    <p id="deadMsg"></p>
+    <button id="respawn" class="go">Wake at the shrine</button>
+  </div>
+</div>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
