@@ -190,7 +190,22 @@ function makePieces(fence) { // house wall with a lit top face, door, open door,
       x.fillStyle = '#1c2230'; x.fillRect(4, 12, 8, 8); x.fillStyle = '#3a1410'; x.fillRect(5, 13, 6, 6); }),
     fgate: mk(x => { for (const a of [0, 13]) { x.fillStyle = '#2a1c12'; x.fillRect(a, 5, 3, 17); x.fillStyle = '#7a5236'; x.fillRect(a + 1, 6, 1, 15); } x.fillStyle = '#2a1c12'; x.fillRect(3, 8, 10, 12); x.fillStyle = '#c99a66'; x.fillRect(4, 9, 8, 10); x.fillStyle = '#a57a4e'; x.fillRect(6, 9, 1, 10); x.fillRect(9, 9, 1, 10); x.fillStyle = '#7a5236'; x.fillRect(4, 11, 8, 1); x.fillRect(4, 16, 8, 1); x.fillStyle = '#e9b74a'; x.fillRect(10, 13, 1, 2); }),
     fgateOpen: mk(x => { for (const a of [0, 13]) { x.fillStyle = '#2a1c12'; x.fillRect(a, 5, 3, 17); x.fillStyle = '#7a5236'; x.fillRect(a + 1, 6, 1, 15); } x.fillStyle = '#2a1c12'; x.fillRect(3, 6, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(4, 7, 1, 12); }),
-    post: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(5, 6, 5, 16); x.fillStyle = '#a57a4e'; x.fillRect(6, 7, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(6, 7, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(8, 8, 1, 13); }) };
+    post: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(5, 6, 5, 16); x.fillStyle = '#a57a4e'; x.fillRect(6, 7, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(6, 7, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(8, 8, 1, 13); }),
+    // decor and trophies. R(colour, x, y, w, h) is a filled box
+    plant: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 4, 14, 8, 8); R('#141a2a', 2, 4, 12, 11); R('#b0603a', 5, 15, 6, 6); R('#d07a4a', 5, 15, 6, 1); R('#8a4428', 5, 20, 6, 1);
+      R('#2f7d46', 3, 5, 10, 9); R('#3f9a55', 4, 5, 4, 5); R('#62c274', 5, 6, 2, 2); R('#3f9a55', 9, 8, 3, 4); R('#1f5a34', 7, 10, 2, 4); R('#f29bb0', 10, 6, 2, 2); R('#ffd23a', 4, 10, 1, 1); }),
+    shelf: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#2a1c12', 1, 2, 14, 20); R('#7a5236', 2, 3, 12, 18); R('#c99a66', 2, 3, 12, 1); R('#3c271a', 3, 5, 10, 4); R('#3c271a', 3, 11, 10, 4); R('#3c271a', 3, 17, 10, 3);
+      [['#d8403a', 3], ['#3aa0e8', 5], ['#f2c65a', 7], ['#62c274', 10], ['#d8d0f0', 11]].forEach(([c, a]) => R(c, a, 5, 2, 4)); [['#9a6ad8', 4], ['#f29bb0', 6], ['#3aa0e8', 9], ['#d8403a', 11]].forEach(([c, a]) => R(c, a, 11, 2, 4)); R('#c3cfe0', 4, 18, 3, 2); R('#f2c65a', 9, 17, 2, 3); }),
+    banner: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 6, 1, 3, 21); R('#a57a4e', 7, 2, 1, 19); R('#141a2a', 2, 2, 12, 2); R('#c99a66', 3, 2, 10, 1); R('#141a2a', 3, 4, 10, 12); R('#b8424a', 4, 4, 8, 10); R('#d8606a', 4, 4, 2, 10); R('#141a2a', 7, 14, 2, 2); R('#b8424a', 4, 14, 3, 1); R('#b8424a', 9, 14, 3, 1);
+      R('#ffd23a', 7, 6, 2, 5); R('#ffd23a', 6, 7, 4, 1); R('#ffd23a', 6, 9, 4, 1); R('#141a2a', 5, 20, 5, 2); }),
+    pelt: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 1, 3, 14, 3); R('#a57a4e', 2, 4, 12, 1); R('#141a2a', 2, 5, 2, 17); R('#141a2a', 12, 5, 2, 17); R('#7a5236', 2, 6, 1, 15); R('#7a5236', 13, 6, 1, 15);
+      R('#141a2a', 3, 5, 10, 13); R('#6f7b92', 4, 6, 8, 11); R('#a9b4c8', 5, 6, 6, 3); R('#3b4456', 4, 15, 8, 2); R('#a9b4c8', 4, 8, 1, 4); R('#a9b4c8', 11, 8, 1, 4); R('#141a2a', 6, 17, 4, 2); R('#6f7b92', 7, 17, 2, 2); }),
+    trophyH: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 3, 15, 10, 7); R('#6b7586', 4, 16, 8, 5); R('#8792a3', 4, 16, 8, 1); R('#3e4656', 4, 20, 8, 1); R('#141a2a', 3, 2, 10, 13); R('#1a2f5a', 4, 3, 8, 11); R('#2f5f92', 5, 3, 6, 3); R('#4f88bd', 6, 3, 3, 1);
+      R('#7be08f', 5, 7, 2, 3); R('#7be08f', 9, 7, 2, 3); R('#e9fffb', 5, 7, 1, 1); R('#e9fffb', 9, 7, 1, 1); R('#141a2a', 6, 12, 1, 2); R('#141a2a', 8, 12, 1, 2); R('#141a2a', 10, 12, 1, 2); R('#141a2a', 1, 1, 3, 4); R('#4f88bd', 2, 2, 1, 2); R('#141a2a', 12, 1, 3, 4); R('#4f88bd', 13, 2, 1, 2); }),
+    trophyS: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 4, 12, 8, 10); R('#7a5236', 5, 13, 6, 8); R('#c99a66', 5, 13, 6, 1); R('#141a2a', 5, 8, 6, 8); R('#3a2c2c', 6, 9, 4, 6); R('#ff6a2b', 7, 12, 1, 2); R('#ffd23a', 6, 10, 1, 1); R('#ffd23a', 9, 10, 1, 1);
+      [[3, 2], [11, 2]].forEach(([a, b]) => { R('#141a2a', a, b, 3, 8); R('#f2ecdc', a + 1, b + 1, 1, 7); }); R('#141a2a', 0, 3, 4, 3); R('#f2ecdc', 1, 4, 3, 1); R('#141a2a', 12, 3, 4, 3); R('#f2ecdc', 12, 4, 3, 1); R('#141a2a', 1, 0, 3, 3); R('#ff6a2b', 2, 1, 1, 1); R('#141a2a', 12, 0, 3, 3); R('#ff6a2b', 13, 1, 1, 1); R('#f2ecdc', 5, 8, 1, 2); R('#f2ecdc', 10, 8, 1, 2); }),
+    statue: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 2, 16, 12, 6); R('#6b7586', 3, 17, 10, 4); R('#8792a3', 3, 17, 10, 1); R('#141a2a', 4, 1, 8, 16); R('#f2c65a', 5, 2, 6, 5); R('#fff1b8', 5, 2, 3, 2); R('#c99a3a', 5, 7, 6, 6); R('#f2c65a', 5, 7, 2, 6); R('#c99a3a', 6, 13, 2, 3); R('#c99a3a', 9, 13, 2, 3);
+      R('#141a2a', 12, 0, 3, 13); R('#fff1b8', 13, 1, 1, 9); R('#c99a3a', 12, 10, 3, 1); R('#141a2a', 7, 4, 1, 1); R('#141a2a', 9, 4, 1, 1); }) };
 }
 let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
@@ -1011,7 +1026,8 @@ function use() {
     if (sleeping) return; sleeping = true; $('#sleepfx').classList.add('on'); sfx('ui'); // the screen goes dark, then it is morning
     setTimeout(() => { sleeping = false; $('#sleepfx').classList.remove('on'); if (P.dead || boss) return;
       enemies = []; if (clock.t > 0.5) updateClock((1 - clock.t) * DAY + 0.001); clock.t = 0.025; clock.night = false;
-      P.hp = P.maxHp; P.warm = 100; P.rested = 150; P.stats.restXP = 60 + P.lvl * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
+      P.hp = P.maxHp; P.warm = 100; P.rested = 150; const cosy = Math.min(6, new Set(walls.filter(w => !w.gone && DECOR.has(w.piece) && Math.hypot(w.x - a.hb.x, w.y - a.hb.y) < 90).map(w => w.piece)).size); // each different decoration near the bed makes the rest go further
+      P.stats.restXP = 60 + P.lvl * 20 + cosy * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', cosy ? `Fully healed · well rested · cosy home ×${cosy}: more bonus XP` : 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
     return;
   }
   if (a.k === 'Cook all') { const n = P.inv.meat; P.inv.meat = 0; P.inv.cooked = (P.inv.cooked || 0) + n; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} Cooked meat`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
@@ -1088,13 +1104,18 @@ const PIECES = [
   { k: 'torch', name: 'Torch', cost: { wood: 2 } }, { k: 'table', name: 'Table', cost: { wood: 3 } },
   { k: 'bench', name: 'Bench', cost: { wood: 4, stone: 2 } }, { k: 'chest', name: 'Chest', cost: { wood: 4 }, bench: true }, { k: 'plot', name: 'Plot', cost: { wood: 1, berry: 1 } }, { k: 'path', name: 'Path', cost: { stone: 1 } }, { k: 'fence', name: 'Fence', cost: { wood: 1 } },
   { k: 'hbed', name: 'Bed', cost: { wood: 4, hide: 2 }, bench: true }, { k: 'chair', name: 'Chair', cost: { wood: 2 } }, { k: 'lamp', name: 'Lantern', cost: { stone: 2, essence: 1 }, bench: true },
-  { k: 'sign', name: 'Sign', cost: { wood: 1 } }, { k: 'fgate', name: 'Gate', cost: { wood: 2 } }, { k: 'bridge', name: 'Bridge', cost: { wood: 2 } }, { k: 'furnace', name: 'Furnace', cost: { stone: 8 }, bench: true }, { k: 'remove', name: 'Remove', cost: {} },
+  { k: 'sign', name: 'Sign', cost: { wood: 1 } }, { k: 'fgate', name: 'Gate', cost: { wood: 2 } }, { k: 'bridge', name: 'Bridge', cost: { wood: 2 } }, { k: 'furnace', name: 'Furnace', cost: { stone: 8 }, bench: true }, { k: 'plant', name: 'Plant', cost: { wood: 1, berry: 2 } }, { k: 'shelf', name: 'Shelf', cost: { wood: 4 } },
+  { k: 'banner', name: 'Banner', cost: { wood: 1, hide: 1 }, need: () => (P.stats.jobsDone || 0) >= 3, lock: 'finish 3 jobs' }, { k: 'pelt', name: 'Wolf pelt', cost: { wood: 1, hide: 3 }, need: () => P.stats.wolves >= 3, lock: 'hunt 3 wolves' },
+  { k: 'trophyH', name: 'Hollow mask', cost: { stone: 2, essence: 1 }, need: () => P.bossKills >= 1, lock: 'beat the Hollow' }, { k: 'trophyS', name: 'Stag skull', cost: { wood: 2, cinder: 1 }, need: () => P.stats.stags >= 1, lock: 'beat the Stag' },
+  { k: 'statue', name: 'Gold statue', cost: { stone: 6, iron: 2 }, need: () => (P.stats.jobsDone || 0) >= 10, lock: 'finish 10 jobs' },
+  { k: 'remove', name: 'Remove', cost: {} },
 ];
-const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor', 'swall']], ['home', 'Home', ['torch', 'lamp', 'table', 'chair', 'hbed', 'chest']], ['yard', 'Yard', ['bench', 'furnace', 'plot', 'path', 'bridge', 'fence', 'fgate', 'sign']]];
+const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor', 'swall']], ['home', 'Home', ['torch', 'lamp', 'table', 'chair', 'hbed', 'chest']], ['yard', 'Yard', ['bench', 'furnace', 'plot', 'path', 'bridge', 'fence', 'fgate', 'sign']], ['decor', 'Decor', ['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']]];
+const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']);
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
 const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
-const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
+const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : DECOR.has(k) || k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() {
   const t = buildTile(), have = pieceAt(t.tx, t.ty);
@@ -1103,7 +1124,7 @@ function buildOk() {
   const wet = solidTile(world.tileAt(t.x, t.y)), land = (a, b) => !solidTile(world.tileAt(t.x + a * T, t.y + b * T)) || bridgeSet.has((t.tx + a) + ',' + (t.ty + b));
   if (buildPiece === 'bridge' ? !wet || !(land(1, 0) || land(-1, 0) || land(0, 1) || land(0, -1)) : wet && !bridgeSet.has(t.tx + ',' + t.ty)) return null; // bridges start from a bank and reach out over water
   const pc = PIECES.find(p => p.k === buildPiece); if (!Object.entries(pc.cost).every(([k, v]) => (P.inv[k] || 0) >= v)) return null;
-  if (pc.bench && !benchNear()) return null;
+  if (pc.bench && !benchNear() || pc.need && !pc.need()) return null;
   let clash = false; nearObjects(t.x, t.y, 20, o => { if (!o.gone && !o.down && (o.solid || o.type === 'bed' || o.type === 'vent') && Math.abs(o.x - t.x) < 9 && Math.abs(o.y - t.y) < 9) clash = true; });
   if (buildPiece !== 'floor' && Math.abs(P.x - t.x) < 9 && Math.abs(P.y - t.y) < 8) clash = true;
   return clash ? null : t;
@@ -1126,8 +1147,8 @@ function buildPlace() {
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
 function toggleBuild(on = !buildOn) { buildOn = on; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast('Build mode: pick a piece, face a tile, tap ⚔ to place.', 2600); }
 function renderBuild() { // three groups of pieces, with Remove always at the end
-  const btn = (p, i) => { const ok = Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
-    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
+  const btn = (p, i) => { const locked = p.need && !p.need(), ok = !locked && Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
+    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
   const list = GROUPS.find(g => g[0] === buildGroup)[2].map(k => PIECES.find(p => p.k === k));
   $('#buildbar').innerHTML = `<div class="bgroups">${GROUPS.map(g => `<button data-group="${g[0]}" class="${g[0] === buildGroup ? 'on' : ''}">${g[1]}</button>`).join('')}<span>R: next</span></div><div class="brow">${list.map(btn).join('')}${btn(PIECES.find(p => p.k === 'remove'))}</div>`;
 }
@@ -1226,7 +1247,7 @@ function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.po
  for (const w of walls) if ((w.piece === 'door' || w.piece === 'fgate') && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
-const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), fgate: ART.fgate.toDataURL(), bridge: ART.bridge.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), remove: icon('pick').toDataURL() };
+const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), fgate: ART.fgate.toDataURL(), bridge: ART.bridge.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), ...Object.fromEntries([...DECOR].map(k => [k, ART[k].toDataURL()])), remove: icon('pick').toDataURL() };
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
 let itemSel = null, craftFilter = 'all', wipeArm = 0;
