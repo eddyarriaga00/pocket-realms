@@ -73,6 +73,39 @@ export function oakGeo(pal, seed = 1, cols = pal.oak) {
   }
   return join(parts);
 }
+// leaf colours for the groves, the same on every floor but the burnt one
+export const LEAF = { maple: ['#a03a1a', '#e8742a', '#ffc24a'], blossom: ['#d0608f', '#f7a3c6', '#ffe3f0'], birch: ['#6aa838', '#a9d455', '#e6f08a'], willow: ['#2f6a40', '#5fa052', '#a6d070'] };
+export function birchGeo(pal, seed = 1, cols = LEAF.birch) { // a slim white trunk barred with black, a light airy crown
+  const r = rnd(seed * 457 + 3), parts = [];
+  parts.push(flat(paint(place(new T.CylinderGeometry(0.07, 0.12, 2.9, 7, 6), 0, 1.45, 0, 1, 1, 1, 0, 0, 0.04), (x, y) => h2(Math.floor(y * 7), seed) > 0.72 && h2(x * 30, y * 7) > 0.35 ? mixc('#2a2a30', '#2a2a30', 0) : mixc('#e8e6de', '#ffffff', h2(x * 9, y * 5)))));
+  for (const [x, y, z, sc] of [[0, 3.05, 0, 0.72], [0.4, 2.6, 0.1, 0.5], [-0.34, 2.7, -0.18, 0.54], [0.05, 3.65, 0.05, 0.5], [-0.1, 2.45, 0.4, 0.42]]) {
+    let g = warp(new T.IcosahedronGeometry(1, 1), 0.32, seed + x * 5); g = place(g, x + (r() - 0.5) * 0.15, y, z + (r() - 0.5) * 0.15, sc, sc * 0.9, sc, 0, r() * 6, 0);
+    g = paint(g, (px, py, pz, ny) => { const t = clamp((py - 2.1) / 1.9 + ny * 0.25); return t > 0.7 ? mixc(cols[1], cols[2], (t - 0.7) * 3.3) : mixc(cols[0], cols[1], t * 1.43); }); parts.push(puff(smooth(g), 0, 2.7, 0, 0.8)); }
+  return join(parts);
+}
+export function willowGeo(pal, seed = 1, cols = LEAF.willow) { // a leaning trunk, a low wide crown, and curtains of leaves hanging to the ground
+  const r = rnd(seed * 811 + 5), parts = [], bark = (x, y) => mixc(pal.bark[0], pal.bark[1], y / 2 * 0.7 + (h2(x * 8, y * 4) > 0.62 ? 0.35 : 0));
+  parts.push(flat(paint(place(new T.CylinderGeometry(0.16, 0.3, 1.9, 7), 0.06, 0.95, 0, 1, 1, 1, 0, 0, -0.08), bark)));
+  let top = warp(new T.IcosahedronGeometry(1, 1), 0.22, seed); top = place(top, 0, 2.3, 0, 1.45, 0.62, 1.45); top = paint(top, (px, py, pz, ny) => mixc(cols[0], cols[2], clamp((py - 1.9) / 0.9 + ny * 0.2))); parts.push(puff(smooth(top), 0, 1.9, 0, 0.8));
+  for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + r() * 0.3, d = 1.05 + r() * 0.3, len = 1.3 + r() * 0.7; let g = prep(new T.ConeGeometry(0.2 + r() * 0.1, len, 5, 2)); g = place(g, Math.cos(a) * d, 2.25 - len / 2, Math.sin(a) * d, 1, -1, 1, 0, a, 0);
+    g = paint(g, (px, py) => mixc(cols[0], cols[1], clamp((py - 0.6) / 1.6))); parts.push(puff(smooth(g), 0, 2.2, 0, 0.5)); }
+  return join(parts);
+}
+// undergrowth, drawn with the grass: a fern, a stand of reeds with cattail heads, and a knot of red-capped mushrooms
+function blades(list) { const pos = [], col = [], nor = []; for (const [a, b, c, ca, cb, cc] of list) { pos.push(...a, ...b, ...c); col.push(...ca, ...cb, ...cc); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g; }
+export function fernGeo() { const L = [], lo = [0.16, 0.42, 0.2], hi = [0.4, 0.74, 0.34];
+  for (let k = 0; k < 7; k++) { const a = k * 0.9, cx = Math.cos(a), cz = Math.sin(a), px = -cz, pz = cx; for (let sg = 0; sg < 3; sg++) { const d0 = sg * 0.17, d1 = d0 + 0.17, y0 = Math.sin(sg / 3 * 2.2) * 0.3, y1 = Math.sin((sg + 1) / 3 * 2.2) * 0.3, w0 = 0.09 * (1 - sg / 3.4), w1 = 0.09 * (1 - (sg + 1) / 3.4);
+    const A = [cx * d0 - px * w0, y0, cz * d0 - pz * w0], B = [cx * d0 + px * w0, y0, cz * d0 + pz * w0], Cc = [cx * d1 - px * w1, y1, cz * d1 - pz * w1], Dd = [cx * d1 + px * w1, y1, cz * d1 + pz * w1]; L.push([A, B, Cc, lo, lo, hi], [B, Dd, Cc, lo, hi, hi]); } }
+  return blades(L); }
+export function reedGeo() { const L = [], r = rnd(31), lo = [0.3, 0.44, 0.22], hi = [0.62, 0.74, 0.36], br = [0.42, 0.26, 0.14];
+  for (let k = 0; k < 6; k++) { const x = (r() - 0.5) * 0.3, z = (r() - 0.5) * 0.3, h = 0.8 + r() * 0.6, lx = (r() - 0.5) * 0.16, w = 0.022; L.push([[x - w, 0, z], [x + w, 0, z], [x + lx, h, z], lo, lo, hi]);
+    if (k % 2 === 0) { const y = h - 0.02; L.push([[x + lx - 0.035, y, z], [x + lx + 0.035, y, z], [x + lx, y + 0.24, z], br, br, br], [[x + lx, y, z - 0.035], [x + lx, y, z + 0.035], [x + lx, y + 0.24, z], br, br, br]); } }
+  return blades(L); }
+export function shroomGeo() { const L = [], r = rnd(53), st = [0.94, 0.9, 0.82], cap = [0.86, 0.2, 0.18], cap2 = [1, 0.5, 0.4];
+  for (let k = 0; k < 4; k++) { const x = (r() - 0.5) * 0.36, z = (r() - 0.5) * 0.36, h = 0.1 + r() * 0.14, R = 0.07 + r() * 0.05; L.push([[x - 0.02, 0, z], [x + 0.02, 0, z], [x, h, z], st, st, st]);
+    for (let q = 0; q < 6; q++) { const a = q * 1.047, b = a + 1.047; L.push([[x, h + R * 0.8, z], [x + Math.cos(a) * R, h, z + Math.sin(a) * R], [x + Math.cos(b) * R, h, z + Math.sin(b) * R], cap2, cap, cap]); } }
+  return blades(L); }
 export function charredGeo(pal, seed = 1) {
   const r = rnd(seed * 331 + 5), parts = [], col = (x, y) => y > 2.6 && h2(x * 7, y * 3) > 0.55 ? new T.Color('#ff7a2a') : mixc('#151216', '#3c3236', h2(x * 9, y * 4));
   parts.push(flat(paint(place(new T.CylinderGeometry(0.09, 0.24, 2.6, 6), 0, 1.3, 0, 1, 1, 1, 0, 0, 0.06), col)));

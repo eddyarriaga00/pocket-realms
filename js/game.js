@@ -3,7 +3,7 @@
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
   EMBER, EMBER_PAL, BOAR, BOAR_PAL, drawStag, makeCharred, EMBER_LEAVES,
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
-import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderGround, renderMinimap, solidTile } from './world.js';
+import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderGround, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble } from './audio.js';
 
@@ -595,7 +595,26 @@ const eLvl = e => ELVL[e.kind] + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR 
 const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light' };
 const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint' };
 const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Warden', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo' };
-const kName = e => FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
+// Each biome has its own breeds: the same six kinds of creature, but named, coloured and toughened for where they live.
+const VARIANT = {
+  1: { slime: { n: 'Tide Slime', c: '#4ab0e0' } },
+  2: { slime: { n: 'Meadow Slime', c: '#7ad65f' }, hare: { n: 'Field Hare', c: '#c9a87a' } },
+  3: { slime: { n: 'Petal Slime', c: '#ff9ac8' }, ember: { n: 'Pollen Wisp', c: '#ffd84a', hp: 0.8 }, hare: { n: 'Clover Hare', c: '#f0e0c0' } },
+  4: { wolf: { n: 'Pine Wolf', c: '#5a6a5a' }, boar: { n: 'Tusker', c: '#6a4a32' }, slime: { n: 'Moss Slime', c: '#4f9a5a', hp: 1.25 }, shade: { n: 'Wood Shade', c: '#3f6a58' } },
+  5: { boar: { n: 'Rust Boar', c: '#b8562a', hp: 1.2 }, wolf: { n: 'Amber Fox', c: '#e08a3a', hp: 0.8, s: 0.82 }, slime: { n: 'Amber Slime', c: '#f0a040' } },
+  6: { ember: { n: 'Blossom Wisp', c: '#ff9ad0' }, slime: { n: 'Sakura Slime', c: '#ffc0dc' }, hare: { n: 'Petal Hare', c: '#ffd6e6' } },
+  7: { slime: { n: 'Bog Slime', c: '#5a6a3a', hp: 1.6, s: 1.2 }, shade: { n: 'Mire Wraith', c: '#4a7a4a', hp: 1.2 } },
+  9: { wolf: { n: 'Frost Stalker', c: '#c8dcf0', hp: 1.3 }, shade: { n: 'Ice Wraith', c: '#9fd0f0' } },
+  10: { boar: { n: 'Stone Boar', c: '#7a8090', hp: 1.6, s: 1.1 }, shade: { n: 'Crag Shade', c: '#5a5a78' }, ember: { n: 'Crystal Wisp', c: '#6ae8ff' } },
+  11: { boar: { n: 'Dust Boar', c: '#c8a05a' }, wolf: { n: 'Jackal', c: '#c8a878', hp: 0.9, s: 0.85 }, slime: { n: 'Sand Slime', c: '#e0c870' } },
+};
+const eVar = e => e.vb ? (VARIANT[e.vb] || {})[e.kind] : null;
+function breed(e) { const b = world.biomeAt(e.x, e.y), v = (VARIANT[b] || {})[e.kind]; if (v) { e.vb = b; if (v.hp) e.hp = e.max = Math.max(1, Math.round(e.max * v.hp)); } return e; }
+// what each biome sends at you beyond the floor's usual creatures: [kind, how many nearby at most, the level you need on Floor 1]
+const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 6: ['ember', 2, 3], 7: ['slime', 4, 1], 9: ['wolf', 2, 4], 10: ['boar', 1, 5], 11: ['wolf', 2, 4] };
+let biomeNow = 0, biomeT = 0, biomeCd = 0;
+function biomeTick(dt) { const b = world.biomeAt(P.x, P.y); biomeCd -= dt; if (b === biomeNow || b < 2) { biomeT = 0; return; } if ((biomeT += dt) > 1.6) { biomeNow = b; biomeT = 0; if (biomeCd <= 0 && started && !P.dead) { toast(`◈ ${BIOME_NAMES[b]}`, 1900); biomeCd = 14; } } }
+const kName = e => eVar(e) ? eVar(e).n : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
 function damage(e, n, a, o = {}) {
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
   e.hp -= n; e.hit = 0.12; const kb = e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
@@ -2551,7 +2570,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.16.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.17.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2621,11 +2640,12 @@ function spawnEnemies(dt) {
       const t = world.tileAt(x, y);
       if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < 100 || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
-      for (let k = 0; k < pack; k++) { const e = mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10)); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
+      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
       if (kind === 'wolf') { sfx('howl'); chat('', 'Wolves are howling nearby.', 'sys'); }
       return;
     }
   };
+  { const sig = BIOME_SPAWN[world.biomeAt(P.x, P.y)]; if (sig && (FLOOR > 1 || P.lvl >= sig[2]) && near(sig[0]) < sig[1] && Math.random() < 0.3) tryAt(sig[0], sig[0] === 'wolf' ? 2 : 1); }
   if (FLOOR === 5) { // the Spire: a quiet garden by day, and by night the Lattice's wardens come out of the light
     if (near('slime') < 2) tryAt('slime');
     if (!clock.night && near('hare') < 3) tryAt('hare');
@@ -2875,7 +2895,7 @@ function update(dt) {
   updateCritters(dt);
   for (const s of impacts) s.life -= dt; impacts = impacts.filter(s => s.life > 0);
 
-  updateClock(dt); updateFires(dt); spawnEnemies(dt); updateEnemies(dt); updateBots(dt);
+  updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); updateEnemies(dt); updateBots(dt);
   if (boss) updateBoss(dt);
   updateDoors(dt); if (roomsDirty) findRooms();
   for (const o of orbs) {
@@ -3940,7 +3960,7 @@ const shakeNow = [0, 0];
 const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; }, autoCam: () => SET.autocam && stick.id !== null, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
-  get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 if (USE3D) import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; view.style.display = 'none'; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable, staying with the classic view', e); });

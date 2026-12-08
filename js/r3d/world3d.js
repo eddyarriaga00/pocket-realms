@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime } from './character.js';
-import { NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
+import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
@@ -59,6 +59,7 @@ export async function createR3D(G) {
 
   /* ---------- the land ---------- */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
+  const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, ferns = null, reeds = null, shrooms = null;
   const api = {}, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   let terrain = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
@@ -85,6 +86,8 @@ export async function createR3D(G) {
     for (const [, m] of props) if (m) scene.remove(m); props.clear(); structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
+    // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
+    const bc = {}; bcol = (k, t) => { const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
     const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color();
     // The lie of the land. The tiles say what the ground is; these fields say how high it stands: how far inland a tile is
     // (hills grow away from the shore), how deep into the cold highland, and how deep into the crags, which rise into peaks.
@@ -103,14 +106,14 @@ export async function createR3D(G) {
     const peak = k => (Math.pow(dSt[k], 1.15) * 1.9 + 0.7) * (0.62 + vn((k % N) * 0.33 + 3, ((k / N) | 0) * 0.33) * 0.76);
     const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
       const hill = Math.max(0, vn(i * 0.06 + 11, j * 0.06 + 5) * 1.6 + vn(i * 0.15, j * 0.15) * 0.7 - 0.72) * 2.6 * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
-      const shoulder = t >= GRASS ? sm(6 - dTo[k], 0, 6) * 3.4 * inl : 0; // the land climbs towards every crag
+      const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 2.4 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const flats = [[world.spawn.x / TS, world.spawn.y / TS, 5, 10]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9]);
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       let a = 0, at = 0, st = 0; c.setRGB(0, 0, 0);
-      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; } const kc = t <= WATER ? sea : cols[t]; c.r += kc.r / 4; c.g += kc.g / 4; c.b += kc.b / 4; }
+      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; } const kc = t <= WATER ? sea : bcol(k, t); c.r += kc.r / 4; c.g += kc.g / 4; c.b += kc.b / 4; }
       if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.5 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 1.0 + vn(i * 0.23, j * 0.23) * 0.9) * (at > 0 ? 0.2 : 1);
         for (const [fx, fz, r0, r1, fh] of flats) { const d = Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
       const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
@@ -169,11 +172,14 @@ export async function createR3D(G) {
         diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`); };
     water = new T.Mesh(new T.PlaneGeometry(N + 700, N + 700), wm); water.rotation.x = -Math.PI / 2; water.position.set(N / 2, WL, N / 2); land.add(water);
     // trees, rocks and bushes: one instanced mesh per kind, refilled around you as you move
-    for (const v of [0, 1]) { nat('pine' + v, pineGeo(pal, false, v + 1), 900, true); nat('pineS' + v, pineGeo(pal, true, v + 1), 500, true); nat('oak' + v, oakGeo(pal, v + 1), 260, true); }
+    for (const v of [0, 1]) { nat('pine' + v, pineGeo(pal, false, v + 1), 900, true); nat('pineS' + v, pineGeo(pal, true, v + 1), 500, true); nat('oak' + v, oakGeo(pal, v + 1), 260, true);
+      nat('maple' + v, oakGeo(pal, v + 3, FL === 2 ? pal.oak : LEAF.maple), 220, true); nat('blossom' + v, oakGeo(pal, v + 5, FL === 2 ? pal.oak : LEAF.blossom), 220, true); nat('birch' + v, birchGeo(pal, v + 1, FL === 2 ? pal.oak : LEAF.birch), 200, true); }
+    nat('willow', willowGeo(pal, 1, FL === 2 ? pal.oak : LEAF.willow), 120, true);
     nat('charred', charredGeo(pal, 2), 900, true); nat('stump', stumpGeo(pal), 200); nat('rock', rockGeo(pal, '', 1), 300); nat('rockS', rockGeo(pal, 'snow', 2), 300); nat('ore', rockGeo(pal, 'ore', 3), 200);
     nat('basalt', rockGeo(pal, 'basalt', 4), 300); nat('cinder', rockGeo(pal, 'cinder', 5), 200); nat('bushB', bushGeo(pal, true), 400); nat('bush', bushGeo(pal, false), 400);
     grass = new T.InstancedMesh(tuftGeo(), grassMat, GRASSN); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
-    flowers = new T.InstancedMesh(flowerGeo(), grassMat, 500); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
+    flowers = new T.InstancedMesh(flowerGeo(), grassMat, 1400); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
+    const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; }; ferns = deco(fernGeo(), 500); reeds = deco(reedGeo(), 500); shrooms = deco(shroomGeo(), 260);
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
   let _paint = null;
@@ -184,7 +190,7 @@ export async function createR3D(G) {
     for (let i = 0; i < 1100; i++) dab(r() * S, r() * S, 3 + r() * 7, 0.8 + r() * 1.6, (r() - 0.5) * 1.1, r() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)');
     _paint = new T.CanvasTexture(c); _paint.wrapS = _paint.wrapT = T.RepeatWrapping; _paint.anisotropy = 4; return _paint;
   }
-  const D = new T.Object3D(), CC = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
+  const D = new T.Object3D(), CC = new T.Color(), CC2 = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
   function fillNature() {
     for (const k in NAT) { NAT[k].n = 0; NAT[k].gn = 0; }
     const P = G.P, pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
@@ -193,7 +199,7 @@ export async function createR3D(G) {
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue;
       for (const o of cell) {
         if (o.gone) continue; let key, tree = false, s = 1;
-        if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2); } }
+        if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2); } }
         else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
         else if (o.type === 'bush') key = o.berries ? 'bushB' : 'bush'; else continue;
         const A = NAT[key], hs = h2(o.x, o.y), x = o.x / TS, z = o.y / TS; s = tree ? (o.oak ? 0.72 : 0.62) + hs * 0.3 : 0.9 + hs * 0.35;
@@ -208,20 +214,25 @@ export async function createR3D(G) {
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ffe27a', '#ff9ac0', '#a8c8ff', '#ffb070'];
   function fillGrass() {
     const P = G.P, pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
-    const RG = 18, tiles = world.tiles; let n = 0, fn = 0;
+    const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue;
-      const dens = t === GRASS ? (mobile ? 5 : 7) : t === FOREST ? 3 : 1;
+      const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (mobile ? 5 : 7) : t === FOREST ? 3 : 1, gc = bcol(j * N + i, t);
+      { // undergrowth by biome
+        const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
+        if (fade > 0 && y > 0.02 && FL !== 2) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+          if ((b === 4 || b === 9 || b === 5) && hq > 0.66 && nf < 500) putD(ferns, nf++, 0.9 + hq * 0.6); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.8 + hq * 0.6); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.8 + hq * 3); } }
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.46 + hs * 0.5) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
-        CC.copy(tileCol[t]).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
-        if (k === 0 && t === GRASS && FL !== 2 && h2(i * 1.9, j * 4.3) > 0.8 && fn < 500) { D.scale.setScalar((0.9 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(FLOWER[(hs * 97 | 0) % 5])); }
+        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
+        if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 1.3 : 0.9) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
       }
     }
     grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     flowers.count = fn; flowers.instanceMatrix.needsUpdate = true; if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
+    for (const [m, c] of [[ferns, nf], [reeds, nr], [shrooms, ns]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 
   /* ---------- built things and landmarks ---------- */
@@ -307,7 +318,7 @@ export async function createR3D(G) {
   }
   function creatures(dt, t) {
     const tint = TINT[FL] || {};
-    for (const e of G.enemies) { if (e.dead) continue; const mk = CREATURE[e.kind] || CREATURE.slime; beast(e, () => mk(tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1), fade: e.fade }); }
+    for (const e of G.enemies) { if (e.dead) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); }
     const b = G.boss;
     if (b) { const P = G.P, fd = b.phase === 'fade' ? clamp(1 - b.t / 1.4) : 1, yaw = Math.atan2(P.x - b.x, P.y - b.y);
       if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: 1.85 * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
@@ -322,6 +333,7 @@ export async function createR3D(G) {
   function pool(mk) { const items = []; let n = 0; return { begin() { n = 0; }, get() { let o = items[n]; if (!o) { o = mk(); items.push(o); fx.add(o); } o.visible = true; n++; return o; }, end() { for (let i = n; i < items.length; i++) items[i].visible = false; } }; }
   const bm = (color, add) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: !add });
   const flatG = g => { g.rotateX(-Math.PI / 2); return g; };
+  let camLift = 0;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
@@ -432,6 +444,9 @@ export async function createR3D(G) {
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
       if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }
       if (post) post.U.tint.value.setRGB(1 - caveK * 0.42, 1 - caveK * 0.36, 1 - caveK * 0.2); }
+    // keep the hero in sight: if a slope stands between the camera and them, rise over it
+    if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + 0.55, ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
+      need = Math.min(need, dist * 1.4); camLift += (need - camLift) * Math.min(1, dt * (need > camLift ? 9 : 2.5)); camera.position.y += camLift; } else camLift = 0;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.9; if (camera.position.y < floorY) camera.position.y = floorY;
     camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     UP.value.set(px, 0, pz);

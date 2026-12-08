@@ -57,27 +57,54 @@ function vnoise(x, y, s) {
 }
 function fbm(x, y, s) { let v = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) { v += vnoise(x * f, y * f, s + o) * a; a *= 0.5; f *= 2; } return v / 0.9375; }
 
+// Biomes: what grows and what lives on a tile, on top of what the ground is. Chosen from temperature (colder to the
+// north and uphill), moisture, and two slow noises that lay out the groves and the flower fields.
+export const BIOME = { SEA: 0, SHORE: 1, MEADOW: 2, FLOWER: 3, PINE: 4, AUTUMN: 5, BLOSSOM: 6, MARSH: 7, FROST: 8, FROZEN: 9, CRAG: 10, STEPPE: 11 };
+export const BIOME_NAMES = ['Open water', 'Shore', 'Meadow', 'Flower fields', 'Pinewood', 'Autumn grove', 'Blossom grove', 'Marsh', 'Frostfield', 'Frozen wood', 'Crags', 'Gold steppe'];
 export function genWorld(seed, floor = 1) {
-  const tiles = new Uint8Array(N * N), r = rng(seed);
+  const tiles = new Uint8Array(N * N), biome = new Uint8Array(N * N), r = rng(seed), hf = new Float32Array(N * N), tf = new Float32Array(N * N), mf = new Float32Array(N * N);
+  const sm = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const dx = i / N - 0.5, dy = j / N - 0.52, d = Math.sqrt(dx * dx + dy * dy) * 2;
-    const h = fbm(i / 24, j / 24, seed) * 1.05 - d * d * 0.95 + 0.22;
-    const m = fbm(i / 16 + 40, j / 16, seed + 9);
-    const north = 1 - j / N;
+    // a warped island: bays and headlands instead of a round blob, with mountain ranges along the ridges of a second noise
+    const wx = i + (fbm(i / 20 + 7, j / 20, seed + 21) - 0.5) * 24, wy = j + (fbm(i / 20, j / 20 + 3, seed + 22) - 0.5) * 24;
+    const dx = i / N - 0.5, dy = j / N - 0.51, d = Math.sqrt(dx * dx + dy * dy) * 2;
+    let h = fbm(wx / 26, wy / 26, seed) * 1.15 - Math.pow(d, 2.4) * 1.08 + 0.2;
+    const ridge = 1 - Math.abs(fbm(wx / 30 + 50, wy / 30, seed + 31) * 2 - 1), mtn = Math.max(0, ridge - 0.8) * 5 * sm(h, 0.36, 0.5);
+    h += mtn * 0.4; if (i < 3 || j < 3 || i > N - 4 || j > N - 4) h = 0;
+    const k = j * N + i, moist = fbm(i / 22 + 40, j / 22, seed + 9), temp = (j / N) * 0.95 + (fbm(i / 30 + 90, j / 30, seed + 41) - 0.5) * 0.7 - Math.max(0, h - 0.55) * 0.6;
+    hf[k] = h; tf[k] = temp; mf[k] = moist;
     let t;
     if (h < 0.17) t = DEEP; else if (h < 0.235) t = WATER; else if (h < 0.27) t = SHORE;
-    else if (h > 0.74) t = STONE;
-    else if (h + north * 0.55 > 0.86) t = SNOW;
-    else if (m > 0.55) t = FOREST; else t = GRASS;
-    tiles[j * N + i] = t;
+    else if (h > 0.9 || mtn > 0.62) t = STONE;
+    else if (temp < 0.25) t = SNOW;
+    else if (moist > 0.5) t = FOREST; else t = GRASS;
+    if (t >= GRASS && t !== STONE && h > 0.33 && h < 0.62 && fbm(i / 12 + 70, j / 12, seed + 51) < 0.27) t = WATER; // lakes in the hollows
+    tiles[k] = t;
   }
-  // spawn: the grass tile nearest the middle
+  // rivers: from the foot of the mountains, always downhill to the sea or a lake, with a gravel ford every few tiles
+  { const src = []; for (let j = 6; j < N - 6; j++) for (let i = 6; i < N - 6; i++) if (tiles[j * N + i] === STONE && (tiles[j * N + i + 1] > SHORE && tiles[j * N + i + 1] !== STONE || tiles[(j + 1) * N + i] > SHORE && tiles[(j + 1) * N + i] !== STONE)) src.push([i, j]);
+    const used = [];
+    for (let n = 0; n < 4 && src.length; n++) { let pick = null; for (let q = 0; q < 30 && !pick; q++) { const c = src[(r() * src.length) | 0]; if (used.every(u => Math.hypot(u[0] - c[0], u[1] - c[1]) > 22)) pick = c; } if (!pick) break; used.push(pick);
+      let [x, y] = pick; const seen = new Set();
+      for (let step = 0; step < 160; step++) { seen.add(y * N + x); let best = null, bh = 9;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, m = Y * N + X; if (X < 2 || Y < 2 || X > N - 3 || Y > N - 3 || seen.has(m)) continue; const v = hf[m] + hash(X, Y, seed + 77) * 0.035; if (v < bh) { bh = v; best = [X, Y]; } }
+        if (!best) break; [x, y] = best; const m = y * N + x; if (tiles[m] <= WATER) break; if (tiles[m] !== STONE) tiles[m] = step % 9 === 6 ? SHORE : WATER; } } }
+  { // how far each land tile is from water, for the marshes
+    const dW = new Int16Array(N * N).fill(-1); let q = []; for (let k = 0; k < N * N; k++) if (tiles[k] <= WATER) { dW[k] = 0; q.push(k); }
+    while (q.length) { const nq = []; for (const k of q) { const x = k % N, y = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const m = Y * N + X; if (dW[m] < 0) { dW[m] = dW[k] + 1; nq.push(m); } } } q = nq; }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, t = tiles[k], grove = fbm(i / 19 + 120, j / 19, seed + 61), fl = fbm(i / 14 + 160, j / 14, seed + 71);
+      biome[k] = t <= WATER ? BIOME.SEA : t === SHORE ? BIOME.SHORE : t === STONE ? BIOME.CRAG : t === SNOW ? (mf[k] > 0.53 ? BIOME.FROZEN : BIOME.FROST)
+        : t === FOREST ? (grove < 0.42 ? BIOME.AUTUMN : grove > 0.56 ? BIOME.BLOSSOM : BIOME.PINE)
+        : dW[k] <= 2 && mf[k] > 0.4 ? BIOME.MARSH : tf[k] > 0.6 && mf[k] < 0.4 ? BIOME.STEPPE : fl > 0.58 ? BIOME.FLOWER : BIOME.MEADOW; } }
+  // spawn: the meadow tile nearest the middle that has open ground round it, well clear of the mountains and the water
   let spawn = null, best = 1e9;
-  for (let j = 30; j < N - 20; j++) for (let i = 20; i < N - 20; i++) {
-    const t = tiles[j * N + i]; if (t !== GRASS) continue;
-    let ok = true; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2; a++) if (tiles[(j + b) * N + i + a] !== GRASS && tiles[(j + b) * N + i + a] !== FOREST) { ok = false; break; }
-    const d = (i - N / 2) ** 2 + (j - N * 0.56) ** 2; if (ok && d < best) { best = d; spawn = { x: i * T + 8, y: j * T + 8 }; }
-  }
+  for (const clear of [9, 5, 0]) { if (spawn) break;
+    for (let j = 30; j < N - 20; j++) for (let i = 20; i < N - 20; i++) {
+      const t = tiles[j * N + i]; if (t !== GRASS) continue;
+      let ok = true; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2; a++) if (tiles[(j + b) * N + i + a] !== GRASS && tiles[(j + b) * N + i + a] !== FOREST) { ok = false; break; }
+      for (let b = -clear; b <= clear && ok; b += 3) for (let a = -clear; a <= clear; a += 3) { const q = tiles[(j + b) * N + i + a]; if (q === STONE || (q <= WATER && Math.abs(a) < 6 && Math.abs(b) < 6)) { ok = false; break; } }
+      const d = (i - N / 2) ** 2 + (j - N * 0.56) ** 2; if (ok && d < best) { best = d; spawn = { x: i * T + 8, y: j * T + 8 }; }
+    } }
   const objects = [], grid = Array.from({ length: N * N }, () => []);
   const add = o => { objects.push(o); grid[((o.y / T) | 0) * N + ((o.x / T) | 0)].push(o); return o; };
   add({ type: 'shrine', x: spawn.x, y: spawn.y - 4, r: 7, solid: true });
@@ -85,14 +112,16 @@ export function genWorld(seed, floor = 1) {
   add({ type: 'gate', x: spawn.x - 36, y: spawn.y - 12, r: 6, solid: true });
   add({ type: 'qboard', x: spawn.x + 36, y: spawn.y + 26, r: 6, solid: true });
   const ash = floor === 2;
+  const TREE = [0, 0, 0.04, 0.006, 0.22, 0.17, 0.13, 0.05, 0.07, 0.24, 0.012, 0.012], BUSH = [0, 0, 0.04, 0.05, 0.05, 0.05, 0.04, 0.07, 0, 0.01, 0, 0.02], ROCK = [0, 0.04, 0.02, 0.01, 0.01, 0.012, 0.01, 0.015, 0.05, 0.02, 0.2, 0.06];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
-    const t = tiles[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r();
+    const t = tiles[j * N + i], bm = biome[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r(), p2 = r();
     if (Math.hypot(x - spawn.x, y - spawn.y) < 96) continue;
     const snowy = t === SNOW && floor === 1;
-    if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (t === SNOW && p < 0.12)) { const v = (r() * 4) | 0; add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v, oak: t === GRASS && v < 3, ember: ash, charred: ash && !(t === GRASS && v < 3) }); }
-    else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.27)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0, ember: ash });
-    else if ((t === GRASS && p < 0.11) || (t === SNOW && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : t === SNOW && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && floor === 1), ore, basalt: ash }); }
-    else if (ash && (t === SNOW || t === GRASS) && p < 0.125) add({ type: 'vent', x, y, r: 0, solid: false });
+    if (p < TREE[bm]) { const v = (r() * 4) | 0, kind = bm === BIOME.MEADOW ? (p2 < 0.45 ? 'birch' : 'oak') : bm === BIOME.FLOWER ? 'oak' : bm === BIOME.AUTUMN ? 'maple' : bm === BIOME.BLOSSOM ? 'blossom' : bm === BIOME.MARSH ? 'willow' : bm === BIOME.STEPPE ? 'birch' : 'pine';
+      add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy: snowy || (bm === BIOME.CRAG && floor === 1), v, kind, oak: kind !== 'pine', ember: ash, charred: ash && kind === 'pine' }); }
+    else if (p < TREE[bm] + BUSH[bm]) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0, ember: ash });
+    else if (p < TREE[bm] + BUSH[bm] + ROCK[bm]) { const ore = t === STONE ? p2 < 0.45 : t === SNOW && p2 < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && floor === 1), ore, basalt: ash }); }
+    else if (ash && (t === SNOW || t === GRASS) && p2 < 0.015) add({ type: 'vent', x, y, r: 0, solid: false });
   }
   // the trial ground: a ring of standing stones on open land a walk from the shrine. Found by a fixed scan (no random numbers, so the rest of the world stays where it was)
   let trial = null;
@@ -106,7 +135,7 @@ export function genWorld(seed, floor = 1) {
   // hidden caches: six small chests off the beaten track, on fixed spots so they never move
   const land = (x, y) => { for (const [a, b] of [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]]) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t <= SHORE) return false; } return true; };
   for (let k = 0, n = 0; k < 14 && n < 6; k++) { let done = false; for (let d = (k < 6 ? 360 : 300) + (k % 3) * 150; d < 950 && !done; d += 22) { const an = k / 6 * Math.PI * 2 + 0.55 + (k < 6 ? 0 : 0.52) + d * 0.004, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.85); if (land(x, y) && (!trial || Math.hypot(x - trial.x, y - trial.y) > 110)) { for (const o of objects) if (Math.hypot(o.x - x, o.y - y) < 14) { o.gone = true; o.solid = false; o.cleared = true; } add({ type: 'cache', x, y, r: 4, solid: true, id: n++ }); done = true; } } }
-  return { seed, floor, trial, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
+  return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
