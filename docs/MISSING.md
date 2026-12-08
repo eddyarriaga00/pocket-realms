@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.7.7).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.7.8).
 
 ## 1. Being online together
 
@@ -43,7 +43,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] Zones: two floors. No towns, caves, interiors you enter, or underwater areas.
 - [ ] Daily and weekly quests, reputation with factions, seasonal events and holidays.
 - [ ] Story: no cutscenes, lore books, or choices that matter.
-- [~] Exploration rewards: six hidden caches per floor (v0.7.7). No vistas or discovery XP for new areas.
+- [~] Exploration rewards: six hidden caches per floor (v0.7.8). No vistas or discovery XP for new areas.
 - [~] Minigames: fishing. No cooking contests, races or card games.
 
 ## 4. Economy and professions
@@ -59,7 +59,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 ## 5. Travel and companions
 
 - [ ] Mounts.
-- [~] Fast travel: a homeward charm returns you to your bed or camp (v0.7.7). No flight paths or teleports between places.
+- [~] Fast travel: a homeward charm returns you to your bed or camp (v0.7.8). No flight paths or teleports between places.
 - [ ] Boats. (Bridges exist.)
 - [~] Companions: two pets that follow you, each with a small perk. No pet battles, names or levels.
 - [ ] Hired followers or summons.
@@ -69,9 +69,9 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [x] Minimap, world map, quest tracker, party frames, buffs, floating damage, build bar.
 - [ ] Action bars you arrange yourself, more than three skills, consumable quick slots.
 - [ ] Key rebinding, controller support, interface scale, colour-blind options.
-- [ ] Target frame with cast bars; enemy nameplates with levels.
+- [~] Enemy nameplates show levels (v0.7.8). No target frame with cast bars.
 - [ ] Combat log, damage meter.
-- [ ] Quest log with abandon, and a way to pick which quest the arrow follows.
+- [~] Quest log with abandon (v0.7.8). No way to pick which quest the arrow follows.
 - [ ] Tooltips that compare an item with the one you wear.
 - [ ] Languages other than English.
 - [~] Tutorial: the first quests teach the basics; there is no help page for building or parties.
