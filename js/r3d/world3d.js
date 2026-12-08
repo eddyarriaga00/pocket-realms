@@ -89,10 +89,14 @@ export async function createR3D(G) {
     const idx = new Uint32Array(N * N * 6); let p = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
-    const tmat = new T.MeshLambertMaterial({ vertexColors: true });
-    tmat.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position;');
-      s.fragmentShader = 'varying vec3 vWp;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float pn = sin(vWp.x * 3.1 + sin(vWp.z * 1.7) * 2.0) * sin(vWp.z * 2.7 + sin(vWp.x * 1.3) * 2.0); diffuseColor.rgb *= 1.0 + pn * 0.05 + step(0.86, pn) * 0.05;
+    const tmat = new T.MeshLambertMaterial({ vertexColors: true }), rock = cols[STONE].clone().multiplyScalar(0.78);
+    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uRock = { value: rock };
+      s.vertexShader = 'varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal;');
+      s.fragmentShader = 'varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex; uniform vec3 uRock;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float t1 = texture2D(uTex, vWp.xz * 0.29).r, t2 = texture2D(uTex, vWp.zx * 0.063 + 0.37).r;
+        float steep = smoothstep(0.86, 0.66, normalize(vNw).y) * step(0.12, vWp.y);
+        vec3 rk = uRock * (0.72 + t1 * 0.5 + step(0.5, fract(vWp.y * 2.3 + t2 * 1.5)) * 0.1);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + t1 * 0.22 + t2 * 0.14), rk, steep);
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); };
     terrain = new T.Mesh(tg, tmat); terrain.receiveShadow = true; land.add(terrain);
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
@@ -117,6 +121,15 @@ export async function createR3D(G) {
     nat('basalt', rockGeo(pal, 'basalt', 4), 300); nat('cinder', rockGeo(pal, 'cinder', 5), 200); nat('bushB', bushGeo(pal, true), 400); nat('bush', bushGeo(pal, false), 400);
     grass = new T.InstancedMesh(tuftGeo(), grassMat, 6500); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
     flowers = new T.InstancedMesh(flowerGeo(), grassMat, 500); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
+  }
+  // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
+  let _paint = null;
+  function paintTex() {
+    if (_paint) return _paint; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rnd(4242); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S);
+    const dab = (px, py, w, h, a, col) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.save(); x.translate(px + ox, py + oy); x.rotate(a); x.fillStyle = col; x.beginPath(); x.ellipse(0, 0, w, h, 0, 0, 7); x.fill(); x.restore(); } };
+    for (let i = 0; i < 90; i++) dab(r() * S, r() * S, 18 + r() * 30, 12 + r() * 22, r() * 3, r() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)');
+    for (let i = 0; i < 1100; i++) dab(r() * S, r() * S, 3 + r() * 7, 0.8 + r() * 1.6, (r() - 0.5) * 1.1, r() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)');
+    _paint = new T.CanvasTexture(c); _paint.wrapS = _paint.wrapT = T.RepeatWrapping; _paint.anisotropy = 4; return _paint;
   }
   const D = new T.Object3D(), CC = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
   function fillNature() {
@@ -271,7 +284,7 @@ export async function createR3D(G) {
       const g = pTele.get(), r = tl.r / TS; g.position.set(tl.x / TS, gy(tl.x, tl.y) + 0.14, tl.y / TS); g.userData.a.scale.set(r, 1, r * 0.625); g.userData.b.scale.set(r * u + 0.001, 1, r * 0.625 * u + 0.001); g.userData.a.material.opacity = 0.6 + u * 0.4; g.userData.b.material.opacity = 0.18 + u * 0.3; }
     pTele.end(); pLane.end();
     pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + 0.75, (o.y + 10) / TS); g.userData.a.material.color.set(o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
-    pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * 0.55; g.userData.b.material.opacity = (1 - u) * 0.95; } pSlash.end();
+    pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * 0.35; g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
     pRing.begin();
     for (const r of G.rings) { const m = pRing.get(), u = 1 - r.life / r.max, s = Math.max(0.05, r.r / TS * (0.3 + u * 0.7)); m.position.set(r.x / TS, gy(r.x, r.y) + 0.2, r.y / TS); m.scale.set(s, 1, s); m.material.color.set(r.col || '#ffffff'); m.material.opacity = (1 - u) * 0.9; }
     for (const w of G.waves) { const m = pRing.get(), s = Math.max(0.05, w.r / TS); m.position.set(w.x / TS, gy(w.x, w.y) + 0.25, w.y / TS); m.scale.set(s, 1, s * 0.67); m.material.color.set('#ffb347'); m.material.opacity = Math.min(1, w.life * 2); }
