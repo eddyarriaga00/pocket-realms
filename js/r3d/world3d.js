@@ -87,7 +87,7 @@ export async function createR3D(G) {
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
-    const bc = {}; bcol = (k, t) => { const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
+    const bc = {}; const roadC = [null, new T.Color(FL === 2 ? '#8a7a70' : '#d6c096'), new T.Color(FL === 2 ? '#9a8a80' : '#e6d6b4')]; bcol = (k, t, raw) => { if (!raw && world.road && world.road[k]) return roadC[world.road[k]]; const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
     const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color();
     // The lie of the land. The tiles say what the ground is; these fields say how high it stands: how far inland a tile is
     // (hills grow away from the shore), how deep into the cold highland, and how deep into the crags, which rise into peaks.
@@ -108,7 +108,7 @@ export async function createR3D(G) {
       const hill = Math.max(0, vn(i * 0.06 + 11, j * 0.06 + 5) * 1.6 + vn(i * 0.15, j * 0.15) * 0.7 - 0.72) * 2.6 * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 2.4 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
-    const flats = [[world.spawn.x / TS, world.spawn.y / TS, 5, 10]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9]);
+    const flats = [[world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9]);
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -216,7 +216,7 @@ export async function createR3D(G) {
     const P = G.P, pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
-      const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue;
+      const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue;
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (mobile ? 5 : 7) : t === FOREST ? 3 : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);

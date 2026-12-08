@@ -111,11 +111,29 @@ export function genWorld(seed, floor = 1) {
   add({ type: 'bell', x: spawn.x + 30, y: spawn.y - 10, r: 4, solid: true });
   add({ type: 'gate', x: spawn.x - 36, y: spawn.y - 12, r: 6, solid: true });
   add({ type: 'qboard', x: spawn.x + 36, y: spawn.y + 26, r: 6, solid: true });
+  // the town: a paved square round the shrine, four roads out, and buildings set back from the square, each facing it
+  const road = new Uint8Array(N * N), lot = new Uint8Array(N * N), si = (spawn.x / T) | 0, sj = (spawn.y / T) | 0, town = { x: spawn.x, y: spawn.y, r: 15 * T, houses: [] };
+  const landT = (i, j) => i > 2 && j > 2 && i < N - 3 && j < N - 3 && tiles[j * N + i] >= GRASS && tiles[j * N + i] !== STONE;
+  for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) if (Math.hypot(a, b) < 4.7 && landT(si + a, sj + b)) road[(sj + b) * N + si + a] = 2;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 4; d <= (dy < 0 ? 7 : 19); d++) { const wob = Math.round(Math.sin(d * 0.45 + dx * 2 + dy) * (d > 9 ? 1 : 0)), i = si + dx * d + (dy ? wob : 0), j = sj + dy * d + (dx ? wob : 0); if (!landT(i, j)) break; for (const [a, b] of [[0, 0], dx ? [0, 1] : [1, 0]]) if (landT(i + a, j + b) && !road[(j + b) * N + i + a]) road[(j + b) * N + i + a] = 1; }
+  const HOUSES = [['guild', 0, -10, 6, 4], ['inn', -10, -4, 4, 4], ['smith', 10, -4, 4, 3], ['store', 9, 5, 4, 3], ['home', -9, 5, 3, 3], ['home', -5, 10, 3, 3], ['home', 5, 11, 3, 3], ['home', -14, -9, 3, 3], ['home', 14, -9, 3, 3], ['tower', -15, 3, 2, 2]];
+  HOUSES.forEach(([kind, di0, dj0, w, h], n) => { let di, dj, i0, j0, ok = false; // if the first spot is rock or water, try it mirrored, then further round the square
+    for (const [a1, b1] of [[di0, dj0], [-di0, dj0], [di0, -dj0], [-di0, -dj0], [dj0, di0], [-dj0, -di0], [di0 + 4, dj0], [di0 - 4, dj0], [di0, dj0 + 4], [di0 * 1.4 | 0, dj0 * 1.4 | 0]]) { di = a1; dj = b1; i0 = si + di - (w >> 1); j0 = sj + dj - (h >> 1); ok = Math.hypot(di, dj) > 6;
+      for (let b = -1; b <= h && ok; b++) for (let a = -1; a <= w; a++) if (!landT(i0 + a, j0 + b) || lot[(j0 + b) * N + i0 + a] || road[(j0 + b) * N + i0 + a] === 2) { ok = false; break; }
+      if (ok) break; }
+    if (!ok) return; const face = Math.abs(dj) >= Math.abs(di) ? (dj < 0 ? 0 : 2) : (di < 0 ? 3 : 1); // 0: door looks south, 1 west, 2 north, 3 east
+    for (let b = -1; b <= h; b++) for (let a = -1; a <= w; a++) { const k = (j0 + b) * N + i0 + a; lot[k] = 1; if (a >= 0 && b >= 0 && a < w && b < h) { road[k] = 0; lot[k] = 2; } }
+    const cx = (i0 + w / 2) * T, cy = (j0 + h / 2) * T, fx = [0, -1, 0, 1][face], fy = [1, 0, -1, 0][face], hs = { type: 'house', kind, x: cx, y: cy, w, h, face, r: 0, solid: false, n, door: { x: cx + fx * (((face & 1) ? w : h) / 2 + 0.7) * T, y: cy + fy * (((face & 1) ? w : h) / 2 + 0.7) * T } };
+    town.houses.push(hs); for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) add({ type: 'block', x: (i0 + a) * T + 8, y: (j0 + b) * T + 8, r: 8.6, solid: true });
+    add(hs); for (let d = 1; d < 9; d++) { const i = ((hs.door.x + fx * d * T) / T) | 0, j = ((hs.door.y + fy * d * T) / T) | 0; if (!landT(i, j) || road[j * N + i]) break; if (!lot[j * N + i] || lot[j * N + i] === 1) road[j * N + i] = 1; } { const i = (hs.door.x / T) | 0, j = (hs.door.y / T) | 0; if (!road[j * N + i]) road[j * N + i] = 1; } });
+  let lampN = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 6; d <= 18; d += 6) { const i = si + dx * d + (dx ? 0 : -1), j = sj + dy * d + (dy ? 0 : -1); if (landT(i, j) && !lot[j * N + i] && road[(sj + dy * d) * N + si + dx * d]) { add({ type: 'lamppost', x: i * T + 8, y: j * T + 8, r: 3, solid: true, n: lampN++ }); lot[j * N + i] = 1; } }
+  for (const [a, b, v] of [[-4, 2, 0], [4, -3, 1]]) if (landT(si + a, sj + b)) add({ type: 'stall', x: (si + a) * T + 8, y: (sj + b) * T + 8, r: 7, solid: true, v });
+  if (landT(si - 2, sj + 4)) add({ type: 'well', x: (si - 2) * T + 8, y: (sj + 4) * T + 8, r: 7, solid: true });
   const ash = floor === 2;
   const TREE = [0, 0, 0.04, 0.006, 0.22, 0.17, 0.13, 0.05, 0.07, 0.24, 0.012, 0.012], BUSH = [0, 0, 0.04, 0.05, 0.05, 0.05, 0.04, 0.07, 0, 0.01, 0, 0.02], ROCK = [0, 0.04, 0.02, 0.01, 0.01, 0.012, 0.01, 0.015, 0.05, 0.02, 0.2, 0.06];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
     const t = tiles[j * N + i], bm = biome[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r(), p2 = r();
-    if (Math.hypot(x - spawn.x, y - spawn.y) < 96) continue;
+    if (Math.hypot(x - spawn.x, y - spawn.y) < 96 || road[j * N + i] || lot[j * N + i]) continue;
     const snowy = t === SNOW && floor === 1;
     if (p < TREE[bm]) { const v = (r() * 4) | 0, kind = bm === BIOME.MEADOW ? (p2 < 0.45 ? 'birch' : 'oak') : bm === BIOME.FLOWER ? 'oak' : bm === BIOME.AUTUMN ? 'maple' : bm === BIOME.BLOSSOM ? 'blossom' : bm === BIOME.MARSH ? 'willow' : bm === BIOME.STEPPE ? 'birch' : 'pine';
       add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy: snowy || (bm === BIOME.CRAG && floor === 1), v, kind, oak: kind !== 'pine', ember: ash, charred: ash && kind === 'pine' }); }
@@ -125,7 +143,7 @@ export function genWorld(seed, floor = 1) {
   }
   // the trial ground: a ring of standing stones on open land a walk from the shrine. Found by a fixed scan (no random numbers, so the rest of the world stays where it was)
   let trial = null;
-  const open = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW && t !== STONE) return false; } return true; };
+  const open = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW && t !== STONE) return false; if (lot[j * N + i] || road[j * N + i]) return false; } return true; };
   for (let d = 230; d < 520 && !trial; d += 24) for (let k = 0; k < 24 && !trial; k++) { const an = k / 24 * Math.PI * 2 + d * 0.01, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.8); if (open(x, y)) trial = { x, y }; }
   if (trial) {
     for (const o of objects) if (Math.hypot(o.x - trial.x, o.y - trial.y) < 86) { o.gone = true; o.solid = false; o.cleared = true; }
@@ -135,7 +153,7 @@ export function genWorld(seed, floor = 1) {
   // hidden caches: six small chests off the beaten track, on fixed spots so they never move
   const land = (x, y) => { for (const [a, b] of [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]]) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t <= SHORE) return false; } return true; };
   for (let k = 0, n = 0; k < 14 && n < 6; k++) { let done = false; for (let d = (k < 6 ? 360 : 300) + (k % 3) * 150; d < 950 && !done; d += 22) { const an = k / 6 * Math.PI * 2 + 0.55 + (k < 6 ? 0 : 0.52) + d * 0.004, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.85); if (land(x, y) && (!trial || Math.hypot(x - trial.x, y - trial.y) > 110)) { for (const o of objects) if (Math.hypot(o.x - x, o.y - y) < 14) { o.gone = true; o.solid = false; o.cleared = true; } add({ type: 'cache', x, y, r: 4, solid: true, id: n++ }); done = true; } } }
-  return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
+  return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, town, road, lot, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];

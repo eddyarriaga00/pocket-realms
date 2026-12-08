@@ -182,7 +182,52 @@ function flame(s = 1, col = '#ff7a2a') { // three nested cones that flicker
 
 /* ---------- structures: the shrine, the gate, camp things and everything you can build ---------- */
 const WOOD = '#a5754c', WOOD_D = '#6b4630', WOOD_L = '#c9a274', STONE_C = '#8a93a7', STONE_D = '#5c667c', STONE_L = '#b4bdd0', IRON = '#3a4256', GOLD = '#e0b23a', CLOTH = '#c8403a';
+/* ---------- the town: storybook houses with bright roofs, timber frames and windows that light up at night ---------- */
+const prismGeo = (w, h, d) => geo(`pr${w},${h},${d}`, () => { const x = w / 2, z = d / 2, v = [[-x, 0, z], [x, 0, z], [0, h, z], [x, 0, -z], [-x, 0, -z], [0, h, -z], [-x, 0, -z], [-x, 0, z], [0, h, z], [-x, 0, -z], [0, h, z], [0, h, -z], [x, 0, z], [x, 0, -z], [0, h, -z], [x, 0, z], [0, h, -z], [0, h, z]]; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v.flat(), 3)); g.computeVertexNormals(); return g; });
+const ROOFS = { guild: '#e2483f', inn: '#3f8fe0', smith: '#5d6680', store: '#2fb894', tower: '#4a7fe0' }, HOME_ROOF = ['#f58a3a', '#9a78e0', '#f27a9e', '#62c25a', '#f2c23a'];
+const WALL_C = '#fbf0d8', BEAM = '#7a4e32', GLASS_D = '#9fd8f5', GLASS_N = '#ffdf8a';
+function house(o, G) {
+  const face = o.face || 0, W = (face & 1) ? o.h : o.w, D = (face & 1) ? o.w : o.h, kind = o.kind, g = new T.Group(), wins = [];
+  if (kind === 'tower') { const st = tm('#c9cfdc'); g.add(cyl(0.85, 1.0, 4.2, st, 0, 2.1, 0, 10), cyl(1.05, 0.9, 0.5, tm('#aeb6c8'), 0, 4.4, 0, 10), cone(1.25, 1.7, tm(ROOFS.tower), 0, 5.5, 0, 10), cyl(0.03, 0.03, 0.9, tm(IRON), 0, 6.6, 0, 5), box(0.5, 0.3, 0.02, tm('#ffd166'), 0.27, 6.85, 0), box(0.42, 0.75, 0.08, tm(BEAM), 0, 0.42, 0.95));
+    for (const [a, y] of [[0.6, 2.4], [2.6, 3.2], [4.4, 2.0]]) { const w = box(0.3, 0.45, 0.06, gm(GLASS_D), Math.sin(a) * 0.9, y, Math.cos(a) * 0.9); w.rotation.y = a; wins.push(w); g.add(w); } }
+  else {
+    const big = kind === 'guild', wh = big ? 3.0 : kind === 'inn' ? 2.5 : 1.9, rh = Math.min(W * 0.48, big ? 2.2 : 1.6), w = W - 0.5, d = D - 0.5, roof = tm(ROOFS[kind] || HOME_ROOF[(o.n || 0) % HOME_ROOF.length]), roofD = tm(mixc(ROOFS[kind] || HOME_ROOF[(o.n || 0) % HOME_ROOF.length], '#3a2a4a', 0.28).getStyle()), wall = tm(kind === 'smith' ? '#d9d2c6' : WALL_C), beam = tm(BEAM), stone = tm('#b9bfcc');
+    g.add(box(w + 0.16, 0.36, d + 0.16, stone, 0, 0.18, 0), box(w, wh, d, wall, 0, 0.36 + wh / 2, 0), mesh(prismGeo(w, rh, d), wall, 0, 0.36 + wh, 0));
+    // roof: two slabs meeting at the ridge, with a cap and a darker eave
+    const sl = Math.hypot(w / 2 + 0.35, rh * (1 + 0.7 / w)), an = Math.atan2(rh, w / 2), ry = 0.36 + wh + rh / 2 + 0.04;
+    for (const sgn of [-1, 1]) { const r1 = box(sl, 0.14, d + 0.7, roof, sgn * (w / 4 + 0.1), ry, 0); r1.rotation.z = -sgn * an; g.add(r1); const ev = box(0.16, 0.16, d + 0.74, roofD, sgn * (w / 2 + 0.3), 0.36 + wh - 0.08, 0); g.add(ev); }
+    g.add(box(0.22, 0.2, d + 0.8, roofD, 0, 0.36 + wh + rh + 0.1, 0));
+    // timber frame
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(0.16, wh, 0.16, beam, sx * (w / 2 - 0.02), 0.36 + wh / 2, sz * (d / 2 - 0.02)));
+    for (const sz of [-1, 1]) { g.add(box(w + 0.04, 0.14, 0.1, beam, 0, 0.36 + wh, sz * (d / 2 + 0.01)), box(w + 0.04, 0.12, 0.1, beam, 0, 0.36 + wh * 0.5, sz * (d / 2 + 0.01))); }
+    for (const sx of [-1, 1]) g.add(box(0.1, 0.12, d + 0.04, beam, sx * (w / 2 + 0.01), 0.36 + wh, 0), box(0.1, 0.12, d + 0.04, beam, sx * (w / 2 + 0.01), 0.36 + wh * 0.5, 0));
+    // door, steps, a lantern, the sign
+    const dw = big ? 0.95 : 0.62, dh = big ? 1.5 : 1.15, fz = d / 2;
+    g.add(box(dw + 0.2, dh + 0.12, 0.12, beam, 0, 0.36 + dh / 2 + 0.04, fz + 0.02), box(dw, dh, 0.1, tm(big ? '#8a3a34' : '#9a6a40'), 0, 0.36 + dh / 2, fz + 0.06), sph(0.05, tm(GOLD), dw * 0.3, 0.36 + dh * 0.5, fz + 0.13, 6, 5), box(dw + 0.7, 0.18, 0.5, stone, 0, 0.09, fz + 0.3), box(dw + 0.4, 0.18, 0.3, stone, 0, 0.27, fz + 0.2));
+    const win = (x, y, z, ry = 0, ww = 0.5, hh = 0.55) => { const fr = box(ww + 0.14, hh + 0.14, 0.08, beam, x, y, z), gl = box(ww, hh, 0.1, gm(GLASS_D), x, y, z), b1 = box(0.05, hh, 0.12, beam, x, y, z), b2 = box(ww, 0.05, 0.12, beam, x, y, z), sill = box(ww + 0.2, 0.07, 0.2, tm('#e87a8a'), x, y - hh / 2 - 0.08, z); for (const m of [fr, gl, b1, b2, sill]) { if (ry) { m.position.set(z * Math.sin(ry), m.position.y, 0); m.position.x = x; m.position.z = z; } g.add(m); } wins.push(gl); return gl; };
+    const nx = big ? 2 : W >= 4 ? 1 : 1; for (let i = 1; i <= nx; i++) for (const sx of [-1, 1]) { win(sx * (dw / 2 + 0.25 + i * (w / 2 - dw / 2 - 0.3) / (nx + 0.35)), 0.36 + wh * 0.3 + 0.35, fz + 0.03); if (wh > 2.3) win(sx * (dw / 2 + 0.25 + i * (w / 2 - dw / 2 - 0.3) / (nx + 0.35)), 0.36 + wh * 0.78, fz + 0.03); }
+    if (wh > 2.3) win(0, 0.36 + wh * 0.78, fz + 0.03); win(0, 0.36 + wh + rh * 0.38, fz + 0.03, 0, 0.4, 0.4); win(0, 0.36 + wh * 0.55, -fz - 0.03);
+    for (const sx of [-1, 1]) { const sw = box(0.1, 0.55, 0.5, gm(GLASS_D), sx * (w / 2 + 0.03), 0.36 + wh * 0.55, 0); wins.push(sw); g.add(sw, box(0.08, 0.69, 0.64, beam, sx * (w / 2 + 0.01), 0.36 + wh * 0.55, 0)); }
+    g.add(box(0.36, 0.9 + rh * 0.4, 0.36, tm('#c97a5a'), w * 0.25, 0.36 + wh + rh * 0.55, -d * 0.2), box(0.46, 0.12, 0.46, stone, w * 0.25, 0.36 + wh + rh * 0.75 + 0.45, -d * 0.2));
+    const SIGN = { guild: '#ffd166', inn: '#ffb84a', smith: '#c9cfdc', store: '#8ff0b0' }; if (SIGN[kind]) { const sx = dw / 2 + 0.55; g.add(box(0.06, 0.06, 0.6, beam, sx, 0.36 + dh + 0.25, fz + 0.3), box(0.5, 0.42, 0.06, tm('#6b4630'), sx, 0.36 + dh - 0.02, fz + 0.5), box(0.36, 0.28, 0.08, tm(SIGN[kind]), sx, 0.36 + dh - 0.02, fz + 0.5)); }
+    if (big) { for (const sx of [-1, 1]) { g.add(box(0.5, 1.5, 0.04, tm('#e2483f'), sx * (w / 2 - 0.55), 0.36 + wh * 0.72, fz + 0.09), box(0.26, 0.26, 0.05, tm(GOLD), sx * (w / 2 - 0.55), 0.36 + wh * 0.82, fz + 0.12), box(0.6, 0.08, 0.1, beam, sx * (w / 2 - 0.55), 0.36 + wh * 0.72 + 0.78, fz + 0.1)); }
+      const crest = box(0.5, 0.5, 0.08, tm(GOLD), 0, 0.36 + dh + 0.5, fz + 0.1); crest.rotation.z = Math.PI / 4; g.add(crest, cyl(0.03, 0.03, 1.4, tm(IRON), 0, 0.36 + wh + rh + 0.8, fz - 0.2, 5)); const flag = box(0.7, 0.4, 0.02, tm('#e2483f'), 0.36, 0.36 + wh + rh + 1.25, fz - 0.2); g.add(flag); g.userData.flag = flag; }
+    if (kind === 'smith') g.add(box(0.7, 0.3, 0.4, tm(IRON), -w / 2 + 0.2, 0.5, fz + 0.75), box(0.3, 0.3, 0.3, tm('#4a4f60'), -w / 2 + 0.2, 0.2, fz + 0.75));
+    if (kind === 'inn' || kind === 'store') for (const sx of [-1, 1]) g.add(cyl(0.22, 0.2, 0.5, tm('#a5754c'), sx * (w / 2 - 0.3), 0.25, fz + 0.45, 8));
+  }
+  g.rotation.y = [0, -Math.PI / 2, Math.PI, Math.PI / 2][face];
+  let lit = null; g.userData.tick = t => { const n = G.clock && (G.clock.night || G.clock.t > 0.6); if (n !== lit) { lit = n; const m = gm(n ? GLASS_N : GLASS_D); for (const w of wins) w.material = m; } if (g.userData.flag) g.userData.flag.rotation.y = Math.sin(t * 2.2) * 0.35; };
+  if (kind === 'guild' || kind === 'inn') g.userData.light = () => lit ? ['#ffc66a', 3.2, 1.3, 8] : null;
+  return g;
+}
 export const STRUCT = {
+  house, block: () => null,
+  lamppost(o, G) { const head = box(0.26, 0.3, 0.26, gm('#fff1c0'), 0, 2.05, 0), g = grp(cyl(0.12, 0.16, 0.2, tm(STONE_D), 0, 0.1, 0, 6), cyl(0.045, 0.06, 1.9, tm(IRON), 0, 1.05, 0, 6), box(0.36, 0.06, 0.36, tm(IRON), 0, 1.88, 0), head, cone(0.3, 0.22, tm(IRON), 0, 2.32, 0, 4)); let lit = null;
+    g.userData.tick = () => { const n = G.clock && (G.clock.night || G.clock.t > 0.6); if (n !== lit) { lit = n; head.material = gm(n ? '#ffe9a0' : '#cfd6e6'); } }; g.userData.light = () => lit ? ['#ffcf7a', 3.4, 2.0, 8] : null; return g; },
+  stall(o) { const c = o.v ? '#3f8fe0' : '#e2483f', g = grp(box(1.5, 0.12, 0.8, WOOD, 0, 0.75, 0), box(1.5, 0.7, 0.06, WOOD_D, 0, 0.38, -0.36)); for (const sx of [-1, 1]) g.add(box(0.08, 1.9, 0.08, WOOD_D, sx * 0.72, 0.95, 0.36), box(0.08, 1.9, 0.08, WOOD_D, sx * 0.72, 0.95, -0.36));
+    for (let i = 0; i < 5; i++) { const st = box(0.34, 0.06, 1.1, tm(i % 2 ? '#fff6e6' : c), -0.68 + i * 0.34, 1.98, 0); st.rotation.x = 0.22; g.add(st); }
+    for (let i = 0; i < 5; i++) g.add(sph(0.11, tm(['#ff6a5a', '#ffd166', '#8ff0b0', '#ffa24a', '#c99bff'][i]), -0.55 + i * 0.27, 0.9, (i % 2) * 0.2 - 0.05, 7, 5)); return g; },
+  well() { const g = grp(cyl(0.62, 0.66, 0.6, STONE_C, 0, 0.3, 0, 10), cyl(0.5, 0.5, 0.05, gm('#5fb7e8'), 0, 0.55, 0, 10), cone(0.85, 0.5, tm('#3f8fe0'), 0, 2.05, 0, 4)); for (const sx of [-1, 1]) g.add(box(0.09, 1.5, 0.09, WOOD_D, sx * 0.55, 1.05, 0)); g.add(cyl(0.05, 0.05, 1.2, WOOD, 0, 1.6, 0, 6)); g.children[g.children.length - 1].rotation.z = Math.PI / 2; g.add(box(0.2, 0.22, 0.2, WOOD, 0, 1.15, 0)); return g; },
   shrine(o, G) {
     const col = G.FLOOR === 2 ? '#ffb347' : G.FLOOR === 5 ? '#ffd88a' : '#7be08f';
     const cry = mesh(new T.OctahedronGeometry(0.34, 0), gm(col, 0.92), 0, 1.75, 0); cry.scale.y = 1.7;
@@ -281,7 +326,7 @@ export const PIECE = {
 };
 export function buildStruct(o, G) {
   const f = o.piece ? PIECE[o.piece] || (() => grp(box(0.6, 0.6, 0.6, WOOD, 0, 0.3, 0))) : STRUCT[o.type];
-  if (!f) return null; const g = f(o, G); g.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) { m.castShadow = true; m.receiveShadow = true; } }); return g;
+  if (!f) return null; const g = f(o, G); if (!g) return null; g.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) { m.castShadow = true; m.receiveShadow = true; } }); return g;
 }
 
 /* ---------- creatures ---------- */

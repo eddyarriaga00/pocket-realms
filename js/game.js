@@ -595,7 +595,7 @@ const KIND = {
   ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 28 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 18 },
 };
 const ELVL = { hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7, boar: 9 };
-const eLvl = e => ELVL[e.kind] + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : FLOOR === 5 ? 26 : 0);
+const eLvl = e => ELVL[e.kind] + (e.tier || 0) * 2 + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : FLOOR === 5 ? 26 : 0);
 const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light' };
 const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint' };
 const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Warden', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo' };
@@ -838,7 +838,7 @@ function updateBoss(dt) {
         setTimeout(() => { chat('', `Fight report · ${ts(t)}${pb ? ' (best!)' : ' · best ' + ts(best[FLOOR])} · you dealt ${Math.round(m.you)} (${Math.round(m.you / tot * 100)}%) · wanderers ${Math.round(m.them)} · you took ${m.took}`, 'sys'); toast(`⚔ Fight report: ${ts(t)}${pb ? ' · new best' : ''} · your damage ${Math.round(m.you / tot * 100)}% · taken ${m.took}`, 6000); }, 4600);
       }
       if (stag) {
-        P.stats.stags++; jlog('Brought down the Cinder Stag.', 'ok'); dropTrinket(P.x, P.y, 2);
+        P.stats.stags++; addGp(50); jlog('Brought down the Cinder Stag.', 'ok'); dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 30, ['#ff6a2b', '#ffd23a', '#fff1b8', '#2a2024', '#b8321c', '#ffffff'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+220 XP · Cinder antler · 12 ember motes${first ? ' · the gate to Floor 3 is open' : ''}`, 'clear', 4200);
         give('ember', 12, b.x, b.y - 30); give('cinder', 4, b.x, b.y - 40); give('antler', 1, b.x, b.y - 52); gainXP(220);
@@ -862,7 +862,7 @@ function updateBoss(dt) {
         give('essence', 20, b.x, b.y - 40); give('coin', 60, b.x, b.y - 52); give('iron', 8, b.x, b.y - 30); gainXP(320);
         chat('', 'The Tide Warden sank back into the water.', 'sys');
       } else {
-        P.bossKills++; jlog('The Hollow fell.', 'ok'); dropTrinket(P.x, P.y, 2);
+        P.bossKills++; addGp(50); jlog('The Hollow fell.', 'ok'); dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 36, ['#3f74a8', '#7be08f', '#5b93c8', '#bfe6ff', '#ffffff', '#1a2f5a'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+120 XP · the Hollow’s charm${first ? ' · the Ascent Gate is open' : ''}`, 'clear', 4200);
         give('essence', 15, b.x, b.y - 40); give('lantern', 1, b.x, b.y - 52); gainXP(120);
@@ -1179,6 +1179,7 @@ function useAction() {
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
+  { const hs = !boss && world.town && world.town.houses.find(h => h.kind !== 'home' && h.kind !== 'tower' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) return { k: { guild: 'Guild', inn: 'Rest', smith: 'Forge', store: 'Shop' }[hs.kind], hs }; }
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
   const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) return { k: 'Open', ca };
   const qb = nearest('qboard', P.x, P.y, 30);
@@ -1208,6 +1209,11 @@ function use() {
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
+  if (a.k === 'Guild') { jobsOpen ? closeJobs() : openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }); return; }
+  if (a.k === 'Forge') { toggleBag(true); setTab('craft'); return; }
+  if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn); shopOn = true; talkKey = ''; renderTalk(); return; }
+  if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A bed and a hot meal cost ${c} coins.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
+    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; flash = 0.25; sfx('quest'); banner('THE INN', 'WELL RESTED', `−${c} coins · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the inn.'); renderInv(); save(); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
   if (a.k === 'Sleep') {
@@ -2227,6 +2233,11 @@ function renderTalk() {
 const REP = [['Stranger', 0], ['Known', 30], ['Trusted', 80], ['Honoured', 160], ['Champion', 300]];
 const repRank = () => { const r = P.stats.rep || 0; let i = 0; while (i < REP.length - 1 && r >= REP[i + 1][1]) i++; return i; };
 const price = c => Math.max(1, Math.round(c * (1 - repRank() * 0.05)));
+// the Adventurers' Guild: every job, bounty, chapter and boss earns guild points, and each rank pays better
+const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for hire'], ['C', 260, 'Pathfinder'], ['B', 480, 'Veteran'], ['A', 800, 'Elite'], ['S', 1300, 'Legend']];
+const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
+const guildPay = n => Math.round(n * (1 + guildRank() * 0.12));
+function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} guild points`, '#ffd166'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('ADVENTURERS’ GUILD', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +${prize} coins`, 'level', 3800); sfx('level'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} in the Adventurers’ Guild.`, 'sys'); jlog(`The guild raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
@@ -2255,7 +2266,7 @@ $('#talk').addEventListener('click', e => {
   if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
   if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
-    delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10);
+    delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Frostmere · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
@@ -2319,7 +2330,7 @@ function jobsNow() {
   for (let i = 0; i < 3; i++) if (!list[i]) list[i] = rollJob(list);
   return list;
 }
-function openJobs(o) { jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
+function openJobs(o) { $('#jobbox header b').textContent = o && o.guild ? '🛡 Adventurers’ Guild' : '📋 Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
 function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
 // the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
 const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed camp fires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
@@ -2333,19 +2344,20 @@ function bounty() {
 function renderJobs() {
   if (!jobsOpen) return;
   const bo = bounty(), bok = bo.p >= bo.B[2];
-  $('#jobList').innerHTML = `<div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · <img src="${ICON_URL.coin}" alt="">60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
-    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL.coin}" alt="">${4 + FLOOR * 3} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+  const gr = guildRank(), gp = P.stats.gp || 0, gtop = gr === GUILD.length - 1;
+  $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} guild points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · <img src="${ICON_URL.coin}" alt="">60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL.coin}" alt="">${guildPay(4 + FLOOR * 3)} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
   $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
 }
 $('#jobbox').addEventListener('click', e => {
   if (e.target.closest('#jobClose')) { closeJobs(); sfx('ui'); return; }
-  if (e.target.closest('[data-bounty]') && jobsOpen) { const bo = bounty(); if (bo.st.claimed || bo.p < bo.B[2]) return; bo.st.claimed = true; P.stats.bounties = (P.stats.bounties || 0) + 1; addRep(10);
+  if (e.target.closest('[data-bounty]') && jobsOpen) { const bo = bounty(); if (bo.st.claimed || bo.p < bo.B[2]) return; bo.st.claimed = true; P.stats.bounties = (P.stats.bounties || 0) + 1; addRep(10); addGp(40);
     give('coin', 60, jobsOpen.x, jobsOpen.y - 32); dropTrinket(jobsOpen.x, jobsOpen.y, 2); gainXP(150); sfx('level'); banner('WEEKLY BOUNTY', 'CLAIMED', `${bo.B[1]} · +150 XP · 60 coins · a rare trinket`, 'level', 3000); chat('', `${P.name} claimed the weekly bounty.`, 'sys'); renderJobs(); renderInv(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-job]'); if (!b || !jobsOpen) return;
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
-  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4);
-  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', 4 + FLOOR * 3, jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#ffd23a', 14, 50, 0.7, -20);
+  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4); addGp(12);
+  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', guildPay(4 + FLOOR * 3), jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#ffd23a', 14, 50, 0.7, -20);
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
@@ -2386,6 +2398,19 @@ function goHome() {
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
   toast(hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to camp.'); toggleBag(false);
+}
+const ROOF2D = { guild: '#e2483f', inn: '#3f8fe0', smith: '#5d6680', store: '#2fb894', tower: '#4a7fe0' }, HOME2D = ['#f58a3a', '#9a78e0', '#f27a9e', '#62c25a', '#f2c23a'];
+function drawTown(o, ox, oy) { // the town in the flat view: bright roofs seen from above, with a doorstep on the side that faces the square
+  const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
+  if (o.type === 'lamppost') { vx.fillStyle = '#3a4256'; vx.fillRect(x - 1, y - 20, 2, 20); vx.fillStyle = clock.night ? '#ffe9a0' : '#cfd6e6'; vx.fillRect(x - 3, y - 25, 6, 6); return; }
+  if (o.type === 'well') { vx.fillStyle = '#8a93a7'; vx.fillRect(x - 8, y - 8, 16, 10); vx.fillStyle = '#5fb7e8'; vx.fillRect(x - 5, y - 6, 10, 5); vx.fillStyle = '#3f8fe0'; vx.fillRect(x - 10, y - 22, 20, 6); return; }
+  if (o.type === 'stall') { vx.fillStyle = '#a5754c'; vx.fillRect(x - 11, y - 10, 22, 10); for (let i = 0; i < 5; i++) { vx.fillStyle = i % 2 ? '#fff6e6' : (o.v ? '#3f8fe0' : '#e2483f'); vx.fillRect(x - 12 + i * 5, y - 24, 5, 9); } return; }
+  const w = o.w * T, h = o.h * T, c = ROOF2D[o.kind] || HOME2D[(o.n || 0) % 5], x0 = x - w / 2, y0 = y - h / 2;
+  vx.fillStyle = 'rgba(10,20,40,.28)'; vx.fillRect(x0 + 3, y0 + h - 2, w, 6);
+  vx.fillStyle = '#fbf0d8'; vx.fillRect(x0 + 2, y0 + h - 14, w - 4, 14); vx.fillStyle = '#7a4e32'; vx.fillRect(x - 4, y0 + h - 11, 8, 11);
+  vx.fillStyle = clock.night ? '#ffdf8a' : '#9fd8f5'; for (let i = 0; i < o.w; i++) if (Math.abs(x0 + 5 + i * T + 3 - x) > 7) vx.fillRect(x0 + 5 + i * T, y0 + h - 10, 6, 5);
+  vx.fillStyle = c; vx.fillRect(x0, y0 - 10, w, h - 4); vx.fillStyle = 'rgba(255,255,255,.22)'; vx.fillRect(x0, y0 - 10, w, (h - 4) / 2); vx.fillStyle = 'rgba(30,20,50,.35)'; vx.fillRect(x0, y0 - 10 + (h - 4) / 2 - 1, w, 2);
+  if (o.kind === 'guild') { vx.fillStyle = '#ffd166'; vx.fillRect(x - 3, y0 + h - 22, 6, 6); }
 }
 function drawQBoard(o, ox, oy) {
   const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
@@ -2583,7 +2608,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.19.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.20.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2646,15 +2671,20 @@ function mkE(kind, x, y, hp, fromBoss) {
   return { kind, x, y, hp, max: hp, t: rand(0, 2), hit: 0, kx: 0, ky: 0, fade: kind === 'shade' ? 0 : 1, hop: 0, air: 0, state: 'stalk', st: rand(1.5, 3), face: 1, fromBoss, h: 7, sh: rand(1.5, 3), walk: 0 };
 }
 function spawnEnemies(dt) {
-  spawnT -= dt; if (spawnT > 0) return; spawnT = 1; if (trial) return;
+  spawnT -= dt; if (spawnT > 0) return; if (trial) { spawnT = 1; return; }
+  // how many can be near you at once, and how fast they come: busier at night and on deeper floors, quick to refill an empty field, never inside the town
+  const hostile = enemies.filter(e => e.kind !== 'hare' && dist(e, P) < 340).length, cap = (clock.night ? 9 : 6) + Math.min(3, FLOOR - 1), safeR = world.town ? world.town.r + 24 : 100; let made = 0;
+  spawnT = hostile < cap / 3 ? 0.9 : clock.night ? 1.4 : 2.2; if (Math.hypot(P.x - world.spawn.x, P.y - world.spawn.y) < safeR - 60) spawnT = 3;
   const near = k => enemies.filter(e => e.kind === k && dist(e, P) < 320).length;
   const tryAt = (kind, pack = 1) => {
+    if (kind !== 'hare' && hostile + made >= cap) return;
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
       const t = world.tileAt(x, y);
-      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < 100 || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
+      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
-      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
+      const far = Math.hypot(x - world.spawn.x, y - world.spawn.y) / T, tier = kind === 'hare' ? 0 : far > 58 ? 2 : far > 34 ? 1 : 0; // the wilds get harder the further you walk from town
+      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
       if (kind === 'wolf') { sfx('howl'); chat('', 'Wolves are howling nearby.', 'sys'); }
       return;
     }
@@ -3464,6 +3494,7 @@ function draw() {
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
       else if (o.type === 'qboard') drawQBoard(o, ox, oy);
+      else if (o.type === 'house' || o.type === 'lamppost' || o.type === 'stall' || o.type === 'well') drawTown(o, ox, oy);
       else if (o.type === 'cache') drawCache(o, ox, oy);
       else if (o.type === 'trial' || o.type === 'pillar') drawTrialSite(o, ox, oy);
       else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const fx = Math.floor(o.x / T), fy = Math.floor(o.y / T), isF = (a, b) => { const q = o.piece === 'fence' && pieceAt(fx + a, fy + b); return q && (q.piece === 'fence' || q.piece === 'fgate'); }, up = isF(0, -1), side = isF(-1, 0) || isF(1, 0);
