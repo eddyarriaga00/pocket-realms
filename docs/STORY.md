@@ -1,6 +1,6 @@
 # The Long Dive
 
-The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Act I (chapters 1–10) is in the game as of v0.9.0. Acts II–V are planned below.
+The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Acts I and II (chapters 1–20) are in the game as of v0.9.1. Acts III–V are planned below.
 
 ## The premise
 
@@ -36,7 +36,8 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 | **Old Bram** | Frostmere camp | A carpenter who thinks he was an architect. Believes building a home is how you stay yourself. The first to learn you have no cap. |
 | **Pell** | Frostmere camp | A trader who copied the launch list into a ledger. He marks a cross by each diver who fades. |
 | **Nettle** | Frostmere camp | The camp cook. The only other person who can see the Margin. |
-| **Vara** | Cinderfall, Floor 2 | A diver who climbed alone and is half faded. She remembers the climb and almost nothing else. |
+| **Vara** | Cinderfall, Floor 2 | A smith who climbed alone and is half faded. She keeps a knotted cord of what she still remembers. |
+| **Maren** | (lost) | Vara's younger sister, diver 0412, who followed her into the dive. |
 | **Corin** | (lost) | Ilsa's shield-bearer. He held the line at the bell so she could run. |
 | **The Author** | (unknown) | Whoever wrote the Margin and built the tower for ten thousand and one. |
 
@@ -57,22 +58,24 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 
 Each chapter opens with a spoken scene from the quest giver, shows a chapter banner when you accept, pays XP, coins, items and camp standing, and ends with a line from the Margin that only you can see. Finished chapters can be re-read in MENU → Status → Story. Finishing Act I earns the title **the Unwritten**.
 
-## Act II · Ashfall (Floor 2) · planned
+## Act II · Ashfall (Floor 2) · in the game
 
-Floor 2 is Cinderfall, a burnt country. The divers who slipped past the Hollow early are here, capped and half faded.
+Floor 2 is Cinderfall, a burnt country. Six divers slipped past the Hollow on day twelve and have been here since, capped and fading. All ten chapters come from Vara except the last.
 
-| # | Chapter | What you do | Story beat |
-|---|---|---|---|
-| 11 | **Cinderfall** | Reach Floor 2 and speak to Vara | Vara climbed alone. She knows every path and cannot remember her own surname. |
-| 12 | **What Vara Kept** | Bring her 5 ember motes | She keeps a knotted cord: one knot for each thing she still remembers. There are four knots left. |
-| 13 | **Ash Boars** | Defeat 4 char boars | The boars charge in the same line Corin used to hold. The floors share what they take. |
-| 14 | **The Second Page** | Find 3 caches on Floor 2 | "The cap is not a wall. It is a hand held out flat. Someone is holding it." |
-| 15 | **A Light for Vara** | Buy the ember wisp and walk Vara's old road at night | Her first knot comes back: she had a sister in the dive. |
-| 16 | **The Kiln** | Clear the Kiln trial | The Kiln Tyrant drops a tag from the launch list. Diver 0412: Vara's sister. |
-| 17 | **Plate and Promise** | Forge the Cinderplate | Bram sends drawings up the gate. He is building a hall for those who come back. |
-| 18 | **Embers at Noon** | Defend the Floor 2 camp from a raid | The Lattice speaks to you directly for the first time: "Record 10,001. Stop." |
-| 19 | **The Ember Bell** | Ring it and defeat the Cinder Stag | Vara's sister is heard when the Stag falls. Vara ties a new knot. |
-| 20 | **Two Crosses Fewer** | Return to Pell on Floor 1 | The ledger now loses crosses every day. Pell starts a second column: *returned*. |
+| # | Chapter | From | What you do | What you learn |
+|---|---|---|---|---|
+| 11 | **Cinderfall** | Vara | Put out 4 ember sprites | Vara climbed alone. She knows every path and has forgotten the street she grew up on. She sees you are still growing. |
+| 12 | **What Vara Kept** | Vara | Bring 5 ember motes | Her cord: one knot for each memory of the outside. Forty at the start, four left. One is marked with two lines and she no longer knows why. |
+| 13 | **Ash Boars** | Vara | Bring down 4 char boars | The boars hold a line and charge on a count, as Corin did. What one floor takes, the next one uses. |
+| 14 | **The Second Page** | Vara | Find 3 hidden caches on Floor 2 | "The cap is not a wall. It is a hand held out flat. Someone is holding it." |
+| 15 | **A Light for Vara** | Vara | Take an ember wisp as a companion | Watching it follow you returns her fourth knot: a younger sister, who was in the dive. |
+| 16 | **The Kiln** | Vara | Clear the Kiln trial | The Tyrant drops a launch tag. Diver 0412: Maren, her sister. The rest of her is inside the Cinder Stag. |
+| 17 | **Plate and Promise** | Vara | Forge the Cinderplate | A drawing arrives from Bram: a hall with beds, "for the ones who come back". |
+| 18 | **Embers at Noon** | Vara | Defend the Floor 2 camp from a raid | The Lattice speaks to you directly: "Record 10,001. Stop." The Margin answers: "Do not." |
+| 19 | **The Ember Bell** | Vara | Defeat the Cinder Stag | Maren is heard as it falls: "you walk too fast." Vara ties her first new knot since day three. |
+| 20 | **Two Crosses Fewer** | Pell (Floor 1) | Bring the news to Pell | Pell rules a second column in the ledger: "returned". A third floor appears on the gate map. |
+
+Finishing Act II earns the title **the Returner**.
 
 ## Act III · The Quiet Floors (Floors 3–5) · planned
 

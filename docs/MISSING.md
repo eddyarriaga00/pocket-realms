@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.9.0).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.9.1).
 
 ## 1. Being online together
 
@@ -16,7 +16,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] **Chat.** One local channel with speech bubbles. No whisper, party, guild or world channels, no chat history, no mute or report.
 - [x] Party (up to three), party frames, shared XP bonus.
 - [x] Emotes.
-- [~] Duels against wanderers (v0.9.0). No duels between real players, arenas, battlegrounds or open-world flags.
+- [~] Duels against wanderers (v0.9.1). No duels between real players, arenas, battlegrounds or open-world flags.
 - [ ] Inspecting another real player's gear in detail, leaderboards, armoury pages.
 
 ## 2. Character
@@ -26,7 +26,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Races or factions.
 - [~] **Gear.** Five blades, one armour, one cloak, one pick, all crafted on a fixed ladder. No helmets, rings, trinkets or off-hands.
 - [~] **Loot.** Trinkets drop at random in four rarities with one bonus each. No armour or weapon drops, no set bonuses, no item comparison.
-- [~] Upgrades: hone the blade three times for +1 damage each (v0.9.0). No enchants or gems.
+- [~] Upgrades: hone the blade three times for +1 damage each (v0.9.1). No enchants or gems.
 - [ ] Transmog, dyes, cosmetic outfits. (The look creator covers hair, eyes, coat and scarf.)
 - [x] Titles shown by your name (11).
 - [~] Stats sheet. HP, food, warmth and XP only. No strength, crit, haste and so on.
@@ -42,8 +42,8 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] Monster variety: six kinds over two floors.
 - [~] Zones: two floors. No towns, caves, interiors you enter, or underwater areas.
 - [~] Reputation: camp standing with five ranks (v0.8.2); the job board refills as you go. No weekly quests, rival factions, seasonal events or holidays.
-- [~] Story: Act I of The Long Dive, ten chapters (v0.9.0); 40 more are outlined in STORY.md. No cutscenes or choices that matter yet.
-- [~] Exploration rewards: six hidden caches per floor (v0.9.0). No vistas or discovery XP for new areas.
+- [~] Story: Acts I and II of The Long Dive, twenty chapters (v0.9.1); 30 more are outlined in STORY.md. No cutscenes or choices that matter yet.
+- [~] Exploration rewards: six hidden caches per floor (v0.9.1). No vistas or discovery XP for new areas.
 - [~] Minigames: fishing. No cooking contests, races or card games.
 
 ## 4. Economy and professions
@@ -59,7 +59,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 ## 5. Travel and companions
 
 - [ ] Mounts.
-- [~] Fast travel: a homeward charm returns you to your bed or camp (v0.9.0). No flight paths or teleports between places.
+- [~] Fast travel: a homeward charm returns you to your bed or camp (v0.9.1). No flight paths or teleports between places.
 - [ ] Boats. (Bridges exist.)
 - [~] Companions: two pets that follow you, each with a small perk. No pet battles, names or levels.
 - [ ] Hired followers or summons.
@@ -69,9 +69,9 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [x] Minimap, world map, quest tracker, party frames, buffs, floating damage, build bar.
 - [ ] Action bars you arrange yourself, more than three skills, consumable quick slots.
 - [ ] Key rebinding, controller support, interface scale, colour-blind options.
-- [~] Enemy nameplates show levels (v0.9.0). No target frame with cast bars.
+- [~] Enemy nameplates show levels (v0.9.1). No target frame with cast bars.
 - [ ] Combat log, damage meter.
-- [~] Quest log with abandon (v0.9.0). No way to pick which quest the arrow follows.
+- [~] Quest log with abandon (v0.9.1). No way to pick which quest the arrow follows.
 - [ ] Tooltips that compare an item with the one you wear.
 - [ ] Languages other than English.
 - [~] Tutorial: the first quests teach the basics; there is no help page for building or parties.
@@ -79,10 +79,10 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 ## 7. World feel
 
 - [x] Day and night, blizzards, ambient critters, music that changes, living ground.
-- [~] Rain on Floor 1 (v0.9.0). No fog or seasons.
+- [~] Rain on Floor 1 (v0.9.1). No fog or seasons.
 - [ ] Voice or sound for the camp folk; more than a handful of them; shops and an inn.
 - [ ] Camp folk who walk about on a daily routine.
-- [~] World events: camp raids at midday (v0.9.0). No escorts, and only simulated players join.
+- [~] World events: camp raids at midday (v0.9.1). No escorts, and only simulated players join.
 
 ## What to build next, in order
 

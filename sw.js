@@ -1,6 +1,6 @@
 /* PocketRealms: service worker. Network first, cache as the fallback: online you always get the newest build,
    offline the last one you loaded still plays. (The same approach as the other Pocket games.) */
-const CACHE = 'pocketrealms-v45';
+const CACHE = 'pocketrealms-v46';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
