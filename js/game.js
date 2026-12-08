@@ -2065,8 +2065,27 @@ $('#talk').addEventListener('click', e => {
   }
   closeTalk(); sfx('ui');
 });
+function npcMove(dt) { // a daily routine: by day each one potters about their own spot; at night they sit around the shrine fire
+  npcs.forEach((n, i) => {
+    n.hx ??= n.x; n.hy ??= n.y; n.wt = (n.wt ?? rand(2, 6)) - dt;
+    const near = dist(n, P) < 44 || talkNpc === n;
+    if (near) { n.moving = false; return; }
+    if (n.wt <= 0 || !n.goal) {
+      n.wt = rand(5, 11);
+      n.goal = { x: n.hx, y: n.hy };
+      for (let k = 0; k < 8; k++) {
+        const g = clock.night ? (() => { const a = i / npcs.length * Math.PI * 2 + 0.4 + k * 0.5, r = 30 + k * 4; return { x: world.spawn.x + Math.cos(a) * r, y: world.spawn.y + 26 + Math.sin(a) * r * 0.55 }; })() : (() => { const a = rand(0, 6.28), r = rand(6, 26); return { x: n.hx + Math.cos(a) * r, y: n.hy + Math.sin(a) * r * 0.7 }; })();
+        if (walkable(g.x, g.y) && walkable((g.x + n.x) / 2, (g.y + n.y) / 2)) { n.goal = g; break; }
+      }
+    }
+    const dx = n.goal.x - n.x, dy = n.goal.y - n.y, d = Math.hypot(dx, dy);
+    n.moving = d > 2;
+    if (n.moving) { const sp = 20 * dt; n.x += dx / d * Math.min(sp, d); n.y += dy / d * Math.min(sp, d); n.face = faceAngle(Math.atan2(dy, dx)); n.walk = (n.walk || 0) + dt * 7; }
+    else if (clock.night) n.face = faceAngle(Math.atan2(world.spawn.y + 22 - n.y, world.spawn.x - n.x));
+  });
+}
 function npcTick() { // camp folk turn to face you; an open talk closes when you walk off
-  for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else n.face = 'down'; }
+  for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.moving && !clock.night) n.face = 'down'; }
   if (talkNpc) { if (P.dead || dist(talkNpc, P) > 50) closeTalk(); else renderTalk(); }
 }
 function drawNpcMark(n, ox, oy) { // "!" a quest to give, "?" one to hand in (grey while you are still on it)
@@ -3364,7 +3383,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt); duelTick(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt); duelTick(dt); npcMove(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
