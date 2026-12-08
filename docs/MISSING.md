@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.6).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.7).
 
 ## 1. Being online together
 
@@ -79,7 +79,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 ## 7. World feel
 
 - [x] Day and night, blizzards, ambient critters, music that changes, living ground.
-- [~] Rain on Floor 1 (v0.12.3). No fog or seasons.
+- [~] Rain (v0.12.3) and morning fog on every floor (v0.12.7): creatures notice you later in fog. No seasons.
 - [ ] Voice or sound for the camp folk; more than a handful of them; shops and an inn.
 - [x] Camp folk who walk about on a daily routine (v0.12.3).
 - [~] World events: camp raids at midday (v0.12.3). No escorts, and only simulated players join.
