@@ -1273,7 +1273,7 @@ function endRaid(won) {
   const here = dist(P, world.spawn) < 260 && !P.dead;
   chat('', 'The camp is safe.', 'sys');
   if (!here) { toast('The camp held without you.'); return; }
-  const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
+  const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; addRep(15); give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
   banner('WORLD EVENT', 'CAMP DEFENDED', `+${coins} coins · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
   setTimeout(() => botSay(pick(bots), pick(['we held!', 'gg all', 'that was close', 'nice work everyone'])), 900);
 }
@@ -1304,7 +1304,7 @@ function endTrial(won) {
   const c = world.trial, D = trialDef(); if (!trial) return; const secs = Math.round(time - trial.start); trial = null;
   enemies = enemies.filter(e => !e.trial); music(clock.night ? 'night' : 'day');
   if (!won) { toast(`${D.name} goes dark. Come back stronger.`, 3200); return; }
-  const day = (P.stats.trialDay ||= {}), first = day[FLOOR] !== clock.day; day[FLOOR] = clock.day; P.stats.trials = (P.stats.trials || 0) + 1;
+  const day = (P.stats.trialDay ||= {}), first = day[FLOOR] !== clock.day; day[FLOOR] = clock.day; P.stats.trials = (P.stats.trials || 0) + 1; addRep(8);
   const best = (P.stats.trialBest ||= {}); const rec = !best[FLOOR] || secs < best[FLOOR]; if (rec) best[FLOOR] = secs;
   give('coin', first ? 30 + FLOOR * 10 : 10, c.x, c.y - 24); gainXP(first ? 100 + FLOOR * 40 : 40); if (first) dropTrinket(c.x, c.y - 4, 2);
   banner('TRIAL CLEARED', D.name.toUpperCase(), `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${rec ? ' · new best' : ''}${first ? '' : ' · full loot again tomorrow'}`, 'clear', 4000);
@@ -1389,7 +1389,7 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
 const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
-  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3]];
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4]];
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
 function fishSpot() { // the first water within reach in the direction you face
@@ -1630,20 +1630,25 @@ function renderTalk() {
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
 }
+/* ---------- standing with the camp: earned by helping, spent on nothing. Each rank knocks 5% off shop prices ---------- */
+const REP = [['Stranger', 0], ['Known', 30], ['Trusted', 80], ['Honoured', 160], ['Champion', 300]];
+const repRank = () => { const r = P.stats.rep || 0; let i = 0; while (i < REP.length - 1 && r >= REP[i + 1][1]) i++; return i; };
+const price = c => Math.max(1, Math.round(c * (1 - repRank() * 0.05)));
+function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
-  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role} · you have <img src="${ICON_URL.coin}" alt="coins"> ${P.inv.coin || 0}</small>`;
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have <img src="${ICON_URL.coin}" alt="coins"> ${P.inv.coin || 0}</small>`;
   $('#talkText').textContent = '';
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em><img src="${ICON_URL.coin}" alt="coins">${price}</em></button>`;
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
-  $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, v, 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>`;
+  $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, price(v), 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>`;
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
 $('#talk').addEventListener('click', e => {
   if (!talkNpc) return;
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]');
-  if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = talkNpc.shop[k]; if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
+  if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -1653,7 +1658,7 @@ $('#talk').addEventListener('click', e => {
   if (a === 'accept' && q) { nq().on[q.id] = { base: q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); closeTalk(); renderQuest(); save(); return; }
   if (a === 'done' && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
-    delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1;
+    delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
     banner('QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
@@ -1710,7 +1715,7 @@ $('#jobbox').addEventListener('click', e => {
   const b = e.target.closest('[data-job]'); if (!b || !jobsOpen) return;
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
-  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1;
+  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4);
   give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', 4 + FLOOR * 3, jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#ffd23a', 14, 50, 0.7, -20);
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
@@ -1859,6 +1864,7 @@ const MENU = {
       ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${Math.round(x.xp / 5)} coins</small><button class="chip" data-drop="${x.id}">Abandon</button></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
+      <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
       <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
