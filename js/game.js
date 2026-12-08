@@ -133,6 +133,7 @@ const FEATS = [
   ['tide2', 'Tidebreaker', 'Defeat the Tide Warden', () => (P.stats.tides || 0) >= 1],
   ['glass', 'Glasswalker', 'Reach Floor 4', () => P.maxFloor >= 4],
   ['mirror', 'Unmirrored', 'Defeat the Mirror', () => (P.stats.mirrors || 0) >= 1],
+  ['run', 'Swift hooves', 'Finish an elk run in under 60 seconds', () => (P.stats.runBest || 999) < 60],
   ['elk', 'Rider', 'Buy the frost elk and ride it', () => (P.stats.rides || 0) >= 1],
   ['spire', 'Stairclimber', 'Reach the Spire', () => P.maxFloor >= 5],
   ['lattice', 'Uncounted', 'Defeat the Lattice', () => (P.stats.lattice || 0) >= 1],
@@ -1452,6 +1453,39 @@ function ride(on = !P.riding) {
   if (on && (boss || trial || duel || P.dead)) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
   P.riding = on; sfx(on ? 'pickup' : 'ui'); burst(P.x, P.y - 4, '#eef5fc', 8, 30, 0.4); if (on) { P.stats.rides = (P.stats.rides || 0) + 1; float(P.x, P.y - 40, 'Mounted', '#cfeaff'); }
 }
+/* ---------- the elk run: eight glowing gates in a loop round the camp, ridden in order against the clock ---------- */
+let run = null;
+function startRun() {
+  if (!(P.stats.mounts || []).includes('elk')) return;
+  if (boss || trial || duel || raid || P.dead || clock.hollowAt) { toast('Not now. Finish the fight first.'); sfx('deny'); return; }
+  const c = world.spawn, a0 = Math.atan2(P.y - c.y, P.x - c.x), gates = [];
+  for (let i = 0; i < 8; i++) {
+    const a = a0 + (i + 1) / 8 * Math.PI * 2; let g = null;
+    for (let k = 0; k < 24 && !g; k++) { const d = 230 + (k % 6) * 22 - (k > 11 ? 120 : 0), x = c.x + Math.cos(a + (k % 3 - 1) * 0.12) * d, y = c.y + Math.sin(a + (k % 3 - 1) * 0.12) * d * 0.8; if (walkable(x, y) && !blocked(x, y, 8)) g = { x, y }; }
+    if (g) gates.push(g);
+  }
+  if (gates.length < 5) { toast('No clear track here. Try again from another side of camp.'); sfx('deny'); return; }
+  if (!P.riding) ride(true);
+  run = { gates, i: 0, t0: time }; toggleBag(false); qtT = 0;
+  banner('ELK RUN', `${gates.length} GATES`, 'Ride through each glowing gate in order. Leave the saddle and the run ends.', '', 2600); sfx('quest');
+}
+function endRun(why) { if (!run) return; run = null; qtT = 0; if (why) { toast(why); sfx('deny'); } }
+function updateRun() {
+  if (!run) return;
+  if (!P.riding || P.dead || boss || trial || duel) return endRun('You left the saddle. The run is over.');
+  const t = time - run.t0; if (t > 150) return endRun('Too slow. The gates fade.');
+  const g = run.gates[run.i];
+  if (Math.hypot(P.x - g.x, (P.y - g.y) * 1.3) < 18) {
+    run.i++; sfx('pickup'); burst(g.x, g.y - 8, '#ffd23a', 14, 50, 0.5, -30); rings.push({ x: g.x, y: g.y - 4, r: 22, max: 0.4, life: 0.4, col: '#ffd23a' }); qtT = 0;
+    if (run.i >= run.gates.length) {
+      const secs = Math.round(t * 10) / 10, best = P.stats.runBest, first = !best;
+      if (!best || secs < best) P.stats.runBest = secs;
+      const xp = 30 + FLOOR * 10; gainXP(xp); if (first) P.inv.coin = (P.inv.coin || 0) + 20;
+      banner('ELK RUN · DONE', secs + ' SECONDS', !best ? `First run! +${xp} XP · +20 coins` : secs < best ? `New best, ${(best - secs).toFixed(1)}s faster · +${xp} XP` : `Best ${best}s · +${xp} XP`, '', 3000);
+      sfx('level'); chat('', `${P.name} rode the elk run in ${secs}s.`, 'sys'); run = null; renderInv(); checkFeats(); save();
+    }
+  }
+}
 { const k = document.createElement('canvas'); k.width = k.height = 34; drawElk(k.getContext('2d'), 15, 33, 1, 0, false); ICON_URL['mount:elk'] = k.toDataURL(); ITEM_NAMES['mount:elk'] = 'Mount: frost elk'; }
 function petTick(dt) {
   const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
@@ -2336,7 +2370,7 @@ const MENU = {
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
       <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
-      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button></div>` : ''}
+      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
@@ -2416,7 +2450,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.12. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.13. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2427,6 +2461,7 @@ $('#tabbody').addEventListener('click', e => {
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
   if (t.closest('[data-ride]')) { ride(); renderBag(); return; }
+  if (t.closest('[data-run]')) { startRun(); return; }
   if (t.closest('[data-home]')) { goHome(); return; }
   const tk = t.closest('[data-track]'); if (tk) { P.track = P.track === tk.dataset.track ? null : tk.dataset.track; qtT = 0; sfx('ui'); toast(P.track ? 'The arrow now follows this quest.' : 'The arrow follows the main quest again.'); questHtml = ''; renderBag(); save(); return; }
   const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
@@ -2704,7 +2739,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt);
+  if (started && !P.dead) checkRegion(dt); updateRun();
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf = 0; P.dashBuf = 0; updateSurvival(dt); }
@@ -2948,7 +2983,7 @@ function drawDecal(d, ox, oy) {
   else { vx.fillStyle = '#c3cfe0'; vx.fillRect(x - 3, y - 1, 2, 1); vx.fillRect(x + 1, y, 3, 1); vx.fillRect(x - 1, y + 1, 1, 1); }
   vx.globalAlpha = 1;
 }
-function questTarget() { // a tracked camp-folk quest first, then the main line, then whoever has the next story chapter
+function questTarget() { if (run) return run.gates[run.i]; // a tracked camp-folk quest first, then the main line, then whoever has the next story chapter
   if (P.track) {
     const n = npcs.find(n => n.id === P.track), x = n && npcQuest(n);
     if (!x || !nq().on[x.id]) P.track = null;
@@ -3441,6 +3476,14 @@ function draw() {
   const sc = S * DPR, toS = (x, y) => [(x - ox) * sc, (y - oy) * sc];
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
+  if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
+    for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
+      ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#ffd23a' : '#cfe0f2';
+      ux.beginPath(); ux.ellipse(x, y, 14 * sc * pu, 6 * sc * pu, 0, 0, Math.PI * 2); ux.stroke();
+      if (nx) { const gr = ux.createLinearGradient(0, y - 40 * sc, 0, y); gr.addColorStop(0, 'rgba(255,210,58,0)'); gr.addColorStop(1, 'rgba(255,210,58,.35)'); ux.fillStyle = gr; ux.fillRect(x - 12 * sc, y - 40 * sc, 24 * sc, 40 * sc); }
+      label(x, y - 8 * sc, String(i + 1), nx ? '#ffd23a' : '#cfe0f2', nx ? 13 : 10); ux.globalAlpha = 1; }
+    label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#ffd23a', 14);
+  }
   for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
   for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
@@ -3798,5 +3841,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { questTarget, openTalk, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { questTarget, openTalk, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
