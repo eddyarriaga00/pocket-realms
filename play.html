@@ -41,7 +41,7 @@
   <div class="tr">
     <canvas id="mini" width="128" height="128" aria-label="Map"></canvas>
     <button id="who">● 1 here</button>
-    <div class="trrow"><button id="bBag" aria-label="Menu: bag, crafting and feats"><i>☰</i><span> MENU</span></button><button id="bBuild" aria-label="Build mode"><i>⚒</i><span> BUILD</span></button><button id="bChat" aria-label="Chat and emotes"><i>💬</i><span> CHAT</span></button><button id="mute" aria-label="Sound on or off">♪ on</button></div>
+    <div class="trrow"><button id="bBag" aria-label="Menu: bag, crafting and feats"><i>☰</i><span> MENU</span></button><button id="bJournal" aria-label="Journal: story, tasks and notes"><i>📖</i><span> JOURNAL</span></button><button id="bBuild" aria-label="Build mode"><i>⚒</i><span> BUILD</span></button><button id="bChat" aria-label="Chat and emotes"><i>💬</i><span> CHAT</span></button><button id="mute" aria-label="Sound on or off">♪ on</button></div>
   </div>
   <div id="bossbar"><b>THE HOLLOW</b><small>FLOOR BOSS</small><div><i id="bossHp"></i></div></div>
   <div id="toast"></div>
@@ -92,6 +92,14 @@
   </div>
 </div>
 
+<div id="journal" role="dialog" aria-modal="true" aria-label="Journal">
+  <div class="jbook">
+    <header><h2 id="jTitle">Story</h2><button id="jClose" aria-label="Close journal">✕</button></header>
+    <div id="jBody"></div>
+    <nav id="jTabs"><button data-j="story"><i>📖</i>Story</button><button data-j="tasks"><i>✔</i>Tasks</button><button data-j="notes"><i>✎</i>Notes</button></nav>
+  </div>
+</div>
+
 <div id="map" role="dialog" aria-modal="true" aria-label="Map">
   <div class="mapwrap">
     <header class="mhead"><div class="mwho"><small id="mapFloor">FLOOR 1</small><b id="mapName">Frostmere</b></div><span class="mpause">❚❚ PAUSED</span><button id="mapClose" class="x" aria-label="Close map">✕</button></header>
@@ -102,8 +110,8 @@
 
 <div id="start" class="screen on">
   <div class="card">
-    <p class="kick" id="kick">PocketRealms · v0.18 · Now in 3D</p>
-    <h1>Survive<br>the <em>Hollow</em></h1>
+    <p class="kick" id="kick">PocketRealms · v0.19 · Now in 3D</p>
+    <h1><span>Pocket</span><em>Realms</em><small>Survive the Hollow</small></h1>
     <div class="cont" id="cont">
       <canvas id="contAv" width="24" height="31" aria-hidden="true"></canvas>
       <div><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
@@ -121,6 +129,8 @@
     <label id="nameRow">Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
     <button id="enter" class="go">Dive in</button>
     <button id="editLook" class="ghost">Change look or name</button>
+    <div class="srow"><button id="bSaves" type="button">💾 Saves</button><button id="bSnd" type="button">♪ Sound on</button></div>
+    <div id="saves" hidden></div>
     <details class="help">
       <summary>How to play</summary>
       <table>

@@ -47,6 +47,7 @@ function noise({ dur = 0.1, vol = 0.2, f = 1200, f2 = null, q = 1, type = 'bandp
 const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 
 const SFX = {
+  page: () => { noise({ dur: 0.16, vol: 0.12, f: vary(3200), f2: 1200, q: 0.6 }); noise({ dur: 0.08, vol: 0.07, f: 5200, f2: 2600, q: 0.9, at: 0.09 }); },
   swing: () => noise({ dur: 0.09, vol: 0.16, f: vary(2600), f2: 900, q: 0.8 }),
   swing3: () => { noise({ dur: 0.14, vol: 0.22, f: vary(3200), f2: 700, q: 0.7 }); tone({ type: 'triangle', f: 900, f2: 1600, dur: 0.08, vol: 0.05 }); },
   hit: () => { tone({ type: 'square', f: vary(220), f2: 70, dur: 0.09, vol: 0.18 }); noise({ dur: 0.05, vol: 0.2, f: 1800, q: 1.5 }); },

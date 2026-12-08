@@ -37,7 +37,7 @@ addEventListener('resize', resize); resize();
 
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
-const SAVE_KEY = 'pocketrealms.save.v2';
+const SLOT = (() => { try { return Math.min(3, Math.max(1, +localStorage.getItem('pocketrealms.slot') || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i), SAVE_KEY = slotKey(SLOT);
 let FLOOR = (() => { try { const q = +new URLSearchParams(location.search).get('floor'); if (FLOORS[q]) return q; const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return FLOORS[s && s.floor] ? s.floor : 1; } catch { return 1; } })();
 let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
 let ground = renderGround(world);
@@ -309,7 +309,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true; unlock();
   if (!started || P.dead) return;
   if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
@@ -339,8 +339,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit5') useArt('cross');
   if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) closeJournal(); else openJournal(); }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
-  if (e.code === 'Escape') { toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
+  if (e.code === 'Escape') { closeJournal(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyR' && !buildOn) { ride(); return; }
@@ -371,7 +372,7 @@ function readKeys() {
 function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
 // floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null, bTap = null;
-const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open');
+const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open');
 addEventListener('touchstart', e => {
   unlock();
   if (!started || P.dead || overlayOpen()) return;
@@ -421,7 +422,7 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
 }
 function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
-const SET = (() => { try { return { shake: true, autocam: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true, autocam: true }; } })();
+const SET = (() => { try { return { shake: true, autocam: true, jpop: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true, autocam: true }; } })();
 function applyUi() { document.documentElement.style.setProperty('--ui', (SET.ui || 100) / 100); }
 applyUi();
 const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
@@ -837,7 +838,7 @@ function updateBoss(dt) {
         setTimeout(() => { chat('', `Fight report · ${ts(t)}${pb ? ' (best!)' : ' · best ' + ts(best[FLOOR])} · you dealt ${Math.round(m.you)} (${Math.round(m.you / tot * 100)}%) · wanderers ${Math.round(m.them)} · you took ${m.took}`, 'sys'); toast(`⚔ Fight report: ${ts(t)}${pb ? ' · new best' : ''} · your damage ${Math.round(m.you / tot * 100)}% · taken ${m.took}`, 6000); }, 4600);
       }
       if (stag) {
-        P.stats.stags++; dropTrinket(P.x, P.y, 2);
+        P.stats.stags++; jlog('Brought down the Cinder Stag.', 'ok'); dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 30, ['#ff6a2b', '#ffd23a', '#fff1b8', '#2a2024', '#b8321c', '#ffffff'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+220 XP · Cinder antler · 12 ember motes${first ? ' · the gate to Floor 3 is open' : ''}`, 'clear', 4200);
         give('ember', 12, b.x, b.y - 30); give('cinder', 4, b.x, b.y - 40); give('antler', 1, b.x, b.y - 52); gainXP(220);
@@ -861,7 +862,7 @@ function updateBoss(dt) {
         give('essence', 20, b.x, b.y - 40); give('coin', 60, b.x, b.y - 52); give('iron', 8, b.x, b.y - 30); gainXP(320);
         chat('', 'The Tide Warden sank back into the water.', 'sys');
       } else {
-        P.bossKills++; dropTrinket(P.x, P.y, 2);
+        P.bossKills++; jlog('The Hollow fell.', 'ok'); dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 36, ['#3f74a8', '#7be08f', '#5b93c8', '#bfe6ff', '#ffffff', '#1a2f5a'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+120 XP · the Hollow’s charm${first ? ' · the Ascent Gate is open' : ''}`, 'clear', 4200);
         give('essence', 15, b.x, b.y - 40); give('lantern', 1, b.x, b.y - 52); gainXP(120);
@@ -1147,7 +1148,7 @@ function travel(f) {
   traveling = true; P.art = null; holdAtk = false; save();
   dive(() => {
     traveling = false;
-    banner('FLOOR ' + f, FLOORS[f].name.toUpperCase(), FLOORS[f].sub, '', 3400);
+    banner('FLOOR ' + f, FLOORS[f].name.toUpperCase(), FLOORS[f].sub, '', 3400); jlog(`Came to Floor ${f}, ${FLOORS[f].name}.`);
     const fresh = Object.values(ARTS).filter(a => a.floor === f && artOpen(a) && !P.feats['art_' + a.key]);
     for (const a of fresh) P.feats['art_' + a.key] = true;
     if (fresh.length) banner('NEW SWORD ARTS', fresh.map(a => a.name).join(' · '), 'Set them in MENU → Sword arts, or press 4 and 5', 'level', 3200);
@@ -2250,11 +2251,11 @@ $('#talk').addEventListener('click', e => {
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
-  if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); closeTalk(); renderQuest(); save(); return; }
+  if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
   if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
   if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
-    delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10);
+    delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Frostmere · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
@@ -2559,7 +2560,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div><div class="setting" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
+      <div class="sec">Display</div><div class="setting" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Journal opens itself', 'Your journal pops up when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
@@ -2582,7 +2583,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.18.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.19.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3707,6 +3708,63 @@ const mini = $('#mini'), mx = mini.getContext('2d');
 let hudT = 0, lastUse = '', partyHtml = '';
 const artBtns = [...document.querySelectorAll('#btns .art')];
 let questHtml = '';
+/* the journal: a paper book that opens over the world. The story so far, what to do next, and pages you write yourself */
+const ACT_NAMES = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward'];
+let jTab = 'story', jNoteOpen = null, jNew = null;
+const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
+function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); $('#bJournal').classList.add('has'); }
+function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); $('#bJournal').classList.remove('has'); sfx(fresh ? 'page' : 'ui'); renderJournal(); }
+function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
+const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const J_PAGES = {
+  story() {
+    const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
+    let h = '';
+    if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
+      h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${ACT_NAMES[Math.ceil(now.ch / 10)]}</small><h3>Chapter ${now.ch}<br><em>${now.title}</em></h3>
+        ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : now.goal}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.track === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
+          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' at the camp' : ' on Floor ' + g.f}</b></div></div>`}</article>`; }
+    else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
+    h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
+    if (!done.length) h += '<p class="jempty">Ten thousand divers. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
+    for (const q of done.slice().reverse()) { const note = (P.stats.jn || {})[q.id] || '';
+      h += `${q.ch % 10 === 0 || q === done[done.length - 1] ? `<h5 class="jact">${ACT_NAMES[Math.ceil(q.ch / 10)]}</h5>` : ''}<article class="jentry"><h3>${q.ch}. ${q.title}</h3><p>${jesc(q.beat)}</p><p class="jmargin">✦ ${jesc(q.sys)}</p>
+        ${jNoteOpen === q.id ? `<textarea class="jwrite" data-jn="${q.id}" maxlength="400" placeholder="Write your own thoughts here…">${jesc(note)}</textarea><button class="jbtn small" data-jnclose>Done writing</button>` : note ? `<p class="jmine" data-jnopen="${q.id}">✎ ${jesc(note)}</p>` : `<button class="jbtn small ghost" data-jnopen="${q.id}">✎ Add your own note</button>`}</article>`; }
+    return h;
+  },
+  tasks() {
+    const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
+    const tr = id => `<button class="jpin ${P.track === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
+    let h = ''; const q = QUESTS[P.quest], now = storyNow();
+    if (q) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
+    h += `<h4 class="jsec">Story</h4>`;
+    if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : now.goal, nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1); } else h += '<p class="jempty">The story is told.</p>';
+    const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && !x.ch && nq().on[x.id]), offers = npcs.filter(n => { const x = npcQuest(n); return x && !x.ch && !nq().on[x.id]; });
+    h += `<h4 class="jsec">Requests <em>${on.length} taken</em></h4>` + (on.map(([n, x]) => row('◆', x.title, (nqProg(x) >= x.n ? 'Return to ' : 'For ') + n.name + ' · ' + x.goal, nqProg(x), x.n, tr(x.id))).join('') + offers.map(n => row('!', `${n.name} has a request`, 'Look for the gold ! at the camp', 0, 1, '', 'offer')).join('') || '<p class="jempty">Nobody needs anything right now.</p>');
+    h += `<h4 class="jsec">Job board <em>${P.stats.jobsDone || 0} done</em></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
+    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · 60 coins · a rare trinket', bo.p, bo.B[2]);
+    return h;
+  },
+  notes() {
+    const log = (P.stats.log || []).slice().reverse();
+    return `<h4 class="jsec">My notes</h4><textarea class="jwrite big" id="jNotes" maxlength="4000" placeholder="This page is yours. Plans, places to go back to, names to remember…">${jesc(P.stats.notes || '')}</textarea>
+      <h4 class="jsec">Diary <em>Day ${clock.day}</em></h4><div class="jadd"><input id="jLine" maxlength="140" placeholder="Write a line for today…"><button class="jbtn small" data-jadd>Write</button></div>
+      ${log.map(e => `<div class="jlog ${e.k}"><b>Day ${e.d}${e.f > 1 ? ' · F' + e.f : ''}</b><span>${e.k === 'me' ? '✎ ' : ''}${jesc(e.t)}</span></div>`).join('') || '<p class="jempty">The diary fills in as things happen to you.</p>'}`;
+  },
+};
+function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
+$('#journal').addEventListener('click', e => { const t = e.target;
+  if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); return; }
+  const tb = t.closest('[data-j]'); if (tb) { jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal(); $('#jBody').scrollTop = 0; return; }
+  const tk = t.closest('[data-jtrack]'); if (tk) { P.track = P.track === tk.dataset.jtrack ? null : tk.dataset.jtrack; qtT = 0; questHtml = ''; sfx('ui'); renderJournal(); save(); return; }
+  const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
+  if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
+  if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); $('#bJournal').classList.remove('has'); sfx('page'); renderJournal(); save(); } return; }
+});
+$('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
+$('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
+$('#bJournal').addEventListener('click', () => openJournal());
+$('#quest').addEventListener('click', () => openJournal('tasks'));
 function renderQuest() { // the main quest, then up to three quests from the camp folk
   const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
   let h = q ? `<b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b><small>${q.tip}</small>` : on.length ? '' : `<b>★ Free roam</b><small>${npcs.some(n => npcState(n) === 'offer') ? 'The camp folk have work for you. Look for the gold !' : 'All quests done. Chase feats and jobs.'}</small>`;
@@ -3899,6 +3957,23 @@ $('#shuffle').addEventListener('click', () => { // a random look, and the chips 
   for (const [sel, field, items] of OPTS) { const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
   P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui');
 });
+/* save slots: three journeys kept side by side, picked on the title screen, with a backup you can copy out and paste back */
+let slotArm = 0;
+function renderSaves() {
+  const rd = i => { try { return JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); } catch { return null; } };
+  $('#saves').innerHTML = [1, 2, 3].map(i => { const d = rd(i), cur = i === SLOT;
+    return `<div class="slotc ${cur ? 'cur' : ''} ${d ? '' : 'empty'}"><i>${i}</i><div><b>${d ? jesc(d.name || 'Wanderer') : 'Empty slot'}</b><small>${d ? `Lv ${d.lvl || 1} · Floor ${d.floor || 1} · Day ${d.day || 1}` : 'Start a new journey here'}</small></div>${cur ? '<em>Playing</em>' : `<button data-slot-go="${i}">${d ? 'Load' : 'New'}</button>`}${d ? `<button class="del" data-slot-del="${i}" aria-label="Delete slot ${i}">${slotArm === i ? 'Sure?' : '🗑'}</button>` : ''}</div>`; }).join('') +
+    `<details class="backup"><summary>Backup this journey</summary><p>Copy the code somewhere safe. Paste a code here to bring a journey back into slot ${SLOT}.</p><textarea id="saveCode" placeholder="Paste a backup code here…"></textarea><div class="srow"><button data-save-copy>Copy my code</button><button data-save-load>Restore from code</button></div></details>`;
+}
+$('#bSaves').addEventListener('click', () => { const s = $('#saves'); s.hidden = !s.hidden; slotArm = 0; if (!s.hidden) renderSaves(); sfx('ui'); });
+$('#saves').addEventListener('click', e => { const t = e.target, go = t.closest('[data-slot-go]'), del = t.closest('[data-slot-del]');
+  if (go) { localStorage.setItem('pocketrealms.slot', go.dataset.slotGo); location.href = location.pathname + location.search; return; }
+  if (del) { const i = +del.dataset.slotDel; if (slotArm !== i) { slotArm = i; renderSaves(); return; } localStorage.removeItem(slotKey(i)); if (i === SLOT) { location.href = location.pathname + location.search; return; } slotArm = 0; renderSaves(); return; }
+  if (t.closest('[data-save-copy]')) { const raw = localStorage.getItem(SAVE_KEY); if (!raw) { toastStart('Nothing saved in this slot yet.'); return; } const code = 'PR1:' + btoa(unescape(encodeURIComponent(raw))); $('#saveCode').value = code; $('#saveCode').select(); (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toastStart('Backup code copied.'), () => toastStart('Code is in the box. Copy it from there.')); return; }
+  if (t.closest('[data-save-load]')) { try { const v = $('#saveCode').value.trim(); if (!v.startsWith('PR1:')) throw 0; const raw = decodeURIComponent(escape(atob(v.slice(4)))), d = JSON.parse(raw); if (!d || typeof d !== 'object' || !d.inv) throw 0; localStorage.setItem(SAVE_KEY, raw); location.href = location.pathname + location.search; } catch { toastStart('That code doesn’t look right.'); } }
+});
+function toastStart(m) { const k = $('#kick'); k.dataset.t ||= k.textContent; k.textContent = m; clearTimeout(toastStart.t); toastStart.t = setTimeout(() => { k.textContent = k.dataset.t; }, 2600); }
+$('#bSnd').addEventListener('click', () => { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on';
 const contAv = $('#contAv').getContext('2d');
 const pv = $('#preview'), pvx = pv.getContext('2d');
 let pvT = 0;
@@ -4001,5 +4076,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
