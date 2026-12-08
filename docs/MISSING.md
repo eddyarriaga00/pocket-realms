@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.7.3).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.7.4).
 
 ## 1. Being online together
 
@@ -50,7 +50,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 - [x] Money: coins from creatures, quests, jobs and selling.
 - [~] Vendors: three traders buy and sell. No repair or buy-back.
-- [~] **Professions.** You can chop, mine, cook, smelt, farm and build, but none of them has a skill level, recipes to learn or specialisations.
+- [~] **Professions.** Woodcutting, mining, cooking, fishing and building have skill levels with bonuses. No recipes to learn or specialisations.
 - [~] Fishing is in, and one potion (red tonic) is sold. No herbalism, alchemy, tailoring or jewelcrafting.
 - [x] Housing: build freely, furniture, trophies, chests, gardens. (Stronger here than most MMORPGs.)
 - [ ] Inventory limits, bags, a bank. (Chests cover storage.)
@@ -61,7 +61,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Mounts.
 - [ ] Fast travel: flight paths, hearthstone, teleports. (Only the floor gate.)
 - [ ] Boats. (Bridges exist.)
-- [ ] Pets and companions, pet battles.
+- [~] Companions: two pets that follow you, each with a small perk. No pet battles, names or levels.
 - [ ] Hired followers or summons.
 
 ## 6. Interface and comfort
@@ -86,8 +86,6 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## What to build next, in order
 
-4. A pet companion.
-5. Profession skill levels.
 7. A small dungeon on each floor.
 8. Classes or weapon types (bow, staff) so a party has roles.
 9. Real online servers (M3): everything in section 1 depends on it.

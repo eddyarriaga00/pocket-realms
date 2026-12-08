@@ -98,6 +98,8 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['pet', 'Best friend', 'Get a companion', () => (P.stats.pets || []).length >= 1],
+  ['skill', 'Practised hand', 'Reach level 5 in any skill', () => Object.keys(SKILLS).some(k => skillLvl(k) >= 5)],
   ['rare', 'Trophy hunter', 'Defeat a rare creature', () => (P.stats.rares || 0) >= 1],
   ['angler', 'Angler', 'Catch 10 fish', () => (P.stats.fish || 0) >= 10],
   ['merchant', 'Haggler', 'Earn 50 coins by selling', () => (P.stats.sold || 0) >= 50],
@@ -492,10 +494,11 @@ function harvest(o) {
   if (o.type === 'rock' && o.ore && !P.pick) { float(o.x, o.y - 12, 'Needs a Stone Pick', '#ffb347'); sfx('deny'); return; }
   P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025); impacts.push({ x: o.x, y: o.y - (o.type === 'tree' ? 10 : 5), life: 0.1, max: 0.1 });
   if (o.type === 'tree') {
-    o.hp--; sfx('chop'); give('wood', 1, o.x, o.y - 14); gainXP(1); burst(o.x, o.y - 10, o.charred ? '#3a2e2c' : o.ember ? '#ff8a3a' : o.snowy ? '#eef5fc' : '#4f9e7f', 5, 30);
+    o.hp--; sfx('chop'); give('wood', 1, o.x, o.y - 14); skillUp('wood'); if (skillLuck('wood')) give('wood', 1, o.x, o.y - 24); gainXP(1); burst(o.x, o.y - 10, o.charred ? '#3a2e2c' : o.ember ? '#ff8a3a' : o.snowy ? '#eef5fc' : '#4f9e7f', 5, 30);
     if (o.hp <= 0) { o.down = true; o.regrow = 100; sfx('fell'); give('wood', 2, o.x, o.y - 22, true); burst(o.x, o.y - 12, '#6b4630', 10, 50); shake(0.15); }
   } else if (o.type === 'rock') {
     o.hp--; sfx('mine');
+    skillUp('mine'); if (skillLuck('mine')) give(o.ore && o.basalt ? 'cinder' : o.ore ? 'iron' : 'stone', 1, o.x, o.y - 18);
     if (o.ore && o.basalt) { give('cinder', 1, o.x, o.y - 8); gainXP(3); burst(o.x, o.y - 4, '#ff5a3a', 6, 35); burst(o.x, o.y - 4, '#ffd23a', 3, 25); }
     else if (o.ore) { give('iron', 1, o.x, o.y - 8); gainXP(2); burst(o.x, o.y - 4, '#ffb347', 6, 35); }
     else { give('stone', 1, o.x, o.y - 8); gainXP(1); burst(o.x, o.y - 4, '#aab4c5', 6, 35); }
@@ -1062,12 +1065,13 @@ function use() {
       P.stats.restXP = 60 + P.lvl * 20 + cosy * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', cosy ? `Fully healed · well rested · cosy home ×${cosy}: more bonus XP` : 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
     return;
   }
-  if (a.k === 'Cook all') { const n = (P.inv.meat || 0) + (P.inv.fish || 0); P.inv.cooked = (P.inv.cooked || 0) + (P.inv.meat || 0); P.inv.cfish = (P.inv.cfish || 0) + (P.inv.fish || 0); P.inv.meat = 0; P.inv.fish = 0; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} cooked`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
+  if (a.k === 'Cook all') { const n = (P.inv.meat || 0) + (P.inv.fish || 0); P.inv.cooked = (P.inv.cooked || 0) + (P.inv.meat || 0); P.inv.cfish = (P.inv.cfish || 0) + (P.inv.fish || 0); P.inv.meat = 0; P.inv.fish = 0; P.stats.cooked += n; skillUp('cook', n); a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} cooked`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
   if (a.k === 'Smelt') { P.inv.stone -= 4; P.inv.wood -= 1; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); give('iron', 1, a.fz.x, a.fz.y - 14); renderInv(); save(); return; }
   if (a.k === 'Write') { for (const k in keys) keys[k] = false; const t = prompt('What should the sign say? (up to 28 letters)', a.sg.text || ''); if (t !== null) { a.sg.text = t.trim().slice(0, 28); sfx('ui'); save(); } return; }
   if (a.k === 'Ascend') { travel(2); return; }
   if (a.k === 'Descend') { travel(1); return; }
   if (a.k === 'Sealed') { toast('The Ascent Gate is sealed. Drive back the Hollow to open it.'); sfx('deny'); return; }
+  if (a.k === 'Cook') { skillUp('cook'); if (skillLuck('cook')) { const k = P.inv.meat > 0 ? 'cooked' : 'cfish'; P.inv[k] = (P.inv[k] || 0) + 1; float(a.fire.x, a.fire.y - 26, 'Double portion!', '#ffd23a'); } }
   if (a.k === 'Cook' && !(P.inv.meat > 0)) { P.inv.fish--; P.inv.cfish = (P.inv.cfish || 0) + 1; P.stats.cooked++; sfx('craft'); burst(a.fire.x, a.fire.y - 6, '#ffb347', 6, 25, 0.5, -30); float(a.fire.x, a.fire.y - 14, '+1 Grilled fish', '#ffb347'); renderInv(); checkFeats(); return; }
   if (a.k === 'Cook') { P.inv.meat--; P.inv.cooked = (P.inv.cooked || 0) + 1; P.stats.cooked++; sfx('craft'); burst(a.fire.x, a.fire.y - 6, '#ffb347', 6, 25, 0.5, -30); float(a.fire.x, a.fire.y - 14, '+1 Cooked meat', '#ffb347'); renderInv(); checkFeats(); return; }
   if (a.k === 'Feed') {
@@ -1188,7 +1192,7 @@ function buildPlace() {
     const w = pieceAt(t.tx, t.ty), pc = PIECES.find(p => p.k === (w.piece || 'wall')); w.gone = true; w.solid = false;
     for (const [k, v] of Object.entries(pc.cost)) give(k, v, w.x, w.y - 8); for (const [k, v] of Object.entries(w.inv || {})) give(k, v, w.x, w.y - 8); if (chestOpen === w) closeChest(); sfx('chop'); burst(w.x, w.y - 6, '#a5754c', 8, 30);
   } else {
-    const pc = PIECES.find(p => p.k === buildPiece); for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v;
+    const pc = PIECES.find(p => p.k === buildPiece), free = skillLuck('build'); if (free) float(t.x, t.y - 26, 'Free piece!', '#8fd3ff'); else for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v; skillUp('build');
     mkPiece(t.x, t.y, buildPiece).pop = 0.2; P.stats.walls++; sfx('build'); burst(t.x, t.y - 2, '#d8c8a8', 7, 34, 0.35); burst(t.x, t.y - 6, '#a5754c', 5, 25); rings.push({ x: t.x, y: t.y - 4, life: 0.25, max: 0.25, r: 13, col: '#e8dcc0' }); shake(0.05);
     if (walls.filter(w => !w.gone).length > 400) walls.find(w => !w.gone).gone = true;
   }
@@ -1221,6 +1225,32 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- skills: the things you do get better as you do them. Each level adds a 6% chance of a bonus ---------- */
+const SKILLS = { wood: ['Woodcutting', 'a bonus log'], mine: ['Mining', 'a bonus stone or ore'], cook: ['Cooking', 'a double portion'], fish: ['Fishing', 'a second fish, and quicker bites'], build: ['Building', 'a free piece'] };
+const skillLvl = k => Math.min(10, 1 + Math.floor(Math.sqrt(((P.stats.sk || {})[k] || 0) / 5)));
+function skillUp(k, n = 1) { const sk = (P.stats.sk ||= {}), was = skillLvl(k); sk[k] = (sk[k] || 0) + n; const now = skillLvl(k);
+  if (now > was) { toast(`${SKILLS[k][0]} reached level ${now}: ${(now - 1) * 6}% chance of ${SKILLS[k][1]}.`, 3600); sfx('level'); float(P.x, P.y - 40, `${SKILLS[k][0]} ${now}`, '#8fd3ff', true); checkFeats(); } }
+const skillLuck = k => Math.random() < (skillLvl(k) - 1) * 0.06;
+/* ---------- companions: a pet follows you. The hare digs up berries, the wisp lights the dark ---------- */
+const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: ['Ember wisp', 'Lights the dark around you'] };
+ITEM_NAMES['pet:hare'] = 'Pet: snow hare'; ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp'; ICON_URL['pet:hare'] = ART.hare.toDataURL(); ICON_URL['pet:wisp'] = ART.ember.toDataURL();
+let pet = null;
+function petTick(dt) {
+  const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
+  if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
+  const tx = P.x - Math.cos(P.angle) * 15, ty = P.y - Math.sin(P.angle) * 9 + 4, d = Math.hypot(tx - pet.x, ty - pet.y);
+  pet.t += dt; pet.moving = d > 7;
+  if (d > 220) { pet.x = tx; pet.y = ty; burst(pet.x, pet.y - 6, '#ffffff', 8, 30); }
+  else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
+  if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#ffd98a'); }
+}
+function drawPet(ox, oy) {
+  if (!pet) return; const x = Math.round(pet.x - ox), y = Math.round(pet.y - oy);
+  if (pet.kind === 'hare') { const hop = pet.moving ? Math.round(Math.abs(Math.sin(pet.t * 14)) * 4) : (Math.sin(pet.t * 2) > 0.92 ? 1 : 0);
+    vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(x - 5, y - 1, 10, 2); vx.drawImage(pet.face > 0 ? ART.hare : ART.hareL, x - 7, y - 11 - hop);
+    vx.fillStyle = '#d8403a'; vx.fillRect(x + (pet.face > 0 ? 0 : -2), y - 6 - hop, 2, 1); vx.fillStyle = '#ffd23a'; vx.fillRect(x + (pet.face > 0 ? 1 : -1), y - 5 - hop, 1, 1); } // a red collar with a gold tag
+  else { const bob = Math.round(Math.sin(pet.t * 3) * 2); vx.fillStyle = 'rgba(20,10,8,.25)'; vx.fillRect(x - 3, y - 1, 6, 2); vx.drawImage(ART.ember, x - 4, y - 20 + bob, 9, 10); if (Math.random() < 0.1) parts.push({ x: pet.x + rand(-2, 2), y: pet.y - 14, vx: 0, vy: -12, life: 0.4, max: 0.4, col: '#ffb347' }); }
+}
 /* ---------- loot: trinkets with a rarity and one bonus; you wear one. Rare named creatures always drop one ---------- */
 const RARITY = [['Common', '#c3cfe0', 1, 'Worn'], ['Uncommon', '#5fe08a', 1.6, 'Fine'], ['Rare', '#47b8ff', 2.4, 'Gleaming'], ['Epic', '#b47cff', 3.4, 'Mythic']];
 const TRINKETS = { hp: ['Charm', 'of Vigor', 8, v => `+${v} max HP`], dmg: ['Ring', 'of Edge', 0.9, v => `+${v} damage`], crit: ['Fang', 'of the Hawk', 4, v => `+${v}% critical hits`],
@@ -1254,11 +1284,12 @@ function fishSpot() { // the first water within reach in the direction you face
   for (let d = 14; d <= 44; d += 6) { const x = P.x + Math.cos(P.angle) * d, y = P.y - 2 + Math.sin(P.angle) * d; if (solidTile(world.tileAt(x, y)) && !bridgeSet.has(Math.floor(x / T) + ',' + Math.floor(y / T))) return { x: P.x + Math.cos(P.angle) * (d + 18), y: P.y - 2 + Math.sin(P.angle) * (d + 18) }; }
   return null;
 }
-function castLine(w) { fishing = { x: w.x, y: w.y, t: rand(2.2, 6), bite: 0, age: 0, px: P.x, py: P.y }; sfx('ui'); rings.push({ x: w.x, y: w.y, life: 0.5, max: 0.5, r: 8, col: '#bfe0ff' }); burst(w.x, w.y, '#bfe0ff', 5, 20, 0.4); }
+function castLine(w) { fishing = { x: w.x, y: w.y, t: rand(2.2, 6) * (1 - (skillLvl('fish') - 1) * 0.05), bite: 0, age: 0, px: P.x, py: P.y }; sfx('ui'); rings.push({ x: w.x, y: w.y, life: 0.5, max: 0.5, r: 8, col: '#bfe0ff' }); burst(w.x, w.y, '#bfe0ff', 5, 20, 0.4); }
 function reel() {
   const f = fishing; if (!f) return; fishing = null;
   if (f.bite <= 0) { toast('Too early. Wait for the splash.'); sfx('deny'); return; }
   const r = Math.random(); burst(f.x, f.y, '#bfe0ff', 12, 50, 0.5, -40); sfx('pickup'); P.stats.fish = (P.stats.fish || 0) + 1;
+  skillUp('fish', 2); if (skillLuck('fish')) give('fish', 1, P.x, P.y - 34);
   if (r > 0.985) dropTrinket(P.x, P.y); else if (r < 0.74) give('fish', 1, P.x, P.y - 26); else if (r < 0.86) { give('fish', 2, P.x, P.y - 26); float(P.x, P.y - 38, 'A big one!', '#ffd23a'); } else if (r < 0.94) { give('coin', 4 + Math.floor(Math.random() * 6), P.x, P.y - 26); float(P.x, P.y - 38, 'A lost purse!', '#ffd23a'); } else give(r < 0.97 ? 'iron' : 'essence', 1, P.x, P.y - 26);
   gainXP(4); checkFeats(); checkQuest();
 }
@@ -1399,7 +1430,7 @@ const NPC_DEFS = {
         { id: 'b4', title: 'Make it a home', t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
           offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
     { id: 'pell', name: 'Pell', role: 'Trader', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
-      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
+      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
     { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'If it moves, it stews. If it does not move, it garnishes.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
@@ -1412,7 +1443,7 @@ const NPC_DEFS = {
           offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
   ],
   2: [
-    { id: 'vara', shop: { tonic: 15, cooked: 8, iron: 14, ember: 9, cinder: 20 }, name: 'Vara', role: 'Cinder-smith', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
+    { id: 'vara', shop: { 'pet:wisp': 70, tonic: 15, cooked: 8, iron: 14, ember: 9, cinder: 20 }, name: 'Vara', role: 'Cinder-smith', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
       idle: 'Everything here is either on fire or about to be.', quests: [
         { id: 'v1', title: 'Sparks', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 80, gift: [['ember', 3]],
           offer: 'You climbed. Good. The ember sprites keep drifting into my forge and lighting things I did not want lit. Put out four.', wait: 'They spit fire in a line. Keep moving sideways.', done: 'Quieter already. Keep these embers, they burn hot.' },
@@ -1469,6 +1500,7 @@ $('#talk').addEventListener('click', e => {
   if (!talkNpc) return;
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]');
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = talkNpc.shop[k]; if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
+    if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
@@ -1649,6 +1681,7 @@ const MENU = {
       <div class="sec">Quest</div>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
+      <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
     </div></div>`;
@@ -1664,7 +1697,7 @@ const MENU = {
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small></div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for coins">${5 * (t.r + 1)}c</button></div>`).join('');
-    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div><div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
+    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? PETS[k][0] : 'None'}</button>`).join('')}</div>` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -1724,6 +1757,7 @@ $('#tabbody').addEventListener('click', e => {
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; sfx('ui'); renderBag(); return; }
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
+  const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
   const cr = t.closest('[data-craft]'); if (cr) { craft(cr.dataset.craft); return; }
@@ -2402,7 +2436,7 @@ function draw() {
   for (const b of bots) if (inView(b.x, b.y)) list.push({ y: b.y, b });
   for (const n of npcs) if (inView(n.x, n.y)) list.push({ y: n.y, n });
   for (const [, p] of net.peers) if (inView(p.rx, p.ry)) list.push({ y: p.ry, p });
-  list.push({ y: P.y, me: true });
+  list.push({ y: P.y, me: true }); if (pet) list.push({ y: pet.y, pet: true });
   list.sort((a, b) => a.y - b.y);
   drawShadows(list, ox, oy);
   // ground telegraphs: an outline plus a fill that grows until the hit
@@ -2523,6 +2557,7 @@ function draw() {
       if (it.e && it.e.rare) vx.restore();
     } else if (it.b) drawPerson(it.b, it.b.art, ox, oy, { flash: it.b.iT > 0.4 });
     else if (it.n) { drawPerson(it.n, it.n.art, ox, oy); drawNpcMark(it.n, ox, oy); }
+    else if (it.pet) drawPet(ox, oy);
     else if (it.p) {
       const p = it.p; let art = peerArt.get(p.id); if (!art || art.key !== JSON.stringify(p.look)) { art = avatar(p.look || {}); art.key = JSON.stringify(p.look); peerArt.set(p.id, art); }
       drawPerson({ x: p.rx, y: p.ry, face: p.face || 'down', moving: p.moving, walk: time * 8, trail: [] }, art, ox, oy, { ghost: p.dead });
@@ -2559,6 +2594,7 @@ function draw() {
       lx.fillStyle = g; lx.fillRect(X - r, Y - r, r * 2, r * 2);
     };
     if (!P.dead) glow(P.x, P.y - 14, 40 + (P.blade >= 2 ? 10 : 0), P.blade >= 2 ? '140,185,255' : '160,172,210', 0.8 * nightK);
+    if (pet && pet.kind === 'wisp') glow(pet.x, pet.y - 12, 62, '255,150,70', 1.0);
     if (indoor && !P.dead) glow(P.x, P.y - 8, 78, '255,190,110', 0.95 * nightK); // lamplight in your home
     for (const f of fires) if (!f.gone) glow(f.x, f.y - 4, (f.fuel > 0 ? fireR(f) * 1.5 : 14) + Math.sin(time * 9 + f.x) * 2 + Math.sin(time * 23 + f.y), '255,128,44', (f.fuel > 0 ? 1.3 : 0.45) * nightK);
     glow(world.spawn.x, world.spawn.y - 14, 50, FLOOR === 2 ? '255,170,90' : '90,200,130', 0.5 * nightK);
@@ -2694,7 +2730,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt); fishTick(dt);
+  socialTick(dt); fishTick(dt); petTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
