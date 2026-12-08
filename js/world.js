@@ -13,6 +13,7 @@ export const TILE_COLORS = [
 export const solidTile = t => t <= WATER;
 export const FLOORS = {
   1: { name: 'Frostmere', sub: 'The isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
+  5: { name: 'The Spire', sub: 'The top of the tower, at the end of Ada’s stair', boss: 'The Lattice', tiles: ['Void', 'Starwater', 'Gilt stone', 'Dusk lawn', 'Old orchard', 'Cloudfloor', 'Spire rock'], seed: 20261207 + 4099 },
   4: { name: 'Glassreach', sub: 'The white waste where the Lattice watches', boss: 'The Mirror', tiles: ['Deep glass', 'Glassmelt', 'Salt', 'Pale meadow', 'Crystal wood', 'Saltflat', 'Glass crag'], seed: 20261207 + 3041 },
   3: { name: 'Tidewood', sub: 'The drowned forest of the Tide Warden', boss: 'The Tide Warden', tiles: ['Deep tide', 'Tidewater', 'Silt', 'Moss meadow', 'Drowned wood', 'Mistflat', 'Wet slate'], seed: 20261207 + 2027 },
   2: { name: 'Ashgrove', sub: 'The burnt wood of the Cinder Stag', boss: 'The Cinder Stag', tiles: ['Deep lava', 'Lava', 'Black sand', 'Ash meadow', 'Charred wood', 'Cinderfield', 'Basalt'], seed: 20261207 + 1009 },
@@ -29,7 +30,11 @@ const TILE_COLORS4 = [
   ['#2a3e66', '#30477a'], ['#5d8ccc', '#6a98d6'], ['#e4e0d6', '#dad6cc'], ['#a9c6b6', '#b2cebe'],
   ['#7ea6a8', '#759ca0'], ['#f2f4f8', '#e8ecf2'], ['#9aa6c4', '#8e9aba'],
 ];
-export const tileColors = f => f === 2 ? TILE_COLORS2 : f === 3 ? TILE_COLORS3 : f === 4 ? TILE_COLORS4 : TILE_COLORS;
+const TILE_COLORS5 = [
+  ['#120c2a', '#170f34'], ['#3a2a6e', '#43327c'], ['#d8b878', '#ccac6c'], ['#6a5a8e', '#72629a'],
+  ['#4c3e6e', '#463864'], ['#efe6f4', '#e4daec'], ['#8a7aa6', '#7e6e9a'],
+];
+export const tileColors = f => f === 2 ? TILE_COLORS2 : f === 3 ? TILE_COLORS3 : f === 4 ? TILE_COLORS4 : f === 5 ? TILE_COLORS5 : TILE_COLORS;
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -154,6 +159,18 @@ const FACE4 = {
   [STONE]: { h: 6, c: ['#c4ccec', '#7a86a8', '#6a7698', '#5a6688'] },
 };
 const FACE4_RGB = {}; for (const k in FACE4) FACE4_RGB[k] = FACE4[k].c.map(hex);
+// The Spire: a dusk-lit garden at the top of everything, with starwater and gilt stone and clouds for snow
+const TONES5 = [
+  ['#0e0a22', '#140e2e', '#1a133a'], ['#33256a', '#3d2e78', '#493888'], ['#c8a868', '#d8b878', '#e6c88c'], ['#5e4f84', '#6a5a8e', '#78689c'],
+  ['#3e3260', '#4c3e6e', '#584a7c'], ['#e2d8ea', '#efe6f4', '#faf4fc'], ['#7a6a96', '#8a7aa6', '#9a8ab6'],
+].map(p => p.map(hex));
+const SHALLOW5 = ['#7a62c4', '#634eaa', '#523e94'].map(hex);
+const FACE5 = {
+  [SHORE]: { h: 2, c: ['#a88850', '#8c6e3c'] }, [GRASS]: { h: 3, c: ['#5a4c7c', '#4a3a5a', '#3a2c48'] },
+  [FOREST]: { h: 3, c: ['#3a2e58', '#3a2c40', '#2c2034'] }, [SNOW]: { h: 3, c: ['#ffffff', '#c8bcd8', '#ac9ec0'] },
+  [STONE]: { h: 6, c: ['#b8a8d0', '#6a5a86', '#5a4a76', '#4a3c64'] },
+};
+const FACE5_RGB = {}; for (const k in FACE5) FACE5_RGB[k] = FACE5[k].c.map(hex);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
 /* The ground is painted once into one big canvas. Biome edges are jittered, higher ground (crag > snow > meadow >
@@ -161,7 +178,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v
    shoreline pixels are kept in per-tile lists so the foam can be animated cheaply every frame. */
 export function renderGround(w) {
   const S = N * T, c = canvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, s = w.seed, ash = w.floor === 2;
-  const tide = w.floor === 3, gl = w.floor === 4, TONES_ = ash ? TONES2 : tide ? TONES3 : gl ? TONES4 : TONES, SHALLOW_ = ash ? SHALLOW2 : tide ? SHALLOW3 : gl ? SHALLOW4 : SHALLOW, FACE_ = ash ? FACE2 : tide ? FACE3 : gl ? FACE4 : FACE, FACE_RGB_ = ash ? FACE2_RGB : tide ? FACE3_RGB : gl ? FACE4_RGB : FACE_RGB;
+  const tide = w.floor === 3, gl = w.floor === 4, sp = w.floor === 5, TONES_ = ash ? TONES2 : tide ? TONES3 : gl ? TONES4 : sp ? TONES5 : TONES, SHALLOW_ = ash ? SHALLOW2 : tide ? SHALLOW3 : gl ? SHALLOW4 : sp ? SHALLOW5 : SHALLOW, FACE_ = ash ? FACE2 : tide ? FACE3 : gl ? FACE4 : sp ? FACE5 : FACE, FACE_RGB_ = ash ? FACE2_RGB : tide ? FACE3_RGB : gl ? FACE4_RGB : sp ? FACE5_RGB : FACE_RGB;
   const pt = new Uint8Array(S * S), shade = new Float32Array((S / 2) * (S / 2));
   // 1. jittered tile id per pixel (2x2 blocks) and a shading value per block
   for (let by = 0; by < S / 2; by++) for (let bx = 0; bx < S / 2; bx++) {

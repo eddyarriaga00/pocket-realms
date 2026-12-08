@@ -132,6 +132,9 @@ const FEATS = [
   ['tide2', 'Tidebreaker', 'Defeat the Tide Warden', () => (P.stats.tides || 0) >= 1],
   ['glass', 'Glasswalker', 'Reach Floor 4', () => P.maxFloor >= 4],
   ['mirror', 'Unmirrored', 'Defeat the Mirror', () => (P.stats.mirrors || 0) >= 1],
+  ['spire', 'Stairclimber', 'Reach the Spire', () => P.maxFloor >= 5],
+  ['lattice', 'Uncounted', 'Defeat the Lattice', () => (P.stats.lattice || 0) >= 1],
+  ['ending', 'The Long Dive', 'Finish the story', () => !!P.stats.ending],
   ['stag', 'Stagbreaker', 'Defeat the Cinder Stag', () => P.stats.stags >= 1],
   ['matador', 'Matador', 'Make a boar charge into a tree or rock', () => P.stats.dazed >= 1],
   ['arts', 'Swordmaster', 'Unlock all five sword arts', () => Object.values(ARTS).every(a => artOpen(a))],
@@ -537,10 +540,11 @@ const KIND = {
   ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 28 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 18 },
 };
 const ELVL = { hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7, boar: 9 };
-const eLvl = e => ELVL[e.kind] + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : 0);
+const eLvl = e => ELVL[e.kind] + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : FLOOR === 5 ? 26 : 0);
 const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light' };
 const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint' };
-const kName = e => FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : KIND[e.kind].name;
+const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Warden', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo' };
+const kName = e => FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
 function damage(e, n, a, o = {}) {
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
   e.hp -= n; e.hit = 0.12; const kb = e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
@@ -558,7 +562,7 @@ function damage(e, n, a, o = {}) {
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
-    gainXP(Math.round(KIND[e.kind].xp * (e.rare ? 5 : 1) * (FLOOR === 3 ? 1.6 : FLOOR === 4 ? 2.4 : 1))); if (FLOOR === 4 && e.kind === 'shade') P.stats.sentinels = (P.stats.sentinels || 0) + 1;
+    gainXP(Math.round(KIND[e.kind].xp * (e.rare ? 5 : 1) * (FLOOR === 3 ? 1.6 : FLOOR === 4 ? 2.4 : FLOOR === 5 ? 3.4 : 1))); if (FLOOR === 4 && e.kind === 'shade') P.stats.sentinels = (P.stats.sentinels || 0) + 1;
     if (e.warden) { give('coin', 10, e.x, e.y - 30); }
     else if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
     else if (e.kind !== 'hare' && Math.random() < 0.025) dropTrinket(e.x, e.y);
@@ -712,7 +716,7 @@ let introT = 0;
 function summonBoss(why) {
   if (boss) return;
   const stag = FLOOR === 2, name = FLOORS[FLOOR].boss;
-  const hp = stag ? 460 + P.stats.stags * 90 : FLOOR === 4 ? 900 + (P.stats.mirrors || 0) * 120 : FLOOR === 3 ? 640 + (P.stats.tides || 0) * 100 : 220 + P.bossKills * 60;
+  const hp = stag ? 460 + P.stats.stags * 90 : FLOOR === 5 ? 1300 + (P.stats.lattice || 0) * 150 : FLOOR === 4 ? 900 + (P.stats.mirrors || 0) * 120 : FLOOR === 3 ? 640 + (P.stats.tides || 0) * 100 : 220 + P.bossKills * 60;
   let sx = P.x, sy = P.y - (stag ? 64 : 70);
   if (stag) for (let i = 0; i < 12 && !walkable(sx, sy); i++) { const a = i / 12 * Math.PI * 2; sx = P.x + Math.cos(a) * 64; sy = P.y + Math.sin(a) * 50; }
   boss = { kind: stag ? 'stag' : 'hollow', x: sx, y: sy, hp, max: hp, t: 0, rise: 0, phase: 'rise', atkT: 3, step: 0, hit: 0, queue: [], charge: null, rage: false,
@@ -720,7 +724,7 @@ function summonBoss(why) {
   clock.hollowAt = 0;
   shake(0.6); flash = 0.3; sfx('roar'); music('boss');
   introT = 2.6; document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 2600); // the camera turns to it between letterbox bars
-  banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : FLOOR === 3 ? 'It wears the faces of the drowned' : FLOOR === 4 ? 'You, with a cap' : 'It comes with the third night', 'warn', 2600);
+  banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : FLOOR === 3 ? 'It wears the faces of the drowned' : FLOOR === 4 ? 'You, with a cap' : FLOOR === 5 ? 'It cannot count you' : 'It comes with the third night', 'warn', 2600);
   toast(why || `${name} rises.`, 3200); chat('', `${name} has risen.`, 'sys');
   $('#bossbar b').textContent = name.toUpperCase(); $('#bossbar').classList.toggle('stag', stag);
   $('#bossbar').style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; $('#bossbar').classList.add('on'); document.body.classList.add('boss');
@@ -759,6 +763,12 @@ function updateBoss(dt) {
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+220 XP · Cinder antler · 12 ember motes${first ? ' · the gate to Floor 3 is open' : ''}`, 'clear', 4200);
         give('ember', 12, b.x, b.y - 30); give('cinder', 4, b.x, b.y - 40); give('antler', 1, b.x, b.y - 52); gainXP(220);
         chat('', 'The Cinder Stag fell.', 'sys');
+      } else if (FLOOR === 5) {
+        P.stats.lattice = (P.stats.lattice || 0) + 1; dropTrinket(P.x, P.y, 3);
+        shatter(b.x, b.y - 36, ['#ffd23a', '#ffffff', '#c8a868', '#7a62c4', '#efe6f4', '#ffe08a'], 120, true); flash = 0.9; shake(0.6);
+        banner('FLOOR BOSS DEFEATED', 'THE LATTICE FALLS', `+600 XP · 150 coins${first ? ' · the grey door is open' : ''}`, 'clear', 4800);
+        give('essence', 30, b.x, b.y - 40); give('coin', 150, b.x, b.y - 52); gainXP(600);
+        chat('', 'The Lattice lost count.', 'sys');
       } else if (FLOOR === 4) {
         P.stats.mirrors = (P.stats.mirrors || 0) + 1; dropTrinket(P.x, P.y, 3);
         shatter(b.x, b.y - 36, ['#ffffff', '#c4ccec', '#ffd23a', '#9aa6c4', '#e8f3ff', '#5484c4'], 100, true); flash = 0.7; shake(0.5);
@@ -884,14 +894,20 @@ function drawBoss(ox, oy) {
   if (b.kind === 'stag') return drawStagBoss(ox, oy);
   bx.clearRect(0, 0, bossC.width, bossC.height);
   bx.globalAlpha = b.rise;
-  const tide = FLOOR === 3, mir = FLOOR === 4;
-  drawHollow(bx, 42, 30, 56, time, { fade: 1.25, eye: mir ? '#ffd23a' : tide ? (b.rage ? '#ffffff' : '#bfe6ff') : b.rage ? '#b6ff7a' : '#7be08f' });
+  const tide = FLOOR === 3, mir = FLOOR === 4, lat = FLOOR === 5;
+  drawHollow(bx, 42, 30, 56, time, { fade: 1.25, eye: lat ? '#ffffff' : mir ? '#ffd23a' : tide ? (b.rage ? '#ffffff' : '#bfe6ff') : b.rage ? '#b6ff7a' : '#7be08f' });
   bx.globalAlpha = 1;
   pixelize(bossC);
   if (tide) { // the Tide Warden: the same hollow shape, sea-green and scaled with the pale faces of the drowned
     bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = 'rgba(30,150,140,.45)'; bx.fillRect(0, 0, 84, 104);
     for (let i = 0; i < 26; i++) { const fx = 22 + (i * 13) % 40, fy = 44 + ((i * 7) % 46), w = Math.sin(time * 2 + i) > 0.7; bx.fillStyle = w ? 'rgba(230,240,255,.85)' : 'rgba(185,180,204,.55)'; bx.fillRect(fx, fy, 2, 2); bx.fillStyle = 'rgba(20,40,50,.6)'; bx.fillRect(fx, fy + 1, 1, 1); bx.fillRect(fx + 1, fy + 1, 1, 1); }
     bx.fillStyle = 'rgba(160,230,220,.5)'; for (let i = 0; i < 5; i++) { const dx = 26 + i * 8, dl = 3 + ((time * 6 + i * 3) % 6); bx.fillRect(dx, 96 - dl, 1, dl); } // dripping hem
+    bx.globalCompositeOperation = 'source-over';
+  }
+  if (lat) { // the Lattice itself: the hollow's shape drawn in gold wire and counting numbers
+    bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = 'rgba(40,28,90,.55)'; bx.fillRect(0, 0, 84, 104);
+    bx.fillStyle = 'rgba(255,210,58,.75)'; for (let i = 0; i < 84; i += 6) bx.fillRect(i + ((time * 8) | 0) % 6, 0, 1, 104); for (let j = 0; j < 104; j += 6) bx.fillRect(0, j, 84, 1);
+    bx.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) { const n = (time * 3 + i * 7) % 1; bx.globalAlpha = 1 - n; bx.fillRect(18 + (i * 11) % 48, 90 - n * 60, 2, 2); } bx.globalAlpha = 1;
     bx.globalCompositeOperation = 'source-over';
   }
   if (mir) { // the Mirror: a white glass copy of the hollow, cracked, a scarf like yours at its throat
@@ -1105,7 +1121,7 @@ function useAction() {
 function use() {
   if (P.dead) return;
   const a = useAction();
-  if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
+  if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
   if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
   if (a.k === 'Fish') { castLine(a.w); return; }
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
@@ -1192,6 +1208,7 @@ function craft(id) {
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
 const PINE_TIDE = ART.pine.map(row => row.map(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.filter = 'hue-rotate(28deg) saturate(.75) brightness(.82)'; g.drawImage(c, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#9fd0a0'; for (let i = 0; i < 7; i++) g.fillRect((i * 7 + 3) % (c.width - 2) + 1, 14 + (i * 5) % 18, 1, 3 + i % 3); return k; }));
 const PINE_GLASS = ART.pine.map(row => row.map(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.filter = 'hue-rotate(60deg) saturate(.45) brightness(1.35)'; g.drawImage(c, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 9; i++) g.fillRect((i * 5 + 4) % (c.width - 2) + 1, 8 + (i * 7) % 26, 1, 1); return k; }));
+const PINE_DUSK = ART.pine.map(row => row.map(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.filter = 'hue-rotate(125deg) saturate(.7) brightness(.95)'; g.drawImage(c, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#ffd98a'; for (let i = 0; i < 6; i++) g.fillRect((i * 9 + 5) % (c.width - 2) + 1, 10 + (i * 6) % 24, 1, 1); return k; }));
 const ICON_URL = {}; for (const k of ITEMS) ICON_URL[k] = icon(k).toDataURL();
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
@@ -1291,12 +1308,13 @@ $('#chestbox').addEventListener('click', e => {
 });
 /* ---------- the trial ground: a ring of standing stones. Wake the altar and four waves come, the last led by a warden. Nobody leaves the ring until it is over ---------- */
 const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Warden', 70], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['shade', 3], ['wolf', 2]]] },
+  5: { name: 'The Herald', boss: ['shade', 'The Lattice’s Herald', 320], waves: [[['shade', 5]], [['wolf', 3], ['shade', 2]], [['boar', 3], ['shade', 3]]] },
   4: { name: 'The Prism', boss: ['shade', 'The First Sentinel', 220], waves: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]] },
   3: { name: 'The Sump', boss: ['wolf', 'The Sump Mother', 150], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]] },
   2: { name: 'The Kiln', boss: ['boar', 'The Kiln Tyrant', 110], waves: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['shade', 3], ['boar', 2]]] } };
 /* ---------- camp raids: now and then a pack comes for the camp at midday. Everyone nearby fights; everyone is paid ---------- */
 let raid = null;
-const RAIDS = { 4: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 3: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 1: [[['slime', 4]], [['wolf', 3], ['slime', 2]], [['wolf', 3], ['shade', 2]]], 2: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['boar', 3], ['shade', 2]]] };
+const RAIDS = { 5: [[['shade', 4]], [['wolf', 3], ['shade', 2]], [['boar', 2], ['shade', 4]]], 4: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 3: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 1: [[['slime', 4]], [['wolf', 3], ['slime', 2]], [['wolf', 3], ['shade', 2]]], 2: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['boar', 3], ['shade', 2]]] };
 function raidSpawn(list) {
   const c = world.spawn, a0 = rand(0, 6.28); let i = 0;
   for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y))) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
@@ -1428,11 +1446,11 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
 const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
-  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40]];
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
 function fishSpot() { // the first water within reach in the direction you face
-  if (FLOOR === 2 || FLOOR === 4) return null;
+  if (FLOOR === 2 || FLOOR === 4 || FLOOR === 5) return null;
   for (let d = 14; d <= 44; d += 6) { const x = P.x + Math.cos(P.angle) * d, y = P.y - 2 + Math.sin(P.angle) * d; if (solidTile(world.tileAt(x, y)) && !bridgeSet.has(Math.floor(x / T) + ',' + Math.floor(y / T))) return { x: P.x + Math.cos(P.angle) * (d + 18), y: P.y - 2 + Math.sin(P.angle) * (d + 18) }; }
   return null;
 }
@@ -1624,6 +1642,10 @@ const NPC_DEFS = {
           offer: 'Picking bushes is for visitors. Plant two garden plots by your house. A plot costs one wood and one berry and gives three berries back, again and again.', wait: 'Plots are in the Yard tab of BUILD.', done: 'A gardener! We will make a cook of you yet.' },
         { id: 'n4', title: 'Through the night', t: 'survive', n: 1, goal: 'Survive until dawn', xp: 80, gift: [['cooked', 4]],
           offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
+  ],
+  5: [
+    { id: 'ada', shop: { tonic: 12, cooked: 6, essence: 7 }, name: 'Ada Quill', role: 'The Author · diver 0001', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#ffd23a', scarf: ['#ffd23a', '#c8a868'] },
+      idle: 'I built this garden to wait in. I did not think anyone would come.', quests: [] },
   ],
   4: [
     { id: 'sable', shop: { tonic: 13, cooked: 7, iron: 10, essence: 8, cinder: 16 }, name: 'Sable', role: 'Glass-reader', at: [-40, 30], look: { style: 'pony', hair: 'ink', coat: 'crimson', eye: '#ffd23a', scarf: ['#e8f3ff', '#9aa6c4'] },
@@ -1911,6 +1933,69 @@ const STORY = [
     done: '“There is a stair. I built it for me, and never used it, because I was alone. It goes from the fourth floor to the top. It will carry four. Bring the cook.” That is what it says. Ninety-six floors in one climb. And it wants me to come. I have never fought anything in my life. I have only ever fed people. I think that is why.',
     sys: '“Act IV complete. Returned: 7,340. Lost: 2,661. The stair is open to the Unwritten and three companions. Ada is waiting.”',
     beat: 'Ada Quill’s last sentence, written letter by letter: a hidden stair runs from the fourth floor to the top, made for her but never used because she was alone. It will carry four, and she asked for Nettle. End of Act IV.' },
+  // ---- Act V · The Gate That Opens Inward (Floor 5, the Spire) ----
+  { id: 's41', ch: 41, from: 'sable', title: 'The Stair', n: 5, val: () => P.maxFloor, goal: 'Climb Ada’s stair to the Spire (Floor 5)', xp: 500, gift: [['tonic', 3], ['cooked', 4]],
+    offer: 'The glass has been showing me a stair since the Mirror broke. It starts behind the gate, where the Lattice cannot see, and it does not stop for ninety-six floors. It ends in a garden. Someone is sitting in the garden. Go up. Take the gate, and choose the top.',
+    wait: 'The Ascent Gate on Floor 4 now offers the Spire.',
+    done: 'You went and you came back down to tell me. Of course you did. That is the whole difference between you and the woman who built that stair.',
+    sys: '“The Spire. Floor 100. You are standing where I stood on launch night. I am sorry it took me so long to send for you.”',
+    beat: 'You climbed Ada Quill’s hidden stair from the fourth floor to the Spire: a dusk-lit garden at the top of the tower, where the Margin was written.' },
+  { id: 's42', ch: 42, from: 'ada', title: 'Not Alone, Again', n: 2, val: () => partyBots().length, goal: 'Have 2 wanderers in your party', xp: 500, gift: [['tonic', 3]],
+    offer: 'You are real. You are actually real. I am Ada. I think I am Ada. I built all of this, and I came up alone to make sure it was safe, and it was not, and I have been forgetting myself up here one word at a time ever since. Everything I have left, I put into the gold writing. Before we go on: do not stay up here alone. I am what happens. Bring people up the stair.',
+    wait: 'Invite two wanderers to your party. They will follow you up the stair.',
+    done: 'Three of you. Four, with me. The stair was built to carry four. I wrote that a year before launch and I did not know why. I knew why. I just had not met you yet.',
+    sys: '“Party of four at the top of the tower. The Lattice was not built to count this.”',
+    beat: 'At the top you met Ada Quill herself: the Author, half faded, who came up alone and has been forgetting ever since. She asked you not to stay alone, and you brought a party of four up the stair.' },
+  { id: 's43', ch: 43, from: 'ada', title: 'The Long Night', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on the Spire', xp: 520, gift: [['cooked', 5], ['essence', 5]],
+    offer: 'Night up here is not like the floors. The Lattice does not send wolves. It sends itself: wardens made of light that put out fires just by standing near them. I have survived every night for a year by sitting very still and remembering things out loud. Tonight we do it together.',
+    wait: 'Survive until dawn on the Spire. The wardens come out of the light after dark.',
+    done: 'Dawn. I remembered eleven things last night because you kept asking me questions. Eleven! My mother’s kitchen. The name of my first program. The colour of the launch-night sky. You are a better anchor than a bed.',
+    sys: '“Record 0001: eleven anchors restored overnight. Source: conversation.”',
+    beat: 'You survived a night on the Spire with Ada while the Lattice’s wardens put out the fires. She remembered eleven things just by talking with you.' },
+  { id: 's44', ch: 44, from: 'ada', title: 'The Fifth Page', n: 3, val: () => ((P.stats.caches || {})[5] || []).length, goal: 'Find 3 hidden caches on the Spire', xp: 540, gift: [['essence', 6], ['iron', 6]],
+    offer: 'I hid the last page up here, in pieces, so the Lattice could never read it all at once. Three chests in the garden. I cannot find them any more. I can see them. My hands slide off. Will you?',
+    wait: 'Three caches, off the paths of the garden.',
+    done: '“The Lattice is not the enemy. It is the safety. I wrote one rule into it: nobody leaves while anyone is lost. I meant it kindly. Then fading began, and people got lost faster than they could be found, and the rule became a cage.” I wrote that. I remember writing it. I am so sorry.',
+    sys: 'The fifth page: “The Lattice is not the enemy. It is the safety. Its one rule: nobody leaves while anyone is lost.”',
+    beat: 'The fifth page explained the Lattice: it is the tower’s safety system, with one kind rule, “nobody leaves while anyone is lost.” Fading turned that rule into a cage.' },
+  { id: 's45', ch: 45, from: 'pell', title: 'The Author’s Name', n: 1, val: () => 1, goal: 'Fetch the ledger’s first page from Pell (Floor 1)', xp: 520, gift: [['tonic', 2]],
+    offer: 'The first page? The top line? Friend, I have never been able to read the top line. It is in my handwriting and it looks like rain on glass. I copied it from the launch list on day one before the list went grey. Here, take it. Take the whole page. If anyone deserves to read it to its owner, it is you.',
+    wait: 'Talk to Pell.',
+    done: 'Go on. Take it up the stair. And tell her that Pell the trader says she owes him forty days of ink.',
+    sys: 'Line one of Pell’s ledger, clear now in your hands: “0001 · Ada Quill · designer.”',
+    beat: 'Pell gave you the ledger’s first page. Its top line, unreadable to him for forty days, is clear in your hands: “0001 · Ada Quill · designer.” You carried it up the stair and read Ada her own name.' },
+  { id: 's46', ch: 46, from: 'ada', title: 'What the Lattice Is', n: 1, val: () => (P.stats.trialBest || {})[5] ? 1 : 0, goal: 'Clear the Herald trial on the Spire', xp: 600, gift: [['essence', 8], ['tonic', 3]],
+    offer: 'You read me my name. Ada Quill. I can feel it holding, like a knot. Now listen, because I may lose this again: the Lattice has a herald, a voice that speaks for the rule. Out on the stones. Break it, and the Lattice will have to answer for itself, in person. That is the only way to change a rule: make the one who keeps it say it out loud.',
+    wait: 'The Herald trial is pinned on the Spire map.',
+    done: 'It spoke before it broke. Did you hear it? “Nobody leaves while anyone is lost.” And then, very quietly: “How many are lost?” It is asking. It has never asked before.',
+    sys: '“The Lattice has queried the count for the first time since launch. Lost: 1,204. Returned: 8,796. It does not know what to do with a number that goes down.”',
+    beat: 'You broke the Lattice’s Herald. Its last words repeated the rule, then asked, for the first time ever, how many were still lost.' },
+  { id: 's47', ch: 47, from: 'pell', title: 'Every Cross', n: 1, val: () => repRank() >= 4 ? 1 : 0, goal: 'Reach camp standing: Champion', xp: 620, gift: [['coin', 120], ['tonic', 4]],
+    offer: 'Twelve hundred crosses left. You cannot find them one at a time, friend; there is not time. But the wanderers follow whoever the camps trust most, and the faded follow the wanderers. Be the Champion of every fire in this tower, and they will all come to you on their own.',
+    wait: 'Raise your camp standing to Champion: quests, jobs, trials and raids.',
+    done: 'They came. All night they came up the gate, the quiet ones, sitting down by the fire one by one and saying their names to whoever was nearest. I ran out of ink at three in the morning and Nettle brought soot. There is not one cross left in this book. Not one.',
+    sys: '“Lost: 0. Returned: 10,000. Record 10,001: present.”',
+    beat: 'You became Champion of the camps, and the faded came to you on their own, saying their names by the fire. By dawn there was not one cross left in Pell’s ledger.' },
+  { id: 's48', ch: 48, from: 'ada', title: 'Floor One Hundred', t: 'hunt', key: 'shade', n: 6, goal: 'Break 6 Lattice wardens on the Spire', xp: 640, gift: [['iron', 8], ['essence', 8]],
+    offer: 'Nobody is lost. So by its own rule the Lattice should open the door. It has not. It is checking. It sends its wardens to count us again and again because the number is too good and it does not trust it. Break the wardens. Make it stop counting and look.',
+    wait: 'The wardens walk the Spire, most after dark.',
+    done: 'There. The door at the end of the garden. Grey, like the exit in the menu on launch night. It is humming. It wants to open. Something is holding it.',
+    sys: '“Count verified: 10,000 of 10,000. Exit condition met. Exit refused. Reason: record 10,001 is not on the list, therefore record 10,001 cannot be confirmed found.”',
+    beat: 'Every diver is found, so by its own rule the Lattice should open the exit. It refuses: you are not on its list, so it cannot confirm that you are found. It will not open the door while it cannot count you.' },
+  { id: 's49', ch: 49, from: 'ada', title: 'Ten Thousand and One', n: 1, cnt: () => P.stats.lattice || 0, goal: 'Ring the last bell and defeat the Lattice', xp: 900, gift: [['tonic', 5], ['essence', 10]],
+    offer: 'It is my fault. I built a seat for you and never told the Lattice. So it cannot count you, so it cannot let anyone go. There is a bell in this garden. Ring it and the Lattice will come to count you in person. Do not let it. Show it something it cannot count: someone who is still growing.',
+    wait: 'Ring the last bell on the Spire. Bring your party.',
+    done: 'It is standing still. It is looking at you and it is not counting. It just said, very softly, “Found.” Not “counted”. “Found.” The door is open.',
+    sys: '“Record 10,001: found. Exit condition met. The grey door is open. The Margin has nothing left to say. Thank you.”',
+    beat: 'You rang the last bell and broke the Lattice’s final form. It stopped trying to count you and said, softly, “Found.” The grey door opened.' },
+  { id: 's50', ch: 50, from: 'ada', choice: true, title: 'The Long Dive', n: 1, val: () => 1, goal: 'Choose how the story ends', xp: 1000, gift: [['tonic', 5]],
+    offer: 'Ten thousand people are walking through that door right now. I can hear them on the other side, waking up, crying, laughing. Ilsa went through holding Corin’s shield. Vara and Maren went through arguing. Bram went through drawing stairs on the doorframe. Nettle is waiting for you. One thing is left, and it is yours: the door closes when the last diver leaves. If someone stays, it stays open, and anyone who wants to come back, can. Will you step through, or hold the door?',
+    wait: 'Choose.',
+    done: '',
+    endA: 'You step through. Light, and then a ceiling, and a rig being lifted off your face, and Nettle in the next bed saying your name. Your real name. The one you had before you were the Unwritten. You remember it. You remember everything.',
+    endB: 'You stay. The door stays open behind the last of them, and the garden is warm, and Ada sits down beside you on the step. Some days people come back up the stair to visit. Pell brings ink. The tower is not a cage any more. It is a place people have been.',
+    sys: '“The Long Dive: complete.”',
+    beat: 'At the grey door, with every diver found and walking free, the Unwritten made the last choice of the Long Dive. End of Act V.' },
 ];
 const storyNow = () => STORY.find(q => !nq().done[q.id]);
 const storyDone = () => STORY.filter(q => nq().done[q.id]).length;
@@ -1934,6 +2019,7 @@ function renderTalk() {
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · <img src="${ICON_URL.coin}" alt="">${Math.round(q.xp / 5)} coins${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
+  if (q && q.choice && st !== 'offer') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button>'; return; }
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
 }
@@ -1963,12 +2049,13 @@ $('#talk').addEventListener('click', e => {
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
   if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); closeTalk(); renderQuest(); save(); return; }
-  if (a === 'done' && q && nqProg(q) >= q.n) {
+  if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
+  if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
     delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
-    if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Frostmere · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); }
+    if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Frostmere · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
   }
   closeTalk(); sfx('ui');
@@ -2172,7 +2259,7 @@ const MENU = {
       ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${Math.round(x.xp / 5)} coins</small><button class="chip" data-drop="${x.id}">Abandon</button></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : '<small class="next">★ Acts I to IV are complete. Act V, the stair to the top, is still being written.</small>'}</div>`; })()}
+      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
       <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
@@ -2288,6 +2375,7 @@ function mkEnemy(kind, x, y, fromBoss = false) {
   const hp = { slime: 4, shade: 6 + Math.floor(clock.day / 3), wolf: 8 + Math.floor(clock.day / 3), hare: 2, ember: 6 + Math.floor(clock.day / 3), boar: 14 + Math.floor(clock.day / 3) }[kind];
   if (FLOOR === 3) return mkE(kind, x, y, Math.round(hp * 1.7 + 2), fromBoss);
   if (FLOOR === 4) return mkE(kind, x, y, Math.round(hp * 2.5 + 4), fromBoss);
+  if (FLOOR === 5) return mkE(kind, x, y, Math.round(hp * 3.4 + 6), fromBoss);
   return mkE(kind, x, y, hp, fromBoss);
 }
 function mkE(kind, x, y, hp, fromBoss) {
@@ -2307,6 +2395,14 @@ function spawnEnemies(dt) {
       return;
     }
   };
+  if (FLOOR === 5) { // the Spire: a quiet garden by day, and by night the Lattice's wardens come out of the light
+    if (near('slime') < 2) tryAt('slime');
+    if (!clock.night && near('hare') < 3) tryAt('hare');
+    if (near('boar') < 1 && Math.random() < 0.3) tryAt('boar');
+    if (near('shade') < (clock.night ? 5 + Math.min(clock.day, 4) : 1)) tryAt('shade');
+    if (clock.night && near('wolf') === 0 && Math.random() < 0.1) tryAt('wolf', 3);
+    return;
+  }
   if (FLOOR === 4) { // Glassreach: hounds and prism boars by day; the Lattice's sentinels walk at all hours, more after dark
     if (near('slime') < 3) tryAt('slime', 2);
     if (near('boar') < 2 && Math.random() < 0.4) tryAt('boar');
@@ -2495,7 +2591,7 @@ function updateClock(dt) {
     if (clock.blizzard) { clock.blizzard = false; chat('', 'The blizzard has passed.', 'sys'); }
     if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
-    if (FLOOR !== 2 && FLOOR !== 4 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; flakes = []; setTimeout(() => { toast(`Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
+    if (FLOOR !== 2 && FLOOR !== 4 && FLOOR !== 5 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; flakes = []; setTimeout(() => { toast(`Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > 0.56) {
@@ -2952,7 +3048,7 @@ function draw() {
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
   const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy); viewO.x = ox; viewO.y = oy;
-  vx.fillStyle = FLOOR === 2 ? '#f06a22' : FLOOR === 3 ? '#123f46' : FLOOR === 4 ? '#2a3e66' : '#27497d'; vx.fillRect(0, 0, VW, VH);
+  vx.fillStyle = FLOOR === 2 ? '#f06a22' : FLOOR === 3 ? '#123f46' : FLOOR === 4 ? '#2a3e66' : FLOOR === 5 ? '#120c2a' : '#27497d'; vx.fillRect(0, 0, VW, VH);
   vx.drawImage(ground, ox, oy, VW, VH, 0, 0, VW, VH);
   const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);
   const j0 = Math.max(0, Math.floor(oy / T) - 2), j1 = Math.min(N - 1, Math.floor((oy + VH) / T) + 3);
@@ -3016,7 +3112,7 @@ function draw() {
           const sw = Math.sin(time * (clock.blizzard ? 3.4 : 1.7) + o.x * 0.11 + o.y * 0.07) > (clock.blizzard ? -0.1 : 0.55) ? 1 : 0;
           if (o.charred) vx.drawImage(ART.charred[o.v % 2][sw], x - 13 + w, y - 42);
           else if (o.oak) vx.drawImage((o.ember ? ART.emberOak : ART.oak)[o.v % 2][sw], x - 16 + w, y - 36);
-          else vx.drawImage((o.snowy ? ART.pineSnow : FLOOR === 3 ? PINE_TIDE : FLOOR === 4 ? PINE_GLASS : ART.pine)[o.v][sw], x - 14 + w, y - 44);
+          else vx.drawImage((o.snowy ? ART.pineSnow : FLOOR === 3 ? PINE_TIDE : FLOOR === 4 ? PINE_GLASS : FLOOR === 5 ? PINE_DUSK : ART.pine)[o.v][sw], x - 14 + w, y - 44);
           vx.globalAlpha = 1;
         }
       }
@@ -3396,12 +3492,12 @@ function load() {
     let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     const v1 = !s && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
-    if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; } return false; }
+    if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; } return false; }
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf }, x: s.x, y: s.y, maxHp: s.maxHp || 100, food: s.food, warm: s.warm, inv: { ...s.inv },
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots, maxFloor: Math.max(s.maxFloor || 1, FLOOR), cleared: s.cleared || {} });
     if (P.bossKills > 0) P.cleared[1] = true;
-    if (FLOOR > 1) P.cleared[1] = true; if (FLOOR > 2 || P.stats.stags > 0) P.cleared[2] = true; if (FLOOR > 3 || P.stats.tides > 0) P.cleared[3] = true;
+    if (FLOOR > 1) P.cleared[1] = true; if (FLOOR > 2 || P.stats.stags > 0) P.cleared[2] = true; if (FLOOR > 3 || P.stats.tides > 0) P.cleared[3] = true; if (FLOOR > 4 || P.stats.mirrors > 0) P.cleared[4] = true;
     P.hp = Math.max(30, Math.min(P.maxHp, s.hp)); Object.assign(P.stats, s.stats || {}); P.stats.got = { ...(s.stats && s.stats.got) };
     clock.t = s.t; clock.day = s.day;
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };

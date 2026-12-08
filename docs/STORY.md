@@ -1,6 +1,6 @@
 # The Long Dive
 
-The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Acts I–IV (chapters 1–40) are in the game as of v0.11.0. Act V is planned below.
+The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. All five acts, chapters 1–50, are in the game as of v0.12.0.
 
 ## The premise
 
@@ -118,20 +118,24 @@ Floor 4 is Glassreach, a white waste of salt and glass where the Lattice is loud
 
 Finishing Act IV earns the title **the Unmirrored**.
 
-## Act V · The Gate That Opens Inward (the Stair and Floor 100) · planned
+## Act V · The Gate That Opens Inward (Floor 5, the Spire) · in the game
 
-| # | Chapter | What you do | Story beat |
-|---|---|---|---|
-| 41 | **The Stair** | Open the hidden stair | It skips ninety floors. It also means going where no party can follow. |
-| 42 | **Not Alone, Again** | Fill your party before climbing | You refuse to climb alone. The Margin rewrites the stair to carry four. |
-| 43 | **The Long Night** | Survive a night with no fire allowed | The Lattice takes away warmth and light. Your companions are the anchor. |
-| 44 | **The Fifth Page** | Reach the Author's room | The Author is diver 0001, faded past their own name, still writing in gold. |
-| 45 | **The Author's Name** | Bring the ledger's first page | You read them their name. The Margin and the Author become one voice. |
-| 46 | **What the Lattice Is** | Defeat the Lattice's herald | The Lattice is the tower's safety system. Its rule: nobody leaves while anyone is lost. Fading made that impossible. |
-| 47 | **Every Cross** | Reach camp standing: Champion | The last crosses leave the ledger. Ten thousand names, all known. |
-| 48 | **Floor One Hundred** | Reach the top | An empty room and a grey door. The Lattice asks for the count. |
-| 49 | **Ten Thousand and One** | Defeat the Lattice's final form | It cannot count you, so it cannot close the door on you. You hold it open. |
-| 50 | **The Long Dive** | Choose: step through, or hold the door | Everyone leaves. The last choice is whether the Unwritten goes with them or stays to keep the tower open for those who want to come back. |
+Ada's stair skips ninety-six floors and ends at the Spire, a dusk-lit garden at the top of the tower. In the game it is reached from the Floor 4 gate after the Mirror falls. Ada Quill keeps it.
+
+| # | Chapter | From | What you do | What you learn |
+|---|---|---|---|---|
+| 41 | **The Stair** | Sable (Floor 4) | Climb to the Spire | The stair begins where the Lattice cannot see and ends in a garden. |
+| 42 | **Not Alone, Again** | Ada | Have 2 wanderers in your party | Ada came up alone and has been forgetting ever since. The stair was built for four. |
+| 43 | **The Long Night** | Ada | Survive a night on the Spire | Wardens of light put out the fires. Talking with you, Ada remembers eleven things. |
+| 44 | **The Fifth Page** | Ada | Find 3 caches on the Spire | The Lattice is the safety system, with one rule: nobody leaves while anyone is lost. |
+| 45 | **The Author's Name** | Pell (Floor 1) | Fetch the ledger's first page | "0001 · Ada Quill · designer." You read her her own name. |
+| 46 | **What the Lattice Is** | Ada | Clear the Herald trial | The Herald repeats the rule, then asks for the first time how many are lost. |
+| 47 | **Every Cross** | Pell (Floor 1) | Reach camp standing: Champion | The faded come to you on their own. Not one cross is left in the ledger. |
+| 48 | **Floor One Hundred** | Ada | Break 6 Lattice wardens | All ten thousand are found, but the Lattice cannot count you, so it will not open the door. |
+| 49 | **Ten Thousand and One** | Ada | Defeat the Lattice | It stops counting and says "Found." The grey door opens. |
+| 50 | **The Long Dive** | Ada | Choose | Step through and wake up remembering your real name, or hold the door open so anyone can come back. |
+
+The ending you choose is saved and earns its own title: **the Found** (step through) or **Doorkeeper** (hold the door). Every floor stays open to play after the end.
 
 ## Notes for building the rest
 
