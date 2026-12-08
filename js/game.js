@@ -594,7 +594,7 @@ function damage(e, n, a, o = {}) {
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++; (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    e.dead = true; P.stats.kills++; petGain(); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -1449,6 +1449,14 @@ const skillLuck = k => Math.random() < (skillLvl(k) - 1) * 0.06;
 const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: ['Ember wisp', 'Lights the dark around you'] };
 ITEM_NAMES['pet:hare'] = 'Pet: snow hare'; ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp'; ICON_URL['pet:hare'] = ART.hare.toDataURL(); ICON_URL['pet:wisp'] = ART.ember.toDataURL();
 let pet = null;
+// companions grow: every creature you slay with them out is one point; level = 1 + √(points / 4), ten at most
+const petXp = k => ((P.stats.petXp || {})[k] || 0);
+const petLvl = k => Math.min(10, 1 + Math.floor(Math.sqrt(petXp(k) / 4)));
+const petName = k => ((P.stats.petNames || {})[k]) || PETS[k][0];
+function petGain() {
+  const k = P.stats.pet; if (!k) return; const before = petLvl(k); (P.stats.petXp ||= {})[k] = petXp(k) + 1;
+  if (petLvl(k) > before && pet) { float(pet.x, pet.y - 18, `${petName(k)} Lv ${petLvl(k)}!`, '#ffd23a'); burst(pet.x, pet.y - 6, '#ffd23a', 10, 30); sfx('quest'); chat('', `${petName(k)} grew to level ${petLvl(k)}.`, 'sys'); }
+}
 /* ---------- the frost elk: a mount. Ride to cross the island fast; drawing your sword, or a hit, puts you back on foot ---------- */
 function drawElk(c, x, y, dir, t, moving) { // side view, feet at (x, y)
   const R = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(dir > 0 ? x + a : x - a - w, y + b, w, h); };
@@ -1508,7 +1516,7 @@ function petTick(dt) {
   pet.t += dt; pet.moving = d > 7;
   if (d > 220) { pet.x = tx; pet.y = ty; burst(pet.x, pet.y - 6, '#ffffff', 8, 30); }
   else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
-  if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#ffd98a'); }
+  if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90) / (1 + (petLvl('hare') - 1) * 0.12); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#ffd98a'); }
 }
 function drawPet(ox, oy) {
   if (!pet) return; const x = Math.round(pet.x - ox), y = Math.round(pet.y - oy);
@@ -2425,7 +2433,7 @@ const MENU = {
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for coins">${5 * (t.r + 1)}c</button></div>`).join('');
-    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? PETS[k][0] : 'None'}</button>`).join('')}</div>` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
+    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? petName(k) : 'None'}</button>`).join('')}</div>${P.stats.pet ? (() => { const k = P.stats.pet, l = petLvl(k), nx = l < 10 ? 4 * l * l : 0; return `<div class="qcard box pet-card"><b>${petName(k)} <em>Lv ${l} ${PETS[k][0] !== petName(k) ? '· ' + PETS[k][0] : ''}</em></b><small>${PETS[k][1]}${k === 'hare' ? ` · digs ${Math.round((l - 1) * 12)}% faster` : ` · light +${(l - 1) * 5}`}</small>${l < 10 ? `<div class="qbar"><i style="width:${pct(petXp(k) - 4 * (l - 1) ** 2, nx - 4 * (l - 1) ** 2)}"></i></div><small>${petXp(k)} / ${nx} slain together</small>` : '<small>Max level</small>'}<div class="titles qbtns"><button class="chip" data-petname="${k}">✎ Rename</button></div></div>`; })() : ''}` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -2488,7 +2496,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.16. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.17. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2497,6 +2505,7 @@ $('#tabbody').addEventListener('click', e => {
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; sfx('ui'); renderBag(); return; }
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
+  const pn = t.closest('[data-petname]'); if (pn) { const k = pn.dataset.petname, v = (prompt(`Name your ${PETS[k][0].toLowerCase()}:`, petName(k)) || '').trim().replace(/[<>]/g, '').slice(0, 14); if (v) { (P.stats.petNames ||= {})[k] = v; sfx('quest'); toast(`${PETS[k][0]} is now called ${v}.`); renderBag(); save(); } return; }
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
   if (t.closest('[data-ride]')) { ride(); renderBag(); return; }
   if (t.closest('[data-run]')) { startRun(); return; }
@@ -3459,7 +3468,7 @@ function draw() {
       lx.fillStyle = g; lx.fillRect(X - r, Y - r, r * 2, r * 2);
     };
     if (!P.dead) glow(P.x, P.y - 14, 40 + (P.blade >= 2 ? 10 : 0), P.blade >= 2 ? '140,185,255' : '160,172,210', 0.8 * nightK);
-    if (pet && pet.kind === 'wisp') glow(pet.x, pet.y - 12, 62, '255,150,70', 1.0);
+    if (pet && pet.kind === 'wisp') glow(pet.x, pet.y - 12, 62 + (petLvl('wisp') - 1) * 5, '255,150,70', 1.0);
     if (indoor && !P.dead) glow(P.x, P.y - 8, 78, '255,190,110', 0.95 * nightK); // lamplight in your home
     for (const f of fires) if (!f.gone) glow(f.x, f.y - 4, (f.fuel > 0 ? fireR(f) * 1.5 : 14) + Math.sin(time * 9 + f.x) * 2 + Math.sin(time * 23 + f.y), '255,128,44', (f.fuel > 0 ? 1.3 : 0.45) * nightK);
     glow(world.spawn.x, world.spawn.y - 14, 50, FLOOR === 2 ? '255,170,90' : '90,200,130', 0.5 * nightK);
@@ -3525,6 +3534,7 @@ function draw() {
       label(x, y - 8 * sc, String(i + 1), nx ? '#ffd23a' : '#cfe0f2', nx ? 13 : 10); ux.globalAlpha = 1; }
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#ffd23a', 14);
   }
+  if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y - 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
   for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
   for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
