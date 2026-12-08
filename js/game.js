@@ -580,7 +580,7 @@ let chain = { n: 0, t: 0, pop: 0 }, ghosts = [];
 function hurt(n, fx, fy) {
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
   n = Math.max(1, Math.round(n * ({ warden: 0.75, reaver: 1.2 }[path()] || 1)));
-  P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
+  P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
   if (P.hp <= 0) die();
@@ -732,7 +732,7 @@ function summonBoss(why) {
 }
 function hitBoss(n, bot = false, crit = false) {
   if (!boss || boss.phase !== 'fight') return;
-  boss.hp -= n;
+  boss.hp -= n; const m = (boss.meter ||= { you: 0, them: 0, took: 0, t0: time }); m[bot ? 'them' : 'you'] += n;
   if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? n + '!' : String(n), crit ? '#ffd23a' : n > 10 ? '#bfe6ff' : '#ffe08a', crit || n > 10); }
   if (!boss.rage && boss.hp < boss.max / 2) {
     boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', 'It moves faster now. Watch the tells.', 'warn', 2000);
@@ -757,6 +757,11 @@ function updateBoss(dt) {
     if (b.t > 2.4) {
       boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day');
       const first = !P.cleared[FLOOR]; P.cleared[FLOOR] = true;
+      if (b.meter) { // the fight report: time, your share of the damage, what you took, and your best time on this floor
+        const m = b.meter, t = Math.round(time - m.t0), tot = m.you + m.them || 1, best = (P.stats.bossBest ||= {}), pb = !best[FLOOR] || t < best[FLOOR]; if (pb) best[FLOOR] = t;
+        const ts = x => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+        setTimeout(() => { chat('', `Fight report · ${ts(t)}${pb ? ' (best!)' : ' · best ' + ts(best[FLOOR])} · you dealt ${Math.round(m.you)} (${Math.round(m.you / tot * 100)}%) · wanderers ${Math.round(m.them)} · you took ${m.took}`, 'sys'); toast(`⚔ Fight report: ${ts(t)}${pb ? ' · new best' : ''} · your damage ${Math.round(m.you / tot * 100)}% · taken ${m.took}`, 6000); }, 4600);
+      }
       if (stag) {
         P.stats.stags++; dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 30, ['#ff6a2b', '#ffd23a', '#fff1b8', '#2a2024', '#b8321c', '#ffffff'], 90, true); flash = 0.6; shake(0.5);
