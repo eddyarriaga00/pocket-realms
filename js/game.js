@@ -98,6 +98,7 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['rare', 'Trophy hunter', 'Defeat a rare creature', () => (P.stats.rares || 0) >= 1],
   ['angler', 'Angler', 'Catch 10 fish', () => (P.stats.fish || 0) >= 10],
   ['merchant', 'Haggler', 'Earn 50 coins by selling', () => (P.stats.sold || 0) >= 50],
   ['party', 'Better together', 'Invite someone to your party', () => !!P.stats.partied],
@@ -403,7 +404,7 @@ function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch 
 
 /* ---------- progression ---------- */
 function gainXP(n) {
-  n = Math.round(n * (1 + 0.1 * partyNear())); // a party near you: +10% each
+  n = Math.round(n * (1 + 0.1 * partyNear()) * (1 + bonus('xp') / 100)); // a party near you: +10% each
   if (P.stats.restXP > 0) { const b = Math.min(P.stats.restXP, Math.ceil(n * 0.5)); P.stats.restXP -= b; n += b; } // well rested: half again as much, until the pool runs dry
   P.xp += n;
   while (P.xp >= needXP(P.lvl)) {
@@ -468,15 +469,15 @@ function doAttack() {
   const reach = fin ? 20 : 16, hx = P.x + Math.cos(P.angle) * 11, hy = P.y - 9 + Math.sin(P.angle) * 11;
   slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin });
   let hitSomething = false;
-  const base = BLADE_DMG[P.blade] * (fin ? 1.6 : 1);
+  const base = (BLADE_DMG[P.blade] + bonus('dmg')) * (fin ? 1.6 : 1), critP = 0.12 + bonus('crit') / 100;
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach) {
-    const crit = Math.random() < 0.12;
+    const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin, crit }); hitSomething = true;
     P.charge = Math.min(100, P.charge + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
   const bp = bossPoint();
   if (bp && bossDist(hx, hy) < reach + 12) {
-    const crit = Math.random() < 0.12; hitBoss(Math.round(base * (crit ? 2 : 1)), false, crit); hitSomething = true;
+    const crit = Math.random() < critP; hitBoss(Math.round(base * (crit ? 2 : 1)), false, crit); hitSomething = true;
     P.charge = Math.min(100, P.charge + (P.cloak ? 13 : 9) * (P.rested ? 1.2 : 1));
     stop(crit || fin ? 0.09 : 0.04); shake(fin ? 0.3 : 0.15, P.angle, fin ? 3 : 1.5);
   }
@@ -528,7 +529,9 @@ function damage(e, n, a, o = {}) {
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
-    gainXP(KIND[e.kind].xp);
+    gainXP(KIND[e.kind].xp * (e.rare ? 5 : 1));
+    if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
+    else if (e.kind !== 'hare' && Math.random() < 0.025) dropTrinket(e.x, e.y);
     { const c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+' + c + ' coin' + (c > 1 ? 's' : ''), '#ffd23a'); } }
     if (e.kind === 'slime') give('gel', 1 + (Math.random() < 0.3 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'shade') give('essence', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 10);
@@ -591,7 +594,7 @@ function useArt(id) {
 }
 function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y); `once` remembers who was already hit
   let any = false;
-  const crit = () => Math.random() < 0.15;
+  const crit = () => Math.random() < 0.15 + bonus('crit') / 100;
   for (const e of enemies) {
     if (e.dead || (once && once.has(e)) || Math.hypot(e.x - x, (e.y - 4 - y) * 1.2) > r) continue;
     const c = crit(); damage(e, Math.round(n * (c ? 1.5 : 1)), a, { fin: true, crit: c, col: c ? '#ffd23a' : A.col }); once && once.add(e); any = true;
@@ -605,7 +608,7 @@ function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y)
 }
 function ribbonPoint(x, y) { const r = P.art.rib; if (r) r.pts.push({ x, y, age: 0 }); }
 function updateArt(dt) {
-  const s = P.art, A = ARTS[s.id], base = BLADE_DMG[P.blade] + Math.floor(P.lvl / 2);
+  const s = P.art, A = ARTS[s.id], base = BLADE_DMG[P.blade] + bonus('dmg') + Math.floor(P.lvl / 2);
   s.t += dt; P.moving = false;
   if (s.ph === 'pre') { // the blade rises and gathers light
     if (Math.random() < 0.8) parts.push({ x: P.x + rand(-10, 10), y: P.y - rand(4, 26), vx: 0, vy: -rand(20, 40), life: 0.3, max: 0.3, col: A.col, grav: 0, sz: 1 });
@@ -720,13 +723,13 @@ function updateBoss(dt) {
       boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day');
       const first = !P.cleared[FLOOR]; P.cleared[FLOOR] = true;
       if (stag) {
-        P.stats.stags++;
+        P.stats.stags++; dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 30, ['#ff6a2b', '#ffd23a', '#fff1b8', '#2a2024', '#b8321c', '#ffffff'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+220 XP · Cinder antler · 12 ember motes${first ? ' · Floor 3 is next (coming soon)' : ''}`, 'clear', 4200);
         give('ember', 12, b.x, b.y - 30); give('cinder', 4, b.x, b.y - 40); give('antler', 1, b.x, b.y - 52); gainXP(220);
         chat('', 'The Cinder Stag fell.', 'sys');
       } else {
-        P.bossKills++;
+        P.bossKills++; dropTrinket(P.x, P.y, 2);
         shatter(b.x, b.y - 36, ['#3f74a8', '#7be08f', '#5b93c8', '#bfe6ff', '#ffffff', '#1a2f5a'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+120 XP · the Hollow’s charm${first ? ' · the Ascent Gate is open' : ''}`, 'clear', 4200);
         give('essence', 15, b.x, b.y - 40); give('lantern', 1, b.x, b.y - 52); gainXP(120);
@@ -924,6 +927,7 @@ function updateSurvival(dt) {
   else dw = cold ? -0.6 : 1.4;
   if (dw < 0 && P.cloak) dw *= 0.5;
   if (dw < 0 && P.rested) dw *= 0.6;
+  if (dw < 0) dw *= 1 - bonus('warm') / 100;
   P.warm = clamp(P.warm + dw * dt, 0, 100);
   // Rested: 8 s by a fire
   if (fire && !fire.shrine && !fire.vent) { P.restT += dt; if (P.restT > 8 && P.rested < 140) { if (!P.rested) { toast('Rested: you heal faster and the cold bites less.'); sfx('quest'); } P.rested = 150; P.restT = 0; } }
@@ -1217,6 +1221,32 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- loot: trinkets with a rarity and one bonus; you wear one. Rare named creatures always drop one ---------- */
+const RARITY = [['Common', '#c3cfe0', 1, 'Worn'], ['Uncommon', '#5fe08a', 1.6, 'Fine'], ['Rare', '#47b8ff', 2.4, 'Gleaming'], ['Epic', '#b47cff', 3.4, 'Mythic']];
+const TRINKETS = { hp: ['Charm', 'of Vigor', 8, v => `+${v} max HP`], dmg: ['Ring', 'of Edge', 0.9, v => `+${v} damage`], crit: ['Fang', 'of the Hawk', 4, v => `+${v}% critical hits`],
+  speed: ['Feather', 'of Wind', 4, v => `+${v}% speed`], xp: ['Tome', 'of Insight', 5, v => `+${v}% XP`], warm: ['Emberstone', 'of Hearth', 12, v => `${v}% less cold`] };
+const RARE_NAMES = { slime: ['Glub the Unmelting', 'Old Wobble'], wolf: ['Greyjaw', 'Frostfang'], shade: ['The Whisper', 'Hollow-eye'], ember: ['Cinderling Prime', 'Wickbiter'], boar: ['Tusk-of-Ash', 'Old Soot'] };
+const worn = () => (P.stats.trinkets || [])[P.stats.wornI ?? -1] || null;
+const bonus = s2 => { const w = worn(); return w && w.s === s2 ? w.v : 0; };
+function mkTrinket(minR = 0) {
+  const roll = Math.random(), rr = Math.max(minR, roll < 0.5 ? 0 : roll < 0.8 ? 1 : roll < 0.95 ? 2 : 3), keys = Object.keys(TRINKETS), s2 = keys[Math.floor(Math.random() * keys.length)], [base, aff, k] = TRINKETS[s2];
+  return { n: `${RARITY[rr][3]} ${base} ${aff}`, r: rr, s: s2, v: Math.max(1, Math.round(k * RARITY[rr][2])) };
+}
+function dropTrinket(x, y, minR = 0) {
+  const t = mkTrinket(minR), list = (P.stats.trinkets ||= []);
+  if (list.length >= 12) { const c = 5 * (t.r + 1); give('coin', c, x, y - 20); toast(`Trinket pouch full: ${t.n} became ${c} coins.`); return; }
+  list.push(t); if (P.stats.wornI == null) P.stats.wornI = -1;
+  float(x, y - 26, t.n, RARITY[t.r][1], true); sfx('quest'); burst(x, y - 10, RARITY[t.r][1], 14, 50, 0.8, -20); rings.push({ x, y, life: 0.5, max: 0.5, r: 22, col: RARITY[t.r][1] });
+  toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from MENU → Items.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys'); save();
+}
+function wearTrinket(i) { // one at a time; max HP moves with it
+  const old = worn(); if (old && old.s === 'hp') { P.maxHp -= old.v; P.hp = Math.min(P.hp, P.maxHp); }
+  P.stats.wornI = P.stats.wornI === i ? -1 : i; const w = worn(); if (w && w.s === 'hp') P.maxHp += w.v; sfx('craft'); save();
+}
+function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
+function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
+const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10]];
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
 function fishSpot() { // the first water within reach in the direction you face
@@ -1229,7 +1259,7 @@ function reel() {
   const f = fishing; if (!f) return; fishing = null;
   if (f.bite <= 0) { toast('Too early. Wait for the splash.'); sfx('deny'); return; }
   const r = Math.random(); burst(f.x, f.y, '#bfe0ff', 12, 50, 0.5, -40); sfx('pickup'); P.stats.fish = (P.stats.fish || 0) + 1;
-  if (r < 0.74) give('fish', 1, P.x, P.y - 26); else if (r < 0.86) { give('fish', 2, P.x, P.y - 26); float(P.x, P.y - 38, 'A big one!', '#ffd23a'); } else if (r < 0.94) { give('coin', 4 + Math.floor(Math.random() * 6), P.x, P.y - 26); float(P.x, P.y - 38, 'A lost purse!', '#ffd23a'); } else give(r < 0.97 ? 'iron' : 'essence', 1, P.x, P.y - 26);
+  if (r > 0.985) dropTrinket(P.x, P.y); else if (r < 0.74) give('fish', 1, P.x, P.y - 26); else if (r < 0.86) { give('fish', 2, P.x, P.y - 26); float(P.x, P.y - 38, 'A big one!', '#ffd23a'); } else if (r < 0.94) { give('coin', 4 + Math.floor(Math.random() * 6), P.x, P.y - 26); float(P.x, P.y - 38, 'A lost purse!', '#ffd23a'); } else give(r < 0.97 ? 'iron' : 'essence', 1, P.x, P.y - 26);
   gainXP(4); checkFeats(); checkQuest();
 }
 function fishTick(dt) {
@@ -1633,7 +1663,8 @@ const MENU = {
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>Eat</button>` : ''}</div>`;
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
-    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>`;
+    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small></div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for coins">${5 * (t.r + 1)}c</button></div>`).join('');
+    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div><div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -1676,6 +1707,7 @@ const MENU = {
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
       <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}
+      <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
       <div class="setting"><div><b>Saving</b><small>Your game saves on this device by itself.</small></div><span style="color:var(--green);font-size:12px">● Saved</span></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
@@ -1690,6 +1722,9 @@ const MENU = {
 $('#tabbody').addEventListener('click', e => {
   const t = e.target;
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; sfx('ui'); renderBag(); return; }
+  const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
+  const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
+  const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
   const cr = t.closest('[data-craft]'); if (cr) { craft(cr.dataset.craft); return; }
   const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
@@ -1731,7 +1766,7 @@ function spawnEnemies(dt) {
       const t = world.tileAt(x, y);
       if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < 100 || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
-      for (let k = 0; k < pack; k++) enemies.push(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10)));
+      for (let k = 0; k < pack; k++) { const e = mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10)); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
       if (kind === 'wolf') { sfx('howl'); chat('', 'Wolves are howling nearby.', 'sys'); }
       return;
     }
@@ -1937,7 +1972,7 @@ function update(dt) {
     P.moving = mag > 0.12 || P.dashT > 0;
     if (mag > 0.12 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
-    let sp = 64 * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
+    let sp = 64 * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.12) { ix = iy = 0; }
     move(P, ix * sp * dt, iy * sp * dt);
@@ -2011,7 +2046,7 @@ function update(dt) {
   if (introT > 0 && boss) { introT -= dt; const k = 1 - Math.exp(-dt * 4), u = introT > 0.5 ? 0.8 : 0; cam.x += (P.x + (boss.x - P.x) * u - cam.x) * k; cam.y += (P.y - 10 + (boss.y - 24 - P.y) * u - cam.y) * k; }
   else { const k = 1 - Math.exp(-dt * 8); cam.x += (P.x + cam.lx - cam.x) * k; cam.y += (P.y - 10 + cam.ly - cam.y) * k; }
   net.tick(dt);
-  if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl, hp: Math.round(P.hp), maxHp: P.maxHp }); }
+  if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl, hp: Math.round(P.hp), maxHp: P.maxHp, title: P.stats.title || '' }); }
   if ((saveT -= dt) <= 0) { saveT = 5; save(); }
   if ((featT -= dt) <= 0) { featT = 1; checkFeats(); checkQuest(); }
 }
@@ -2441,7 +2476,8 @@ function draw() {
       else if (o.type === 'bed') vx.drawImage(ART.bed, x - 7, y - 4);
       else if (o.type === 'grave') vx.drawImage(ART.grave, x - 5, y - 12);
     } else if (it.e) {
-      const e = it.e, x = Math.round(e.x - ox), y = Math.round(e.y - oy), jit = e.hit > 0 && hitStop > 0 ? Math.round(rand(-1, 1)) : 0;
+      const e = it.e; if (e.rare) { const X = Math.round(e.x - ox), Y = Math.round(e.y - oy); vx.fillStyle = `rgba(255,210,58,${0.18 + Math.sin(time * 5) * 0.08})`; vx.fillRect(X - 13, Y - 2, 26, 4); vx.fillRect(X - 9, Y - 4, 18, 8); vx.save(); vx.translate(X, Y); vx.scale(1.4, 1.4); vx.translate(-X, -Y); if (Math.random() < 0.15) parts.push({ x: e.x + rand(-9, 9), y: e.y - rand(2, 22), vx: 0, vy: -14, life: 0.5, max: 0.5, col: '#ffd23a' }); }
+      const x = Math.round(e.x - ox), y = Math.round(e.y - oy), jit = e.hit > 0 && hitStop > 0 ? Math.round(rand(-1, 1)) : 0;
       if (e.kind === 'slime') {
         const air = e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 5 : 0, sq = e.air > 0 ? 0 : Math.sin(e.t * 6) * 0.5;
         vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 6, y - 1, 12, 2);
@@ -2484,6 +2520,7 @@ function draw() {
         } else vx.drawImage(im, x - 8 + jit, y - 24 + bob);
         vx.globalAlpha = 1;
       }
+      if (it.e && it.e.rare) vx.restore();
     } else if (it.b) drawPerson(it.b, it.b.art, ox, oy, { flash: it.b.iT > 0.4 });
     else if (it.n) { drawPerson(it.n, it.n.art, ox, oy); drawNpcMark(it.n, ox, oy); }
     else if (it.p) {
@@ -2580,8 +2617,8 @@ function draw() {
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
   for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
-  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
-  if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, P.name || 'You', '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
+  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
+  if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y - 34), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
   if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y - 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
@@ -2591,13 +2628,14 @@ function draw() {
     if (e.dead || e.fade < 0.3 || dist(e, P) > 125) continue;
     const K = KIND[e.kind], r = Math.max(0, e.hp / e.max);
     if (e.kind === 'hare' && r >= 1 && e !== tg) continue;
-    const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0, [x, y] = toS(e.x, e.y - K.top - 3 + bob), w = 24 * DPR, h = 3 * DPR;
+    const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0, [x, y] = toS(e.x, e.y - K.top * (e.rare ? 1.4 : 1) - 3 + bob), w = (e.rare ? 36 : 24) * DPR, h = 3 * DPR;
     ux.globalAlpha = Math.min(1, e.fade);
     ux.fillStyle = 'rgba(5,10,24,.85)'; ux.fillRect(x - w / 2 - DPR, y - h - DPR, w + 2 * DPR, h + 2 * DPR);
     ux.fillStyle = r > 0.5 ? '#5fe08a' : r > 0.25 ? '#ffd23a' : '#ff5a5a'; ux.fillRect(x - w / 2, y - h, w * r, h);
     ux.fillStyle = 'rgba(255,255,255,.35)'; ux.fillRect(x - w / 2, y - h, w * r, DPR);
+    if (e.rare && e !== tg) label(x, y - h - 2 * DPR, '★ ' + e.rare, '#ffd23a', 10);
     if (e === tg) {
-      label(x, y - h - 2 * DPR, K.name, e.kind === 'hare' ? '#ffe08a' : '#ffb0b8', 9);
+      label(x, y - h - 2 * DPR, e.rare ? '★ ' + e.rare : K.name, e.rare ? '#ffd23a' : e.kind === 'hare' ? '#ffe08a' : '#ffb0b8', e.rare ? 10 : 9);
       const cy = y - h - 17 * DPR + Math.sin(time * 5) * 2 * DPR, s2 = 5 * DPR;
       ux.beginPath(); ux.moveTo(x - s2, cy - s2); ux.lineTo(x + s2, cy - s2); ux.lineTo(x, cy + s2 * 0.7); ux.closePath();
       ux.lineWidth = 2 * DPR; ux.strokeStyle = '#0b1020'; ux.stroke(); ux.fillStyle = e.kind === 'hare' ? '#ffd23a' : '#ff4a5a'; ux.fill();
@@ -2704,6 +2742,7 @@ function hud(dt) {
   for (const [, p] of net.peers) dot(p.rx, p.ry, '#3ddc84', 3);
   if (qtCache && !(qtCache.dead || qtCache.gone)) dot(qtCache.x, qtCache.y, '#ffd23a', 3);
   if (boss) dot(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 6);
+  for (const e of enemies) if (e.rare && !e.dead) dot(e.x, e.y, '#ffd23a', 4);
   dot(P.x, P.y, '#fff', 4); dot(P.x, P.y, '#d8403a', 2);
   if ($('#map').classList.contains('open')) drawBigMap();
 }

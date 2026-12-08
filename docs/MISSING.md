@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.7.1).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.7.3).
 
 ## 1. Being online together
 
@@ -25,10 +25,10 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Talent tree or specialisations. Sword arts unlock on a fixed line.
 - [ ] Races or factions.
 - [~] **Gear.** Five blades, one armour, one cloak, one pick, all crafted on a fixed ladder. No helmets, rings, trinkets or off-hands.
-- [ ] **Loot.** No random drops, no rarity colours (common to legendary), no stats to compare, no set bonuses, no boss loot tables.
+- [~] **Loot.** Trinkets drop at random in four rarities with one bonus each. No armour or weapon drops, no set bonuses, no item comparison.
 - [ ] Enchanting, gems, upgrades.
 - [ ] Transmog, dyes, cosmetic outfits. (The look creator covers hair, eyes, coat and scarf.)
-- [ ] Titles shown by your name.
+- [x] Titles shown by your name (11).
 - [~] Stats sheet. HP, food, warmth and XP only. No strength, crit, haste and so on.
 - [ ] Level cap content: levels go up for ever with only +6 HP each.
 
@@ -38,7 +38,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] **Dungeons.** No instanced dungeons with rooms, trash packs and several bosses.
 - [ ] Raids, world bosses on a timer.
 - [~] Bosses. Two (the Hollow, the Cinder Stag), fought in the open world.
-- [ ] Rare and elite monsters with names and special loot.
+- [x] Rare named monsters with guaranteed loot.
 - [~] Monster variety: six kinds over two floors.
 - [~] Zones: two floors. No towns, caves, interiors you enter, or underwater areas.
 - [ ] Daily and weekly quests, reputation with factions, seasonal events and holidays.
@@ -86,10 +86,8 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## What to build next, in order
 
-2. Rare named monsters and random loot with rarity.
 4. A pet companion.
 5. Profession skill levels.
-6. Titles.
 7. A small dungeon on each floor.
 8. Classes or weapon types (bow, staff) so a party has roles.
 9. Real online servers (M3): everything in section 1 depends on it.
