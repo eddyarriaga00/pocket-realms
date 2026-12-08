@@ -37,6 +37,7 @@
     <div id="buffs"></div>
     <div id="quest" class="quest"></div>
     <div id="chat" aria-live="polite"></div>
+    <button id="bChat" aria-label="Chat and emotes">💬 Chat</button>
   </div>
   <div class="tr">
     <canvas id="mini" width="128" height="128" aria-label="Map"></canvas>
@@ -59,6 +60,8 @@
 </div>
 <div id="buildbar" aria-label="Build pieces"></div>
 <div id="talk" aria-label="Conversation"><div class="thead"><canvas id="talkFace" width="24" height="31"></canvas><div id="talkName"></div></div><p id="talkText"></p><div id="talkQuest"></div><div id="talkBtns"></div></div>
+<div id="pmenu" aria-label="Player"><div class="thead"><canvas id="pFace" width="24" height="31"></canvas><div id="pName"></div><button id="pClose" aria-label="Close">✕</button></div><div id="pBody"></div></div>
+<form id="chatbar" autocomplete="off"><div class="crow"><input id="chatIn" maxlength="80" placeholder="Say something… or /wave" enterkeyhint="send" aria-label="Chat message"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></div><div class="cemo"><button type="button" data-emo="wave">👋</button><button type="button" data-emo="cheer">🎉</button><button type="button" data-emo="heart">❤️</button><button type="button" data-emo="laugh">😂</button><button type="button" data-emo="thumbs">👍</button><button type="button" data-emo="dance">💃</button></div></form>
 <div id="jobbox" aria-label="Job board"><header><b>📋 Job board</b><button id="jobClose" aria-label="Close job board">✕</button></header><div id="jobList"></div><small id="jobDone"></small></div>
 <div id="chestbox" aria-label="Chest"><header><b>Chest</b><button id="chestClose" aria-label="Close chest">✕</button></header><small>In the chest · tap to take</small><div id="chestIn" class="cgrid"></div><small>Your bag · tap to store</small><div id="chestBag" class="cgrid"></div></div>
 <div id="hurtfx"></div>

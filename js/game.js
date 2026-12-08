@@ -96,6 +96,9 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['party', 'Better together', 'Invite someone to your party', () => !!P.stats.partied],
+  ['gift', 'Generous', 'Give 5 gifts to other players', () => (P.stats.gifts || 0) >= 5],
+  ['folk', 'Friend of the camp', 'Finish 8 quests for the camp folk', () => (P.stats.npcDone || 0) >= 8],
   ['jobs', 'Odd-jobber', 'Finish 10 jobs from the board', () => (P.stats.jobsDone || 0) >= 10],
   ['first', 'First blood', 'Defeat a creature', () => P.stats.kills >= 1],
   ['lumber', 'Lumberjack', 'Chop 100 wood', () => (P.stats.got.wood || 0) >= 100],
@@ -264,6 +267,7 @@ const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' &
 /* ---------- input ---------- */
 const input = { x: 0, y: 0 }, keys = {};
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   keys[e.code] = true; unlock();
   if (!started || P.dead) return;
   if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
@@ -294,7 +298,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
-  if (e.code === 'Escape') { toggleBag(false); toggleMap(false); }
+  if (e.code === 'Escape') { toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
+  if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
+  if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 function readKeys() {
@@ -310,8 +316,9 @@ addEventListener('touchstart', e => {
   if (!started || P.dead || overlayOpen()) return;
   lastTouch = performance.now();
   for (const t of e.changedTouches) {
+    if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party') && tapPerson(t.clientX, t.clientY)) continue; // tap a person to talk or interact
     if (buildOn && paintId === null && t.clientX > innerWidth * 0.5 && worldPt(t)) { paintId = t.identifier; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: touch the world to place, drag to paint
-    if (stick.id !== null || t.clientX > innerWidth * 0.5 || t.clientX < 20 || t.target.closest('button,#mini,.quest')) continue;
+    if (stick.id !== null || t.clientX > innerWidth * 0.5 || t.clientX < 20 || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY;
     pad.style.left = t.clientX + 'px'; pad.style.top = t.clientY + 'px'; pad.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)';
   }
@@ -392,6 +399,7 @@ function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch 
 
 /* ---------- progression ---------- */
 function gainXP(n) {
+  n = Math.round(n * (1 + 0.1 * partyNear())); // a party near you: +10% each
   if (P.stats.restXP > 0) { const b = Math.min(P.stats.restXP, Math.ceil(n * 0.5)); P.stats.restXP -= b; n += b; } // well rested: half again as much, until the pool runs dry
   P.xp += n;
   while (P.xp >= needXP(P.lvl)) {
@@ -1156,6 +1164,7 @@ const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('
 addEventListener('mousemove', e => { if (!buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
 addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
 addEventListener('mouseup', () => { painting = false; });
+addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
 const homeBed = () => walls.find(w => w.piece === 'hbed' && !w.gone) || (bed && !bed.gone ? bed : null); // where you wake: a built bed first, then the bedroll
 const benchNear = () => walls.some(w => w.piece === 'bench' && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 96); // some pieces need a workbench close by
 function mkPiece(x, y, piece) { roomsDirty = true; const w = { x, y, type: kindOf(piece), piece, r: piece === 'torch' ? 4 : 7, solid: kindOf(piece) !== 'plank' }; walls.push(w); world.add(w); return w; }
@@ -1198,6 +1207,103 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- other players: tap one to wave, party up, hand over a gift or look them over; chat and emotes for everyone near ---------- */
+const EMOTES = { wave: '👋', cheer: '🎉', heart: '❤️', laugh: '😂', thumbs: '👍', dance: '💃' };
+const REPLY = [
+  [/\b(hi|hello|hey|yo|sup|hola)\b/i, n => [`hey ${n}!`, 'hi hi', 'o/', 'yo', `welcome ${n}`]],
+  [/party|group|lfg|team|join/i, () => ['sure, tap me and hit Invite', 'invite me!', 'im down, send an invite']],
+  [/help|how do|where|what do/i, () => ['check the job board by the shrine', 'talk to Ilsa, she has quests', 'build a bed, sleeping in it gives bonus xp', 'gold ! over someones head = quest']],
+  [/thank|thx|\bty\b/i, () => ['np!', 'anytime', 'ofc']], [/\b(gg|nice|wp|pog)\b/i, () => ['gg', 'ggs', 'lets gooo']], [/bye|cya|gtg|gn\b/i, () => ['cya!', 'o/', 'gn!']],
+  [/trade|give|gift|spare/i, () => ['i could use some cooked meat tbh', 'got any hides?', 'tap me and hit Give :)']],
+  [/boss|hollow|stag|bell/i, () => ['ring the bell when ur ready, ill come', 'bring food for the boss', 'dodge the slam!!']],
+  [/build|house|home|base/i, () => ['my house is just four walls lol', 'put decor near your bed, more rested xp', 'drag to build a whole row btw']],
+];
+const BOT_LIKES = ['cooked', 'hide', 'berry', 'iron', 'wood'];
+bots.forEach((b, i) => { b.lvl = 2 + (b.name.length * 7 + i * 3) % 7; b.likes = BOT_LIKES[i % BOT_LIKES.length]; b.friend = 0; });
+const peerParty = new Set(); let socialT = null, socialTab = '', invited = null, partyInit = false;
+const partyBots = () => bots.filter(b => b.party);
+const partySize = () => partyBots().length + [...peerParty].filter(id => net.peers.has(id)).length;
+const whoPos = w => ({ x: w.rx ?? w.x, y: w.ry ?? w.y });
+function emote(w, e) { w.emo = e; w.emoT = 2.4; }
+function doEmote(e, target) {
+  if (P.dead) return; emote(P, e); net.post({ t: 'emote', e }); sfx('ui');
+  const b = target && target.bot ? target : bots.filter(b => dist(b, P) < 70).sort((a, c) => dist(a, P) - dist(c, P))[0];
+  if (b) setTimeout(() => { emote(b, e === 'thumbs' ? 'thumbs' : e); b.face = faceAngle(Math.atan2(P.y - b.y, P.x - b.x)); b.t = 0; b.tx = b.x; b.ty = b.y; }, 450 + Math.random() * 500);
+}
+function say(msg) {
+  msg = msg.trim().slice(0, 80); if (!msg || P.dead) return;
+  if (msg[0] === '/') { const e = msg.slice(1).toLowerCase(); if (EMOTES[e]) doEmote(e); else toast('Emotes: /' + Object.keys(EMOTES).join('  /')); return; }
+  P.say = msg; P.sayT = 4; chat(P.name, msg, 'me'); net.post({ t: 'chat', msg });
+  const near = bots.filter(b => b.party || dist(b, P) < 170).sort((a, c) => dist(a, P) - dist(c, P))[0]; if (!near) return;
+  const hit = REPLY.find(([re]) => re.test(msg)), lines = hit ? hit[1](P.name) : Math.random() < 0.4 ? ['lol', 'true', 'same', 'fr', 'haha', 'mhm'] : null;
+  if (lines) setTimeout(() => botSay(near, pick(lines)), 800 + Math.random() * 900);
+}
+net.on('chat', m => { const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
+net.on('emote', m => { const p = net.peers.get(m.id); if (p && EMOTES[m.e]) emote(p, m.e); });
+net.on('invite', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); if (!p) return; invited = m.id; toast(`${p.name || 'A wanderer'} invites you to a party. Tap them to answer.`, 4000); sfx('quest'); openSocial(p); });
+net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); peerParty.add(m.id); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
+net.on('leave', m => { if (m.to !== net.id || !peerParty.delete(m.id)) return; const p = net.peers.get(m.id); toast(`${p ? p.name : 'They'} left the party.`); renderSocial(true); });
+net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const p = net.peers.get(m.id); give(m.item, 1, P.x, P.y - 30); toast(`${p ? p.name : 'Someone'} gave you 1 ${ITEM_NAMES[m.item]}.`); save(); });
+function personAt(wx, wy) { // whoever is drawn under a tap: camp folk, simulated players, players in other tabs
+  const hit = w => { const q = whoPos(w); return Math.abs(wx - q.x) < 10 && wy > q.y - 32 && wy < q.y + 5; };
+  return npcs.find(hit) || bots.find(hit) || [...net.peers.values()].find(hit) || null;
+}
+function tapPerson(cx, cy) {
+  const w = personAt(cx / S + viewO.x, cy / S + viewO.y); if (!w) return false;
+  if (w.npc) { if (dist(w, P) < 60) openTalk(w); else toast(`Walk closer to talk to ${w.name}.`); } else openSocial(w);
+  return true;
+}
+function openSocial(w) { socialT = w; socialTab = ''; closeChest(); closeJobs(); closeTalk(); renderSocial(true); $('#pmenu').classList.add('open'); sfx('ui'); }
+function closeSocial() { socialT = null; $('#pmenu').classList.remove('open'); }
+let socialKey = '';
+function renderSocial(force) {
+  const w = socialT; if (!w) return;
+  const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;
+  const art = w.bot ? w.art : (peerArt.get(w.id) || avatar(w.look || {})), pc = $('#pFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(art.down[0], 0, 0);
+  $('#pName').innerHTML = `<b>${inP ? '★ ' : ''}${w.name || 'Wanderer'}${w.friend >= 3 ? ' <i>♥ friend</i>' : ''}</b><small>Lv ${w.lvl || 1} · ${inP ? 'in your party' : w.bot ? 'wanderer' : 'player in another tab'}</small>`;
+  const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
+  const give = socialTab === 'give' ? `<div class="pgive">${ITEMS.filter(k => P.inv[k] > 0).map(k => `<button class="slot" data-give="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></button>`).join('') || '<i>Your bag is empty.</i>'}</div>` : '';
+  const info = socialTab === 'info' ? `<div class="pinfo">${w.bot ? `<span>Blade</span><b>${BLADES[Math.min(5, 1 + Math.floor(w.lvl / 2))]}</b><span>Likes</span><b>${ITEM_NAMES[w.likes]}</b><span>Gifts from you</span><b>${w.friend}</b>` : `<span>Level</span><b>${w.lvl || 1}</b><span>Playing from</span><b>another tab on this device</b>`}</div>` : '';
+  $('#pBody').innerHTML = `<div class="pemo">${em}</div>${invited === w.id ? '<button data-soc="accept" class="go">✓ Accept party invite</button>' : ''}<div class="pact"><button data-soc="party" class="${inP ? '' : 'go'}">${inP ? '✕ Remove from party' : '🤝 Invite to party'}</button><button data-soc="give" class="${socialTab === 'give' ? 'on' : ''}">🎁 Give</button><button data-soc="info" class="${socialTab === 'info' ? 'on' : ''}">🔍 Inspect</button></div>${give}${info}`;
+}
+$('#pmenu').addEventListener('click', e => {
+  const w = socialT; if (!w) return;
+  if (e.target.closest('#pClose')) { closeSocial(); sfx('ui'); return; }
+  const em = e.target.closest('[data-emo]'); if (em) { doEmote(em.dataset.emo, w); return; }
+  const gv = e.target.closest('[data-give]');
+  if (gv) { const k = gv.dataset.give, q = whoPos(w); if (!(P.inv[k] > 0)) return;
+    if (Math.hypot(q.x - P.x, q.y - P.y) > 70) { toast('Too far away to hand it over.'); sfx('deny'); return; }
+    P.inv[k]--; sfx('pickup'); float(q.x, q.y - 34, `+1 ${ITEM_NAMES[k]}`, '#ffd98a'); P.stats.gifts = (P.stats.gifts || 0) + 1;
+    if (w.bot) { w.friend += k === w.likes ? 2 : 1; emote(w, k === w.likes ? 'heart' : 'thumbs'); setTimeout(() => botSay(w, k === w.likes ? pick(['omg my favourite, ty!!', 'YES thank you', 'you remembered <3']) : pick(['ty!', 'oh nice, thanks', 'appreciate it'])), 500);
+      if (w.friend >= 3 && !w.gave) { w.gave = true; setTimeout(() => { botSay(w, 'here, take this. friends share'); give('essence', 1, P.x, P.y - 30); give('cooked', 2, P.x, P.y - 22); }, 1800); } }
+    else net.post({ t: 'gift', to: w.id, item: k });
+    renderInv(); renderSocial(true); checkFeats(); save(); return; }
+  const b = e.target.closest('[data-soc]'); if (!b) return; const a = b.dataset.soc;
+  if (a === 'give' || a === 'info') { socialTab = socialTab === a ? '' : a; sfx('ui'); renderSocial(true); return; }
+  if (a === 'accept') { peerParty.add(w.id); net.post({ t: 'accept', to: w.id }); invited = null; toast(`You joined ${w.name}'s party.`); sfx('quest'); renderSocial(true); return; }
+  if (a === 'party') {
+    const inP = w.bot ? !!w.party : peerParty.has(w.id);
+    if (inP) { if (w.bot) { w.party = false; w.home = { x: w.x, y: w.y }; botSay(w, pick(['later!', 'gl out there', 'o7'])); } else { peerParty.delete(w.id); net.post({ t: 'leave', to: w.id }); } sfx('ui'); }
+    else if (partySize() >= 3) { toast('Your party is full (3).'); sfx('deny'); }
+    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${w.name} joined your party. +10% XP while they are near.`); P.stats.partied = 1; }
+    else { net.post({ t: 'invite', to: w.id }); toast(`Invite sent to ${w.name}.`); sfx('ui'); }
+    P.stats.party = partyBots().map(b => b.name); renderSocial(true); checkFeats(); save();
+  }
+});
+function socialTick(dt) {
+  if (!partyInit && started) { partyInit = true; for (const b of bots) if ((P.stats.party || []).includes(b.name)) b.party = true; }
+  for (const w of [P, ...bots, ...net.peers.values()]) { if (w.emoT > 0) w.emoT -= dt; if (w !== P && !w.bot && w.sayT > 0) w.sayT -= dt; } if (P.sayT > 0) P.sayT -= dt;
+  if (socialT) { const q = whoPos(socialT); if (P.dead || (!socialT.bot && !net.peers.has(socialT.id)) || Math.hypot(q.x - P.x, q.y - P.y) > 260) closeSocial(); else renderSocial(); }
+}
+const partyNear = () => partyBots().filter(b => dist(b, P) < 240).length + [...peerParty].filter(id => { const p = net.peers.get(id); return p && Math.hypot(p.rx - P.x, p.ry - P.y) < 240; }).length;
+/* chat bar */
+function openChat() { if (!started || P.dead) return; $('#chatbar').classList.add('open'); $('#chatIn').value = ''; $('#chatIn').focus(); input.x = input.y = 0; for (const k in keys) keys[k] = false; }
+function closeChat() { $('#chatbar').classList.remove('open'); $('#chatIn').blur(); }
+$('#chatbar').addEventListener('submit', e => { e.preventDefault(); say($('#chatIn').value); closeChat(); });
+$('#chatbar').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if (b) { doEmote(b.dataset.emo); closeChat(); } else if (e.target.closest('#chatX')) closeChat(); });
+$('#chatIn').addEventListener('keydown', e => { if (e.code === 'Escape') closeChat(); e.stopPropagation(); });
+$('#bChat').addEventListener('click', () => $('#chatbar').classList.contains('open') ? closeChat() : openChat());
+$('#party').addEventListener('click', e => { const el = e.target.closest('[data-who]'); if (!el) return; const w = bots.find(b => b.name === el.dataset.who) || [...net.peers.values()].find(p => p.id === el.dataset.who); if (w) openSocial(w); });
 /* ---------- the camp folk: each has a chain of quests. Walk up, Talk, accept, come back when it is done ---------- */
 const NPC_DEFS = {
   1: [
@@ -1261,7 +1367,7 @@ function nqProg(q) {
   return Math.max(0, Math.min(q.n, v));
 }
 function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
-function openTalk(n) { talkNpc = n; closeChest(); closeJobs(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+function openTalk(n) { talkNpc = n; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open'); }
 let talkKey = '';
 function renderTalk() {
@@ -1698,14 +1804,15 @@ function updateBots(dt) {
       goal = { x: boss.x + Math.cos(a) * 36, y: boss.y + 10 + Math.sin(a) * 16 };
       if (Math.hypot(boss.x - b.x, boss.y - b.y) < 52) swing = () => { hitBoss(0.35, true); if (Math.random() < 0.07) { botArt(b); hitBoss(2, true); } };
     } else {
-      let foe = null, fd = 90; for (const e of enemies) { if (e.kind === 'hare') continue; const d = dist(e, b); if (d < fd) { fd = d; foe = e; } }
+      if (b.party) { const dp = dist(b, P); if (dp > 460) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(10, 24); burst(b.x, b.y - 10, '#8fd3ff', 10, 40); } b.home = { x: P.x, y: P.y + 6 }; if (dp > 110) { b.tx = P.x + rand(-22, 22); b.ty = P.y + rand(-6, 22); b.t = 0; } }
+      let foe = null, fd = b.party ? 130 : 90; for (const e of enemies) { if (e.kind === 'hare' || (b.party && dist(e, P) > 150)) continue; const d = dist(e, b); if (d < fd) { fd = d; foe = e; } }
       if (foe) { goal = { x: foe.x, y: foe.y }; if (fd < 14) swing = () => damage(foe, 1, Math.atan2(foe.y - b.y, foe.x - b.x), { by: 'bot' }); }
       else {
-        if (clock.night) b.home = { x: world.spawn.x + Math.cos(b.t * 0.05 + b.name.length) * 30, y: world.spawn.y + 22 + Math.sin(b.t * 0.05 + b.name.length) * 16 };
+        if (clock.night && !b.party) b.home = { x: world.spawn.x + Math.cos(b.t * 0.05 + b.name.length) * 30, y: world.spawn.y + 22 + Math.sin(b.t * 0.05 + b.name.length) * 16 };
         if (Math.hypot(b.tx - b.x, b.ty - b.y) < 4 || b.t > 8) {
-          b.t = 0; const a = rand(0, 7), r = clock.night ? rand(0, 16) : rand(20, 120);
+          b.t = 0; const a = rand(0, 7), r = b.party ? rand(14, 34) : clock.night ? rand(0, 16) : rand(20, 120);
           b.tx = b.home.x + Math.cos(a) * r; b.ty = b.home.y + Math.sin(a) * r;
-          if (!clock.night && Math.random() < 0.35) b.chop = rand(2, 4);
+          if (!clock.night && !b.party && Math.random() < 0.35) b.chop = rand(2, 4);
         }
         goal = { x: b.tx, y: b.ty };
       }
@@ -1714,8 +1821,8 @@ function updateBots(dt) {
     const d = Math.hypot(goal.x - b.x, goal.y - b.y);
     b.moving = d > (swing ? 10 : 3);
     if (b.moving) {
-      const a = Math.atan2(goal.y - b.y, goal.x - b.x), sp = reviving ? 85 : 50;
-      if (!move(b, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt)) { b.t = 99; if (reviving) { b.x += Math.cos(a) * sp * dt; b.y += Math.sin(a) * sp * dt; } }
+      const a = Math.atan2(goal.y - b.y, goal.x - b.x), sp = reviving || (b.party && dist(b, P) > 70) ? 88 : 50;
+      if (!move(b, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt)) { b.t = 99; if (reviving || (b.party && dist(b, P) > 90)) { b.x += Math.cos(a) * sp * dt; b.y += Math.sin(a) * sp * dt; } }
       b.face = faceAngle(a); b.walk += dt * 8;
     }
     if (swing && b.atkT <= 0) {
@@ -1843,7 +1950,7 @@ function update(dt) {
   if (introT > 0 && boss) { introT -= dt; const k = 1 - Math.exp(-dt * 4), u = introT > 0.5 ? 0.8 : 0; cam.x += (P.x + (boss.x - P.x) * u - cam.x) * k; cam.y += (P.y - 10 + (boss.y - 24 - P.y) * u - cam.y) * k; }
   else { const k = 1 - Math.exp(-dt * 8); cam.x += (P.x + cam.lx - cam.x) * k; cam.y += (P.y - 10 + cam.ly - cam.y) * k; }
   net.tick(dt);
-  if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl }); }
+  if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl, hp: Math.round(P.hp), maxHp: P.maxHp }); }
   if ((saveT -= dt) <= 0) { saveT = 5; save(); }
   if ((featT -= dt) <= 0) { featT = 1; checkFeats(); checkQuest(); }
 }
@@ -2410,9 +2517,10 @@ function draw() {
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
-  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, b.name, '#cfe0f2', 10); if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
-  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, '● ' + (p.name || 'Wanderer') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); }
-  if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, P.name || 'You', '#ffe08a', 10); }
+  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
+  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
+  if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, P.name || 'You', '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
+  for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y - 34), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
   if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y - 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
   let tg = P.art && P.art.tgt && !P.art.tgt.boss && !P.art.tgt.dead ? P.art.tgt : P.target && !P.target.dead ? P.target : null;
@@ -2476,7 +2584,7 @@ function bubble(x, y, txt) {
 
 /* ---------- HUD ---------- */
 const mini = $('#mini'), mx = mini.getContext('2d');
-let hudT = 0, lastUse = '';
+let hudT = 0, lastUse = '', partyHtml = '';
 const artBtns = [...document.querySelectorAll('#btns .art')];
 let questHtml = '';
 function renderQuest() { // the main quest, then up to three quests from the camp folk
@@ -2486,6 +2594,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
+  socialTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -2512,9 +2621,11 @@ function hud(dt) {
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `F${FLOOR} · <b>${clock.night ? '☾' : '☀'}</b> Day ${clock.day} · ${String(hrs).padStart(2, '0')}:00`;
   $('#lvl').textContent = 'Lv ' + P.lvl; $('#pname').textContent = P.name || 'You';
-  $('#party').innerHTML = bots.slice().sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 3)
-    .map(b => `<div class="pm" style="--c:${b.art.scarf[0]}"><b>${b.name}</b><div><i style="width:${(b.hp / b.max * 100).toFixed(0)}%;background:${b.hp / b.max > 0.5 ? '#5fe08a' : b.hp / b.max > 0.25 ? '#ffd23a' : '#ff5a5a'}"></i></div></div>`).join('');
-  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">🏠 Home</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
+  { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe08a' : hp > 0.25 ? '#ffd23a' : '#ff5a5a'}"></i></div></div>`;
+    const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
+      ...bots.slice().sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
+    if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
+  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">🏠 Home</span>` : '') + (partyNear() ? `<span class="buff rest">🤝 Party +${partyNear() * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
   $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
   $('#bBag').classList.toggle('has', gearReady() > 0);
   renderQuest();
@@ -2582,9 +2693,9 @@ function drawBigMap() {
   if (grave) lg.push(['#c3cfe0', 'Grave']);
   $('#legend').innerHTML = lg.map(([c, t]) => `<span><i style="--c:${c}"></i>${t}</span>`).join('') + `<span style="width:100%;justify-content:center">${matchMedia('(hover: hover)').matches ? 'Close with Esc or M' : 'Close with ✕ or the minimap'}</span>`;
 }
-$('#who').addEventListener('click', () => {
-  const peers = [...net.peers.values()].map(p => `${p.name || 'Wanderer'} (another tab)`);
-  toast(`You${peers.length ? ', ' + peers.join(', ') : ''} + ${bots.length} simulated players: ${bots.map(b => b.name).join(', ')}. Real online play comes at M3.`, 5000);
+$('#who').addEventListener('click', () => { // open the nearest player; tap again to step through everyone here
+  const all = [...net.peers.values(), ...bots.slice().sort((a, b) => dist(a, P) - dist(b, P))]; if (!all.length) return;
+  openSocial(all[(all.indexOf(socialT) + 1) % all.length]);
 });
 
 /* ---------- save ---------- */
@@ -2743,5 +2854,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { P, clock, mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { P, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
