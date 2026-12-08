@@ -509,3 +509,10 @@ body.boss #bChat { visibility: hidden; }
 #bTonic.on { display: block; }
 #bTonic.cool { opacity: .45; }
 #bTonic em { position: absolute; right: -3px; bottom: -3px; font-style: normal; font-size: 10px; background: #0b1020; border: 1px solid #ff8a8a; border-radius: 8px; padding: 0 4px; color: #ffd0d0; }
+.guide details { border: 1px solid var(--edge); border-radius: 8px; margin-bottom: 6px; background: rgba(5, 8, 18, .45); }
+.guide summary { cursor: pointer; padding: 8px 10px; font-size: 12.5px; color: var(--text); list-style: none; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary::after { content: '+'; float: right; color: var(--mute); }
+.guide details[open] summary::after { content: '−'; }
+.guide details[open] summary { color: #ffd23a; }
+.guide p { margin: 0; padding: 0 10px 10px; font-size: 12px; line-height: 1.5; color: var(--mute); }

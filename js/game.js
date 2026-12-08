@@ -2402,10 +2402,21 @@ const MENU = {
       <div class="setting"><div><b>Saving</b><small>Your game saves on this device by itself.</small></div><span style="color:var(--green);font-size:12px">● Saved</span></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
-      <div class="sec">Controls</div>
-      <table class="keys"><tr><td>Move</td><td>drag on the left · WASD</td></tr><tr><td>Attack</td><td>⚔ (hold) · Space</td></tr><tr><td>Dash</td><td>DASH · Shift</td></tr>
-        <tr><td>Sword arts</td><td>round buttons · 1 2 3 · 4 5</td></tr><tr><td>Storm strike</td><td>⚡ · Q</td></tr><tr><td>Use / eat</td><td>gold button · E</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M</td></tr></table>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.4.2. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">Controls <em>touch · keyboard · controller</em></div>
+      <table class="keys"><tr><td>Move</td><td>drag left · WASD · stick</td></tr><tr><td>Attack</td><td>⚔ (hold) · Space · A</td></tr><tr><td>Dash</td><td>DASH · Shift · B</td></tr>
+        <tr><td>Sword arts</td><td>round buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Storm strike</td><td>⚡ · Q · Y</td></tr><tr><td>Use / talk / eat</td><td>gold button · E · X</td></tr>
+        <tr><td>Red tonic</td><td>🧪 · H · RT</td></tr><tr><td>Ride the elk</td><td>Status · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
+        <tr><td>Build mode</td><td>⚒ BUILD · F</td></tr><tr><td>Chat</td><td>💬 · Enter</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M · Start · Back</td></tr></table>
+      <div class="sec">Field guide</div>
+      <div class="guide">
+        <details><summary>🔥 Staying alive</summary><p>Food and Warmth drain all the time. Eat with the gold button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If you fall, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
+        <details><summary>⚒ Building</summary><p>Press BUILD (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your camp. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
+        <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
+        <details><summary>📜 Quests and the story</summary><p>Camp folk with a gold ! have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the gold arrow lead you to it. The job board by the shrine refills with small tasks for coins and camp standing.</p></details>
+        <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
+        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
+      </div>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.11. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
