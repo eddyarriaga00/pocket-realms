@@ -1724,7 +1724,7 @@ const NPC_DEFS = {
           offer: 'The Ember Bell calls the Cinder Stag. Sidestep its charge, dash through the rings of fire, and do not stand in what it leaves behind.', wait: 'Cinderplate keeps the burning ground off you.', done: 'You felled the Stag. I will be telling that one for years. Take what the forge can spare.' }] },
   ],
 };
-let npcs = [], talkNpc = null;
+let npcs = [], talkNpc = null, buyback = []; // your last 12 sales this session, to buy back at the same price
 function placeNpcs() {
   npcs = (NPC_DEFS[FLOOR] || []).map(d => { let x = world.spawn.x + d.at[0], y = world.spawn.y + d.at[1];
     for (let k = 0; k < 10 && !walkable(x, y); k++) { x += (world.spawn.x - x) * 0.2; y += (world.spawn.y + 16 - y) * 0.2; }
@@ -2079,17 +2079,19 @@ function renderShop(n) {
   $('#talkText').textContent = '';
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em><img src="${ICON_URL.coin}" alt="coins">${price}</em></button>`;
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
-  $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, price(v), 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>`;
+  $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, price(v), 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>${buyback.length ? `<small>Buy back · your last sales, at the price you got</small><div class="sgrid">${[...new Set(buyback)].map(k => row(k, SELL[k], 'back', buyback.filter(b => b === k).length)).join('')}</div>` : ''}`;
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
 $('#talk').addEventListener('click', e => {
   if (!talkNpc) return;
-  const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]');
+  const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
+  if (back) { const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
+    buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or MENU → Status, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
-  if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
+  if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
@@ -3736,5 +3738,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { questTarget, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { questTarget, openTalk, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

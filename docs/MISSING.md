@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.7).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.8).
 
 ## 1. Being online together
 
@@ -49,7 +49,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 ## 4. Economy and professions
 
 - [x] Money: coins from creatures, quests, jobs and selling.
-- [~] Vendors: three traders buy and sell. No repair or buy-back.
+- [~] Vendors: traders on every floor buy and sell, with buy-back of your last 12 sales (v0.12.8). No repair (there is no durability).
 - [~] **Professions.** Woodcutting, mining, cooking, fishing and building have skill levels with bonuses. No recipes to learn or specialisations.
 - [~] Fishing is in, and one potion (red tonic) is sold. No herbalism, alchemy, tailoring or jewelcrafting.
 - [x] Housing: build freely, furniture, trophies, chests, gardens. (Stronger here than most MMORPGs.)
