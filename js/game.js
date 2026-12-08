@@ -2288,14 +2288,26 @@ function jobsNow() {
 }
 function openJobs(o) { jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
 function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
+// the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
+const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed camp fires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
+  ['🗺', 'Discover 4 new lands', 4, () => Object.values(P.stats.disc || {}).reduce((t, l) => t + l.length, 0)], ['🪨', 'Clear 2 trials', 2, () => P.stats.trials || 0], ['🌙', 'Survive 5 nights', 5, () => P.stats.nights]];
+function bounty() {
+  const w = Math.floor((Date.now() - 4 * 864e5) / 6048e5), B = BOUNTIES[w % BOUNTIES.length], s = P.stats.wk;
+  if (!s || s.w !== w) P.stats.wk = { w, base: B[3](), claimed: false };
+  const left = Math.ceil((((w + 1) * 6048e5 + 4 * 864e5) - Date.now()) / 864e5);
+  return { B, p: Math.min(B[2], B[3]() - P.stats.wk.base), st: P.stats.wk, left };
+}
 function renderJobs() {
   if (!jobsOpen) return;
-  $('#jobList').innerHTML = jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+  const bo = bounty(), bok = bo.p >= bo.B[2];
+  $('#jobList').innerHTML = `<div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · <img src="${ICON_URL.coin}" alt="">60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
     return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL.coin}" alt="">${4 + FLOOR * 3} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
   $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
 }
 $('#jobbox').addEventListener('click', e => {
   if (e.target.closest('#jobClose')) { closeJobs(); sfx('ui'); return; }
+  if (e.target.closest('[data-bounty]') && jobsOpen) { const bo = bounty(); if (bo.st.claimed || bo.p < bo.B[2]) return; bo.st.claimed = true; P.stats.bounties = (P.stats.bounties || 0) + 1; addRep(10);
+    give('coin', 60, jobsOpen.x, jobsOpen.y - 32); dropTrinket(jobsOpen.x, jobsOpen.y, 2); gainXP(150); sfx('level'); banner('WEEKLY BOUNTY', 'CLAIMED', `${bo.B[1]} · +150 XP · 60 coins · a rare trinket`, 'level', 3000); chat('', `${P.name} claimed the weekly bounty.`, 'sys'); renderJobs(); renderInv(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-job]'); if (!b || !jobsOpen) return;
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
@@ -2534,7 +2546,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.19. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.20. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3934,5 +3946,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { questTarget, openTalk, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

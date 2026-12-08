@@ -537,3 +537,6 @@ body.boss #bChat { visibility: hidden; }
 .bind kbd { font: inherit; font-size: 11px; padding: 1px 6px; border: 1px solid var(--edge); border-radius: 4px; color: #cfe0f2; background: rgba(255, 255, 255, .05); white-space: nowrap; }
 .bind.custom kbd { color: #ffd23a; border-color: #ffd23a; } .bind.wait { border-color: #ffd23a; } .bind.wait kbd { color: #ffd23a; animation: blink 0.8s infinite; }
 @keyframes blink { 50% { opacity: .4; } }
+.job.bounty { border-color: #ffd23a !important; background: linear-gradient(90deg, rgba(255, 210, 58, .14), rgba(5, 8, 18, .4)) !important; }
+.job.bounty b em { display: block; font-style: normal; font-size: 9.5px; letter-spacing: 2px; color: #ffd23a; margin-bottom: 2px; }
+.job.bounty.claimed { opacity: .6; }
