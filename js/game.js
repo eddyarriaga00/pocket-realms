@@ -3584,6 +3584,12 @@ $('#enter').addEventListener('click', () => {
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
     started = true; document.body.classList.add('playing'); save(); music(clock.night ? 'night' : 'day');
+    if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
+      document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
+      banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
+      banner('FORTY DAYS LATER', 'ONE MORE WAKES', 'Nobody has woken on Floor 1 in forty days. You are not on the list.', '', 3200);
+      setTimeout(() => { chat('✦ Margin', 'Diver 10,001 found. Record incomplete. Begin.', 'sys'); toast('✦ “Diver 10,001 found. Record incomplete. Begin.”', 5000); }, 9800);
+    }
     banner('FLOOR ' + FLOOR, FLOORS[FLOOR].name.toUpperCase(), had ? `Welcome back, ${P.name}.` : FLOOR === 1 ? 'The isle of the Hollow · light a fire before dark' : FLOORS[FLOOR].sub, '', 3400);
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
