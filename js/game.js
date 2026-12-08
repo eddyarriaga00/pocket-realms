@@ -291,6 +291,18 @@ const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' &
 
 /* ---------- input ---------- */
 const input = { x: 0, y: 0 }, keys = {};
+// key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
+const BINDS = [['up', 'Move up', 'KeyW'], ['down', 'Move down', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['attack', 'Attack', 'Space'], ['dash', 'Dash', 'ShiftLeft'],
+  ['use', 'Use / talk', 'KeyE'], ['storm', 'Storm strike', 'KeyQ'], ['tonic', 'Red tonic', 'KeyH'], ['ride', 'Ride', 'KeyR'], ['menu', 'Menu', 'KeyB'], ['map', 'Map', 'KeyM']];
+let bindWait = null;
+const keyName = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Arrow', '↑ ').replace('Space', 'Space');
+function bindMap() { const m = {}; for (const [k, , d] of BINDS) { const c = (SET.binds || {})[k]; if (c && c !== d) m[c] = d; } return m; }
+for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+  if (!e.isTrusted || (e.target && e.target.tagName === 'INPUT')) return;
+  if (bindWait && type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code !== 'Escape') { (SET.binds ||= {})[bindWait] = e.code; saveSet(); sfx('quest'); } bindWait = null; renderBag(); return; }
+  const to = bindMap()[e.code]; if (!to) return;
+  e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
+}, true);
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   keys[e.code] = true; unlock();
@@ -2511,6 +2523,8 @@ const MENU = {
         <tr><td>Sword arts</td><td>round buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Storm strike</td><td>⚡ · Q · Y</td></tr><tr><td>Use / talk / eat</td><td>gold button · E · X</td></tr>
         <tr><td>Red tonic</td><td>🧪 · H · RT</td></tr><tr><td>Ride the elk</td><td>Status · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
         <tr><td>Build mode</td><td>⚒ BUILD · F</td></tr><tr><td>Chat</td><td>💬 · Enter</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M · Start · Back</td></tr></table>
+      <div class="sec">Key bindings <em>tap one, then press a key</em></div>
+      <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
         <details><summary>🔥 Staying alive</summary><p>Food and Warmth drain all the time. Eat with the gold button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If you fall, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
@@ -2520,7 +2534,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.18. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.19. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2547,6 +2561,8 @@ $('#tabbody').addEventListener('click', e => {
     const i = +sb.dataset.slot, id = sb.dataset.id, was = P.slots.indexOf(id);
     if (was >= 0) P.slots[was] = P.slots[i]; P.slots[i] = id; sfx('ui'); renderBag(); save(); return;
   }
+  const bd = t.closest('[data-bind]'); if (bd) { bindWait = bindWait === bd.dataset.bind ? null : bd.dataset.bind; sfx('ui'); renderBag(); return; }
+  if (t.closest('[data-bindreset]')) { SET.binds = {}; saveSet(); sfx('ui'); renderBag(); return; }
   const us = t.closest('[data-ui]'); if (us) { SET.ui = +us.dataset.ui; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
     if (st.dataset.set === 'sound') { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }
