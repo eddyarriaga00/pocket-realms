@@ -1564,7 +1564,31 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
 const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
-  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Merrymaker', () => (P.stats.fest || 0) >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
+/* ---------- Frostfest: in December the camp strings coloured lights round the shrine, and the shrine leaves a gift each day ---------- */
+const FEST = new Date().getMonth() === 11 || /[?&]fest/.test(location.search);
+const FEST_COL = ['#ff5a5a', '#ffd23a', '#7be08f', '#8fd3ff', '#c99bff'], FEST_RGB = ['255,90,90', '255,210,58', '123,224,143', '143,211,255', '201,155,255'];
+function festBulbs() {
+  if (!FEST || FLOOR === 5) return [];
+  if (world._fest) return world._fest;
+  const c = world.spawn, posts = [], bulbs = [];
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; posts.push({ x: c.x + Math.cos(a) * 78, y: c.y + 14 + Math.sin(a) * 58 }); }
+  posts.forEach((p, k) => { const q = posts[(k + 1) % 8]; for (let u = 1; u < 6; u++) { const f = u / 6; bulbs.push({ x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f - 14 + Math.sin(f * Math.PI) * 5, i: bulbs.length }); } });
+  return (world._fest = { posts, bulbs });
+}
+function drawFest(ox, oy) {
+  const F = festBulbs(); if (!F.posts) return;
+  vx.fillStyle = '#5a3a24'; for (const p of F.posts) { const x = Math.round(p.x - ox), y = Math.round(p.y - oy); vx.fillRect(x, y - 15, 2, 15); vx.fillStyle = '#eef5fc'; vx.fillRect(x - 1, y - 16, 4, 2); vx.fillStyle = '#5a3a24'; }
+  vx.fillStyle = 'rgba(30,40,40,.7)'; // the wire
+  F.posts.forEach((p, k) => { const q = F.posts[(k + 1) % 8]; for (let u = 0; u <= 1; u += 0.05) vx.fillRect(Math.round(p.x + (q.x - p.x) * u - ox), Math.round(p.y + (q.y - p.y) * u - 14 + Math.sin(u * Math.PI) * 5 - oy), 1, 1); });
+  for (const b of F.bulbs) { const on = Math.sin(time * 3 + b.i * 1.7) > -0.3; vx.fillStyle = on ? FEST_COL[b.i % 5] : '#3a4050'; vx.fillRect(Math.round(b.x - ox), Math.round(b.y - oy) + 1, 2, 2); }
+}
+function festGift() {
+  if (!FEST) return; const today = new Date().toDateString(); if (P.stats.festDay === today) return;
+  P.stats.festDay = today; P.stats.fest = (P.stats.fest || 0) + 1;
+  P.inv.coin = (P.inv.coin || 0) + 15; P.inv.cooked = (P.inv.cooked || 0) + 2; P.inv.tonic = (P.inv.tonic || 0) + 1;
+  setTimeout(() => { banner('FROSTFEST', 'A GIFT AT THE SHRINE', '+15 coins · 2 cooked meals · a red tonic. Come back tomorrow for another.', 'level', 3600); sfx('quest'); chat('', 'Frostfest: the camp has strung lights round the shrine.', 'sys'); renderInv(); save(); }, 2400);
+}
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
 function fishSpot() { // the first water within reach in the direction you face
@@ -2496,7 +2520,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.17. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.18. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3467,6 +3491,7 @@ function draw() {
       const g = lx.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(${c},${k})`); g.addColorStop(0.5, `rgba(${c},${k * 0.6})`); g.addColorStop(1, `rgba(${c},0)`);
       lx.fillStyle = g; lx.fillRect(X - r, Y - r, r * 2, r * 2);
     };
+    if (FEST && world._fest) for (const b of world._fest.bulbs) if (b.i % 2 === 0 && Math.sin(time * 3 + b.i * 1.7) > -0.3) glow(b.x, b.y, 16, FEST_RGB[b.i % 5], 0.7 * nightK);
     if (!P.dead) glow(P.x, P.y - 14, 40 + (P.blade >= 2 ? 10 : 0), P.blade >= 2 ? '140,185,255' : '160,172,210', 0.8 * nightK);
     if (pet && pet.kind === 'wisp') glow(pet.x, pet.y - 12, 62 + (petLvl('wisp') - 1) * 5, '255,150,70', 1.0);
     if (indoor && !P.dead) glow(P.x, P.y - 8, 78, '255,190,110', 0.95 * nightK); // lamplight in your home
@@ -3511,6 +3536,7 @@ function draw() {
     vx.fillStyle = u < 0.5 ? '#ffffff' : '#ffe08a'; vx.fillRect(X - r, Y, r * 2 + 1, 1); vx.fillRect(X, Y - r, 1, r * 2 + 1);
     if (u < 0.6) { const q = Math.round(r * 0.6); for (const [a, b] of [[-q, -q], [q, -q], [-q, q], [q, q]]) vx.fillRect(X + a, Y + b, 1, 1); }
   }
+  if (FEST) drawFest(ox, oy);
   if (boss) drawBoss(ox, oy);
   for (const b of bolts) drawBolt(vx, b, ox, oy, b.life / b.max > 0.5 || Math.random() < 0.7 ? 1 : 0.3);
   vx.fillStyle = FLOOR === 2 ? '#c8c0bc' : '#f2f7ff';
@@ -3845,7 +3871,7 @@ $('#enter').addEventListener('click', () => {
   heroArt = avatar(P.look);
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
-    started = true; document.body.classList.add('playing'); save(); music(clock.night ? 'night' : 'day');
+    started = true; document.body.classList.add('playing'); festGift(); save(); music(clock.night ? 'night' : 'day');
     if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
       banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
