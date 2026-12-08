@@ -418,7 +418,7 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
 }
 function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
-const SET = (() => { try { return { shake: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true }; } })();
+const SET = (() => { try { return { shake: true, autocam: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true, autocam: true }; } })();
 function applyUi() { document.documentElement.style.setProperty('--ui', (SET.ui || 100) / 100); }
 applyUi();
 const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
@@ -2528,7 +2528,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div><div class="set" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
+      <div class="sec">Display</div><div class="set" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
@@ -2551,7 +2551,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.13.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.14.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3587,6 +3587,7 @@ function draw() {
   if (r3) { if (flash > 0) { ux.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.5)})`; ux.fillRect(0, 0, ui.width, ui.height); } if (P.hurtFlash > 0) { ux.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.12 : 0.35)})`; ux.fillRect(0, 0, ui.width, ui.height); } }
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
+  const ls = d => r3 ? clamp(10 / (d || 10), 0.66, 1.08) : 1; // name tags shrink with distance in 3D
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
       ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#ffd23a' : '#cfe0f2';
@@ -3596,10 +3597,11 @@ function draw() {
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#ffd23a', 14);
   }
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
-  for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y, 32); label(x, y, n.name, '#ffd98a', 10); }
-  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y, 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
-  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry, 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
-  if (!P.dead) { const [x, y] = toS(P.x, P.y, 32); label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
+  for (const n of npcs) if (inView(n.x, n.y)) { const [x, y, d] = toS(n.x, n.y, 32); label(x, y, n.name, '#ffd98a', 10 * ls(d)); }
+  for (const b of bots) if (inView(b.x, b.y)) { const [x, y, d] = toS(b.x, b.y, 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
+  for (const [, p] of net.peers) { if (r3 && !inView(p.rx, p.ry)) continue; const [x, y, d] = toS(p.rx, p.ry, 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title && !(r3 && d > 9) ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10 * ls(d)); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
+  if (!P.dead) { const [x, y] = toS(P.x, P.y, 32); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#ffe08a', 10); // in 3D you are the one in the middle: no name tag needed
+    if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y, 34), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
   if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y, 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
@@ -3659,7 +3661,7 @@ function draw() {
 }
 function bubble(x, y, txt) {
   ux.font = `500 ${10 * DPR}px "Pixelify Sans", monospace`;
-  const w = ux.measureText(txt).width + 12 * DPR, h = 16 * DPR;
+  const w = ux.measureText(txt).width + 12 * DPR, h = 16 * DPR; x = clamp(x, w / 2 + 4 * DPR, ui.width - w / 2 - 4 * DPR); // keep the whole bubble on the screen
   ux.fillStyle = 'rgba(244,247,251,.95)'; ux.fillRect(x - w / 2, y - h, w, h); ux.fillRect(x - 2 * DPR, y, 4 * DPR, 3 * DPR);
   ux.fillStyle = '#141a2a'; ux.textBaseline = 'middle'; ux.fillText(txt, x, y - h / 2 + DPR); ux.textBaseline = 'bottom';
 }
@@ -3935,9 +3937,10 @@ function attract(dt) {
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
 const shakeNow = [0, 0];
-const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
+const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; }, autoCam: () => SET.autocam && stick.id !== null, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 if (USE3D) import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; view.style.display = 'none'; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable, staying with the classic view', e); });

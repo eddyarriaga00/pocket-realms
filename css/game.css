@@ -540,3 +540,48 @@ body.boss #bChat { visibility: hidden; }
 .job.bounty { border-color: #ffd23a !important; background: linear-gradient(90deg, rgba(255, 210, 58, .14), rgba(5, 8, 18, .4)) !important; }
 .job.bounty b em { display: block; font-style: normal; font-size: 9.5px; letter-spacing: 2px; color: #ffd23a; margin-bottom: 2px; }
 .job.bounty.claimed { opacity: .6; }
+
+/* ---------- v0.14: phone-first HUD ---------- */
+.trrow button i { font-style: normal; }
+#bChat { justify-self: auto; width: auto; color: #cfe0f2; font-size: 11px; padding: 4px 7px; box-shadow: 0 0 10px rgba(143, 211, 255, .18), inset 0 0 14px rgba(143, 211, 255, .07); border-color: var(--edge); }
+#gl { touch-action: none; }
+@media (max-width: 719px) {
+  .tl { width: min(50vw, 204px); gap: 4px; }
+  .pframe { padding: 4px 7px 5px; gap: 3px; }
+  #mini { width: 72px; height: 72px; }
+  #who { font-size: 10px; padding: 1px 6px; }
+  /* the buttons become a rail of round icons down the right edge, under the map: thumbs reach them, the world stays clear */
+  .trrow { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 7px; margin-top: 2px; }
+  .trrow button { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: 19px; line-height: 1; clip-path: none; }
+  .trrow button span { display: none; }
+  #mute { display: none; } /* sound lives in Settings on a phone */
+  #bBuild.on { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(255, 210, 58, .6); }
+  /* party: three slim chips in a row instead of three full bars */
+  #party { display: flex; gap: 3px; }
+  #party .pm { flex: 1 1 0; min-width: 0; width: auto; grid-template-columns: 1fr; gap: 1px; padding: 2px 5px 3px; font-size: 9px; }
+  #party .pm b::before { font-size: 6px; }
+  #clock { font-size: 10px; }
+  .quest { padding: 3px 7px; } .quest b { font-size: 11px; } .quest small { font-size: 10px; } .quest .nq { font-size: 10px; }
+  #chat { width: min(62vw, 250px); } #chat .line { font-size: 10px; } #chat .line:nth-last-child(n+4) { display: none; }
+  #bossbar { top: auto; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(var(--sb) + 214px); width: min(70vw, 280px); }
+  /* the action cluster: a little bigger, and clear of the home bar */
+  #btns { zoom: calc(var(--ui, 1) * 1.08); bottom: calc(var(--sb) + 40px); }
+}
+@media (max-width: 719px) and (orientation: landscape) { #bossbar { bottom: auto; top: calc(var(--st) + 8px); } #chat .line:nth-last-child(n+3) { display: none; } }
+
+/* ---------- v0.14: the start screen in 3D. Your hero stands large in the world; the choices sit in a sheet below (or beside, on a wide screen) ---------- */
+body.r3d #start { background: linear-gradient(180deg, rgba(11, 16, 32, .5) 0, rgba(11, 16, 32, 0) 16%, rgba(11, 16, 32, 0) 44%, rgba(11, 16, 32, .8) 60%, rgba(11, 16, 32, .94)); place-items: stretch center; padding-top: calc(var(--st) + 10px); }
+body.r3d #start .card { display: flex; flex-direction: column; gap: 8px; min-height: 100%; }
+body.r3d #start .card h1 { font-size: 26px; line-height: 1.02; margin: 0 0 auto; }
+body.r3d #start .card h1::after { content: ''; display: block; height: min(40vh, 330px); } /* room for the hero */
+body.r3d #preview, body.r3d #contAv { display: none; }
+body.r3d .creator { grid-template-columns: 1fr; position: relative; padding: 9px 10px; background: rgba(9, 16, 34, .72); backdrop-filter: blur(6px); }
+body.r3d .pvbox { display: contents; } body.r3d #shuffle { justify-self: end; margin: 0 0 6px; padding: 6px 12px; font-size: 12px; }
+body.r3d .cont { grid-template-columns: 1fr; background: rgba(9, 16, 34, .72); backdrop-filter: blur(6px); }
+body.r3d .opts .row { grid-template-columns: 46px 1fr; } body.r3d .sw button { width: 28px; height: 28px; border-radius: 50%; } body.r3d .chips button { padding: 6px 10px; font-size: 12px; }
+body.r3d .sw, body.r3d .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px 2px; } body.r3d .sw::-webkit-scrollbar, body.r3d .chips::-webkit-scrollbar { display: none; }
+@media (min-width: 720px) and (min-aspect-ratio: 1/1) {
+  body.r3d #start { place-items: center end; padding-right: max(4vw, 20px); background: linear-gradient(90deg, rgba(11, 16, 32, 0) 30%, rgba(11, 16, 32, .82) 68%); }
+  body.r3d #start .card { min-height: 0; } body.r3d #start .card h1 { margin-bottom: 6px; font-size: 38px; } body.r3d #start .card h1::after { display: none; }
+}
+@media (max-width: 719px) and (orientation: landscape) { body.r3d #start { place-items: start end; background: linear-gradient(90deg, rgba(11, 16, 32, 0) 30%, rgba(11, 16, 32, .85) 60%); } body.r3d #start .card { width: min(56%, 390px); min-height: 0; } body.r3d #start .card h1 { font-size: 22px; margin-bottom: 4px; } body.r3d #start .card h1::after { display: none; } }

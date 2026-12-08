@@ -2,6 +2,7 @@
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
+import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, animate, swing, GRAD } from './character.js';
 import { NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
@@ -34,8 +35,8 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0;
-  function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  let prK = 1, slowT = 0, fastT = 0, showing = 0;
+  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -174,6 +175,29 @@ export async function createR3D(G) {
   /* ---------- built things and landmarks ---------- */
   const props = new Map(), structs = [], tileMap = new Map(); let scanI = 0, built = 0;
   const NATK = { tree: 1, rock: 1, bush: 1 }, isWall = o => o && !o.gone && (o.type === 'wall' || o.piece === 'fence' || o.piece === 'fgate');
+  // hipped, shingled roofs over every closed room; each fades away when you step inside (or pick up the hammer)
+  const roofs = new Map(), roofG = new T.Group(); scene.add(roofG);
+  function roofMesh(r) {
+    const cov = r.cover, has = (x, y) => cov.has(x + ',' + y), d = new Map(); let q = [];
+    for (const k of cov) { const [x, y] = k.split(',').map(Number); if (!has(x + 1, y) || !has(x - 1, y) || !has(x, y + 1) || !has(x, y - 1)) { d.set(k, 0); q.push([x, y]); } }
+    while (q.length) { const nq = []; for (const [x, y] of q) { const v = d.get(x + ',' + y); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (cov.has(k) && !d.has(k)) { d.set(k, v + 1); nq.push([x + a, y + b]); } } } q = nq; }
+    let base = -9; for (const k of cov) { const [x, y] = k.split(',').map(Number); base = Math.max(base, gy(x * TS + 8, y * TS + 8)); } base += 1.7;
+    const ch = (cx, cy) => { let m = 9; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const v = d.get((cx + a) + ',' + (cy + b)); m = Math.min(m, v === undefined ? -1 : v); } return m < 0 ? 0 : 0.2 + m * 0.62; }; // corner height: zero on the eaves, rising to a ridge in the middle
+    const pos = [], col = [], c1 = new T.Color(), tri = (a, b, c, k) => { for (const v of [a, b, c]) { pos.push(v[0], v[1], v[2]); col.push(c1.r * k, c1.g * k, c1.b * k); } };
+    for (const k of cov) { const [x, y] = k.split(',').map(Number), O = 0.16, x0 = x - (has(x - 1, y) ? 0 : O), x1 = x + 1 + (has(x + 1, y) ? 0 : O), z0 = y - (has(x, y - 1) ? 0 : O), z1 = y + 1 + (has(x, y + 1) ? 0 : O);
+      const A = [x0, base + ch(x, y), z0], B = [x1, base + ch(x + 1, y), z0], C = [x1, base + ch(x + 1, y + 1), z1], D = [x0, base + ch(x, y + 1), z1], sh = 0.86 + h2(x, y, 71) * 0.24;
+      c1.set(h2(x, y, 72) > 0.82 ? '#8a4130' : '#b55a3c'); if ((A[1] + C[1]) >= (B[1] + D[1])) { tri(A, D, C, sh); tri(A, C, B, sh * 0.95); } else { tri(A, D, B, sh); tri(B, D, C, sh * 0.95); }
+      c1.set('#4a2a22'); const skirt = (P0, P1) => { const a = [P0[0], P0[1] - 0.16, P0[2]], b = [P1[0], P1[1] - 0.16, P1[2]]; tri(P0, a, b, 1); tri(P0, b, P1, 1); }; // a dark eave board on every outside edge
+      if (!has(x, y + 1)) skirt(D, C); if (!has(x, y - 1)) skirt(B, A); if (!has(x - 1, y)) skirt(A, D); if (!has(x + 1, y)) skirt(C, B); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = new T.Mesh(g, new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, transparent: true, side: T.DoubleSide })); m.castShadow = true; return m;
+  }
+  function syncRoofs(dt) {
+    const P = G.P, pk = Math.floor(P.x / TS) + ',' + Math.floor((P.y - 3) / TS), live = new Set(G.rooms);
+    for (const [r, m] of roofs) if (!live.has(r)) { roofG.remove(m); m.geometry.dispose(); m.material.dispose(); roofs.delete(r); }
+    for (const r of G.rooms) { let m = roofs.get(r); if (!m) { m = roofMesh(r); roofs.set(r, m); roofG.add(m); }
+      const inside = r.tiles.has(pk) || !!G.build; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); m.visible = r.a > 0.02; m.material.opacity = r.a; m.material.depthWrite = r.a > 0.9; m.castShadow = r.a > 0.5; }
+  }
   function syncStructs() {
     const objs = world.objects; for (; scanI < objs.length; scanI++) { const o = objs[scanI]; if (!NATK[o.type]) structs.push(o); }
     for (const o of structs) {
@@ -194,7 +218,7 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const far = Math.hypot(x - G.P.x, y - G.P.y) > 40 * TS; c.ch.root.visible = !far && !st.hide; if (far) { c.px = x; c.py = y; return c; }
+    c.seen = frame; const dP = Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS; c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P && dP < 110); if (far) { c.px = x; c.py = y; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = cd < (mobile ? 14 : 26);
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
@@ -250,6 +274,11 @@ export async function createR3D(G) {
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
   const pOrb = pool(() => { const g = new T.Group(), a = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), bm('#ffffff')), b = new T.Mesh(new T.SphereGeometry(0.34, 10, 8), bm('#7be08f', true)); g.add(a, b); g.userData = { a, b }; return g; });
+  const RIBN = 48, RIB_IDX = (() => { const a = []; for (let i = 0; i < RIBN - 1; i++) a.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); return a; })(), _c = new T.Color();
+  const pRib = pool(() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(RIBN * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(RIBN * 6), 3)); g.setIndex(RIB_IDX);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false })); m.frustumCulled = false; return m; });
+  const G_ECHO = (() => { const a = new T.CapsuleGeometry(0.2, 0.55, 3, 8); a.translate(0, 0.62, 0); const b = new T.SphereGeometry(0.24, 10, 8); b.translate(0, 1.3, 0); return mergeGeo([a, b]); })();
+  const pEcho = pool(() => new T.Mesh(G_ECHO, new T.MeshBasicMaterial({ color: '#7fe7ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })));
   const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, bm('#cfe8ff', true)), b = new T.Mesh(G_ARC2, bm('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
   const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
   const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff6a2b', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ffd23a', true))); return g; });
@@ -285,6 +314,13 @@ export async function createR3D(G) {
     pTele.end(); pLane.end();
     pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + 0.75, (o.y + 10) / TS); g.userData.a.material.color.set(o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
     pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * 0.35; g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
+    // sword-art ribbons: a tall glowing curtain that follows the blade and burns out behind it
+    pRib.begin(); for (const r of G.ribbons) { const pts = r.pts; if (pts.length < 2) continue; const m = pRib.get(), g = m.geometry, pa = g.attributes.position.array, ca = g.attributes.color.array; _c.set(r.col); let n = 0;
+      for (let i = Math.max(0, pts.length - RIBN); i < pts.length; i++) { const q = pts[i], u = q.age < 0 ? 0 : Math.max(0, 1 - q.age / 0.3), x = q.x / TS, z = (q.y + 12) / TS, y = gy(q.x, q.y + 12), hw = 0.1 + 0.3 * u * (r.w / 3);
+        pa.set([x, y + 0.92 - hw, z, x, y + 0.92 + hw, z], n * 6); const k = u * u * 1.5; ca.set([_c.r * k * 0.5, _c.g * k * 0.5, _c.b * k * 0.5, Math.min(1, _c.r * k + u * 0.35), Math.min(1, _c.g * k + u * 0.35), Math.min(1, _c.b * k + u * 0.35)], n * 6); n++; }
+      g.setDrawRange(0, Math.max(0, (n - 1) * 6)); g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; } pRib.end();
+    // dash afterimages: cyan echoes of the hero, fading where they stood
+    pEcho.begin(); for (const gh of G.ghosts) { const m = pEcho.get(); m.position.set(gh.x / TS, gy(gh.x, gh.y), gh.y / TS); m.material.opacity = Math.min(0.55, gh.life * 2); const k = 0.9 + gh.life * 0.5; m.scale.set(k, 1, k); } pEcho.end();
     pRing.begin();
     for (const r of G.rings) { const m = pRing.get(), u = 1 - r.life / r.max, s = Math.max(0.05, r.r / TS * (0.3 + u * 0.7)); m.position.set(r.x / TS, gy(r.x, r.y) + 0.2, r.y / TS); m.scale.set(s, 1, s); m.material.color.set(r.col || '#ffffff'); m.material.opacity = (1 - u) * 0.9; }
     for (const w of G.waves) { const m = pRing.get(), s = Math.max(0.05, w.r / TS); m.position.set(w.x / TS, gy(w.x, w.y) + 0.25, w.y / TS); m.scale.set(s, 1, s * 0.67); m.material.color.set('#ffb347'); m.material.opacity = Math.min(1, w.life * 2); }
@@ -308,9 +344,15 @@ export async function createR3D(G) {
   addEventListener('mouseup', () => { cam.drag = null; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.1), 3.5, 18); }, { passive: true });
-  addEventListener('touchstart', e => { for (const tc of e.changedTouches) if (cam.tid === null && tc.target === cv && tc.clientX > innerWidth * 0.5 && !G.build) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; } }, { passive: true });
-  addEventListener('touchmove', e => { for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { cam.yaw -= (tc.clientX - cam.drag.x) * 0.008; cam.pitch = clamp(cam.pitch + (tc.clientY - cam.drag.y) * 0.005, 0.12, 1.35); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY; } }, { passive: true });
-  const endT = e => { for (const tc of e.changedTouches) if (tc.identifier === cam.tid) { cam.tid = null; cam.drag = null; } }; addEventListener('touchend', endT); addEventListener('touchcancel', endT);
+  // touch: drag on the right half to look, pinch there to zoom, double-tap to swing the view round behind you
+  const rightCv = tc => tc.target === cv && tc.clientX > innerWidth * 0.5, pinchOf = e => { const a = [...e.touches].filter(rightCv); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
+  addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.dist }; cam.tid = null; cam.drag = null; return; }
+    for (const tc of e.changedTouches) if (cam.tid === null && rightCv(tc) && !G.build) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; } }, { passive: true });
+  addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) cam.dist = clamp(cam.pinch.dist * cam.pinch.d / pd, 3.5, 18); return; }
+    for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.yawTo = null; cam.yaw -= dx * 0.008; cam.pitch = clamp(cam.pitch + dy * 0.005, 0.12, 1.35); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY; } }, { passive: true });
+  const endT = e => { if (cam.pinch && !pinchOf(e)) cam.pinch = null;
+    for (const tc of e.changedTouches) if (tc.identifier === cam.tid) { const now = performance.now(); if (cam.moved < 10 && now - cam.tapAt < 260) { if (now - (cam.lastTap || 0) < 340) { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.lastTap = 0; } else cam.lastTap = now; } cam.tid = null; cam.drag = null; } };
+  addEventListener('touchend', endT); addEventListener('touchcancel', endT);
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
 
@@ -324,11 +366,17 @@ export async function createR3D(G) {
     const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
     // camera: orbit the player
     const look = G.padLook ? G.padLook() : null; if (look) { cam.yaw -= look[0] * dt * 2.6; cam.pitch = clamp(cam.pitch + look[1] * dt * 1.6, 0.12, 1.35); }
-    cam.yaw += ((cam.kq || 0) - (cam.ke || 0)) * dt * 2; if (!G.started) cam.yaw += dt * 0.07;
+    cam.yaw += ((cam.kq || 0) - (cam.ke || 0)) * dt * 2;
+    // on a phone one thumb steers and the other fights, so the view swings round as you push the stick sideways
+    if (G.started && !cam.drag && !cam.pinch && G.autoCam()) { const mv = G.moveRaw(); if (Math.abs(mv[0]) > 0.2) cam.yaw -= mv[0] * dt * (mv[1] > 0.35 ? 0.55 : 1.2); }
+    if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
     const px = P.x / TS, pz = P.y / TS, py = gy(P.x, P.y) + (P.riding ? 2.0 : 1.3);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, dist = ind ? Math.min(cam.dist, 6.5) : cam.dist, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, sh = G.shake();
-    camera.position.set(tgt.x + Math.sin(cam.yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(cam.yaw) * Math.cos(pitch) * dist);
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = ind ? Math.min(cam.dist, 6.5) : cam.dist, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
+    // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
+    if (show) { const wide = innerWidth > innerHeight; dist = wide ? 3.3 : 3.7; pitch = 0.07; yaw = Math.sin(t * 0.45) * 0.55; tgt.set(px, gy(P.x, P.y) + 0.98, pz); if (showing !== (wide ? 2 : 1)) { showing = wide ? 2 : 1; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : h * 0.17, w, h); } }
+    else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
+    camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.5; if (camera.position.y < floorY) camera.position.y = floorY;
     camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     UP.value.set(px, 0, pz);
@@ -347,7 +395,7 @@ export async function createR3D(G) {
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 250) c.position.x = -120; }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
-    if (frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); fillGrass();
+    if (frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     people(dt, t); creatures(dt, t);
     for (const [e, c] of beasts) if (c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
@@ -364,7 +412,7 @@ export async function createR3D(G) {
   function toS(x, y, h = 0) { // world pixels (and a height in sprite pixels) to a spot on the text canvas
     const W = innerWidth * G.DPR, Hh = innerHeight * G.DPR; V.set(x / TS, gy(x, y) + h * HK, y / TS).applyMatrix4(camera.matrixWorldInverse);
     if (V.z > -0.2) return [W / 2 + V.x * 1e5, Hh / 2 - V.y * 1e5];
-    V.applyMatrix4(camera.projectionMatrix); return [(V.x * 0.5 + 0.5) * W, (0.5 - V.y * 0.5) * Hh];
+    const dz = -V.z; V.applyMatrix4(camera.projectionMatrix); return [(V.x * 0.5 + 0.5) * W, (0.5 - V.y * 0.5) * Hh, dz];
   }
   function inView(x, y, m = 40) { if (Math.hypot(x / TS - tgt.x, y / TS - tgt.z) > 22) return false; const s = toS(x, y, 16), W = innerWidth * G.DPR, Hh = innerHeight * G.DPR; return s[0] > -m * 2 && s[0] < W + m * 2 && s[1] > -m * 2 && s[1] < Hh + m * 4; }
   const rot = (ix, iy) => { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
