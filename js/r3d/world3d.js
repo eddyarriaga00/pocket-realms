@@ -347,6 +347,8 @@ export async function createR3D(G) {
   const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
   const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff6a2b', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ffd23a', true))); return g; });
   const pBolt = pool(() => { const g = new T.Group(); for (let i = 0; i < 6; i++) g.add(new T.Mesh(new T.BoxGeometry(0.12, 5.2, 0.12).translate(0, 2.6, 0), bm('#e6f4ff', true))); return g; });
+  const ghostMat = new T.MeshBasicMaterial({ color: '#c8ffe0', transparent: true, opacity: 0.6, depthWrite: false }), ghosts = {}; let ghostCur = null;
+  function ghostFor(piece) { if (ghosts[piece] !== undefined) return ghosts[piece]; let g = null; try { g = buildStruct({ piece, type: 'wall', x: 0, y: 0, ghost: true }, G); if (g) { g.traverse(m => { if (m.isMesh) { m.material = ghostMat; m.castShadow = false; m.receiveShadow = false; } else if (m.isLight) m.visible = false; }); g.visible = false; fx.add(g); } } catch (e) { g = null; } return ghosts[piece] = g || null; }
   const ghostBox = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), bm('#5fe08a')); ghostBox.visible = false; fx.add(ghostBox);
   const targetRing = new T.Mesh(G_RING, bm('#ff4a5a')); targetRing.visible = false; fx.add(targetRing);
   // sparks, dust, fireflies and weather are points
@@ -391,8 +393,9 @@ export async function createR3D(G) {
     pRing.end();
     pFlame.begin(); for (const f of G.flames) { const g = pFlame.get(), k = Math.min(1, f.life / 0.8); g.position.set(f.x / TS, gy(f.x, f.y), f.y / TS); g.scale.set(k, k * (1 + Math.sin(t * 18 + f.x) * 0.3), k); } pFlame.end();
     pBolt.begin(); for (const b of G.bolts) { const g = pBolt.get(), a = b.life / b.max; g.position.set(b.x1 / TS, gy(b.x1, b.y1), b.y1 / TS); g.children.forEach((s, i) => { s.position.set(i ? (h2(i, b.x1) - 0.5) * 1.4 : 0, i * 5, i ? (h2(b.y1, i) - 0.5) * 1.4 : 0); s.rotation.z = (h2(i + 1, b.x1) - h2(i, b.x1)) * 0.27; s.material.opacity = a; }); lightAt(g.position.x, g.position.y + 2, g.position.z, '#bee1ff', 30 * a, 26); } pBolt.end();
-    const bd = G.build; ghostBox.visible = !!bd;
-    if (bd) { const flatP = { floor: 1, sfloor: 1, plot: 1, path: 1, bridge: 1, remove: 1 }[bd.piece]; ghostBox.position.set(bd.t.tx + 0.5, gy(bd.t.tx * TS + 8, bd.t.ty * TS + 8), bd.t.ty + 0.5); ghostBox.scale.set(1, flatP ? 0.12 : 1.5, 1); ghostBox.material.color.set(bd.ok ? '#5fe08a' : '#ff5a5a'); ghostBox.material.opacity = 0.35 + Math.sin(t * 6) * 0.1; }
+    const bd = G.build; let gm = null; if (bd && bd.piece !== 'remove') gm = ghostFor(bd.piece); if (ghostCur && ghostCur !== gm) ghostCur.visible = false; ghostCur = gm; ghostBox.visible = !!bd;
+    if (bd) { const flatP = { floor: 1, sfloor: 1, plot: 1, path: 1, bridge: 1 }[bd.piece], rm = bd.piece === 'remove', y0 = gy(bd.t.tx * TS + 8, bd.t.ty * TS + 8); ghostBox.position.set(bd.t.tx + 0.5, y0 + 0.02, bd.t.ty + 0.5); ghostBox.scale.set(1.04, rm ? 1.5 : gm ? 0.06 : flatP ? 0.12 : 1.5, 1.04); const gc = bd.ok ? (rm ? '#ffb05a' : '#5fe08a') : '#ff5a5a'; ghostBox.material.color.set(gc); ghostBox.material.opacity = 0.35 + Math.sin(t * 6) * 0.1;
+      if (gm) { gm.visible = true; gm.position.set(bd.t.tx + 0.5, y0 + (flatP ? 0.04 : 0) + Math.sin(t * 3) * 0.03, bd.t.ty + 0.5); ghostMat.color.set(bd.ok ? '#c8ffe0' : '#ff8a8a'); ghostMat.opacity = bd.ok ? 0.46 : 0.32; } }
     const tg = G.target; targetRing.visible = !!tg; if (tg) { targetRing.position.set(tg.x / TS, gy(tg.x, tg.y) + 0.1, tg.y / TS); const s = 0.75 + Math.sin(t * 6) * 0.06; targetRing.scale.set(s, 1, s); targetRing.material.opacity = 0.9; }
   }
 
@@ -411,7 +414,7 @@ export async function createR3D(G) {
   // touch: drag on the right half to look, pinch there to zoom, double-tap to swing the view round behind you
   const rightCv = tc => tc.target === cv && tc.clientX > innerWidth * 0.5, pinchOf = e => { const a = [...e.touches].filter(rightCv); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
   addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.dist }; cam.tid = null; cam.drag = null; return; }
-    for (const tc of e.changedTouches) if (cam.tid === null && rightCv(tc) && !G.build) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; } }, { passive: true });
+    for (const tc of e.changedTouches) if (cam.tid === null && rightCv(tc)) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; } }, { passive: true });
   addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) cam.dist = clamp(cam.pinch.dist * cam.pinch.d / pd, 3.5, 18); return; }
     for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.yawTo = null; cam.yaw -= dx * 0.008; cam.pitch = clamp(cam.pitch + dy * 0.005, 0.12, 1.35); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY; } }, { passive: true });
   const endT = e => { if (cam.pinch && !pinchOf(e)) cam.pinch = null;

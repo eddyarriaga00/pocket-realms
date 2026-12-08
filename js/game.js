@@ -71,6 +71,9 @@ const RECIPES = [
   { id: 'fire', name: 'Campfire', note: 'Warmth and light. Keep it fed with wood. Shades and wolves stay out of its light.', cost: { wood: 6, stone: 3 } },
   { id: 'pick', name: 'Stone Pick', note: 'Mine the orange-speckled iron rocks in the crags.', cost: { wood: 4, stone: 5 }, once: () => P.pick },
   { id: 'bandage', name: 'Bandage', note: 'Heal 40 HP now.', cost: { berry: 2, gel: 2 } },
+  { id: 'tonic', name: 'Red Tonic', note: 'Brew one flask. Drink it with the flask button to heal 50 HP in a pinch.', cost: { berry: 4, gel: 3 } },
+  { id: 'jerky', name: 'Trail Jerky', note: 'Cures three cuts of meat without a fire. Counts as cooked meat.', cost: { meat: 3, pepper: 1 } },
+  { id: 'rod', name: 'Fishing Rod', note: 'Stand still at the water’s edge and cast. Fish grill well on a fire.', cost: { wood: 5, hide: 1 }, once: () => P.inv.rod > 0 },
   { id: 'wall', name: 'Wooden Wall', note: 'Placed in front of you. Foes can’t pass.', cost: { wood: 3 } },
   { id: 'bed', name: 'Bedroll', note: 'Placed in front of you. You wake here when you fall.', cost: { hide: 3, wood: 4 } },
   { id: 'blade2', name: 'Spark Blade', note: 'Sword damage 3. Brighter light at night.', cost: { stone: 10, essence: 5 }, once: () => P.blade >= 2 },
@@ -367,7 +370,7 @@ function readKeys() {
 }
 function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
 // floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
-const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null;
+const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null, bTap = null;
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open');
 addEventListener('touchstart', e => {
   unlock();
@@ -375,14 +378,14 @@ addEventListener('touchstart', e => {
   lastTouch = performance.now();
   for (const t of e.changedTouches) {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party') && tapPerson(t.clientX, t.clientY)) continue; // tap a person to talk or interact
-    if (buildOn && paintId === null && t.clientX > innerWidth * 0.5 && worldPt(t)) { paintId = t.identifier; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: touch the world to place, drag to paint
+    if (buildOn && paintId === null && t.clientX > innerWidth * 0.5 && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
     if (stick.id !== null || t.clientX > innerWidth * 0.5 || t.clientX < 20 || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY;
     pad.style.left = t.clientX + 'px'; pad.style.top = t.clientY + 'px'; pad.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)';
   }
 }, { passive: true });
 addEventListener('touchmove', e => {
-  for (const t of e.changedTouches) if (t.identifier === paintId) { aimC = { x: t.clientX, y: t.clientY }; paint(); }
+  for (const t of e.changedTouches) if (t.identifier === paintId) { if (r3) { if (bTap) bTap.mv = Math.max(bTap.mv, Math.hypot(t.clientX - bTap.x, t.clientY - bTap.y)); } else { aimC = { x: t.clientX, y: t.clientY }; paint(); } }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
     let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
@@ -393,7 +396,7 @@ addEventListener('touchmove', e => {
   }
   if (started && !overlayOpen()) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; aimC = null; }
+const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     if (buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the left half places too
     stick.id = null; input.x = input.y = 0; pad.classList.remove('on'); } };
@@ -520,7 +523,7 @@ function aimTarget() {
 }
 function attack() {
   if (P.dead) return;
-  if (buildOn) { buildPlace(); return; }
+  if (buildOn) { paint(true); return; }
   if (P.atkCd > 0) { P.buf = 0.12; return; } // buffered: fires as soon as the swing allows
   doAttack();
 }
@@ -1277,6 +1280,9 @@ function craft(id) {
   if (id === 'wall') { const w = { ...spot, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); P.stats.walls++; sfx('build'); burst(w.x, w.y - 6, '#a5754c', 8, 30); }
   if (id === 'bed') { if (bed) bed.gone = true; bed = { ...spot, type: 'bed', r: 0, solid: false }; world.add(bed); toast('Bedroll placed. You’ll wake here.'); toggleBag(false); sfx('build'); }
   if (id === 'pick') { P.pick = true; toast('Stone Pick made. Iron is in the grey crags.'); }
+  if (id === 'tonic') { give('tonic', 1, P.x, P.y - 14); }
+  if (id === 'jerky') { give('cooked', 3, P.x, P.y - 14); }
+  if (id === 'rod') { P.inv.rod = 1; toast('Fishing rod made. Stand still by the water and press Use.'); }
   if (id === 'bandage') { P.hp = Math.min(P.maxHp, P.hp + 40); float(P.x, P.y - 20, '+40 HP', '#3ddc84'); }
   if (id === 'blade2') { P.blade = 2; toast('Spark Blade forged.'); }
   if (id === 'blade3') { P.blade = 3; toast('Iron Blade forged.'); }
@@ -1315,8 +1321,10 @@ const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor',
 const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']);
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
-let aimC = null, aimAt = 0, painting = false, lastPaint = '', lastTouch = 0, buildWhy = ''; const viewO = { x: 0, y: 0 }, REACH = 78;
+let aimC = null, aimAt = 0, painting = false, lastPaint = '', lastTouch = 0, buildWhy = ''; const viewO = { x: 0, y: 0 }, REACH = 112;
+let trailTile = null, trailAt = null, trailQ = null;
 const buildTile = () => { // the tile under the cursor or finger if there is one, else the tile you face
+  if (trailTile) return trailTile;
   if (aimC) { const [ax, ay] = r3 ? r3.pick(aimC.x, aimC.y) : [aimC.x / S + viewO.x, aimC.y / S + viewO.y], tx = Math.floor(ax / T), ty = Math.floor(ay / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
   const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
 const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : DECOR.has(k) || k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
@@ -1363,15 +1371,15 @@ function buildPlace() {
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
-function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: pick a piece, then tap the ground to place. Drag to place a row.' : 'Build mode: pick a piece, click to place, drag to place a row. Q copies a piece.', 3400); }
+function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); $('#bAtk').textContent = on ? '✚' : '⚔'; sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: walk freely. The piece floats in front of you. Press ✚ to place, hold it and walk to lay a row, or tap the ground.' : 'Build mode: walk freely. Space places in front of you, or click the ground. Hold to lay a row. Right-drag turns the view.', 4200); }
 function renderBuild() { // three groups of pieces, with Remove always at the end
   const btn = (p, i) => { const locked = p.need && !p.need(), ok = !locked && Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
     return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
   const list = GROUPS.find(g => g[0] === buildGroup)[2].map(k => PIECES.find(p => p.k === k));
-  $('#buildbar').innerHTML = `<div class="bgroups">${GROUPS.map(g => `<button data-group="${g[0]}" class="${g[0] === buildGroup ? 'on' : ''}">${g[1]}</button>`).join('')}<span>R: next</span></div><div class="brow">${list.map(btn).join('')}${btn(PIECES.find(p => p.k === 'remove'))}</div>`;
+  $('#buildbar').innerHTML = `<div class="bgroups">${GROUPS.map(g => `<button data-group="${g[0]}" class="${g[0] === buildGroup ? 'on' : ''}">${g[1]}</button>`).join('')}<span>R: next</span><button data-done="1">Done ✓</button></div><div class="brow">${list.map(btn).join('')}${btn(PIECES.find(p => p.k === 'remove'))}</div>`;
 }
 function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][0]); }
-$('#buildbar').addEventListener('click', e => { const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
+$('#buildbar').addEventListener('click', e => { if (e.target.closest('[data-done]')) { toggleBuild(false); return; } const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
 $('#bBuild').addEventListener('click', () => toggleBuild());
 /* chests: tap a stack to move it between your bag and the chest */
 let chestOpen = null, sleeping = false;
@@ -2404,12 +2412,12 @@ function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.po
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
 const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), fgate: ART.fgate.toDataURL(), bridge: ART.bridge.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), ...Object.fromEntries([...DECOR].map(k => [k, ART[k].toDataURL()])), remove: icon('pick').toDataURL() };
-const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'];
+const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Character', items: 'Inventory', arts: 'Sword Arts', craft: 'Crafting', feats: 'Achievements', system: 'Settings' };
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
-let itemSel = null, craftFilter = 'all', wipeArm = 0;
+let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
 for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) ICON_URL[k] = icon(k).toDataURL();
-const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate' };
-const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp' };
+const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
+const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp', tonic: 'camp', jerky: 'camp' };
 const ITEM_INFO = {
   wood: ['Logs for fires, walls, beds and tools.', 'Chop any tree.'],
   stone: ['Rough stone for campfires and picks.', 'Hit grey rocks.'],
@@ -2453,7 +2461,7 @@ function renderBag() {
   $('#craftBadge').textContent = RECIPES.filter(canCraft).length || '';
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
-  $('#tabbody').innerHTML = MENU[menuTab]();
+  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
   if (menuTab === 'status') { mBig = $('#mBig').getContext('2d'); }
   drawMenuAvatar(0);
 }
@@ -2529,13 +2537,17 @@ const MENU = {
     else if (craftFilter === 'gear') list = list.filter(r => !RECIPE_KIND[r.id]);
     else if (craftFilter === 'camp') list = list.filter(r => RECIPE_KIND[r.id]);
     const f = (k, t) => `<button data-filter="${k}" class="${craftFilter === k ? 'on' : ''}">${t}</button>`;
-    const cards = list.map(r => {
-      const s2 = st(r), cost = Object.entries(r.cost).map(([k, v]) => `<span class="${(P.inv[k] || 0) >= v ? '' : 'short'}" title="${ITEM_NAMES[k]}">${img(k, '')}${P.inv[k] || 0}/${v}</span>`).join('');
-      return `<div class="recipe box ${s2}">${img(RECIPE_ICON[r.id])}<div><h4>${r.name}</h4><p>${r.note}</p><div class="cost">${cost}</div></div>
-        <button class="btn" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button></div>`;
-    }).join('');
-    return `<div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Camp')}</div>
-      <div class="rlist">${cards || '<div class="empty-note">Nothing you can make yet. Gather more and check back.</div>'}</div>`;
+    if (!list.find(r => r.id === craftSel)) craftSel = list[0] ? list[0].id : null;
+    const LAB = { ready: 'Ready', short: 'Need more', locked: 'Locked', done: 'Owned' };
+    const tiles = list.map(r => `<button class="ctile ${st(r)} ${r.id === craftSel ? 'on' : ''}" data-rsel="${r.id}">${img(RECIPE_ICON[r.id])}<span>${r.name}</span><i></i></button>`).join('');
+    let det = '<div class="empty-note">Nothing here yet. Gather more and check back.</div>';
+    const r = list.find(x => x.id === craftSel);
+    if (r) { const s2 = st(r), many = !r.once && !['fire', 'wall', 'bed'].includes(r.id), max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
+      const mats = Object.entries(r.cost).map(([k, v]) => `<div class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></div>`).join('');
+      det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Camp & supplies' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
+        <div class="sec">Materials</div><div class="mats">${mats}</div>
+        <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
+    return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Camp')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
   },
   feats() {
     const got = FEATS.filter(([id]) => P.feats[id]).length;
@@ -2547,7 +2559,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div><div class="set" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
+      <div class="sec">Display</div><div class="setting" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
@@ -2570,7 +2582,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.17.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.18.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2591,7 +2603,8 @@ $('#tabbody').addEventListener('click', e => {
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
-  const cr = t.closest('[data-craft]'); if (cr) { craft(cr.dataset.craft); return; }
+  const rs = t.closest('[data-rsel]'); if (rs) { craftSel = rs.dataset.rsel; sfx('ui'); renderBag(); return; }
+  const cr = t.closest('[data-craft]'); if (cr) { const r = RECIPES.find(x => x.id === cr.dataset.craft); for (let n = +(cr.dataset.n || 1); n > 0 && r && canCraft(r); n--) craft(r.id); return; }
   const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
   const sb = t.closest('[data-slot]'); if (sb) { // put an art on button 1, 2 or 3, swapping with whatever was there
     const i = +sb.dataset.slot, id = sb.dataset.id, was = P.slots.indexOf(id);
@@ -2882,7 +2895,10 @@ function update(dt) {
     move(P, ix * sp * dt, iy * sp * dt);
     if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag); stepT -= dt; if (stepT <= 0) { stepT = 0.28; sfx('step'); } }
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
-    if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0) doAttack();
+    if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
+      const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
+      if (trailQ && Math.hypot(P.x - trailQ.tx * T - 8, P.y - trailQ.ty * T - 12) > 12.5) { trailTile = { tx: trailQ.tx, ty: trailQ.ty, x: trailQ.tx * T + 8, y: trailQ.ty * T + 12 }; if (buildOk()) buildPlace(); trailTile = trailQ = null; } }
+    else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
@@ -3985,5 +4001,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
