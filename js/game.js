@@ -277,6 +277,8 @@ addEventListener('keydown', e => {
   }
   if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') toggleMap(false); else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
+  if (buildOn && aimC && /^(Key[WASD]|Arrow)/.test(e.code) && performance.now() - aimAt > 1500) aimC = null; // walking with the keys: go back to the tile you face
+  if (buildOn && e.code === 'KeyQ') { const t = buildTile(), w = pieceAt(t.tx, t.ty), k = w && (w.piece || 'wall'); if (k && groupOf(k)) { buildGroup = groupOf(k); setPiece(k); } return; } // pick the piece you point at
   if (buildOn && /^Digit[1-9]$/.test(e.code)) { const k = GROUPS.find(g => g[0] === buildGroup)[2][+e.code.slice(5) - 1]; if (k) setPiece(k); return; }
   if (buildOn && e.code === 'KeyR') { setGroup(GROUPS[(GROUPS.findIndex(g => g[0] === buildGroup) + 1) % GROUPS.length][0]); return; }
   if (buildOn && e.code === 'KeyX') { setPiece('remove'); return; }
@@ -301,19 +303,23 @@ function readKeys() {
   return [kx, ky];
 }
 // floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
-const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46;
+const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null;
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open');
 addEventListener('touchstart', e => {
   unlock();
   if (!started || P.dead || overlayOpen()) return;
+  lastTouch = performance.now();
   for (const t of e.changedTouches) {
+    if (buildOn && paintId === null && t.clientX > innerWidth * 0.5 && worldPt(t)) { paintId = t.identifier; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: touch the world to place, drag to paint
     if (stick.id !== null || t.clientX > innerWidth * 0.5 || t.clientX < 20 || t.target.closest('button,#mini,.quest')) continue;
-    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY;
+    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY;
     pad.style.left = t.clientX + 'px'; pad.style.top = t.clientY + 'px'; pad.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)';
   }
 }, { passive: true });
 addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (t.identifier === paintId) { aimC = { x: t.clientX, y: t.clientY }; paint(); }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
+    stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
     let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
     if (m > R * 1.3) { stick.ox += dx / m * (m - R * 1.3); stick.oy += dy / m * (m - R * 1.3); pad.style.left = stick.ox + 'px'; pad.style.top = stick.oy + 'px'; dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); }
     const k = Math.min(m, R), u = k / R, mag = u < 0.12 ? 0 : (u - 0.12) / 0.88;
@@ -322,7 +328,10 @@ addEventListener('touchmove', e => {
   }
   if (started && !overlayOpen()) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { unlock(); for (const t of e.changedTouches) if (t.identifier === stick.id) { stick.id = null; input.x = input.y = 0; pad.classList.remove('on'); } };
+const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; aimC = null; }
+  for (const t of e.changedTouches) if (t.identifier === stick.id) {
+    if (buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the left half places too
+    stick.id = null; input.x = input.y = 0; pad.classList.remove('on'); } };
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 const tap = (id, fn) => { const b = $(id); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); fn(); }, { passive: false }); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
@@ -1114,21 +1123,37 @@ const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor',
 const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']);
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
-const buildTile = () => { const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
+let aimC = null, aimAt = 0, painting = false, lastPaint = '', lastTouch = 0, buildWhy = ''; const viewO = { x: 0, y: 0 }, REACH = 78;
+const buildTile = () => { // the tile under the cursor or finger if there is one, else the tile you face
+  if (aimC) { const tx = Math.floor((aimC.x / S + viewO.x) / T), ty = Math.floor((aimC.y / S + viewO.y) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
+  const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
 const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : DECOR.has(k) || k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
-function buildOk() {
-  const t = buildTile(), have = pieceAt(t.tx, t.ty);
-  if (buildPiece === 'remove') return have && !(have.piece === 'bridge' && solidTile(world.tileAt(P.x, P.y))) ? t : null; // no pulling up a bridge while you stand out on it
-  if ((have && !(kindOf(buildPiece) === 'furn' && have.type === 'plank' && have.piece !== 'plot' && have.piece !== 'bridge' && !(buildPiece === 'fence' && have.piece !== 'path'))) || boss) return null;
+function buildOk() { // the tile if the piece can go there; if not, buildWhy says why
+  const t = buildTile(), have = pieceAt(t.tx, t.ty), no = why => { buildWhy = why; return null; }; buildWhy = '';
+  if (t.aimed && Math.hypot(t.x - P.x, t.y - 8 - P.y) > REACH) return no('Too far');
+  if (buildPiece === 'remove') return !have ? no('Nothing to remove') : have.piece === 'bridge' && solidTile(world.tileAt(P.x, P.y)) ? no('You are standing on it') : t; // no pulling up a bridge while you stand out on it
+  if (boss) return no('Not during a boss fight');
+  if (have && !(kindOf(buildPiece) === 'furn' && have.type === 'plank' && have.piece !== 'plot' && have.piece !== 'bridge' && !(buildPiece === 'fence' && have.piece !== 'path'))) return no((have.piece || 'wall') === buildPiece ? ' ' : 'Occupied');
   const wet = solidTile(world.tileAt(t.x, t.y)), land = (a, b) => !solidTile(world.tileAt(t.x + a * T, t.y + b * T)) || bridgeSet.has((t.tx + a) + ',' + (t.ty + b));
-  if (buildPiece === 'bridge' ? !wet || !(land(1, 0) || land(-1, 0) || land(0, 1) || land(0, -1)) : wet && !bridgeSet.has(t.tx + ',' + t.ty)) return null; // bridges start from a bank and reach out over water
-  const pc = PIECES.find(p => p.k === buildPiece); if (!Object.entries(pc.cost).every(([k, v]) => (P.inv[k] || 0) >= v)) return null;
-  if (pc.bench && !benchNear() || pc.need && !pc.need()) return null;
+  if (buildPiece === 'bridge') { if (!wet) return no('Bridges go on water'); if (!(land(1, 0) || land(-1, 0) || land(0, 1) || land(0, -1))) return no('Start from the shore'); } // bridges start from a bank and reach out over water
+  else if (wet && !bridgeSet.has(t.tx + ',' + t.ty)) return no('Can’t build on water');
+  const pc = PIECES.find(p => p.k === buildPiece); if (pc.need && !pc.need()) return no('Locked: ' + pc.lock);
+  const short = Object.entries(pc.cost).find(([k, v]) => (P.inv[k] || 0) < v); if (short) return no(`Need ${short[1]} ${ITEM_NAMES[short[0]].toLowerCase()}`);
+  if (pc.bench && !benchNear()) return no('Needs a workbench nearby');
   let clash = false; nearObjects(t.x, t.y, 20, o => { if (!o.gone && !o.down && (o.solid || o.type === 'bed' || o.type === 'vent') && Math.abs(o.x - t.x) < 9 && Math.abs(o.y - t.y) < 9) clash = true; });
-  if (buildPiece !== 'floor' && Math.abs(P.x - t.x) < 9 && Math.abs(P.y - t.y) < 8) clash = true;
-  return clash ? null : t;
+  if (clash) return no('Something is in the way');
+  if (buildPiece !== 'floor' && Math.abs(P.x - t.x) < 9 && Math.abs(P.y - t.y) < 8) return no('You are standing here');
+  return t;
 }
+function paint(first) { // place on the aimed tile; while dragging, once per new tile and without the error buzz
+  const t = buildTile(), key = t.tx + ',' + t.ty + buildPiece; if (key === lastPaint && !first) return; lastPaint = key;
+  if (buildOk()) buildPlace(); else if (first) sfx('deny');
+}
+const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('button,#buildbar,#mini,#chestbox,#jobbox,#quest,#chat,input');
+addEventListener('mousemove', e => { if (!buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
+addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
+addEventListener('mouseup', () => { painting = false; });
 const homeBed = () => walls.find(w => w.piece === 'hbed' && !w.gone) || (bed && !bed.gone ? bed : null); // where you wake: a built bed first, then the bedroll
 const benchNear = () => walls.some(w => w.piece === 'bench' && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 96); // some pieces need a workbench close by
 function mkPiece(x, y, piece) { roomsDirty = true; const w = { x, y, type: kindOf(piece), piece, r: piece === 'torch' ? 4 : 7, solid: kindOf(piece) !== 'plank' }; walls.push(w); world.add(w); return w; }
@@ -1139,13 +1164,13 @@ function buildPlace() {
     for (const [k, v] of Object.entries(pc.cost)) give(k, v, w.x, w.y - 8); for (const [k, v] of Object.entries(w.inv || {})) give(k, v, w.x, w.y - 8); if (chestOpen === w) closeChest(); sfx('chop'); burst(w.x, w.y - 6, '#a5754c', 8, 30);
   } else {
     const pc = PIECES.find(p => p.k === buildPiece); for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v;
-    mkPiece(t.x, t.y, buildPiece).pop = 0.2; P.stats.walls++; sfx('build'); burst(t.x, t.y - 6, '#a5754c', 6, 25); shake(0.05);
+    mkPiece(t.x, t.y, buildPiece).pop = 0.2; P.stats.walls++; sfx('build'); burst(t.x, t.y - 2, '#d8c8a8', 7, 34, 0.35); burst(t.x, t.y - 6, '#a5754c', 5, 25); rings.push({ x: t.x, y: t.y - 4, life: 0.25, max: 0.25, r: 13, col: '#e8dcc0' }); shake(0.05);
     if (walls.filter(w => !w.gone).length > 400) walls.find(w => !w.gone).gone = true;
   }
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
-function toggleBuild(on = !buildOn) { buildOn = on; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast('Build mode: pick a piece, face a tile, tap ⚔ to place.', 2600); }
+function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: pick a piece, then tap the ground to place. Drag to place a row.' : 'Build mode: pick a piece, click to place, drag to place a row. Q copies a piece.', 3400); }
 function renderBuild() { // three groups of pieces, with Remove always at the end
   const btn = (p, i) => { const locked = p.need && !p.need(), ok = !locked && Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
     return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
@@ -1950,6 +1975,29 @@ function drawClouds(ox, oy) {
   for (let y = sy0; y < VH; y += size) for (let x = sx0; x < VW; x += size) vx.drawImage(ART.clouds, x, y, size, size);
   vx.globalAlpha = 1; vx.imageSmoothingEnabled = false;
 }
+function drawFlora(ox, oy, i0, i1, j0, j1) { // small living things on the ground, picked per tile from a hash: grass that sways and bends away from your feet, flowers, mushrooms, reeds, pebbles, snow glitter
+  const ash = FLOOR === 2, gust = clock.blizzard ? 2 : 1, R = (c, x, y, w, h) => { vx.fillStyle = c; vx.fillRect(x, y, w, h); };
+  const G1 = ash ? '#3a2e2a' : '#1f5a34', G2 = ash ? '#a07a58' : '#86dc8e', F = ash ? ['#ff8a3a', '#ffb347', '#ff6a2b'] : ['#f4f7fb', '#ffd23a', '#f29bb0', '#8fb8ff', '#c9a0f0'];
+  for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
+    const t = world.tiles[j * N + i];
+    let h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ world.seed) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    const p = h % 100, wx = i * T + 3 + (h >>> 8) % 10, wy = j * T + 6 + (h >>> 12) % 9, x = wx - ox, y = wy - oy;
+    const dx = wx - P.x, near = Math.abs(dx) < 7 && Math.abs(wy - P.y) < 5 ? (dx < 0 ? -1 : 1) : 0;
+    const s = near || Math.round(Math.sin(time * 1.7 + wx * 0.11 + wy * 0.06) * 0.8 * gust + (clock.blizzard ? -0.6 : 0));
+    if (t < SHORE) { if (p < 9) { const k = Math.sin(time * 1.4 + (h >>> 4) % 63); if (k > 0.55) R(ash ? '#ffd23a' : t === DEEP ? '#5f8fd0' : '#bfe0ff', x + Math.round(k * 2), y, k > 0.85 ? 3 : 2, 1); } } // glints that drift on the water
+    else if (t === GRASS || t === FOREST) {
+      if (p < (t === GRASS ? 26 : 14)) { R(G1, x, y - 1, 1, 2); R(G1, x + 2, y, 1, 1); R(G1, x - 2, y, 1, 1); R(G2, x + s, y - 4, 1, 3); R(G2, x + 2 + s, y - 2, 1, 2); if (h & 1024) R(G2, x - 2 + s, y - 1, 1, 1); }
+      else if (p < (t === GRASS ? 34 : 17)) { const c = F[(h >>> 16) % F.length]; R(G1, x, y - 2, 1, 3); R(c, x + s - 1, y - 4, 3, 1); R(c, x + s, y - 5, 1, 3); R(ash ? '#fff1b8' : '#e9b74a', x + s, y - 4, 1, 1); }
+      else if (t === FOREST && p < 22) { R('#e8dcc0', x, y - 1, 1, 2); R(ash ? '#6a5a70' : '#d8403a', x - 1, y - 3, 3, 2); R('#f4f7fb', x - 1 + (h >>> 5) % 2 * 2, y - 3, 1, 1); if (h & 2048) { R('#e8dcc0', x + 3, y, 1, 1); R(ash ? '#6a5a70' : '#d8403a', x + 2, y - 1, 3, 1); } }
+    } else if (t === SHORE) {
+      if (p < 16) { R(ash ? '#4a3c3c' : '#4a7a4a', x, y - 5, 1, 6); R(ash ? '#ff6a2b' : '#7a5236', x + s, y - 8, 1, 3); R(ash ? '#4a3c3c' : '#4a7a4a', x + 2, y - 3, 1, 4); R(ash ? '#4a3c3c' : '#5e9a5a', x + 2 + s, y - 5, 1, 2); }
+      else if (p < 26) { R(ash ? '#3a2c2c' : '#c9b48a', x, y, 2, 1); R(ash ? '#2a2024' : '#a8946a', x + 3, y + 1, 1, 1); }
+    } else if (t === SNOW) {
+      if (p < 12) { const k = Math.sin(time * 2.6 + (h >>> 4) % 63); if (k > 0.72) { R('#ffffff', x, y, 1, 1); if (k > 0.93) { R('#dff0ff', x - 1, y, 3, 1); R('#dff0ff', x, y - 1, 1, 3); } } }
+      else if (p < 19) { R('#8aa8b8', x, y - 1, 1, 2); R('#c8dce8', x + s, y - 3, 1, 2); R('#8aa8b8', x + 2, y, 1, 1); }
+    } else if (t === STONE && p < 14) { R(ash ? '#4a3c3c' : '#8a94a4', x, y, 2, 1); R(ash ? '#2a2024' : '#5a6474', x, y + 1, 2, 1); R(ash ? '#4a3c3c' : '#8a94a4', x + 4, y + 1, 1, 1); }
+  }
+}
 function drawWater(ox, oy, i0, i1, j0, j1) { // foam that laps in and out along every shore
   const lava = FLOOR === 2, ph = time * (lava ? 0.7 : 1.3);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -2034,12 +2082,13 @@ function makeVignette(w, h) {
 function draw() {
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
-  const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy);
+  const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy); viewO.x = ox; viewO.y = oy;
   vx.fillStyle = FLOOR === 2 ? '#f06a22' : '#27497d'; vx.fillRect(0, 0, VW, VH);
   vx.drawImage(ground, ox, oy, VW, VH, 0, 0, VW, VH);
   const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);
   const j0 = Math.max(0, Math.floor(oy / T) - 2), j1 = Math.min(N - 1, Math.floor((oy + VH) / T) + 3);
   drawWater(ox, oy, i0, i1, j0, j1);
+  drawFlora(ox, oy, i0, i1, j0, j1);
   for (const d of decals) drawDecal(d, ox, oy);
   const list = [];
   const inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
@@ -2053,9 +2102,13 @@ function draw() {
   // ground telegraphs: an outline plus a fill that grows until the hit
   for (const w of walls) if (w.type === 'plank' && !w.gone) { const X = Math.round(w.x - 8 - ox), Y = Math.round(w.y - 12 - oy); vx.drawImage(w.piece === 'sfloor' ? ART.slab : w.piece === 'plot' ? ART.plot : w.piece === 'path' ? ART.path : w.piece === 'bridge' ? ART.bridge : ART.plank, X, Y); if (w.piece === 'plot') drawCrop(w, X, Y); }
   if (indoor && room) { vx.fillStyle = `rgba(255,190,110,0.16)`; for (const k of room) { const [tx, ty] = k.split(',').map(Number); vx.fillRect(tx * T - ox, ty * T - oy, T, T); } } // lamplight on the floor of your room
-  if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost
-    vx.fillStyle = `rgba(${c},${0.22 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`; vx.fillRect(X, Y, T, 1); vx.fillRect(X, Y + T - 1, T, 1); vx.fillRect(X, Y, 1, T); vx.fillRect(X + T - 1, Y, 1, T);
-    if (ok && buildPiece !== 'remove' && kindOf(buildPiece) !== 'plank') { vx.globalAlpha = 0.55; vx.drawImage(ART[buildPiece === 'wall' ? 'hwall' : buildPiece], X, Y - 8); vx.globalAlpha = 1; } }
+  if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost: the piece itself, green if it fits, red if not
+    if (t.aimed) { vx.fillStyle = `rgba(${c},.35)`; const px = Math.round(P.x - ox), py = Math.round(P.y - 6 - oy), n = Math.max(1, Math.round(Math.hypot(X + 8 - px, Y + 8 - py) / 5)); for (let i = 1; i < n; i++) vx.fillRect(Math.round(px + (X + 8 - px) * i / n), Math.round(py + (Y + 8 - py) * i / n), 1, 1); } // a dotted line from you to the tile
+    vx.fillStyle = `rgba(${c},${0.2 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`;
+    for (const [a, b] of [[0, 0], [T - 4, 0], [0, T - 1], [T - 4, T - 1]]) vx.fillRect(X + a, Y + b, 4, 1); for (const [a, b] of [[0, 0], [0, T - 4], [T - 1, 0], [T - 1, T - 4]]) vx.fillRect(X + a, Y + b, 1, 4); // corner brackets
+    if (buildPiece !== 'remove') { const pl = { floor: ART.plank, sfloor: ART.slab, plot: ART.plot, path: ART.path, bridge: ART.bridge }[buildPiece], bob = ok ? Math.round(Math.sin(time * 5) * 1) : 0;
+      vx.globalAlpha = ok ? 0.7 : 0.4; if (pl) vx.drawImage(pl, X, Y); else vx.drawImage(ART[buildPiece === 'wall' ? 'hwall' : buildPiece], X, Y - 8 - bob); vx.globalAlpha = 1; }
+    else if (ok) { vx.fillStyle = 'rgb(255,90,90)'; for (let i = 3; i < 13; i++) { vx.fillRect(X + i, Y + i, 1, 1); vx.fillRect(X + 15 - i, Y + i, 1, 1); } } }
   for (const g of ghosts) { vx.globalAlpha = g.life * 1.6; vx.drawImage(ghostArt(g.face), Math.round(g.x - 12 - ox), Math.round(g.y - 29 - oy)); } vx.globalAlpha = 1; // dash afterimages
   for (const f of flames) { // burning ground left by the Stag's charge
     const X = Math.round(f.x - ox), Y = Math.round(f.y - oy), k = Math.min(1, f.life / 0.8), h = Math.round((2 + Math.sin(time * 18 + f.x) * 1.5 + 2) * k);
@@ -2255,6 +2308,7 @@ function draw() {
   for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, b.name, '#cfe0f2', 10); if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, '● ' + (p.name || 'Wanderer') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, P.name || 'You', '#ffe08a', 10); }
+  if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y - 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
   let tg = P.art && P.art.tgt && !P.art.tgt.boss && !P.art.tgt.dead ? P.art.tgt : P.target && !P.target.dead ? P.target : null;
   if (!tg && started) { let bd = 56; for (const e of enemies) { if (e.dead || e.fade < 0.3) continue; const d = dist(e, P); if (d < bd) { bd = d; tg = e; } } }
