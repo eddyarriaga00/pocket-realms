@@ -35,7 +35,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 ## 3. Things to do
 
 - [x] Main quest line (17 steps), camp-folk quest chains (16 quests), repeatable job board.
-- [ ] **Dungeons.** No instanced dungeons with rooms, trash packs and several bosses.
+- [~] **Dungeons.** Each floor has a wave trial with a warden (v0.7.5). Still no instanced dungeons with rooms, trash packs and several bosses.
 - [ ] Raids, world bosses on a timer.
 - [~] Bosses. Two (the Hollow, the Cinder Stag), fought in the open world.
 - [x] Rare named monsters with guaranteed loot.

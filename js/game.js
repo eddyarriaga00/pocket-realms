@@ -98,6 +98,8 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
+  ['trial2', 'Swift delver', 'Clear a trial in under 90 seconds', () => Object.values(P.stats.trialBest || {}).some(v => v < 90)],
   ['pet', 'Best friend', 'Get a companion', () => (P.stats.pets || []).length >= 1],
   ['skill', 'Practised hand', 'Reach level 5 in any skill', () => Object.keys(SKILLS).some(k => skillLvl(k) >= 5)],
   ['rare', 'Trophy hunter', 'Defeat a rare creature', () => (P.stats.rares || 0) >= 1],
@@ -533,7 +535,8 @@ function damage(e, n, a, o = {}) {
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
     gainXP(KIND[e.kind].xp * (e.rare ? 5 : 1));
-    if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
+    if (e.warden) { give('coin', 10, e.x, e.y - 30); }
+    else if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
     else if (e.kind !== 'hare' && Math.random() < 0.025) dropTrinket(e.x, e.y);
     { const c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+' + c + ' coin' + (c > 1 ? 's' : ''), '#ffd23a'); } }
     if (e.kind === 'slime') give('gel', 1 + (Math.random() < 0.3 ? 1 : 0), e.x, e.y - 10);
@@ -1006,6 +1009,7 @@ function travel(f) {
   }, () => enterFloor(f));
 }
 function enterFloor(f) {
+  if (trial) endTrial(false);
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
   world = genWorld(FLOORS[f].seed, f); ground = renderGround(world); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
@@ -1028,6 +1032,7 @@ function useAction() {
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
+  const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
   const qb = nearest('qboard', P.x, P.y, 30);
   if (qb) return { k: 'Jobs', qb };
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
@@ -1052,6 +1057,7 @@ function use() {
   if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
   if (a.k === 'Fish') { castLine(a.w); return; }
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
+  if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
@@ -1225,6 +1231,57 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- the trial ground: a ring of standing stones. Wake the altar and four waves come, the last led by a warden. Nobody leaves the ring until it is over ---------- */
+const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Warden', 70], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['shade', 3], ['wolf', 2]]] },
+  2: { name: 'The Kiln', boss: ['boar', 'The Kiln Tyrant', 110], waves: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['shade', 3], ['boar', 2]]] } };
+let trial = null;
+const trialDef = () => TRIALS[FLOOR] || TRIALS[1];
+function trialSpawn(list, bossDef) {
+  const c = world.trial; let i = 0, n = list.reduce((t, [, k]) => t + k, 0) + (bossDef ? 1 : 0);
+  const at = () => { const a = (i++ / n) * Math.PI * 2 + rand(0, 0.4), d = rand(40, 54); return [c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.85]; };
+  for (const [kind, k] of list) for (let j = 0; j < k; j++) { const [x, y] = at(), e = mkEnemy(kind, x, y, true); e.trial = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#b47cff', 8, 30, 0.5, -20); }
+  if (bossDef) { const [x, y] = at(), e = mkEnemy(bossDef[0], x, y, true); e.trial = true; e.rare = bossDef[1]; e.warden = true; e.hp = e.max = bossDef[2] + P.lvl * 6 + BLADE_DMG[P.blade] * 8; enemies.push(e); burst(x, y - 8, '#ffd23a', 20, 60, 0.8, -20); shake(0.4); sfx('slamWarn'); }
+}
+function startTrial() {
+  const c = world.trial; if (!c || trial || boss) return;
+  if (clock.hollowAt) { toast('Something huge is stirring. The stones stay dark.'); sfx('deny'); return; }
+  enemies = enemies.filter(e => dist(e, c) > 220); trial = { wave: 0, wait: 1.6, start: time, done: false }; closeTalk(); closeJobs(); closeSocial();
+  sfx('bell'); shake(0.3); banner('TRIAL', trialDef().name.toUpperCase(), 'Four waves · nobody leaves the ring', 'warn', 2600); chat('', `${P.name} woke ${trialDef().name}.`, 'sys'); music('boss');
+  for (const b of partyBots()) { b.x = c.x + rand(-20, 20); b.y = c.y + rand(8, 24); }
+}
+function endTrial(won) {
+  const c = world.trial, D = trialDef(); if (!trial) return; const secs = Math.round(time - trial.start); trial = null;
+  enemies = enemies.filter(e => !e.trial); music(clock.night ? 'night' : 'day');
+  if (!won) { toast(`${D.name} goes dark. Come back stronger.`, 3200); return; }
+  const day = (P.stats.trialDay ||= {}), first = day[FLOOR] !== clock.day; day[FLOOR] = clock.day; P.stats.trials = (P.stats.trials || 0) + 1;
+  const best = (P.stats.trialBest ||= {}); const rec = !best[FLOOR] || secs < best[FLOOR]; if (rec) best[FLOOR] = secs;
+  give('coin', first ? 30 + FLOOR * 10 : 10, c.x, c.y - 24); gainXP(first ? 100 + FLOOR * 40 : 40); if (first) dropTrinket(c.x, c.y - 4, 2);
+  banner('TRIAL CLEARED', D.name.toUpperCase(), `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${rec ? ' · new best' : ''}${first ? '' : ' · full loot again tomorrow'}`, 'clear', 4000);
+  flash = 0.5; shake(0.5); sfx('level'); burst(c.x, c.y - 10, '#ffd23a', 40, 90, 1.1, -20); rings.push({ x: c.x, y: c.y, life: 0.8, max: 0.8, r: 70, col: '#ffd23a' }); checkFeats(); save();
+}
+function trialTick(dt) {
+  if (!trial) return; const c = world.trial, D = trialDef();
+  if (P.dead) { endTrial(false); return; }
+  const d = Math.hypot(P.x - c.x, (P.y - c.y) * 1.13); if (d > 62) { const k = 62 / d; P.x = c.x + (P.x - c.x) * k; P.y = c.y + (P.y - c.y) * k; if (Math.random() < 0.3) burst(P.x, P.y - 8, '#b47cff', 2, 30, 0.3); } // the ring holds you in
+  for (const e of enemies) if (e.trial) { const de = Math.hypot(e.x - c.x, (e.y - c.y) * 1.13); if (de > 64) { const k = 64 / de; e.x = c.x + (e.x - c.x) * k; e.y = c.y + (e.y - c.y) * k; } }
+  if (trial.wait > 0) { if ((trial.wait -= dt) <= 0) { trial.wave++; const last = trial.wave > D.waves.length; trialSpawn(last ? [[D.waves[0][0][0], 2]] : D.waves[trial.wave - 1], last ? D.boss : null);
+      banner(last ? 'FINAL WAVE' : `WAVE ${trial.wave} / ${D.waves.length + 1}`, last ? D.boss[1].toUpperCase() : D.name.toUpperCase(), '', last ? 'warn' : '', 1700); } return; }
+  if (!enemies.some(e => e.trial && !e.dead)) { if (trial.wave > D.waves.length) endTrial(true); else { trial.wait = 2.2; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.15); float(P.x, P.y - 30, 'Wave cleared · +15% HP', '#5fe08a', true); sfx('quest'); } }
+}
+function drawTrialSite(o, ox, oy) {
+  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), R = (c, a, b, w, h) => { vx.fillStyle = c; vx.fillRect(x + a, y + b, w, h); }, on = !!trial, pulse = 0.5 + Math.sin(time * 4) * 0.5, rune = FLOOR === 2 ? '#ff8a3a' : '#b47cff';
+  if (o.type === 'pillar') { // a leaning standing stone with a rune that wakes during a trial
+    R('rgba(10,20,40,.3)', -5, -1, 11, 3); R('#141a2a', -4, -24, 9, 25); R('#6b7586', -3, -23, 7, 23); R('#8792a3', -3, -23, 2, 22); R('#4a5262', 2, -20, 2, 20); R('#aab4c2', -2, -23, 4, 1); R('#3e4656', -3, -8, 7, 1); R('#3e4656', -1, -15, 3, 1);
+    R(on ? rune : '#4a5262', -1, -19, 3, 1); R(on ? rune : '#4a5262', 0, -19, 1, 6); R(on ? rune : '#4a5262', -1, -12, 3, 1); if (on && pulse > 0.5) R('#ffffff', 0, -17, 1, 2);
+    if (FLOOR === 1) { R('#eef5fc', -3, -24, 6, 2); R('#eef5fc', -4, -23, 2, 1); } return; }
+  R('rgba(10,20,40,.3)', -11, -1, 23, 3); R('#141a2a', -11, -9, 23, 10); R('#6b7586', -10, -8, 21, 8); R('#8792a3', -10, -8, 21, 2); R('#3e4656', -10, -1, 21, 1); R('#141a2a', -6, -13, 13, 5); R('#8792a3', -5, -12, 11, 3); R('#aab4c2', -5, -12, 11, 1);
+  R(rune, -2, -11, 5, 1); R(rune, 0, -6, 1, 4); R(rune, -4, -5, 2, 1); R(rune, 3, -5, 2, 1); if (on || pulse > 0.6) R('#ffffff', 0, -11, 1, 1);
+  if (!on && !boss && Math.random() < 0.08) parts.push({ x: o.x + rand(-6, 6), y: o.y - 12, vx: 0, vy: -16, life: 0.6, max: 0.6, col: rune });
+}
+function drawTrialRing(ox, oy) { // the barrier: runes running round the ring while a trial is on
+  if (!trial || !world.trial) return; const c = world.trial, col = FLOOR === 2 ? '255,138,58' : '180,124,255';
+  for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2 + time * 0.5, k = 0.35 + Math.sin(time * 6 + i) * 0.25; vx.fillStyle = `rgba(${col},${k})`; vx.fillRect(Math.round(c.x + Math.cos(a) * 66 - ox), Math.round(c.y + Math.sin(a) * 58 - oy), i % 4 ? 1 : 2, i % 4 ? 1 : 2); }
+}
 /* ---------- skills: the things you do get better as you do them. Each level adds a 6% chance of a bonus ---------- */
 const SKILLS = { wood: ['Woodcutting', 'a bonus log'], mine: ['Mining', 'a bonus stone or ore'], cook: ['Cooking', 'a double portion'], fish: ['Fishing', 'a second fish, and quicker bites'], build: ['Building', 'a free piece'] };
 const skillLvl = k => Math.min(10, 1 + Math.floor(Math.sqrt(((P.stats.sk || {})[k] || 0) / 5)));
@@ -1276,7 +1333,7 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
 const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
-  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10]];
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3]];
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
 function fishSpot() { // the first water within reach in the direction you face
@@ -1418,7 +1475,9 @@ const NPC_DEFS = {
         { id: 'i3', title: 'What the night leaves', t: 'hunt', key: 'shade', n: 3, goal: 'Banish 3 shades (night)', xp: 90, gift: [['essence', 2]],
           offer: 'Shades next. They swell up before they lunge, so back away when they grow. Banish three of them.', wait: 'Shades hate the light. Fight them at the edge of your fire.', done: 'You came back, which is more than some. Keep the essence. You will want it for a lantern.' },
         { id: 'i4', title: 'Ring the bell', t: 'boss', key: 'hollow', n: 1, goal: 'Defeat the Hollow', xp: 160, gift: [['iron', 3], ['essence', 2]],
-          offer: 'There is a bell by the shrine. Ring it and the Hollow answers. Nobody passes the gate until it falls. Go when you are ready, and not before.', wait: 'Dodge the slam, mind the green orbs, and bring friends.', done: 'I heard it fall from here. The gate is open because of you. Floor 2 is yours to climb.' }] },
+          offer: 'There is a bell by the shrine. Ring it and the Hollow answers. Nobody passes the gate until it falls. Go when you are ready, and not before.', wait: 'Dodge the slam, mind the green orbs, and bring friends.', done: 'I heard it fall from here. The gate is open because of you. Floor 2 is yours to climb.' },
+        { id: 'i5', title: 'The Barrow', t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 140, gift: [['tonic', 2], ['iron', 2]],
+          offer: 'North-east of camp there is a ring of old stones we call the Barrow. Wake the altar and four waves come at you, and the ring will not let you out until it is done. Bring tonics. Bring friends.', wait: 'It is marked on your map in purple. Party members fight in the ring with you.', done: 'The stones went quiet? Then the Warden is down. You are one of us now, whatever Bram says.' }] },
     { id: 'bram', name: 'Old Bram', role: 'Carpenter', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
       idle: 'Measure twice, cut once, then blame the wood.', quests: [
         { id: 'b1', title: 'Four walls', t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
@@ -1467,7 +1526,7 @@ const npcQuest = n => n.quests.find(q => !nq().done[q.id]);
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
   const v = q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
-    : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
+    : q.t === 'trial' ? (P.stats.trials || 0) - st.base : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
   return Math.max(0, Math.min(q.n, v));
 }
 function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
@@ -1506,7 +1565,7 @@ $('#talk').addEventListener('click', e => {
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
-  if (a === 'accept' && q) { nq().on[q.id] = { base: q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); closeTalk(); renderQuest(); save(); return; }
+  if (a === 'accept' && q) { nq().on[q.id] = { base: q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); closeTalk(); renderQuest(); save(); return; }
   if (a === 'done' && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
     delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1;
@@ -1792,7 +1851,7 @@ function mkEnemy(kind, x, y, fromBoss = false) {
   return { kind, x, y, hp, max: hp, t: rand(0, 2), hit: 0, kx: 0, ky: 0, fade: kind === 'shade' ? 0 : 1, hop: 0, air: 0, state: 'stalk', st: rand(1.5, 3), face: 1, fromBoss, h: 7, sh: rand(1.5, 3), walk: 0 };
 }
 function spawnEnemies(dt) {
-  spawnT -= dt; if (spawnT > 0) return; spawnT = 1;
+  spawnT -= dt; if (spawnT > 0) return; spawnT = 1; if (trial) return;
   const near = k => enemies.filter(e => e.kind === k && dist(e, P) < 320).length;
   const tryAt = (kind, pack = 1) => {
     for (let i = 0; i < 8; i++) {
@@ -1838,7 +1897,7 @@ function updateEnemies(dt) {
       if (clock.night && pd > 200) e.dead = true;
     } else if (e.kind === 'wolf') {
       e.st -= dt;
-      if (!clock.night && !e.dying) e.dying = true;
+      if (!clock.night && !e.dying && !e.trial) e.dying = true;
       if (e.dying) { e.fade -= dt * 0.5; if (e.fade <= 0) e.dead = true; }
       if (!tgt) continue;
       const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
@@ -2427,7 +2486,7 @@ function draw() {
   const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);
   const j0 = Math.max(0, Math.floor(oy / T) - 2), j1 = Math.min(N - 1, Math.floor((oy + VH) / T) + 3);
   drawWater(ox, oy, i0, i1, j0, j1);
-  drawFlora(ox, oy, i0, i1, j0, j1);
+  drawFlora(ox, oy, i0, i1, j0, j1); drawTrialRing(ox, oy);
   for (const d of decals) drawDecal(d, ox, oy);
   const list = [];
   const inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
@@ -2498,6 +2557,7 @@ function draw() {
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
       else if (o.type === 'qboard') drawQBoard(o, ox, oy);
+      else if (o.type === 'trial' || o.type === 'pillar') drawTrialSite(o, ox, oy);
       else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const fx = Math.floor(o.x / T), fy = Math.floor(o.y / T), isF = (a, b) => { const q = o.piece === 'fence' && pieceAt(fx + a, fy + b); return q && (q.piece === 'fence' || q.piece === 'fgate'); }, up = isF(0, -1), side = isF(-1, 0) || isF(1, 0);
         vx.drawImage(o.piece === 'fence' && !side && (up || isF(0, 1)) ? ART.post : o.piece === 'fgate' && o.open ? ART.fgateOpen : ART[o.piece], x - 8, y - 20);
         if (up) { vx.fillStyle = '#2a1c12'; vx.fillRect(x - 3, y - 24, 4, 12); vx.fillStyle = '#b88a58'; vx.fillRect(x - 2, y - 24, 1, 12); vx.fillStyle = '#8a6440'; vx.fillRect(x - 1, y - 24, 1, 12); } // a rail up to the fence behind
@@ -2709,6 +2769,7 @@ function draw() {
       ux.beginPath(); ux.moveTo(12 * DPR, 0); ux.lineTo(-6 * DPR, -8 * DPR); ux.lineTo(-6 * DPR, 8 * DPR); ux.closePath(); ux.stroke(); ux.fill(); ux.restore();
     }
   }
+  if (trial) { const D = trialDef(), s = Math.floor(time - trial.start); label(ui.width / 2, ui.height * 0.345, `${D.name.toUpperCase()} · WAVE ${Math.min(D.waves.length + 1, Math.max(1, trial.wave))}/${D.waves.length + 1} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, FLOOR === 2 ? '#ffb347' : '#d9c2ff', 12); }
   if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
 }
 function bubble(x, y, txt) {
@@ -2730,7 +2791,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt); fishTick(dt); petTick(dt);
+  socialTick(dt); fishTick(dt); petTick(dt); trialTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -2779,6 +2840,7 @@ function hud(dt) {
   if (qtCache && !(qtCache.dead || qtCache.gone)) dot(qtCache.x, qtCache.y, '#ffd23a', 3);
   if (boss) dot(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 6);
   for (const e of enemies) if (e.rare && !e.dead) dot(e.x, e.y, '#ffd23a', 4);
+  if (world.trial) dot(world.trial.x, world.trial.y, '#b47cff', 4);
   dot(P.x, P.y, '#fff', 4); dot(P.x, P.y, '#d8403a', 2);
   if ($('#map').classList.contains('open')) drawBigMap();
 }
@@ -2805,6 +2867,7 @@ function drawBigMap() {
   if (grave) pin(grave.x, grave.y, '#c3cfe0', 'Your grave', 12, 3);
   for (const b of bots) pin(b.x, b.y, b.art.scarf[0], '', 8);
   for (const n of npcs) pin(n.x, n.y, '#ffd23a', n.name, 10, 2);
+  if (world.trial) pin(world.trial.x, world.trial.y, '#b47cff', trialDef().name, 12, 2);
   if (qtCache && !(qtCache.dead || qtCache.gone)) pin(qtCache.x, qtCache.y, '#ffd23a', 'Goal', 12, 3);
   if (boss) pin(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 'BOSS', 16, 4);
   for (const p of pins) { x.fillStyle = '#0b1020'; x.fillRect(p.X - p.s / 2 - 2, p.Y - p.s / 2 - 2, p.s + 4, p.s + 4); x.fillStyle = p.col; x.fillRect(p.X - p.s / 2, p.Y - p.s / 2, p.s, p.s); }

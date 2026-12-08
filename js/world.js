@@ -79,7 +79,16 @@ export function genWorld(seed, floor = 1) {
     else if ((t === GRASS && p < 0.11) || (t === SNOW && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : t === SNOW && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && !ash), ore, basalt: ash }); }
     else if (ash && (t === SNOW || t === GRASS) && p < 0.125) add({ type: 'vent', x, y, r: 0, solid: false });
   }
-  return { seed, floor, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
+  // the trial ground: a ring of standing stones on open land a walk from the shrine. Found by a fixed scan (no random numbers, so the rest of the world stays where it was)
+  let trial = null;
+  const open = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW && t !== STONE) return false; } return true; };
+  for (let d = 230; d < 520 && !trial; d += 24) for (let k = 0; k < 24 && !trial; k++) { const an = k / 24 * Math.PI * 2 + d * 0.01, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.8); if (open(x, y)) trial = { x, y }; }
+  if (trial) {
+    for (const o of objects) if (Math.hypot(o.x - trial.x, o.y - trial.y) < 86) { o.gone = true; o.solid = false; o.cleared = true; }
+    add({ type: 'trial', x: trial.x, y: trial.y, r: 6, solid: true });
+    for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2 + 0.3; add({ type: 'pillar', x: Math.round(trial.x + Math.cos(an) * 70), y: Math.round(trial.y + Math.sin(an) * 62), r: 4, solid: true, k }); }
+  }
+  return { seed, floor, trial, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
