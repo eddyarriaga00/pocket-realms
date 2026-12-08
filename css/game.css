@@ -757,3 +757,32 @@ body.r3d .help { border-radius: 14px; clip-path: none; } body.r3d #start .back {
 .grank { display: grid; grid-template-columns: 46px 1fr; gap: 10px; align-items: center; padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; background: linear-gradient(135deg, rgba(255, 209, 102, .28), rgba(255, 138, 90, .16)); border: 1px solid rgba(255, 209, 102, .6); }
 .grank > i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 22px; color: #4a3a12; background: radial-gradient(circle at 35% 30%, #fff3c4, #ffc24a); box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, .3); }
 .grank b { display: block; font-size: 13px; color: #ffe9a8; } .grank small { display: block; font-size: 10.5px; color: var(--mute); margin-top: 3px; } .grank .jbar { display: block; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .4); margin-top: 4px; overflow: hidden; } .grank .jbar u { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #ff8a5a); }
+
+/* v0.21 the HUD in the 3D view: soft lettering, round corners, bright fills. Same places, friendlier shapes */
+body.r3d #hud, body.r3d #toast, body.r3d #banner, body.r3d #talk, body.r3d #jobbox, body.r3d #chestbox, body.r3d #pmenu, body.r3d #map, body.r3d #bossbar, body.r3d #combo { font-family: var(--soft); }
+body.r3d { --glass: rgba(34, 42, 86, .72); --edge: rgba(255, 255, 255, .55); --edge2: rgba(255, 255, 255, .22); --hp: #5ff08f; --gold: #ffd166; --storm: #8fe0ff; --mute: #c9cfe6; }
+body.r3d .pframe { clip-path: none; border-radius: 16px; padding: 7px 10px 8px; border-width: 2px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); } body.r3d .pframe::after { display: none; }
+body.r3d .ptop { font-size: 13px; text-shadow: none; } body.r3d #pname { font-weight: 800; } body.r3d #lvl { border-radius: 999px; padding: 0 7px; font-weight: 800; background: #ffd166; color: #4a3a12; border: 0; }
+body.r3d .hpbar { transform: none; height: 11px; border-radius: 6px; margin: 0; box-shadow: none; background: rgba(0, 0, 0, .4); } body.r3d .hpbar i { border-radius: 6px; background: linear-gradient(180deg, #9dffb8, #45d97a); box-shadow: none; }
+body.r3d .bar div { height: 5px; border-radius: 3px; box-shadow: none; overflow: hidden; } body.r3d .bar { font-size: 8.5px; letter-spacing: .04em; }
+body.r3d .xp { border-radius: 3px; overflow: hidden; }
+body.r3d #party .pm { clip-path: none; border-radius: 999px; padding: 2px 8px; border-width: 1px; } body.r3d #party .pm div { transform: none; border-radius: 3px; overflow: hidden; } body.r3d #party .pm b { font-weight: 700; color: #fff; }
+body.r3d #clock { font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px rgba(20, 24, 60, .9); }
+body.r3d .quest { clip-path: none; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .55); border-left: 6px solid #ffd166; padding: 7px 11px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+body.r3d .quest b { font-size: 13.5px; font-weight: 800; } body.r3d .quest small { font-size: 12px; color: #e6eaf8; } body.r3d .quest .nq { font-size: 12px; }
+body.r3d #chat .line { font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px rgba(20, 24, 60, .95); }
+body.r3d #mini { box-shadow: 0 0 0 3px #fff, 0 4px 14px rgba(0, 0, 0, .3); } body.r3d #who { border-radius: 999px; font-weight: 700; border-width: 1px; }
+body.r3d .trrow button { clip-path: none; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .7); background: rgba(34, 42, 86, .78); color: #fff; font-weight: 700; box-shadow: 0 3px 10px rgba(0, 0, 0, .25); }
+body.r3d #bBuild { color: #ffd166; } body.r3d #bBuild.on { background: #ffd166; color: #4a3a12; }
+body.r3d #toast { clip-path: none; border-radius: 16px; border: 2px solid #fff; background: rgba(34, 42, 86, .9); font-weight: 700; font-size: 14px; padding: 10px 16px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+body.r3d .slot { border-radius: 999px; padding: 3px 9px 3px 5px; font-weight: 800; font-size: 12px; border-width: 1px; } body.r3d .slot img { width: 20px; height: 20px; }
+body.r3d #btns button { border: 2px solid rgba(255, 255, 255, .75); background: radial-gradient(circle at 50% 30%, rgba(86, 104, 190, .92), rgba(40, 46, 100, .92)); box-shadow: 0 4px 12px rgba(0, 0, 0, .3); font-family: var(--soft); font-weight: 800; color: #fff; }
+body.r3d #bAtk { border: 3px solid #fff !important; background: radial-gradient(circle at 40% 28%, #ff8a96, #e23a58 70%) !important; box-shadow: 0 5px 0 #a3203a, 0 10px 20px rgba(0, 0, 0, .35) !important; }
+body.r3d #bAtk:active { transform: translateY(3px); box-shadow: 0 2px 0 #a3203a, 0 5px 10px rgba(0, 0, 0, .35) !important; }
+body.r3d.building #bAtk { background: radial-gradient(circle at 40% 28%, #fff0a8, #ffb23a 70%) !important; box-shadow: 0 5px 0 #c9801a, 0 10px 20px rgba(0, 0, 0, .35) !important; color: #47300a; }
+body.r3d #bUse, body.r3d #bDash { border-radius: 999px; } body.r3d #bUse.hot { background: linear-gradient(180deg, #ffe08a, #ffb23a); color: #47300a; border-color: #fff !important; box-shadow: 0 4px 0 #c9801a, 0 8px 16px rgba(0, 0, 0, .3) !important; }
+body.r3d #banner { background: linear-gradient(90deg, transparent, rgba(34, 42, 86, .78) 22%, rgba(34, 42, 86, .78) 78%, transparent); padding: 10px 0; }
+body.r3d #banner b, body.r3d #banner strong { letter-spacing: .08em; font-weight: 900; }
+body.r3d #talk, body.r3d #jobbox, body.r3d #chestbox { clip-path: none; border-radius: 18px; border: 2px solid #fff; background: rgba(34, 40, 82, .94); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+body.r3d #talkBtns button, body.r3d #jobbox button { clip-path: none; border-radius: 999px; font-weight: 700; }
+body.r3d #talkText { font-size: 14.5px; line-height: 1.5; }

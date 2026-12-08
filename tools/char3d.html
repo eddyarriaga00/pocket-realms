@@ -12,10 +12,10 @@ sc.add(new T.HemisphereLight(0xffffff, 0x8899aa, 1.5)); const sun = new T.Direct
 const gnd = new T.Mesh(new T.CircleGeometry(8, 40), new T.MeshToonMaterial({ color: '#6fae6a' })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; sc.add(gnd);
 const LOOKS = [
   { style: 'spiky', hair: '#eef0f8', coat: '#1d2740', trim: '#c23b3b', legs: '#262b40', boots: '#2e2622', scarf: '#c23b3b', cape: '#1a2238', eye: '#3a7be0' },
-  { style: 'long', hair: '#e7d9e0', coat: '#a8322e', trim: '#f0d9a0', legs: '#3a2a2a', boots: '#4a3424', scarf: null, cape: '#7a2020', face: 1, height: 1.66 },
+  { style: 'twin', hair: '#e7d9e0', coat: '#a8322e', trim: '#f0d9a0', legs: '#3a2a2a', boots: '#4a3424', scarf: null, cape: '#7a2020', face: 1, height: 1.66 },
   { style: 'ponytail', hair: '#f0d060', coat: '#5a3a8a', trim: '#e6e0f5', legs: '#2c2440', boots: '#3a2a22', scarf: '#8fd3ff', face: 2, height: 1.6 },
-  { style: 'short', hair: '#7a4a2a', coat: '#8a6a3a', trim: '#3a8a5a', legs: '#4a3a2a', boots: '#2e2218', face: 3, sword: false, height: 1.78, skin: '#d9a070' },
-  { style: 'bun', hair: '#8fd08a', coat: '#3f7a4a', trim: '#f0e6c0', legs: '#2a3a2e', boots: '#3a2a22', face: 4, sword: false, skirt: true, height: 1.58 },
+  { style: 'bob', hair: '#7a4a2a', coat: '#8a6a3a', trim: '#3a8a5a', legs: '#4a3a2a', boots: '#2e2218', face: 3, sword: false, height: 1.78, skin: '#d9a070' },
+  { style: 'wild', hair: '#8fd08a', coat: '#3f7a4a', trim: '#f0e6c0', legs: '#2a3a2e', boots: '#3a2a22', face: 4, sword: false, skirt: true, height: 1.58 },
 ];
 const ST = [{ speed: 0 }, { speed: 1.4 }, { speed: 4 }, { speed: 0, talk: true }, { speed: 7 }];
 const chars = [];

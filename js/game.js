@@ -489,7 +489,7 @@ function gainXP(n) {
 function give(item, n, x, y, quiet) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
   if (!quiet) float(x + rand(-3, 3), y, `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
-  sfx('pickup'); renderInv();
+  sfx(item === 'coin' ? 'coin' : 'pickup'); renderInv();
 }
 function checkQuest() {
   const q = QUESTS[P.quest]; if (!q) return;
@@ -1209,11 +1209,11 @@ function use() {
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
-  if (a.k === 'Guild') { jobsOpen ? closeJobs() : openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }); return; }
-  if (a.k === 'Forge') { toggleBag(true); setTab('craft'); return; }
+  if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
+  if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
   if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn); shopOn = true; talkKey = ''; renderTalk(); return; }
   if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A bed and a hot meal cost ${c} coins.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
-    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; flash = 0.25; sfx('quest'); banner('THE INN', 'WELL RESTED', `−${c} coins · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the inn.'); renderInv(); save(); return; }
+    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; flash = 0.25; sfx('rest'); banner('THE INN', 'WELL RESTED', `−${c} coins · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the inn.'); renderInv(); save(); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
   if (a.k === 'Sleep') {
@@ -2237,7 +2237,7 @@ const price = c => Math.max(1, Math.round(c * (1 - repRank() * 0.05)));
 const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for hire'], ['C', 260, 'Pathfinder'], ['B', 480, 'Veteran'], ['A', 800, 'Elite'], ['S', 1300, 'Legend']];
 const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
 const guildPay = n => Math.round(n * (1 + guildRank() * 0.12));
-function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} guild points`, '#ffd166'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('ADVENTURERS’ GUILD', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +${prize} coins`, 'level', 3800); sfx('level'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} in the Adventurers’ Guild.`, 'sys'); jlog(`The guild raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
+function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} guild points`, '#ffd166'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('ADVENTURERS’ GUILD', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +${prize} coins`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} in the Adventurers’ Guild.`, 'sys'); jlog(`The guild raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
@@ -2258,7 +2258,7 @@ $('#talk').addEventListener('click', e => {
     if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or MENU → Status, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
-  if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
+  if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
@@ -2469,7 +2469,7 @@ function toggleBag(open) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { itemSel = null; wipeArm = 0; renderBag(); }
+  if (on) { itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
 }
 function setTab(t) {
   if (!TABS.includes(t)) return;
@@ -2608,7 +2608,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.20.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.21.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3963,7 +3963,7 @@ const had = load();
 P.scarf = P.look.scarf; heroArt = avatar(P.look);
 $('#name').value = P.name || '';
 const OPTS = [
-  ['#optStyle', 'style', HAIR_STYLES.map(v => ({ k: v, v, t: v }))],
+  ['#optStyle', 'style', [...HAIR_STYLES, ...(USE3D ? ['twin', 'bob', 'wild'] : [])].map(v => ({ k: v, v, t: v }))],
   ['#optHair', 'hair', Object.entries(HAIR_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
   ['#optEye', 'eye', EYE_COLS.map(v => ({ k: v, v, sw: v }))],
   ['#optCoat', 'coat', Object.entries(COAT_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],

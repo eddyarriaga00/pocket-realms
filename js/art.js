@@ -117,7 +117,7 @@ export function outline(c, col = '#141a2a') {
 }
 
 export function avatar(look = {}) {
-  const st = HAIR_STYLES.includes(look.style) ? look.style : 'spiky';
+  const st = HAIR_STYLES.includes(look.style) ? look.style : ({ twin: 'long', bob: 'short', wild: 'spiky' })[look.style] || 'spiky';
   const [h1, h2, h3] = HAIR_COLS[look.hair] || HAIR_COLS.silver, [c1, c2, ct] = COAT_COLS[look.coat] || COAT_COLS.night;
   const eye = look.eye || EYE_COLS[0], eyeD = darken(eye, 0.55), [r1, r2] = look.scarf || SCARF_COLS[0];
   const K = { s: '#f6d2b0', S: '#dba985', k: '#141a2a', pants: '#2f3448', pants2: '#1d2131', boot: '#5a3e2c', boot2: '#33241a', belt: '#2a2018',

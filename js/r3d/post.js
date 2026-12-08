@@ -24,7 +24,7 @@ export function createPost(R, mobile) {
   const mFinal = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform float k, vig; uniform vec3 tint;
     vec3 shoulder(vec3 x){ const float K = 0.72; vec3 e = exp(-2.0 * max(x - K, 0.0) / (1.0 - K)); return mix(x, K + (1.0 - K) * (1.0 - e) / (1.0 + e), step(K, x)); }
     void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb; c += g * k; c *= tint;
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.14);                    // richer colour
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= 1.05; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, 1.2 + 0.28 * (1.0 - clamp((mx - mn) / max(mx, 1e-3), 0.0, 1.0))); // brighter, with the dull colours lifted most
       c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 * step(0.0, 1.0 - l));                                // a gentle S-curve below white
       c *= mix(vec3(0.96, 0.98, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
       c = shoulder(max(c, 0.0)); vec2 q = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.95, dot(q, q) * 2.0);

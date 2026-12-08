@@ -46,7 +46,14 @@ function noise({ dur = 0.1, vol = 0.2, f = 1200, f2 = null, q = 1, type = 'bandp
 }
 const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 
+// a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
+const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  coin: () => { bell(vary(1976, 0.02), 0, 0.045, 0.1); bell(vary(2637, 0.02), 0.06, 0.05, 0.28); },
+  rank: () => { [392, 523, 659, 784, 1047].forEach((f, i) => { bell(f, i * 0.11, 0.08, 0.5); tone({ type: 'triangle', f: f / 2, dur: 0.2, vol: 0.05, at: i * 0.11 }); }); [1047, 1319, 1568].forEach(f => bell(f, 0.62, 0.06, 1.3)); noise({ dur: 0.5, vol: 0.05, f: 6000, f2: 9000, q: 0.7, at: 0.62 }); },
+  door: () => { noise({ dur: 0.12, vol: 0.12, f: 300, f2: 180, q: 3 }); tone({ type: 'sine', f: 140, f2: 100, dur: 0.14, vol: 0.12, at: 0.06 }); bell(1319, 0.14, 0.04, 0.5); bell(1047, 0.26, 0.035, 0.6); },
+  rest: () => { [523, 659, 784, 659, 523, 392].forEach((f, i) => bell(f, i * 0.2, 0.06, 0.6)); },
+  open: () => { noise({ dur: 0.14, vol: 0.07, f: 1200, f2: 3600, q: 0.7 }); bell(988, 0.05, 0.035, 0.22); },
   page: () => { noise({ dur: 0.16, vol: 0.12, f: vary(3200), f2: 1200, q: 0.6 }); noise({ dur: 0.08, vol: 0.07, f: 5200, f2: 2600, q: 0.9, at: 0.09 }); },
   swing: () => noise({ dur: 0.09, vol: 0.16, f: vary(2600), f2: 900, q: 0.8 }),
   swing3: () => { noise({ dur: 0.14, vol: 0.22, f: vary(3200), f2: 700, q: 0.7 }); tone({ type: 'triangle', f: 900, f2: 1600, dur: 0.08, vol: 0.05 }); },
@@ -56,7 +63,7 @@ const SFX = {
   mine: () => { tone({ type: 'square', f: vary(1300), f2: 1100, dur: 0.05, vol: 0.08 }); noise({ dur: 0.05, vol: 0.18, f: 3500, q: 4 }); },
   rustle: () => noise({ dur: 0.12, vol: 0.12, f: vary(4000), q: 0.6, a: 0.02 }),
   fell: () => { noise({ dur: 0.35, vol: 0.2, f: 500, f2: 120, q: 1, a: 0.03 }); tone({ type: 'triangle', f: 90, f2: 50, dur: 0.3, vol: 0.18, at: 0.12 }); },
-  pickup: () => { tone({ type: 'square', f: vary(880, 0.03), dur: 0.05, vol: 0.06 }); tone({ type: 'square', f: vary(1320, 0.03), dur: 0.07, vol: 0.06, at: 0.045 }); },
+  pickup: () => { bell(vary(1175, 0.03), 0, 0.05, 0.12); bell(vary(1568, 0.03), 0.05, 0.05, 0.16); },
   hurt: () => { tone({ type: 'sawtooth', f: 300, f2: 90, dur: 0.18, vol: 0.18 }); noise({ dur: 0.12, vol: 0.15, f: 900, q: 1 }); },
   dash: () => noise({ dur: 0.16, vol: 0.14, f: 600, f2: 3000, q: 0.7, a: 0.01 }),
   storm: () => { noise({ dur: 0.7, vol: 0.4, f: 3000, f2: 200, q: 0.4 }); tone({ type: 'sawtooth', f: 60, f2: 30, dur: 0.7, vol: 0.25 }); for (let i = 0; i < 4; i++) noise({ dur: 0.05, vol: 0.3, f: 5000, q: 2, at: i * 0.06 }); },
@@ -66,16 +73,16 @@ const SFX = {
   slam: () => { noise({ dur: 0.45, vol: 0.4, f: 300, f2: 60, q: 0.7 }); tone({ type: 'sine', f: 70, f2: 30, dur: 0.45, vol: 0.35 }); },
   roar: () => { tone({ type: 'sawtooth', f: 110, f2: 55, dur: 1.4, vol: 0.2, a: 0.2 }); tone({ type: 'sawtooth', f: 116, f2: 52, dur: 1.4, vol: 0.15, a: 0.25 }); noise({ dur: 1.4, vol: 0.12, f: 400, f2: 150, q: 0.5, a: 0.3 }); },
   bossDie: () => { for (let i = 0; i < 6; i++) tone({ type: 'square', f: 880 - i * 110, f2: 60, dur: 0.3, vol: 0.12, at: i * 0.09 }); noise({ dur: 1.2, vol: 0.3, f: 2000, f2: 100, q: 0.5 }); },
-  craft: () => { [523, 659, 784].forEach((f, i) => tone({ type: 'square', f, dur: 0.09, vol: 0.07, at: i * 0.07 })); },
-  build: () => { noise({ dur: 0.08, vol: 0.2, f: 600, q: 2 }); noise({ dur: 0.08, vol: 0.2, f: 500, q: 2, at: 0.1 }); },
+  craft: () => { noise({ dur: 0.06, vol: 0.12, f: 900, q: 2 }); [659, 784, 1047, 1319].forEach((f, i) => bell(f, 0.06 + i * 0.065, 0.06, 0.3)); },
+  build: () => { noise({ dur: 0.07, vol: 0.22, f: vary(520), q: 2 }); tone({ type: 'sine', f: 190, f2: 90, dur: 0.12, vol: 0.16 }); noise({ dur: 0.05, vol: 0.1, f: 2400, q: 1.2, at: 0.07 }); bell(vary(880, 0.04), 0.08, 0.035, 0.18); },
   eat: () => { for (let i = 0; i < 3; i++) noise({ dur: 0.04, vol: 0.12, f: vary(1400), q: 3, at: i * 0.08 }); },
-  quest: () => { [659, 784, 988, 1319].forEach((f, i) => tone({ type: 'square', f, dur: 0.12, vol: 0.07, at: i * 0.08 })); },
-  level: () => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone({ type: i > 3 ? 'triangle' : 'square', f, dur: 0.14, vol: 0.08, at: i * 0.07 })); },
+  quest: () => { [659, 784, 988, 1319].forEach((f, i) => bell(f, i * 0.09, 0.07, 0.4)); bell(1976, 0.4, 0.04, 0.7); },
+  level: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.08, 0.08, 0.35)); [784, 1047, 1319, 1568].forEach(f => bell(f, 0.38, 0.05, 0.9)); tone({ type: 'triangle', f: 131, dur: 0.6, vol: 0.09, at: 0.38 }); },
   bell: () => { for (const [f, v] of [[392, 0.2], [784, 0.08], [1176, 0.05]]) tone({ type: 'sine', f, dur: 2.2, vol: v, a: 0.005 }); },
   slime: () => tone({ type: 'sine', f: vary(300), f2: 180, dur: 0.1, vol: 0.05 }),
   shadeDie: () => tone({ type: 'triangle', f: 700, f2: 120, dur: 0.35, vol: 0.1 }),
   step: () => noise({ dur: 0.03, vol: 0.035, f: vary(900, 0.2), q: 2 }),
-  ui: () => tone({ type: 'square', f: 660, dur: 0.04, vol: 0.05 }),
+  ui: () => { tone({ type: 'sine', f: 880, f2: 1100, dur: 0.05, vol: 0.06 }); tone({ type: 'triangle', f: 1760, dur: 0.03, vol: 0.02 }); },
   deny: () => tone({ type: 'square', f: 180, dur: 0.1, vol: 0.07 }),
   artCharge: () => { tone({ type: 'sine', f: 300, f2: 1400, dur: 0.32, vol: 0.07, a: 0.02 }); noise({ dur: 0.3, vol: 0.06, f: 3000, f2: 7000, q: 4, a: 0.05 }); },
   artRelease: () => { noise({ dur: 0.22, vol: 0.24, f: 5000, f2: 900, q: 1.2 }); tone({ type: 'square', f: 1320, f2: 660, dur: 0.12, vol: 0.06 }); tone({ type: 'triangle', f: 1980, dur: 0.18, vol: 0.05, at: 0.04 }); },

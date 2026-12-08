@@ -463,7 +463,7 @@ export async function createR3D(G) {
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
     cTop.multiply(cA).lerp(colOf('#0a1030'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#1a2450'), nk * 0.35); if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
-    scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 16 : 24; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 48 : 64;
+    scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     sky.position.copy(camera.position); cloudMat.color.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudMat.color).lerp(scene.fog.color, 0.45);
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 250) c.position.x = -120; }

@@ -11,7 +11,7 @@ let TPL = null, loading = null;
 
 export const HAIR = { short: 1, buzz: 2, high: 3, afro: 4, twists: 5, fade: 6, cornrows: 7, bun: 8, mohawk: 9, locs: 10, curly: 14, ponytail: 15, long: 22, spiky: 34, braids: 35 };
 // the 2D game's hair styles, mapped onto the model's
-const STYLE_MAP = { spiky: 'spiky', long: 'long', short: 'short', pony: 'ponytail', ponytail: 'ponytail', bun: 'bun', twin: 'braids', bob: 'curly', messy: 'spiky', hood: 'short', bald: 'buzz' };
+const STYLE_MAP = { spiky: 'spiky', long: 'long', short: 'short', pony: 'ponytail', ponytail: 'ponytail', bun: 'bun', twin: 'twin', bob: 'bob', wild: 'wild', messy: 'spiky', hood: 'short', bald: 'buzz' };
 
 export function toonGradient() {
   const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]);
@@ -209,6 +209,9 @@ function hairGeo(style) {
   // the fringe, swept a little to one side, longer towards the temples
   for (const az of [-0.92, -0.62, -0.33, -0.05, 0.24, 0.52, 0.8, 1.02]) { const side = Math.abs(az + 0.05), el = 0.2 - side * 0.42 - r() * 0.06; L(sp(az * 0.7, 1.12), sp(az * 0.95, 0.72, 1.26), sp(az + 0.1, el, 1.1), 0.062 + r() * 0.014, 0.024); }
   for (const s of [-1, 1]) { L(sp(s * 1.15, 0.85), sp(s * 1.3, 0.1, 1.22), new T.Vector3(s * 0.168, 1.775, 0.1), 0.05, 0.022); L(sp(s * 1.5, 0.9), sp(s * 1.55, 0.1, 1.2), new T.Vector3(s * 0.185, 1.83, 0.02), 0.06, 0.024); }
+  // a second, shorter layer under the fringe so the brow reads as a full mass of hair, and one stray lock standing up on top
+  for (const az of [-0.78, -0.48, -0.19, 0.1, 0.38, 0.66, 0.92]) L(sp(az * 0.7, 1.05), sp(az * 0.95, 0.78, 1.2), sp(az + 0.06, 0.36 - Math.abs(az) * 0.3, 1.06), 0.075, 0.02);
+  if (style !== 'short' && style !== 'fringe') L(new T.Vector3(0, 2.12, 0.03), new T.Vector3(0.02, 2.27, 0.07), new T.Vector3(0.11, 2.2, 0.12), 0.034, 0.02);
   const backs = [-1.95, -2.4, -2.85, 3.14, 2.85, 2.4, 1.95];
   if (style === 'spiky') {
     for (const az of [1.2, 1.75, 2.3, 2.85, -2.85, -2.3, -1.75, -1.2]) for (const el of [0.25, 0.85]) { const a = az + (r() - 0.5) * 0.3, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.1).add(new T.Vector3(0, 0.05, 0)), root.clone().addScaledVector(o, 0.19 + r() * 0.05).add(new T.Vector3(0, -0.03 + el * 0.07, -0.03)), 0.085, 0.045); }
@@ -220,10 +223,19 @@ function hairGeo(style) {
   } else if (style === 'ponytail') {
     for (const az of backs) L(sp(az, 0.5), sp(az, 0.1, 1.2), sp(az * 0.6 + (az > 0 ? 1.25 : -1.25), 0.42, 1.0).setZ(-0.19), 0.085, 0.03);
     L(new T.Vector3(0, 2.07, -0.15), new T.Vector3(0, 2.16, -0.5), new T.Vector3(0.02, 1.5, -0.36), 0.1, 0.07); L(new T.Vector3(0, 2.06, -0.16), new T.Vector3(0.05, 2.1, -0.44), new T.Vector3(-0.05, 1.62, -0.3), 0.07, 0.05);
+  } else if (style === 'twin') { // two long tails tied high at the sides, swinging out and down past the shoulders
+    for (const az of backs) L(sp(az, 0.5), sp(az, -0.2, 1.2), sp(az, -0.75, 1.08), 0.09, 0.03);
+    for (const s of [-1, 1]) { L(sp(s * 1.75, 0.72), new T.Vector3(s * 0.42, 2.06, -0.1), new T.Vector3(s * 0.33, 1.38, -0.04), 0.11, 0.08); L(sp(s * 1.9, 0.66), new T.Vector3(s * 0.46, 1.96, -0.16), new T.Vector3(s * 0.4, 1.5, -0.12), 0.075, 0.055); L(sp(s * 1.6, 0.7), new T.Vector3(s * 0.36, 2.0, 0.0), new T.Vector3(s * 0.27, 1.47, 0.04), 0.06, 0.045); }
+  } else if (style === 'bob') { // a rounded bell to the jaw, the ends curling in
+    for (const az of [-1.45, -1.7, ...backs, 1.7, 1.45]) { const x = Math.sin(az), z = Math.cos(az); L(sp(az, 0.6), sp(az, -0.25, 1.48), new T.Vector3(x * 0.15, 1.77 + r() * 0.02, z * 0.155 - 0.005), 0.115, 0.045); }
+    for (const s of [-1, 1]) L(sp(s * 1.2, 0.75), sp(s * 1.3, -0.1, 1.36), new T.Vector3(s * 0.135, 1.75, 0.11), 0.075, 0.03);
+  } else if (style === 'wild') { // a mane: long spikes thrown back off the crown, and hair down to the shoulder blades
+    for (const az of [1.1, 1.6, 2.1, 2.6, 3.1, -2.6, -2.1, -1.6, -1.1]) for (const el of [0.2, 0.7, 1.1]) { const a = az + (r() - 0.5) * 0.35, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.16).add(new T.Vector3(0, 0.06, -0.03)), root.clone().addScaledVector(o, 0.3 + r() * 0.08).add(new T.Vector3(0, -0.07 + el * 0.06, -0.1)), 0.09, 0.05); }
+    for (const az of backs) { const x = Math.sin(az) * 0.2, z = Math.cos(az) * 0.2; L(sp(az, 0.3), sp(az, -0.5, 1.5), new T.Vector3(x * 1.1, 1.5 + r() * 0.1, z - 0.1), 0.1, 0.04); }
   } else if (style !== 'fringe') for (const az of backs) L(sp(az, 0.5), sp(az, -0.35, 1.22), sp(az, -0.9, 1.1), 0.095, 0.032);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[style] = g);
 }
-const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1 }, hairInk = inkMaterial(0.007, 0x241a26), lockInk = new T.MeshBasicMaterial({ color: 0x241a26, side: T.BackSide });
+const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1, twin: 1, bob: 1, wild: 1 }, hairInk = inkMaterial(0.007, 0x241a26), lockInk = new T.MeshBasicMaterial({ color: 0x241a26, side: T.BackSide });
 lockInk.onBeforeCompile = sh => { swayPatch(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * 0.007;'); }; lockInk.customProgramCacheKey = () => 'lockink';
 function makeHair(ch, look, style) {
   const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, animeMat(look.hair || '#e8e8f0', {}, 1)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, lockInk)); ch.gear.hair = m;
