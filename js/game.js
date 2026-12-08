@@ -460,7 +460,7 @@ function gainXP(n) {
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp;
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
-    sfx('level'); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New sword art: ${art.name}${art.key > 3 ? ' · set it in MENU' : ' [' + art.key + ']'}` : '+6 max HP · fully healed', 'level', 2800);
+    sfx('level'); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New sword art: ${art.name}${art.key > 3 ? ' · set it in MENU' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (MENU → Status)', 'level', 2800);
     burst(P.x, P.y - 8, '#ffe08a', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#ffe08a' });
     chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys');
   }
@@ -1526,7 +1526,16 @@ const path = () => P.lvl >= 3 ? (P.stats.path || '') : '';
 const pathDmg = () => ({ warden: 0.85, reaver: 1.25, mender: 0.85 })[path()] || 1;
 function setPath(k) { if (P.lvl < 3) return; if (path() === 'warden') { P.maxHp -= 25; P.hp = Math.min(P.hp, P.maxHp); } P.stats.path = k; if (k === 'warden') P.maxHp += 25; sfx('craft'); if (k) { toast(`You walk the path of the ${PATHS[k][0]}.`); burst(P.x, P.y - 14, '#ffd23a', 14, 50, 0.6, -20); } save(); }
 const worn = () => (P.stats.trinkets || [])[P.stats.wornI ?? -1] || null;
-const bonus = s2 => { const w = worn(); return (w && w.s === s2 ? w.v : 0) + (s2 === 'dmg' ? P.stats.hone || 0 : 0); };
+const bonus = s2 => { const w = worn(); return (w && w.s === s2 ? w.v : 0) + (s2 === 'dmg' ? P.stats.hone || 0 : 0) + (s2 !== 'hp' && ATTRS[s2] ? ((P.stats.attr || {})[s2] || 0) * ATTRS[s2][1] : 0); };
+/* ---------- attributes: one point per level past the first, ten at most in each; free to reset at any time ---------- */
+const ATTRS = { dmg: ['Might', 0.4, '⚔', v => `+${Math.round(v * 10) / 10} damage`], hp: ['Vigor', 5, '♥', v => `+${v} max HP`], crit: ['Focus', 1, '✦', v => `+${v}% crit chance`], speed: ['Swiftness', 1, '➹', v => `+${v}% speed`] };
+const attrSpent = () => Object.values(P.stats.attr || {}).reduce((t, v) => t + v, 0);
+const attrPts = () => Math.max(0, P.lvl - 1 - attrSpent());
+function spendAttr(k) {
+  const a = (P.stats.attr ||= {}); if (!attrPts() || (a[k] || 0) >= 10) { sfx('deny'); return; }
+  a[k] = (a[k] || 0) + 1; if (k === 'hp') { P.maxHp += ATTRS.hp[1]; P.hp += ATTRS.hp[1]; } sfx('craft'); renderInv(); save();
+}
+function resetAttr() { const a = P.stats.attr || {}; P.maxHp -= (a.hp || 0) * ATTRS.hp[1]; P.hp = Math.min(P.hp, P.maxHp); P.stats.attr = {}; sfx('ui'); renderInv(); save(); }
 function mkTrinket(minR = 0) {
   const roll = Math.random(), rr = Math.max(minR, roll < 0.5 ? 0 : roll < 0.8 ? 1 : roll < 0.95 ? 2 : 3), keys = Object.keys(TRINKETS), s2 = keys[Math.floor(Math.random() * keys.length)], [base, aff, k] = TRINKETS[s2];
   return { n: `${RARITY[rr][3]} ${base} ${aff}`, r: rr, s: s2, v: Math.max(1, Math.round(k * RARITY[rr][2])) };
@@ -2392,6 +2401,7 @@ const MENU = {
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
       ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${Math.round(x.xp / 5)} coins</small><div class="titles qbtns"><button class="chip ${P.track === n.id ? 'on' : ''}" data-track="${n.id}">${P.track === n.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
+      <div class="sec">Attributes <em>${attrPts() ? `<b style="color:#ffd23a">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
       <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
@@ -2475,7 +2485,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.14. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.15. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2487,6 +2497,8 @@ $('#tabbody').addEventListener('click', e => {
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
   if (t.closest('[data-ride]')) { ride(); renderBag(); return; }
   if (t.closest('[data-run]')) { startRun(); return; }
+  const at = t.closest('[data-attr]'); if (at) { spendAttr(at.dataset.attr); renderBag(); return; }
+  if (t.closest('[data-attrreset]')) { resetAttr(); renderBag(); return; }
   if (t.closest('[data-home]')) { goHome(); return; }
   const tk = t.closest('[data-track]'); if (tk) { P.track = P.track === tk.dataset.track ? null : tk.dataset.track; qtT = 0; sfx('ui'); toast(P.track ? 'The arrow now follows this quest.' : 'The arrow follows the main quest again.'); questHtml = ''; renderBag(); save(); return; }
   const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }

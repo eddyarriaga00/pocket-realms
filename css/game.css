@@ -523,3 +523,11 @@ body.boss #bChat { visibility: hidden; }
 #chatHist .hrows { max-height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.45; padding: 4px 6px; background: rgba(5, 8, 18, .5); border: 1px solid var(--edge2); }
 #chatHist .line b { color: #ffd98a; } #chatHist .line.sys { color: #7be08f; } #chatHist .line.me b { color: #8fd3ff; }
 .line.wh, .line.wh b { color: #ff9fe0 !important; } .line.party, .line.party b { color: #8fd3ff !important; }
+.attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.attrs .chip { grid-column: 1 / -1; justify-self: start; font: inherit; font-size: 11px; padding: 5px 9px; color: var(--text); background: rgba(5, 8, 18, .55); border: 1px solid var(--edge2); }
+.attr { display: flex; align-items: center; gap: 8px; padding: 7px 8px; }
+.attr .ai { font-size: 18px; width: 22px; text-align: center; color: #ffd23a; }
+.attr div { flex: 1; min-width: 0; } .attr b { display: block; font-size: 12.5px; } .attr b em { font-style: normal; color: var(--mute); font-size: 11px; margin-left: 4px; }
+.attr small { display: block; font-size: 11px; color: var(--mute); } .attr .pips { display: block; font-style: normal; font-size: 9px; letter-spacing: 1px; color: #ffd23a; opacity: .85; }
+.attr .btn { padding: 4px 10px; font-size: 15px; } .attr .btn:disabled { opacity: .35; }
+.attr b { white-space: nowrap; } .attr small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

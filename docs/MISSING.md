@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.14).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.15).
 
 ## 1. Being online together
 
@@ -29,8 +29,8 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] Upgrades: hone the blade three times for +1 damage each (v0.12.3). No enchants or gems.
 - [ ] Transmog, dyes, cosmetic outfits. (The look creator covers hair, eyes, coat and scarf.)
 - [x] Titles shown by your name (11).
-- [~] Stats sheet. HP, food, warmth and XP only. No strength, crit, haste and so on.
-- [ ] Level cap content: levels go up for ever with only +6 HP each.
+- [~] Stats sheet: HP, food, warmth, XP and four attributes (v0.12.15). No full character sheet with every number.
+- [~] Levels: each one gives +6 HP and an attribute point for Might, Vigor, Focus or Swiftness, ten at most in each, free to reset (v0.12.15). No level cap or endgame gear chase.
 
 ## 3. Things to do
 
