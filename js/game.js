@@ -5,7 +5,7 @@ import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_C
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderGround, renderMinimap, solidTile } from './world.js';
 import { Net } from './net.js';
-import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume } from './audio.js';
+import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2174,7 +2174,8 @@ function nqProg(q) {
   return Math.max(0, Math.min(q.n, v));
 }
 function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
-function openTalk(n) { talkNpc = n; shopOn = false; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 460, sable: 220, ada: 380 };
+function openTalk(n) { babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open'); }
 let talkKey = '', shopOn = false;
 function renderTalk() {
@@ -2546,7 +2547,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.20. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.21. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };

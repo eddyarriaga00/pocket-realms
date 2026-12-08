@@ -123,3 +123,8 @@ function schedule() {
     nextT += spb; step++;
   }
 }
+// camp-folk voices: a short babble of soft blips, pitched per speaker
+export function babble(base = 300, n = 6) {
+  if (!ctx || muted || ctx.state !== 'running') return;
+  for (let i = 0; i < n; i++) tone({ type: 'triangle', f: base * (0.88 + Math.random() * 0.4), dur: 0.05, vol: 0.05, at: i * 0.07 + Math.random() * 0.02 });
+}
