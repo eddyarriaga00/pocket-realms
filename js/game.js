@@ -15,6 +15,8 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /* ---------- screen ---------- */
+// the world is drawn in 3D (js/r3d). ?2d keeps the classic pixel renderer, and it is also the fallback if WebGL is missing
+const USE3D = !/[?&]2d\b/.test(location.search); let r3 = null;
 const view = $('#view'), vx = view.getContext('2d');
 const ui = $('#ui'), ux = ui.getContext('2d');
 const lights = canvas(1, 1), lx = lights.getContext('2d', { willReadFrequently: true });
@@ -265,7 +267,7 @@ const LINES = {
 const bots = BOTS.map(([name, look], i) => {
   const a = i / BOTS.length * Math.PI * 2;
   const b = { name, bot: true, x: world.spawn.x + Math.cos(a) * 64, y: world.spawn.y + 10 + Math.sin(a) * 48, face: 'down', walk: 0, moving: false,
-    art: avatar(look), hp: 120, max: 120, tx: 0, ty: 0, t: rand(0, 3), atkT: 0, say: '', sayT: 0, chatT: rand(10, 35), trail: [], home: null, chop: 0 };
+    art: avatar(look), look, hp: 120, max: 120, tx: 0, ty: 0, t: rand(0, 3), atkT: 0, say: '', sayT: 0, chatT: rand(10, 35), trail: [], home: null, chop: 0 };
   b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; return b;
 });
 
@@ -345,13 +347,13 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 // controllers (standard mapping): left stick or d-pad moves, A attack, B dash, X use, Y storm, LB/RB/LT the three art slots,
 // RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
 const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-const padDown = {}; let padStick = [0, 0], padSeen = false;
+const padDown = {}; let padStick = [0, 0], padSeen = false, padLook = null;
 function pollPad() {
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
   if (!gp) { padStick = [0, 0]; return; }
   if (!padSeen) { padSeen = true; toast('🎮 Controller ready: A attack · B dash · X use · Start menu'); }
   const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-  padStick = Math.hypot(ax, ay) > 0.18 ? [ax, ay] : [0, 0];
+  padStick = Math.hypot(ax, ay) > 0.18 ? [ax, ay] : [0, 0]; const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0; padLook = Math.hypot(rx, ry) > 0.2 ? [rx, ry] : null;
   PAD_KEYS.forEach((code, i) => {
     const b = gp.buttons[i], on = !!b && (b.pressed || b.value > 0.5);
     if (on === !!padDown[code]) return;
@@ -363,6 +365,7 @@ function readKeys() {
   const ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   return [kx + padStick[0], ky + padStick[1]];
 }
+function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
 // floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null;
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open');
@@ -638,7 +641,7 @@ function dash() {
   if (P.dead) return;
   if (P.dashCd > 0) { P.dashBuf = 0.12; return; }
   P.dashBuf = 0;
-  const [kx, ky] = readKeys(), ix = input.x + kx, iy = input.y + ky;
+  const [ix, iy] = moveIn();
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
   P.dashT = 0.16; P.dashCd = 0.7; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash');
 }
@@ -1295,7 +1298,7 @@ const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
 let aimC = null, aimAt = 0, painting = false, lastPaint = '', lastTouch = 0, buildWhy = ''; const viewO = { x: 0, y: 0 }, REACH = 78;
 const buildTile = () => { // the tile under the cursor or finger if there is one, else the tile you face
-  if (aimC) { const tx = Math.floor((aimC.x / S + viewO.x) / T), ty = Math.floor((aimC.y / S + viewO.y) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
+  if (aimC) { const [ax, ay] = r3 ? r3.pick(aimC.x, aimC.y) : [aimC.x / S + viewO.x, aimC.y / S + viewO.y], tx = Math.floor(ax / T), ty = Math.floor(ay / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
   const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
 const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : DECOR.has(k) || k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
@@ -1686,8 +1689,9 @@ function personAt(wx, wy) { // whoever is drawn under a tap: camp folk, simulate
   const hit = w => { const q = whoPos(w); return Math.abs(wx - q.x) < 10 && wy > q.y - 32 && wy < q.y + 5; };
   return npcs.find(hit) || bots.find(hit) || [...net.peers.values()].find(hit) || null;
 }
+function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
 function tapPerson(cx, cy) {
-  const w = personAt(cx / S + viewO.x, cy / S + viewO.y); if (!w) return false;
+  const w = r3 ? personAt3(cx, cy) : personAt(cx / S + viewO.x, cy / S + viewO.y); if (!w) return false;
   if (w.npc) { if (dist(w, P) < 60) openTalk(w); else toast(`Walk closer to talk to ${w.name}.`); } else openSocial(w);
   return true;
 }
@@ -2524,7 +2528,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
+      <div class="sec">Display</div><div class="set" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
@@ -2532,7 +2536,7 @@ const MENU = {
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
-      <table class="keys"><tr><td>Move</td><td>drag left · WASD · stick</td></tr><tr><td>Attack</td><td>⚔ (hold) · Space · A</td></tr><tr><td>Dash</td><td>DASH · Shift · B</td></tr>
+      <table class="keys"><tr><td>Move</td><td>drag left · WASD · stick</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the world · right stick · , and .</td></tr><tr><td>Zoom</td><td>mouse wheel</td></tr>' : ''}<tr><td>Attack</td><td>⚔ (hold) · Space · A</td></tr><tr><td>Dash</td><td>DASH · Shift · B</td></tr>
         <tr><td>Sword arts</td><td>round buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Storm strike</td><td>⚡ · Q · Y</td></tr><tr><td>Use / talk / eat</td><td>gold button · E · X</td></tr>
         <tr><td>Red tonic</td><td>🧪 · H · RT</td></tr><tr><td>Ride the elk</td><td>Status · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
         <tr><td>Build mode</td><td>⚒ BUILD · F</td></tr><tr><td>Chat</td><td>💬 · Enter</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M · Start · Back</td></tr></table>
@@ -2547,7 +2551,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.21. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.13.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2847,8 +2851,7 @@ function update(dt) {
   if (P.dead) P.art = null;
   if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf = 0; P.dashBuf = 0; updateSurvival(dt); }
   else if (!P.dead) {
-    const [kx, ky] = readKeys();
-    let ix = input.x + kx, iy = input.y + ky; const mag = Math.hypot(ix, iy);
+    let [ix, iy] = moveIn(); const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     P.moving = mag > 0.12 || P.dashT > 0;
     if (mag > 0.12 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
@@ -3347,6 +3350,8 @@ function draw() {
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
   const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy); viewO.x = ox; viewO.y = oy;
+  let inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
+  w2d: { if (r3) { shakeNow[0] = sx; shakeNow[1] = sy; r3.render(); inView = r3.inView; break w2d; }
   vx.fillStyle = FLOOR === 2 ? '#f06a22' : FLOOR === 3 ? '#123f46' : FLOOR === 4 ? '#2a3e66' : FLOOR === 5 ? '#120c2a' : '#27497d'; vx.fillRect(0, 0, VW, VH);
   vx.drawImage(ground, ox, oy, VW, VH, 0, 0, VW, VH);
   const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);
@@ -3355,7 +3360,6 @@ function draw() {
   drawFlora(ox, oy, i0, i1, j0, j1); drawTrialRing(ox, oy);
   for (const d of decals) drawDecal(d, ox, oy);
   const list = [];
-  const inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) if (!o.gone) list.push({ y: o.type === 'bed' || o.type === 'grave' ? o.y - 6 : o.y, o });
   for (const e of enemies) if (inView(e.x, e.y)) list.push({ y: e.y, e });
   for (const b of bots) if (inView(b.x, b.y)) list.push({ y: b.y, b });
@@ -3575,10 +3579,12 @@ function draw() {
   if (vig) vx.drawImage(vig, 0, 0);
   if (flash > 0) { vx.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.6)})`; vx.fillRect(0, 0, VW, VH); }
   if (P.hurtFlash > 0) { vx.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.15 : 0.5)})`; vx.fillRect(0, 0, VW, VH); }
+  }
 
   // crisp text layer
   ux.clearRect(0, 0, ui.width, ui.height);
-  const sc = S * DPR, toS = (x, y) => [(x - ox) * sc, (y - oy) * sc];
+  const sc = S * DPR, toS = r3 ? r3.toS : (x, y, h = 0) => [(x - ox) * sc, (y - h - oy) * sc];
+  if (r3) { if (flash > 0) { ux.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.5)})`; ux.fillRect(0, 0, ui.width, ui.height); } if (P.hurtFlash > 0) { ux.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.12 : 0.35)})`; ux.fillRect(0, 0, ui.width, ui.height); } }
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
@@ -3589,13 +3595,13 @@ function draw() {
       label(x, y - 8 * sc, String(i + 1), nx ? '#ffd23a' : '#cfe0f2', nx ? 13 : 10); ux.globalAlpha = 1; }
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#ffd23a', 14);
   }
-  if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y - 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
-  for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
-  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
-  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
-  if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
-  for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y - 34), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
-  if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y - 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
+  if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
+  for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y, 32); label(x, y, n.name, '#ffd98a', 10); }
+  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y, 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
+  for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry, 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
+  if (!P.dead) { const [x, y] = toS(P.x, P.y, 32); label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
+  for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y, 34), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
+  if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y, 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
   let tg = P.art && P.art.tgt && !P.art.tgt.boss && !P.art.tgt.dead ? P.art.tgt : P.target && !P.target.dead ? P.target : null;
   if (!tg && started) { let bd = 56; for (const e of enemies) { if (e.dead || e.fade < 0.3) continue; const d = dist(e, P); if (d < bd) { bd = d; tg = e; } } }
@@ -3603,7 +3609,7 @@ function draw() {
     if (e.dead || e.fade < 0.3 || dist(e, P) > 125) continue;
     const K = KIND[e.kind], r = Math.max(0, e.hp / e.max);
     if (e.kind === 'hare' && r >= 1 && e !== tg) continue;
-    const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0, [x, y] = toS(e.x, e.y - K.top * (e.rare ? 1.4 : 1) - 3 + bob), w = (e.rare ? 36 : 24) * DPR, h = 3 * DPR;
+    const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0, [x, y] = toS(e.x, e.y, K.top * (e.rare ? 1.4 : 1) + 3 - bob), w = (e.rare ? 36 : 24) * DPR, h = 3 * DPR;
     ux.globalAlpha = Math.min(1, e.fade);
     ux.fillStyle = 'rgba(5,10,24,.85)'; ux.fillRect(x - w / 2 - DPR, y - h - DPR, w + 2 * DPR, h + 2 * DPR);
     ux.fillStyle = r > 0.5 ? '#5fe08a' : r > 0.25 ? '#ffd23a' : '#ff5a5a'; ux.fillRect(x - w / 2, y - h, w * r, h);
@@ -3619,27 +3625,27 @@ function draw() {
     ux.globalAlpha = 1;
   }
   if (callout && !P.dead) { // the sword art's name, called out over your head
-    const u = 1 - callout.life / callout.max, [x, y] = toS(P.x, P.y - 42), sz = 13 * (u < 0.1 ? 1 + (0.1 - u) * 5 : 1);
+    const u = 1 - callout.life / callout.max, [x, y] = toS(P.x, P.y, 42), sz = 13 * (u < 0.1 ? 1 + (0.1 - u) * 5 : 1);
     ux.globalAlpha = Math.min(1, callout.life * 3);
     ux.font = `700 ${sz * DPR}px "Pixelify Sans", monospace`; const tw = ux.measureText(callout.text).width, k = Math.min(1, u * 6);
     ux.fillStyle = callout.col; ux.fillRect(x - (tw / 2 + 8 * DPR) * k, y + DPR, (tw + 16 * DPR) * k, 2 * DPR);
     ux.shadowColor = callout.col; ux.shadowBlur = 10 * DPR; label(x, y, callout.text, '#ffffff', sz, callout.col === '#ffb347' ? '#5a3010' : '#0b1a3a'); ux.shadowBlur = 0;
     ux.globalAlpha = 1;
   }
-  for (const w of walls) if (w.piece === 'sign' && w.text && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 70) { const [x, y] = toS(w.x, w.y - (Math.hypot(w.x - P.x, w.y - P.y) < 24 ? 50 : 24)); label(x, y, w.text, '#ffe9c0', 10); } // signs speak when you come close
+  for (const w of walls) if (w.piece === 'sign' && w.text && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 70) { const [x, y] = toS(w.x, w.y, Math.hypot(w.x - P.x, w.y - P.y) < 24 ? 50 : 24); label(x, y, w.text, '#ffe9c0', 10); } // signs speak when you come close
   for (const f of fires) if (!f.gone && Math.hypot(f.x - P.x, f.y - P.y) < 60) { // fuel gauge over nearby fires
-    const [x, y] = toS(f.x, f.y - 14), w = 22 * DPR, h = 3 * DPR;
+    const [x, y] = toS(f.x, f.y, 14), w = 22 * DPR, h = 3 * DPR;
     ux.fillStyle = '#0b1020'; ux.fillRect(x - w / 2 - DPR, y - h - DPR, w + 2 * DPR, h + 2 * DPR);
     ux.fillStyle = f.fuel > 30 ? '#ffb347' : '#ff5a3a'; ux.fillRect(x - w / 2, y - h, w * f.fuel / 100, h);
   }
   const ua = useAction();
-  if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y - 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
-  for (const t of texts) { const [x, y] = toS(t.x, t.y); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
+  if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
+  for (const t of texts) { const [x, y] = r3 ? toS(t.x, t.y + 14, 14) : toS(t.x, t.y); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
   // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
   if ((qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const qt = qtCache;
   if (qt && started && !P.dead && !(qt.down || qt.gone || qt.dead)) {
-    const [x, y] = toS(qt.x, qt.y - (qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16));
+    const [x, y] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
     const W = ui.width, H = ui.height, m = 44 * DPR;
     if (x > m && x < W - m && y > m * 2 && y < H - m * 3) { const b = Math.sin(time * 6) * 3 * DPR; label(x, y + b, '▼', '#ffd23a', 14); }
     else {
@@ -3926,6 +3932,15 @@ function attract(dt) {
   for (const f of flakes) { f.y += f.vy * dt; f.x += (f.rain ? f.vx : f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
   flakes = flakes.filter(f => f.y < (f.rain ? f.end : VH + 3) && f.y > -9 && f.x < VW + 42);
 }
+
+/* ---------- 3D: hand the live state to the renderer ---------- */
+const shakeNow = [0, 0];
+const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
+  get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
+  get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
+if (USE3D) import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; view.style.display = 'none'; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable, staying with the classic view', e); });
 
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>beast test</title>
+<style>html,body{margin:0;height:100%;background:#8fb8e0}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js","three/addons/":"../js/vendor/addons/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { CREATURE, stag, hollow, NATURE, pineGeo, oakGeo, charredGeo, rockGeo, bushGeo, buildStruct, PIECE } from '../js/r3d/props.js';
+import { GRAD } from '../js/r3d/character.js';
+const r = new T.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const sc = new T.Scene(); sc.background = new T.Color('#9cc4ea'); const q = new URLSearchParams(location.search);
+const cam = new T.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200); cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || 3), +(q.get('cz') || 11)); cam.lookAt(+(q.get('tx') || 0), +(q.get('ty') || 1), 0);
+sc.add(new T.HemisphereLight(0xffffff, 0x8899aa, 1.5)); const sun = new T.DirectionalLight(0xfff2dd, 2.2); sun.position.set(4, 8, 6); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 }); sun.shadow.mapSize.setScalar(2048); sc.add(sun);
+const gnd = new T.Mesh(new T.CircleGeometry(30, 40), new T.MeshLambertMaterial({ color: '#6fae6a' })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; sc.add(gnd);
+const set = q.get('set') || 'beasts', list = [], G = { FLOOR: +(q.get('f') || 1), gateOpen: () => true, trial: null, clock: { night: false }, cacheOpen: () => false };
+const pal = NATURE[G.FLOOR], nm = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD });
+const add = (o, x, z = 0, s = 1) => { o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = +(q.get('ry') || 0.5); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); sc.add(o); };
+if (set === 'beasts') { ['slime', 'hare', 'wolf', 'boar', 'shade', 'ember'].forEach((k, i) => { const c = CREATURE[k](); add(c.root, (i - 2.5) * 1.7); list.push([c, { t: 0, air: 0, hop: 1, max: i, h: 0 }]); }); }
+if (set === 'boss') { const a = stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }); add(a.root, -4, 0, 1.6); list.push([a, {}]); const b = hollow(); add(b.root, 2, 0, 1.2); list.push([b, {}]); const m = stag({ coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }); add(m.root, 6, 2, 0.66); list.push([m, {}]); }
+if (set === 'nature') { [pineGeo(pal, false, 1), pineGeo(pal, true, 2), oakGeo(pal, 1), oakGeo(pal, 2), charredGeo(pal, 2), rockGeo(pal, '', 1), rockGeo(pal, 'snow', 2), rockGeo(pal, 'ore', 3), rockGeo(pal, 'basalt', 4), bushGeo(pal, true)].forEach((g, i) => add(new T.Mesh(g, nm), (i - 4.5) * 2.4)); }
+if (set === 'struct') { ['shrine', 'gate', 'bell', 'qboard', 'trial', 'pillar', 'cache', 'fire', 'bed', 'grave'].forEach((k, i) => { const m = buildStruct({ type: k, x: i * 30, y: 0, fuel: 50 }, G); add(m, (i - 4.5) * 2.6); list.push([{ tick: (e, dt, t) => m.userData.tick && m.userData.tick(t, { fuel: 50, x: 0 }) }, {}]); }); }
+if (set === 'pieces') { Object.keys(PIECE).forEach((k, i) => { const m = buildStruct({ type: 'wall', piece: k, x: 0, y: 0 }, G); add(m, (i % 9 - 4) * 1.6, -Math.floor(i / 9) * 2.2 + 2); list.push([{ tick: (e, dt, t) => m.userData.tick && m.userData.tick(t, { x: 0 }) }, {}]); }); }
+window.__ready = true; let last = performance.now(), t = 0;
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; for (const [c, e] of list) { e.t = t; c.tick(e, dt, t, +(q.get('sp') || 0), {}); } r.render(sc, cam); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
