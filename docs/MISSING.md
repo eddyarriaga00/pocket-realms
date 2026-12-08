@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.3).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.6).
 
 ## 1. Being online together
 
@@ -34,13 +34,13 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## 3. Things to do
 
-- [x] Main quest line (17 steps), camp-folk quest chains (16 quests), repeatable job board.
-- [~] **Dungeons.** Each floor has a wave trial with a warden (v0.7.5). Still no instanced dungeons with rooms, trash packs and several bosses.
-- [ ] Raids, world bosses on a timer.
-- [~] Bosses. Two (the Hollow, the Cinder Stag), fought in the open world.
+- [x] Main story (The Long Dive, 50 chapters), camp-folk quest chains, repeatable job board.
+- [~] **Dungeons.** Every floor has a wave trial with a warden (v0.7.5, Floors 3 to 5 in v0.12). Still no instanced dungeons with rooms, trash packs and several bosses.
+- [~] World bosses on a timer: each floor boss rises every third night, and story raids gather the wanderers. No 10- or 20-player raid instances.
+- [~] Bosses: five floor bosses (the Hollow, the Cinder Stag, the Tide Warden, the Mirror, the Lattice), plus five trial wardens, all fought in the open world.
 - [x] Rare named monsters with guaranteed loot.
-- [~] Monster variety: six kinds over two floors.
-- [~] Zones: two floors. No towns, caves, interiors you enter, or underwater areas.
+- [~] Monster variety: six body types, renamed and retinted per floor over five floors.
+- [~] Zones: five floors (Frostmere, Ashgrove, Tidewood, Glassreach, the Spire). No towns, caves, interiors you enter, or underwater areas.
 - [~] Reputation: camp standing with five ranks (v0.8.2); the job board refills as you go. No weekly quests, rival factions, seasonal events or holidays.
 - [~] Story: The Long Dive, all 50 chapters over five floors, with an ending choice (v0.12.3). No cutscenes yet.
 - [~] Exploration rewards: six hidden caches per floor (v0.12.3). No vistas or discovery XP for new areas.
@@ -71,7 +71,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] Key rebinding, interface scale, colour-blind options. Controller support landed in v0.12.5 (standard gamepad: stick or d-pad, A attack, B dash, X use, Y storm, LB/RB/LT arts, Start menu, Back map, L3 ride).
 - [~] Enemy nameplates show levels (v0.12.3). No target frame with cast bars.
 - [~] A fight report after each floor boss: time, damage share, damage taken, best time (v0.12.3). No running combat log or live meter.
-- [~] Quest log with abandon (v0.12.3). No way to pick which quest the arrow follows.
+- [x] Quest log with abandon (v0.12.3) and tracking (v0.12.6): pick which quest the gold arrow follows; with the main line done it leads you to the next story chapter.
 - [ ] Tooltips that compare an item with the one you wear.
 - [ ] Languages other than English.
 - [~] Tutorial: the first quests teach the basics; there is no help page for building or parties.
