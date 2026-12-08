@@ -1024,7 +1024,7 @@ function enterFloor(f) {
   restoreFloor(P.floors[f]);
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = []; flakes = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
-  clock.hollowAt = 0; clock.blizzard = false; revive = null;
+  clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
@@ -1370,7 +1370,7 @@ function fishTick(dt) {
   if (P.dead || Math.hypot(P.x - f.px, P.y - f.py) > 3 || P.atkT > 0 || P.art) { fishing = null; return; } // moving or fighting pulls the line in
   f.age += dt;
   if (f.bite > 0) { f.bite -= dt; if (f.bite <= 0) { fishing = null; toast('It got away.'); sfx('deny'); } }
-  else if ((f.t -= dt) <= 0) { f.bite = 1.1; sfx('slamWarn'); buzz(30); burst(f.x, f.y, '#ffffff', 8, 40, 0.4, -30); rings.push({ x: f.x, y: f.y, life: 0.4, max: 0.4, r: 12, col: '#ffffff' }); }
+  else if ((f.t -= dt * (clock.rain ? 1.8 : 1)) <= 0) { f.bite = 1.1; sfx('slamWarn'); buzz(30); burst(f.x, f.y, '#ffffff', 8, 40, 0.4, -30); rings.push({ x: f.x, y: f.y, life: 0.4, max: 0.4, r: 12, col: '#ffffff' }); }
   else if (Math.random() < dt * 0.8) rings.push({ x: f.x + rand(-2, 2), y: f.y, life: 0.6, max: 0.6, r: 6, col: '#8fb8ff' });
 }
 function drawFishing(ox, oy) {
@@ -1703,7 +1703,7 @@ function drawCrop(w, X, Y) { // sprout, then a bush, then a bush heavy with berr
   if (g >= 1) { vx.fillStyle = fruit; for (const [a, b] of [[5, 5], [9, 4], [11, 7], [6, 8], [8, 6]]) vx.fillRect(X + a, Y + b, 2, 2); if (Math.sin(time * 5 + X) > 0.6) { vx.fillStyle = '#fff'; vx.fillRect(X + 9, Y + 4, 1, 1); } }
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
-  for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / 80);
+  for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
   if (chestOpen && (chestOpen.gone || P.dead || Math.hypot(chestOpen.x - P.x, chestOpen.y - 6 - P.y) > 44)) closeChest();
  for (const w of walls) if ((w.piece === 'door' || w.piece === 'fgate') && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
@@ -2089,6 +2089,7 @@ function updateClock(dt) {
     if (clock.blizzard) { clock.blizzard = false; chat('', 'The blizzard has passed.', 'sys'); }
     if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
+    if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.3) { clock.rain = true; flakes = []; setTimeout(() => { toast('Rain sweeps over Frostmere. Crops drink it up and the fish rise.', 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
   if (!duskWarned && clock.t > 0.56) {
     duskWarned = true; sfx('slamWarn');
@@ -2096,6 +2097,7 @@ function updateClock(dt) {
   }
   const night = clock.t > 0.64 || clock.t < 0.02;
   if (night && !clock.night) {
+    if (clock.rain) { clock.rain = false; flakes = []; chat('', 'The rain has stopped.', 'sys'); }
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.35) { clock.blizzard = true; toast('A blizzard rolls in. The cold bites twice as hard.', 3200); chat('', 'A blizzard rolls in.', 'sys'); }
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
@@ -2176,13 +2178,16 @@ function update(dt) {
   }
   // weather
   const cold = world.tileAt(P.x, P.y) === SNOW;
-  const want = FLOOR === 2 ? 45 : clock.blizzard ? 110 : cold ? 70 : clock.night ? 25 : 8;
-  if (flakes.length < want) {
+  const wet = clock.rain && !cold;
+  const want = FLOOR === 2 ? 45 : wet ? 120 : clock.blizzard ? 110 : cold ? 70 : clock.night ? 25 : 8;
+  if (wet) { for (let k = 0; k < 3 && flakes.length < want; k++) flakes.push({ x: rand(-10, VW + 40), y: rand(-8, -2), vy: rand(190, 240), vx: -42, ph: 0, rain: true, end: rand(VH * 0.25, VH + 4) });
+    if (Math.random() < 0.5) { const x = cam.x + rand(-VW / 2, VW / 2), y = cam.y + rand(-VH / 2, VH / 2); if (!indoor) rings.push({ x, y, life: 0.3, max: 0.3, r: solidTile(world.tileAt(x, y)) ? 5 : 3, col: '#bcd8f0' }); } }
+  else if (flakes.length < want) {
     if (FLOOR === 2 && Math.random() < 0.3) flakes.push({ x: rand(0, VW), y: VH + 2, vy: -rand(8, 18), vx: rand(-4, 4), ph: rand(0, 7), ember: true }); // embers rise, ash falls
     else flakes.push({ x: rand(-20, VW), y: -2, vy: rand(10, 22) * (clock.blizzard ? 2.4 : FLOOR === 2 ? 0.55 : 1), vx: clock.blizzard ? rand(30, 55) : rand(-6, 2), ph: rand(0, 7) });
   }
-  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
-  flakes = flakes.filter(f => f.y < VH + 3 && f.y > -4 && f.x < VW + 20);
+  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.rain ? f.vx : f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
+  flakes = flakes.filter(f => f.y < (f.rain ? f.end : VH + 3) && f.y > -9 && f.x < VW + 42);
 
   trauma = Math.max(0, trauma - dt * 1.8); const kd = Math.exp(-dt * 18); kick.x *= kd; kick.y *= kd;
   flash = Math.max(0, flash - dt * 2.5);
@@ -2368,6 +2373,7 @@ function ambient() {
   const t = clock.t; let k = 1; while (k < AMB.length - 1 && AMB[k][0] < t) k++;
   const [t0, a] = AMB[k - 1], [t1, b] = AMB[k], u = clamp((t - t0) / (t1 - t0 || 1), 0, 1);
   let c = a.map((v, i) => v + (b[i] - v) * u);
+  if (clock.rain) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.55 + g * 0.36, c[1] * 0.55 + g * 0.4, c[2] * 0.55 + g * 0.46]; }
   if (clock.blizzard) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.5 + g * 0.42, c[1] * 0.5 + g * 0.47, c[2] * 0.5 + g * 0.55]; }
   if (FLOOR === 2) { const n = clamp((560 - (c[0] + c[1] + c[2])) / 300, 0, 1); c = [Math.min(255, c[0] * 1.0 + 26 * n), c[1] * 0.85, c[2] * 0.74]; } // a smoky, ember-lit haze
   if (boss) c = boss.kind === 'stag' ? [c[0] * 0.95, c[1] * 0.8, c[2] * 0.72] : [c[0] * 0.8, c[1] * 0.92, c[2] * 0.86];
@@ -2754,7 +2760,7 @@ function draw() {
   if (boss) drawBoss(ox, oy);
   for (const b of bolts) drawBolt(vx, b, ox, oy, b.life / b.max > 0.5 || Math.random() < 0.7 ? 1 : 0.3);
   vx.fillStyle = FLOOR === 2 ? '#c8c0bc' : '#f2f7ff';
-  for (const f of flakes) { if (f.ember) { vx.fillStyle = Math.sin(time * 9 + f.ph) > 0 ? '#ffb347' : '#ff6a2b'; vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); vx.fillStyle = '#c8c0bc'; continue; } if (clock.blizzard) { vx.globalAlpha = 0.7; pline(vx, f.x, f.y, f.x - 3, f.y - 1, 1); vx.globalAlpha = 1; } else vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
+  for (const f of flakes) { if (f.rain) { vx.globalAlpha = 0.55; vx.fillStyle = '#bcd8f0'; pline(vx, f.x, f.y, f.x + 1.6, f.y - 7, 1); vx.globalAlpha = 1; vx.fillStyle = '#f2f7ff'; continue; } if (f.ember) { vx.fillStyle = Math.sin(time * 9 + f.ph) > 0 ? '#ffb347' : '#ff6a2b'; vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); vx.fillStyle = '#c8c0bc'; continue; } if (clock.blizzard) { vx.globalAlpha = 0.7; pline(vx, f.x, f.y, f.x - 3, f.y - 1, 1); vx.globalAlpha = 1; } else vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
   if (clock.blizzard && clock.night) { vx.fillStyle = `rgba(220,235,255,${0.06 + Math.sin(time * 1.3) * 0.03})`; vx.fillRect(0, 0, VW, VH); }
   if (vig) vx.drawImage(vig, 0, 0);
   if (flash > 0) { vx.fillStyle = `rgba(220,240,255,${flash * 0.6})`; vx.fillRect(0, 0, VW, VH); }
@@ -3085,8 +3091,8 @@ function attract(dt) {
   if (flakes.length < 70) flakes.push(FLOOR === 2 && Math.random() < 0.3
     ? { x: rand(0, VW), y: VH + 2, vy: -rand(8, 18), vx: rand(-4, 4), ph: rand(0, 7), ember: true }
     : { x: rand(-20, VW), y: flakes.length < 40 ? rand(0, VH) : -2, vy: rand(10, 22) * (FLOOR === 2 ? 0.55 : 1), vx: rand(-6, 2), ph: rand(0, 7) });
-  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
-  flakes = flakes.filter(f => f.y < VH + 3 && f.y > -4 && f.x < VW + 20);
+  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.rain ? f.vx : f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
+  flakes = flakes.filter(f => f.y < (f.rain ? f.end : VH + 3) && f.y > -9 && f.x < VW + 42);
 }
 
 /* ---------- loop: fixed 60 Hz steps ---------- */
