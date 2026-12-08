@@ -68,7 +68,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 - [x] Minimap, world map, quest tracker, party frames, buffs, floating damage, build bar.
 - [ ] Action bars you arrange yourself, more than three skills, consumable quick slots.
-- [ ] Key rebinding, controller support, interface scale, colour-blind options.
+- [~] Key rebinding, interface scale, colour-blind options. Controller support landed in v0.12.5 (standard gamepad: stick or d-pad, A attack, B dash, X use, Y storm, LB/RB/LT arts, Start menu, Back map, L3 ride).
 - [~] Enemy nameplates show levels (v0.12.3). No target frame with cast bars.
 - [~] A fight report after each floor boss: time, damage share, damage taken, best time (v0.12.3). No running combat log or live meter.
 - [~] Quest log with abandon (v0.12.3). No way to pick which quest the arrow follows.

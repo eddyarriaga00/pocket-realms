@@ -327,10 +327,26 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// controllers (standard mapping): left stick or d-pad moves, A attack, B dash, X use, Y storm, LB/RB/LT the three art slots,
+// RT attack, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
+const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyJ', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+const padDown = {}; let padStick = [0, 0], padSeen = false;
+function pollPad() {
+  const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
+  if (!gp) { padStick = [0, 0]; return; }
+  if (!padSeen) { padSeen = true; toast('🎮 Controller ready: A attack · B dash · X use · Start menu'); }
+  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+  padStick = Math.hypot(ax, ay) > 0.18 ? [ax, ay] : [0, 0];
+  PAD_KEYS.forEach((code, i) => {
+    const b = gp.buttons[i], on = !!b && (b.pressed || b.value > 0.5);
+    if (on === !!padDown[code]) return;
+    padDown[code] = on; dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code }));
+  });
+}
 function readKeys() {
   const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-  return [kx, ky];
+  return [kx + padStick[0], ky + padStick[1]];
 }
 // floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null;
@@ -3664,6 +3680,7 @@ function attract(dt) {
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
 function loop(now) {
+  if (started) pollPad();
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if (started && !paused && !traveling) {
     acc += frame * (slow > 0 ? 0.35 : 1); if (slow > 0) slow -= frame;
