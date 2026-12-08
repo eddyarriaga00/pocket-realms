@@ -50,10 +50,14 @@ export function patchAnime(sh) {
 }
 // a toon material with the anime shading; kind: 0 cloth, 1 hair (shine band), 2 metal (hard glint)
 const AMAT = new Map();
+export const HAIR_T = { value: 0 };
+// hair moves: every lock sways from its tip, more the further it hangs below the crown
+const swayPatch = sh => { sh.uniforms.uHT = HAIR_T; sh.vertexShader = 'uniform float uHT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ { float hk = max(0.0, 2.0 - position.y); hk = hk * hk * (position.z < 0.05 ? 1.0 : 0.35); vec3 wp = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float ph = uHT * 2.3 + wp.x * 1.7 + wp.z * 1.3; transformed.x += sin(ph + position.y * 6.0) * 0.045 * hk; transformed.z += cos(ph * 0.8 + position.x * 9.0) * 0.035 * hk - 0.02 * hk; }`); };
 export function animeMat(color, o = {}, kind = 0) {
   const key = color + JSON.stringify(o) + kind; let m = AMAT.get(key); if (m) return m;
   m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o });
-  m.onBeforeCompile = sh => { patchAnime(sh); if (kind) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n ${kind === 1 ? 'gHair' : 'gMetal'} = 1.0;`); };
+  m.onBeforeCompile = sh => { patchAnime(sh); if (kind === 1) swayPatch(sh); if (kind) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n ${kind === 1 ? 'gHair' : 'gMetal'} = 1.0;`); };
   m.customProgramCacheKey = () => 'anime' + kind; AMAT.set(key, m); return m;
 }
 
@@ -118,6 +122,7 @@ vec3 pocketColor() {
     gSkin = y > 1.74 ? 2.0 : 1.0; return uPal[0];
   }
   if (r < 2.5 && y > 1.115 && y < 1.185) { if (ax < 0.04 && z > 0.0) { gMetal = 1.0; return uPal[9]; } return uPal[7]; }
+  if (r < 1.5 && z > 0.0 && y > 1.2 && y < 1.56) { vec2 bq = vec2(ax - 0.055, mod(y - 1.2, 0.1) - 0.05); if (dot(bq, bq) < 0.00022) { gMetal = 1.0; return uPal[9]; } }
   if (r < 1.5) { if (y > 1.6) return uPal[4]; if (ax < 0.011 && z > 0.0 && y > 1.185) return uPal[4]; return y < 1.115 ? uPal[3] : uPal[2]; }
   if (r < 2.5) { if ((uFlags & 4) != 0) return y < 0.735 ? uPal[4] : uPal[3]; return y < 0.725 ? uPal[4] : uPal[3]; }
   if (r < 4.5) return y < 0.03 ? uPal[6] * 0.6 : uPal[6];
@@ -218,9 +223,10 @@ function hairGeo(style) {
   } else if (style !== 'fringe') for (const az of backs) L(sp(az, 0.5), sp(az, -0.35, 1.22), sp(az, -0.9, 1.1), 0.095, 0.032);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[style] = g);
 }
-const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1 }, hairInk = inkMaterial(0.007, 0x241a26);
+const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1 }, hairInk = inkMaterial(0.007, 0x241a26), lockInk = new T.MeshBasicMaterial({ color: 0x241a26, side: T.BackSide });
+lockInk.onBeforeCompile = sh => { swayPatch(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * 0.007;'); }; lockInk.customProgramCacheKey = () => 'lockink';
 function makeHair(ch, look, style) {
-  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, animeMat(look.hair || '#e8e8f0', {}, 1)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, hairInk)); ch.gear.hair = m;
+  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, animeMat(look.hair || '#e8e8f0', {}, 1)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, lockInk)); ch.gear.hair = m;
 }
 
 const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
@@ -291,7 +297,7 @@ export function animate(ch, dt, st = {}) {
   // keep the legs in step with the ground covered
   if (ch.acts.Walk_Loop) ch.acts.Walk_Loop.timeScale = Math.max(0.6, Math.min(1.6, sp / 1.5));
   if (ch.acts.Jog_Fwd_Loop) ch.acts.Jog_Fwd_Loop.timeScale = Math.max(0.7, Math.min(1.5, sp / 3.8));
-  ch.mixer.update(dt); ch.t += dt;
+  ch.mixer.update(dt); ch.t += dt; HAIR_T.value = performance.now() / 1000;
   // a sword swing laid over the clip: the right arm and the blade reach out as one line and sweep an arc across the front
   // of the body, high on one side to low on the other. Aimed in world space, so it reads the same whatever clip is playing.
   const sw = ch.gear.sword;

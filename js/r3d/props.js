@@ -46,14 +46,15 @@ export const NATURE = {
 export function pineGeo(pal, snowy, seed = 1) {
   const r = rnd(seed * 977 + 3), parts = [];
   parts.push(flat(paint(place(new T.CylinderGeometry(0.1, 0.2, 1.4, 7), 0, 0.7, 0), (x, y) => mixc(pal.bark[0], pal.bark[1], y / 1.4 * 0.6 + (h2(x * 9, y * 5) > 0.6 ? 0.4 : 0)))));
-  const tiers = 4 + (seed % 2);
-  for (let k = 0; k < tiers; k++) {
-    const u = k / (tiers - 1), y0 = 0.85 + k * (3.0 / tiers), rad = 1.4 - u * 0.95, h = 1.5 - u * 0.25;
-    let g = prep(new T.ConeGeometry(rad, h, 9, 2)); const p = g.attributes.position, rot = r() * 6.28;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y < -h / 2 + 0.01 && (x || z)) { const j = h3(q3(x) + seed, k, q3(z)); p.setXYZ(i, x * (0.82 + j * 0.36), y - j * 0.22, z * (0.82 + j * 0.36)); } }
-    g = place(g, (r() - 0.5) * 0.12, y0 + h / 2, (r() - 0.5) * 0.12, 1, 1, 1, 0, rot, 0);
-    g = paint(g, (x, y, z, ny) => { const t = (y - y0) / h, base = mixc(pal.leaf[0], pal.leaf[1], t * 1.1 + 0.05).lerp(C2.set(pal.leaf[2]), t > 0.55 ? 0.25 : 0); return snowy && (t > 0.3 || ny > 0.6) ? base.lerp(C2.set(pal.snow), t > 0.5 ? 0.95 : 0.7) : base; });
-    parts.push(puff(smooth(g), 0, y0 - 0.4, 0, 0.6));
+  const tiers = 6 + (seed % 2);
+  for (let k = 0; k < tiers; k++) { // skirts of boughs: each tier a cone with a scalloped, drooping hem and a rounded shoulder
+    const u = k / (tiers - 1), y0 = 0.8 + k * (3.15 / tiers), rad = 1.42 * Math.pow(1 - u, 0.85) + 0.26, h = 1.28 - u * 0.34, lobes = 5 + ((seed + k) % 3);
+    let g = prep(new T.ConeGeometry(rad, h, 12, 2)); const p = g.attributes.position, rot = r() * 6.28, ph = r() * 6.28;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (!(x || z)) continue; const sc = Math.sin(Math.atan2(z, x) * lobes + ph);
+      if (y < -h / 2 + 0.01) p.setXYZ(i, x * (1 + sc * 0.17), y - (sc + 1) * 0.13, z * (1 + sc * 0.17)); else if (y < h / 2 - 0.01) p.setXYZ(i, x * (1.16 + sc * 0.06), y + 0.04, z * (1.16 + sc * 0.06)); }
+    g = place(g, (r() - 0.5) * 0.1, y0 + h / 2, (r() - 0.5) * 0.1, 1, 1, 1, 0, rot, 0);
+    g = paint(g, (x, y, z, ny) => { const t = clamp((y - y0 + 0.26) / (h + 0.26)), base = mixc(pal.leaf[0], pal.leaf[1], t * 1.15).lerp(C2.set(pal.leaf[2]), t > 0.5 ? (t - 0.5) * 0.7 : 0); return snowy && (t > 0.34 || ny > 0.6) ? base.lerp(C2.set(pal.snow), t > 0.52 ? 0.95 : 0.7) : base; });
+    parts.push(puff(smooth(g), 0, y0 - 0.5, 0, 0.55));
   }
   return join(parts);
 }

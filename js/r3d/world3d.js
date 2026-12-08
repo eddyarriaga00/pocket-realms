@@ -53,9 +53,9 @@ export async function createR3D(G) {
         #include <colorspace_fragment>
       }` }));
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
-  const cloudMat = new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.92 }), clouds = new T.Group(); scene.add(clouds);
-  { const r = rnd(77), sg = new T.SphereGeometry(1, 10, 7);
-    for (let i = 0; i < 16; i++) { const c = new T.Group(), n = 3 + (r() * 3 | 0); for (let k = 0; k < n; k++) { const m = new T.Mesh(sg, cloudMat); m.position.set((k - n / 2) * 4.2 + r() * 2, r() * 1.2, r() * 3); m.scale.set(4 + r() * 3, 1.6 + r() * 1.2, 3 + r() * 2); c.add(m); } c.position.set(r() * 360 - 116, 30 + r() * 14, r() * 360 - 116); c.userData.v = 0.5 + r() * 0.7; clouds.add(c); } }
+  const cloudMat = new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.95, vertexColors: true }), clouds = new T.Group(); scene.add(clouds);
+  { const r = rnd(77), sg = new T.SphereGeometry(1, 14, 10); { const p = sg.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.min(1, Math.max(0, y * 0.9 + 0.55)); if (y < -0.35) p.setY(i, -0.35 - (y + 0.35) * 0.25); c[i * 3] = 0.66 + 0.5 * k; c[i * 3 + 1] = 0.68 + 0.48 * k; c[i * 3 + 2] = 0.86 + 0.3 * k; } sg.setAttribute('color', new T.BufferAttribute(c, 3)); }
+    for (let i = 0; i < 16; i++) { const c = new T.Group(), n = 3 + (r() * 3 | 0); for (let k = 0; k < n * 2; k++) { const m = new T.Mesh(sg, cloudMat), big = k < n; m.position.set((k % n - n / 2) * 4.2 + r() * 2.5, big ? r() * 0.6 : 1 + r() * 1.6, r() * 4 - 2); const q = big ? 1 : 0.62; m.scale.set((4 + r() * 3) * q, (2.2 + r() * 1.4) * q, (3 + r() * 2) * q); c.add(m); } c.position.set(r() * 360 - 116, 30 + r() * 14, r() * 360 - 116); c.userData.v = 0.5 + r() * 0.7; clouds.add(c); } }
 
   /* ---------- the land ---------- */
   let world = null, FL = 1, pal = NATURE[1], H = null, terrain = null, water = null, waterU = null, tileCol = null;
