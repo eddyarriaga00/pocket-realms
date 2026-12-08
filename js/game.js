@@ -324,13 +324,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
   if (e.code === 'Escape') { toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
+  if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyR' && !buildOn) { ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // controllers (standard mapping): left stick or d-pad moves, A attack, B dash, X use, Y storm, LB/RB/LT the three art slots,
-// RT attack, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
-const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyJ', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+// RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
+const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const padDown = {}; let padStick = [0, 0], padSeen = false;
 function pollPad() {
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
@@ -382,7 +383,7 @@ const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of
     stick.id = null; input.x = input.y = 0; pad.classList.remove('on'); } };
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 const tap = (id, fn) => { const b = $(id); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); fn(); }, { passive: false }); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
-tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
+tap('#bTonic', () => quaff()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bBag').addEventListener('click', () => { sfx('ui'); toggleBag(); }); $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
@@ -1187,6 +1188,13 @@ function use() {
 
 // what each food does: [food, hp, colour, warmth]; the use button eats the best one you have
 const FOOD = { tonic: [0, 50, '#ff8a8a'], cfish: [40, 10, '#ffb347'], fish: [5, -3, '#8fb8ff'], cooked: [32, 6, '#ffb347'], pepper: [18, 4, '#ff8a3a', 10], berry: [14, 3, '#a9b6ff'], gel: [8, 0, '#5fd6c4'], meat: [6, -3, '#e8738a'] };
+function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller, the red flask by the Eat button
+  if (P.dead || P.art) return;
+  if (!(P.inv.tonic > 0)) { toast('No red tonics. Pell and Nettle sell them.'); sfx('deny'); return; }
+  if (P.cd.tonic > 0) { sfx('deny'); return; }
+  if (P.hp >= P.maxHp) { toast('You are already at full health.'); sfx('deny'); return; }
+  eatItem('tonic'); P.cd.tonic = 2; renderInv(); save();
+}
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
@@ -3523,6 +3531,7 @@ function hud(dt) {
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
+  { const n = P.inv.tonic || 0, b = $('#bTonic'), key = n + ':' + (P.cd.tonic > 0); if (b.dataset.k !== key) { b.dataset.k = key; b.classList.toggle('on', n > 0); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n; } }
   const ua = useAction().k; if (ua !== lastUse) { lastUse = ua; $('#bUse').textContent = ua; $('#bUse').classList.toggle('hot', ua !== 'Eat'); }
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
