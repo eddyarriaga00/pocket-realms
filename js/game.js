@@ -132,6 +132,7 @@ const FEATS = [
   ['tide2', 'Tidebreaker', 'Defeat the Tide Warden', () => (P.stats.tides || 0) >= 1],
   ['glass', 'Glasswalker', 'Reach Floor 4', () => P.maxFloor >= 4],
   ['mirror', 'Unmirrored', 'Defeat the Mirror', () => (P.stats.mirrors || 0) >= 1],
+  ['elk', 'Rider', 'Buy the frost elk and ride it', () => (P.stats.rides || 0) >= 1],
   ['spire', 'Stairclimber', 'Reach the Spire', () => P.maxFloor >= 5],
   ['lattice', 'Uncounted', 'Defeat the Lattice', () => (P.stats.lattice || 0) >= 1],
   ['ending', 'The Long Dive', 'Finish the story', () => !!P.stats.ending],
@@ -322,6 +323,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
   if (e.code === 'Escape') { toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
+  if (e.code === 'KeyR' && !buildOn) { ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -475,6 +477,7 @@ function attack() {
   doAttack();
 }
 function doAttack() {
+  if (P.riding) ride(false);
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
@@ -580,6 +583,7 @@ let chain = { n: 0, t: 0, pop: 0 }, ghosts = [];
 function hurt(n, fx, fy) {
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
   n = Math.max(1, Math.round(n * ({ warden: 0.75, reaver: 1.2 }[path()] || 1)));
+  if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
   P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
@@ -721,7 +725,7 @@ function summonBoss(why) {
   if (stag) for (let i = 0; i < 12 && !walkable(sx, sy); i++) { const a = i / 12 * Math.PI * 2; sx = P.x + Math.cos(a) * 64; sy = P.y + Math.sin(a) * 50; }
   boss = { kind: stag ? 'stag' : 'hollow', x: sx, y: sy, hp, max: hp, t: 0, rise: 0, phase: 'rise', atkT: 3, step: 0, hit: 0, queue: [], charge: null, rage: false,
     face: 1, pose: 'stand', run: 0, heat: 0.6, dash: null, pant: 0, rear: 0 };
-  clock.hollowAt = 0;
+  clock.hollowAt = 0; P.riding = false;
   shake(0.6); flash = 0.3; sfx('roar'); music('boss');
   introT = 2.6; document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 2600); // the camera turns to it between letterbox bars
   banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : FLOOR === 3 ? 'It wears the faces of the drowned' : FLOOR === 4 ? 'You, with a cap' : FLOOR === 5 ? 'It cannot count you' : 'It comes with the third night', 'warn', 2600);
@@ -1358,7 +1362,7 @@ function trialSpawn(list, bossDef) {
 function startTrial() {
   const c = world.trial; if (!c || trial || boss) return;
   if (clock.hollowAt) { toast('Something huge is stirring. The stones stay dark.'); sfx('deny'); return; }
-  enemies = enemies.filter(e => dist(e, c) > 220); trial = { wave: 0, wait: 1.6, start: time, done: false }; closeTalk(); closeJobs(); closeSocial();
+  P.riding = false; enemies = enemies.filter(e => dist(e, c) > 220); trial = { wave: 0, wait: 1.6, start: time, done: false }; closeTalk(); closeJobs(); closeSocial();
   sfx('bell'); shake(0.3); banner('TRIAL', trialDef().name.toUpperCase(), 'Four waves · nobody leaves the ring', 'warn', 2600); chat('', `${P.name} woke ${trialDef().name}.`, 'sys'); music('boss');
   for (const b of partyBots()) { b.x = c.x + rand(-20, 20); b.y = c.y + rand(8, 24); }
 }
@@ -1405,6 +1409,25 @@ const skillLuck = k => Math.random() < (skillLvl(k) - 1) * 0.06;
 const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: ['Ember wisp', 'Lights the dark around you'] };
 ITEM_NAMES['pet:hare'] = 'Pet: snow hare'; ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp'; ICON_URL['pet:hare'] = ART.hare.toDataURL(); ICON_URL['pet:wisp'] = ART.ember.toDataURL();
 let pet = null;
+/* ---------- the frost elk: a mount. Ride to cross the island fast; drawing your sword, or a hit, puts you back on foot ---------- */
+function drawElk(c, x, y, dir, t, moving) { // side view, feet at (x, y)
+  const R = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(dir > 0 ? x + a : x - a - w, y + b, w, h); };
+  const g = moving ? Math.sin(t * 16) : 0, bob = moving ? Math.round(Math.abs(g)) : 0;
+  c.fillStyle = 'rgba(10,20,40,.3)'; c.fillRect(x - 11, y - 1, 22, 2);
+  for (const [lx, ph] of [[-8, 0], [-5, 2], [5, 1], [8, 3]]) { const s2 = moving ? Math.round(Math.sin(t * 16 + ph) * 1.5) : 0; R('#141a2a', lx + s2 - 1, -8, 3, 8); R('#6b4e36', lx + s2, -8, 1, 7); R('#2a2024', lx + s2, -1, 1, 1); }
+  R('#141a2a', -11, -15 - bob, 21, 9); R('#8a6a4a', -10, -14 - bob, 19, 7); R('#a8865e', -10, -14 - bob, 19, 2); R('#e8e0d0', -7, -9 - bob, 13, 2); R('#6b4e36', -10, -9 - bob, 3, 2);
+  R('#eef5fc', -12, -14 - bob, 2, 3); // tail
+  R('#141a2a', 7, -21 - bob, 5, 9); R('#8a6a4a', 8, -20 - bob, 3, 8); R('#e8e0d0', 8, -16 - bob, 3, 3); // neck and ruff
+  R('#141a2a', 9, -23 - bob, 8, 5); R('#8a6a4a', 10, -22 - bob, 6, 3); R('#2a2024', 15, -21 - bob, 2, 2); R('#141a2a', 12, -22 - bob, 1, 1); // head
+  R('#e8dcc0', 10, -28 - bob, 1, 5); R('#e8dcc0', 8, -29 - bob, 2, 1); R('#e8dcc0', 11, -27 - bob, 2, 1); R('#e8dcc0', 13, -28 - bob, 1, 4); R('#e8dcc0', 14, -30 - bob, 1, 2); R('#cfeaff', 10, -29 - bob, 1, 1);
+  R('#d8403a', -2, -16 - bob, 7, 2); R('#b0302a', -2, -15 - bob, 7, 1); // saddle blanket
+}
+function ride(on = !P.riding) {
+  if (!(P.stats.mounts || []).includes('elk')) return;
+  if (on && (boss || trial || duel || P.dead)) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
+  P.riding = on; sfx(on ? 'pickup' : 'ui'); burst(P.x, P.y - 4, '#eef5fc', 8, 30, 0.4); if (on) { P.stats.rides = (P.stats.rides || 0) + 1; float(P.x, P.y - 40, 'Mounted', '#cfeaff'); }
+}
+{ const k = document.createElement('canvas'); k.width = k.height = 34; drawElk(k.getContext('2d'), 15, 33, 1, 0, false); ICON_URL['mount:elk'] = k.toDataURL(); ITEM_NAMES['mount:elk'] = 'Mount: frost elk'; }
 function petTick(dt) {
   const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
   if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
@@ -1636,7 +1659,7 @@ const NPC_DEFS = {
         { id: 'b4', title: 'Make it a home', t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
           offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
     { id: 'pell', name: 'Pell', role: 'Trader', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
-      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
+      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, 'mount:elk': 120, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
     { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'If it moves, it stews. If it does not move, it garnishes.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
@@ -2047,6 +2070,7 @@ $('#talk').addEventListener('click', e => {
   if (!talkNpc) return;
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]');
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
+    if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or MENU → Status, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -2285,6 +2309,7 @@ const MENU = {
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
       <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
+      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button></div>` : ''}
       <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
@@ -2363,6 +2388,7 @@ $('#tabbody').addEventListener('click', e => {
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
+  if (t.closest('[data-ride]')) { ride(); renderBag(); return; }
   if (t.closest('[data-home]')) { goHome(); return; }
   const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
@@ -2647,7 +2673,7 @@ function update(dt) {
     P.moving = mag > 0.12 || P.dashT > 0;
     if (mag > 0.12 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
-    let sp = 64 * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
+    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.12) { ix = iy = 0; }
     move(P, ix * sp * dt, iy * sp * dt);
@@ -3216,7 +3242,7 @@ function draw() {
       if (p.atk && Math.random() < 0.2) slashes.push({ x: p.rx, y: p.ry - 12, a: DIRS[p.face || 'down'], life: 0.12, max: 0.16, by: p });
     } else if (it.me) {
       if (P.dead) { vx.globalAlpha = 0.5; vx.drawImage(heroArt.flash.right[0], Math.round(P.x - 15 - ox), Math.round(P.y - 9 - oy), 30, 10); vx.globalAlpha = 1; }
-      else if (P.art || !(P.iT > 0 && Math.floor(time * 14) % 2)) { const k = P.atkT > 0 ? Math.sin(Math.min(1, P.atkT / 0.2) * Math.PI) * 2.5 : 0; drawPerson(P, heroArt, ox - Math.cos(P.angle) * k, oy - Math.sin(P.angle) * k, { flash: P.hurtFlash > 0.15 }); } // lean into each swing
+      else if (P.art || !(P.iT > 0 && Math.floor(time * 14) % 2)) { const k = P.atkT > 0 ? Math.sin(Math.min(1, P.atkT / 0.2) * Math.PI) * 2.5 : 0; if (P.riding) { if (P.face === 'left' || P.face === 'right') P.hdir = P.face === 'left' ? -1 : 1; drawElk(vx, Math.round(P.x - ox), Math.round(P.y - oy) + 2, P.hdir || 1, time, P.moving); } drawPerson(P, heroArt, ox - Math.cos(P.angle) * k, oy - Math.sin(P.angle) * k + (P.riding ? 9 + (P.moving ? Math.round(Math.abs(Math.sin(time * 16))) : 0) : 0), { flash: P.hurtFlash > 0.15 }); } // lean into each swing
     }
   }
   for (const p of parts) if (p.col === 'ghost') { vx.globalAlpha = p.life / p.max * 0.4; vx.drawImage(heroArt.flash[p.face][0], Math.round(p.x - 12 - ox), Math.round(p.y - 29 - oy)); vx.globalAlpha = 1; }

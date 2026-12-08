@@ -58,7 +58,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## 5. Travel and companions
 
-- [ ] Mounts.
+- [x] Mounts. Frost elk from Pell (120 coins): 65% faster, R to ride, a hit or a swing throws you off. (v0.12.4)
 - [~] Fast travel: a homeward charm returns you to your bed or camp (v0.12.3). No flight paths or teleports between places.
 - [ ] Boats. (Bridges exist.)
 - [~] Companions: two pets that follow you, each with a small perk. No pet battles, names or levels.
