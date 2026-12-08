@@ -2353,7 +2353,7 @@ const MENU = {
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>Eat</button>` : ''}</div>`;
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
-    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small></div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for coins">${5 * (t.r + 1)}c</button></div>`).join('');
+    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for coins">${5 * (t.r + 1)}c</button></div>`).join('');
     return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? PETS[k][0] : 'None'}</button>`).join('')}</div>` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
   },
   arts() {
@@ -2416,7 +2416,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.11. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.12. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };

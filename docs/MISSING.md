@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.11).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.12).
 
 ## 1. Being online together
 
@@ -25,7 +25,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Talent tree or specialisations. Sword arts unlock on a fixed line.
 - [ ] Races or factions.
 - [~] **Gear.** Five blades, one armour, one cloak, one pick, all crafted on a fixed ladder. No helmets, rings, trinkets or off-hands.
-- [~] **Loot.** Trinkets drop at random in four rarities with one bonus each. No armour or weapon drops, no set bonuses, no item comparison.
+- [~] **Loot.** Trinkets drop at random in four rarities with one bonus each. No armour or weapon drops, no set bonuses.
 - [~] Upgrades: hone the blade three times for +1 damage each (v0.12.3). No enchants or gems.
 - [ ] Transmog, dyes, cosmetic outfits. (The look creator covers hair, eyes, coat and scarf.)
 - [x] Titles shown by your name (11).
@@ -72,7 +72,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] Enemy nameplates show levels (v0.12.3). No target frame with cast bars.
 - [~] A fight report after each floor boss: time, damage share, damage taken, best time (v0.12.3). No running combat log or live meter.
 - [x] Quest log with abandon (v0.12.3) and tracking (v0.12.6): pick which quest the gold arrow follows; with the main line done it leads you to the next story chapter.
-- [ ] Tooltips that compare an item with the one you wear.
+- [x] Item comparison: each trinket shows how it stacks up against the one you wear (v0.12.12).
 - [ ] Languages other than English.
 - [x] Tutorial: the first quests teach the basics, and a field guide in MENU → System covers survival, building, parties, quests, floors and combat (v0.12.11).
 

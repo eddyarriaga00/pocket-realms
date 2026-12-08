@@ -516,3 +516,4 @@ body.boss #bChat { visibility: hidden; }
 .guide details[open] summary::after { content: '−'; }
 .guide details[open] summary { color: #ffd23a; }
 .guide p { margin: 0; padding: 0 10px 10px; font-size: 12px; line-height: 1.5; color: var(--mute); }
+.trk .cmp{display:block;margin-top:2px;font-size:11px;color:var(--mute)}.trk .cmp.up{color:#7be08f}.trk .cmp.down{color:#ff8a8a}.trk .cmp.swap{color:#8fd3ff}
