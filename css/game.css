@@ -496,3 +496,7 @@ body.boss #bChat { visibility: hidden; }
 
 /* quest log */
 .qlog{position:relative;margin-top:6px}.qlog b em{font-style:normal;opacity:.6;font-size:.85em;margin-left:6px}.qlog .chip{margin-top:8px;font-size:11px;padding:5px 10px}
+
+/* story journal */
+.story details{border-bottom:1px solid rgba(120,170,230,.15);padding:6px 0}.story summary{cursor:pointer;color:#ffe08a;font-size:13px;list-style:none}.story summary::before{content:'✓ ';color:#5fe08a}.story p{margin:6px 0 2px;font-size:12.5px;line-height:1.55;color:#cfe0f2}.story .next{display:block;margin-top:8px;color:#ffd23a}
+#talkText{max-height:38vh;overflow-y:auto}

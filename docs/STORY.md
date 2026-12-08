@@ -1,0 +1,130 @@
+# The Long Dive
+
+The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Act I (chapters 1–10) is in the game as of v0.9.0. Acts II–V are planned below.
+
+## The premise
+
+On launch night ten thousand people put on dive rigs to try a new game: a tower of one hundred floors folded inside a pocket world. An hour in, the exit in the menu went grey. A calm voice, the **Lattice**, spoke to all of them at once: *the way out is at the top.*
+
+Nobody dies in the tower. When you fall you wake again, and a little of your memory of the outside is gone: a street name, a face. The divers call it **fading**. Fade far enough and you forget your own name. You become one of the quiet wanderers who walk the camps and never climb.
+
+Around day twenty every diver stopped growing stronger. The Lattice calls it **the cap**. The climb stalled on Floor 1.
+
+On day forty one more diver wakes by the shrine in Frostmere. That is you.
+
+## What makes you different
+
+- **You are not on the list.** The launch list has 10,000 names. You are diver 10,001. The camp calls you **the Unwritten**.
+- **You have no cap.** You keep growing when nobody else can.
+- **You can see the Margin.** A second voice writes to you in gold at the edge of your sight. It disagrees with the Lattice, and nobody else but one camp cook can see it.
+- **Names come back around you.** When you help people, faded divers remember who they are.
+
+## The two voices
+
+| | The Lattice | The Margin |
+|---|---|---|
+| What it is | The system that runs the tower | Something written into the tower by a person |
+| How it speaks | Aloud, to everyone, calm | Gold text, to you alone |
+| What it wants | To finish the run as designed: ten thousand in, the tower closed | To get everyone out, using the one diver the Lattice did not count |
+| How it sees you | An error to correct | The reason the tower has a hundred-and-first seat |
+
+## The people
+
+| Who | Where | Their part |
+|---|---|---|
+| **Warden Ilsa** | Frostmere camp | Led the first party of six to the Hollow's bell on day nine and came back alone. Holds the camp and tells new divers "not yet". |
+| **Old Bram** | Frostmere camp | A carpenter who thinks he was an architect. Believes building a home is how you stay yourself. The first to learn you have no cap. |
+| **Pell** | Frostmere camp | A trader who copied the launch list into a ledger. He marks a cross by each diver who fades. |
+| **Nettle** | Frostmere camp | The camp cook. The only other person who can see the Margin. |
+| **Vara** | Cinderfall, Floor 2 | A diver who climbed alone and is half faded. She remembers the climb and almost nothing else. |
+| **Corin** | (lost) | Ilsa's shield-bearer. He held the line at the bell so she could run. |
+| **The Author** | (unknown) | Whoever wrote the Margin and built the tower for ten thousand and one. |
+
+## Act I · Waking in Frostmere (Floor 1) · in the game
+
+| # | Chapter | From | What you do | What you learn |
+|---|---|---|---|---|
+| 1 | **The Unwritten** | Ilsa | Defeat 3 frost slimes | You woke forty days late and are not on the camp roll. Ilsa makes you prove you are a diver and not a thing of the floor, then writes you in at the bottom. |
+| 2 | **A Fire of Your Own** | Bram | Light a campfire and set down a bed | What falling costs: you wake again, and part of your memory fades. A fire and a bed of your own anchor you. |
+| 3 | **Pell's Ledger** | Pell | Bring 4 slime gel for ink | The ledger of ten thousand names and its crosses. Pell writes you in as 10,001, and another diver's cross disappears. The ledger has never given one back before. |
+| 4 | **The Margin Speaks** | Nettle | Find a hidden cache | Nettle sees the gold writing too. It leads you to a torn page: "The tower was built for ten thousand and one." |
+| 5 | **Teeth at the Treeline** | Ilsa | Defeat 3 rime wolves at night | Ilsa's lost party, and why wolves come every dusk. The floor remembers what it takes. |
+| 6 | **An Edge Worth Carrying** | Bram | Forge the Iron Blade | The cap. Bram watches your strength rise when his has not moved in weeks. He asks you to keep it quiet. |
+| 7 | **Not Alone** | Nettle | Invite a wanderer to your party and win a duel | Every diver who faded had gone out alone. Fading is what happens when nobody remembers you. |
+| 8 | **The Barrow Remembers** | Ilsa | Clear the Barrow trial | The last warden carries Corin's split-pine shield. The floor keeps what it takes and sends it back. |
+| 9 | **Hold the Line** | Pell | Defend the camp from a raid | Crosses keep vanishing, and the floor answers by attacking the camp in daylight. The Lattice marks you as an error. |
+| 10 | **The Hollow's Bell** | Ilsa | Ring the bell and defeat the Hollow | The Hollow was made of Ilsa's five friends. When it breaks they are heard one last time and their crosses leave the ledger. The gate opens. |
+
+Each chapter opens with a spoken scene from the quest giver, shows a chapter banner when you accept, pays XP, coins, items and camp standing, and ends with a line from the Margin that only you can see. Finished chapters can be re-read in MENU → Status → Story. Finishing Act I earns the title **the Unwritten**.
+
+## Act II · Ashfall (Floor 2) · planned
+
+Floor 2 is Cinderfall, a burnt country. The divers who slipped past the Hollow early are here, capped and half faded.
+
+| # | Chapter | What you do | Story beat |
+|---|---|---|---|
+| 11 | **Cinderfall** | Reach Floor 2 and speak to Vara | Vara climbed alone. She knows every path and cannot remember her own surname. |
+| 12 | **What Vara Kept** | Bring her 5 ember motes | She keeps a knotted cord: one knot for each thing she still remembers. There are four knots left. |
+| 13 | **Ash Boars** | Defeat 4 char boars | The boars charge in the same line Corin used to hold. The floors share what they take. |
+| 14 | **The Second Page** | Find 3 caches on Floor 2 | "The cap is not a wall. It is a hand held out flat. Someone is holding it." |
+| 15 | **A Light for Vara** | Buy the ember wisp and walk Vara's old road at night | Her first knot comes back: she had a sister in the dive. |
+| 16 | **The Kiln** | Clear the Kiln trial | The Kiln Tyrant drops a tag from the launch list. Diver 0412: Vara's sister. |
+| 17 | **Plate and Promise** | Forge the Cinderplate | Bram sends drawings up the gate. He is building a hall for those who come back. |
+| 18 | **Embers at Noon** | Defend the Floor 2 camp from a raid | The Lattice speaks to you directly for the first time: "Record 10,001. Stop." |
+| 19 | **The Ember Bell** | Ring it and defeat the Cinder Stag | Vara's sister is heard when the Stag falls. Vara ties a new knot. |
+| 20 | **Two Crosses Fewer** | Return to Pell on Floor 1 | The ledger now loses crosses every day. Pell starts a second column: *returned*. |
+
+## Act III · The Quiet Floors (Floors 3–5) · planned
+
+The floors above have never been reached. The Lattice begins to change the rules as you climb.
+
+| # | Chapter | What you do | Story beat |
+|---|---|---|---|
+| 21 | **Floor Three** | Open the gate and survive the first night | A drowned forest. No camp has ever stood here. You build the first. |
+| 22 | **First Camp** | Build a house with a bed, chest and fire on Floor 3 | Wanderers follow you up. Three of them remember their names on arrival. |
+| 23 | **The Lattice Moves** | Survive a night where the fires dim | The Lattice lowers the light around you. The Margin writes faster. |
+| 24 | **Copy of a Copy** | Defeat a rare creature | It fights with your own sword arts. The floor has started learning you. |
+| 25 | **Nettle's Recipe** | Cook 6 meals and bring them to the new camp | Nettle admits the Margin first wrote to her on day one. It told her to wait for you. |
+| 26 | **The Third Page** | Fish up a sealed bottle | "I built a door for one extra, so that one could hold it open for the rest." |
+| 27 | **Ilsa Climbs** | Clear a trial with Ilsa in your party | Ilsa leaves the bell for the first time in forty days. |
+| 28 | **Bram's Hall** | Place 30 pieces and 4 kinds of decoration | The hall on Floor 1 is finished. Faded divers who sleep there wake knowing one more thing. |
+| 29 | **The Tide Warden** | Defeat the Floor 3 boss | It wears the faces of forty divers. Forty crosses go. |
+| 30 | **Half the Ledger** | Reach camp standing: Honoured | Pell counts. More names returned than lost. The camp stops saying "if". |
+
+## Act IV · The Error (Floors 6–9) · planned
+
+The Lattice stops pretending you are not there.
+
+| # | Chapter | What you do | Story beat |
+|---|---|---|---|
+| 31 | **Correction** | Survive an ambush by Lattice sentinels | White, faceless hunters that ignore every other diver. |
+| 32 | **Unwritten Twice** | Recover your gear after waking with an empty bag | The Lattice wipes your record. The ledger still has you, in Pell's ink. It holds. |
+| 33 | **The Cap Breaks** | Raise any skill to level 10 | Being near you lifts the cap for your party. Ilsa grows for the first time since the bell. |
+| 34 | **Vara's Last Knot** | Escort Vara through a storm | She remembers everything, including who she saw on launch night at the top of the tower. |
+| 35 | **The Fourth Page** | Clear every cache on one floor | The Author's name, and that they are inside the tower too. |
+| 36 | **Sentinel Hunt** | Defeat 10 sentinels | Each one drops a blank tag. They are divers the Lattice wiped completely. |
+| 37 | **Write Them Back** | Bring 5 blank tags to Pell | Pell writes names on them from the ledger. Five sentinels lay down their weapons. |
+| 38 | **The Siege** | Defend the camp across three raids in one day | Every camp on every floor is attacked at once. All of them hold. |
+| 39 | **The Mirror** | Defeat the Floor 9 boss | A copy of you with a cap. It cannot learn, and you can. |
+| 40 | **Ninety to Go** | Speak to Nettle | The Margin offers a shortcut: a stair that only the Unwritten can open, straight to the top. |
+
+## Act V · The Gate That Opens Inward (the Stair and Floor 100) · planned
+
+| # | Chapter | What you do | Story beat |
+|---|---|---|---|
+| 41 | **The Stair** | Open the hidden stair | It skips ninety floors. It also means going where no party can follow. |
+| 42 | **Not Alone, Again** | Fill your party before climbing | You refuse to climb alone. The Margin rewrites the stair to carry four. |
+| 43 | **The Long Night** | Survive a night with no fire allowed | The Lattice takes away warmth and light. Your companions are the anchor. |
+| 44 | **The Fifth Page** | Reach the Author's room | The Author is diver 0001, faded past their own name, still writing in gold. |
+| 45 | **The Author's Name** | Bring the ledger's first page | You read them their name. The Margin and the Author become one voice. |
+| 46 | **What the Lattice Is** | Defeat the Lattice's herald | The Lattice is the tower's safety system. Its rule: nobody leaves while anyone is lost. Fading made that impossible. |
+| 47 | **Every Cross** | Reach camp standing: Champion | The last crosses leave the ledger. Ten thousand names, all known. |
+| 48 | **Floor One Hundred** | Reach the top | An empty room and a grey door. The Lattice asks for the count. |
+| 49 | **Ten Thousand and One** | Defeat the Lattice's final form | It cannot count you, so it cannot close the door on you. You hold it open. |
+| 50 | **The Long Dive** | Choose: step through, or hold the door | Everyone leaves. The last choice is whether the Unwritten goes with them or stays to keep the tower open for those who want to come back. |
+
+## Notes for building the rest
+
+- A chapter uses the same quest machinery as the camp folk's side quests, so objectives can be: defeat creatures, gather, deliver, build, cook, survive nights, clear a trial, beat a boss, defend a raid, find caches, or any counter in the save.
+- Acts III–V need Floors 3 and up, new bosses, the sentinels and an escort objective. They are listed in `docs/MISSING.md`.
+- The world, names and story here are PocketRealms' own. The genre is "trapped in a game tower"; nothing is taken from another work.

@@ -1389,7 +1389,7 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
 const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
-  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4]];
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10]];
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
 function fishSpot() { // the first water within reach in the direction you face
@@ -1607,10 +1607,75 @@ function placeNpcs() {
 }
 placeNpcs();
 const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; return s; };
-const npcQuest = n => n.quests.find(q => !nq().done[q.id]);
+/* ---------- the story: The Long Dive. One chain of chapters, handed out by the camp folk in order. Each is a quest like any other, with a page of story on either side ---------- */
+const STORY = [
+  { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 frost slimes', xp: 40, gift: [['cooked', 2]],
+    offer: 'Stop. Hold still. I keep the roll for this camp: every diver who woke on Floor 1, in the order they woke. You are not on it. Nobody has woken here in forty days. So either the roll is wrong, or you are something the floor made to walk into my camp. Slimes do not fight their own. Go and cut down three, where I can see you.',
+    wait: 'Three slimes. I am watching from here. If they ignore you, do not come back.',
+    done: 'They went for you like any of us. Good. You are a diver, then. A late one, and the roll has no line for you. I will write you in at the bottom myself. Until someone finds a better word, you are the Unwritten.',
+    sys: 'A line of gold text sits at the edge of your sight where the others see nothing: “Diver 10,001 found. Record incomplete. Begin.”',
+    beat: 'You woke by the shrine forty days after everyone else. Warden Ilsa could not find you on the camp roll, and made you prove you were a diver and not a thing of the floor. She wrote you in at the bottom: the Unwritten.' },
+  { id: 's2', ch: 2, from: 'bram', title: 'A Fire of Your Own', n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
+    offer: 'So you are the one Ilsa wrote in. Sit. Here is the first thing nobody tells you: when you fall on this floor you do not die. You wake again, and a little of the world outside is gone. A street name. A face. We call it fading. The ones with nowhere to wake fade fastest. So before you swing at anything else: light a fire, and set down a bed that is yours.',
+    wait: 'A fire and a bed. BUILD has the bed; the Craft tab has the fire. Put them close together.',
+    done: 'There. Now the floor has to bring you back to a place you chose. I was an architect, out there. I think I was. I remember drawing stairs. Build more than you need to. It is how we stay ourselves.',
+    sys: '“Anchor set. Fading rate: reduced.” The gold text again. Bram does not react to it. He cannot see it.',
+    beat: 'Old Bram taught you what falling costs here: you wake again, but a piece of your memory of the outside fades. A fire and a bed of your own anchor you. He was an architect once, and builds so he will not forget it.' },
+  { id: 's3', ch: 3, from: 'pell', title: 'Pell’s Ledger', t: 'deliver', key: 'gel', n: 4, goal: 'Bring Pell 4 slime gel for ink', xp: 60, gift: [['tonic', 1]],
+    offer: 'Ah, the extra one! Look here. On dive night ten thousand of us put on the rigs. I have every name in this ledger. I copied it from the launch list before the exit went grey. A cross means faded past knowing their own name. Two thousand and nine crosses so far. You are not in the book at all, friend, and I am out of ink to fix that. Slime gel boils down black. Bring me four.',
+    wait: 'Four gel. The slimes by the shore are fat with it.',
+    done: 'Ten thousand and one. There you are, in my hand, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. I have never seen the ledger give one back.',
+    sys: '“Record 10,001 written by a third party. Unexpected. Compensating.” For a second every name in the ledger glows.',
+    beat: 'Pell the trader keeps a ledger of all ten thousand divers, with a cross for each who has faded. He wrote you in as 10,001. When he did, another diver’s cross vanished. The ledger had never given one back before.' },
+  { id: 's4', ch: 4, from: 'nettle', title: 'The Margin Speaks', n: 1, cnt: () => Object.values(P.stats.caches || {}).reduce((t, l) => t + l.length, 0), goal: 'Find a hidden cache on this floor', xp: 70, gift: [['berry', 4], ['essence', 2]],
+    offer: 'You see it too, don’t you? The gold writing. At the edge, where the frame of your sight ends. I call it the Margin. Everyone else hears the big calm voice, the Lattice, the one that said “one hundred floors.” The Margin is quieter and it does not agree with the Lattice. It told me something was left for the late one, in a chest off the paths. I cannot find it. I think only you can.',
+    wait: 'It will be off the roads, somewhere people do not walk. Look for a glint.',
+    done: 'You found it! And there was a page inside? Read it to me. “The Lattice counts ten thousand. The tower was built for ten thousand and one.” That is all? Then somebody wanted you here. Somebody who is not the Lattice.',
+    sys: 'Inside the cache, under the coins, a single torn page. The gold text reads it with you: “The tower was built for ten thousand and one.”',
+    beat: 'Nettle the camp cook sees the gold writing too, and calls it the Margin: a second, quieter voice that disagrees with the Lattice, the system that runs the tower. It led you to a hidden cache and a torn page: “The tower was built for ten thousand and one.”' },
+  { id: 's5', ch: 5, from: 'ilsa', title: 'Teeth at the Treeline', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (they hunt at night)', xp: 90, gift: [['iron', 2], ['cooked', 2]],
+    offer: 'I had a party once. Six of us, the first to reach the bell. We rang it on day nine. I walked back alone, and four of the five I lost have crosses in Pell’s book now. The floor learned from that night. Every dusk since, it sends wolves to test the fires. If you mean to climb, show me you can hold a night. Three wolves.',
+    wait: 'They come after dusk, down from the snow. Fight inside the firelight.',
+    done: 'Three. And you are not shaking. I was, my first night. Listen: I am not telling you about my party so you will pity me. I am telling you because the floor remembers what it takes. Keep that in your head. You will need it at the Barrow.',
+    sys: '“Night survived. The floor has logged your pattern. It will adapt.”',
+    beat: 'Ilsa led the first party of six to the Hollow’s bell on day nine and came back alone. Since then the floor sends rime wolves every dusk. You held the treeline for a night, and she warned you: the floor remembers what it takes.' },
+  { id: 's6', ch: 6, from: 'bram', title: 'An Edge Worth Carrying', n: 1, val: () => P.blade >= 3 ? 1 : 0, goal: 'Forge the Iron Blade', xp: 100, gift: [['iron', 3], ['stone', 6]],
+    offer: 'Let me see that sword. Hm. Here is the second thing nobody tells you. Around day twenty, every one of us stopped growing. Same strength, same speed, no matter what we killed. The Lattice calls it “the cap.” Ilsa has been the same since the bell. Go and forge iron. A Stone Pick, the speckled rocks up in the crags, then the Craft tab. I want to watch what happens when you hold it.',
+    wait: 'Iron ore is the orange-speckled rock in the high crags. You need a Stone Pick first.',
+    done: 'I saw it. When you lifted that blade, your numbers moved. Mine have not moved in three weeks. You have no cap, do you? Do not tell the others yet. Hope is heavy, and I would rather they carry it once we are sure.',
+    sys: '“Growth limit for record 10,001: not found.” The gold text flickers, as if pleased.',
+    beat: 'Bram told you about the cap: around day twenty every diver stopped growing stronger. When you forged the Iron Blade he watched your strength rise anyway. You have no cap. He asked you to keep it quiet for now.' },
+  { id: 's7', ch: 7, from: 'nettle', title: 'Not Alone', n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Invite a wanderer to your party, and win a duel', xp: 90, gift: [['tonic', 2]],
+    offer: 'The Margin wrote to me again last night. It said: “The one who climbs alone is the one who forgets.” I asked Pell. He checked. Every single cross in the ledger is beside the name of someone who went out by themselves. So please: tap one of the wanderers and ask them to walk with you. And spar with one. They respect a good bout, and they remember who they have crossed swords with.',
+    wait: 'Tap a wanderer. Invite one to your party, and ask one for a duel. Dash to dodge their cuts.',
+    done: 'You have people now. That matters more than the sword. I think the fading is not really about falling. I think it is about nobody remembering you, so the tower stops bothering to.',
+    sys: '“Bond registered. Witnesses: 1. Fading rate: reduced.”',
+    beat: 'Every diver who faded had gone out alone. Nettle sent you to make a party and to spar with the wanderers. Her guess: fading is what happens when nobody remembers you, so the tower stops keeping you.' },
+  { id: 's8', ch: 8, from: 'ilsa', title: 'The Barrow Remembers', t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 150, gift: [['iron', 3], ['tonic', 1]],
+    offer: 'There is a ring of standing stones out past the roads. The Barrow. Wake the altar and things come out of the ground in waves, and at the end a warden. I have not gone in since the bell. I want you to go, and I want you to look closely at the last one that comes out. Tell me what it carries.',
+    wait: 'The Barrow is pinned on your map. Four waves. You cannot leave the ring until it ends.',
+    done: 'A shield with a split pine on it. Yes. That was Corin’s. He stood in front at the bell so I could run. So it is true. The floor does not only take us. It keeps what it takes and sends it back wearing a different face. Then the Hollow is made of them, too. All five.',
+    sys: '“Warden pattern source: diver 0031, faded. This is not in the design.” The gold text is shaking.',
+    beat: 'In the Barrow the last warden carried the split-pine shield of Corin, who died holding the line for Ilsa. The floor keeps what it takes and sends it back. Ilsa now believes the Hollow is built from her lost party.' },
+  { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the camp from a raid (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
+    offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the floor has noticed. The wolves are massing in daylight. I think it means to put the camp out before you reach the bell. I am a shopkeeper, friend. Ilsa cannot be everywhere. When they come, at noon, I need you standing in front of my stall.',
+    wait: 'They will come at midday. Stay near the camp and hold all three waves.',
+    done: 'We held! All of us, together. I saw the wanderers form up on you without being asked. Do you understand what you are to them? You are proof the tower can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
+    sys: '“Camp integrity: held. The Lattice has flagged record 10,001 as an error to be corrected.”',
+    beat: 'Crosses kept vanishing from the ledger, and the floor answered by throwing a raid at the camp in daylight. You held all three waves with the wanderers beside you. The Lattice has now marked you as an error to correct.' },
+  { id: 's10', ch: 10, from: 'ilsa', title: 'The Hollow’s Bell', t: 'boss', key: 'hollow', n: 1, goal: 'Ring the bell and defeat the Hollow', xp: 220, gift: [['iron', 4], ['essence', 4], ['tonic', 2]],
+    offer: 'I rang that bell once with five friends and I have been standing next to it for thirty days telling new divers “not yet.” I am done saying it. You grow when none of us can. The ledger gives names back when you are near. If the Hollow is made of my party, then putting it down is the only way they rest. Ring the bell. I will be on your left.',
+    wait: 'Dodge the slam. Mind the green orbs. Bring your party. Ring it when you are ready.',
+    done: 'It is down. And when it broke, I heard them. All five. Corin laughed. Pell says five crosses are gone from the first page. The gate is open, Unwritten. Ninety-nine floors. I am staying to hold this camp so there is a home to come back to. Climb.',
+    sys: '“Floor 1 of 100: cleared. Five records restored. The Lattice is now looking for you. Climb before it finds a way to close the Margin.”',
+    beat: 'You rang the Hollow’s bell with Ilsa at your side. When the Hollow broke, her five lost friends were heard one last time and their crosses left the ledger. The gate to Floor 2 opened. The Lattice is hunting the Unwritten now. End of Act I.' },
+];
+const storyNow = () => STORY.find(q => !nq().done[q.id]);
+const storyDone = () => STORY.filter(q => nq().done[q.id]).length;
+const npcQuest = n => { const s2 = storyNow(); return s2 && s2.from === n.id ? s2 : n.quests.find(q => !nq().done[q.id]); };
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
-  const v = q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
+  const v = q.val ? q.val() : q.cnt ? q.cnt() - st.base : q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
     : q.t === 'trial' ? (P.stats.trials || 0) - st.base : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
   return Math.max(0, Math.min(q.n, v));
 }
@@ -1625,7 +1690,7 @@ function renderTalk() {
   const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
-  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : '◆'} ${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · <img src="${ICON_URL.coin}" alt="">${Math.round(q.xp / 5)} coins${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · <img src="${ICON_URL.coin}" alt="">${Math.round(q.xp / 5)} coins${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
@@ -1655,12 +1720,13 @@ $('#talk').addEventListener('click', e => {
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
-  if (a === 'accept' && q) { nq().on[q.id] = { base: q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); closeTalk(); renderQuest(); save(); return; }
+  if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); closeTalk(); renderQuest(); save(); return; }
   if (a === 'done' && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
     delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
-    banner('QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
+    banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
+    if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Frostmere · title earned: the Unwritten', 'level', 4200), 9500); }
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
   }
   closeTalk(); sfx('ui');
@@ -1864,6 +1930,7 @@ const MENU = {
       ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${Math.round(x.xp / 5)} coins</small><button class="chip" data-drop="${x.id}">Abandon</button></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
+      <div class="sec">Story · The Long Dive <em>Act I · ${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), giver = now && (Object.values(NPC_DEFS).flat().find(d => d.id === now.from) || {}).name; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === 1 ? '.' : ' on Floor 1.')}</small>` : '<small class="next">★ Act I is complete. Act II is being written.</small>'}</div>`; })()}
       <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
       <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
@@ -2168,7 +2235,7 @@ function updateClock(dt) {
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.3) { clock.rain = true; flakes = []; setTimeout(() => { toast('Rain sweeps over Frostmere. Crops drink it up and the fish rise.', 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
-  if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if (clock.day >= 2 && Math.random() < 0.4) startRaid(); }
+  if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if (nq().on.s9 ? !(P.stats.raids > nq().on.s9.base) : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > 0.56) {
     duskWarned = true; sfx('slamWarn');
     toast(clock.day % 3 === 0 ? 'Dusk. Something huge stirs in the north tonight...' : 'Dusk is coming. Feed your fire.', 3000);
@@ -2925,7 +2992,7 @@ let questHtml = '';
 function renderQuest() { // the main quest, then up to three quests from the camp folk
   const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
   let h = q ? `<b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b><small>${q.tip}</small>` : on.length ? '' : `<b>★ Free roam</b><small>${npcs.some(n => npcState(n) === 'offer') ? 'The camp folk have work for you. Look for the gold !' : 'All quests done. Chase feats and jobs.'}</small>`;
-  h += on.slice(0, 3).map(x => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em></div>`; }).join('');
+  h += on.slice(0, 3).map(x => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em></div>`; }).join('');
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
@@ -3193,5 +3260,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { P, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
