@@ -102,6 +102,7 @@ const QUESTS = [
 ];
 const FEATS = [
   ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
+  ['duel', 'Duelist', 'Win a duel against a wanderer', () => (P.stats.duels || 0) >= 1],
   ['raid', 'Camp guard', 'Help defend the camp from a raid', () => (P.stats.raids || 0) >= 1],
   ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
   ['trial2', 'Swift delver', 'Clear a trial in under 90 seconds', () => Object.values(P.stats.trialBest || {}).some(v => v < 90)],
@@ -483,6 +484,11 @@ function doAttack() {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin, crit }); hitSomething = true;
     P.charge = Math.min(100, P.charge + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
+  }
+  if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
+    const b = duel.bot, crit = Math.random() < critP, n = Math.round(base * (crit ? 2 : 1)); duel.hp -= n; hitSomething = true; b.iT = 0.2;
+    float(b.x, b.y - 30, String(n), crit ? '#ffd23a' : '#ffffff', crit); burst(b.x, b.y - 12, '#e8f3ff', 5, 40, 0.3); sfx('hit'); stop(0.04); shake(0.15, P.angle, 2); move(b, Math.cos(P.angle) * (fin ? 9 : 4), Math.sin(P.angle) * (fin ? 9 : 4));
+    if (duel.hp <= 0) endDuel(true);
   }
   const bp = bossPoint();
   if (bp && bossDist(hx, hy) < reach + 12) {
@@ -1465,6 +1471,34 @@ function tapPerson(cx, cy) {
 function openSocial(w) { socialT = w; socialTab = ''; closeChest(); closeJobs(); closeTalk(); renderSocial(true); $('#pmenu').classList.add('open'); sfx('ui'); }
 function closeSocial() { socialT = null; $('#pmenu').classList.remove('open'); }
 let socialKey = '';
+/* ---------- duels: a friendly bout with a wanderer. Nobody dies; first to break the other's guard wins ---------- */
+let duel = null;
+function startDuel(b) {
+  if (duel || boss || trial || P.dead) { sfx('deny'); return; }
+  const max = 34 + (b.lvl || 1) * 6 + P.lvl * 4; duel = { bot: b, hp: max, max, t: 3.2, said: 4, start: time, floor: P.maxHp * 0.15 };
+  closeSocial(); botSay(b, pick(['you are on!', 'a duel? gladly', 'first to yield buys the stew', 'come on then'])); emote(b, 'cheer'); sfx('quest');
+  chat('', `${P.name} challenged ${b.name} to a duel.`, 'sys');
+}
+function endDuel(won, why) {
+  const d = duel, b = d.bot; duel = null; P.iT = 1.5;
+  if (why) { toast(why); return; }
+  if (won) { P.stats.duels = (P.stats.duels || 0) + 1; give('coin', 6, P.x, P.y - 24); gainXP(20); banner('DUEL', 'YOU WIN', `${b.name} yields`, 'level', 2200); sfx('level'); botSay(b, pick(['gg! well fought', 'ok ok i yield', 'you got me', 'rematch later?'])); emote(b, 'thumbs'); burst(b.x, b.y - 12, '#ffd23a', 16, 60, 0.7, -20); }
+  else { banner('DUEL', 'YOU YIELD', `${b.name} wins this one`, '', 2200); sfx('deny'); botSay(b, pick(['gg, close one', 'good bout!', 'again any time'])); P.hp = Math.max(P.hp, Math.round(P.maxHp * 0.3)); }
+  chat('', won ? `${P.name} won a duel against ${b.name}.` : `${b.name} won a duel against ${P.name}.`, 'sys'); checkFeats(); save();
+}
+function duelStrike(b) { // the wanderer's cut: dodge it with a dash, or trade blows
+  if (!duel || P.iT > 0 || P.dashT > 0.04 || dist(b, P) > 22) return;
+  const n = 4 + FLOOR * 2 + Math.floor((b.lvl || 1) / 2);
+  if (P.hp - n <= duel.floor) { endDuel(false); return; }
+  hurt(n, b.x, b.y);
+}
+function duelTick(dt) {
+  if (!duel) return; const b = duel.bot;
+  if (boss || trial || P.dead) { endDuel(false, 'The duel is called off.'); return; }
+  if (dist(b, P) > 240) { endDuel(false, 'You walked away from the duel.'); return; }
+  if (duel.t > 0) { duel.t -= dt; const n = Math.ceil(duel.t); if (n < duel.said) { duel.said = n; float(P.x, P.y - 40, n > 0 ? String(n) : 'Duel!', '#ffd23a', true); sfx(n > 0 ? 'ui' : 'swing3'); } return; }
+  if (time - duel.start > 75) endDuel(duel.hp / duel.max < P.hp / P.maxHp);
+}
 function renderSocial(force) {
   const w = socialT; if (!w) return;
   const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;
@@ -1473,7 +1507,7 @@ function renderSocial(force) {
   const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
   const give = socialTab === 'give' ? `<div class="pgive">${ITEMS.filter(k => P.inv[k] > 0).map(k => `<button class="slot" data-give="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></button>`).join('') || '<i>Your bag is empty.</i>'}</div>` : '';
   const info = socialTab === 'info' ? `<div class="pinfo">${w.bot ? `<span>Blade</span><b>${BLADES[Math.min(5, 1 + Math.floor(w.lvl / 2))]}</b><span>Likes</span><b>${ITEM_NAMES[w.likes]}</b><span>Gifts from you</span><b>${w.friend}</b>` : `<span>Level</span><b>${w.lvl || 1}</b><span>Playing from</span><b>another tab on this device</b>`}</div>` : '';
-  $('#pBody').innerHTML = `<div class="pemo">${em}</div>${invited === w.id ? '<button data-soc="accept" class="go">✓ Accept party invite</button>' : ''}<div class="pact"><button data-soc="party" class="${inP ? '' : 'go'}">${inP ? '✕ Remove from party' : '🤝 Invite to party'}</button><button data-soc="give" class="${socialTab === 'give' ? 'on' : ''}">🎁 Give</button><button data-soc="info" class="${socialTab === 'info' ? 'on' : ''}">🔍 Inspect</button></div>${give}${info}`;
+  $('#pBody').innerHTML = `<div class="pemo">${em}</div>${invited === w.id ? '<button data-soc="accept" class="go">✓ Accept party invite</button>' : ''}<div class="pact"><button data-soc="party" class="${inP ? '' : 'go'}">${inP ? '✕ Remove from party' : '🤝 Invite to party'}</button><button data-soc="give" class="${socialTab === 'give' ? 'on' : ''}">🎁 Give</button><button data-soc="info" class="${socialTab === 'info' ? 'on' : ''}">🔍 Inspect</button>${w.bot ? '<button data-soc="duel">⚔ Duel</button>' : ''}</div>${give}${info}`;
 }
 $('#pmenu').addEventListener('click', e => {
   const w = socialT; if (!w) return;
@@ -1488,6 +1522,7 @@ $('#pmenu').addEventListener('click', e => {
     else net.post({ t: 'gift', to: w.id, item: k });
     renderInv(); renderSocial(true); checkFeats(); save(); return; }
   const b = e.target.closest('[data-soc]'); if (!b) return; const a = b.dataset.soc;
+  if (a === 'duel') { startDuel(w); return; }
   if (a === 'give' || a === 'info') { socialTab = socialTab === a ? '' : a; sfx('ui'); renderSocial(true); return; }
   if (a === 'accept') { peerParty.add(w.id); net.post({ t: 'accept', to: w.id }); invited = null; toast(`You joined ${w.name}'s party.`); sfx('quest'); renderSocial(true); return; }
   if (a === 'party') {
@@ -2076,6 +2111,7 @@ function updateBots(dt) {
     const reviving = revive && revive.bot === b;
     let goal = null, swing = null;
     if (reviving) goal = { x: P.x + 8, y: P.y + 2 };
+    else if (duel && duel.bot === b) { if (duel.t > 0) goal = { x: P.x + (b.x > P.x ? 30 : -30), y: P.y }; else { goal = { x: P.x, y: P.y }; if (dist(b, P) < 17) swing = () => duelStrike(b); } }
     else if (boss && boss.phase === 'fight' && Math.hypot(boss.x - b.x, boss.y - b.y) < 520) {
       const a = bots.indexOf(b) / bots.length * Math.PI * 2 + time * 0.2;
       goal = { x: boss.x + Math.cos(a) * 36, y: boss.y + 10 + Math.sin(a) * 16 };
@@ -2808,7 +2844,7 @@ function draw() {
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
-  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
+  for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#ffe08a' : '#cfe0f2', 10); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#ffd23a'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#ffe08a', 10); if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y - 34), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
@@ -2887,7 +2923,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt); duelTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3151,5 +3187,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { P, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { P, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
