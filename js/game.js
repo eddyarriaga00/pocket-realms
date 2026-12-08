@@ -473,7 +473,7 @@ function doAttack() {
   const reach = fin ? 20 : 16, hx = P.x + Math.cos(P.angle) * 11, hy = P.y - 9 + Math.sin(P.angle) * 11;
   slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin });
   let hitSomething = false;
-  const base = (BLADE_DMG[P.blade] + bonus('dmg')) * (fin ? 1.6 : 1), critP = 0.12 + bonus('crit') / 100;
+  const base = (BLADE_DMG[P.blade] + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg(), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin, crit }); hitSomething = true;
@@ -484,6 +484,10 @@ function doAttack() {
     const crit = Math.random() < critP; hitBoss(Math.round(base * (crit ? 2 : 1)), false, crit); hitSomething = true;
     P.charge = Math.min(100, P.charge + (P.cloak ? 13 : 9) * (P.rested ? 1.2 : 1));
     stop(crit || fin ? 0.09 : 0.04); shake(fin ? 0.3 : 0.15, P.angle, fin ? 3 : 1.5);
+  }
+  if (hitSomething && fin && path() === 'mender') {
+    P.hp = Math.min(P.maxHp, P.hp + 5); float(P.x, P.y - 34, '+5', '#7dffb0'); rings.push({ x: P.x, y: P.y - 6, life: 0.4, max: 0.4, r: 26, col: '#7dffb0' });
+    for (const b of bots) if (b.party && dist(b, P) < 90) { b.hp = Math.min(b.max, b.hp + 5); float(b.x, b.y - 34, '+5', '#7dffb0'); }
   }
   if (!hitSomething) {
     let best = null, bd2 = reach + 2;
@@ -551,6 +555,7 @@ function damage(e, n, a, o = {}) {
 let chain = { n: 0, t: 0, pop: 0 }, ghosts = [];
 function hurt(n, fx, fy) {
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
+  n = Math.max(1, Math.round(n * ({ warden: 0.75, reaver: 1.2 }[path()] || 1)));
   P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
@@ -614,7 +619,7 @@ function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y)
 }
 function ribbonPoint(x, y) { const r = P.art.rib; if (r) r.pts.push({ x, y, age: 0 }); }
 function updateArt(dt) {
-  const s = P.art, A = ARTS[s.id], base = BLADE_DMG[P.blade] + bonus('dmg') + Math.floor(P.lvl / 2);
+  const s = P.art, A = ARTS[s.id], base = (BLADE_DMG[P.blade] + bonus('dmg') + Math.floor(P.lvl / 2)) * pathDmg();
   s.t += dt; P.moving = false;
   if (s.ph === 'pre') { // the blade rises and gathers light
     if (Math.random() < 0.8) parts.push({ x: P.x + rand(-10, 10), y: P.y - rand(4, 26), vx: 0, vy: -rand(20, 40), life: 0.3, max: 0.3, col: A.col, grav: 0, sz: 1 });
@@ -1313,6 +1318,11 @@ const RARITY = [['Common', '#c3cfe0', 1, 'Worn'], ['Uncommon', '#5fe08a', 1.6, '
 const TRINKETS = { hp: ['Charm', 'of Vigor', 8, v => `+${v} max HP`], dmg: ['Ring', 'of Edge', 0.9, v => `+${v} damage`], crit: ['Fang', 'of the Hawk', 4, v => `+${v}% critical hits`],
   speed: ['Feather', 'of Wind', 4, v => `+${v}% speed`], xp: ['Tome', 'of Insight', 5, v => `+${v}% XP`], warm: ['Emberstone', 'of Hearth', 12, v => `${v}% less cold`] };
 const RARE_NAMES = { slime: ['Glub the Unmelting', 'Old Wobble'], wolf: ['Greyjaw', 'Frostfang'], shade: ['The Whisper', 'Hollow-eye'], ember: ['Cinderling Prime', 'Wickbiter'], boar: ['Tusk-of-Ash', 'Old Soot'] };
+/* ---------- paths: a light class choice, free to swap at camp, opened at level 3 ---------- */
+const PATHS = { '': ['Wanderer', 'No path. Balanced.'], warden: ['Warden', '+25 max HP and 25% less damage taken, but 15% less damage dealt. Stands in front.'], reaver: ['Reaver', '+25% damage and +8% crit, but takes 20% more damage.'], mender: ['Mender', 'Every third strike heals you and your party for 5. 15% less damage dealt.'] };
+const path = () => P.lvl >= 3 ? (P.stats.path || '') : '';
+const pathDmg = () => ({ warden: 0.85, reaver: 1.25, mender: 0.85 })[path()] || 1;
+function setPath(k) { if (P.lvl < 3) return; if (path() === 'warden') { P.maxHp -= 25; P.hp = Math.min(P.hp, P.maxHp); } P.stats.path = k; if (k === 'warden') P.maxHp += 25; sfx('craft'); if (k) { toast(`You walk the path of the ${PATHS[k][0]}.`); burst(P.x, P.y - 14, '#ffd23a', 14, 50, 0.6, -20); } save(); }
 const worn = () => (P.stats.trinkets || [])[P.stats.wornI ?? -1] || null;
 const bonus = s2 => { const w = worn(); return w && w.s === s2 ? w.v : 0; };
 function mkTrinket(minR = 0) {
@@ -1740,6 +1750,7 @@ const MENU = {
       <div class="sec">Quest</div>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
+      <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
@@ -1817,6 +1828,7 @@ $('#tabbody').addEventListener('click', e => {
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
+  const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
   const cr = t.closest('[data-craft]'); if (cr) { craft(cr.dataset.craft); return; }

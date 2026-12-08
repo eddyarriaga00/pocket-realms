@@ -21,7 +21,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## 2. Character
 
-- [ ] **Classes.** Everyone is a sword fighter. No mage, healer, archer or tank, so a party has no roles.
+- [~] **Classes.** Three paths (Warden, Reaver, Mender) change your numbers and add a party heal (v0.7.6). Everyone still swings a sword: no bow, staff or spells.
 - [ ] Talent tree or specialisations. Sword arts unlock on a fixed line.
 - [ ] Races or factions.
 - [~] **Gear.** Five blades, one armour, one cloak, one pick, all crafted on a fixed ladder. No helmets, rings, trinkets or off-hands.
