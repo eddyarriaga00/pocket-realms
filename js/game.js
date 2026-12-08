@@ -99,6 +99,7 @@ const QUESTS = [
 ];
 const FEATS = [
   ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
+  ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
   ['trial2', 'Swift delver', 'Clear a trial in under 90 seconds', () => Object.values(P.stats.trialBest || {}).some(v => v < 90)],
   ['pet', 'Best friend', 'Get a companion', () => (P.stats.pets || []).length >= 1],
   ['skill', 'Practised hand', 'Reach level 5 in any skill', () => Object.keys(SKILLS).some(k => skillLvl(k) >= 5)],
@@ -1038,6 +1039,7 @@ function useAction() {
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
+  const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) return { k: 'Open', ca };
   const qb = nearest('qboard', P.x, P.y, 30);
   if (qb) return { k: 'Jobs', qb };
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
@@ -1063,6 +1065,7 @@ function use() {
   if (a.k === 'Fish') { castLine(a.w); return; }
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
   if (a.k === 'Trial') { startTrial(); return; }
+  if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
@@ -1646,6 +1649,38 @@ function jobsTick() { // tell the player once when a job is ready, and keep the 
   for (const j of jobsNow()) { const ok = jobProg(j) >= j.n; if (ok && !j.told && j.t !== 'deliver') { j.told = 1; toast('📋 Job ready: claim it at the board by the shrine.'); sfx('ui'); } else if (!ok) j.told = 0; }
   if (jobsOpen) { if (P.dead || dist(jobsOpen, P) > 48) closeJobs(); else renderJobs(); }
 }
+/* ---------- hidden caches and the homeward charm ---------- */
+const cacheList = () => ((P.stats.caches = P.stats.caches || {})[FLOOR] = P.stats.caches[FLOOR] || []);
+const cacheOpen = o => cacheList().includes(o.id);
+function openCache(o) {
+  cacheList().push(o.id); const n = cacheList().length, total = world.objects.filter(c => c.type === 'cache').length;
+  sfx('level'); shake(0.2); burst(o.x, o.y - 8, '#ffd23a', 18, 60, 0.8, -30); rings.push({ x: o.x, y: o.y - 4, life: 0.5, max: 0.5, r: 24, col: '#ffd23a' });
+  give('coin', 10 + FLOOR * 6 + ((Math.random() * 6) | 0), o.x, o.y - 14);
+  const mats = FLOOR === 2 ? ['cinder', 'ember', 'iron'] : ['iron', 'essence', 'stone']; give(pick(mats), 3, o.x - 8, o.y - 22); give('tonic', 1, o.x + 8, o.y - 22);
+  if (n === total || n === 3) dropTrinket(o.x, o.y - 6, n === total ? 2 : 1);
+  gainXP(25); toast(`Hidden cache found · ${n}/${total} on this floor`); chat('', `${P.name} found a hidden cache.`); save();
+}
+function drawCache(o, ox, oy) {
+  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), open = cacheOpen(o);
+  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 7, y, 15, 2);
+  vx.fillStyle = '#141a2a'; vx.fillRect(x - 7, y - 9, 15, 10);
+  vx.fillStyle = '#7a5236'; vx.fillRect(x - 6, y - 5, 13, 5); vx.fillStyle = '#5d3d28'; vx.fillRect(x - 6, y - 1, 13, 1);
+  if (open) { vx.fillStyle = '#141a2a'; vx.fillRect(x - 7, y - 13, 15, 5); vx.fillStyle = '#5d3d28'; vx.fillRect(x - 6, y - 12, 13, 3); vx.fillStyle = '#20141a'; vx.fillRect(x - 5, y - 8, 11, 3); }
+  else {
+    vx.fillStyle = '#9a6a44'; vx.fillRect(x - 6, y - 8, 13, 3); vx.fillStyle = '#b98558'; vx.fillRect(x - 6, y - 8, 13, 1);
+    vx.fillStyle = '#ffd23a'; vx.fillRect(x - 6, y - 5, 13, 1); vx.fillRect(x, y - 6, 2, 3); vx.fillStyle = '#fff3b0'; vx.fillRect(x, y - 6, 1, 1);
+    const tw = (time * 1.3 + o.id * 0.37) % 1; if (tw < 0.25) { const sx = x - 5 + ((o.id * 7 + Math.floor(time * 1.3)) % 11), sy = y - 11 - ((o.id + Math.floor(time * 1.3)) % 3); vx.fillStyle = '#fff3b0'; vx.fillRect(sx, sy - 1, 1, 3); vx.fillRect(sx - 1, sy, 3, 1); }
+  }
+}
+let charmCd = 0;
+function goHome() {
+  if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
+  const hb = homeBed(), home = hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
+  burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
+  for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
+  toast(hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to camp.'); toggleBag(false);
+}
 function drawQBoard(o, ox, oy) {
   const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
   vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 9, y - 1, 19, 2);
@@ -1751,6 +1786,7 @@ const MENU = {
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
+      <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
@@ -1828,6 +1864,7 @@ $('#tabbody').addEventListener('click', e => {
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
+  if (t.closest('[data-home]')) { goHome(); return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
@@ -2569,6 +2606,7 @@ function draw() {
       else if (o.type === 'shrine') drawShrine(o, ox, oy);
       else if (o.type === 'bell') drawBell(o, ox, oy);
       else if (o.type === 'qboard') drawQBoard(o, ox, oy);
+      else if (o.type === 'cache') drawCache(o, ox, oy);
       else if (o.type === 'trial' || o.type === 'pillar') drawTrialSite(o, ox, oy);
       else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const fx = Math.floor(o.x / T), fy = Math.floor(o.y / T), isF = (a, b) => { const q = o.piece === 'fence' && pieceAt(fx + a, fy + b); return q && (q.piece === 'fence' || q.piece === 'fgate'); }, up = isF(0, -1), side = isF(-1, 0) || isF(1, 0);
         vx.drawImage(o.piece === 'fence' && !side && (up || isF(0, 1)) ? ART.post : o.piece === 'fgate' && o.open ? ART.fgateOpen : ART[o.piece], x - 8, y - 20);
@@ -2803,7 +2841,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt); fishTick(dt); petTick(dt); trialTick(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;

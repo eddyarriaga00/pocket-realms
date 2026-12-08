@@ -88,6 +88,9 @@ export function genWorld(seed, floor = 1) {
     add({ type: 'trial', x: trial.x, y: trial.y, r: 6, solid: true });
     for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2 + 0.3; add({ type: 'pillar', x: Math.round(trial.x + Math.cos(an) * 70), y: Math.round(trial.y + Math.sin(an) * 62), r: 4, solid: true, k }); }
   }
+  // hidden caches: six small chests off the beaten track, on fixed spots so they never move
+  const land = (x, y) => { for (const [a, b] of [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]]) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t <= SHORE) return false; } return true; };
+  for (let k = 0, n = 0; k < 14 && n < 6; k++) { let done = false; for (let d = (k < 6 ? 360 : 300) + (k % 3) * 150; d < 950 && !done; d += 22) { const an = k / 6 * Math.PI * 2 + 0.55 + (k < 6 ? 0 : 0.52) + d * 0.004, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.85); if (land(x, y) && (!trial || Math.hypot(x - trial.x, y - trial.y) > 110)) { for (const o of objects) if (Math.hypot(o.x - x, o.y - y) < 14) { o.gone = true; o.solid = false; o.cleared = true; } add({ type: 'cache', x, y, r: 4, solid: true, id: n++ }); done = true; } } }
   return { seed, floor, trial, tiles, objects, grid, spawn, add, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
