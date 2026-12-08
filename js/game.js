@@ -16,7 +16,7 @@ const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
 /* ---------- screen ---------- */
 // the world is drawn in 3D (js/r3d). ?2d keeps the classic pixel renderer, and it is also the fallback if WebGL is missing
-const USE3D = !/[?&]2d\b/.test(location.search); let r3 = null;
+const USE3D = !/[?&]2d\b/.test(location.search); let caveSeen = false, caveOut = 0, r3 = null;
 const view = $('#view'), vx = view.getContext('2d');
 const ui = $('#ui'), ux = ui.getContext('2d');
 const lights = canvas(1, 1), lx = lights.getContext('2d', { willReadFrequently: true });
@@ -2551,7 +2551,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.15.1. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.16.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3351,7 +3351,7 @@ function draw() {
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
   const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy); viewO.x = ox; viewO.y = oy;
   let inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
-  w2d: { if (r3) { shakeNow[0] = sx; shakeNow[1] = sy; r3.render(); inView = r3.inView; break w2d; }
+  w2d: { if (r3) { shakeNow[0] = sx; shakeNow[1] = sy; r3.render(); inView = r3.inView; if (r3.inCave && !caveSeen) { caveSeen = true; toast('You step into a cave. Crystals light the dark, and ore runs through the rock.', 3200); } else if (!r3.inCave && caveSeen && (caveOut = (caveOut || 0) + 1) > 600) { caveSeen = false; caveOut = 0; } break w2d; }
   vx.fillStyle = FLOOR === 2 ? '#f06a22' : FLOOR === 3 ? '#123f46' : FLOOR === 4 ? '#2a3e66' : FLOOR === 5 ? '#120c2a' : '#27497d'; vx.fillRect(0, 0, VW, VH);
   vx.drawImage(ground, ox, oy, VW, VH, 0, 0, VW, VH);
   const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);

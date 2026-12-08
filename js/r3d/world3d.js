@@ -58,7 +58,9 @@ export async function createR3D(G) {
     for (let i = 0; i < 16; i++) { const c = new T.Group(), n = 3 + (r() * 3 | 0); for (let k = 0; k < n * 2; k++) { const m = new T.Mesh(sg, cloudMat), big = k < n; m.position.set((k % n - n / 2) * 4.2 + r() * 2.5, big ? r() * 0.6 : 1 + r() * 1.6, r() * 4 - 2); const q = big ? 1 : 0.62; m.scale.set((4 + r() * 3) * q, (2.2 + r() * 1.4) * q, (3 + r() * 2) * q); c.add(m); } c.position.set(r() * 360 - 116, 30 + r() * 14, r() * 360 - 116); c.userData.v = 0.5 + r() * 0.7; clouds.add(c); } }
 
   /* ---------- the land ---------- */
-  let world = null, FL = 1, pal = NATURE[1], H = null, terrain = null, water = null, waterU = null, tileCol = null;
+  let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
+  const api = {}, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  let terrain = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   const gy = (px, py) => Math.max(hRaw(px / TS, py / TS), WL + 0.04); // where feet stand: the ground, or just over the water on a bridge
@@ -79,21 +81,46 @@ export async function createR3D(G) {
 
   function build() {
     world = G.world; FL = G.FLOOR; pal = NATURE[FL] || NATURE[1];
-    for (const c of [...land.children]) { land.remove(c); c.geometry && c.geometry.dispose(); } for (const k in NAT) delete NAT[k];
+    for (const c of [...land.children]) { land.remove(c); c.geometry && c.geometry.dispose(); } lidTop = lidUnder = null; for (const k in NAT) delete NAT[k];
     for (const [, m] of props) if (m) scene.remove(m); props.clear(); structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color();
+    // The lie of the land. The tiles say what the ground is; these fields say how high it stands: how far inland a tile is
+    // (hills grow away from the shore), how deep into the cold highland, and how deep into the crags, which rise into peaks.
+    const dist = pred => { const d = new Int16Array(N * N).fill(-1); let q = []; for (let k = 0; k < N * N; k++) if (!pred(tiles[k])) { d[k] = 0; q.push(k); }
+      while (q.length) { const nq = []; for (const k of q) { const x = k % N, y = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const m = Y * N + X; if (d[m] < 0) { d[m] = d[k] + 1; nq.push(m); } } } q = nq; } return d; };
+    const dSh = dist(t => t > WATER), dHi = dist(t => t >= SNOW), dSt = dist(t => t === STONE), dTo = dist(t => t !== STONE), sm = (v, a, b) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+    // caves: through every big crag runs a winding tunnel, three tiles wide, with a chamber at its heart
+    cave = new Uint8Array(N * N); caveLid = new Uint8Array(N * N);
+    { const seen = new Uint8Array(N * N); let ri = 0;
+      for (let k0 = 0; k0 < N * N; k0++) { if (tiles[k0] !== STONE || seen[k0]) continue; const reg = [k0]; seen[k0] = 1; for (let h = 0; h < reg.length; h++) { const k = reg[h], x = k % N, y = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = (y + b) * N + x + a; if (x + a >= 0 && x + a < N && y + b >= 0 && y + b < N && tiles[m] === STONE && !seen[m]) { seen[m] = 1; reg.push(m); } } }
+        if (reg.length < 28) continue; ri++; let x0 = N, x1 = 0, y0 = N, y1 = 0, cx = 0, cy = 0; for (const k of reg) { const x = k % N, y = (k / N) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); cx += x; cy += y; } cx = Math.round(cx / reg.length); cy = Math.round(cy / reg.length);
+        const mark = (x, y) => { if (x > 1 && y > 1 && x < N - 2 && y < N - 2 && tiles[y * N + x] === STONE) cave[y * N + x] = 1; };
+        for (let x = x0 - 1; x <= x1 + 1; x++) { const y = Math.round(cy + Math.sin(x * 0.42 + ri * 2.1) * 1.8); for (let b = -1; b <= 1; b++) mark(x, y + b); }
+        if (reg.length > 110) for (let y = y0 - 1; y <= cy; y++) { const x = Math.round(cx + Math.sin(y * 0.5 + ri) * 1.6); for (let a = -1; a <= 1; a++) mark(x + a, y); }
+        for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
+    const peak = k => (Math.pow(dSt[k], 1.15) * 1.9 + 0.7) * (0.62 + vn((k % N) * 0.33 + 3, ((k / N) | 0) * 0.33) * 0.76);
+    const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
+      const hill = Math.max(0, vn(i * 0.06 + 11, j * 0.06 + 5) * 1.6 + vn(i * 0.15, j * 0.15) * 0.7 - 0.72) * 2.6 * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
+      const shoulder = t >= GRASS ? sm(6 - dTo[k], 0, 6) * 3.4 * inl : 0; // the land climbs towards every crag
+      return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
+    const flats = [[world.spawn.x / TS, world.spawn.y / TS, 5, 10]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9]);
+    for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
+    Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      let a = 0, st = 0; c.setRGB(0, 0, 0);
-      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj); a += BASE_H[t] / 4; if (t === STONE) st += 0.25; const k = t <= WATER ? sea : cols[t]; c.r += k.r / 4; c.g += k.g / 4; c.b += k.b / 4; }
-      if (a > 0.02) a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.5 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 1.0 + vn(i * 0.23, j * 0.23) * 0.9);
-      const q = j * n1 + i, jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
+      let a = 0, at = 0, st = 0; c.setRGB(0, 0, 0);
+      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; } const kc = t <= WATER ? sea : cols[t]; c.r += kc.r / 4; c.g += kc.g / 4; c.b += kc.b / 4; }
+      if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.5 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 1.0 + vn(i * 0.23, j * 0.23) * 0.9) * (at > 0 ? 0.2 : 1);
+        for (const [fx, fz, r0, r1, fh] of flats) { const d = Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
+      const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
+      if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a));
+      const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
     }
     const idx = new Uint32Array(N * N * 6); let p = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
-    const tmat = new T.MeshLambertMaterial({ vertexColors: true }), rock = cols[STONE].clone().multiplyScalar(0.78);
+    const rock = cols[STONE].clone().multiplyScalar(0.78), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
     tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uRock = { value: rock };
       s.vertexShader = 'varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal;');
       s.fragmentShader = 'varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex; uniform vec3 uRock;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -101,7 +128,29 @@ export async function createR3D(G) {
         float steep = smoothstep(0.86, 0.66, normalize(vNw).y) * step(0.12, vWp.y);
         vec3 rk = uRock * (0.72 + t1 * 0.5 + step(0.5, fract(vWp.y * 2.3 + t2 * 1.5)) * 0.1);
         diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + t1 * 0.22 + t2 * 0.14), rk, steep);
-        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); };
+        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
+    // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
+    { const lp = [], lc = [], bp = [], vq = (i, j) => j * n1 + i, ceil = (i, j) => Math.min(Ht[vq(i, j)] - 0.45, H[vq(i, j)] + 2.7 + vn(i * 0.7, j * 0.7) * 0.9);
+      const lidOk = (i, j) => { if (!cave[j * N + i]) return false; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Ht[vq(i + a, j + b)] - H[vq(i + a, j + b)] < 1.9) return false; return true; };
+      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (lidOk(i, j)) caveLid[j * N + i] = 1;
+      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { if (!caveLid[j * N + i]) continue;
+        const C4 = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]; for (const k of [0, 1, 2, 0, 2, 3]) { const [x, z] = C4[k], q = vq(x, z); lp.push(x, Ht[q], z); lc.push(colT[q * 3], colT[q * 3 + 1], colT[q * 3 + 2]); } for (const k of [0, 2, 1, 0, 3, 2]) { const [x, z] = C4[k]; bp.push(x, ceil(x, z), z); }
+        for (const [a, b, e0, e1] of [[0, -1, 3, 0], [0, 1, 1, 2], [-1, 0, 0, 1], [1, 0, 2, 3]]) { if (caveLid[(j + b) * N + i + a]) continue; const [xa, za] = C4[e0], [xb, zb] = C4[e1]; // the lip where the lid ends: rock from the ceiling up to the slope
+          const A = [xa, ceil(xa, za), za], B = [xb, ceil(xb, zb), zb], At = [xa, Ht[vq(xa, za)], za], Bt = [xb, Ht[vq(xb, zb)], zb]; for (const v of [A, B, Bt, A, Bt, At]) bp.push(...v); } }
+      if (lp.length) { const g1 = new T.BufferGeometry(); g1.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); g1.setAttribute('color', new T.Float32BufferAttribute(lc, 3)); g1.computeVertexNormals();
+        const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(bp, 3)); g2.computeVertexNormals();
+        lidTop = new T.Mesh(g1, mkT({ transparent: true })); lidTop.receiveShadow = true; lidUnder = new T.Mesh(g2, new T.MeshLambertMaterial({ color: rock.clone().multiplyScalar(0.5), side: T.DoubleSide, transparent: true })); land.add(lidTop, lidUnder);
+        // crystals growing from the cave floor, bright enough to bloom
+        const cg = new T.ConeGeometry(0.16, 0.9, 5); cg.translate(0, 0.45, 0); const list = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (caveLid[j * N + i] && h2(i * 3.7, j * 9.1) > 0.56) list.push([i, j]);
+        const cm = new T.InstancedMesh(cg, new T.MeshBasicMaterial({ fog: false }), Math.max(1, list.length * 3)), CL = FL === 2 ? ['#ff9a3a', '#ffd27a'] : ['#6ae8ff', '#b890ff', '#8affc8']; let n = 0;
+        for (const [i, j] of list) for (let k = 0; k < 3; k++) { const x = i + 0.2 + h2(i + k, j) * 0.6, z = j + 0.2 + h2(i, j + k * 3) * 0.6; D.position.set(x, hRaw(x, z) - 0.05, z); D.rotation.set((h2(x, z) - 0.5) * 0.9, h2(z, x) * 6, (h2(x * 2, z) - 0.5) * 0.9); D.scale.setScalar(0.4 + h2(x * 5, z * 3) * 0.8); D.updateMatrix(); cm.setMatrixAt(n, D.matrix); cm.setColorAt(n++, CC.set(CL[(h2(i * 7, j * 3 + k) * CL.length) | 0]).multiplyScalar(1.5)); }
+        cm.count = n; cm.frustumCulled = false; land.add(cm); } }
+    // far peaks standing out of the sea all round the horizon, hazed towards the sky
+    { const parts = [], r = rnd(FL * 131 + 7), top = new T.Color(SNOWY ? '#f4f8ff' : FL === 2 ? '#5a4048' : '#c8d4e8'), low = new T.Color(FL === 2 ? '#3a2c38' : '#8fa6cc');
+      for (let k = 0; k < 16; k++) { const an = k / 16 * 6.283 + r() * 0.25, d = 150 + r() * 90, h = 34 + r() * 52, g = new T.ConeGeometry(22 + r() * 26, h, 8, 4).toNonIndexed(), p = g.attributes.position, cc = new Float32Array(p.count * 3);
+        for (let v = 0; v < p.count; v++) { const x = p.getX(v), y = p.getY(v), z = p.getZ(v), jg = 0.75 + h2(Math.round(x * 3) + k, Math.round(z * 3 + y)) * 0.5; if (y < h / 2 - 0.1) p.setXYZ(v, x * jg, y + (jg - 1) * 6, z * jg); const t = (p.getY(v) + h / 2) / h; cT.copy(low).lerp(top, sm(t + h2(v, k) * 0.12, 0.5, 0.72)); cc[v * 3] = cT.r; cc[v * 3 + 1] = cT.g; cc[v * 3 + 2] = cT.b; }
+        g.setAttribute('color', new T.BufferAttribute(cc, 3)); g.translate(N / 2 + Math.cos(an) * d, h / 2 - 3, N / 2 + Math.sin(an) * d); g.deleteAttribute('uv'); g.deleteAttribute('normal'); parts.push(g); }
+      const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     terrain = new T.Mesh(tg, tmat); terrain.receiveShadow = true; land.add(terrain);
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const mask = new Uint8Array(N * N); for (let k = 0; k < N * N; k++) mask[k] = tiles[k] > WATER ? 255 : 0;
@@ -380,7 +429,10 @@ export async function createR3D(G) {
     if (show) { const wide = innerWidth > innerHeight; dist = wide ? 3.3 : 3.7; pitch = 0.07; yaw = Math.sin(t * 0.45) * 0.55; tgt.set(px, gy(P.x, P.y) + 0.98, pz); if (showing !== (wide ? 2 : 1)) { showing = wide ? 2 : 1; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : h * 0.17, w, h); } }
     else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
-    const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.5; if (camera.position.y < floorY) camera.position.y = floorY;
+    { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
+      if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }
+      if (post) post.U.tint.value.setRGB(1 - caveK * 0.42, 1 - caveK * 0.36, 1 - caveK * 0.2); }
+    const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.9; if (camera.position.y < floorY) camera.position.y = floorY;
     camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
@@ -395,6 +447,7 @@ export async function createR3D(G) {
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 16 : 24; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 48 : 64;
     sky.position.copy(camera.position); cloudMat.color.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
+    farMat.color.copy(cloudMat.color).lerp(scene.fog.color, 0.45);
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 250) c.position.x = -120; }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
@@ -424,5 +477,5 @@ export async function createR3D(G) {
     for (let k = 0; k < 3; k++) { if (V.y > -0.01) return [G.P.x, G.P.y]; const u = (y0 - camera.position.y) / V.y; hx = camera.position.x + V.x * u; hz = camera.position.z + V.z * u; y0 = Math.max(hRaw(hx, hz), WL); }
     return [hx * TS, hz * TS];
   }
-  return { render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy };
+  return Object.assign(api, { render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }) });
 }
