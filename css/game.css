@@ -531,3 +531,4 @@ body.boss #bChat { visibility: hidden; }
 .attr small { display: block; font-size: 11px; color: var(--mute); } .attr .pips { display: block; font-style: normal; font-size: 9px; letter-spacing: 1px; color: #ffd23a; opacity: .85; }
 .attr .btn { padding: 4px 10px; font-size: 15px; } .attr .btn:disabled { opacity: .35; }
 .attr b { white-space: nowrap; } .attr small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud > *, #btns, #inv, #pad, #bossbar, #toast, #buildbar { zoom: var(--ui, 1); }

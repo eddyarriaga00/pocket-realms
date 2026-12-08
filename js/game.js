@@ -404,6 +404,8 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
 function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
 const SET = (() => { try { return { shake: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true }; } })();
+function applyUi() { document.documentElement.style.setProperty('--ui', (SET.ui || 100) / 100); }
+applyUi();
 const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
 function shake(a, dirA = null, k = 0) { if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
 function stop(s) { hitStop = Math.max(hitStop, s); }
@@ -2465,7 +2467,8 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}
+      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
+      <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
       <div class="setting"><div><b>Saving</b><small>Your game saves on this device by itself.</small></div><span style="color:var(--green);font-size:12px">● Saved</span></div>
@@ -2485,7 +2488,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.15. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.16. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2511,6 +2514,7 @@ $('#tabbody').addEventListener('click', e => {
     const i = +sb.dataset.slot, id = sb.dataset.id, was = P.slots.indexOf(id);
     if (was >= 0) P.slots[was] = P.slots[i]; P.slots[i] = id; sfx('ui'); renderBag(); save(); return;
   }
+  const us = t.closest('[data-ui]'); if (us) { SET.ui = +us.dataset.ui; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
     if (st.dataset.set === 'sound') { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }
     else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); if (st.dataset.set === 'shake') shake(0.3); }
@@ -3505,8 +3509,8 @@ function draw() {
   drawFog(ox, oy);
   if (clock.blizzard && clock.night) { vx.fillStyle = `rgba(220,235,255,${0.06 + Math.sin(time * 1.3) * 0.03})`; vx.fillRect(0, 0, VW, VH); }
   if (vig) vx.drawImage(vig, 0, 0);
-  if (flash > 0) { vx.fillStyle = `rgba(220,240,255,${flash * 0.6})`; vx.fillRect(0, 0, VW, VH); }
-  if (P.hurtFlash > 0) { vx.fillStyle = `rgba(255,40,60,${P.hurtFlash * 0.5})`; vx.fillRect(0, 0, VW, VH); }
+  if (flash > 0) { vx.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.6)})`; vx.fillRect(0, 0, VW, VH); }
+  if (P.hurtFlash > 0) { vx.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.15 : 0.5)})`; vx.fillRect(0, 0, VW, VH); }
 
   // crisp text layer
   ux.clearRect(0, 0, ui.width, ui.height);
