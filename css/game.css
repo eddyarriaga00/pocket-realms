@@ -517,3 +517,9 @@ body.boss #bChat { visibility: hidden; }
 .guide details[open] summary { color: #ffd23a; }
 .guide p { margin: 0; padding: 0 10px 10px; font-size: 12px; line-height: 1.5; color: var(--mute); }
 .trk .cmp{display:block;margin-top:2px;font-size:11px;color:var(--mute)}.trk .cmp.up{color:#7be08f}.trk .cmp.down{color:#ff8a8a}.trk .cmp.swap{color:#8fd3ff}
+#chatHist .htabs { display: flex; gap: 4px; margin-bottom: 5px; }
+#chatHist .htabs button { flex: 1; font-size: 11px; padding: 4px 0; opacity: .7; }
+#chatHist .htabs button.on { opacity: 1; border-color: var(--gold); color: #ffe08a; }
+#chatHist .hrows { max-height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.45; padding: 4px 6px; background: rgba(5, 8, 18, .5); border: 1px solid var(--edge2); }
+#chatHist .line b { color: #ffd98a; } #chatHist .line.sys { color: #7be08f; } #chatHist .line.me b { color: #8fd3ff; }
+.line.wh, .line.wh b { color: #ff9fe0 !important; } .line.party, .line.party b { color: #8fd3ff !important; }

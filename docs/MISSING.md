@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.13).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.14).
 
 ## 1. Being online together
 
@@ -13,7 +13,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Mail between players.
 - [ ] Auction house or player market.
 - [~] **Trade.** You can hand one item at a time to another player. There is no two-sided trade window where both sides agree.
-- [~] **Chat.** One local channel with speech bubbles. No whisper, party, guild or world channels, no chat history, no mute or report.
+- [~] **Chat.** Local chat with speech bubbles, /w whispers, /p party chat, and a history with channel tabs (v0.12.14). No guild or world channels, no mute or report.
 - [x] Party (up to three), party frames, shared XP bonus.
 - [x] Emotes.
 - [~] Duels against wanderers (v0.12.3). No duels between real players, arenas, battlegrounds or open-world flags.

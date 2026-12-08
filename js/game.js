@@ -415,6 +415,18 @@ function chat(name, msg, cls = '') {
   if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
   log.appendChild(row); while (log.children.length > 3) log.firstChild.remove();
   setTimeout(() => row.classList.add('old'), 9000);
+  chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
+}
+// chat history, shown above the input while you type; filter by channel
+const chatLog = []; let histTab = 'all';
+const HIST_TABS = [['all', 'All'], ['say', 'Say'], ['party', 'Party'], ['wh', 'Whisper'], ['sys', 'System']];
+const histOf = l => l.cls.includes('wh') ? 'wh' : l.cls.includes('party') ? 'party' : !l.name ? 'sys' : 'say';
+function renderHist() {
+  const box = $('#chatHist'); if (!box) return;
+  const rows = chatLog.filter(l => histTab === 'all' || histOf(l) === histTab).slice(-40);
+  box.innerHTML = `<div class="htabs">${HIST_TABS.map(([k, n]) => `<button type="button" class="${histTab === k ? 'on' : ''}" data-hist="${k}">${n}</button>`).join('')}</div><div class="hrows">${rows.map(l => `<div class="line ${l.cls}">${l.name ? '<b></b> ' : ''}<span></span></div>`).join('') || '<div class="line sys"><span>Nothing here yet.</span></div>'}</div>`;
+  const els = box.querySelectorAll('.hrows .line'); rows.forEach((l, i) => { if (l.name) els[i].querySelector('b').textContent = l.name; els[i].querySelector('span').textContent = l.msg; });
+  const r = box.querySelector('.hrows'); r.scrollTop = r.scrollHeight;
 }
 const bannerQ = []; let bannerOn = false;
 function banner(small, big, sub = '', cls = '', ms = 3000) { // the system message across the middle of the screen; they queue, never overwrite
@@ -1591,7 +1603,19 @@ function doEmote(e, target) {
 }
 function say(msg) {
   msg = msg.trim().slice(0, 80); if (!msg || P.dead) return;
-  if (msg[0] === '/') { const e = msg.slice(1).toLowerCase(); if (EMOTES[e]) doEmote(e); else toast('Emotes: /' + Object.keys(EMOTES).join('  /')); return; }
+  const wm = msg.match(/^\/(?:w|whisper|tell)\s+(\S+)\s+(.+)/i);
+  if (wm) { // whisper a wanderer by name, wherever they are
+    const b = bots.find(b => b.name.toLowerCase() === wm[1].toLowerCase()) || bots.find(b => b.name.toLowerCase().startsWith(wm[1].toLowerCase()));
+    if (!b) { toast(`No one called “${wm[1]}” is on this floor.`); sfx('deny'); return; }
+    chat('→ ' + b.name, wm[2], 'wh me'); sfx('ui');
+    const hit = REPLY.find(([re]) => re.test(wm[2])), lines = hit ? hit[1](P.name) : ['hey :)', 'whats up', 'sup', 'on my way', 'what do you need?', 'busy but yeah', 'haha hi'];
+    setTimeout(() => chat(b.name + ' →', pick(lines), 'wh'), 900 + Math.random() * 1200); return;
+  }
+  const pm = msg.match(/^\/(?:p|party)\s+(.+)/i);
+  if (pm) { const party = bots.filter(b => b.party); if (!party.length) { toast('You are not in a party. Tap a wanderer to invite them.'); sfx('deny'); return; }
+    chat(P.name, pm[1], 'party me'); const b = pick(party), hit = REPLY.find(([re]) => re.test(pm[1]));
+    setTimeout(() => chat(b.name, pick(hit ? hit[1](P.name) : ['ok', 'got it', 'on it', 'lead the way', 'yep']), 'party'), 800 + Math.random() * 900); return; }
+  if (msg[0] === '/') { const e = msg.slice(1).toLowerCase(); if (EMOTES[e]) doEmote(e); else { chat('', 'Commands: /w name message (whisper) · /p message (party) · emotes: /' + Object.keys(EMOTES).join(' /'), 'sys'); } return; }
   P.say = msg; P.sayT = 4; chat(P.name, msg, 'me'); net.post({ t: 'chat', msg });
   const near = bots.filter(b => b.party || dist(b, P) < 170).sort((a, c) => dist(a, P) - dist(c, P))[0]; if (!near) return;
   const hit = REPLY.find(([re]) => re.test(msg)), lines = hit ? hit[1](P.name) : Math.random() < 0.4 ? ['lol', 'true', 'same', 'fr', 'haha', 'mhm'] : null;
@@ -1685,7 +1709,8 @@ function socialTick(dt) {
 }
 const partyNear = () => partyBots().filter(b => dist(b, P) < 240).length + [...peerParty].filter(id => { const p = net.peers.get(id); return p && Math.hypot(p.rx - P.x, p.ry - P.y) < 240; }).length;
 /* chat bar */
-function openChat() { if (!started || P.dead) return; $('#chatbar').classList.add('open'); $('#chatIn').value = ''; $('#chatIn').focus(); input.x = input.y = 0; for (const k in keys) keys[k] = false; }
+function openChat() { if (!started || P.dead) return; $('#chatbar').classList.add('open'); $('#chatIn').value = ''; renderHist(); $('#chatIn').focus(); input.x = input.y = 0; for (const k in keys) keys[k] = false; }
+$('#chatHist').addEventListener('click', e => { const b = e.target.closest('[data-hist]'); if (b) { histTab = b.dataset.hist; renderHist(); $('#chatIn').focus(); } });
 function closeChat() { $('#chatbar').classList.remove('open'); $('#chatIn').blur(); }
 $('#chatbar').addEventListener('submit', e => { e.preventDefault(); say($('#chatIn').value); closeChat(); });
 $('#chatbar').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if (b) { doEmote(b.dataset.emo); closeChat(); } else if (e.target.closest('#chatX')) closeChat(); });
@@ -2450,7 +2475,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.13. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.12.14. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
