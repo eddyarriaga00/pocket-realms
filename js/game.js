@@ -76,6 +76,9 @@ const RECIPES = [
   { id: 'cloak', name: 'Storm Cloak', note: 'Lose warmth at half speed; the storm charges faster.', cost: { hide: 4, gel: 6, essence: 6 }, once: () => P.cloak },
   { id: 'blade4', name: 'Stormglass Blade', note: 'Damage 5; storm chains 2 more foes. Needs the Hollow’s charm.', cost: { lantern: 1, essence: 12, iron: 4 }, once: () => P.blade >= 4, need: () => P.blade >= 3 },
   { id: 'plate', name: 'Cinderplate', note: 'Floor 2 armour: +30 max HP, and the Stag’s burning ground can’t hurt you.', cost: { cinder: 5, hide: 4, iron: 2 }, once: () => P.plate, need: () => P.maxFloor >= 2 },
+  { id: 'hone1', name: 'Hone the edge I', note: '+1 sword damage, for good. It stays when you forge a new blade.', cost: { coin: 30, stone: 6 }, once: () => (P.stats.hone || 0) >= 1, need: () => P.blade >= 2 },
+  { id: 'hone2', name: 'Hone the edge II', note: '+1 more sword damage.', cost: { coin: 70, iron: 5, essence: 4 }, once: () => (P.stats.hone || 0) >= 2, need: () => (P.stats.hone || 0) >= 1 },
+  { id: 'hone3', name: 'Hone the edge III', note: '+1 more sword damage. The edge sings.', cost: { coin: 140, iron: 8, essence: 10 }, once: () => (P.stats.hone || 0) >= 3, need: () => (P.stats.hone || 0) >= 2 },
   { id: 'blade5', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
 ];
 const QUESTS = [
@@ -99,6 +102,7 @@ const QUESTS = [
 ];
 const FEATS = [
   ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
+  ['raid', 'Camp guard', 'Help defend the camp from a raid', () => (P.stats.raids || 0) >= 1],
   ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
   ['trial2', 'Swift delver', 'Clear a trial in under 90 seconds', () => Object.values(P.stats.trialBest || {}).some(v => v < 90)],
   ['pet', 'Best friend', 'Get a companion', () => (P.stats.pets || []).length >= 1],
@@ -1024,7 +1028,7 @@ function enterFloor(f) {
   restoreFloor(P.floors[f]);
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = []; flakes = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
-  clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; revive = null;
+  clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; raid = null; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
@@ -1140,6 +1144,7 @@ function craft(id) {
   if (id === 'cloak') { P.cloak = true; toast('Storm Cloak woven.'); }
   if (id === 'plate') { P.plate = true; P.maxHp += 30; P.hp = Math.min(P.maxHp, P.hp + 30); toast('Cinderplate forged: +30 max HP, and burning ground can’t touch you.'); }
   if (id === 'blade5') { P.blade = 5; toast('Emberbrand: a blade of living flame.'); flash = 0.4; burst(P.x, P.y - 12, '#ff6a2b', 24, 70, 0.7, -20); }
+  if (id.startsWith('hone')) { P.stats.hone = +id[4]; toast(`Edge honed: +${P.stats.hone} sword damage.`); burst(P.x, P.y - 12, '#e8f3ff', 16, 60, 0.6, -20); flash = 0.2; }
   if (id === 'blade4') { P.blade = 4; toast('Stormglass Blade: the storm answers you now.'); flash = 0.4; sfx('storm'); }
   if (id !== 'wall' && id !== 'fire' && id !== 'bed') sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
@@ -1244,6 +1249,36 @@ $('#chestbox').addEventListener('click', e => {
 /* ---------- the trial ground: a ring of standing stones. Wake the altar and four waves come, the last led by a warden. Nobody leaves the ring until it is over ---------- */
 const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Warden', 70], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['shade', 3], ['wolf', 2]]] },
   2: { name: 'The Kiln', boss: ['boar', 'The Kiln Tyrant', 110], waves: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['shade', 3], ['boar', 2]]] } };
+/* ---------- camp raids: now and then a pack comes for the camp at midday. Everyone nearby fights; everyone is paid ---------- */
+let raid = null;
+const RAIDS = { 1: [[['slime', 4]], [['wolf', 3], ['slime', 2]], [['wolf', 3], ['shade', 2]]], 2: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['boar', 3], ['shade', 2]]] };
+function raidSpawn(list) {
+  const c = world.spawn, a0 = rand(0, 6.28); let i = 0;
+  for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y))) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
+}
+function startRaid() {
+  if (raid || boss || trial || clock.hollowAt || !started) return;
+  raid = { wave: 0, wait: 5, start: time, kills: 0 }; banner('WORLD EVENT', 'CAMP UNDER ATTACK', 'Get back to camp and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
+  chat('', 'A pack is coming for the camp!', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the camp!', 'they are coming, swords out', 'hold the fire!'])), 1200);
+}
+function endRaid(won) {
+  const r = raid; raid = null; enemies = enemies.filter(e => !e.raid);
+  if (!won) { chat('', 'The raiders slip away into the wild.', 'sys'); toast('The raid is over. The pack slipped away.'); return; }
+  const here = dist(P, world.spawn) < 260 && !P.dead;
+  chat('', 'The camp is safe.', 'sys');
+  if (!here) { toast('The camp held without you.'); return; }
+  const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
+  banner('WORLD EVENT', 'CAMP DEFENDED', `+${coins} coins · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
+  setTimeout(() => botSay(pick(bots), pick(['we held!', 'gg all', 'that was close', 'nice work everyone'])), 900);
+}
+function raidTick(dt) {
+  if (!raid) return;
+  if (boss || trial) { endRaid(false); return; }
+  if (time - raid.start > 150) { endRaid(false); return; }
+  if (raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Raid · wave ${raid.wave} of ${W.length}`); } return; }
+  for (const e of enemies) if (e.raid && !e.dead && dist(e, P) > 120) { const a = Math.atan2(world.spawn.y + 20 - e.y, world.spawn.x - e.x); if (dist(e, world.spawn) > 60) move(e, Math.cos(a) * 26 * dt, Math.sin(a) * 26 * dt); } // they close on the camp
+  if (!enemies.some(e => e.raid && !e.dead)) { if (raid.wave >= (RAIDS[FLOOR] || RAIDS[1]).length) endRaid(true); else raid.wait = 3; }
+}
 let trial = null;
 const trialDef = () => TRIALS[FLOOR] || TRIALS[1];
 function trialSpawn(list, bossDef) {
@@ -1329,7 +1364,7 @@ const path = () => P.lvl >= 3 ? (P.stats.path || '') : '';
 const pathDmg = () => ({ warden: 0.85, reaver: 1.25, mender: 0.85 })[path()] || 1;
 function setPath(k) { if (P.lvl < 3) return; if (path() === 'warden') { P.maxHp -= 25; P.hp = Math.min(P.hp, P.maxHp); } P.stats.path = k; if (k === 'warden') P.maxHp += 25; sfx('craft'); if (k) { toast(`You walk the path of the ${PATHS[k][0]}.`); burst(P.x, P.y - 14, '#ffd23a', 14, 50, 0.6, -20); } save(); }
 const worn = () => (P.stats.trinkets || [])[P.stats.wornI ?? -1] || null;
-const bonus = s2 => { const w = worn(); return w && w.s === s2 ? w.v : 0; };
+const bonus = s2 => { const w = worn(); return (w && w.s === s2 ? w.v : 0) + (s2 === 'dmg' ? P.stats.hone || 0 : 0); };
 function mkTrinket(minR = 0) {
   const roll = Math.random(), rr = Math.max(minR, roll < 0.5 ? 0 : roll < 0.8 ? 1 : roll < 0.95 ? 2 : 3), keys = Object.keys(TRINKETS), s2 = keys[Math.floor(Math.random() * keys.length)], [base, aff, k] = TRINKETS[s2];
   return { n: `${RARITY[rr][3]} ${base} ${aff}`, r: rr, s: s2, v: Math.max(1, Math.round(k * RARITY[rr][2])) };
@@ -1782,7 +1817,7 @@ const MENU = {
       <div class="stat-top"><div class="stage"><canvas id="mBig" width="24" height="31"></canvas></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#e0b23a', Math.round(P.food) + '%')}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
-      <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade], true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
+      <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
       <div class="sec">Quest</div>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
@@ -1950,7 +1985,7 @@ function updateEnemies(dt) {
       if (clock.night && pd > 200) e.dead = true;
     } else if (e.kind === 'wolf') {
       e.st -= dt;
-      if (!clock.night && !e.dying && !e.trial) e.dying = true;
+      if (!clock.night && !e.dying && !e.trial && !e.raid) e.dying = true;
       if (e.dying) { e.fade -= dt * 0.5; if (e.fade <= 0) e.dead = true; }
       if (!tgt) continue;
       const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
@@ -2085,12 +2120,13 @@ let duskWarned = false;
 function updateClock(dt) {
   clock.t += dt / DAY;
   if (clock.t >= 1) {
-    clock.t -= 1; clock.day++; duskWarned = false;
+    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false;
     if (clock.blizzard) { clock.blizzard = false; chat('', 'The blizzard has passed.', 'sys'); }
     if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.3) { clock.rain = true; flakes = []; setTimeout(() => { toast('Rain sweeps over Frostmere. Crops drink it up and the fish rise.', 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
+  if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if (clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > 0.56) {
     duskWarned = true; sfx('slamWarn');
     toast(clock.day % 3 === 0 ? 'Dusk. Something huge stirs in the north tonight...' : 'Dusk is coming. Feed your fire.', 3000);
@@ -2851,7 +2887,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -2899,6 +2935,7 @@ function hud(dt) {
   for (const [, p] of net.peers) dot(p.rx, p.ry, '#3ddc84', 3);
   if (qtCache && !(qtCache.dead || qtCache.gone)) dot(qtCache.x, qtCache.y, '#ffd23a', 3);
   if (boss) dot(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 6);
+  for (const e of enemies) if (e.raid && !e.dead) dot(e.x, e.y, '#ff5a6e', 3);
   for (const e of enemies) if (e.rare && !e.dead) dot(e.x, e.y, '#ffd23a', 4);
   if (world.trial) dot(world.trial.x, world.trial.y, '#b47cff', 4);
   dot(P.x, P.y, '#fff', 4); dot(P.x, P.y, '#d8403a', 2);
@@ -3114,5 +3151,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { P, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { P, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
