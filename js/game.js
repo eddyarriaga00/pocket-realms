@@ -54,13 +54,15 @@ ART.boarL = ART.boar.map(flip); ART.emberHit = silhouette(ART.ember); ART.boarHi
 ART.hareL = flip(ART.hare); ART.wolfL = ART.wolf.map(flip);
 for (const k of ['slime', 'shade', 'hare', 'hareL']) ART[k + 'Hit'] = silhouette(ART[k]);
 ART.wolfHit = ART.wolf.map(w => silhouette(w)); ART.wolfLHit = ART.wolfL.map(w => silhouette(w));
+ART.coinIcon = icon('coin');
 ART.stump = (() => { const c = canvas(7, 4), x = c.getContext('2d'); x.fillStyle = '#3c271a'; x.fillRect(0, 1, 7, 3); x.fillStyle = '#b08a5a'; x.fillRect(1, 0, 5, 2); x.fillStyle = '#8a6440'; x.fillRect(3, 0, 1, 1); return c; })();
 const bossC = canvas(84, 104), bx = bossC.getContext('2d', { willReadFrequently: true });
 const stagC = canvas(100, 100), sgx = stagC.getContext('2d', { willReadFrequently: true });
 
 /* ---------- data ---------- */
 const ITEMS = Object.keys(ITEM_NAMES);
-const MATERIALS = ['wood', 'stone', 'iron', 'berry', 'meat', 'cooked', 'hide', 'gel', 'essence', 'ember', 'cinder', 'pepper'];
+const MATERIALS = ['wood', 'stone', 'iron', 'berry', 'meat', 'cooked', 'hide', 'gel', 'essence', 'ember', 'cinder', 'pepper', 'fish', 'cfish'];
+const SELL = { wood: 1, stone: 1, berry: 1, meat: 2, cooked: 3, hide: 3, gel: 2, iron: 6, essence: 8, ember: 4, cinder: 9, pepper: 2, fish: 3, cfish: 5, tonic: 6 }; // what a trader pays for one
 const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
 const BLADE_DMG = [0, 2, 3, 4, 5, 7];
 const RECIPES = [
@@ -96,6 +98,8 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['angler', 'Angler', 'Catch 10 fish', () => (P.stats.fish || 0) >= 10],
+  ['merchant', 'Haggler', 'Earn 50 coins by selling', () => (P.stats.sold || 0) >= 50],
   ['party', 'Better together', 'Invite someone to your party', () => !!P.stats.partied],
   ['gift', 'Generous', 'Give 5 gifts to other players', () => (P.stats.gifts || 0) >= 5],
   ['folk', 'Friend of the camp', 'Finish 8 quests for the camp folk', () => (P.stats.npcDone || 0) >= 8],
@@ -525,6 +529,7 @@ function damage(e, n, a, o = {}) {
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
     gainXP(KIND[e.kind].xp);
+    { const c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+' + c + ' coin' + (c > 1 ? 's' : ''), '#ffd23a'); } }
     if (e.kind === 'slime') give('gel', 1 + (Math.random() < 0.3 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'shade') give('essence', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'hare') { P.stats.hares++; give('meat', 1, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
@@ -1014,6 +1019,7 @@ function useAction() {
   if (gate && !boss) return { k: FLOOR === 1 ? (P.cleared[1] ? 'Ascend' : 'Sealed') : 'Descend', gate };
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) return { k: 'Ring', bell };
+  if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
   const qb = nearest('qboard', P.x, P.y, 30);
   if (qb) return { k: 'Jobs', qb };
@@ -1024,17 +1030,20 @@ function useAction() {
   const hb = clock.night && !boss && walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26);
   if (hb) return { k: 'Sleep', hb };
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
-  const fz = near('furnace'); if (fz && P.inv.meat > 0) return { k: 'Cook all', fz }; if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) return { k: 'Smelt', fz };
+  const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) return { k: 'Cook all', fz }; if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) return { k: 'Smelt', fz };
   const sg = near('sign'); if (sg) return { k: 'Write', sg };
   const fire = nearest('fire', P.x, P.y, 26);
-  if (fire && P.inv.meat > 0 && fire.fuel > 0) return { k: 'Cook', fire };
+  if (fire && (P.inv.meat > 0 || P.inv.fish > 0) && fire.fuel > 0) return { k: 'Cook', fire };
   if (fire && P.inv.wood > 0 && fire.fuel < 75) return { k: 'Feed', fire };
+  if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) return { k: 'Fish', w }; }
   return { k: 'Eat' };
 }
 function use() {
   if (P.dead) return;
   const a = useAction();
   if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
+  if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
+  if (a.k === 'Fish') { castLine(a.w); return; }
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
@@ -1049,12 +1058,13 @@ function use() {
       P.stats.restXP = 60 + P.lvl * 20 + cosy * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', cosy ? `Fully healed · well rested · cosy home ×${cosy}: more bonus XP` : 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
     return;
   }
-  if (a.k === 'Cook all') { const n = P.inv.meat; P.inv.meat = 0; P.inv.cooked = (P.inv.cooked || 0) + n; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} Cooked meat`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
+  if (a.k === 'Cook all') { const n = (P.inv.meat || 0) + (P.inv.fish || 0); P.inv.cooked = (P.inv.cooked || 0) + (P.inv.meat || 0); P.inv.cfish = (P.inv.cfish || 0) + (P.inv.fish || 0); P.inv.meat = 0; P.inv.fish = 0; P.stats.cooked += n; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} cooked`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
   if (a.k === 'Smelt') { P.inv.stone -= 4; P.inv.wood -= 1; a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); give('iron', 1, a.fz.x, a.fz.y - 14); renderInv(); save(); return; }
   if (a.k === 'Write') { for (const k in keys) keys[k] = false; const t = prompt('What should the sign say? (up to 28 letters)', a.sg.text || ''); if (t !== null) { a.sg.text = t.trim().slice(0, 28); sfx('ui'); save(); } return; }
   if (a.k === 'Ascend') { travel(2); return; }
   if (a.k === 'Descend') { travel(1); return; }
   if (a.k === 'Sealed') { toast('The Ascent Gate is sealed. Drive back the Hollow to open it.'); sfx('deny'); return; }
+  if (a.k === 'Cook' && !(P.inv.meat > 0)) { P.inv.fish--; P.inv.cfish = (P.inv.cfish || 0) + 1; P.stats.cooked++; sfx('craft'); burst(a.fire.x, a.fire.y - 6, '#ffb347', 6, 25, 0.5, -30); float(a.fire.x, a.fire.y - 14, '+1 Grilled fish', '#ffb347'); renderInv(); checkFeats(); return; }
   if (a.k === 'Cook') { P.inv.meat--; P.inv.cooked = (P.inv.cooked || 0) + 1; P.stats.cooked++; sfx('craft'); burst(a.fire.x, a.fire.y - 6, '#ffb347', 6, 25, 0.5, -30); float(a.fire.x, a.fire.y - 14, '+1 Cooked meat', '#ffb347'); renderInv(); checkFeats(); return; }
   if (a.k === 'Feed') {
     P.inv.wood--; const was = a.fire.fuel; a.fire.fuel = Math.min(100, a.fire.fuel + 25); P.stats.fed++; sfx('build');
@@ -1066,13 +1076,13 @@ function use() {
 }
 
 // what each food does: [food, hp, colour, warmth]; the use button eats the best one you have
-const FOOD = { cooked: [32, 6, '#ffb347'], pepper: [18, 4, '#ff8a3a', 10], berry: [14, 3, '#a9b6ff'], gel: [8, 0, '#5fd6c4'], meat: [6, -3, '#e8738a'] };
-const EAT_ORDER = ['cooked', 'pepper', 'berry', 'gel', 'meat'];
+const FOOD = { tonic: [0, 50, '#ff8a8a'], cfish: [40, 10, '#ffb347'], fish: [5, -3, '#8fb8ff'], cooked: [32, 6, '#ffb347'], pepper: [18, 4, '#ff8a3a', 10], berry: [14, 3, '#a9b6ff'], gel: [8, 0, '#5fd6c4'], meat: [6, -3, '#e8738a'] };
+const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
   const [food, hp, col, warm] = FOOD[k]; P.inv[k]--;
   P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); if (warm) P.warm = Math.min(100, P.warm + warm);
-  float(P.x, P.y - 20, k === 'meat' ? 'raw... +6 food' : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat');
+  float(P.x, P.y - 20, k === 'tonic' ? '+50 HP' : k === 'meat' || k === 'fish' ? `raw... +${food} food` : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat'); if (k === 'tonic') burst(P.x, P.y - 12, '#ff8a8a', 12, 40, 0.6, -30);
   if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
   renderInv(); return true;
 }
@@ -1207,6 +1217,37 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
+let fishing = null;
+function fishSpot() { // the first water within reach in the direction you face
+  if (FLOOR !== 1) return null;
+  for (let d = 14; d <= 44; d += 6) { const x = P.x + Math.cos(P.angle) * d, y = P.y - 2 + Math.sin(P.angle) * d; if (solidTile(world.tileAt(x, y)) && !bridgeSet.has(Math.floor(x / T) + ',' + Math.floor(y / T))) return { x: P.x + Math.cos(P.angle) * (d + 18), y: P.y - 2 + Math.sin(P.angle) * (d + 18) }; }
+  return null;
+}
+function castLine(w) { fishing = { x: w.x, y: w.y, t: rand(2.2, 6), bite: 0, age: 0, px: P.x, py: P.y }; sfx('ui'); rings.push({ x: w.x, y: w.y, life: 0.5, max: 0.5, r: 8, col: '#bfe0ff' }); burst(w.x, w.y, '#bfe0ff', 5, 20, 0.4); }
+function reel() {
+  const f = fishing; if (!f) return; fishing = null;
+  if (f.bite <= 0) { toast('Too early. Wait for the splash.'); sfx('deny'); return; }
+  const r = Math.random(); burst(f.x, f.y, '#bfe0ff', 12, 50, 0.5, -40); sfx('pickup'); P.stats.fish = (P.stats.fish || 0) + 1;
+  if (r < 0.74) give('fish', 1, P.x, P.y - 26); else if (r < 0.86) { give('fish', 2, P.x, P.y - 26); float(P.x, P.y - 38, 'A big one!', '#ffd23a'); } else if (r < 0.94) { give('coin', 4 + Math.floor(Math.random() * 6), P.x, P.y - 26); float(P.x, P.y - 38, 'A lost purse!', '#ffd23a'); } else give(r < 0.97 ? 'iron' : 'essence', 1, P.x, P.y - 26);
+  gainXP(4); checkFeats(); checkQuest();
+}
+function fishTick(dt) {
+  const f = fishing; if (!f) return;
+  if (P.dead || Math.hypot(P.x - f.px, P.y - f.py) > 3 || P.atkT > 0 || P.art) { fishing = null; return; } // moving or fighting pulls the line in
+  f.age += dt;
+  if (f.bite > 0) { f.bite -= dt; if (f.bite <= 0) { fishing = null; toast('It got away.'); sfx('deny'); } }
+  else if ((f.t -= dt) <= 0) { f.bite = 1.1; sfx('slamWarn'); buzz(30); burst(f.x, f.y, '#ffffff', 8, 40, 0.4, -30); rings.push({ x: f.x, y: f.y, life: 0.4, max: 0.4, r: 12, col: '#ffffff' }); }
+  else if (Math.random() < dt * 0.8) rings.push({ x: f.x + rand(-2, 2), y: f.y, life: 0.6, max: 0.6, r: 6, col: '#8fb8ff' });
+}
+function drawFishing(ox, oy) {
+  const f = fishing; if (!f) return;
+  const hx = Math.round(P.x - ox + Math.cos(P.angle) * 6), hy = Math.round(P.y - oy - 16), bob = f.bite > 0 ? Math.round(Math.sin(time * 40) * 2) : Math.round(Math.sin(time * 3) * 1), bx = Math.round(f.x - ox), by = Math.round(f.y - oy) + bob;
+  vx.fillStyle = '#6e4b33'; pline(vx, Math.round(P.x - ox), Math.round(P.y - oy - 12), hx + Math.round(Math.cos(P.angle) * 8), hy - 8, 1); // the rod
+  vx.fillStyle = 'rgba(240,247,255,.75)'; const tx = hx + Math.round(Math.cos(P.angle) * 8), ty = hy - 8; for (let i = 0; i <= 12; i++) { const k = i / 12; vx.fillRect(Math.round(tx + (bx - tx) * k), Math.round(ty + (by - ty) * k + Math.sin(k * Math.PI) * 5), 1, 1); } // a line with a little sag
+  vx.fillStyle = '#141a2a'; vx.fillRect(bx - 2, by - 3, 4, 5); vx.fillStyle = '#d8403a'; vx.fillRect(bx - 1, by - 2, 2, 2); vx.fillStyle = '#f4f7fb'; vx.fillRect(bx - 1, by, 2, 1);
+  if (f.bite > 0) { vx.fillStyle = '#141a2a'; vx.fillRect(bx - 2, by - 16, 4, 10); vx.fillStyle = '#ffd23a'; vx.fillRect(bx - 1, by - 15, 2, 5); vx.fillRect(bx - 1, by - 9, 2, 2); }
+}
 /* ---------- other players: tap one to wave, party up, hand over a gift or look them over; chat and emotes for everyone near ---------- */
 const EMOTES = { wave: '👋', cheer: '🎉', heart: '❤️', laugh: '😂', thumbs: '👍', dance: '💃' };
 const REPLY = [
@@ -1327,7 +1368,9 @@ const NPC_DEFS = {
           offer: 'Bags tear and graves get lost. Build a chest and keep your spare stone in it. Whatever happens to you, the chest stays full.', wait: 'Chests are in the Home tab. You need the workbench close by.', done: 'Good. A person with a chest is a person with plans.' },
         { id: 'b4', title: 'Make it a home', t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
           offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
-    { id: 'nettle', name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] },
+    { id: 'pell', name: 'Pell', role: 'Trader', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
+      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
+    { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'If it moves, it stews. If it does not move, it garnishes.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
           offer: 'Hungry people make bad decisions. Hunt a hare or two, cook the meat at a fire, and bring me three for the pot.', wait: 'Stand by a lit fire with raw meat and tap Cook.', done: 'Mm. A bit burnt. Perfect. Have some berries for the road.' },
@@ -1339,7 +1382,7 @@ const NPC_DEFS = {
           offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
   ],
   2: [
-    { id: 'vara', name: 'Vara', role: 'Cinder-smith', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
+    { id: 'vara', shop: { tonic: 15, cooked: 8, iron: 14, ember: 9, cinder: 20 }, name: 'Vara', role: 'Cinder-smith', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
       idle: 'Everything here is either on fire or about to be.', quests: [
         { id: 'v1', title: 'Sparks', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 80, gift: [['ember', 3]],
           offer: 'You climbed. Good. The ember sprites keep drifting into my forge and lighting things I did not want lit. Put out four.', wait: 'They spit fire in a line. Keep moving sideways.', done: 'Quieter already. Keep these embers, they burn hot.' },
@@ -1367,27 +1410,45 @@ function nqProg(q) {
   return Math.max(0, Math.min(q.n, v));
 }
 function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
-function openTalk(n) { talkNpc = n; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+function openTalk(n) { talkNpc = n; shopOn = false; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open'); }
-let talkKey = '';
+let talkKey = '', shopOn = false;
 function renderTalk() {
   const n = talkNpc; if (!n) return;
+  if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = npcState(n), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
-  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : '◆'} ${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : '◆'} ${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · <img src="${ICON_URL.coin}" alt="">${Math.round(q.xp / 5)} coins${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
+  if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+}
+function renderShop(n) {
+  const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
+  const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role} · you have <img src="${ICON_URL.coin}" alt="coins"> ${P.inv.coin || 0}</small>`;
+  $('#talkText').textContent = '';
+  const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em><img src="${ICON_URL.coin}" alt="coins">${price}</em></button>`;
+  const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
+  $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, v, 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>`;
+  $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
 $('#talk').addEventListener('click', e => {
-  const b = e.target.closest('[data-talk]'); if (!b || !talkNpc) return;
+  if (!talkNpc) return;
+  const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]');
+  if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = talkNpc.shop[k]; if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
+    P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
+  if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('craft'); renderInv(); renderTalk(); checkFeats(); save(); return; }
+  const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
+  if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
   if (a === 'accept' && q) { nq().on[q.id] = { base: q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); closeTalk(); renderQuest(); save(); return; }
   if (a === 'done' && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
     delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1;
-    for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
+    for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
     banner('QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
   }
@@ -1398,7 +1459,7 @@ function npcTick() { // camp folk turn to face you; an open talk closes when you
   if (talkNpc) { if (P.dead || dist(talkNpc, P) > 50) closeTalk(); else renderTalk(); }
 }
 function drawNpcMark(n, ox, oy) { // "!" a quest to give, "?" one to hand in (grey while you are still on it)
-  const st = npcState(n); if (st === 'none') return;
+  const st = npcState(n); if (st === 'none') { if (n.shop) vx.drawImage(ART.coinIcon, Math.round(n.x - ox) - 4, Math.round(n.y - oy - 45 + Math.sin(time * 3 + n.x) * 1.5)); return; }
   const x = Math.round(n.x - ox), y = Math.round(n.y - oy - 44 + Math.sin(time * 4 + n.x) * 1.5), c = st === 'busy' ? '#8a94a4' : '#ffd23a', R = (col, a, b, w, h) => { vx.fillStyle = col; vx.fillRect(x + a, y + b, w, h); };
   if (st === 'offer') { R('#141a2a', -2, -1, 5, 10); R(c, -1, 0, 3, 5); R(c, 0, 5, 1, 1); R(c, -1, 7, 3, 1); R(c, 0, 6, 1, 3); R('#141a2a', 0, 6, 1, 1); R('#fff1b8', -1, 0, 1, 3); }
   else { R('#141a2a', -3, -1, 7, 11); R(c, -2, 0, 5, 2); R(c, 1, 2, 2, 2); R(c, 0, 4, 2, 2); R(c, 0, 8, 2, 1); R('#141a2a', -1, 1, 2, 1); R(c, -2, 1, 1, 2); }
@@ -1408,7 +1469,7 @@ const JOB_POOL = {
   1: [['hunt', 'slime', 4, 'Clear out 4 frost slimes'], ['hunt', 'hare', 3, 'Hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Put down 2 rime wolves (they come at night)'], ['hunt', 'shade', 2, 'Banish 2 shades (they come at night)'],
     ['gather', 'wood', 12, 'Chop 12 wood'], ['gather', 'stone', 8, 'Mine 8 stone'], ['gather', 'iron', 3, 'Mine 3 iron in the crags'],
     ['deliver', 'cooked', 3, 'Bring 3 cooked meat for the camp'], ['deliver', 'hide', 3, 'Bring 3 hides for winter coats'], ['deliver', 'wood', 10, 'Bring 10 wood for the shrine fire'],
-    ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat']],
+    ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat'], ['gather', 'fish', 3, 'Catch 3 fish (Pell sells rods)'], ['deliver', 'cfish', 2, 'Bring 2 grilled fish']],
   2: [['hunt', 'ember', 4, 'Put out 4 ember sprites'], ['hunt', 'boar', 3, 'Bring down 3 char boars'],
     ['gather', 'cinder', 4, 'Mine 4 cinderite'], ['gather', 'wood', 10, 'Chop 10 charred wood'], ['gather', 'stone', 8, 'Mine 8 basalt'],
     ['deliver', 'ember', 4, 'Bring 4 embers to the board'], ['deliver', 'hide', 3, 'Bring 3 boar hides'], ['deliver', 'cooked', 4, 'Bring 4 cooked meat for the camp'],
@@ -1435,7 +1496,7 @@ function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
 function renderJobs() {
   if (!jobsOpen) return;
   $('#jobList').innerHTML = jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
-    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL.coin}" alt="">${4 + FLOOR * 3} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
   $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
 }
 $('#jobbox').addEventListener('click', e => {
@@ -1444,7 +1505,7 @@ $('#jobbox').addEventListener('click', e => {
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
   list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1;
-  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#ffd23a', 14, 50, 0.7, -20);
+  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', 4 + FLOOR * 3, jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#ffd23a', 14, 50, 0.7, -20);
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
@@ -2435,6 +2496,7 @@ function draw() {
     }
   }
   for (const p of parts) if (p.col === 'ghost') { vx.globalAlpha = p.life / p.max * 0.4; vx.drawImage(heroArt.flash[p.face][0], Math.round(p.x - 12 - ox), Math.round(p.y - 29 - oy)); vx.globalAlpha = 1; }
+  drawFishing(ox, oy);
   if (FLOOR === 2) drawHeat(ox, oy);
   drawRoofs(ox, oy, 1 / 60);
   for (const s of slashes) drawSlash(s, ox, oy);
@@ -2594,7 +2656,7 @@ function renderQuest() { // the main quest, then up to three quests from the cam
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
-  socialTick(dt);
+  socialTick(dt); fishTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#ffd23a' : '#ff5a5a';
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;

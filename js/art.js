@@ -503,6 +503,11 @@ const ICONS = {
   cinder: ['.........', '...kkk...', '..kMrMk..', '.kMMMyMk.', '.kMrMMMk.', 'kMMMMrMMk', 'kMMMMMMMk', '.kkkkkkk.', '.........'],
   pepper: ['....kk...', '...kgk...', '..kkkkk..', '.kyokyok.', '.kookook.', '..kkyok..', '...kook..', '....kk...', '.........'],
   antler: ['k.....k..', 'kk...kk..', '.kk.kk.k.', '..kkk.kk.', '..kWk.k..', '...kWkk..', '...kWWk..', '....kok..', '.....k...'],
+  coin: ['.........', '..kkkkk..', '.kyyyyyk.', 'kyWyyyyok', 'kyWyooyok', 'kyyyooyok', '.kyyyyok.', '..kkkkk..', '.........'],
+  tonic: ['...kkk...', '...ktk...', '..kkkkk..', '..kzzzk..', '.kzWzzzk.', '.kzWzzzk.', '.kzzzzzk.', '..kkkkk..', '.........'],
+  fish: ['.........', '.........', 'k..kkkk..', 'kkkmmmmk.', 'kmmmWmkmk', 'kkkMMMMk.', 'k..kkkk..', '.........', '.........'],
+  cfish: ['.........', '.........', 'k..kkkk..', 'kkkmmmmk.', 'kmmmWmkmk', 'kkkMMMMk.', 'k..kkkk..', '.........', '.........'],
+  rod: ['.......kk', '......khk', '.....khkW', '....khk.W', '...khk..W', '..khk...W', '.khk....o', 'khk......', 'kk.......'],
   // gear and recipe icons for the menus
   fire: ['....k....', '...kok...', '..koyok..', '.koyWyok.', '.koyWyok.', '..koook..', '.kttkttk.', 'kttkkkttk', '.kk...kk.'],
   pick: ['.kkkkkkk.', 'kWmmmmmMk', 'kMkkhkkMk', 'kk.khk.kk', '...khk...', '...khk...', '...khk...', '...khk...', '....k....'],
@@ -515,12 +520,12 @@ const ICONS = {
   lantern: ['...kkk...', '..k...k..', '.kkkkkkk.', '.kyeeeyk.', '.kyegeyk.', '.kyeeeyk.', '.kkkkkkk.', '..kyyyk..', '.........'],
 };
 const ICON_PAL = { m: '#8e9ab0', M: '#5e6a80', W: '#c8d2e2', p: '#5b6ee1', q: '#a9b6ff', g: '#7be08f', e: '#e9fff0', o: '#e07a3a', h: '#c9a27a', t: '#8a6440' };
-const ICON_OVR = { fire: { o: '#ff6a2b', y: '#ffd23a', W: '#fff1b8' }, bandage: { W: '#f2ecdc', z: '#d8403a' }, bed: { W: '#f2ecdc', z: '#d8403a', Z: '#8f2430' },
+const ICON_OVR = { coin: { W: '#fff1b8', o: '#c4902a' }, tonic: { z: '#d8403a', W: '#ffb3b3' }, fish: { m: '#6aa8f2', M: '#3f6fb8', W: '#b8dbff' }, cfish: { m: '#c4733f', M: '#8a4a2a', W: '#e0a070' }, rod: { o: '#d8403a' }, fire: { o: '#ff6a2b', y: '#ffd23a', W: '#fff1b8' }, bandage: { W: '#f2ecdc', z: '#d8403a' }, bed: { W: '#f2ecdc', z: '#d8403a', Z: '#8f2430' },
   blade: { W: '#f0f4fa', x: '#9aa6bb', y: '#e0b23a', h: '#6b4630' }, blade2: { W: '#e6f6ff', x: '#8fd3ff', y: '#e0b23a', h: '#6b4630' }, blade3: { W: '#ffffff', x: '#aab4c5', y: '#c9893f', h: '#46301f' },
   blade4: { W: '#e6f6ff', x: '#47b8ff', y: '#8fd3ff', h: '#33456b' }, blade5: { W: '#fff1b8', x: '#ff6a2b', y: '#ffd23a', h: '#2a2024' },
   cloak: { c: '#3f74a8', C: '#8fd3ff' }, plate: { M: '#3a3440', z: '#ff6a2b' }, ember: { o: '#ff6a2b', y: '#ffb347', W: '#fff1b8' }, cinder: { M: '#2e2a33', r: '#ff3a2a', y: '#ffd23a' }, pepper: { y: '#ffd23a', o: '#e8702a', g: '#8a3220' }, antler: { W: '#4a3a34', o: '#ff6a2b' }, meat: { p: '#e8738a', q: '#ffb3c1', W: '#f2ecdc' }, cooked: { b: '#8a4a2a', y: '#c4733f', W: '#f2ecdc' } };
 export const icon = name => sprite(ICONS[name] || ICONS[name.replace(/\d+$/, '')], { ...ICON_PAL, ...(ICON_OVR[name.replace(/^blade1$/, 'blade')] || ICON_OVR[name] || {}) });
-export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', iron: 'Iron ore', berry: 'Frostberries', meat: 'Raw meat', cooked: 'Cooked meat', hide: 'Hide', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm', ember: 'Ember mote', cinder: 'Cinderite', pepper: 'Emberberries', antler: 'Cinder antler' };
+export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', iron: 'Iron ore', berry: 'Frostberries', meat: 'Raw meat', cooked: 'Cooked meat', hide: 'Hide', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm', ember: 'Ember mote', cinder: 'Cinderite', pepper: 'Emberberries', antler: 'Cinder antler', coin: 'Coins', tonic: 'Red tonic', fish: 'Raw fish', cfish: 'Grilled fish', rod: 'Fishing rod' };
 
 /* ---------- Line and lightning helpers (pixel-true) ---------- */
 export function pline(x, x0, y0, x1, y1, w = 1) {

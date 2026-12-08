@@ -44,14 +44,14 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Daily and weekly quests, reputation with factions, seasonal events and holidays.
 - [ ] Story: no cutscenes, lore books, or choices that matter.
 - [ ] Exploration rewards: no hidden chests, vistas, or discovery XP for new areas.
-- [ ] Minigames: no fishing, cooking contests, races or card games.
+- [~] Minigames: fishing. No cooking contests, races or card games.
 
 ## 4. Economy and professions
 
-- [ ] **Money.** No coins. Nothing can be bought or sold.
-- [ ] Vendors, repair, buy-back.
+- [x] Money: coins from creatures, quests, jobs and selling.
+- [~] Vendors: three traders buy and sell. No repair or buy-back.
 - [~] **Professions.** You can chop, mine, cook, smelt, farm and build, but none of them has a skill level, recipes to learn or specialisations.
-- [ ] Fishing, herbalism, alchemy and potions, tailoring, jewelcrafting.
+- [~] Fishing is in, and one potion (red tonic) is sold. No herbalism, alchemy, tailoring or jewelcrafting.
 - [x] Housing: build freely, furniture, trophies, chests, gardens. (Stronger here than most MMORPGs.)
 - [ ] Inventory limits, bags, a bank. (Chests cover storage.)
 - [ ] Item durability.
@@ -86,9 +86,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## What to build next, in order
 
-1. Coins, vendors, and buying and selling.
 2. Rare named monsters and random loot with rarity.
-3. Fishing.
 4. A pet companion.
 5. Profession skill levels.
 6. Titles.
