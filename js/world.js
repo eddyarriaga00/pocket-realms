@@ -13,13 +13,18 @@ export const TILE_COLORS = [
 export const solidTile = t => t <= WATER;
 export const FLOORS = {
   1: { name: 'Frostmere', sub: 'The isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
+  3: { name: 'Tidewood', sub: 'The drowned forest of the Tide Warden', boss: 'The Tide Warden', tiles: ['Deep tide', 'Tidewater', 'Silt', 'Moss meadow', 'Drowned wood', 'Mistflat', 'Wet slate'], seed: 20261207 + 2027 },
   2: { name: 'Ashgrove', sub: 'The burnt wood of the Cinder Stag', boss: 'The Cinder Stag', tiles: ['Deep lava', 'Lava', 'Black sand', 'Ash meadow', 'Charred wood', 'Cinderfield', 'Basalt'], seed: 20261207 + 1009 },
 };
 const TILE_COLORS2 = [
   ['#ffb43a', '#ffc85a'], ['#e8541c', '#f06a22'], ['#3e3846', '#443e4a'], ['#7a6c62', '#86786c'],
   ['#4e4240', '#544644'], ['#b6aeaa', '#c4bcb8'], ['#38333e', '#433d4a'],
 ];
-export const tileColors = f => f === 2 ? TILE_COLORS2 : TILE_COLORS;
+const TILE_COLORS3 = [
+  ['#123f46', '#164a50'], ['#1d6a66', '#227670'], ['#8f978a', '#858d80'], ['#4a8a58', '#52945e'],
+  ['#2a5e52', '#25564a'], ['#b9b4cc', '#aeaac2'], ['#565a78', '#4e526e'],
+];
+export const tileColors = f => f === 2 ? TILE_COLORS2 : f === 3 ? TILE_COLORS3 : TILE_COLORS;
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -73,10 +78,10 @@ export function genWorld(seed, floor = 1) {
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
     const t = tiles[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r();
     if (Math.hypot(x - spawn.x, y - spawn.y) < 96) continue;
-    const snowy = t === SNOW && !ash;
+    const snowy = t === SNOW && floor === 1;
     if ((t === FOREST && p < 0.22) || (t === GRASS && p < 0.045) || (t === SNOW && p < 0.12)) { const v = (r() * 4) | 0; add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy, v, oak: t === GRASS && v < 3, ember: ash, charred: ash && !(t === GRASS && v < 3) }); }
     else if ((t === GRASS && p < 0.085) || (t === FOREST && p < 0.27)) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0, ember: ash });
-    else if ((t === GRASS && p < 0.11) || (t === SNOW && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : t === SNOW && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && !ash), ore, basalt: ash }); }
+    else if ((t === GRASS && p < 0.11) || (t === SNOW && p < 0.17) || (t === STONE && p < 0.2) || (t === SHORE && p < 0.04)) { const ore = t === STONE ? r() < 0.45 : t === SNOW && r() < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && floor === 1), ore, basalt: ash }); }
     else if (ash && (t === SNOW || t === GRASS) && p < 0.125) add({ type: 'vent', x, y, r: 0, solid: false });
   }
   // the trial ground: a ring of standing stones on open land a walk from the shrine. Found by a fixed scan (no random numbers, so the rest of the world stays where it was)
@@ -120,6 +125,18 @@ const FACE2 = {
   [STONE]: { h: 6, c: ['#55505e', '#2a2530', '#221e28', '#1a161e'] },
 };
 const FACE2_RGB = {}; for (const k in FACE2) FACE2_RGB[k] = FACE2[k].c.map(hex);
+// Tidewood: teal tidewater, grey silt, deep moss, and pale lilac mistflats where the snow would be
+const TONES3 = [
+  ['#0e343c', '#123f46', '#174b52'], ['#1a5f5c', '#1f6c68', '#257a74'], ['#828a7e', '#8f978a', '#9da596'], ['#3f7a4e', '#4a8a58', '#569a64'],
+  ['#214e44', '#285a4e', '#30685a'], ['#a8a3be', '#b9b4cc', '#cac6da'], ['#454964', '#525672', '#606482'],
+].map(p => p.map(hex));
+const SHALLOW3 = ['#3fa094', '#318a80', '#277a72'].map(hex);
+const FACE3 = {
+  [SHORE]: { h: 2, c: ['#737b6e', '#636a5e'] }, [GRASS]: { h: 3, c: ['#386e46', '#4a4234', '#3a3328'] },
+  [FOREST]: { h: 3, c: ['#22483e', '#3c372c', '#2e2a22'] }, [SNOW]: { h: 3, c: ['#d6d2e4', '#8f8aa8', '#7a7594'] },
+  [STONE]: { h: 6, c: ['#6c7090', '#3e4260', '#343852', '#2a2e46'] },
+};
+const FACE3_RGB = {}; for (const k in FACE3) FACE3_RGB[k] = FACE3[k].c.map(hex);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
 /* The ground is painted once into one big canvas. Biome edges are jittered, higher ground (crag > snow > meadow >
@@ -127,7 +144,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v
    shoreline pixels are kept in per-tile lists so the foam can be animated cheaply every frame. */
 export function renderGround(w) {
   const S = N * T, c = canvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, s = w.seed, ash = w.floor === 2;
-  const TONES_ = ash ? TONES2 : TONES, SHALLOW_ = ash ? SHALLOW2 : SHALLOW, FACE_ = ash ? FACE2 : FACE, FACE_RGB_ = ash ? FACE2_RGB : FACE_RGB;
+  const tide = w.floor === 3, TONES_ = ash ? TONES2 : tide ? TONES3 : TONES, SHALLOW_ = ash ? SHALLOW2 : tide ? SHALLOW3 : SHALLOW, FACE_ = ash ? FACE2 : tide ? FACE3 : FACE, FACE_RGB_ = ash ? FACE2_RGB : tide ? FACE3_RGB : FACE_RGB;
   const pt = new Uint8Array(S * S), shade = new Float32Array((S / 2) * (S / 2));
   // 1. jittered tile id per pixel (2x2 blocks) and a shading value per block
   for (let by = 0; by < S / 2; by++) for (let bx = 0; bx < S / 2; bx++) {

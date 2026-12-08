@@ -501,3 +501,6 @@ body.boss #bChat { visibility: hidden; }
 .story details{border-bottom:1px solid rgba(120,170,230,.15);padding:6px 0}.story summary{cursor:pointer;color:#ffe08a;font-size:13px;list-style:none}.story summary::before{content:'✓ ';color:#5fe08a}.story p{margin:6px 0 2px;font-size:12.5px;line-height:1.55;color:#cfe0f2}.story .next{display:block;margin-top:8px;color:#ffd23a}
 #talkText{max-height:38vh;overflow-y:auto}
 .story h5{margin:10px 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8fd3ff;font-weight:400}.story h5:first-child{margin-top:0}
+
+/* gate chooser */
+#gatebox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:60;display:none;flex-direction:column;gap:8px;min-width:250px;padding:16px;background:rgba(10,18,34,.96);border:1px solid #ffd23a;box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:inherit;color:#e8f3ff}#gatebox.open{display:flex}#gatebox b{color:#ffd23a;font-size:15px}#gatebox small{opacity:.7;margin-bottom:4px}#gatebox button{font:inherit;color:#e8f3ff;background:#16243e;border:1px solid #3a5a8c;padding:11px 12px;text-align:left;cursor:pointer}#gatebox button:hover{border-color:#8fd3ff}

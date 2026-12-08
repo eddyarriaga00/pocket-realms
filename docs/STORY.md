@@ -1,6 +1,6 @@
 # The Long Dive
 
-The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Acts I and II (chapters 1–20) are in the game as of v0.9.1. Acts III–V are planned below.
+The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Acts I–III (chapters 1–30) are in the game as of v0.10.0. Acts IV and V are planned below.
 
 ## The premise
 
@@ -37,6 +37,7 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 | **Pell** | Frostmere camp | A trader who copied the launch list into a ledger. He marks a cross by each diver who fades. |
 | **Nettle** | Frostmere camp | The camp cook. The only other person who can see the Margin. |
 | **Vara** | Cinderfall, Floor 2 | A smith who climbed alone and is half faded. She keeps a knotted cord of what she still remembers. |
+| **Wren** | Tidewood, Floor 3 | A faded wanderer who remembered her name when the Hollow fell. Keeps the first camp on Floor 3. |
 | **Maren** | (lost) | Vara's younger sister, diver 0412, who followed her into the dive. |
 | **Corin** | (lost) | Ilsa's shield-bearer. He held the line at the bell so she could run. |
 | **The Author** | (unknown) | Whoever wrote the Margin and built the tower for ten thousand and one. |
@@ -77,22 +78,24 @@ Floor 2 is Cinderfall, a burnt country. Six divers slipped past the Hollow on da
 
 Finishing Act II earns the title **the Returner**.
 
-## Act III · The Quiet Floors (Floors 3–5) · planned
+## Act III · The Quiet Floors (Floor 3, Tidewood) · in the game
 
-The floors above have never been reached. The Lattice begins to change the rules as you climb.
+Floor 3 is Tidewood, a drowned forest that no diver had reached. Wren, a faded wanderer who got her name back when the Hollow broke, follows you up and keeps the new camp.
 
-| # | Chapter | What you do | Story beat |
-|---|---|---|---|
-| 21 | **Floor Three** | Open the gate and survive the first night | A drowned forest. No camp has ever stood here. You build the first. |
-| 22 | **First Camp** | Build a house with a bed, chest and fire on Floor 3 | Wanderers follow you up. Three of them remember their names on arrival. |
-| 23 | **The Lattice Moves** | Survive a night where the fires dim | The Lattice lowers the light around you. The Margin writes faster. |
-| 24 | **Copy of a Copy** | Defeat a rare creature | It fights with your own sword arts. The floor has started learning you. |
-| 25 | **Nettle's Recipe** | Cook 6 meals and bring them to the new camp | Nettle admits the Margin first wrote to her on day one. It told her to wait for you. |
-| 26 | **The Third Page** | Fish up a sealed bottle | "I built a door for one extra, so that one could hold it open for the rest." |
-| 27 | **Ilsa Climbs** | Clear a trial with Ilsa in your party | Ilsa leaves the bell for the first time in forty days. |
-| 28 | **Bram's Hall** | Place 30 pieces and 4 kinds of decoration | The hall on Floor 1 is finished. Faded divers who sleep there wake knowing one more thing. |
-| 29 | **The Tide Warden** | Defeat the Floor 3 boss | It wears the faces of forty divers. Forty crosses go. |
-| 30 | **Half the Ledger** | Reach camp standing: Honoured | Pell counts. More names returned than lost. The camp stops saying "if". |
+| # | Chapter | From | What you do | What you learn |
+|---|---|---|---|---|
+| 21 | **Floor Three** | Wren | Survive a night on Floor 3 | Wren remembered her name when the Hollow fell. Nobody has ever slept on this floor. |
+| 22 | **First Camp** | Wren | Build a bed, a chest and a fire | Faded wanderers climb after you; two say their names aloud at the sight of the fire. |
+| 23 | **The Lattice Moves** | Wren | Banish 4 drowned shades | The Lattice dims the fires and sends up what it kept of faded divers. Names still reach them. |
+| 24 | **Copy of a Copy** | Wren | Defeat a rare creature | It fights with your moves, but it is capped and cannot learn. The Lattice cannot copy growth. |
+| 25 | **Nettle's Recipe** | Nettle (Floor 1) | Bring 6 cooked meals | The Margin wrote to Nettle on day one: "Feed the camp. Wait for the late one." She gives you her mother's recipe. |
+| 26 | **The Third Page** | Wren | Fish 3 times | A bottle from the tide: "I built a door for one extra… I could not hold it myself." The Author is inside the tower. |
+| 27 | **Ilsa Climbs** | Ilsa (Floor 1) | Clear the Sump trial | Ilsa leaves the bell at last. Near you, her cap loosens. |
+| 28 | **Bram's Hall** | Bram (Floor 1) | Place 30 building pieces | The hall is finished. Bram remembers he was a teacher, not an architect. |
+| 29 | **The Tide Warden** | Wren | Defeat the Tide Warden | It wore forty drowned divers. Wren and Ilsa read each name as it came loose. |
+| 30 | **Half the Ledger** | Pell (Floor 1) | Reach camp standing: Honoured | More names returned than lost. The camp says "when", not "if". |
+
+Finishing Act III earns the title **Namekeeper**.
 
 ## Act IV · The Error (Floors 6–9) · planned
 
@@ -129,5 +132,5 @@ The Lattice stops pretending you are not there.
 ## Notes for building the rest
 
 - A chapter uses the same quest machinery as the camp folk's side quests, so objectives can be: defeat creatures, gather, deliver, build, cook, survive nights, clear a trial, beat a boss, defend a raid, find caches, or any counter in the save.
-- Acts III–V need Floors 3 and up, new bosses, the sentinels and an escort objective. They are listed in `docs/MISSING.md`.
+- Acts IV and V need Floors 4 and up, new bosses, the sentinels and an escort objective. They are listed in `docs/MISSING.md`.
 - The world, names and story here are PocketRealms' own. The genre is "trapped in a game tower"; nothing is taken from another work.
