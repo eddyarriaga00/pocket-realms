@@ -127,7 +127,7 @@ function makeEyes(ch, look) {
   return eyes;
 }
 
-const inkMat = inkMaterial(0.013);
+const inkMat = inkMaterial(0.013), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
 // look: { skin, hair, style, coat, trim, legs, boots, eye, face (0-7), scarf, cape, sword, height }
 export function makeCharacter(look = {}) {
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
@@ -188,14 +188,20 @@ export function animate(ch, dt, st = {}) {
   if (ch.acts.Walk_Loop) ch.acts.Walk_Loop.timeScale = Math.max(0.6, Math.min(1.6, sp / 1.5));
   if (ch.acts.Jog_Fwd_Loop) ch.acts.Jog_Fwd_Loop.timeScale = Math.max(0.7, Math.min(1.5, sp / 3.8));
   ch.mixer.update(dt); ch.t += dt;
-  // a sword swing laid over the clip: the chest winds up and turns through, the right arm cuts across
+  // a sword swing laid over the clip: the right arm and the blade reach out as one line and sweep an arc across the front
+  // of the body, high on one side to low on the other. Aimed in world space, so it reads the same whatever clip is playing.
+  const sw = ch.gear.sword;
   if (ch.swingT > 0) {
-    ch.swingT -= dt; const u = 1 - Math.max(0, ch.swingT) / ch.swingD, e = u < 0.25 ? -(u / 0.25) * 0.5 : -0.5 + ((u - 0.25) / 0.75) * 1.5, s = ch.swingDir || 1, fade = Math.sin(Math.min(1, u) * Math.PI) ** 0.6;
-    const B = ch.bones, q = new T.Quaternion();
-    B['DEF-spine002'].quaternion.multiply(q.setFromAxisAngle(new T.Vector3(0, 1, 0), s * (e - 0.25) * 0.9 * fade));
-    B['DEF-upper_armR'].quaternion.setFromEuler(new T.Euler(0.2 - fade * 0.3, s * (0.9 - e * 1.5) * fade, -1.25 + fade * 0.25)).slerp(B['DEF-upper_armR'].quaternion, 0);
-    B['DEF-forearmR'].quaternion.setFromEuler(new T.Euler(0, 0, -0.25 * fade));
-  }
+    ch.swingT -= dt; const u = 1 - Math.max(0, ch.swingT) / ch.swingD, s = ch.swingDir || 1, B = ch.bones;
+    const w = u < 0.18 ? u / 0.18 : u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1, k = u < 0.18 ? 0 : u > 0.6 ? 1 : (u - 0.18) / 0.42, e = k * k * (3 - 2 * k);
+    const ph = (s > 0 ? 2.1 - e * 3.0 : -0.9 + e * 3.0), hy = s > 0 ? 0.55 - e * 0.85 : -0.3 + e * 0.8;
+    ch.root.updateWorldMatrix(true, false); const arm = B['DEF-upper_armR']; arm.parent.updateWorldMatrix(true, false);
+    _d.set(-Math.sin(ph), hy, Math.cos(ph)).normalize().applyQuaternion(ch.root.getWorldQuaternion(_q1));
+    _q2.setFromUnitVectors(_up, _d); arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
+    arm.quaternion.slerp(_q1, w); B['DEF-forearmR'].quaternion.slerp(_q2.identity(), w * 0.85); if (B['DEF-handR']) B['DEF-handR'].quaternion.slerp(_q2, w);
+    B['DEF-spine002'].quaternion.multiply(_q2.setFromAxisAngle(_up, s * (e - 0.4) * 0.7 * w));
+    if (sw) { sw.userData.rest(); sw.quaternion.slerp(_q2.identity(), w); }
+  } else if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
   if (ch.gear.cape) { const pa = ch.gear.cape.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const y = -pa.getY(i); pa.setZ(i, -y * (0.12 + Math.min(0.6, sp * 0.1)) + Math.sin(ch.t * 3 + y * 5 + pa.getX(i) * 3) * 0.035 * y * (1 + sp * 0.3)); } pa.needsUpdate = true; ch.gear.cape.geometry.computeVertexNormals(); }
   if (ch.gear.tail) ch.gear.tail.rotation.x = 0.25 + Math.min(0.9, sp * 0.16) + Math.sin(ch.t * 4) * 0.08;
   if ((ch.blinkT -= dt) < 0) { ch.setEyes(ch.blinkT > -0.12); if (ch.blinkT < -0.12) ch.blinkT = 2 + Math.random() * 4; }

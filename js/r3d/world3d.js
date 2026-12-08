@@ -59,7 +59,7 @@ export async function createR3D(G) {
   const land = new T.Group(); scene.add(land);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   const gy = (px, py) => Math.max(hRaw(px / TS, py / TS), WL + 0.04); // where feet stand: the ground, or just over the water on a bridge
-  const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, alphaHash: !!ghost, opacity: ghost ? 0.18 : 1 });
+  const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
     m.onBeforeCompile = s => { s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_G = natMat(true);
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
@@ -133,7 +133,7 @@ export async function createR3D(G) {
         const A = NAT[key], hs = h2(o.x, o.y), x = o.x / TS, z = o.y / TS; s = tree ? (o.oak ? 0.72 : 0.62) + hs * 0.3 : 0.9 + hs * 0.35;
         D.position.set(x, hRaw(x, z) - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
         let ghost = false;
-        if (tree && A.g) { const u = ((x - cx) * sx + (z - cz) * sz) / sl; if (u > 0.04 && u < 0.97) { const dx = x - (cx + sx * u), dz = z - (cz + sz * u); if (dx * dx + dz * dz < 2.0 && cy + (tgt.y - cy) * u < D.position.y + 4.8 * s) ghost = true; } if ((x - cx) ** 2 + (z - cz) ** 2 < 9) continue; }
+        if (tree && A.g) { const u = ((x - cx) * sx + (z - cz) * sz) / sl; if (u > 0.03 && u < 1.06) { const dx = x - (cx + sx * u), dz = z - (cz + sz * u), rr = 1.1 * s + 0.5; if (dx * dx + dz * dz < rr * rr && cy + (tgt.y - cy) * u < D.position.y + 4.8 * s) ghost = true; } if ((x - cx) ** 2 + (z - cz) ** 2 < 9) continue; }
         if (ghost) { if (A.gn < 24) A.g.setMatrixAt(A.gn++, D.matrix); } else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);
       }
     }
