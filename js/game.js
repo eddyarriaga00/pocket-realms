@@ -104,6 +104,7 @@ const FEATS = [
   ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
   ['duel', 'Duelist', 'Win a duel against a wanderer', () => (P.stats.duels || 0) >= 1],
   ['raid', 'Camp guard', 'Help defend the camp from a raid', () => (P.stats.raids || 0) >= 1],
+  ['maps', 'Cartographer', 'Discover every land on one floor', () => [1, 2, 3, 4, 5].some(f => ((P.stats.disc || {})[f] || []).length >= (f === FLOOR && world ? regions().length : 99))],
   ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
   ['trial2', 'Swift delver', 'Clear a trial in under 90 seconds', () => Object.values(P.stats.trialBest || {}).some(v => v < 90)],
   ['pet', 'Best friend', 'Get a companion', () => (P.stats.pets || []).length >= 1],
@@ -2312,7 +2313,7 @@ const MENU = {
     const hr = P.hp / P.maxHp;
     const slot = (label, k, name, sub, have) => `<div class="gslot box ${have ? '' : 'empty'}"><small>${label}</small>${img(k)}<b>${have ? name : 'None'}</b><span>${have ? sub : '—'}</span></div>`;
     const q = QUESTS[P.quest], qp = q ? Math.min(q.goal, q.prog()) : 0;
-    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Falls'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor']];
+    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Falls'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
       <div class="stat-top"><div class="stage"><canvas id="mBig" width="24" height="31"></canvas></div>
@@ -2684,6 +2685,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
+  if (started && !P.dead) checkRegion(dt);
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf = 0; P.dashBuf = 0; updateSurvival(dt); }
@@ -2956,6 +2958,39 @@ function mainTarget() {
   return best;
 }
 let qtCache = null, qtT = 0;
+
+/* ---------- regions: each floor splits into a 4×4 grid of named lands. Walk into a new one for discovery XP; the map veils the rest ---------- */
+const RG = 32, REGION_WORDS = {
+  1: [['Rime', 'Pale', 'Whisper', 'Hollow', 'Frost', 'Bell', 'Lantern', 'Still'], ['wood', 'fen', 'reach', 'downs', 'shelf', 'mere', 'vale', 'crossing']],
+  2: [['Ember', 'Cinder', 'Soot', 'Charred', 'Kindle', 'Ash', 'Smoke', 'Brand'], ['grove', 'ridge', 'hollow', 'field', 'run', 'stand', 'barrow', 'scar']],
+  3: [['Brine', 'Drowned', 'Tide', 'Kelp', 'Salt', 'Mist', 'Heron', 'Low'], ['marsh', 'flats', 'reed', 'shallows', 'mouth', 'bank', 'pool', 'strand']],
+  4: [['Glass', 'Prism', 'Bright', 'Mirror', 'Shard', 'Clear', 'Facet', 'Sun'], ['reach', 'field', 'span', 'steps', 'garden', 'plain', 'spire', 'rise']],
+  5: [['Last', 'Quiet', 'Iron', 'Gray', 'Rook', 'Margin', 'Lattice', 'Author'], ['stair', 'court', 'walk', 'deep', 'ward', 'gate', 'hall', 'edge']] };
+function regions() {
+  if (world._reg) return world._reg;
+  const out = [], M = N / RG, W = REGION_WORDS[FLOOR] || REGION_WORDS[1], used = new Set();
+  for (let cy = 0; cy < M; cy++) for (let cx = 0; cx < M; cx++) {
+    let land = 0; for (let j = cy * RG; j < (cy + 1) * RG; j++) for (let i = cx * RG; i < (cx + 1) * RG; i++) if (!solidTile(world.tiles[j * N + i])) land++;
+    if (land < RG * RG * 0.12) continue;
+    let h = (world.seed * 31 + cx * 7 + cy * 13 + FLOOR * 101) >>> 0, name;
+    do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; } while (used.has(name)); used.add(name);
+    out.push({ k: cx + cy * M, cx, cy, name: name[0] + name.slice(1) });
+  }
+  return (world._reg = out);
+}
+const discList = () => ((P.stats.disc ||= {})[FLOOR] ||= []);
+let regT = 0, regAt = -1;
+function checkRegion(dt) {
+  if ((regT -= dt) > 0 || traveling) return; regT = 0.5;
+  const M = N / RG, k = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M;
+  if (FLOOR * 100 + k === regAt) return; regAt = FLOOR * 100 + k;
+  const r = regions().find(r => r.k === k), list = discList(); if (!r || list.includes(k)) return;
+  list.push(k); const all = regions().length;
+  if (list.length === 1) return; // the land you arrive in is found for free
+  gainXP(20 + FLOOR * 10); sfx('quest');
+  banner(`DISCOVERED · ${list.length} / ${all}`, r.name.toUpperCase(), list.length === all ? `Every land on ${FLOORS[FLOOR].name} is on your map.` : `+${20 + FLOOR * 10} XP`, '', 2400);
+  chat('', `Discovered ${r.name}.`, 'sys'); checkFeats(); save();
+}
 
 /* ---------- morning fog: soft banks that drift across the floor from dawn until mid-morning, thinner right around you ---------- */
 const FOG_COL = { 1: [226, 236, 244], 2: [196, 186, 180], 3: [204, 226, 214], 4: [226, 222, 246], 5: [214, 204, 232] };
@@ -3533,6 +3568,11 @@ function drawBigMap() {
   x.fillStyle = 'rgba(11,16,32,.18)'; // a faint holo grid every 16 tiles
   for (let g = 16; g < N; g += 16) { x.fillRect(g * S, 0, 1, N * S); x.fillRect(0, g * S, N * S, 1); }
   const grad = x.createRadialGradient(N * S / 2, N * S / 2, N * S * 0.3, N * S / 2, N * S / 2, N * S * 0.72); grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(3,6,14,.55)'); x.fillStyle = grad; x.fillRect(0, 0, N * S, N * S);
+  { const disc = discList(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'italic 700 20px "Pixelify Sans", monospace';
+    for (const r of regions()) { const X = r.cx * RG * S, Y = r.cy * RG * S, Z = RG * S;
+      if (!disc.includes(r.k)) { x.fillStyle = 'rgba(5,8,18,.5)'; x.fillRect(X, Y, Z, Z); x.fillStyle = 'rgba(200,215,240,.35)'; x.fillText('?', X + Z / 2, Y + Z / 2); }
+      else { x.fillStyle = 'rgba(11,16,32,.55)'; x.fillText(r.name, X + Z / 2 + 1, Y + 18); x.fillStyle = 'rgba(255,236,190,.8)'; x.fillText(r.name, X + Z / 2, Y + 17); } }
+    x.textAlign = 'left'; }
   const P2 = (wx, wy) => [wx / T * S, wy / T * S];
   const pins = [], labels = [];
   const pin = (wx, wy, col, label, s = 12, prio = 1) => { const [X, Y] = P2(wx, wy); pins.push({ X, Y, col, s }); if (label) labels.push({ X, Y, s, col, label, prio }); };

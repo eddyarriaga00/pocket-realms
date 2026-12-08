@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.8).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.12.9).
 
 ## 1. Being online together
 
@@ -43,7 +43,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [~] Zones: five floors (Frostmere, Ashgrove, Tidewood, Glassreach, the Spire). No towns, caves, interiors you enter, or underwater areas.
 - [~] Reputation: camp standing with five ranks (v0.8.2); the job board refills as you go. No weekly quests, rival factions, seasonal events or holidays.
 - [~] Story: The Long Dive, all 50 chapters over five floors, with an ending choice (v0.12.3). No cutscenes yet.
-- [~] Exploration rewards: six hidden caches per floor (v0.12.3). No vistas or discovery XP for new areas.
+- [x] Exploration rewards: six hidden caches per floor (v0.12.3), and named lands on every floor that give discovery XP and fill in the map (v0.12.9).
 - [~] Minigames: fishing. No cooking contests, races or card games.
 
 ## 4. Economy and professions
