@@ -988,7 +988,7 @@ function travel(f) {
 function enterFloor(f) {
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
-  world = genWorld(FLOORS[f].seed, f); ground = renderGround(world); miniBase = renderMinimap(world);
+  world = genWorld(FLOORS[f].seed, f); ground = renderGround(world); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = []; flakes = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
@@ -1006,6 +1006,7 @@ function useAction() {
   if (gate && !boss) return { k: FLOOR === 1 ? (P.cleared[1] ? 'Ascend' : 'Sealed') : 'Descend', gate };
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) return { k: 'Ring', bell };
+  const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
   const qb = nearest('qboard', P.x, P.y, 30);
   if (qb) return { k: 'Jobs', qb };
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
@@ -1026,6 +1027,7 @@ function use() {
   if (P.dead) return;
   const a = useAction();
   if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
+  if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
@@ -1196,6 +1198,105 @@ $('#chestbox').addEventListener('click', e => {
   const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
+/* ---------- the camp folk: each has a chain of quests. Walk up, Talk, accept, come back when it is done ---------- */
+const NPC_DEFS = {
+  1: [
+    { id: 'ilsa', name: 'Warden Ilsa', role: 'Camp warden', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e0b23a', '#9a7420'] },
+      idle: 'Keep your blade loose. Frostmere bites back.', quests: [
+        { id: 'i1', title: 'Thin the slimes', t: 'hunt', key: 'slime', n: 5, goal: 'Defeat 5 frost slimes', xp: 40, gift: [['cooked', 2]],
+          offer: 'New face. Good. The slimes keep creeping up to the shrine and I am one sword short. Clear out five of them, then we talk.', wait: 'Slimes squash down before they hop at you. Step aside, then cut.', done: 'Clean work. You hold a blade better than most who wash up here.' },
+        { id: 'i2', title: 'Eyes in the dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (night)', xp: 70, gift: [['iron', 2]],
+          offer: 'Rime wolves come down from the snowline after dusk. They circle, crouch, then spring. Sidestep the spring and cut. Bring down three.', wait: 'They only hunt at night. Wait for dusk, and stay near a fire.', done: 'Three pelts fewer at the treeline. The camp sleeps easier. Take this iron.' },
+        { id: 'i3', title: 'What the night leaves', t: 'hunt', key: 'shade', n: 3, goal: 'Banish 3 shades (night)', xp: 90, gift: [['essence', 2]],
+          offer: 'Shades next. They swell up before they lunge, so back away when they grow. Banish three of them.', wait: 'Shades hate the light. Fight them at the edge of your fire.', done: 'You came back, which is more than some. Keep the essence. You will want it for a lantern.' },
+        { id: 'i4', title: 'Ring the bell', t: 'boss', key: 'hollow', n: 1, goal: 'Defeat the Hollow', xp: 160, gift: [['iron', 3], ['essence', 2]],
+          offer: 'There is a bell by the shrine. Ring it and the Hollow answers. Nobody passes the gate until it falls. Go when you are ready, and not before.', wait: 'Dodge the slam, mind the green orbs, and bring friends.', done: 'I heard it fall from here. The gate is open because of you. Floor 2 is yours to climb.' }] },
+    { id: 'bram', name: 'Old Bram', role: 'Carpenter', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
+      idle: 'Measure twice, cut once, then blame the wood.', quests: [
+        { id: 'b1', title: 'Four walls', t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
+          offer: 'You are sleeping on the ground? No. Open BUILD and put up eight pieces of anything: floor, walls, a door. I want to see sawdust.', wait: 'Tap BUILD, pick a piece, then tap the ground. Drag for a whole row.', done: 'Hah, look at that. Crooked, but it stands. Here is wood for the rest.' },
+        { id: 'b2', title: 'A real bed', t: 'own', key: ['hbed'], n: 1, goal: 'Build a bed (needs a workbench)', xp: 60, gift: [['stone', 6]],
+          offer: 'A bedroll is not a bed. Build a workbench first, then a bed beside it. You wake where your bed is, and a night in it sharpens you for the next day.', wait: 'The workbench is in the Yard tab. The bed is in Home and wants hides.', done: 'Now that is a bed. Sleep in it at night and you learn faster come morning.' },
+        { id: 'b3', title: 'A place for things', t: 'own', key: ['chest'], n: 1, goal: 'Build a chest', xp: 50, gift: [['wood', 8]],
+          offer: 'Bags tear and graves get lost. Build a chest and keep your spare stone in it. Whatever happens to you, the chest stays full.', wait: 'Chests are in the Home tab. You need the workbench close by.', done: 'Good. A person with a chest is a person with plans.' },
+        { id: 'b4', title: 'Make it a home', t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
+          offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
+    { id: 'nettle', name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] },
+      idle: 'If it moves, it stews. If it does not move, it garnishes.', quests: [
+        { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
+          offer: 'Hungry people make bad decisions. Hunt a hare or two, cook the meat at a fire, and bring me three for the pot.', wait: 'Stand by a lit fire with raw meat and tap Cook.', done: 'Mm. A bit burnt. Perfect. Have some berries for the road.' },
+        { id: 'n2', title: 'Frostberries', t: 'deliver', key: 'berry', n: 6, goal: 'Bring 6 frostberries', xp: 45, gift: [['cooked', 3]],
+          offer: 'The blue berries on the bushes: bring me six. They keep all winter and they stop the stew tasting only of hare.', wait: 'Hit a berry bush to pick it. They grow back.', done: 'Lovely. Sharp as a slap. Here, a proper meal.' },
+        { id: 'n3', title: 'Grow your own', t: 'own', key: ['plot'], n: 2, goal: 'Plant 2 garden plots', xp: 60, gift: [['berry', 6]],
+          offer: 'Picking bushes is for visitors. Plant two garden plots by your house. A plot costs one wood and one berry and gives three berries back, again and again.', wait: 'Plots are in the Yard tab of BUILD.', done: 'A gardener! We will make a cook of you yet.' },
+        { id: 'n4', title: 'Through the night', t: 'survive', n: 1, goal: 'Survive until dawn', xp: 80, gift: [['cooked', 4]],
+          offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
+  ],
+  2: [
+    { id: 'vara', name: 'Vara', role: 'Cinder-smith', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
+      idle: 'Everything here is either on fire or about to be.', quests: [
+        { id: 'v1', title: 'Sparks', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 80, gift: [['ember', 3]],
+          offer: 'You climbed. Good. The ember sprites keep drifting into my forge and lighting things I did not want lit. Put out four.', wait: 'They spit fire in a line. Keep moving sideways.', done: 'Quieter already. Keep these embers, they burn hot.' },
+        { id: 'v2', title: 'Red veins', t: 'deliver', key: 'cinder', n: 4, goal: 'Bring 4 cinderite', xp: 90, gift: [['iron', 3]],
+          offer: 'Cinderite. Black rock with red veins, up on the crags. Bring me four pieces and I will show you what real armour looks like.', wait: 'The black crags, north. You need a pick.', done: 'Beautiful. Feel that heat? Forge a Cinderplate from the MENU when you can.' },
+        { id: 'v3', title: 'Tusk and hide', t: 'hunt', key: 'boar', n: 3, goal: 'Bring down 3 char boars', xp: 100, gift: [['hide', 3]],
+          offer: 'Char boars. They scrape the ground, then charge in a straight line. Let them hit a rock and they daze themselves. Bring down three.', wait: 'Stand in front of a boulder, then step aside.', done: 'Hah! Good hides, these. Tough as the beasts.' },
+        { id: 'v4', title: 'The Cinder Stag', t: 'boss', key: 'stag', n: 1, goal: 'Defeat the Cinder Stag', xp: 220, gift: [['cinder', 4], ['iron', 3]],
+          offer: 'The Ember Bell calls the Cinder Stag. Sidestep its charge, dash through the rings of fire, and do not stand in what it leaves behind.', wait: 'Cinderplate keeps the burning ground off you.', done: 'You felled the Stag. I will be telling that one for years. Take what the forge can spare.' }] },
+  ],
+};
+let npcs = [], talkNpc = null;
+function placeNpcs() {
+  npcs = (NPC_DEFS[FLOOR] || []).map(d => { let x = world.spawn.x + d.at[0], y = world.spawn.y + d.at[1];
+    for (let k = 0; k < 10 && !walkable(x, y); k++) { x += (world.spawn.x - x) * 0.2; y += (world.spawn.y + 16 - y) * 0.2; }
+    return { ...d, npc: true, x, y, face: 'down', walk: 0, moving: false, trail: [], art: avatar(d.look) }; });
+}
+placeNpcs();
+const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; return s; };
+const npcQuest = n => n.quests.find(q => !nq().done[q.id]);
+function nqProg(q) {
+  const st = nq().on[q.id]; if (!st) return 0;
+  const v = q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
+    : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
+  return Math.max(0, Math.min(q.n, v));
+}
+function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
+function openTalk(n) { talkNpc = n; closeChest(); closeJobs(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+function closeTalk() { talkNpc = null; $('#talk').classList.remove('open'); }
+let talkKey = '';
+function renderTalk() {
+  const n = talkNpc; if (!n) return;
+  const q = npcQuest(n), st = npcState(n), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
+  const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
+  $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : '◆'} ${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').className = q ? st : 'hide';
+  $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
+}
+$('#talk').addEventListener('click', e => {
+  const b = e.target.closest('[data-talk]'); if (!b || !talkNpc) return;
+  const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
+  if (a === 'accept' && q) { nq().on[q.id] = { base: q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); closeTalk(); renderQuest(); save(); return; }
+  if (a === 'done' && q && nqProg(q) >= q.n) {
+    if (q.t === 'deliver') P.inv[q.key] -= q.n;
+    delete nq().on[q.id]; nq().done[q.id] = 1; P.stats.npcDone = (P.stats.npcDone || 0) + 1;
+    for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#ffd23a', 16, 55, 0.8, -20);
+    banner('QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
+    talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
+  }
+  closeTalk(); sfx('ui');
+});
+function npcTick() { // camp folk turn to face you; an open talk closes when you walk off
+  for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else n.face = 'down'; }
+  if (talkNpc) { if (P.dead || dist(talkNpc, P) > 50) closeTalk(); else renderTalk(); }
+}
+function drawNpcMark(n, ox, oy) { // "!" a quest to give, "?" one to hand in (grey while you are still on it)
+  const st = npcState(n); if (st === 'none') return;
+  const x = Math.round(n.x - ox), y = Math.round(n.y - oy - 44 + Math.sin(time * 4 + n.x) * 1.5), c = st === 'busy' ? '#8a94a4' : '#ffd23a', R = (col, a, b, w, h) => { vx.fillStyle = col; vx.fillRect(x + a, y + b, w, h); };
+  if (st === 'offer') { R('#141a2a', -2, -1, 5, 10); R(c, -1, 0, 3, 5); R(c, 0, 5, 1, 1); R(c, -1, 7, 3, 1); R(c, 0, 6, 1, 3); R('#141a2a', 0, 6, 1, 1); R('#fff1b8', -1, 0, 1, 3); }
+  else { R('#141a2a', -3, -1, 7, 11); R(c, -2, 0, 5, 2); R(c, 1, 2, 2, 2); R(c, 0, 4, 2, 2); R(c, 0, 8, 2, 1); R('#141a2a', -1, 1, 2, 1); R(c, -2, 1, 1, 2); }
+}
 /* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
 const JOB_POOL = {
   1: [['hunt', 'slime', 4, 'Clear out 4 frost slimes'], ['hunt', 'hare', 3, 'Hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Put down 2 rime wolves (they come at night)'], ['hunt', 'shade', 2, 'Banish 2 shades (they come at night)'],
@@ -1223,7 +1324,7 @@ function jobsNow() {
   for (let i = 0; i < 3; i++) if (!list[i]) list[i] = rollJob(list);
   return list;
 }
-function openJobs(o) { jobsOpen = o; closeChest(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
+function openJobs(o) { jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
 function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
 function renderJobs() {
   if (!jobsOpen) return;
@@ -1350,6 +1451,7 @@ const MENU = {
     </div><div>
       <div class="sec">Quest</div>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
+      ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
     </div></div>`;
@@ -2095,6 +2197,7 @@ function draw() {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) if (!o.gone) list.push({ y: o.type === 'bed' || o.type === 'grave' ? o.y - 6 : o.y, o });
   for (const e of enemies) if (inView(e.x, e.y)) list.push({ y: e.y, e });
   for (const b of bots) if (inView(b.x, b.y)) list.push({ y: b.y, b });
+  for (const n of npcs) if (inView(n.x, n.y)) list.push({ y: n.y, n });
   for (const [, p] of net.peers) if (inView(p.rx, p.ry)) list.push({ y: p.ry, p });
   list.push({ y: P.y, me: true });
   list.sort((a, b) => a.y - b.y);
@@ -2214,6 +2317,7 @@ function draw() {
         vx.globalAlpha = 1;
       }
     } else if (it.b) drawPerson(it.b, it.b.art, ox, oy, { flash: it.b.iT > 0.4 });
+    else if (it.n) { drawPerson(it.n, it.n.art, ox, oy); drawNpcMark(it.n, ox, oy); }
     else if (it.p) {
       const p = it.p; let art = peerArt.get(p.id); if (!art || art.key !== JSON.stringify(p.look)) { art = avatar(p.look || {}); art.key = JSON.stringify(p.look); peerArt.set(p.id, art); }
       drawPerson({ x: p.rx, y: p.ry, face: p.face || 'down', moving: p.moving, walk: time * 8, trail: [] }, art, ox, oy, { ghost: p.dead });
@@ -2305,6 +2409,7 @@ function draw() {
   const sc = S * DPR, toS = (x, y) => [(x - ox) * sc, (y - oy) * sc];
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
+  for (const n of npcs) if (inView(n.x, n.y)) { const [x, y] = toS(n.x, n.y - 32); label(x, y, n.name, '#ffd98a', 10); }
   for (const b of bots) if (inView(b.x, b.y)) { const [x, y] = toS(b.x, b.y - 32); label(x, y, b.name, '#cfe0f2', 10); if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { const [x, y] = toS(p.rx, p.ry - 32); label(x, y, '● ' + (p.name || 'Wanderer') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y - 32); label(x, y, P.name || 'You', '#ffe08a', 10); }
@@ -2373,11 +2478,12 @@ function bubble(x, y, txt) {
 const mini = $('#mini'), mx = mini.getContext('2d');
 let hudT = 0, lastUse = '';
 const artBtns = [...document.querySelectorAll('#btns .art')];
-function renderQuest() {
-  const q = QUESTS[P.quest], el = $('#quest');
-  if (!q) { el.innerHTML = `<b>★ Free roam</b><small>All quests done. Chase feats in your BAG.</small>`; return; }
-  const p = Math.min(q.goal, q.prog());
-  el.innerHTML = `<b>${q.text}${q.goal > 1 ? ` <em>${p}/${q.goal}</em>` : ''}</b><small>${q.tip}</small>`;
+let questHtml = '';
+function renderQuest() { // the main quest, then up to three quests from the camp folk
+  const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
+  let h = q ? `<b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b><small>${q.tip}</small>` : on.length ? '' : `<b>★ Free roam</b><small>${npcs.some(n => npcState(n) === 'offer') ? 'The camp folk have work for you. Look for the gold !' : 'All quests done. Chase feats and jobs.'}</small>`;
+  h += on.slice(0, 3).map(x => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em></div>`; }).join('');
+  if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
 }
 function hud(dt) {
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
@@ -2402,7 +2508,7 @@ function hud(dt) {
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
   const ua = useAction().k; if (ua !== lastUse) { lastUse = ua; $('#bUse').textContent = ua; $('#bUse').classList.toggle('hot', ua !== 'Eat'); }
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
-  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick();
+  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `F${FLOOR} · <b>${clock.night ? '☾' : '☀'}</b> Day ${clock.day} · ${String(hrs).padStart(2, '0')}:00`;
   $('#lvl').textContent = 'Lv ' + P.lvl; $('#pname').textContent = P.name || 'You';
@@ -2421,6 +2527,7 @@ function hud(dt) {
   if (bed && !bed.gone) dot(bed.x, bed.y, '#d8403a', 3);
   if (grave) dot(grave.x, grave.y, '#c3cfe0', 4);
   for (const b of bots) dot(b.x, b.y, b.art.scarf[0], 3);
+  for (const n of npcs) { const st = npcState(n); if (st === 'offer' || st === 'ready') dot(n.x, n.y, '#ffd23a', 3); }
   for (const [, p] of net.peers) dot(p.rx, p.ry, '#3ddc84', 3);
   if (qtCache && !(qtCache.dead || qtCache.gone)) dot(qtCache.x, qtCache.y, '#ffd23a', 3);
   if (boss) dot(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 6);
@@ -2449,6 +2556,7 @@ function drawBigMap() {
   if (bed && !bed.gone) pin(bed.x, bed.y, '#d8403a', 'Bed', 11, 2);
   if (grave) pin(grave.x, grave.y, '#c3cfe0', 'Your grave', 12, 3);
   for (const b of bots) pin(b.x, b.y, b.art.scarf[0], '', 8);
+  for (const n of npcs) pin(n.x, n.y, '#ffd23a', n.name, 10, 2);
   if (qtCache && !(qtCache.dead || qtCache.gone)) pin(qtCache.x, qtCache.y, '#ffd23a', 'Goal', 12, 3);
   if (boss) pin(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 'BOSS', 16, 4);
   for (const p of pins) { x.fillStyle = '#0b1020'; x.fillRect(p.X - p.s / 2 - 2, p.Y - p.s / 2 - 2, p.s + 4, p.s + 4); x.fillStyle = p.col; x.fillRect(p.X - p.s / 2, p.Y - p.s / 2, p.s, p.s); }
