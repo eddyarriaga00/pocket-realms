@@ -13,6 +13,7 @@ export const TILE_COLORS = [
 export const solidTile = t => t <= WATER;
 export const FLOORS = {
   1: { name: 'Frostmere', sub: 'The isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
+  4: { name: 'Glassreach', sub: 'The white waste where the Lattice watches', boss: 'The Mirror', tiles: ['Deep glass', 'Glassmelt', 'Salt', 'Pale meadow', 'Crystal wood', 'Saltflat', 'Glass crag'], seed: 20261207 + 3041 },
   3: { name: 'Tidewood', sub: 'The drowned forest of the Tide Warden', boss: 'The Tide Warden', tiles: ['Deep tide', 'Tidewater', 'Silt', 'Moss meadow', 'Drowned wood', 'Mistflat', 'Wet slate'], seed: 20261207 + 2027 },
   2: { name: 'Ashgrove', sub: 'The burnt wood of the Cinder Stag', boss: 'The Cinder Stag', tiles: ['Deep lava', 'Lava', 'Black sand', 'Ash meadow', 'Charred wood', 'Cinderfield', 'Basalt'], seed: 20261207 + 1009 },
 };
@@ -24,7 +25,11 @@ const TILE_COLORS3 = [
   ['#123f46', '#164a50'], ['#1d6a66', '#227670'], ['#8f978a', '#858d80'], ['#4a8a58', '#52945e'],
   ['#2a5e52', '#25564a'], ['#b9b4cc', '#aeaac2'], ['#565a78', '#4e526e'],
 ];
-export const tileColors = f => f === 2 ? TILE_COLORS2 : f === 3 ? TILE_COLORS3 : TILE_COLORS;
+const TILE_COLORS4 = [
+  ['#2a3e66', '#30477a'], ['#5d8ccc', '#6a98d6'], ['#e4e0d6', '#dad6cc'], ['#a9c6b6', '#b2cebe'],
+  ['#7ea6a8', '#759ca0'], ['#f2f4f8', '#e8ecf2'], ['#9aa6c4', '#8e9aba'],
+];
+export const tileColors = f => f === 2 ? TILE_COLORS2 : f === 3 ? TILE_COLORS3 : f === 4 ? TILE_COLORS4 : TILE_COLORS;
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -137,6 +142,18 @@ const FACE3 = {
   [STONE]: { h: 6, c: ['#6c7090', '#3e4260', '#343852', '#2a2e46'] },
 };
 const FACE3_RGB = {}; for (const k in FACE3) FACE3_RGB[k] = FACE3[k].c.map(hex);
+// Glassreach: salt and pale glass, blue glassmelt in place of water, crystal crags
+const TONES4 = [
+  ['#263a60', '#2c446e', '#33507c'], ['#5484c4', '#6292d0', '#72a2dc'], ['#d6d2c6', '#e4e0d6', '#f0ece4'], ['#9cbaa8', '#a9c6b6', '#b8d4c4'],
+  ['#6c9496', '#7ea6a8', '#8eb6b8'], ['#e2e6ee', '#f0f2f6', '#fbfcfe'], ['#8a96b4', '#9aa6c4', '#acb6d2'],
+].map(p => p.map(hex));
+const SHALLOW4 = ['#a8d4f4', '#8cc0ec', '#78aee2'].map(hex);
+const FACE4 = {
+  [SHORE]: { h: 2, c: ['#bcb8ac', '#a8a498'] }, [GRASS]: { h: 3, c: ['#88a898', '#6e7a86', '#5c6674'] },
+  [FOREST]: { h: 3, c: ['#5e8486', '#5a6476', '#4a5262'] }, [SNOW]: { h: 3, c: ['#ffffff', '#c4ccdc', '#aab4c8'] },
+  [STONE]: { h: 6, c: ['#c4ccec', '#7a86a8', '#6a7698', '#5a6688'] },
+};
+const FACE4_RGB = {}; for (const k in FACE4) FACE4_RGB[k] = FACE4[k].c.map(hex);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
 /* The ground is painted once into one big canvas. Biome edges are jittered, higher ground (crag > snow > meadow >
@@ -144,7 +161,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v
    shoreline pixels are kept in per-tile lists so the foam can be animated cheaply every frame. */
 export function renderGround(w) {
   const S = N * T, c = canvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, s = w.seed, ash = w.floor === 2;
-  const tide = w.floor === 3, TONES_ = ash ? TONES2 : tide ? TONES3 : TONES, SHALLOW_ = ash ? SHALLOW2 : tide ? SHALLOW3 : SHALLOW, FACE_ = ash ? FACE2 : tide ? FACE3 : FACE, FACE_RGB_ = ash ? FACE2_RGB : tide ? FACE3_RGB : FACE_RGB;
+  const tide = w.floor === 3, gl = w.floor === 4, TONES_ = ash ? TONES2 : tide ? TONES3 : gl ? TONES4 : TONES, SHALLOW_ = ash ? SHALLOW2 : tide ? SHALLOW3 : gl ? SHALLOW4 : SHALLOW, FACE_ = ash ? FACE2 : tide ? FACE3 : gl ? FACE4 : FACE, FACE_RGB_ = ash ? FACE2_RGB : tide ? FACE3_RGB : gl ? FACE4_RGB : FACE_RGB;
   const pt = new Uint8Array(S * S), shade = new Float32Array((S / 2) * (S / 2));
   // 1. jittered tile id per pixel (2x2 blocks) and a shading value per block
   for (let by = 0; by < S / 2; by++) for (let bx = 0; bx < S / 2; bx++) {

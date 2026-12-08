@@ -1,6 +1,6 @@
 # The Long Dive
 
-The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Acts I–III (chapters 1–30) are in the game as of v0.10.0. Acts IV and V are planned below.
+The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. Acts I–IV (chapters 1–40) are in the game as of v0.11.0. Act V is planned below.
 
 ## The premise
 
@@ -38,6 +38,8 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 | **Nettle** | Frostmere camp | The camp cook. The only other person who can see the Margin. |
 | **Vara** | Cinderfall, Floor 2 | A smith who climbed alone and is half faded. She keeps a knotted cord of what she still remembers. |
 | **Wren** | Tidewood, Floor 3 | A faded wanderer who remembered her name when the Hollow fell. Keeps the first camp on Floor 3. |
+| **Sable** | Glassreach, Floor 4 | A glass-reader who climbed alone to hear the Lattice think. |
+| **Ada Quill** | (the top) | Diver 0001, who designed the tower and wrote the Margin. |
 | **Maren** | (lost) | Vara's younger sister, diver 0412, who followed her into the dive. |
 | **Corin** | (lost) | Ilsa's shield-bearer. He held the line at the bell so she could run. |
 | **The Author** | (unknown) | Whoever wrote the Margin and built the tower for ten thousand and one. |
@@ -97,22 +99,24 @@ Floor 3 is Tidewood, a drowned forest that no diver had reached. Wren, a faded w
 
 Finishing Act III earns the title **Namekeeper**.
 
-## Act IV · The Error (Floors 6–9) · planned
+## Act IV · The Error (Floor 4, Glassreach) · in the game
 
-The Lattice stops pretending you are not there.
+Floor 4 is Glassreach, a white waste of salt and glass where the Lattice is loudest. Sable, a glass-reader who climbed alone to listen to it think, keeps the camp.
 
-| # | Chapter | What you do | Story beat |
-|---|---|---|---|
-| 31 | **Correction** | Survive an ambush by Lattice sentinels | White, faceless hunters that ignore every other diver. |
-| 32 | **Unwritten Twice** | Recover your gear after waking with an empty bag | The Lattice wipes your record. The ledger still has you, in Pell's ink. It holds. |
-| 33 | **The Cap Breaks** | Raise any skill to level 10 | Being near you lifts the cap for your party. Ilsa grows for the first time since the bell. |
-| 34 | **Vara's Last Knot** | Escort Vara through a storm | She remembers everything, including who she saw on launch night at the top of the tower. |
-| 35 | **The Fourth Page** | Clear every cache on one floor | The Author's name, and that they are inside the tower too. |
-| 36 | **Sentinel Hunt** | Defeat 10 sentinels | Each one drops a blank tag. They are divers the Lattice wiped completely. |
-| 37 | **Write Them Back** | Bring 5 blank tags to Pell | Pell writes names on them from the ledger. Five sentinels lay down their weapons. |
-| 38 | **The Siege** | Defend the camp across three raids in one day | Every camp on every floor is attacked at once. All of them hold. |
-| 39 | **The Mirror** | Defeat the Floor 9 boss | A copy of you with a cap. It cannot learn, and you can. |
-| 40 | **Ninety to Go** | Speak to Nettle | The Margin offers a shortcut: a stair that only the Unwritten can open, straight to the top. |
+| # | Chapter | From | What you do | What you learn |
+|---|---|---|---|---|
+| 31 | **Correction** | Sable | Destroy 5 Lattice sentinels | White, faceless hunters that ignore everyone but you. Each wears a blank tag: they were divers. |
+| 32 | **Unwritten Twice** | Sable | Survive a night on Floor 4 | The Lattice erases your record at midnight. Pell's handwritten ledger restores it. Paper beats glass. |
+| 33 | **The Cap Breaks** | Sable | Raise any skill to level 6 | Wanderers who watch you work start growing again. The cap is breaking. |
+| 34 | **Vara's Last Knot** | Vara (Floor 2) | Bring 3 grilled fish | On launch night Vara saw diver 0001 at the top of the tower, waving everyone back. Diver 0001 is the Margin. |
+| 35 | **The Fourth Page** | Nettle (Floor 1) | Find all 6 caches on one floor | The Author's name: Ada Quill, who designed the tower, went in first, and is fading. |
+| 36 | **Sentinel Hunt** | Sable | Destroy 10 more sentinels | Their blank tags are still warm. The Lattice removed the writing, not the people. |
+| 37 | **Write Them Back** | Pell (Floor 1) | Bring 10 essence for ink | Pell writes twenty names on twenty tags. Twenty sentinels walk into camp holding out their wrists. |
+| 38 | **The Siege** | Sable | Defend the camp from 2 raids | Every camp on every floor is attacked at once. All hold. |
+| 39 | **The Mirror** | Sable | Defeat the Mirror | A capped copy of you. You are never where the Lattice last saw you. |
+| 40 | **Ninety to Go** | Nettle (Floor 1) | Talk to Nettle | Ada's hidden stair runs from Floor 4 to the top. It carries four, and she asked for the cook. |
+
+Finishing Act IV earns the title **the Unmirrored**.
 
 ## Act V · The Gate That Opens Inward (the Stair and Floor 100) · planned
 
@@ -132,5 +136,5 @@ The Lattice stops pretending you are not there.
 ## Notes for building the rest
 
 - A chapter uses the same quest machinery as the camp folk's side quests, so objectives can be: defeat creatures, gather, deliver, build, cook, survive nights, clear a trial, beat a boss, defend a raid, find caches, or any counter in the save.
-- Acts IV and V need Floors 4 and up, new bosses, the sentinels and an escort objective. They are listed in `docs/MISSING.md`.
+- Act V needs the stair, the Author's room, the Lattice's herald and final form, and the ending choice. They are listed in `docs/MISSING.md`.
 - The world, names and story here are PocketRealms' own. The genre is "trapped in a game tower"; nothing is taken from another work.
