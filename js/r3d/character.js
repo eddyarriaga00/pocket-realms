@@ -25,6 +25,38 @@ export function inkMaterial(w = 0.014, color = 0x161a2a) {
   return m;
 }
 
+// Anime shading: two crisp tones instead of a soft ramp, with the shaded side tinted (cool for cloth, warm for skin)
+// rather than just darkened; a thin rim of light on the sunward edge; a band of shine on hair; faces lit almost flat so
+// no blotchy nose and chin shadows. Sun, sky light, shadow maps, lamps and fog all still apply.
+export function patchAnime(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;')
+    .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
+    .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', `
+  vec3 aBase = diffuseColor.rgb, aV = normalize(vViewPosition), aN = normal;
+  #if NUM_DIR_LIGHTS > 0
+    vec3 aL = directionalLights[0].direction, aLc = directionalLights[0].color;
+  #else
+    vec3 aL = vec3(0.0, 1.0, 0.0), aLc = vec3(0.0);
+  #endif
+  if (gSkin > 1.5) aN = normalize(vec3(aN.x, aN.y * 0.12, aN.z + 0.35));
+  float aNdl = dot(aN, aL), aSh = getShadowMask(), aLit = smoothstep(-0.03, 0.03, aNdl + (gSkin > 1.5 ? 0.28 : 0.0)) * mix(1.0, smoothstep(0.25, 0.6, aSh), gSkin > 1.5 ? 0.55 : 1.0);
+  vec3 aSun = aLc * aBase * RECIPROCAL_PI, aTint = gSkin > 0.5 ? vec3(0.98, 0.66, 0.62) : mix(vec3(0.62, 0.58, 0.86), aBase / max(max(aBase.r, max(aBase.g, aBase.b)), 0.05), 0.35);
+  vec3 outgoingLight = reflectedLight.indirectDiffuse * 1.12 + aSun * mix(aTint * 0.42, vec3(1.0), aLit) + max(reflectedLight.directDiffuse - aSun, 0.0) + totalEmissiveRadiance;
+  outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(0.97)), 0.8);
+  float aRim = pow(1.0 - max(dot(normal, aV), 0.0), 3.0) * smoothstep(-0.15, 0.5, dot(normal, aL));
+  outgoingLight += aLc * (0.1 + 0.25 * aBase) * smoothstep(0.52, 0.6, aRim) * aSh * RECIPROCAL_PI;
+  if (gHair > 0.5 || gMetal > 0.5) { float aNh = dot(normal, normalize(aL + aV)); float aBand = gMetal > 0.5 ? smoothstep(0.9, 0.93, aNh) : smoothstep(0.78, 0.83, aNh) * (1.0 - smoothstep(0.93, 0.97, aNh)); outgoingLight += aLc * RECIPROCAL_PI * mix(aBase, vec3(1.0), 0.55) * aBand * aLit * (gMetal > 0.5 ? 0.6 : 0.42); }
+`);
+}
+// a toon material with the anime shading; kind: 0 cloth, 1 hair (shine band), 2 metal (hard glint)
+const AMAT = new Map();
+export function animeMat(color, o = {}, kind = 0) {
+  const key = color + JSON.stringify(o) + kind; let m = AMAT.get(key); if (m) return m;
+  m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o });
+  m.onBeforeCompile = sh => { patchAnime(sh); if (kind) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n ${kind === 1 ? 'gHair' : 'gMetal'} = 1.0;`); };
+  m.customProgramCacheKey = () => 'anime' + kind; AMAT.set(key, m); return m;
+}
+
 export function loadCharacters(base = 'models/') {
   if (TPL) return Promise.resolve(TPL);
   if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'body.glb'), new GLTFLoader().loadAsync(base + 'player.glb')]).then(([gb, gp]) => (TPL = template(gb, gp)));
@@ -58,7 +90,8 @@ function template(gb, gp) {
   }
   const box = new T.Box3(); for (let i = 0; i < n; i++) if (reg[i] === 0) box.expandByPoint(new T.Vector3().fromBufferAttribute(pos, i));
   const headInv = bb['DEF-head'].matrixWorld.clone().invert();
-  return { scene, mesh, reg, tvV, triTV, triBody, clips, height: box.max.y, sets: {}, headInv };
+  if (typeof location !== 'undefined' && /measure/.test(location.search)) { const hb = new T.Box3(), fb = {}; for (let i = 0; i < n; i++) { const v = new T.Vector3().fromBufferAttribute(pos, i); if (reg[i] === 0 && v.y > 1.76) hb.expandByPoint(v); if (reg[i] >= 5) { const k = reg[i] + ':' + tvV[i]; (fb[k] || (fb[k] = new T.Box3())).expandByPoint(v); } } const f = b => [b.min, b.max].map(v => v.toArray().map(x => +x.toFixed(3)).join(' ')).join(' | '); for (const [lo, hi] of [[1.09, 1.13], [0.7, 0.76], [1.5, 1.56]]) { const wb = new T.Box3(); for (let i = 0; i < n; i++) { const v = new T.Vector3().fromBufferAttribute(pos, i); if (reg[i] < 3 && v.y > lo && v.y < hi && Math.abs(v.x) < 0.3) wb.expandByPoint(v); } console.warn('BAND ' + lo + ' ' + f(wb)); } console.warn('HIPS ' + bb['DEF-hips'].getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(3))); console.warn('HEAD ' + f(hb) + ' headbone ' + bb['DEF-head'].getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(3))); for (const k in fb) console.warn('PART ' + k + ' ' + f(fb[k])); }
+  return { scene, mesh, reg, tvV, triTV, triBody, clips, height: box.max.y, sets: {}, headInv, hipsInv: bb['DEF-hips'].matrixWorld.clone().invert() };
 }
 
 const C = h => new T.Color(h);
@@ -79,21 +112,22 @@ uniform vec3 uPal[10]; uniform int uFlags; varying vec3 vRest; flat varying vec2
 vec3 pocketColor() {
   float r = vPart.x, tv = vPart.y, ax = abs(vRest.x), y = vRest.y, z = vRest.z;
   if (r < 0.5) {
-    if (ax > 0.2 && y > 1.2) { if (ax > 0.735) return (uFlags & 2) != 0 ? uPal[0] : uPal[8]; if (ax > 0.7) return uPal[4]; return (uFlags & 1) != 0 ? uPal[0] : (ax < 0.26 ? uPal[3] : uPal[2]); }
+    if (ax > 0.2 && y > 1.2) { if (ax > 0.735) { if ((uFlags & 2) != 0) { gSkin = 1.0; return uPal[0]; } return uPal[8]; } if (ax > 0.7) return uPal[4]; if ((uFlags & 1) != 0) { gSkin = 1.0; return uPal[0]; } return ax < 0.26 ? uPal[3] : uPal[2]; }
     if (y < 0.9) { if (y < 0.03) return uPal[6] * 0.6; if (y < 0.47) return uPal[6]; if (y < 0.51) return uPal[4]; return uPal[5]; }
     if (y < 1.655 || (ax > 0.085 && y < 1.72)) return y > 1.6 && ax < 0.13 ? uPal[4] : uPal[2];
-    return uPal[0];
+    gSkin = y > 1.74 ? 2.0 : 1.0; return uPal[0];
   }
-  if (r < 2.5 && y > 1.115 && y < 1.185) return ax < 0.04 && z > 0.0 ? uPal[9] : uPal[7];
+  if (r < 2.5 && y > 1.115 && y < 1.185) { if (ax < 0.04 && z > 0.0) { gMetal = 1.0; return uPal[9]; } return uPal[7]; }
   if (r < 1.5) { if (y > 1.6) return uPal[4]; if (ax < 0.011 && z > 0.0 && y > 1.185) return uPal[4]; return y < 1.115 ? uPal[3] : uPal[2]; }
   if (r < 2.5) { if ((uFlags & 4) != 0) return y < 0.735 ? uPal[4] : uPal[3]; return y < 0.725 ? uPal[4] : uPal[3]; }
   if (r < 4.5) return y < 0.03 ? uPal[6] * 0.6 : uPal[6];
-  if (r < 5.5) return abs(tv - 24.0) < 0.5 ? uPal[4] : uPal[1] * (0.86 + 0.14 * smoothstep(1.9, 2.15, y));
+  if (r < 5.5) { if (abs(tv - 24.0) < 0.5) return uPal[4]; gHair = 1.0; return uPal[1] * (0.8 + 0.24 * smoothstep(1.85, 2.2, y)); }
   if (r < 6.5) return vec3(0.97, 0.97, 0.99);
   return vec3(0.16, 0.1, 0.12);
 }`).replace('#include <color_fragment>', 'diffuseColor.rgb = pocketColor();');
+    patchAnime(sh);
   };
-  m.customProgramCacheKey = () => 'pocketbody';
+  m.customProgramCacheKey = () => 'pocketbody2';
   return m;
 }
 function geoFor(want) {
@@ -106,45 +140,107 @@ function geoFor(want) {
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.1, 0), 1.6); geo.boundingBox = new T.Box3(new T.Vector3(-1, 0, -1), new T.Vector3(1, 2.4, 1));
   return (TPL.sets[key] = geo);
 }
-// big anime eyes, drawn as layered discs on the face and carried by the head bone
-const EYE = { geo: new T.CircleGeometry(1, 20), white: new T.MeshBasicMaterial({ color: 0xffffff }), ink: new T.MeshBasicMaterial({ color: 0x1a1420 }), mats: {} };
-function makeEyes(ch, look) {
-  const head = ch.bones['DEF-head'], inv = TPL.headInv, col = look.eye || '#3a7be0';
-  const iris = EYE.mats[col] || (EYE.mats[col] = new T.MeshBasicMaterial({ color: col })), irisD = EYE.mats[col + 'd'] || (EYE.mats[col + 'd'] = new T.MeshBasicMaterial({ color: C(col).multiplyScalar(0.5) }));
-  const eyes = [];
-  for (const s of [-1, 1]) {
-    const e = new T.Group(), disc = (mat, rx, ry, x, y, z) => { const m = new T.Mesh(EYE.geo, mat); m.scale.set(rx, ry, 1); m.position.set(x, y, z); e.add(m); return m; };
-    disc(EYE.ink, 0.047, 0.056, 0, 0.004, 0);            // the lash line and outline
-    disc(EYE.white, 0.041, 0.048, 0, 0, 0.001);
-    disc(irisD, 0.031, 0.043, s * -0.004, -0.002, 0.002);
-    disc(iris, 0.027, 0.034, s * -0.004, -0.008, 0.003);
-    disc(EYE.ink, 0.013, 0.02, s * -0.004, -0.002, 0.004);
-    disc(EYE.white, 0.011, 0.013, s * -0.004 + 0.012, 0.018, 0.005);
-    disc(EYE.white, 0.005, 0.006, s * -0.004 - 0.012, -0.02, 0.005);
-    e.position.copy(new T.Vector3(s * 0.078, 1.935, 0.168).applyMatrix4(inv)); e.rotation.y = s * 0.3; e.rotation.x = -0.05;
-    head.add(e); eyes.push(e);
+// The face is drawn, not modelled: each eye is a little painting (lash, shaded white, an iris that runs dark to bright,
+// pupil, two catchlights, a brow in the hair's colour) on a card that rides the head bone, with a second painting for the blink.
+const FACE = { tex: {}, mats: {}, geo: new T.PlaneGeometry(1, 1) };
+const hex = c => '#' + c.getHexString(), mixC = (a, b, k) => hex(C(a).lerp(C(b), k));
+function eyeTex(col, hair, side, shut) {
+  const key = [col, hair, side, shut].join('|'); if (FACE.tex[key]) return FACE.tex[key];
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 176; const x = cv.getContext('2d'), lash = '#2a1a22';
+  x.lineCap = 'round'; x.lineJoin = 'round'; x.save(); if (side > 0) { x.translate(128, 0); x.scale(-1, 1); } // painted as a left eye (outer corner on the left), mirrored for the right
+  x.strokeStyle = mixC(hair, '#1a1018', 0.45); x.lineWidth = 7; x.beginPath(); x.moveTo(12, 34); x.quadraticCurveTo(58, 6, 116, 24); x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(60, 15); x.quadraticCurveTo(96, 14, 118, 24); x.stroke();
+  const top = () => { x.moveTo(10, 118); x.bezierCurveTo(22, 66, 92, 54, 118, 98); };
+  if (shut) { x.strokeStyle = lash; x.lineWidth = 9; x.beginPath(); x.moveTo(10, 112); x.quadraticCurveTo(64, 138, 118, 108); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(12, 113); x.lineTo(2, 122); x.moveTo(24, 121); x.lineTo(17, 132); x.stroke(); }
+  else {
+    x.save(); x.beginPath(); top(); x.bezierCurveTo(112, 150, 40, 164, 10, 118); x.closePath(); x.fillStyle = '#f1f2f8'; x.fill(); x.clip();
+    let g = x.createLinearGradient(0, 62, 0, 120); g.addColorStop(0, 'rgba(70,80,130,.55)'); g.addColorStop(1, 'rgba(70,80,130,0)'); x.fillStyle = g; x.fillRect(0, 50, 128, 80);
+    const cx = 66, cy = 114; g = x.createLinearGradient(0, cy - 46, 0, cy + 44); g.addColorStop(0, mixC(col, '#000010', 0.72)); g.addColorStop(0.45, mixC(col, '#000010', 0.18)); g.addColorStop(0.8, col); g.addColorStop(1, mixC(col, '#ffffff', 0.55));
+    x.beginPath(); x.ellipse(cx, cy, 33, 45, 0, 0, 7); x.fillStyle = g; x.fill(); x.lineWidth = 4; x.strokeStyle = mixC(col, '#000010', 0.7); x.stroke();
+    x.beginPath(); x.ellipse(cx, cy - 2, 13, 20, 0, 0, 7); x.fillStyle = mixC(col, '#000008', 0.86); x.fill();
+    x.beginPath(); x.ellipse(cx, cy + 27, 19, 9, 0, 0, 7); x.fillStyle = mixC(col, '#ffffff', 0.7); x.globalAlpha = 0.75; x.fill(); x.globalAlpha = 1;
+    x.restore();
+    x.strokeStyle = lash; x.lineWidth = 11; x.beginPath(); top(); x.stroke(); x.lineWidth = 7; x.beginPath(); x.moveTo(12, 112); x.lineTo(1, 104); x.moveTo(20, 96); x.lineTo(9, 86); x.stroke();
+    x.lineWidth = 3; x.globalAlpha = 0.7; x.beginPath(); x.moveTo(34, 152); x.quadraticCurveTo(66, 162, 98, 146); x.stroke(); x.globalAlpha = 1;
+    x.strokeStyle = 'rgba(160,84,74,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 70); x.quadraticCurveTo(62, 46, 108, 64); x.stroke();
   }
-  return eyes;
+  x.restore();
+  if (!shut) { const cx = side > 0 ? 62 : 66; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(cx - 13, 94, 9, 12, -0.3, 0, 7); x.fill(); x.beginPath(); x.ellipse(cx + 15, 132, 5, 5, 0, 0, 7); x.fill(); } // catchlights sit on the same side of both eyes
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return (FACE.tex[key] = t);
+}
+function mouthTex(kind) {
+  const key = 'm' + kind; if (FACE.tex[key]) return FACE.tex[key];
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 32; const x = cv.getContext('2d'); x.lineCap = 'round'; x.strokeStyle = '#8a3f44'; x.lineWidth = 3.2;
+  x.beginPath(); if (kind === 1) { x.moveTo(20, 15); x.lineTo(44, 15); } else if (kind === 2) { x.moveTo(18, 12); x.quadraticCurveTo(32, 26, 46, 12); x.closePath(); x.fillStyle = '#b8565a'; x.fill(); } else { x.moveTo(16, 12); x.quadraticCurveTo(32, 22 + kind, 48, 12); } x.stroke();
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return (FACE.tex[key] = t);
+}
+const faceMat = map => { const k = map.uuid; return FACE.mats[k] || (FACE.mats[k] = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); };
+function makeEyes(ch, look) {
+  const head = ch.bones['DEF-head'], col = look.eye || '#3a7be0', hair = look.hair || '#e8e8f0', eyes = [];
+  const face = new T.Group(); face.applyMatrix4(TPL.headInv); head.add(face); // authored in the body's rest space
+  for (const s of [-1, 1]) {
+    const open = faceMat(eyeTex(col, hair, s, 0)), shut = faceMat(eyeTex(col, hair, s, 1)), e = new T.Mesh(FACE.geo, open);
+    e.scale.set(0.116, 0.1595, 1); e.position.set(s * 0.079, 1.944, 0.173); e.rotation.set(-0.06, s * 0.34, 0); e.renderOrder = 2; e.userData = { open, shut }; face.add(e); eyes.push(e);
+  }
+  const m = new T.Mesh(FACE.geo, faceMat(mouthTex([0, 3, 1, 5, 2][(look.face | 0) % 5]))); m.scale.set(0.07, 0.035, 1); m.position.set(0, 1.838, 0.176); m.rotation.x = 0.12; m.renderOrder = 2; face.add(m);
+  ch.face = face; return eyes;
 }
 
-const inkMat = inkMaterial(0.013), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
+// Anime hair: over the model's close cap go sculpted locks, each a curved, tapering, flattened horn: a swept fringe,
+// a lock in front of each ear, and a back that depends on the style (spikes, a bob, long hair, a ponytail).
+const HC = new T.Vector3(0, 1.97, 0), HAIRGEO = {};
+const sp = (az, el, r = 1) => new T.Vector3(Math.sin(az) * Math.cos(el) * 0.176 * r, 1.97 + Math.sin(el) * 0.16 * r, Math.cos(az) * Math.cos(el) * 0.186 * r - 0.004);
+function lockGeo(out, p0, pc, p1, w, th) {
+  const SEG = 7, RAD = 6, base = out.pos.length / 3, P = new T.Vector3(), Tn = new T.Vector3(), O = new T.Vector3(), S = new T.Vector3();
+  for (let i = 0; i <= SEG; i++) { const u = i / SEG, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+    P.set(0, 0, 0).addScaledVector(p0, a).addScaledVector(pc, b).addScaledVector(p1, c); Tn.copy(pc).sub(p0).multiplyScalar(2 * (1 - u)).addScaledVector(new T.Vector3().copy(p1).sub(pc), 2 * u).normalize();
+    O.copy(P).sub(HC); O.addScaledVector(Tn, -O.dot(Tn)).normalize(); S.crossVectors(Tn, O).normalize();
+    const k = Math.pow(1 - u, 0.75) * (0.5 + 0.5 * Math.min(1, u * 5)) + 0.012;
+    for (let j = 0; j < RAD; j++) { const q = j / RAD * Math.PI * 2, cs = Math.cos(q), sn = Math.sin(q); out.pos.push(P.x + S.x * cs * w * k + O.x * sn * th * k, P.y + S.y * cs * w * k + O.y * sn * th * k, P.z + S.z * cs * w * k + O.z * sn * th * k); } }
+  for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) { const a = base + i * RAD + j, b = base + i * RAD + (j + 1) % RAD; out.idx.push(a, a + RAD, b, b, a + RAD, b + RAD); }
+}
+function hairGeo(style) {
+  if (HAIRGEO[style]) return HAIRGEO[style];
+  const out = { pos: [], idx: [] }, L = (a, b, c, w, th = w * 0.42) => lockGeo(out, a, b, c, w, th); let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  // the fringe, swept a little to one side, longer towards the temples
+  for (const az of [-0.92, -0.62, -0.33, -0.05, 0.24, 0.52, 0.8, 1.02]) { const side = Math.abs(az + 0.05), el = 0.2 - side * 0.42 - r() * 0.06; L(sp(az * 0.7, 1.12), sp(az * 0.95, 0.72, 1.26), sp(az + 0.1, el, 1.1), 0.062 + r() * 0.014, 0.024); }
+  for (const s of [-1, 1]) { L(sp(s * 1.15, 0.85), sp(s * 1.3, 0.1, 1.22), new T.Vector3(s * 0.168, 1.775, 0.1), 0.05, 0.022); L(sp(s * 1.5, 0.9), sp(s * 1.55, 0.1, 1.2), new T.Vector3(s * 0.185, 1.83, 0.02), 0.06, 0.024); }
+  const backs = [-1.95, -2.4, -2.85, 3.14, 2.85, 2.4, 1.95];
+  if (style === 'spiky') {
+    for (const az of [1.2, 1.75, 2.3, 2.85, -2.85, -2.3, -1.75, -1.2]) for (const el of [0.25, 0.85]) { const a = az + (r() - 0.5) * 0.3, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.1).add(new T.Vector3(0, 0.05, 0)), root.clone().addScaledVector(o, 0.19 + r() * 0.05).add(new T.Vector3(0, -0.03 + el * 0.07, -0.03)), 0.085, 0.045); }
+    for (const [x, z] of [[-0.07, 0.03], [0.06, -0.02], [0, -0.09], [0.02, 0.09]]) L(new T.Vector3(x, 2.1, z), new T.Vector3(x * 1.6, 2.22, z * 1.5), new T.Vector3(x * 2.4 + 0.02, 2.25 + r() * 0.03, z * 2.6), 0.075, 0.04);
+    for (const az of backs) L(sp(az, 0.2), sp(az, -0.5, 1.2), sp(az, -0.95, 1.12), 0.08, 0.03);
+  } else if (style === 'long') {
+    for (const az of [-1.7, ...backs, 1.7]) { const x = Math.sin(az) * 0.19, z = Math.cos(az) * 0.2; L(sp(az, 0.55), sp(az, -0.45, 1.45), new T.Vector3(x * 0.95, 1.36 + r() * 0.07, z - 0.05), 0.105, 0.04); }
+    for (const s of [-1, 1]) L(sp(s * 1.3, 0.7), sp(s * 1.4, -0.3, 1.25), new T.Vector3(s * 0.16, 1.5, 0.11), 0.055, 0.024);
+  } else if (style === 'ponytail') {
+    for (const az of backs) L(sp(az, 0.5), sp(az, 0.1, 1.2), sp(az * 0.6 + (az > 0 ? 1.25 : -1.25), 0.42, 1.0).setZ(-0.19), 0.085, 0.03);
+    L(new T.Vector3(0, 2.07, -0.15), new T.Vector3(0, 2.16, -0.5), new T.Vector3(0.02, 1.5, -0.36), 0.1, 0.07); L(new T.Vector3(0, 2.06, -0.16), new T.Vector3(0.05, 2.1, -0.44), new T.Vector3(-0.05, 1.62, -0.3), 0.07, 0.05);
+  } else if (style !== 'fringe') for (const az of backs) L(sp(az, 0.5), sp(az, -0.35, 1.22), sp(az, -0.9, 1.1), 0.095, 0.032);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[style] = g);
+}
+const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1 }, hairInk = inkMaterial(0.007, 0x241a26);
+function makeHair(ch, look, style) {
+  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, animeMat(look.hair || '#e8e8f0', {}, 1)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, hairInk)); ch.gear.hair = m;
+}
+
+const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
 // look: { skin, hair, style, coat, trim, legs, boots, eye, face (0-7), scarf, cape, sword, height }
 export function makeCharacter(look = {}) {
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const style = HAIR[look.style] ? look.style : STYLE_MAP[look.style] || 'spiky', fN = (look.face | 0) % 5;
-  const want = [HAIR[style], 26 + fN, look.band ? 24 : 0].filter(Boolean);
+  const want = [PROC_HAIR[style] ? HAIR.short : HAIR[style], look.band ? 24 : 0].filter(Boolean);
   const geo = geoFor(want);
   mesh.geometry = geo; mesh.material = bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
   const ink = new T.SkinnedMesh(geo, inkMat); ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);
   const bones = {}; mesh.skeleton.bones.forEach(b => { bones[bk(b.name)] = b; });
   const k = (look.height || 1.72) / (TPL.height + 0.1); body.scale.setScalar(k);
-  bones['DEF-head'].scale.setScalar(look.head || 1.3);
+  bones['DEF-head'].scale.setScalar(look.head || 1.16);
   const mixer = new T.AnimationMixer(body), acts = {};
   for (const [name, clip] of Object.entries(TPL.clips)) { const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[name] = a; }
   for (const n of ['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']) if (acts[n]) { acts[n].setLoop(T.LoopOnce, 1); acts[n].clampWhenFinished = true; }
   const ch = { root, body, mesh, bones, mixer, acts, cur: null, w: {}, look, gear: {}, blinkT: 2 + Math.random() * 3, swingT: 0, swingK: 0, t: Math.random() * 10 };
-  const toon = (color, o = {}) => new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o });
+  const toon = (color, o = {}, kind = 0) => animeMat(color, o, kind);
   const hang = (bone, m) => { bones[bone].add(m); return m; };
   if (look.scarf) { // a scarf round the neck, its tail down the back
     const s = new T.Group(), m = toon(look.scarf, { side: T.DoubleSide });
@@ -157,7 +253,7 @@ export function makeCharacter(look = {}) {
     const cape = new T.Mesh(cg, m); cape.position.set(0, 0.16, -0.13); cape.rotation.x = 0.16; hang('DEF-spine003', cape); ch.gear.cape = cape; cape.castShadow = true;
   }
   if (look.sword !== false) { // a blade for the right hand
-    const sw = new T.Group(), steel = toon(look.blade || '#dfe9f5'), dark = toon('#2a3148'), gold = toon('#e0b23a');
+    const sw = new T.Group(), steel = toon(look.blade || '#dfe9f5', {}, 2), dark = toon('#2a3148'), gold = toon('#e0b23a', {}, 2);
     const blade = new T.Mesh(new T.BoxGeometry(0.045, 0.82, 0.012), steel); blade.position.y = 0.5; sw.add(blade);
     const tip = new T.Mesh(new T.ConeGeometry(0.0225, 0.09, 4), steel); tip.position.y = 0.955; tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4; sw.add(tip);
     const guard = new T.Mesh(new T.BoxGeometry(0.2, 0.03, 0.04), gold); guard.position.y = 0.085; sw.add(guard);
@@ -168,8 +264,16 @@ export function makeCharacter(look = {}) {
     sw.userData.rest = () => { sw.position.set(0, 0.09, 0.02); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
   }
-  ch.eyes = makeEyes(ch, look);
-  ch.setEyes = shutNow => { for (const e of ch.eyes) e.scale.y = shutNow ? 0.12 : 1; };
+  ch.eyes = makeEyes(ch, look); makeHair(ch, look, style);
+  if (look.tails !== false) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
+    const AZ = 16, YS = 5, pos = [], col = [], idx = [], cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
+    for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
+    for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const tails = new T.Mesh(g, animeMat('#ffffff', { vertexColors: true, side: T.DoubleSide })); tails.castShadow = true; tails.userData.base = Float32Array.from(pos);
+    const hold = new T.Group(); hold.applyMatrix4(TPL.hipsInv); hold.add(tails, new T.Mesh(g, hairInk)); bones['DEF-hips'].add(hold); ch.gear.tails = tails;
+  }
+  ch.setEyes = shutNow => { for (const e of ch.eyes) e.material = shutNow ? e.userData.shut : e.userData.open; };
   return ch;
 }
 
@@ -203,6 +307,9 @@ export function animate(ch, dt, st = {}) {
     if (sw) { sw.userData.rest(); sw.quaternion.slerp(_q2.identity(), w); }
   } else if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
   if (ch.gear.cape) { const pa = ch.gear.cape.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const y = -pa.getY(i); pa.setZ(i, -y * (0.12 + Math.min(0.6, sp * 0.1)) + Math.sin(ch.t * 3 + y * 5 + pa.getX(i) * 3) * 0.035 * y * (1 + sp * 0.3)); } pa.needsUpdate = true; ch.gear.cape.geometry.computeVertexNormals(); }
+  if (ch.gear.tails && (sp > 0.05 || ch.tailsMoved || (ch.tailF = (ch.tailF | 0) + 1) % 3 === 0)) { const g = ch.gear.tails.geometry, pa = g.attributes.position.array, b = ch.gear.tails.userData.base, back = Math.min(0.22, sp * 0.034);
+    for (let i = 0; i < pa.length; i += 3) { const d = (1.125 - b[i + 1]) * 2, w = Math.sin(ch.t * (2.2 + sp * 0.8) + b[i] * 9 + b[i + 2] * 7) * (0.012 + Math.min(0.03, sp * 0.006)) * d; pa[i] = b[i] * (1 + w); pa[i + 2] = b[i + 2] * (1 + w) - d * d * back; pa[i + 1] = b[i + 1] + d * d * back * 0.35; }
+    g.attributes.position.needsUpdate = true; ch.tailsMoved = sp > 0.05; }
   if (ch.gear.tail) ch.gear.tail.rotation.x = 0.25 + Math.min(0.9, sp * 0.16) + Math.sin(ch.t * 4) * 0.08;
   if ((ch.blinkT -= dt) < 0) { ch.setEyes(ch.blinkT > -0.12); if (ch.blinkT < -0.12) ch.blinkT = 2 + Math.random() * 4; }
 }

@@ -2,7 +2,7 @@
 // simple shapes, painted per vertex and shaded in flat toon bands so they sit with the anime characters.
 import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GRAD, inkMaterial } from './character.js';
+import { GRAD, inkMaterial, patchAnime } from './character.js';
 
 const C = new T.Color(), C2 = new T.Color();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -22,6 +22,8 @@ function paint(g, fn) {
 }
 const smooth = g => { g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4); g.computeVertexNormals(); return g.toNonIndexed(); };
 const flat = g => { g.computeVertexNormals(); return g; };
+// leaves shade as one soft mass, not facet by facet: bend each normal towards 'away from the middle of the canopy'
+function puff(g, cx, cy, cz, k = 0.75) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { V.set(p.getX(i) - cx, p.getY(i) - cy, p.getZ(i) - cz).normalize(); S3.set(n.getX(i), n.getY(i), n.getZ(i)).lerp(V, k).normalize(); n.setXYZ(i, S3.x, S3.y, S3.z); } return g; }
 function warp(g, amt, seed = 0) { // push each vertex in or out; shared corners move together
   g = prep(g); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (h3(q3(x) + seed, q3(y), q3(z)) - 0.5) * amt; p.setXYZ(i, x * k, y * k, z * k); }
@@ -51,7 +53,7 @@ export function pineGeo(pal, snowy, seed = 1) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y < -h / 2 + 0.01 && (x || z)) { const j = h3(q3(x) + seed, k, q3(z)); p.setXYZ(i, x * (0.82 + j * 0.36), y - j * 0.22, z * (0.82 + j * 0.36)); } }
     g = place(g, (r() - 0.5) * 0.12, y0 + h / 2, (r() - 0.5) * 0.12, 1, 1, 1, 0, rot, 0);
     g = paint(g, (x, y, z, ny) => { const t = (y - y0) / h, base = mixc(pal.leaf[0], pal.leaf[1], t * 1.1 + 0.05).lerp(C2.set(pal.leaf[2]), t > 0.55 ? 0.25 : 0); return snowy && (t > 0.3 || ny > 0.6) ? base.lerp(C2.set(pal.snow), t > 0.5 ? 0.95 : 0.7) : base; });
-    parts.push(smooth(g));
+    parts.push(puff(smooth(g), 0, y0 - 0.4, 0, 0.6));
   }
   return join(parts);
 }
@@ -66,7 +68,7 @@ export function oakGeo(pal, seed = 1, cols = pal.oak) {
     let g = warp(new T.IcosahedronGeometry(1, 1), 0.3, seed + x * 7);
     g = place(g, x + (r() - 0.5) * 0.2, y + (r() - 0.5) * 0.15, z + (r() - 0.5) * 0.2, s, s * 0.82, s, 0, r() * 6, 0);
     g = paint(g, (px, py, pz, ny) => { const t = clamp((py - 1.7) / 2.2 + ny * 0.22); return t > 0.72 ? mixc(cols[1], cols[2], (t - 0.72) * 3.2) : mixc(cols[0], cols[1], t * 1.4); });
-    parts.push(smooth(g));
+    parts.push(puff(smooth(g), 0, 2.3, 0, 0.8));
   }
   return join(parts);
 }
@@ -100,7 +102,7 @@ export function rockGeo(pal, kind = '', seed = 1) {
 export function bushGeo(pal, berries) {
   const parts = [];
   for (const [x, y, z, s] of [[0, 0.3, 0, 0.42], [0.3, 0.24, 0.12, 0.3], [-0.28, 0.25, -0.1, 0.32], [0.05, 0.22, -0.3, 0.26]])
-    parts.push(smooth(paint(place(warp(new T.IcosahedronGeometry(1, 1), 0.28, x * 9 + 2), x, y, z, s, s * 0.85, s), (px, py, pz, ny) => mixc(pal.bush[0], pal.bush[1], py * 1.5 + ny * 0.3))));
+    parts.push(puff(smooth(paint(place(warp(new T.IcosahedronGeometry(1, 1), 0.28, x * 9 + 2), x, y, z, s, s * 0.85, s), (px, py, pz, ny) => mixc(pal.bush[0], pal.bush[1], py * 1.5 + ny * 0.3))), 0, 0.05, 0, 0.8));
   if (berries) for (const [x, y, z] of [[0.2, 0.52, 0.22], [-0.18, 0.5, 0.2], [0.02, 0.66, -0.05], [0.4, 0.36, -0.05], [-0.36, 0.4, -0.15], [0.1, 0.42, 0.4], [-0.1, 0.38, -0.46]])
     parts.push(smooth(paint(place(new T.IcosahedronGeometry(0.07, 1), x, y, z), (px, py, pz, ny) => mixc(pal.berry, '#ffffff', ny > 0.6 ? 0.45 : 0))));
   return join(parts);
@@ -108,10 +110,10 @@ export function bushGeo(pal, berries) {
 // a tuft of grass: blades that taper, bright at the tip. Normals point up so a tuft is lit like the ground it grows from
 export function tuftGeo() {
   const pos = [], col = [], nor = [], r = rnd(9);
-  for (let b = 0; b < 5; b++) {
-    const a = b * 1.256 + r() * 0.6, d = b ? 0.1 + r() * 0.08 : 0, h = 0.3 + r() * 0.26, w = 0.045, lean = 0.1 + r() * 0.16, cx = Math.cos(a) * d, cz = Math.sin(a) * d, px = Math.cos(a + 1.6), pz = Math.sin(a + 1.6), lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
+  for (let b = 0; b < 7; b++) {
+    const a = b * 0.9 + r() * 0.6, d = b ? 0.1 + r() * 0.08 : 0, h = 0.32 + r() * 0.3, w = 0.06, lean = 0.1 + r() * 0.16, cx = Math.cos(a) * d, cz = Math.sin(a) * d, px = Math.cos(a + 1.6), pz = Math.sin(a + 1.6), lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
     const P0 = [cx - px * w, 0, cz - pz * w], P1 = [cx + px * w, 0, cz + pz * w], P2 = [cx + lx * 0.4 - px * w * 0.6, h * 0.55, cz + lz * 0.4 - pz * w * 0.6], P3 = [cx + lx * 0.4 + px * w * 0.6, h * 0.55, cz + lz * 0.4 + pz * w * 0.6], P4 = [cx + lx, h, cz + lz];
-    for (const [v, k] of [[P0, 0.55], [P1, 0.55], [P2, 0.9], [P1, 0.55], [P3, 0.9], [P2, 0.9], [P2, 0.9], [P3, 0.9], [P4, 1.25]]) { pos.push(...v); col.push(k, k, k); nor.push(0, 1, 0); }
+    for (const [v, k] of [[P0, 0.78], [P1, 0.78], [P2, 1.0], [P1, 0.78], [P3, 1.0], [P2, 1.0], [P2, 1.0], [P3, 1.0], [P4, 1.38]]) { pos.push(...v); col.push(k, k, k); nor.push(0, 1, 0); }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
 }
@@ -124,7 +126,7 @@ export function flowerGeo() {
 
 /* ---------- mesh helpers for buildings and creatures ---------- */
 const MATS = new Map(), GEOS = new Map();
-export function tm(color, o) { const k = color + (o ? JSON.stringify(o) : ''); let m = MATS.get(k); if (!m) { m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o }); MATS.set(k, m); } return m; }
+export function tm(color, o) { const k = color + (o ? JSON.stringify(o) : ''); let m = MATS.get(k); if (!m) { m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o }); m.onBeforeCompile = patchAnime; m.customProgramCacheKey = () => 'animeprop'; MATS.set(k, m); } return m; }
 export function gm(color, opacity = 1, add = false) { const k = 'g' + color + opacity + add; let m = MATS.get(k); if (!m) { m = new T.MeshBasicMaterial({ color, transparent: opacity < 1 || add, opacity, blending: add ? T.AdditiveBlending : T.NormalBlending, depthWrite: !(opacity < 1 || add), fog: !add }); MATS.set(k, m); } return m; }
 const geo = (k, mk) => { let g = GEOS.get(k); if (!g) { g = mk(); GEOS.set(k, g); } return g; };
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); if (!m.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } return o; };

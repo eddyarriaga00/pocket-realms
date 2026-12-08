@@ -3,8 +3,9 @@
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, animate, swing, GRAD } from './character.js';
+import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime } from './character.js';
 import { NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
+import { createPost } from './post.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
@@ -36,7 +37,8 @@ export async function createR3D(G) {
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
   let prK = 1, slowT = 0, fastT = 0, showing = 0;
-  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
+  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -45,7 +47,7 @@ export async function createR3D(G) {
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSun, uSunDir; uniform float uStars;
       void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(uHor, uTop, pow(h, 0.5)); float s = max(dot(d, uSunDir), 0.0);
-        c += uSun * (smoothstep(0.9988, 0.9993, s) * 1.6 + pow(s, 40.0) * 0.22);
+        c += uSun * (smoothstep(0.9986, 0.9992, s) * 3.0 + pow(s, 60.0) * 0.4 + pow(s, 6.0) * 0.12);
         vec3 p = floor(d * 150.0); float st = step(0.997, fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453)); c += st * uStars * smoothstep(0.02, 0.3, h);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -61,8 +63,9 @@ export async function createR3D(G) {
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   const gy = (px, py) => Math.max(hRaw(px / TS, py / TS), WL + 0.04); // where feet stand: the ground, or just over the water on a bridge
   const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
-    m.onBeforeCompile = s => { s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
+    m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_G = natMat(true);
+  const GRASSN = mobile ? 6500 : 9500;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => { s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
@@ -120,7 +123,7 @@ export async function createR3D(G) {
     for (const v of [0, 1]) { nat('pine' + v, pineGeo(pal, false, v + 1), 900, true); nat('pineS' + v, pineGeo(pal, true, v + 1), 500, true); nat('oak' + v, oakGeo(pal, v + 1), 260, true); }
     nat('charred', charredGeo(pal, 2), 900, true); nat('stump', stumpGeo(pal), 200); nat('rock', rockGeo(pal, '', 1), 300); nat('rockS', rockGeo(pal, 'snow', 2), 300); nat('ore', rockGeo(pal, 'ore', 3), 200);
     nat('basalt', rockGeo(pal, 'basalt', 4), 300); nat('cinder', rockGeo(pal, 'cinder', 5), 200); nat('bushB', bushGeo(pal, true), 400); nat('bush', bushGeo(pal, false), 400);
-    grass = new T.InstancedMesh(tuftGeo(), grassMat, 6500); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
+    grass = new T.InstancedMesh(tuftGeo(), grassMat, GRASSN); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
     flowers = new T.InstancedMesh(flowerGeo(), grassMat, 500); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
@@ -153,18 +156,18 @@ export async function createR3D(G) {
     }
     for (const k in NAT) { const A = NAT[k]; A.s.count = A.n; A.s.instanceMatrix.needsUpdate = true; if (A.g) { A.g.count = A.gn; A.g.instanceMatrix.needsUpdate = true; } }
   }
-  const YEL = new T.Color(1, 1, 0.55), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ffe27a', '#ff9ac0', '#a8c8ff', '#ffb070'];
+  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ffe27a', '#ff9ac0', '#a8c8ff', '#ffb070'];
   function fillGrass() {
     const P = G.P, pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const RG = 18, tiles = world.tiles; let n = 0, fn = 0;
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue;
-      const dens = t === GRASS ? 5 : t === FOREST ? 3 : 1;
+      const dens = t === GRASS ? (mobile ? 5 : 7) : t === FOREST ? 3 : 1;
       for (let k = 0; k < dens; k++) {
-        const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= 6500) continue;
+        const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
-        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.55 + hs * 0.6) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
-        CC.copy(tileCol[t]).multiplyScalar(0.92 + hs * 0.3); if (t !== SNOW) CC.lerp(YEL, 0.05 + hs * 0.12); grass.setColorAt(n++, CC);
+        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.46 + hs * 0.5) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
+        CC.copy(tileCol[t]).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
         if (k === 0 && t === GRASS && FL !== 2 && h2(i * 1.9, j * 4.3) > 0.8 && fn < 500) { D.scale.setScalar((0.9 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(FLOWER[(hs * 97 | 0) % 5])); }
       }
     }
@@ -361,7 +364,7 @@ export async function createR3D(G) {
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
-    if (raw > 0.03) { slowT += raw; fastT = 0; } else if (raw < 0.0175) { fastT += raw; slowT = Math.max(0, slowT - raw); } if (slowT > 1.5 && prK > 0.55) { prK = Math.max(0.55, prK - 0.15); slowT = 0; resize(); } else if (fastT > 6 && prK < 1) { prK = Math.min(1, prK + 0.15); fastT = 0; resize(); }
+    if (raw > 0.03) { slowT += raw; fastT = 0; } else if (raw < 0.0175) { fastT += raw; slowT = Math.max(0, slowT - raw); } if (slowT > 1.5 && prK > 0.55) { prK = Math.max(0.55, prK - 0.15); slowT = 0; resize(); } else if (slowT > 3 && post && post.on && G.started) { post.on = false; slowT = 0; } // still slow at the lowest resolution: drop the bloom pass else if (fastT > 6 && prK < 1) { prK = Math.min(1, prK + 0.15); fastT = 0; resize(); }
     if (G.world !== world) { build(); first = true; }
     const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
     // camera: orbit the player
@@ -405,7 +408,7 @@ export async function createR3D(G) {
     effects(dt, t, nightK);
     wantL.sort((a, b) => a[6] - b[6]);
     for (let i = 0; i < LN; i++) { const l = lamps[i], w = wantL[i]; if (!w) { l.intensity = 0; continue; } l.position.set(w[0], w[1], w[2]); l.color.set(w[3]); l.intensity = w[4]; l.distance = w[5]; }
-    R.render(scene, camera);
+    if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
   }
 
   /* ---------- what the game asks of the renderer ---------- */

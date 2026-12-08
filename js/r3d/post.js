@@ -1,0 +1,46 @@
+// The picture's finish: the scene is drawn into an HDR buffer, its brightest parts bloom into a soft glow, and the
+// result is tone-mapped, graded (a touch more colour and contrast, warm lights, cool shadows) and vignetted.
+import * as T from 'three';
+
+export function createPost(R, mobile) {
+  const gl = R.getContext(), hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  const type = hdr ? T.HalfFloatType : T.UnsignedByteType, LV = mobile ? 4 : 5;
+  const rt = (o = {}) => new T.WebGLRenderTarget(2, 2, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...o });
+  const main = rt({ depthBuffer: true, samples: mobile ? 2 : 4 }), down = [], up = [];
+  for (let i = 0; i < LV; i++) { down.push(rt()); up.push(rt()); }
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), tri = new T.BufferGeometry();
+  tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const mat = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
+  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.5 }, thr: { value: 0.8 }, vig: { value: 0.3 }, tint: { value: new T.Color(1, 1, 1) } };
+  const mBright = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
+    vec3 pre(vec2 o){ vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)), s = clamp(l - thr + 0.25, 0.0, 0.5); s = s * s / 0.5; return c * max(s, l - thr) / max(l, 1e-4); }
+    void main(){ gl_FragColor = vec4((pre(vec2(-1.0)) + pre(vec2(1.0, -1.0)) + pre(vec2(-1.0, 1.0)) + pre(vec2(1.0))) * 0.25, 1.0); }`, U);
+  const mDown = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
+    void main(){ vec3 c = texture2D(t, vUv).rgb * 4.0; c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv - vec2(px.x, -px.y)).rgb; gl_FragColor = vec4(c / 8.0, 1.0); }`, U);
+  const mUp = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform vec2 px;
+    void main(){ vec3 c = texture2D(t, vUv + vec2(px.x * 2.0, 0.0)).rgb + texture2D(t, vUv - vec2(px.x * 2.0, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y * 2.0)).rgb + texture2D(t, vUv - vec2(0.0, px.y * 2.0)).rgb;
+      c += (texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv - vec2(px.x, -px.y)).rgb) * 2.0; gl_FragColor = vec4(c / 12.0 + texture2D(b, vUv).rgb, 1.0); }`, U);
+  const mFinal = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform float k, vig; uniform vec3 tint;
+    vec3 shoulder(vec3 x){ const float K = 0.72; vec3 e = exp(-2.0 * max(x - K, 0.0) / (1.0 - K)); return mix(x, K + (1.0 - K) * (1.0 - e) / (1.0 + e), step(K, x)); }
+    void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb; c += g * k; c *= tint;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.14);                    // richer colour
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 * step(0.0, 1.0 - l));                                // a gentle S-curve below white
+      c *= mix(vec3(0.96, 0.98, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
+      c = shoulder(max(c, 0.0)); vec2 q = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.95, dot(q, q) * 2.0);
+      c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+      c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;   // dither away banding in the sky
+      gl_FragColor = vec4(c, 1.0); }`, U);
+  const quad = new T.Mesh(tri, mBright); quad.frustumCulled = false;
+  const pass = (m, src, dst, extra) => { quad.material = m; U.t.value = src.texture; U.px.value.set(1 / src.width, 1 / src.height); if (extra) U.b.value = extra.texture; R.setRenderTarget(dst); R.render(quad, cam); };
+  let W = 0, Hh = 0;
+  return { U, main, on: true,
+    setSize(w, h) { if (w === W && h === Hh) return; W = w; Hh = h; main.setSize(w, h); let a = w, b = h; for (let i = 0; i < LV; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); up[i].setSize(a, b); } },
+    render(scene, camera) {
+      R.setRenderTarget(main); R.render(scene, camera);
+      const sa = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
+      pass(mBright, main, down[0]); for (let i = 1; i < LV; i++) pass(mDown, down[i - 1], down[i]);
+      let src = down[LV - 1]; for (let i = LV - 2; i >= 0; i--) { pass(mUp, src, up[i], down[i]); src = up[i]; }
+      quad.material = mFinal; U.t.value = main.texture; U.b.value = up[0].texture; R.setRenderTarget(null); R.render(quad, cam); R.shadowMap.autoUpdate = sa;
+    } };
+}
