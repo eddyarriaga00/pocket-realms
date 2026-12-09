@@ -127,13 +127,14 @@ export async function createR3D(G) {
     const idx = new Uint32Array(N * N * 6); let p = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
-    const rock = cols[STONE].clone().multiplyScalar(0.78), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
+    const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
     tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uRock = { value: rock };
       s.vertexShader = 'varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal;');
       s.fragmentShader = 'varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex; uniform vec3 uRock;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         float t1 = texture2D(uTex, vWp.xz * 0.29).r, t2 = texture2D(uTex, vWp.zx * 0.063 + 0.37).r;
         float steep = smoothstep(0.86, 0.66, normalize(vNw).y) * step(0.12, vWp.y);
-        vec3 rk = uRock * (0.72 + t1 * 0.5 + step(0.5, fract(vWp.y * 2.3 + t2 * 1.5)) * 0.1);
+        float band = vWp.y * 1.15 + t2 * 1.4 + sin(vWp.x * 0.35 + vWp.z * 0.27) * 0.35, bf = fract(band);
+        vec3 rk = uRock * (0.74 + t1 * 0.3 + smoothstep(0.0, 0.12, bf) * smoothstep(1.0, 0.7, bf) * 0.2 + step(0.5, fract(band * 0.5)) * 0.07);
         diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + t1 * 0.22 + t2 * 0.14), rk, steep);
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
     // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
@@ -265,6 +266,8 @@ export async function createR3D(G) {
     for (const r of G.rooms) { let m = roofs.get(r); if (!m) { m = roofMesh(r); roofs.set(r, m); roofG.add(m); }
       const inside = r.tiles.has(pk) || !!G.build; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); m.visible = r.a > 0.02; m.material.opacity = r.a; m.material.depthWrite = r.a > 0.9; m.castShadow = r.a > 0.5; }
   }
+  // things made for hands, not for the landscape, are sized to the people who use them
+  const HAND = { cache: 0.62, fire: 0.7, well: 0.78, stall: 0.8, qboard: 0.8, bell: 0.8, lamppost: 0.85, grave: 0.7, bed: 0.72, hbed: 0.72, chest: 0.66, torch: 0.72, lamp: 0.72, table: 0.72, chair: 0.7, bench: 0.72, furnace: 0.78, sign: 0.72, plant: 0.7, shelf: 0.75, statue: 0.8, trophyH: 0.75, trophyS: 0.75, vent: 0.8 };
   function syncStructs() {
     const objs = world.objects; for (; scanI < objs.length; scanI++) { const o = objs[scanI]; if (!NATK[o.type]) structs.push(o); }
     for (const o of structs) {
@@ -274,7 +277,7 @@ export async function createR3D(G) {
         m = buildStruct(o, G) || null; props.set(o, m); if (!m) continue;
         if (o.piece) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, flatP = o.type === 'plank'; m.position.set(tx + 0.5, o.piece === 'bridge' ? Math.max(hRaw(tx + 0.5, ty + 0.5), WL) : gy(tx * TS + 8, ty * TS + 8) + (flatP ? 0.02 : -0.05), ty + 0.5); if (o.type !== 'furn' || o.piece === 'fence' || o.piece === 'fgate') { tileMap.set(tk, o); built++; } }
         else m.position.set(o.x / TS, gy(o.x, o.y) - 0.03, o.y / TS);
-        m.userData.o = o; scene.add(m);
+        { const hs = HAND[o.piece || o.type]; if (hs) m.scale.setScalar(hs); } m.userData.o = o; scene.add(m);
       }
       if (m && m.userData.span !== undefined || (m && (o.piece === 'fence'))) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, ns = isWall(tileMap.get(tx + ',' + (ty - 1))) || isWall(tileMap.get(tx + ',' + (ty + 1))), ew = isWall(tileMap.get((tx - 1) + ',' + ty)) || isWall(tileMap.get((tx + 1) + ',' + ty)); m.rotation.y = ns && !ew ? Math.PI / 2 : 0; }
     }
