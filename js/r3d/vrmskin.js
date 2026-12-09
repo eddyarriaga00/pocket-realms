@@ -66,7 +66,7 @@ export function makeSkin(id, prime) {
   const hips = byName[t.names.hips], scale = 1 + (1.42 / t.headY - 1) * 0.7; root.scale.setScalar(scale);
   const skin = { id, root, scene, scale, own, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
     update(ch, dt) {
-      const sr = ch.root; root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
+      const sr = ch.root; root.scale.setScalar(scale * sr.scale.x); root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
       sr.updateMatrixWorld(true); sr.getWorldQuaternion(_ri).invert();
       for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.getWorldQuaternion(_q); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
       // the hips ride at the source's height, scaled to this model's legs

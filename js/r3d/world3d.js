@@ -11,6 +11,7 @@ import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '.
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
 const TS = 16, HK = 0.064, WL = -0.22, FAR = 46;
+const PS = 0.64; // people stand 1.15 units tall in a world of 1-unit tiles, so houses, trees and hills are properly bigger than they are
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const DIRS = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 const SKY = { 1: ['#3f86dc', '#c4e4f6'], 2: ['#4a2420', '#f08a4a'], 3: ['#2a6670', '#a8d4cc'], 4: ['#6fa0e0', '#f0f6fc'], 5: ['#1c1244', '#d49ac8'] };
@@ -105,18 +106,19 @@ export async function createR3D(G) {
         for (let x = x0 - 1; x <= x1 + 1; x++) { const y = Math.round(cy + Math.sin(x * 0.42 + ri * 2.1) * 1.8); for (let b = -1; b <= 1; b++) mark(x, y + b); }
         if (reg.length > 110) for (let y = y0 - 1; y <= cy; y++) { const x = Math.round(cx + Math.sin(y * 0.5 + ri) * 1.6); for (let a = -1; a <= 1; a++) mark(x + a, y); }
         for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
-    const peak = k => (Math.pow(dSt[k], 1.15) * 1.9 + 0.7) * (0.62 + vn((k % N) * 0.33 + 3, ((k / N) | 0) * 0.33) * 0.76);
+    const peak = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
     const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
-      const hill = Math.max(0, vn(i * 0.06 + 11, j * 0.06 + 5) * 1.6 + vn(i * 0.15, j * 0.15) * 0.7 - 0.72) * 2.6 * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
-      const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 2.4 * inl : 0; // the land climbs towards every crag
+      const hill = (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
+      const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const flats = [[world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9]);
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
+    const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       let a = 0, at = 0, st = 0; c.setRGB(0, 0, 0);
-      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; } const kc = t <= WATER ? sea : bcol(k, t); c.r += kc.r / 4; c.g += kc.g / 4; c.b += kc.b / 4; }
-      if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.5 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 1.0 + vn(i * 0.23, j * 0.23) * 0.9) * (at > 0 ? 0.2 : 1);
+      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; } const kc = t <= WATER ? sea : t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t); c.r += kc.r / 4; c.g += kc.g / 4; c.b += kc.b / 4; }
+      if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1);
         for (const [fx, fz, r0, r1, fh] of flats) { const d = Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
       const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
       if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a));
@@ -204,7 +206,7 @@ export async function createR3D(G) {
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2); } }
         else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
         else if (o.type === 'bush') key = o.berries ? 'bushB' : 'bush'; else continue;
-        const A = NAT[key], hs = h2(o.x, o.y), x = o.x / TS, z = o.y / TS; s = tree ? (o.oak ? 0.72 : 0.62) + hs * 0.3 : 0.9 + hs * 0.35;
+        const A = NAT[key], hs = h2(o.x, o.y), x = o.x / TS, z = o.y / TS; s = tree ? (o.oak ? 0.8 : 0.7) + hs * 0.4 : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.7 + hs * 0.7;
         D.position.set(x, hRaw(x, z) - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
         let ghost = false;
         if (tree && A.g) { const u = ((x - cx) * sx + (z - cz) * sz) / sl; if (u > 0.03 && u < 1.06) { const dx = x - (cx + sx * u), dz = z - (cz + sz * u), rr = 1.1 * s + 0.5; if (dx * dx + dz * dz < rr * rr && cy + (tgt.y - cy) * u < D.position.y + 4.8 * s) ghost = true; } if ((x - cx) ** 2 + (z - cz) ** 2 < 9) continue; }
@@ -223,13 +225,13 @@ export async function createR3D(G) {
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
         if (fade > 0 && y > 0.02 && FL !== 2) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
-          if ((b === 4 || b === 9 || b === 5) && hq > 0.66 && nf < 500) putD(ferns, nf++, 0.9 + hq * 0.6); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.8 + hq * 0.6); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.8 + hq * 3); } }
+          if ((b === 4 || b === 9 || b === 5) && hq > 0.66 && nf < 500) putD(ferns, nf++, 0.5 + hq * 0.35); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
-        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.46 + hs * 0.5) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
+        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
-        if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 1.3 : 0.9) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
+        if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
       }
     }
     grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
@@ -289,8 +291,8 @@ export async function createR3D(G) {
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26);
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
-    const r = c.ch.root; r.position.set(x / TS, gy(x, y) + (st.lift || 0), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18;
-    animate(c.ch, dt, { speed: st.still ? 0 : c.sp, talk: st.talk, dance: st.dance }); if (c.skin) c.skin.update(c.ch, dt); return c;
+    const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
+    animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
   let worn = 0; const WORN_MAX = mobile ? 5 : 10;
@@ -304,7 +306,7 @@ export async function createR3D(G) {
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
-    const me = person(P, pl, P.x, P.y, Math.PI / 2 - P.angle, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), still: P.riding || P.dead, snap: 16, hide: blink });
+    const me = person(P, pl, P.x, P.y, Math.PI / 2 - P.angle, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink });
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     for (const b of G.bots) { const c = person(b, look3(b.look || {}, { face: (b.name.length) % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
@@ -415,7 +417,8 @@ export async function createR3D(G) {
   function lightAt(x, y, z, col, k, r) { wantL.push([x, y, z, col, k, r, (x - tgt.x) ** 2 + (z - tgt.z) ** 2]); }
 
   /* ---------- camera ---------- */
-  const cam = { yaw: 0, pitch: 0.62, dist: 8.5, drag: null, tid: null, moved: 0 };
+  const startEl = document.getElementById('start'); let showK = 0;
+  const cam = { yaw: 0, pitch: 0.46, dist: 9, drag: null, tid: null, moved: 0 };
   const freeTarget = e => e.target === cv;
   addEventListener('mousedown', e => { if (!freeTarget(e) || (e.button === 0 && G.build)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
   addEventListener('mousemove', e => { if (!cam.drag || !e.buttons) { cam.drag = null; return; } const dx = e.clientX - cam.drag.x, dy = e.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = e.clientX; cam.drag.y = e.clientY; if (cam.moved > 4) { cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.004, 0.12, 1.35); } });
@@ -448,11 +451,13 @@ export async function createR3D(G) {
     // on a phone one thumb steers and the other fights, so the view swings round as you push the stick sideways
     if (G.started && !cam.drag && !cam.pinch && G.autoCam()) { const mv = G.moveRaw(); if (Math.abs(mv[0]) > 0.2) cam.yaw -= mv[0] * dt * (mv[1] > 0.35 ? 0.55 : 1.2); }
     if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
-    const px = P.x / TS, pz = P.y / TS, py = gy(P.x, P.y) + (P.riding ? 2.0 : 1.3);
+    const px = P.x / TS, pz = P.y / TS, py = gy(P.x, P.y) + (P.riding ? 1.6 : 1.3 * PS);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = ind ? Math.min(cam.dist, 6.5) : cam.dist, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
-    if (show) { const wide = innerWidth > innerHeight; dist = wide ? 3.3 : 3.7; pitch = 0.07; yaw = Math.sin(t * 0.45) * 0.55; tgt.set(px, gy(P.x, P.y) + 0.98, pz); if (showing !== (wide ? 2 : 1)) { showing = wide ? 2 : 1; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : h * 0.17, w, h); } }
+    if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
+      dist = ((wide ? 3.3 : 3.5) + (1 - showK) * 2.4) * PS; pitch = 0.07 + (1 - showK) * 0.09; yaw = Math.sin(t * 0.3) * 0.35 + (1 - showK) * (G.gateYaw || 0); tgt.set(px, gy(P.x, P.y) + (0.98 + (1 - showK) * 0.35) * PS, pz);
+      if (showing !== md) { showing = md; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.04, w, h); } }
     else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
@@ -461,7 +466,7 @@ export async function createR3D(G) {
     // keep the hero in sight: if a slope stands between the camera and them, rise over it
     if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + 0.55, ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
       need = Math.min(need, dist * 1.4); camLift += (need - camLift) * Math.min(1, dt * (need > camLift ? 9 : 2.5)); camera.position.y += camLift; } else camLift = 0;
-    const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.9; if (camera.position.y < floorY) camera.position.y = floorY;
+    const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock

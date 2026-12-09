@@ -132,7 +132,9 @@ export function genWorld(seed, floor = 1) {
   const ash = floor === 2;
   const TREE = [0, 0, 0.04, 0.006, 0.22, 0.17, 0.13, 0.05, 0.07, 0.24, 0.012, 0.012], BUSH = [0, 0, 0.04, 0.05, 0.05, 0.05, 0.04, 0.07, 0, 0.01, 0, 0.02], ROCK = [0, 0.04, 0.02, 0.01, 0.01, 0.012, 0.01, 0.015, 0.05, 0.02, 0.2, 0.06];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
-    const t = tiles[j * N + i], bm = biome[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p = r(), p2 = r();
+    const t = tiles[j * N + i], bm = biome[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p2 = r();
+    // things stand in groves and outcrops with open ground between, not sprinkled evenly
+    const grove = (Math.sin(i * 0.23 + 1.7) * Math.cos(j * 0.19 - 0.6) + Math.sin(i * 0.09 - j * 0.13 + 2.2)) * 0.5, p = r() / (grove > 0.25 ? 1.15 : grove > -0.2 ? 0.5 : 0.14);
     if (Math.hypot(x - spawn.x, y - spawn.y) < 96 || road[j * N + i] || lot[j * N + i]) continue;
     const snowy = t === SNOW && floor === 1;
     if (p < TREE[bm]) { const v = (r() * 4) | 0, kind = bm === BIOME.MEADOW ? (p2 < 0.45 ? 'birch' : 'oak') : bm === BIOME.FLOWER ? 'oak' : bm === BIOME.AUTUMN ? 'maple' : bm === BIOME.BLOSSOM ? 'blossom' : bm === BIOME.MARSH ? 'willow' : bm === BIOME.STEPPE ? 'birch' : 'pine';

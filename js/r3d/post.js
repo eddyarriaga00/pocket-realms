@@ -12,7 +12,7 @@ export function createPost(R, mobile) {
   tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const mat = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
-  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.5 }, thr: { value: 0.8 }, vig: { value: 0.3 }, tint: { value: new T.Color(1, 1, 1) } };
+  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, tint: { value: new T.Color(1, 1, 1) } };
   const mBright = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
     vec3 pre(vec2 o){ vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)), s = clamp(l - thr + 0.25, 0.0, 0.5); s = s * s / 0.5; return c * max(s, l - thr) / max(l, 1e-4); }
     void main(){ gl_FragColor = vec4((pre(vec2(-1.0)) + pre(vec2(1.0, -1.0)) + pre(vec2(-1.0, 1.0)) + pre(vec2(1.0))) * 0.25, 1.0); }`, U);

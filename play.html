@@ -50,7 +50,7 @@
     <button id="bUse">Eat</button>
     <button id="bTonic" aria-label="Drink a red tonic (H)"><span>🧪</span><em>0</em></button>
     <button id="bDash">DASH</button>
-    <button id="bStorm" aria-label="Storm strike">⚡</button>
+    <button id="bStorm" aria-label="Storm strike"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M13.5 2 5 13.5h5.2L9 22l9-12.2h-5.4z" fill="#dff7ff" stroke="#8fe9dc" stroke-width="1" stroke-linejoin="round"/></svg></button>
     <button id="bA1" class="art" data-art="comet" aria-label="Sword art: Comet Thrust"><span>➹</span><em>1</em></button>
     <button id="bA2" class="art" data-art="whirl" aria-label="Sword art: Gale Whirl"><span>✺</span><em>2</em></button>
     <button id="bA3" class="art" data-art="flurry" aria-label="Sword art: Sixfold Rush"><span>✦</span><em>3</em></button>
@@ -107,46 +107,51 @@
   </div>
 </div>
 
-<div id="start" class="screen on">
-  <div class="card">
-    <p class="kick" id="kick">PocketRealms · v0.25</p>
-    <h1><span>Pocket</span><em>Realms</em><small>Survive the Hollow</small></h1>
-    <div class="cont" id="cont">
-      <canvas id="contAv" width="24" height="31" aria-hidden="true"></canvas>
-      <div><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
-    </div>
-    <div class="creator vrm" id="creator">
-      <div class="pvbox"><canvas id="preview" width="24" height="31"></canvas><button id="shuffle" class="mini" aria-label="Random look">⟳ Random</button></div>
-      <div class="opts">
-        <div class="row"><span>Model</span><div id="optAvatar" class="chips"></div></div>
-        <div class="row cl"><span>Hair</span><div id="optStyle" class="chips"></div></div>
-        <div class="row cl"><span>Colour</span><div id="optHair" class="sw"></div></div>
-        <div class="row cl"><span>Eyes</span><div id="optEye" class="sw"></div></div>
-        <div class="row cl"><span>Coat</span><div id="optCoat" class="sw"></div></div>
-        <div class="row cl"><span>Scarf</span><div id="scarves" class="sw"></div></div>
-      </div>
-    </div>
-    <label id="nameRow">Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
-    <button id="enter" class="go">Dive in</button>
-    <button id="editLook" class="ghost">Change look or name</button>
-    <div class="srow"><button id="bSaves" type="button">💾 Saves</button><button id="bSnd" type="button">♪ Sound on</button></div>
-    <div id="saves" hidden></div>
-    <details class="help">
-      <summary>How to play</summary>
-      <table>
-        <tr><th></th><th>Phone</th><th>Keyboard</th></tr>
-        <tr><td>Move</td><td>drag on the left</td><td>WASD</td></tr>
-        <tr><td>Attack</td><td>⚔ (hold)</td><td>Space</td></tr>
-        <tr><td>Dash</td><td>DASH</td><td>Shift</td></tr>
-        <tr><td>Sword arts</td><td>the 3 round buttons</td><td>1 2 3 · 4 5</td></tr>
-        <tr><td>Storm strike</td><td>⚡ when it glows</td><td>Q</td></tr>
-        <tr><td>Use / eat</td><td>the gold button</td><td>E</td></tr>
-        <tr><td>Menu · Map</td><td>☰ MENU · minimap</td><td>B · M</td></tr>
-      </table>
-      <p>Follow the yellow arrow. Light a fire, survive the night, level up to learn sword arts, and beat the floor boss to open the Ascent Gate.</p>
-    </details>
-    <a href="./" class="back">← About the game</a>
+<div id="start" class="screen on gate">
+  <div class="tbar">
+    <button id="bSaves" type="button">Saves</button><button id="bSnd" type="button">♪ Sound on</button><button id="bHelp" type="button">How to play</button>
   </div>
+  <header class="logo">
+    <i class="orn" aria-hidden="true"></i>
+    <h1>Pocket<em>Realms</em></h1>
+    <p>Survive the Hollow</p>
+  </header>
+  <div class="gatefoot">
+    <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
+    <button id="tapGo" class="tap" type="button"><i aria-hidden="true"></i><span id="tapTxt">Tap to begin</span></button>
+    <button id="editLook" class="link" type="button">Change hero or name</button>
+    <p class="kick" id="kick">PocketRealms · v0.26</p>
+  </div>
+  <div class="sheet" id="pickSheet">
+    <div class="shead"><button id="pickBack" type="button" aria-label="Back">‹</button><b>Choose your hero</b><button id="shuffle" type="button" aria-label="Random hero">⟳</button></div>
+    <div id="optAvatar" class="heroes"></div>
+    <div class="creator vrm" id="creator">
+      <div class="row cl"><span>Hair</span><div id="optStyle" class="chips"></div></div>
+      <div class="row cl"><span>Colour</span><div id="optHair" class="sw"></div></div>
+      <div class="row cl"><span>Eyes</span><div id="optEye" class="sw"></div></div>
+      <div class="row cl"><span>Coat</span><div id="optCoat" class="sw"></div></div>
+      <div class="row cl"><span>Scarf</span><div id="scarves" class="sw"></div></div>
+    </div>
+    <label id="nameRow"><span>Name</span><input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
+    <button id="enter" class="begin" type="button">Begin journey</button>
+  </div>
+  <div id="saves" class="spop" hidden></div>
+  <div id="helpPop" class="spop" hidden>
+    <b class="sph">How to play</b>
+    <table>
+      <tr><td>Move</td><td>drag on the left side</td></tr>
+      <tr><td>Look</td><td>drag on the right side, pinch to zoom</td></tr>
+      <tr><td>Attack</td><td>hold the big sword button</td></tr>
+      <tr><td>Dash</td><td>DASH</td></tr>
+      <tr><td>Sword arts</td><td>the 3 round buttons</td></tr>
+      <tr><td>Use, talk, eat</td><td>the button that names it</td></tr>
+      <tr><td>Menu, map</td><td>☰ and the round map</td></tr>
+    </table>
+    <p>Follow the arrow. Light a fire, survive the night, level up to learn sword arts, and beat the floor boss to open the Ascent Gate.</p>
+    <p class="kb">Keyboard: WASD, Space, Shift, 1 to 5, Q, E, B, M.</p>
+    <a href="./" class="back">About the game</a>
+  </div>
+  <canvas id="contAv" width="24" height="31" hidden></canvas><canvas id="preview" width="24" height="31" hidden></canvas>
 </div>
 
 <div id="dead" class="screen">
