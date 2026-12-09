@@ -62,7 +62,7 @@ export async function createR3D(G) {
 
   /* ---------- the land ---------- */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
-  const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, ferns = null, reeds = null, shrooms = null;
+  const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
   const api = {}, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   let terrain = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
@@ -71,7 +71,7 @@ export async function createR3D(G) {
   const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
     m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_G = natMat(true);
-  const GRASSN = mobile ? 6500 : 9500;
+  const GRASSN = mobile ? 9000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => { s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
@@ -90,8 +90,8 @@ export async function createR3D(G) {
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
-    const bc = {}; const roadC = [null, new T.Color(FL === 2 ? '#8a7a70' : '#d6c096'), new T.Color(FL === 2 ? '#9a8a80' : '#e6d6b4')]; bcol = (k, t, raw) => { if (!raw && world.road && world.road[k]) return roadC[world.road[k]]; const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
-    const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color();
+    const bc = {}; const roadC = [null, new T.Color(FL === 2 ? '#8a7a70' : '#b7a592'), new T.Color(FL === 2 ? '#9a8a80' : '#c9ccd6')]; bcol = (k, t, raw) => { if (!raw && world.road && world.road[k]) return roadC[world.road[k]]; const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
+    const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color(), aW = new Float32Array(n1 * n1 * 4);
     // The lie of the land. The tiles say what the ground is; these fields say how high it stands: how far inland a tile is
     // (hills grow away from the shore), how deep into the cold highland, and how deep into the crags, which rise into peaks.
     const dist = pred => { const d = new Int16Array(N * N).fill(-1); let q = []; for (let k = 0; k < N * N; k++) if (!pred(tiles[k])) { d[k] = 0; q.push(k); }
@@ -116,26 +116,55 @@ export async function createR3D(G) {
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      let a = 0, at = 0, st = 0; c.setRGB(0, 0, 0);
-      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; } const kc = t <= WATER ? sea : t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t); c.r += kc.r / 4; c.g += kc.g / 4; c.b += kc.b / 4; }
+      let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
+      // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
+      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
+        if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd === 2) wP += 0.25; if (t === SNOW) wN += 0.25;
+        const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
+      if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
       if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1);
         for (const [fx, fz, r0, r1, fh] of flats) { const d = Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
       const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
-      if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a));
+      if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a)); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, sn(a));
       const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
     }
     const idx = new Uint32Array(N * N * 6); let p = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
-    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
+    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
-    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uRock = { value: rock };
-      s.vertexShader = 'varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal;');
-      s.fragmentShader = 'varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex; uniform vec3 uRock;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea };
+      s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
+      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea;
+        float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
+        \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         float t1 = texture2D(uTex, vWp.xz * 0.29).r, t2 = texture2D(uTex, vWp.zx * 0.063 + 0.37).r;
         float steep = smoothstep(0.86, 0.66, normalize(vNw).y) * step(0.12, vWp.y);
         float band = vWp.y * 1.15 + t2 * 1.4 + sin(vWp.x * 0.35 + vWp.z * 0.27) * 0.35, bf = fract(band);
         vec3 rk = uRock * (0.74 + t1 * 0.3 + smoothstep(0.0, 0.12, bf) * smoothstep(1.0, 0.7, bf) * 0.2 + step(0.5, fract(band * 0.5)) * 0.07);
-        diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + t1 * 0.22 + t2 * 0.14), rk, steep);
+        float t3 = texture2D(uTex, vWp.xz * 0.021 + 0.11).r, t4 = texture2D(uTex, vWp.xz * 0.9 + 0.5).r, bl = texture2D(uBlade, vWp.xz * 0.62).r, edge = (t1 - 0.5) * 0.7 + (t4 - 0.5) * 0.35;
+        // living ground: brushed with short blade strokes, in broad lighter and deeper patches
+        vec3 gr = diffuseColor.rgb * (0.8 + bl * 0.42 + t2 * 0.1);
+        gr = mix(gr, gr * vec3(1.06, 1.1, 1.0) + vec3(0.0, 0.025, 0.012), smoothstep(0.5, 0.6, t3)); gr = mix(gr, gr * vec3(0.8, 0.88, 0.94), smoothstep(0.47, 0.36, t3));
+        // snow: blue hollows and a glitter of ice
+        float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
+        vec3 snc = diffuseColor.rgb * (0.93 + t1 * 0.1) * mix(vec3(0.86, 0.91, 1.0), vec3(1.0), smoothstep(0.42, 0.58, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
+        gr = mix(gr, snc, sn);
+        // dirt road: packed earth, darker at its ragged edge, scattered with pebbles
+        float wr = vW.x + edge * 0.55, rd = smoothstep(0.4, 0.5, wr);
+        if (rd > 0.0) { vec2 pq = vWp.xz * 11.0 + t2 * 2.0; float pb = hsh(floor(pq)), pk = step(0.84, pb) * smoothstep(0.34, 0.22, length(fract(pq) - 0.5 + (vec2(hsh(floor(pq) + 5.0), hsh(floor(pq) + 9.0)) - 0.5) * 0.3));
+          vec3 rc = uRoad * (0.86 + t1 * 0.2 + t2 * 0.1) * mix(0.8, 1.0, smoothstep(0.5, 0.68, wr)); rc = mix(rc, rc * (pb > 0.93 ? 1.22 : 0.78), pk); gr = mix(gr, rc, rd); }
+        // the plaza: fitted cobbles with dark joints
+        float wp = vW.z + edge * 0.3, pz = smoothstep(0.42, 0.5, wp);
+        if (pz > 0.0) { vec2 cb = cobble(vWp.xz * 1.9); vec3 pc = uPlaza * (0.8 + cb.y * 0.26 + t1 * 0.1) * mix(0.62, 1.0, smoothstep(0.03, 0.12, cb.x)); pc = mix(pc, pc * vec3(0.8, 0.9, 0.82), step(0.86, cb.y) * 0.6); gr = mix(gr, pc, pz); }
+        // sand: wind ripples, a dark wet band at the water, and the sea's colour below it
+        float ws = vW.y + edge * 0.5, sd = smoothstep(0.4, 0.52, ws);
+        if (sd > 0.0) { vec3 sc = uSand * (0.9 + t1 * 0.14 + sin((vWp.x + vWp.z * 0.55) * 5.5 + t2 * 9.0) * 0.035 + step(0.93, hsh(floor(vWp.xz * 16.0))) * smoothstep(0.4, 0.2, length(fract(vWp.xz * 16.0) - 0.5)) * 0.1);
+          sc *= mix(0.74, 1.0, smoothstep(${(WL + 0.02).toFixed(2)}, ${(WL + 0.2).toFixed(2)}, vWp.y)); sc = mix(mix(uSea, sc, 0.35), sc, smoothstep(${(WL - 0.5).toFixed(2)}, ${(WL - 0.02).toFixed(2)}, vWp.y)); gr = mix(gr, sc, sd); }
+        rk *= (0.88 + t4 * 0.24) * mix(0.7, 1.0, smoothstep(0.0, 0.035, abs(t1 - 0.52))) * mix(0.82, 1.0, smoothstep(0.0, 0.05, abs(t2 - 0.5))); // weathering, and cracks along the grain of the paint
+        // rock shows on the steep; grass creeps a little way down it
+        steep *= smoothstep(-0.25, 0.25, steep - 0.5 + edge * 0.9) ;
+        diffuseColor.rgb = mix(gr, rk, clamp(steep, 0.0, 1.0));
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
     // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
     { const lp = [], lc = [], bp = [], vq = (i, j) => j * n1 + i, ceil = (i, j) => Math.min(Ht[vq(i, j)] - 0.45, H[vq(i, j)] + 2.7 + vn(i * 0.7, j * 0.7) * 0.9);
@@ -145,7 +174,7 @@ export async function createR3D(G) {
         const C4 = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]; for (const k of [0, 1, 2, 0, 2, 3]) { const [x, z] = C4[k], q = vq(x, z); lp.push(x, Ht[q], z); lc.push(colT[q * 3], colT[q * 3 + 1], colT[q * 3 + 2]); } for (const k of [0, 2, 1, 0, 3, 2]) { const [x, z] = C4[k]; bp.push(x, ceil(x, z), z); }
         for (const [a, b, e0, e1] of [[0, -1, 3, 0], [0, 1, 1, 2], [-1, 0, 0, 1], [1, 0, 2, 3]]) { if (caveLid[(j + b) * N + i + a]) continue; const [xa, za] = C4[e0], [xb, zb] = C4[e1]; // the lip where the lid ends: rock from the ceiling up to the slope
           const A = [xa, ceil(xa, za), za], B = [xb, ceil(xb, zb), zb], At = [xa, Ht[vq(xa, za)], za], Bt = [xb, Ht[vq(xb, zb)], zb]; for (const v of [A, B, Bt, A, Bt, At]) bp.push(...v); } }
-      if (lp.length) { const g1 = new T.BufferGeometry(); g1.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); g1.setAttribute('color', new T.Float32BufferAttribute(lc, 3)); g1.computeVertexNormals();
+      if (lp.length) { const g1 = new T.BufferGeometry(); g1.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); g1.setAttribute('color', new T.Float32BufferAttribute(lc, 3)); g1.setAttribute('aW', new T.Float32BufferAttribute(new Float32Array(lp.length / 3 * 4), 4)); g1.computeVertexNormals();
         const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(bp, 3)); g2.computeVertexNormals();
         lidTop = new T.Mesh(g1, mkT({ transparent: true })); lidTop.receiveShadow = true; lidUnder = new T.Mesh(g2, new T.MeshLambertMaterial({ color: rock.clone().multiplyScalar(0.5), side: T.DoubleSide, transparent: true })); land.add(lidTop, lidUnder);
         // crystals growing from the cave floor, bright enough to bloom
@@ -161,8 +190,12 @@ export async function createR3D(G) {
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     terrain = new T.Mesh(tg, tmat); terrain.receiveShadow = true; land.add(terrain);
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
-    const mask = new Uint8Array(N * N); for (let k = 0; k < N * N; k++) mask[k] = tiles[k] > WATER ? 255 : 0;
-    const mt = new T.DataTexture(mask, N, N, T.RedFormat); mt.magFilter = mt.minFilter = T.LinearFilter; mt.needsUpdate = true;
+    const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
+    for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
+      for (let y = 0; y < MN; y++) { let a = 0; for (let x = -Rr; x <= Rr; x++) a += mf[y * MN + Math.min(MN - 1, Math.max(0, x))]; for (let x = 0; x < MN; x++) { o[y * MN + x] = a / (Rr * 2 + 1); a += mf[y * MN + Math.min(MN - 1, x + Rr + 1)] - mf[y * MN + Math.max(0, x - Rr)]; } }
+      for (let x = 0; x < MN; x++) { let a = 0; for (let y = -Rr; y <= Rr; y++) a += o[Math.min(MN - 1, Math.max(0, y)) * MN + x]; for (let y = 0; y < MN; y++) { mf[y * MN + x] = a / (Rr * 2 + 1); a += o[Math.min(MN - 1, y + Rr + 1) * MN + x] - o[Math.max(0, y - Rr) * MN + x]; } } }
+    const mask = new Uint8Array(MN * MN); for (let k = 0; k < MN * MN; k++) mask[k] = Math.round(mf[k] * 255); mf = null;
+    const mt = new T.DataTexture(mask, MN, MN, T.RedFormat); mt.magFilter = mt.minFilter = T.LinearFilter; mt.needsUpdate = true;
     const tc = tileColors(FL), lava = FL === 2;
     waterU = { uT: UT, uMask: { value: mt }, uDeep: { value: new T.Color(tc[DEEP][0]).lerp(new T.Color(tc[WATER][0]), lava ? 0.3 : 0.5) }, uShal: { value: new T.Color(tc[WATER][1]).lerp(new T.Color(lava ? '#ffd23a' : '#8fe0ff'), lava ? 0.1 : 0.42) }, uAmb: { value: new T.Color(1, 1, 1) }, uFoam: { value: new T.Color(lava ? '#2a1c1c' : '#ffffff') } };
     const wm = new T.MeshBasicMaterial({ transparent: !lava, opacity: 1 });
@@ -184,9 +217,16 @@ export async function createR3D(G) {
     nat('basalt', rockGeo(pal, 'basalt', 4), 300); nat('cinder', rockGeo(pal, 'cinder', 5), 200); nat('bushB', bushGeo(pal, true), 400); nat('bush', bushGeo(pal, false), 400);
     grass = new T.InstancedMesh(tuftGeo(), grassMat, GRASSN); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
     flowers = new T.InstancedMesh(flowerGeo(), grassMat, 1400); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
-    const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; }; ferns = deco(fernGeo(), 500); reeds = deco(reedGeo(), 500); shrooms = deco(shroomGeo(), 260);
+    const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; }; stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), new T.MeshLambertMaterial({ flatShading: true }), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); stoneC = cols[STONE].clone().lerp(new T.Color('#c4c0bc'), 0.5); ferns = deco(fernGeo(), 500); reeds = deco(reedGeo(), 500); shrooms = deco(shroomGeo(), 260);
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
+  let _blade = null;
+  function bladeTex() { // short upright brush strokes, lighter and darker, tiled: the ground reads as grass even where no tuft stands
+    if (_blade) return _blade; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rnd(977); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S); x.lineCap = 'round';
+    for (let i = 0; i < 2600; i++) { const px = r() * S, py = r() * S, l = 5 + r() * 9, a = (r() - 0.5) * 0.9, lt = r() > 0.42; x.strokeStyle = lt ? `rgba(255,255,255,${0.1 + r() * 0.2})` : `rgba(0,0,0,${0.08 + r() * 0.16})`; x.lineWidth = 1 + r() * 1.6;
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.quadraticCurveTo(px + ox + Math.sin(a) * l * 0.4, py + oy - l * 0.5, px + ox + Math.sin(a) * l, py + oy - l); x.stroke(); } }
+    _blade = new T.CanvasTexture(c); _blade.wrapS = _blade.wrapT = T.RepeatWrapping; _blade.anisotropy = 4; return _blade;
+  }
   let _paint = null;
   function paintTex() {
     if (_paint) return _paint; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rnd(4242); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S);
@@ -219,14 +259,19 @@ export async function createR3D(G) {
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ffe27a', '#ff9ac0', '#a8c8ff', '#ffb070'];
   function fillGrass() {
     const P = G.P, pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
-    const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0; const WHITE = CC2.set(1, 1, 1);
+    const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
-      const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue;
-      const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (mobile ? 5 : 7) : t === FOREST ? 3 : 1, gc = bcol(j * N + i, t);
+      const t = tiles[j * N + i];
+      if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
+        if (rdT !== 2 && !(world.lot && world.lot[j * N + i] === 2) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.62 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
+          const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
+          D.position.set(x, y, z); D.rotation.set(hs * 0.5, hs * 6.283, 0); D.scale.setScalar(0.05 + hs * hs * 0.13); D.updateMatrix(); stones.setMatrixAt(ps, D.matrix); stones.setColorAt(ps++, CC.copy(stoneC).multiplyScalar(0.75 + hs * 0.4)); } }
+      if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue;
+      const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (mobile ? 8 : 12) : t === FOREST ? (mobile ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
         if (fade > 0 && y > 0.02 && FL !== 2) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
-          if ((b === 4 || b === 9 || b === 5) && hq > 0.66 && nf < 500) putD(ferns, nf++, 0.5 + hq * 0.35); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
+          if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
@@ -237,7 +282,7 @@ export async function createR3D(G) {
     }
     grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     flowers.count = fn; flowers.instanceMatrix.needsUpdate = true; if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
-    for (const [m, c] of [[ferns, nf], [reeds, nr], [shrooms, ns]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const [m, c] of [[ferns, nf], [reeds, nr], [shrooms, ns], [stones, ps]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 
   /* ---------- built things and landmarks ---------- */
