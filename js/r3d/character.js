@@ -10,7 +10,7 @@ const bk = n => n.replace(/[.\[\]:/]/g, '');
 let TPL = null, loading = null;
 
 export const HAIR = { short: 1, buzz: 2, high: 3, afro: 4, twists: 5, fade: 6, cornrows: 7, bun: 8, mohawk: 9, locs: 10, curly: 14, ponytail: 15, long: 22, spiky: 34, braids: 35 };
-// the 2D game's hair styles, mapped onto the model's
+// the saved hair style names, mapped onto the model's
 const STYLE_MAP = { spiky: 'spiky', long: 'long', short: 'short', pony: 'ponytail', ponytail: 'ponytail', bun: 'bun', twin: 'twin', bob: 'bob', wild: 'wild', messy: 'spiky', hood: 'short', bald: 'buzz' };
 
 export function toonGradient() {

@@ -49,8 +49,8 @@ python3 tools/serve.py        # http://localhost:48252/
 
 ## How it is built
 
-Plain JavaScript modules and Canvas 2D, with no build step. The world renders at a low resolution and is scaled up
-with crisp pixels. Every sprite (the hero, slimes, shades, hares, wolves, the Hollow, trees, icons) is drawn in code in
+Plain JavaScript modules with no build step. The world is drawn in 3D with Three.js ([`js/r3d`](js/r3d)); the game
+rules live in [`js/game.js`](js/game.js). Item icons, portraits and the map are drawn in code in
 [`js/art.js`](js/art.js), and every sound and all the music are synthesised in [`js/audio.js`](js/audio.js); `tools/icons.py` makes the app icons. It's a PWA with a network-first service worker and is
 hosted on GitHub Pages from `main`.
 

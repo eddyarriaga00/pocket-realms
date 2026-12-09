@@ -10,7 +10,6 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: 14px/1.4 var(--px); touch-action: none; overscroll-behavior: none; }
 canvas { display: block; }
-#view { position: fixed; inset: 0 auto auto 0; image-rendering: pixelated; image-rendering: crisp-edges; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .pframe, .quest, #party .pm, #who, #mute, #bBag, .slot, #toast {

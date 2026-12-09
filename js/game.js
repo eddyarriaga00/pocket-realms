@@ -3,7 +3,7 @@
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
   EMBER, EMBER_PAL, BOAR, BOAR_PAL, drawStag, makeCharred, EMBER_LEAVES,
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
-import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderGround, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
+import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble } from './audio.js';
 
@@ -15,23 +15,16 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /* ---------- screen ---------- */
-// the world is drawn in 3D (js/r3d). ?2d keeps the classic pixel renderer, and it is also the fallback if WebGL is missing
-const USE3D = !/[?&]2d\b/.test(location.search); let caveSeen = false, caveOut = 0, r3 = null;
-const view = $('#view'), vx = view.getContext('2d');
+// the world is drawn in 3D (js/r3d)
+let caveSeen = false, caveOut = 0, r3 = null;
 const ui = $('#ui'), ux = ui.getContext('2d');
-const lights = canvas(1, 1), lx = lights.getContext('2d', { willReadFrequently: true });
-const shadowC = canvas(1, 1), shx = shadowC.getContext('2d');
-let vig = null;
 let S = 2, VW = 200, VH = 400, DPR = 1;
 function resize() {
   const w = innerWidth, h = innerHeight;
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
-  view.width = lights.width = shadowC.width = VW; view.height = lights.height = shadowC.height = VH; vig = makeVignette(VW, VH);
-  view.style.width = VW * S + 'px'; view.style.height = VH * S + 'px';
   DPR = Math.min(2, devicePixelRatio || 1);
   ui.width = w * DPR; ui.height = h * DPR; ui.style.width = w + 'px'; ui.style.height = h + 'px';
-  vx.imageSmoothingEnabled = false;
 }
 addEventListener('resize', resize); resize();
 
@@ -40,7 +33,6 @@ addEventListener('resize', resize); resize();
 const SLOT = (() => { try { return Math.min(3, Math.max(1, +localStorage.getItem('pocketrealms.slot') || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i), SAVE_KEY = slotKey(SLOT);
 let FLOOR = (() => { try { const q = +new URLSearchParams(location.search).get('floor'); if (FLOORS[q]) return q; const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return FLOORS[s && s.floor] ? s.floor : 1; } catch { return 1; } })();
 let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
-let ground = renderGround(world);
 let miniBase = renderMinimap(world);
 const ART = {
   pine: [0, 1, 2, 3].map(v => [makePine(false, v), makePine(false, v, 1)]), pineSnow: [0, 1, 2, 3].map(v => [makePine(true, v), makePine(true, v, 1)]),
@@ -58,8 +50,6 @@ for (const k of ['slime', 'shade', 'hare', 'hareL']) ART[k + 'Hit'] = silhouette
 ART.wolfHit = ART.wolf.map(w => silhouette(w)); ART.wolfLHit = ART.wolfL.map(w => silhouette(w));
 ART.coinIcon = icon('coin');
 ART.stump = (() => { const c = canvas(7, 4), x = c.getContext('2d'); x.fillStyle = '#3c271a'; x.fillRect(0, 1, 7, 3); x.fillStyle = '#b08a5a'; x.fillRect(1, 0, 5, 2); x.fillStyle = '#8a6440'; x.fillRect(3, 0, 1, 1); return c; })();
-const bossC = canvas(84, 104), bx = bossC.getContext('2d', { willReadFrequently: true });
-const stagC = canvas(100, 100), sgx = stagC.getContext('2d', { willReadFrequently: true });
 
 /* ---------- data ---------- */
 const ITEMS = Object.keys(ITEM_NAMES);
@@ -176,7 +166,7 @@ const P = {
 };
 let heroArt = avatar(P.look);
 const clock = { t: 0.06, day: 1, night: false, blizzard: false, hollowAt: 0 };
-let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], teles = [], flakes = [], decals = [], critters = [], impacts = [], shards = [], rings = [], ribbons = [];
+let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], teles = [], decals = [], critters = [], impacts = [], shards = [], rings = [], ribbons = [];
 let callout = null, flames = [], waves = [];
 let flockT = 12;
 const fires = [], walls = [];
@@ -280,10 +270,11 @@ function nearObjects(x, y, rad, fn) {
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) fn(o);
 }
-function blocked(x, y, r) {
+const LOW = new Set(['rock', 'bush', 'cache', 'fire', 'well', 'stall', 'qboard', 'bell']); // things you can hop over
+function blocked(x, y, r, hop) {
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b))) return true; // bridges carry you over water
   let hit = false;
-  nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2) hit = true; });
+  nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2) hit = true; });
   return hit;
 }
 function move(e, dx, dy, r = 4) {
@@ -291,6 +282,25 @@ function move(e, dx, dy, r = 4) {
   if (!blocked(e.x + dx, e.y, r)) { e.x += dx; moved = true; }
   if (!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
   return moved;
+}
+// the player's feet: walk, slide round what is tall, and hop over what is low
+function walk(dx, dy, dt) {
+  if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
+    P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
+    if (P.jT <= 0) { P.jz = 0; P.jT = 0; sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
+  P.jz = 0; const len = Math.hypot(dx, dy); if (len < 1e-4) { P.stuck = 0; return; }
+  const x0 = P.x, y0 = P.y; move(P, dx, dy);
+  if (Math.hypot(P.x - x0, P.y - y0) > len * 0.55) { P.stuck = 0; return; }
+  const ux = dx / len, uy = dy / len; P.stuck = (P.stuck || 0) + dt;
+  // slide: step sideways round whatever is in the way, on the side you are already leaning to
+  let near = null, nd = 1e9; nearObjects(P.x + ux * 6, P.y + uy * 6, 26, o => { if (!o.solid || o.down || o.gone) return; const d = Math.hypot(o.x - P.x, o.y - P.y) - o.r; if (d < nd) { nd = d; near = o; } });
+  if (near && nd < 9) { let tx = -(near.y - P.y), ty = near.x - P.x; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx * ux + ty * uy < 0) { tx = -tx; ty = -ty; } if (Math.abs(tx * ux + ty * uy) < 0.12) { const sd = P.slide || (P.slide = Math.random() < 0.5 ? 1 : -1); tx *= sd; ty *= sd; } move(P, tx * len * 0.85, ty * len * 0.85); }
+  else P.slide = 0;
+  // hop: if a clear landing lies just past something low, jump it
+  if (P.stuck > 0.09 && !P.riding && P.dashT <= 0 && P.atkT <= 0 && !buildOn) {
+    for (let d = 16; d <= 44; d += 4) { const lx = P.x + ux * d, ly = P.y + uy * d; if (blocked(lx, ly, 4)) continue;
+      let ok = true; for (let q = 4; q < d && ok; q += 4) if (blocked(P.x + ux * q, P.y + uy * q, 3, true)) ok = false; if (!ok) break;
+      P.jx0 = P.x; P.jy0 = P.y; P.jx1 = lx; P.jy1 = ly; P.jD = P.jT = 0.26 + d * 0.004; P.jH = 0.75; P.stuck = 0; sfx('jump'); return; } }
 }
 const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
 
@@ -958,55 +968,6 @@ function stagRelease(kind) {
     for (let k = 0; k < 3; k++) b.queue.push({ t: k * 0.34, fn: () => { if (!boss) return; waves.push({ x: boss.x, y: boss.y, r: 8, life: 1.3, hitP: false }); if (k) sfx('slam'); } });
   }
 }
-function drawStagBoss(ox, oy) {
-  const b = boss;
-  sgx.clearRect(0, 0, 100, 100); sgx.globalAlpha = b.rise;
-  drawStag(sgx, 46, 96, 50, time, { pose: b.pose, run: b.run, heat: b.heat + (b.rear > 0 ? 0.4 : 0), eye: b.rage ? '#ffffff' : '#fff1b8' });
-  sgx.globalAlpha = 1; pixelize(stagC);
-  if (b.hit > 0) { sgx.globalCompositeOperation = 'source-atop'; sgx.fillStyle = 'rgba(255,255,255,.7)'; sgx.fillRect(0, 0, 100, 100); sgx.globalCompositeOperation = 'source-over'; }
-  const X = Math.round(b.x - ox + (b.hit > 0 ? rand(-1, 1) : 0)), Y = Math.round(b.y - oy);
-  vx.fillStyle = 'rgba(10,8,12,.35)'; vx.fillRect(X - 22, Y - 1, 44, 3); vx.fillRect(X - 18, Y + 2, 36, 1);
-  if (b.face < 0) { vx.save(); vx.translate(X, 0); vx.scale(-1, 1); vx.drawImage(stagC, -46, Y - 96); vx.restore(); }
-  else vx.drawImage(stagC, X - 46, Y - 96);
-}
-function drawBoss(ox, oy) {
-  const b = boss;
-  if (b.kind === 'stag') return drawStagBoss(ox, oy);
-  bx.clearRect(0, 0, bossC.width, bossC.height);
-  bx.globalAlpha = b.rise;
-  const tide = FLOOR === 3, mir = FLOOR === 4, lat = FLOOR === 5;
-  drawHollow(bx, 42, 30, 56, time, { fade: 1.25, eye: lat ? '#ffffff' : mir ? '#ffd23a' : tide ? (b.rage ? '#ffffff' : '#bfe6ff') : b.rage ? '#b6ff7a' : '#7be08f' });
-  bx.globalAlpha = 1;
-  pixelize(bossC);
-  if (tide) { // the Tide Warden: the same hollow shape, sea-green and scaled with the pale faces of the drowned
-    bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = 'rgba(30,150,140,.45)'; bx.fillRect(0, 0, 84, 104);
-    for (let i = 0; i < 26; i++) { const fx = 22 + (i * 13) % 40, fy = 44 + ((i * 7) % 46), w = Math.sin(time * 2 + i) > 0.7; bx.fillStyle = w ? 'rgba(230,240,255,.85)' : 'rgba(185,180,204,.55)'; bx.fillRect(fx, fy, 2, 2); bx.fillStyle = 'rgba(20,40,50,.6)'; bx.fillRect(fx, fy + 1, 1, 1); bx.fillRect(fx + 1, fy + 1, 1, 1); }
-    bx.fillStyle = 'rgba(160,230,220,.5)'; for (let i = 0; i < 5; i++) { const dx = 26 + i * 8, dl = 3 + ((time * 6 + i * 3) % 6); bx.fillRect(dx, 96 - dl, 1, dl); } // dripping hem
-    bx.globalCompositeOperation = 'source-over';
-  }
-  if (lat) { // the Lattice itself: the hollow's shape drawn in gold wire and counting numbers
-    bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = 'rgba(40,28,90,.55)'; bx.fillRect(0, 0, 84, 104);
-    bx.fillStyle = 'rgba(255,210,58,.75)'; for (let i = 0; i < 84; i += 6) bx.fillRect(i + ((time * 8) | 0) % 6, 0, 1, 104); for (let j = 0; j < 104; j += 6) bx.fillRect(0, j, 84, 1);
-    bx.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) { const n = (time * 3 + i * 7) % 1; bx.globalAlpha = 1 - n; bx.fillRect(18 + (i * 11) % 48, 90 - n * 60, 2, 2); } bx.globalAlpha = 1;
-    bx.globalCompositeOperation = 'source-over';
-  }
-  if (mir) { // the Mirror: a white glass copy of the hollow, cracked, a scarf like yours at its throat
-    bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = 'rgba(235,242,255,.62)'; bx.fillRect(0, 0, 84, 104);
-    bx.fillStyle = 'rgba(120,140,190,.7)'; for (let i = 0; i < 7; i++) { let x0 = 30 + i * 4, y0 = 40 + (i % 3) * 8; for (let k = 0; k < 9; k++) { bx.fillRect(x0, y0, 1, 1); x0 += (k + i) % 3 - 1; y0 += 1; } }
-    bx.fillStyle = P.look && P.look.scarf ? P.look.scarf[0] : '#d8403a'; bx.fillRect(30, 52, 24, 3);
-    const g = 0.5 + Math.sin(time * 3) * 0.3; bx.fillStyle = `rgba(255,255,255,${g})`; bx.fillRect(26, 34, 2, 10); bx.fillRect(52, 30, 1, 8);
-    bx.globalCompositeOperation = 'source-over';
-  }
-  if (b.hit > 0) { bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = 'rgba(255,255,255,.7)'; bx.fillRect(0, 0, 84, 104); bx.globalCompositeOperation = 'source-over'; }
-  const bob = Math.sin(time * 1.6) * 2, jit = b.hit > 0 ? rand(-1, 1) : 0;
-  vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(Math.round(b.x - 16 - ox), Math.round(b.y - 1 - oy), 32, 3);
-  vx.drawImage(bossC, Math.round(b.x - 42 - ox + jit), Math.round(b.y - 72 + bob - oy));
-  if (b.charge) { // charging orb between its hands
-    const u = 1 - b.charge.t / b.charge.max, r = 2 + u * 6, cx = Math.round(b.x - ox), cy = Math.round(b.y - 34 - oy + bob);
-    vx.fillStyle = `rgba(123,224,143,${0.3 + u * 0.5})`; vx.beginPath(); vx.arc(cx, cy, r + 2, 0, 7); vx.fill();
-    vx.fillStyle = '#e9fff0'; vx.fillRect(cx - 1, cy - 1, 3, 3);
-  }
-}
 
 /* ---------- survival ---------- */
 const fireR = f => f.fuel > 0 ? 34 + f.fuel * 0.3 : 9;
@@ -1032,29 +993,6 @@ function findRooms() { // every floored space that walls close off (up to 60 til
   }
 }
 const inRoom = (x, y) => { const k = tkey(x, y); return rooms.some(r => r.tiles.has(k)); };
-function drawRoofs(ox, oy, dt) { // shingled roofs that lift away when you step inside
-  const pk = tkey(P.x, P.y - 3);
-  for (const r of rooms) {
-    const inside = r.tiles.has(pk) || buildOn; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); if (r.a < 0.02) continue;
-    vx.globalAlpha = r.a;
-    for (const k of r.cover) { const [tx, ty] = k.split(',').map(Number), X = tx * T - ox, Y = ty * T - oy - 10; if (X < -T || Y < -T || X > VW || Y > VH + T) continue;
-      const front = !r.cover.has(tx + ',' + (ty + 1)), H = front ? 9 : T; // the front row stops at the wall top, so doors and windows show
-      vx.drawImage(ART.roof, 0, 0, T, H, X, Y, T, H);
-      if (front) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y + H, T, 2); vx.fillStyle = 'rgba(10,8,12,.35)'; vx.fillRect(X, Y + H + 2, T, 2); } // eave and its shadow
-      if (!r.cover.has(tx + ',' + (ty - 1))) { vx.fillStyle = '#d98a5a'; vx.fillRect(X, Y, T, 1); }
-      if (!r.cover.has((tx - 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X, Y, 1, H); }
-      if (!r.cover.has((tx + 1) + ',' + ty)) { vx.fillStyle = '#3a1f1a'; vx.fillRect(X + T - 1, Y, 1, H); }
-    }
-    if (r.chim) { const X = r.chim[0] * T - ox + 3, Y = r.chim[1] * T - oy - 24; // a stone chimney that breathes smoke
-      vx.fillStyle = 'rgba(10,8,12,.3)'; vx.fillRect(X + 10, Y + 8, 4, 10); vx.fillRect(X + 2, Y + 17, 10, 2); // its shadow on the shingles
-      vx.fillStyle = '#12161f'; vx.fillRect(X, Y + 2, 10, 16); vx.fillRect(X - 1, Y, 12, 4);
-      vx.fillStyle = '#9aa4b4'; vx.fillRect(X + 1, Y + 3, 8, 14); vx.fillStyle = '#c4ccd8'; vx.fillRect(X, Y + 1, 10, 2); vx.fillStyle = '#e6ebf2'; vx.fillRect(X, Y + 1, 10, 1);
-      vx.fillStyle = '#6b7586'; vx.fillRect(X + 7, Y + 3, 2, 14); for (let b = 0; b < 3; b++) { vx.fillRect(X + 1, Y + 6 + b * 4, 8, 1); vx.fillRect(X + (b % 2 ? 3 : 5), Y + 3 + b * 4, 1, 3); }
-      vx.fillStyle = '#12161f'; vx.fillRect(X + 3, Y, 4, 1);
-      if (r.a > 0.6 && Math.random() < 0.09 && parts.length < 420) parts.push({ x: r.chim[0] * T + 8 + rand(-1, 1), y: r.chim[1] * T - 25, vx: rand(2, 7) + (clock.blizzard ? 22 : 0), vy: -rand(8, 13), life: 2.6, max: 2.6, col: 'smoke', grav: -2, sz: 1 }); }
-    vx.globalAlpha = 1;
-  }
-}
 function checkIndoor() { // flood out from your tile; if walls, doors and windows stop it within 60 tiles, you're in a room
   const sx = Math.floor(P.x / T), sy = Math.floor((P.y - 3) / T), solid = new Set();
   for (const w of walls) if (!w.gone && w.type === 'wall') solid.add(Math.floor(w.x / T) + ',' + Math.floor(w.y / T));
@@ -1159,9 +1097,9 @@ function enterFloor(f) {
   if (trial) endTrial(false);
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
-  world = genWorld(FLOORS[f].seed, f); ground = renderGround(world); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
+  world = genWorld(FLOORS[f].seed, f); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
-  enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = []; flakes = [];
+  enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
   clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.fog = false; raid = null; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
@@ -1302,9 +1240,6 @@ function craft(id) {
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
 }
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
-const PINE_TIDE = ART.pine.map(row => row.map(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.filter = 'hue-rotate(28deg) saturate(.75) brightness(.82)'; g.drawImage(c, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#9fd0a0'; for (let i = 0; i < 7; i++) g.fillRect((i * 7 + 3) % (c.width - 2) + 1, 14 + (i * 5) % 18, 1, 3 + i % 3); return k; }));
-const PINE_GLASS = ART.pine.map(row => row.map(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.filter = 'hue-rotate(60deg) saturate(.45) brightness(1.35)'; g.drawImage(c, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 9; i++) g.fillRect((i * 5 + 4) % (c.width - 2) + 1, 8 + (i * 7) % 26, 1, 1); return k; }));
-const PINE_DUSK = ART.pine.map(row => row.map(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.filter = 'hue-rotate(125deg) saturate(.7) brightness(.95)'; g.drawImage(c, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#ffd98a'; for (let i = 0; i < 6; i++) g.fillRect((i * 9 + 5) % (c.width - 2) + 1, 10 + (i * 6) % 24, 1, 1); return k; }));
 const ICON_URL = {}; for (const k of ITEMS) ICON_URL[k] = icon(k).toDataURL();
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
@@ -1332,7 +1267,7 @@ let aimC = null, aimAt = 0, painting = false, lastPaint = '', lastTouch = 0, bui
 let trailTile = null, trailAt = null, trailQ = null;
 const buildTile = () => { // the tile under the cursor or finger if there is one, else the tile you face
   if (trailTile) return trailTile;
-  if (aimC) { const [ax, ay] = r3 ? r3.pick(aimC.x, aimC.y) : [aimC.x / S + viewO.x, aimC.y / S + viewO.y], tx = Math.floor(ax / T), ty = Math.floor(ay / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
+  if (aimC) { const [ax, ay] = r3 ? r3.pick(aimC.x, aimC.y) : [P.x, P.y], tx = Math.floor(ax / T), ty = Math.floor(ay / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
   const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
 const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : DECOR.has(k) || k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
@@ -1474,20 +1409,6 @@ function trialTick(dt) {
       banner(last ? 'FINAL WAVE' : `WAVE ${trial.wave} / ${D.waves.length + 1}`, last ? D.boss[1].toUpperCase() : D.name.toUpperCase(), '', last ? 'warn' : '', 1700); } return; }
   if (!enemies.some(e => e.trial && !e.dead)) { if (trial.wave > D.waves.length) endTrial(true); else { trial.wait = 2.2; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.15); float(P.x, P.y - 30, 'Wave cleared · +15% HP', '#5fe08a', true); sfx('quest'); } }
 }
-function drawTrialSite(o, ox, oy) {
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), R = (c, a, b, w, h) => { vx.fillStyle = c; vx.fillRect(x + a, y + b, w, h); }, on = !!trial, pulse = 0.5 + Math.sin(time * 4) * 0.5, rune = FLOOR === 2 ? '#ff8a3a' : '#b47cff';
-  if (o.type === 'pillar') { // a leaning standing stone with a rune that wakes during a trial
-    R('rgba(10,20,40,.3)', -5, -1, 11, 3); R('#141a2a', -4, -24, 9, 25); R('#6b7586', -3, -23, 7, 23); R('#8792a3', -3, -23, 2, 22); R('#4a5262', 2, -20, 2, 20); R('#aab4c2', -2, -23, 4, 1); R('#3e4656', -3, -8, 7, 1); R('#3e4656', -1, -15, 3, 1);
-    R(on ? rune : '#4a5262', -1, -19, 3, 1); R(on ? rune : '#4a5262', 0, -19, 1, 6); R(on ? rune : '#4a5262', -1, -12, 3, 1); if (on && pulse > 0.5) R('#ffffff', 0, -17, 1, 2);
-    if (FLOOR === 1) { R('#eef5fc', -3, -24, 6, 2); R('#eef5fc', -4, -23, 2, 1); } return; }
-  R('rgba(10,20,40,.3)', -11, -1, 23, 3); R('#141a2a', -11, -9, 23, 10); R('#6b7586', -10, -8, 21, 8); R('#8792a3', -10, -8, 21, 2); R('#3e4656', -10, -1, 21, 1); R('#141a2a', -6, -13, 13, 5); R('#8792a3', -5, -12, 11, 3); R('#aab4c2', -5, -12, 11, 1);
-  R(rune, -2, -11, 5, 1); R(rune, 0, -6, 1, 4); R(rune, -4, -5, 2, 1); R(rune, 3, -5, 2, 1); if (on || pulse > 0.6) R('#ffffff', 0, -11, 1, 1);
-  if (!on && !boss && Math.random() < 0.08) parts.push({ x: o.x + rand(-6, 6), y: o.y - 12, vx: 0, vy: -16, life: 0.6, max: 0.6, col: rune });
-}
-function drawTrialRing(ox, oy) { // the barrier: runes running round the ring while a trial is on
-  if (!trial || !world.trial) return; const c = world.trial, col = FLOOR === 2 ? '255,138,58' : '180,124,255';
-  for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2 + time * 0.5, k = 0.35 + Math.sin(time * 6 + i) * 0.25; vx.fillStyle = `rgba(${col},${k})`; vx.fillRect(Math.round(c.x + Math.cos(a) * 66 - ox), Math.round(c.y + Math.sin(a) * 58 - oy), i % 4 ? 1 : 2, i % 4 ? 1 : 2); }
-}
 /* ---------- skills: the things you do get better as you do them. Each level adds a 6% chance of a bonus ---------- */
 const SKILLS = { wood: ['Woodcutting', 'a bonus log'], mine: ['Mining', 'a bonus stone or ore'], cook: ['Cooking', 'a double portion'], fish: ['Fishing', 'a second fish, and quicker bites'], build: ['Building', 'a free piece'] };
 const skillLvl = k => Math.min(10, 1 + Math.floor(Math.sqrt(((P.stats.sk || {})[k] || 0) / 5)));
@@ -1567,13 +1488,6 @@ function petTick(dt) {
   else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
   if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90) / (1 + (petLvl('hare') - 1) * 0.12); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#ffd98a'); }
 }
-function drawPet(ox, oy) {
-  if (!pet) return; const x = Math.round(pet.x - ox), y = Math.round(pet.y - oy);
-  if (pet.kind === 'hare') { const hop = pet.moving ? Math.round(Math.abs(Math.sin(pet.t * 14)) * 4) : (Math.sin(pet.t * 2) > 0.92 ? 1 : 0);
-    vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(x - 5, y - 1, 10, 2); vx.drawImage(pet.face > 0 ? ART.hare : ART.hareL, x - 7, y - 11 - hop);
-    vx.fillStyle = '#d8403a'; vx.fillRect(x + (pet.face > 0 ? 0 : -2), y - 6 - hop, 2, 1); vx.fillStyle = '#ffd23a'; vx.fillRect(x + (pet.face > 0 ? 1 : -1), y - 5 - hop, 1, 1); } // a red collar with a gold tag
-  else { const bob = Math.round(Math.sin(pet.t * 3) * 2); vx.fillStyle = 'rgba(20,10,8,.25)'; vx.fillRect(x - 3, y - 1, 6, 2); vx.drawImage(ART.ember, x - 4, y - 20 + bob, 9, 10); if (Math.random() < 0.1) parts.push({ x: pet.x + rand(-2, 2), y: pet.y - 14, vx: 0, vy: -12, life: 0.4, max: 0.4, col: '#ffb347' }); }
-}
 /* ---------- loot: trinkets with a rarity and one bonus; you wear one. Rare named creatures always drop one ---------- */
 const RARITY = [['Common', '#c3cfe0', 1, 'Worn'], ['Uncommon', '#5fe08a', 1.6, 'Fine'], ['Rare', '#47b8ff', 2.4, 'Gleaming'], ['Epic', '#b47cff', 3.4, 'Mythic']];
 const TRINKETS = { hp: ['Charm', 'of Vigor', 8, v => `+${v} max HP`], dmg: ['Ring', 'of Edge', 0.9, v => `+${v} damage`], crit: ['Fang', 'of the Hawk', 4, v => `+${v}% critical hits`],
@@ -1616,22 +1530,6 @@ const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime 
   ['Hollow-slayer', () => P.bossKills >= 1], ['Merrymaker', () => (P.stats.fest || 0) >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
 /* ---------- Frostfest: in December the camp strings coloured lights round the shrine, and the shrine leaves a gift each day ---------- */
 const FEST = new Date().getMonth() === 11 || /[?&]fest/.test(location.search);
-const FEST_COL = ['#ff5a5a', '#ffd23a', '#7be08f', '#8fd3ff', '#c99bff'], FEST_RGB = ['255,90,90', '255,210,58', '123,224,143', '143,211,255', '201,155,255'];
-function festBulbs() {
-  if (!FEST || FLOOR === 5) return [];
-  if (world._fest) return world._fest;
-  const c = world.spawn, posts = [], bulbs = [];
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; posts.push({ x: c.x + Math.cos(a) * 78, y: c.y + 14 + Math.sin(a) * 58 }); }
-  posts.forEach((p, k) => { const q = posts[(k + 1) % 8]; for (let u = 1; u < 6; u++) { const f = u / 6; bulbs.push({ x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f - 14 + Math.sin(f * Math.PI) * 5, i: bulbs.length }); } });
-  return (world._fest = { posts, bulbs });
-}
-function drawFest(ox, oy) {
-  const F = festBulbs(); if (!F.posts) return;
-  vx.fillStyle = '#5a3a24'; for (const p of F.posts) { const x = Math.round(p.x - ox), y = Math.round(p.y - oy); vx.fillRect(x, y - 15, 2, 15); vx.fillStyle = '#eef5fc'; vx.fillRect(x - 1, y - 16, 4, 2); vx.fillStyle = '#5a3a24'; }
-  vx.fillStyle = 'rgba(30,40,40,.7)'; // the wire
-  F.posts.forEach((p, k) => { const q = F.posts[(k + 1) % 8]; for (let u = 0; u <= 1; u += 0.05) vx.fillRect(Math.round(p.x + (q.x - p.x) * u - ox), Math.round(p.y + (q.y - p.y) * u - 14 + Math.sin(u * Math.PI) * 5 - oy), 1, 1); });
-  for (const b of F.bulbs) { const on = Math.sin(time * 3 + b.i * 1.7) > -0.3; vx.fillStyle = on ? FEST_COL[b.i % 5] : '#3a4050'; vx.fillRect(Math.round(b.x - ox), Math.round(b.y - oy) + 1, 2, 2); }
-}
 function festGift() {
   if (!FEST) return; const today = new Date().toDateString(); if (P.stats.festDay === today) return;
   P.stats.festDay = today; P.stats.fest = (P.stats.fest || 0) + 1;
@@ -1661,14 +1559,6 @@ function fishTick(dt) {
   if (f.bite > 0) { f.bite -= dt; if (f.bite <= 0) { fishing = null; toast('It got away.'); sfx('deny'); } }
   else if ((f.t -= dt * (clock.rain ? 1.8 : 1)) <= 0) { f.bite = 1.1; sfx('slamWarn'); buzz(30); burst(f.x, f.y, '#ffffff', 8, 40, 0.4, -30); rings.push({ x: f.x, y: f.y, life: 0.4, max: 0.4, r: 12, col: '#ffffff' }); }
   else if (Math.random() < dt * 0.8) rings.push({ x: f.x + rand(-2, 2), y: f.y, life: 0.6, max: 0.6, r: 6, col: '#8fb8ff' });
-}
-function drawFishing(ox, oy) {
-  const f = fishing; if (!f) return;
-  const hx = Math.round(P.x - ox + Math.cos(P.angle) * 6), hy = Math.round(P.y - oy - 16), bob = f.bite > 0 ? Math.round(Math.sin(time * 40) * 2) : Math.round(Math.sin(time * 3) * 1), bx = Math.round(f.x - ox), by = Math.round(f.y - oy) + bob;
-  vx.fillStyle = '#6e4b33'; pline(vx, Math.round(P.x - ox), Math.round(P.y - oy - 12), hx + Math.round(Math.cos(P.angle) * 8), hy - 8, 1); // the rod
-  vx.fillStyle = 'rgba(240,247,255,.75)'; const tx = hx + Math.round(Math.cos(P.angle) * 8), ty = hy - 8; for (let i = 0; i <= 12; i++) { const k = i / 12; vx.fillRect(Math.round(tx + (bx - tx) * k), Math.round(ty + (by - ty) * k + Math.sin(k * Math.PI) * 5), 1, 1); } // a line with a little sag
-  vx.fillStyle = '#141a2a'; vx.fillRect(bx - 2, by - 3, 4, 5); vx.fillStyle = '#d8403a'; vx.fillRect(bx - 1, by - 2, 2, 2); vx.fillStyle = '#f4f7fb'; vx.fillRect(bx - 1, by, 2, 1);
-  if (f.bite > 0) { vx.fillStyle = '#141a2a'; vx.fillRect(bx - 2, by - 16, 4, 10); vx.fillStyle = '#ffd23a'; vx.fillRect(bx - 1, by - 15, 2, 5); vx.fillRect(bx - 1, by - 9, 2, 2); }
 }
 /* ---------- other players: tap one to wave, party up, hand over a gift or look them over; chat and emotes for everyone near ---------- */
 const EMOTES = { wave: '👋', cheer: '🎉', heart: '❤️', laugh: '😂', thumbs: '👍', dance: '💃' };
@@ -1719,13 +1609,9 @@ net.on('invite', m => { if (m.to !== net.id) return; const p = net.peers.get(m.i
 net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); peerParty.add(m.id); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
 net.on('leave', m => { if (m.to !== net.id || !peerParty.delete(m.id)) return; const p = net.peers.get(m.id); toast(`${p ? p.name : 'They'} left the party.`); renderSocial(true); });
 net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const p = net.peers.get(m.id); give(m.item, 1, P.x, P.y - 30); toast(`${p ? p.name : 'Someone'} gave you 1 ${ITEM_NAMES[m.item]}.`); save(); });
-function personAt(wx, wy) { // whoever is drawn under a tap: camp folk, simulated players, players in other tabs
-  const hit = w => { const q = whoPos(w); return Math.abs(wx - q.x) < 10 && wy > q.y - 32 && wy < q.y + 5; };
-  return npcs.find(hit) || bots.find(hit) || [...net.peers.values()].find(hit) || null;
-}
 function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
 function tapPerson(cx, cy) {
-  const w = r3 ? personAt3(cx, cy) : personAt(cx / S + viewO.x, cy / S + viewO.y); if (!w) return false;
+  const w = r3 && personAt3(cx, cy); if (!w) return false;
   if (w.npc) { if (dist(w, P) < 60) openTalk(w); else toast(`Walk closer to talk to ${w.name}.`); } else openSocial(w);
   return true;
 }
@@ -2297,12 +2183,6 @@ function npcTick() { // camp folk turn to face you; an open talk closes when you
   for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.moving && !clock.night) n.face = 'down'; }
   if (talkNpc) { if (P.dead || dist(talkNpc, P) > 50) closeTalk(); else renderTalk(); }
 }
-function drawNpcMark(n, ox, oy) { // "!" a quest to give, "?" one to hand in (grey while you are still on it)
-  const st = npcState(n); if (st === 'none') { if (n.shop) vx.drawImage(ART.coinIcon, Math.round(n.x - ox) - 4, Math.round(n.y - oy - 45 + Math.sin(time * 3 + n.x) * 1.5)); return; }
-  const x = Math.round(n.x - ox), y = Math.round(n.y - oy - 44 + Math.sin(time * 4 + n.x) * 1.5), c = st === 'busy' ? '#8a94a4' : '#ffd23a', R = (col, a, b, w, h) => { vx.fillStyle = col; vx.fillRect(x + a, y + b, w, h); };
-  if (st === 'offer') { R('#141a2a', -2, -1, 5, 10); R(c, -1, 0, 3, 5); R(c, 0, 5, 1, 1); R(c, -1, 7, 3, 1); R(c, 0, 6, 1, 3); R('#141a2a', 0, 6, 1, 1); R('#fff1b8', -1, 0, 1, 3); }
-  else { R('#141a2a', -3, -1, 7, 11); R(c, -2, 0, 5, 2); R(c, 1, 2, 2, 2); R(c, 0, 4, 2, 2); R(c, 0, 8, 2, 1); R('#141a2a', -1, 1, 2, 1); R(c, -2, 1, 1, 2); }
-}
 /* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
 const JOB_POOL = {
   1: [['hunt', 'slime', 4, 'Clear out 4 frost slimes'], ['hunt', 'hare', 3, 'Hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Put down 2 rime wolves (they come at night)'], ['hunt', 'shade', 2, 'Banish 2 shades (they come at night)'],
@@ -2361,7 +2241,6 @@ $('#jobbox').addEventListener('click', e => {
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
-function jobsReady() { return started ? jobsNow().filter(j => jobProg(j) >= j.n).length : 0; }
 function jobsTick() { // tell the player once when a job is ready, and keep the open board fresh
   if (!started) return;
   for (const j of jobsNow()) { const ok = jobProg(j) >= j.n; if (ok && !j.told && j.t !== 'deliver') { j.told = 1; toast('📋 Job ready: claim it at the board by the shrine.'); sfx('ui'); } else if (!ok) j.told = 0; }
@@ -2378,18 +2257,6 @@ function openCache(o) {
   if (n === total || n === 3) dropTrinket(o.x, o.y - 6, n === total ? 2 : 1);
   gainXP(25); toast(`Hidden cache found · ${n}/${total} on this floor`); chat('', `${P.name} found a hidden cache.`); save();
 }
-function drawCache(o, ox, oy) {
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), open = cacheOpen(o);
-  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 7, y, 15, 2);
-  vx.fillStyle = '#141a2a'; vx.fillRect(x - 7, y - 9, 15, 10);
-  vx.fillStyle = '#7a5236'; vx.fillRect(x - 6, y - 5, 13, 5); vx.fillStyle = '#5d3d28'; vx.fillRect(x - 6, y - 1, 13, 1);
-  if (open) { vx.fillStyle = '#141a2a'; vx.fillRect(x - 7, y - 13, 15, 5); vx.fillStyle = '#5d3d28'; vx.fillRect(x - 6, y - 12, 13, 3); vx.fillStyle = '#20141a'; vx.fillRect(x - 5, y - 8, 11, 3); }
-  else {
-    vx.fillStyle = '#9a6a44'; vx.fillRect(x - 6, y - 8, 13, 3); vx.fillStyle = '#b98558'; vx.fillRect(x - 6, y - 8, 13, 1);
-    vx.fillStyle = '#ffd23a'; vx.fillRect(x - 6, y - 5, 13, 1); vx.fillRect(x, y - 6, 2, 3); vx.fillStyle = '#fff3b0'; vx.fillRect(x, y - 6, 1, 1);
-    const tw = (time * 1.3 + o.id * 0.37) % 1; if (tw < 0.25) { const sx = x - 5 + ((o.id * 7 + Math.floor(time * 1.3)) % 11), sy = y - 11 - ((o.id + Math.floor(time * 1.3)) % 3); vx.fillStyle = '#fff3b0'; vx.fillRect(sx, sy - 1, 1, 3); vx.fillRect(sx - 1, sy, 3, 1); }
-  }
-}
 let charmCd = 0;
 function goHome() {
   if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
@@ -2398,38 +2265,6 @@ function goHome() {
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
   toast(hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to camp.'); toggleBag(false);
-}
-const ROOF2D = { guild: '#e2483f', inn: '#3f8fe0', smith: '#5d6680', store: '#2fb894', tower: '#4a7fe0' }, HOME2D = ['#f58a3a', '#9a78e0', '#f27a9e', '#62c25a', '#f2c23a'];
-function drawTown(o, ox, oy) { // the town in the flat view: bright roofs seen from above, with a doorstep on the side that faces the square
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
-  if (o.type === 'lamppost') { vx.fillStyle = '#3a4256'; vx.fillRect(x - 1, y - 20, 2, 20); vx.fillStyle = clock.night ? '#ffe9a0' : '#cfd6e6'; vx.fillRect(x - 3, y - 25, 6, 6); return; }
-  if (o.type === 'well') { vx.fillStyle = '#8a93a7'; vx.fillRect(x - 8, y - 8, 16, 10); vx.fillStyle = '#5fb7e8'; vx.fillRect(x - 5, y - 6, 10, 5); vx.fillStyle = '#3f8fe0'; vx.fillRect(x - 10, y - 22, 20, 6); return; }
-  if (o.type === 'stall') { vx.fillStyle = '#a5754c'; vx.fillRect(x - 11, y - 10, 22, 10); for (let i = 0; i < 5; i++) { vx.fillStyle = i % 2 ? '#fff6e6' : (o.v ? '#3f8fe0' : '#e2483f'); vx.fillRect(x - 12 + i * 5, y - 24, 5, 9); } return; }
-  const w = o.w * T, h = o.h * T, c = ROOF2D[o.kind] || HOME2D[(o.n || 0) % 5], x0 = x - w / 2, y0 = y - h / 2;
-  vx.fillStyle = 'rgba(10,20,40,.28)'; vx.fillRect(x0 + 3, y0 + h - 2, w, 6);
-  vx.fillStyle = '#fbf0d8'; vx.fillRect(x0 + 2, y0 + h - 14, w - 4, 14); vx.fillStyle = '#7a4e32'; vx.fillRect(x - 4, y0 + h - 11, 8, 11);
-  vx.fillStyle = clock.night ? '#ffdf8a' : '#9fd8f5'; for (let i = 0; i < o.w; i++) if (Math.abs(x0 + 5 + i * T + 3 - x) > 7) vx.fillRect(x0 + 5 + i * T, y0 + h - 10, 6, 5);
-  vx.fillStyle = c; vx.fillRect(x0, y0 - 10, w, h - 4); vx.fillStyle = 'rgba(255,255,255,.22)'; vx.fillRect(x0, y0 - 10, w, (h - 4) / 2); vx.fillStyle = 'rgba(30,20,50,.35)'; vx.fillRect(x0, y0 - 10 + (h - 4) / 2 - 1, w, 2);
-  if (o.kind === 'guild') { vx.fillStyle = '#ffd166'; vx.fillRect(x - 3, y0 + h - 22, 6, 6); }
-}
-function drawQBoard(o, ox, oy) {
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
-  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 9, y - 1, 19, 2);
-  vx.fillStyle = '#141a2a'; vx.fillRect(x - 11, y - 20, 23, 14); vx.fillRect(x - 9, y - 6, 4, 7); vx.fillRect(x + 6, y - 6, 4, 7); vx.fillRect(x - 12, y - 23, 25, 4);
-  vx.fillStyle = '#6e4b33'; vx.fillRect(x - 8, y - 6, 2, 6); vx.fillRect(x + 7, y - 6, 2, 6);
-  vx.fillStyle = '#8a6242'; vx.fillRect(x - 10, y - 19, 21, 12); vx.fillStyle = '#a5754c'; vx.fillRect(x - 10, y - 19, 21, 1); vx.fillStyle = '#6e4b33'; vx.fillRect(x - 10, y - 13, 21, 1);
-  vx.fillStyle = '#b8424a'; vx.fillRect(x - 11, y - 22, 23, 2); vx.fillStyle = '#d8606a'; vx.fillRect(x - 11, y - 22, 23, 1); // a little red roof
-  vx.fillStyle = '#f4ecd8'; vx.fillRect(x - 8, y - 17, 5, 6); vx.fillRect(x - 1, y - 18, 4, 5); vx.fillRect(x + 5, y - 16, 4, 6);
-  vx.fillStyle = '#b9ad94'; vx.fillRect(x - 7, y - 15, 3, 1); vx.fillRect(x - 7, y - 13, 2, 1); vx.fillRect(x, y - 16, 2, 1); vx.fillRect(x + 6, y - 14, 2, 1); vx.fillRect(x + 6, y - 12, 2, 1);
-  vx.fillStyle = '#d8403a'; vx.fillRect(x - 6, y - 17, 1, 1); vx.fillRect(x + 1, y - 18, 1, 1); vx.fillStyle = '#ffd23a'; vx.fillRect(x + 7, y - 16, 1, 1);
-  if (jobsReady()) { const b = Math.round(Math.sin(time * 5) * 1.5); vx.fillStyle = '#141a2a'; vx.fillRect(x - 2, y - 34 + b, 5, 9); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 33 + b, 3, 4); vx.fillRect(x, y - 29 + b, 1, 1); vx.fillRect(x - 1, y - 27 + b, 3, 1); vx.fillRect(x, y - 28 + b, 1, 2); }
-}
-function drawCrop(w, X, Y) { // sprout, then a bush, then a bush heavy with berries
-  const g = w.g || 0, leaf = FLOOR === 2 ? '#8a5a3a' : '#3f9a55', lit = FLOOR === 2 ? '#b07a4a' : '#62c274', fruit = FLOOR === 2 ? '#ff8a3a' : '#7f8cff';
-  if (g < 0.35) { vx.fillStyle = lit; for (const a of [3, 8, 12]) { vx.fillRect(X + a, Y + 6, 1, 2); vx.fillRect(X + a + 1, Y + 5, 1, 1); } return; }
-  const h = g < 1 ? 5 : 8; vx.fillStyle = '#1e3a26'; vx.fillRect(X + 3, Y + 11 - h, 10, h + 1); vx.fillStyle = leaf; vx.fillRect(X + 4, Y + 11 - h, 8, h); vx.fillRect(X + 3, Y + 13 - h, 10, h - 3);
-  vx.fillStyle = lit; vx.fillRect(X + 5, Y + 11 - h, 4, 1); vx.fillRect(X + 4, Y + 12 - h, 2, 1);
-  if (g >= 1) { vx.fillStyle = fruit; for (const [a, b] of [[5, 5], [9, 4], [11, 7], [6, 8], [8, 6]]) vx.fillRect(X + a, Y + b, 2, 2); if (Math.sin(time * 5 + X) > 0.6) { vx.fillStyle = '#fff'; vx.fillRect(X + 9, Y + 4, 1, 1); } }
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
@@ -2585,7 +2420,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div><div class="setting" style="cursor:pointer" onclick="location.search = /[?&]2d\\b/.test(location.search) ? '' : '?2d'"><div><b>${USE3D ? 'Classic 2D view' : '3D view'}</b><small>${USE3D ? 'Switch back to the pixel-art top-down view' : 'Return to the third-person 3D world'}</small></div><i>›</i></div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Journal opens itself', 'Your journal pops up when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
+      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Journal opens itself', 'Your journal pops up when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
@@ -2608,7 +2443,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.21.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.22.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2872,12 +2707,6 @@ function updateBots(dt) {
 }
 
 /* ---------- clock ---------- */
-function darkness(t) {
-  if (t < 0.04) return 0.8 * (1 - t / 0.04);
-  if (t < 0.58) return 0;
-  if (t < 0.66) return 0.8 * (t - 0.58) / 0.08;
-  return 0.8;
-}
 let duskWarned = false;
 function updateClock(dt) {
   clock.t += dt / DAY;
@@ -2888,7 +2717,7 @@ function updateClock(dt) {
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
     clock.fog = !boss && Math.random() < (FLOOR === 3 ? 0.55 : FLOOR === 1 ? 0.3 : FLOOR === 4 ? 0.3 : 0.12);
     if (clock.fog) setTimeout(() => { toast('Morning fog. Creatures will notice you later until it lifts.', 3000); chat('', 'Fog settles over the floor.', 'sys'); }, 1400);
-    if (FLOOR !== 2 && FLOOR !== 4 && FLOOR !== 5 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; flakes = []; setTimeout(() => { toast(`Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
+    if (FLOOR !== 2 && FLOOR !== 4 && FLOOR !== 5 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; setTimeout(() => { toast(`Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > 0.56) {
@@ -2897,7 +2726,7 @@ function updateClock(dt) {
   }
   const night = clock.t > 0.64 || clock.t < 0.02;
   if (night && !clock.night) {
-    if (clock.rain) { clock.rain = false; flakes = []; chat('', 'The rain has stopped.', 'sys'); }
+    if (clock.rain) { clock.rain = false; chat('', 'The rain has stopped.', 'sys'); }
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.35) { clock.blizzard = true; toast('A blizzard rolls in. The cold bites twice as hard.', 3200); chat('', 'A blizzard rolls in.', 'sys'); }
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
@@ -2923,7 +2752,7 @@ function update(dt) {
     let sp = 64 * (P.riding ? 1.65 : 1) * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.12) { ix = iy = 0; }
-    move(P, ix * sp * dt, iy * sp * dt);
+    if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt);
     if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag); stepT -= dt; if (stepT <= 0) { stepT = 0.28; sfx('step'); } }
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
@@ -2982,15 +2811,8 @@ function update(dt) {
   // weather
   const cold = world.tileAt(P.x, P.y) === SNOW;
   const wet = clock.rain && !cold;
-  const want = FLOOR === 2 ? 45 : wet ? 120 : clock.blizzard ? 110 : cold ? 70 : clock.night ? 25 : 8;
-  if (wet) { for (let k = 0; k < 3 && flakes.length < want; k++) flakes.push({ x: rand(-10, VW + 40), y: rand(-8, -2), vy: rand(190, 240), vx: -42, ph: 0, rain: true, end: rand(VH * 0.25, VH + 4) });
+  if (wet) {
     if (Math.random() < 0.5) { const x = cam.x + rand(-VW / 2, VW / 2), y = cam.y + rand(-VH / 2, VH / 2); if (!indoor) rings.push({ x, y, life: 0.3, max: 0.3, r: solidTile(world.tileAt(x, y)) ? 5 : 3, col: '#bcd8f0' }); } }
-  else if (flakes.length < want) {
-    if (FLOOR === 2 && Math.random() < 0.3) flakes.push({ x: rand(0, VW), y: VH + 2, vy: -rand(8, 18), vx: rand(-4, 4), ph: rand(0, 7), ember: true }); // embers rise, ash falls
-    else flakes.push({ x: rand(-20, VW), y: -2, vy: rand(10, 22) * (clock.blizzard ? 2.4 : FLOOR === 2 ? 0.55 : 1), vx: clock.blizzard ? rand(30, 55) : rand(-6, 2), ph: rand(0, 7) });
-  }
-  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.rain ? f.vx : f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
-  flakes = flakes.filter(f => f.y < (f.rain ? f.end : VH + 3) && f.y > -9 && f.x < VW + 42);
 
   trauma = Math.max(0, trauma - dt * 1.8); const kd = Math.exp(-dt * 18); kick.x *= kd; kick.y *= kd;
   flash = Math.max(0, flash - dt * 2.5);
@@ -3008,153 +2830,11 @@ let netT = 0;
 const peerArt = new Map();
 
 /* ---------- draw ---------- */
-function frameOf(e) { if (e === P && P.atkT > 0) return P.combo % 2 ? 3 : 1; return e.moving ? [1, 2, 3, 2][Math.floor(e.walk) % 4] : 0; } // a swing uses a stride frame so the arms move
-const NECK = { down: [3, -15], up: [0, -15], right: [-3, -15], left: [3, -15] };
-function drawScarf(e, ox, oy, col) {
-  const tr = e.trail, [dx, dy] = NECK[e.face] || NECK.down, nx = e.x + dx - ox, ny = e.y + dy - oy;
-  let px = nx, py = ny;
-  for (let i = 1; i < 7; i++) {
-    const back = tr[Math.min(tr.length - 1, i * 2)] || e;
-    const wind = Math.sin(time * 7 + i * 0.9) * i * 0.5 + (clock.blizzard ? -i * 0.9 : 0);
-    const qx = nx + (back.x - e.x) * 1.5 - i * 1.3 + wind * 0.3, qy = ny + (back.y - e.y) * 1.5 + wind + i * 0.7;
-    vx.fillStyle = i > 4 ? col[1] : col[0]; pline(vx, px, py, qx, qy, i > 4 ? 1 : 2); px = qx; py = qy;
-  }
-}
-function drawPerson(e, art, ox, oy, opts = {}) {
-  const f = frameOf(e), fr = art[e.face][f], idle = !e.moving && Math.sin(time * 2.2 + (e.x | 0)) > 0.6 ? 1 : 0;
-  const x = Math.round(e.x - 12 - ox), y = Math.round(e.y - 29 - oy);
-  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x + 6, Math.round(e.y - oy) - 1, 12, 2); vx.fillRect(x + 8, Math.round(e.y - oy) + 1, 8, 1);
-  if (e.face !== 'up') drawScarf(e, ox, oy, art.scarf);
-  if (opts.ghost) vx.globalAlpha = 0.35;
-  if (idle) vx.drawImage(opts.flash ? art.flash[e.face][f] : fr, 0, 0, 24, 15, x, y + 1, 24, 15), vx.drawImage(opts.flash ? art.flash[e.face][f] : fr, 0, 15, 24, 16, x, y + 15, 24, 16);
-  else vx.drawImage(opts.flash ? art.flash[e.face][f] : fr, x, y);
-  vx.globalAlpha = 1;
-  if (e.face === 'up') drawScarf(e, ox, oy, art.scarf);
-}
-let ghostSrc = null, ghostSet = {};
-function ghostArt(face) { // a cyan silhouette of the hero for afterimages, rebuilt when the look changes
-  if (ghostSrc !== heroArt) { ghostSrc = heroArt; ghostSet = {}; }
-  if (!ghostSet[face]) { const c = canvas(24, 31), x = c.getContext('2d'); x.drawImage(heroArt[face][2], 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#8fd3ff'; x.fillRect(0, 0, 24, 31); ghostSet[face] = c; }
-  return ghostSet[face];
-}
-function drawSlash(s, ox, oy) {
-  const u = 1 - s.life / s.max, w = s.fin ? 1.7 : 1.3, a0 = s.a - w, a1 = s.a + w, cur = a0 + (a1 - a0) * Math.min(1, u * 1.6);
-  const cx = s.x - ox, cy = s.y - oy, storm = s.by === P && P.blade >= 2, fire = s.by === P && P.blade >= 5, R0 = s.fin ? 17 : 13;
-  const bladeCol = s.by === P ? ['', '#e8f3ff', '#cfeaff', '#f0f4fa', '#bfe6ff', '#ffd9a0'][P.blade] : '#e8f3ff';
-  vx.fillStyle = bladeCol; pline(vx, cx + Math.cos(cur) * 4, cy + Math.sin(cur) * 4, cx + Math.cos(cur) * (R0 + 2), cy + Math.sin(cur) * (R0 + 2), 1);
-  vx.fillStyle = '#c9893f'; pline(vx, cx + Math.cos(cur) * 2, cy + Math.sin(cur) * 2, cx + Math.cos(cur) * 4, cy + Math.sin(cur) * 4, 2);
-  vx.globalCompositeOperation = 'lighter'; // a soft crescent of light under the pixels
-  for (let a = a0; a < cur; a += 0.07) { const f = (a - a0) / (cur - a0 + 0.001), r = R0 + f * 3, w = Math.round(1 + f * (s.fin ? 6 : 4)); vx.globalAlpha = 0.1 + f * 0.3; vx.fillStyle = fire ? '#ff8a3a' : storm ? '#6fc2ff' : '#bcd0e8'; vx.fillRect(Math.round(cx + Math.cos(a) * (r - w / 2)) - 1, Math.round(cy + Math.sin(a) * (r - w / 2)) - 1, w, w); }
-  vx.globalCompositeOperation = 'source-over'; vx.globalAlpha = 1;
-  for (let a = a0; a < cur; a += 0.1) {
-    const f = (a - a0) / (cur - a0 + 0.001), r = R0 + f * 3;
-    vx.fillStyle = f > 0.7 ? (fire ? '#fff1b8' : '#ffffff') : fire ? (f > 0.35 ? '#ffb347' : '#ff6a2b') : storm ? '#8fd3ff' : '#cfe0f2';
-    const sz = f > 0.5 ? (s.fin ? 3 : 2) : 1;
-    vx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), sz, sz);
-  }
-  if (storm && Math.random() < 0.5) { vx.fillStyle = fire ? '#ffd23a' : '#bfe6ff'; vx.fillRect(Math.round(cx + Math.cos(cur) * rand(8, 16)), Math.round(cy + Math.sin(cur) * rand(8, 16)), 1, 1); }
-}
-function drawRibbons(ox, oy) { // sword-art light trails: a soft additive band with a white-hot core that cools to the art's colour
-  for (const r of ribbons) {
-    const pts = r.pts;
-    for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1], p1 = pts[i]; if (p0.age < 0 || p1.age < 0) continue;
-      const u = 1 - p1.age / 0.3; if (u <= 0) continue;
-      const w = Math.max(1, Math.round(r.w * u));
-      vx.globalCompositeOperation = 'lighter'; vx.globalAlpha = 0.35 * u; vx.fillStyle = r.col; pline(vx, p0.x - ox, p0.y - oy, p1.x - ox, p1.y - oy, w + 3);
-      vx.globalCompositeOperation = 'source-over'; vx.globalAlpha = 0.85 * u; pline(vx, p0.x - ox, p0.y - oy, p1.x - ox, p1.y - oy, w + 1);
-      vx.globalCompositeOperation = 'source-over'; vx.globalAlpha = Math.min(1, u * 1.5); vx.fillStyle = u > 0.45 ? '#ffffff' : r.col; pline(vx, p0.x - ox, p0.y - oy, p1.x - ox, p1.y - oy, Math.max(1, w - 2));
-    }
-  }
-  vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
-  if (P.art && P.art.ph === 'pre' && !P.dead) { // the blade raised and charging
-    const A = ARTS[P.art.id], u = Math.min(1, P.art.t / A.pre), X = Math.round(P.x - ox) + (P.face === 'left' ? -6 : 6), Y = Math.round(P.y - oy) - 15, len = 6 + Math.round(u * 9);
-    vx.globalCompositeOperation = 'lighter'; vx.globalAlpha = 0.55; vx.fillStyle = A.col; vx.fillRect(X - 1, Y - len - 1, 3, len + 2); vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
-    vx.fillStyle = '#ffffff'; vx.fillRect(X, Y - len, 1, len); vx.fillStyle = '#c9893f'; vx.fillRect(X - 1, Y, 3, 1);
-    if (u > 0.5) { const g = u > 0.85 ? 3 : 2; vx.fillStyle = A.col; vx.fillRect(X - g, Y - len, g * 2 + 1, 1); vx.fillRect(X, Y - len - g, 1, g * 2 + 1); vx.fillStyle = '#fff'; vx.fillRect(X, Y - len, 1, 1); }
-  }
-}
-function drawShards(ox, oy) {
-  for (const r of rings) {
-    const u = 1 - r.life / r.max, R = 2 + u * r.r; vx.globalAlpha = 1 - u; vx.fillStyle = r.col;
-    for (let a = 0; a < 6.28; a += 2.4 / Math.max(3, R)) vx.fillRect(Math.round(r.x - ox + Math.cos(a) * R), Math.round(r.y - oy + Math.sin(a) * R * 0.7), 1, 1);
-  }
-  for (const s of shards) {
-    const X = Math.round(s.x - ox), Y = Math.round(s.y - oy), n = s.sz, o = (((s.rot | 0) % 4) + 4) % 4;
-    vx.globalAlpha = Math.min(1, s.life / s.max * 2.2); vx.fillStyle = s.max - s.life < 0.06 ? '#ffffff' : s.col;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (o === 0 ? i + j <= n - 1 : o === 1 ? i >= j : o === 2 ? i + j >= n - 1 : j >= i) vx.fillRect(X + i, Y + j, 1, 1);
-    if (o === 1) { vx.fillStyle = '#ffffff'; vx.fillRect(X + n - 1, Y, 1, 1); }
-  }
-  vx.globalAlpha = 1;
-}
-function drawFire(f, ox, oy) {
-  const x = Math.round(f.x - ox), y = Math.round(f.y - oy);
-  vx.fillStyle = 'rgba(20,14,10,.35)'; vx.fillRect(x - 6, y - 1, 13, 3); // scorched ground
-  for (const [a, b, c] of [[-6, -1, '#5e6a80'], [5, -1, '#5e6a80'], [-4, 1, '#6f7b90'], [3, 1, '#6f7b90'], [-1, 2, '#848fa3'], [-5, -3, '#848fa3'], [4, -3, '#848fa3']]) { vx.fillStyle = '#2b3242'; vx.fillRect(x + a, y + b + 1, 2, 1); vx.fillStyle = c; vx.fillRect(x + a, y + b, 2, 1); }
-  vx.fillStyle = '#3c271a'; vx.fillRect(x - 4, y - 1, 9, 2); vx.fillStyle = '#7a5236'; vx.fillRect(x - 4, y - 2, 4, 1); vx.fillRect(x + 1, y - 2, 4, 1); vx.fillStyle = '#a5754c'; vx.fillRect(x - 3, y - 2, 2, 1);
-  if (f.fuel <= 0) { vx.fillStyle = Math.sin(time * 3 + f.x) > 0 ? '#ff6a2b' : '#8a2a10'; vx.fillRect(x - 1, y - 2, 2, 1); vx.fillStyle = '#2a1c12'; vx.fillRect(x - 3, y - 2, 1, 1); return; }
-  vx.fillStyle = '#ffb347'; vx.fillRect(x - 3, y - 1, 7, 1); // coals
-  const hmax = 3 + f.fuel / 100 * 5, LAY = ['#b8321c', '#ff6a2b', '#ffb347', '#fff1b8'];
-  for (let i = 0; i < 9; i++) {
-    const edge = Math.abs(i - 4), fx = x - 4 + i;
-    const h = Math.round((hmax - edge * 1.15) * (0.72 + 0.28 * Math.sin(time * 14 + i * 1.9)) + (Math.sin(time * 31 + i * 5) > 0.92 ? 2 : 0));
-    for (let l = 0; l < 4; l++) { const hh = h - l * 2; if (hh <= 0) break; vx.fillStyle = LAY[l]; vx.fillRect(fx, y - 2 - hh, 1, hh); }
-  }
-  if (Math.random() < 0.18) parts.push({ x: f.x + rand(-2, 2), y: f.y - 7, vx: rand(-6, 6), vy: -rand(18, 30), life: rand(0.5, 1), max: 1, col: Math.random() < 0.5 ? '#ffb347' : '#ffe08a', grav: 0, sz: 1 });
-}
-function drawVent(o, ox, oy) { // a glowing crack in the ash that breathes smoke: warm to stand by
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), p = 0.6 + Math.sin(time * 2 + o.x) * 0.4;
-  vx.fillStyle = '#1a1216'; vx.fillRect(x - 5, y - 1, 11, 3); vx.fillRect(x - 3, y - 2, 7, 1);
-  vx.fillStyle = p > 0.5 ? '#ffb347' : '#ff6a2b'; vx.fillRect(x - 4, y, 3, 1); vx.fillRect(x, y - 1, 2, 2); vx.fillRect(x + 3, y, 2, 1);
-  vx.fillStyle = '#fff1b8'; vx.fillRect(x, y, 1, 1);
-  if (Math.random() < 0.06 && parts.length < 420) parts.push({ x: o.x + rand(-3, 3), y: o.y - 2, vx: rand(1, 5), vy: -rand(8, 14), life: 2, max: 2, col: 'smoke', grav: -2, sz: 1 });
-  if (Math.random() < 0.05) parts.push({ x: o.x + rand(-3, 3), y: o.y - 2, vx: rand(-5, 5), vy: -rand(20, 35), life: 0.7, max: 0.7, col: '#ffb347', grav: 0, sz: 1 });
-}
 const gateOpen = () => FLOOR > 1 || !!P.cleared[1];
 function openGate() { // a gate that leads both ways asks where you want to go
   let g = $('#gatebox'); if (!g) { g = document.createElement('div'); g.id = 'gatebox'; document.body.appendChild(g); g.addEventListener('click', e => { const b = e.target.closest('[data-f]'); g.classList.remove('open'); if (b && b.dataset.f) travel(+b.dataset.f); else sfx('ui'); }); }
   g.innerHTML = `<b>The Ascent Gate</b><small>Where to?</small>${Object.keys(FLOORS).map(Number).sort().filter(f => f !== FLOOR && (f === 1 || P.cleared[f - 1])).map(f => `<button data-f="${f}">${f > FLOOR ? '▲' : '▼'} Floor ${f} · ${FLOORS[f].name}</button>`).join('')}<button data-f="">Stay here</button>`;
   g.classList.add('open'); sfx('ui');
-}
-function drawGate(o, ox, oy) { // the Ascent Gate: a stone arch; open, it holds a swirl of light
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), open = gateOpen(), ash = FLOOR === 2;
-  const st = ash ? ['#2a2530', '#45404a', '#5a5266'] : ['#3b4456', '#6f7b90', '#97a0b2'];
-  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 14, y - 1, 28, 3);
-  vx.fillStyle = open ? '#0b1530' : '#141a2a'; vx.fillRect(x - 8, y - 26, 16, 26);
-  if (open) { // the portal: drifting bands of cyan and violet with sparks
-    for (let j = 0; j < 26; j++) for (let i = 0; i < 16; i += 2) {
-      const v = Math.sin(j * 0.45 - time * 4 + Math.sin(i * 0.6 + time) * 1.5);
-      if (v > 0.3) { vx.fillStyle = v > 0.8 ? '#e6f6ff' : (j + i) % 4 ? '#8fd3ff' : '#c99bff'; vx.fillRect(x - 8 + i + (j % 2), y - 26 + j, 1, 1); }
-    }
-  }
-  for (const sx of [-12, 8]) { vx.fillStyle = st[0]; vx.fillRect(x + sx, y - 30, 4, 30); vx.fillStyle = st[1]; vx.fillRect(x + sx + 1, y - 29, 2, 29); vx.fillStyle = st[2]; vx.fillRect(x + sx + 1, y - 29, 1, 29); }
-  vx.fillStyle = st[0]; vx.fillRect(x - 14, y - 34, 28, 5); vx.fillStyle = st[1]; vx.fillRect(x - 13, y - 33, 26, 3); vx.fillStyle = st[2]; vx.fillRect(x - 13, y - 33, 26, 1);
-  vx.fillStyle = open ? (Math.sin(time * 3) > 0 ? '#bfe6ff' : '#8fd3ff') : '#2c3a5e'; // the rune of the floor above
-  vx.fillRect(x - 1, y - 33, 3, 1); vx.fillRect(x, y - 34, 1, 3); vx.fillRect(x - 6, y - 32, 2, 1); vx.fillRect(x + 5, y - 32, 2, 1);
-  if (open && Math.random() < 0.2) parts.push({ x: o.x + rand(-7, 7), y: o.y - rand(2, 24), vx: 0, vy: -rand(6, 14), life: 0.6, max: 0.6, col: Math.random() < 0.5 ? '#8fd3ff' : '#c99bff', grav: 0, sz: 1 });
-}
-function drawShrine(o, ox, oy) {
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy);
-  vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 10, y - 1, 20, 3);
-  vx.fillStyle = '#5e6a80'; vx.fillRect(x - 10, y - 4, 20, 4); vx.fillStyle = '#848fa3'; vx.fillRect(x - 9, y - 5, 18, 2);
-  vx.fillStyle = '#3b4456'; vx.fillRect(x - 5, y - 26, 10, 22); vx.fillStyle = '#6f7b90'; vx.fillRect(x - 4, y - 26, 3, 21);
-  vx.fillStyle = '#2b3242'; vx.fillRect(x - 6, y - 28, 12, 3);
-  const g = 0.6 + Math.sin(time * 2) * 0.4; vx.fillStyle = `rgba(123,224,143,${g})`; vx.fillRect(x - 1, y - 21, 2, 7); vx.fillRect(x - 3, y - 18, 6, 1);
-}
-function drawBell(o, ox, oy) {
-  const x = Math.round(o.x - ox), y = Math.round(o.y - oy), sw = boss ? Math.round(Math.sin(time * 9) * 1.5) : 0;
-  vx.fillStyle = '#3c271a'; vx.fillRect(x - 7, y - 22, 2, 22); vx.fillRect(x + 6, y - 22, 2, 22); vx.fillRect(x - 8, y - 23, 17, 2);
-  vx.fillStyle = '#c99a3a'; vx.fillRect(x - 3 + sw, y - 18, 7, 6); vx.fillRect(x - 4 + sw, y - 13, 9, 2); vx.fillStyle = '#f2c65a'; vx.fillRect(x - 2 + sw, y - 17, 2, 4);
-  vx.fillStyle = '#3c271a'; vx.fillRect(x + sw, y - 11, 1, 2);
-}
-function drawDecal(d, ox, oy) {
-  const x = Math.round(d.x - ox), y = Math.round(d.y - oy), a = Math.min(1, d.life / 6);
-  vx.globalAlpha = a * 0.8;
-  if (d.kind === 'foot') { vx.fillStyle = d.snow ? '#a3b6d2' : '#a2a98c'; vx.fillRect(x, y, d.side ? 2 : 1, d.side ? 1 : 2); vx.globalAlpha = 1; return; }
-  if (d.kind === 'slime') { vx.fillStyle = '#2e9488'; vx.fillRect(x - 4, y - 1, 8, 2); vx.fillRect(x - 2, y - 2, 5, 1); vx.fillStyle = '#5fd6c4'; vx.fillRect(x - 1, y - 1, 2, 1); }
-  else if (d.kind === 'shade') { vx.fillStyle = '#1a2f5a'; vx.fillRect(x - 3, y - 1, 6, 2); vx.fillRect(x + 3, y, 2, 1); vx.fillStyle = '#7be08f'; vx.fillRect(x, y - 1, 1, 1); }
-  else { vx.fillStyle = '#c3cfe0'; vx.fillRect(x - 3, y - 1, 2, 1); vx.fillRect(x + 1, y, 3, 1); vx.fillRect(x - 1, y + 1, 1, 1); }
-  vx.globalAlpha = 1;
 }
 function questTarget() { if (run) return run.gates[run.i]; // a tracked camp-folk quest first, then the main line, then whoever has the next story chapter
   if (P.track) {
@@ -3220,28 +2900,7 @@ function checkRegion(dt) {
 }
 
 /* ---------- morning fog: soft banks that drift across the floor from dawn until mid-morning, thinner right around you ---------- */
-const FOG_COL = { 1: [226, 236, 244], 2: [196, 186, 180], 3: [204, 226, 214], 4: [226, 222, 246], 5: [214, 204, 232] };
 function fogK() { if (!clock.fog) return 0; const t = clock.t; return clamp(t / 0.03, 0, 1) * clamp((0.26 - t) / 0.06, 0, 1); }
-let fogBlob = null, fogFloor = 0;
-function drawFog(ox, oy) {
-  const k = fogK(); if (k <= 0.01) return;
-  if (!fogBlob || fogFloor !== FLOOR) {
-    fogFloor = FLOOR; fogBlob = document.createElement('canvas'); fogBlob.width = fogBlob.height = 64;
-    const g = fogBlob.getContext('2d'), [r, gg, b] = FOG_COL[FLOOR] || FOG_COL[1], gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, `rgba(${r},${gg},${b},1)`); gr.addColorStop(0.55, `rgba(${r},${gg},${b},.5)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  }
-  const S = 36, drift = time * 5, i0 = Math.floor((ox - drift) / S) - 2, j0 = Math.floor(oy / S) - 2;
-  const fr = v => v - Math.floor(v);
-  for (let j = j0; j < j0 + VH / S + 4; j++) for (let i = i0; i < i0 + VW / S + 4; i++) {
-    const h = fr(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453);
-    if (h < 0.25) continue; // gaps between the banks
-    const sx = i * S + drift + (fr(h * 7.3) - 0.5) * 24 - ox, sy = j * S + (fr(h * 3.1) - 0.5) * 20 + Math.sin(time * 0.4 + h * 6) * 3 - oy;
-    const near = clamp(Math.hypot(sx - VW / 2, (sy - VH / 2) * 1.4) / 80, 0.3, 1);
-    vx.globalAlpha = k * near * (0.18 + 0.32 * h); vx.drawImage(fogBlob, sx - 44, sy - 26, 88, 52);
-  }
-  vx.globalAlpha = 1;
-}
 
 /* ---------- light, shadow, water, life ---------- */
 const AMB = [[0, [50, 62, 128]], [0.025, [92, 86, 150]], [0.06, [255, 176, 160]], [0.11, [255, 236, 220]], [0.18, [255, 255, 255]],
@@ -3255,112 +2914,6 @@ function ambient() {
   if (FLOOR === 2) { const n = clamp((560 - (c[0] + c[1] + c[2])) / 300, 0, 1); c = [Math.min(255, c[0] * 1.0 + 26 * n), c[1] * 0.85, c[2] * 0.74]; } // a smoky, ember-lit haze
   if (boss) c = boss.kind === 'stag' ? [c[0] * 0.95, c[1] * 0.8, c[2] * 0.72] : [c[0] * 0.8, c[1] * 0.92, c[2] * 0.86];
   return c;
-}
-const BAYD = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
-function ditherLight(ox, oy) { // ordered-dither the light map into 20-step bands, anchored to the world so it doesn't crawl
-  const id = lx.getImageData(0, 0, VW, VH), a = id.data, ST = 20;
-  for (let y = 0; y < VH; y++) {
-    const row = ((y + oy) & 3) * 4;
-    for (let x = 0, i = y * VW * 4; x < VW; x++, i += 4) {
-      const th = BAYD[row + ((x + ox) & 3)] * ST;
-      a[i] = ((a[i] + th) / ST | 0) * ST; a[i + 1] = ((a[i + 1] + th) / ST | 0) * ST; a[i + 2] = ((a[i + 2] + th) / ST | 0) * ST;
-    }
-  }
-  lx.putImageData(id, 0, 0);
-}
-function sunVec() { // shadows swing from west (morning) to east (evening) and stretch when the sun is low
-  const u = clamp((clock.t - 0.02) / 0.62, 0, 1), c = Math.cos(u * Math.PI);
-  const day = clamp(Math.min((clock.t - 0.03) / 0.05, (0.63 - clock.t) / 0.05), 0, 1);
-  return { kx: -c * 1.05, ky: 0.3 + 0.34 * Math.abs(c), a: 0.32 * day * (clock.blizzard ? 0.4 : 1) };
-}
-function drawShadows(list, ox, oy) {
-  const sv = sunVec(); if (sv.a < 0.02) return;
-  shx.setTransform(1, 0, 0, 1, 0, 0); shx.globalCompositeOperation = 'source-over'; shx.clearRect(0, 0, VW, VH);
-  const cast = (img, dx, dy, base) => { const h = base - dy; shx.setTransform(1, 0, -sv.kx, -sv.ky, Math.round(dx + sv.kx * h), Math.round(base + sv.ky * h)); shx.drawImage(img, 0, 0); };
-  for (const it of list) {
-    if (it.o) {
-      const o = it.o, x = Math.round(o.x - ox), y = Math.round(o.y - oy);
-      if (o.type === 'tree' && !o.down) { if (o.charred) cast(ART.charred[o.v % 2][0], x - 13, y - 42, y); else if (o.oak) cast(ART.oak[o.v % 2][0], x - 16, y - 36, y); else cast((o.snowy ? ART.pineSnow : ART.pine)[o.v][0], x - 14, y - 44, y); }
-      else if (o.type === 'rock' && !o.down) cast(ART.rock, x - 7, y - 9, y);
-      else if (o.type === 'bush') cast(ART.bush, x - 6, y - 9, y);
-      else if (o.type === 'wall') cast(ART.wall, x - 8, y - 20, y + 1);
-      else if (o.type === 'grave') cast(ART.grave, x - 5, y - 12, y);
-    } else if (it.e) {
-      const e = it.e, x = Math.round(e.x - ox), y = Math.round(e.y - oy);
-      if (e.kind === 'slime') cast(ART.slime, x - 7, y - 11, y);
-      else if (e.kind === 'hare') cast(ART.hare, x - 7, y - 11, y);
-      else if (e.kind === 'wolf' && e.fade > 0.5) cast(ART.wolf[0], x - 11, y - 15, y);
-      else if (e.kind === 'boar') cast(ART.boar[0], x - 11, y - 14, y);
-    } else {
-      const e = it.me ? (P.dead ? null : P) : it.b || null; if (!e) continue;
-      const art = it.me ? heroArt : e.art; cast(art[e.face][frameOf(e)], Math.round(e.x - 12 - ox), Math.round(e.y - 29 - oy), Math.round(e.y - oy));
-    }
-  }
-  shx.setTransform(1, 0, 0, 1, 0, 0);
-  for (const c of critters) if (c.kind === 'bird') shx.fillRect(Math.round(c.x - ox + sv.kx * c.h) - 1, Math.round(c.y - oy + sv.ky * c.h), 3, 1);
-  shx.globalCompositeOperation = 'source-in'; shx.fillStyle = '#16244a'; shx.fillRect(0, 0, VW, VH); shx.globalCompositeOperation = 'source-over';
-  vx.globalAlpha = sv.a; vx.drawImage(shadowC, 0, 0); vx.globalAlpha = 1;
-}
-function drawClouds(ox, oy) {
-  const sv = sunVec(); if (sv.a < 0.02) return;
-  const size = 384, wx = time * 7, wy = time * 2.5;
-  const sx0 = -((((ox - wx) % size) + size) % size), sy0 = -((((oy - wy) % size) + size) % size);
-  vx.imageSmoothingEnabled = true; vx.globalAlpha = 0.16 * sv.a / 0.32;
-  for (let y = sy0; y < VH; y += size) for (let x = sx0; x < VW; x += size) vx.drawImage(ART.clouds, x, y, size, size);
-  vx.globalAlpha = 1; vx.imageSmoothingEnabled = false;
-}
-function drawFlora(ox, oy, i0, i1, j0, j1) { // small living things on the ground, picked per tile from a hash: grass that sways and bends away from your feet, flowers, mushrooms, reeds, pebbles, snow glitter
-  const ash = FLOOR === 2, gust = clock.blizzard ? 2 : 1, R = (c, x, y, w, h) => { vx.fillStyle = c; vx.fillRect(x, y, w, h); };
-  const G1 = ash ? '#3a2e2a' : '#1f5a34', G2 = ash ? '#a07a58' : '#86dc8e', F = ash ? ['#ff8a3a', '#ffb347', '#ff6a2b'] : ['#f4f7fb', '#ffd23a', '#f29bb0', '#8fb8ff', '#c9a0f0'];
-  for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
-    const t = world.tiles[j * N + i];
-    let h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ world.seed) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-    const p = h % 100, wx = i * T + 3 + (h >>> 8) % 10, wy = j * T + 6 + (h >>> 12) % 9, x = wx - ox, y = wy - oy;
-    const dx = wx - P.x, near = Math.abs(dx) < 7 && Math.abs(wy - P.y) < 5 ? (dx < 0 ? -1 : 1) : 0;
-    const s = near || Math.round(Math.sin(time * 1.7 + wx * 0.11 + wy * 0.06) * 0.8 * gust + (clock.blizzard ? -0.6 : 0));
-    if (t < SHORE) { if (p < 9) { const k = Math.sin(time * 1.4 + (h >>> 4) % 63); if (k > 0.55) R(ash ? '#ffd23a' : t === DEEP ? '#5f8fd0' : '#bfe0ff', x + Math.round(k * 2), y, k > 0.85 ? 3 : 2, 1); } } // glints that drift on the water
-    else if (t === GRASS || t === FOREST) {
-      if (p < (t === GRASS ? 26 : 14)) { R(G1, x, y - 1, 1, 2); R(G1, x + 2, y, 1, 1); R(G1, x - 2, y, 1, 1); R(G2, x + s, y - 4, 1, 3); R(G2, x + 2 + s, y - 2, 1, 2); if (h & 1024) R(G2, x - 2 + s, y - 1, 1, 1); }
-      else if (p < (t === GRASS ? 34 : 17)) { const c = F[(h >>> 16) % F.length]; R(G1, x, y - 2, 1, 3); R(c, x + s - 1, y - 4, 3, 1); R(c, x + s, y - 5, 1, 3); R(ash ? '#fff1b8' : '#e9b74a', x + s, y - 4, 1, 1); }
-      else if (t === FOREST && p < 22) { R('#e8dcc0', x, y - 1, 1, 2); R(ash ? '#6a5a70' : '#d8403a', x - 1, y - 3, 3, 2); R('#f4f7fb', x - 1 + (h >>> 5) % 2 * 2, y - 3, 1, 1); if (h & 2048) { R('#e8dcc0', x + 3, y, 1, 1); R(ash ? '#6a5a70' : '#d8403a', x + 2, y - 1, 3, 1); } }
-    } else if (t === SHORE) {
-      if (p < 16) { R(ash ? '#4a3c3c' : '#4a7a4a', x, y - 5, 1, 6); R(ash ? '#ff6a2b' : '#7a5236', x + s, y - 8, 1, 3); R(ash ? '#4a3c3c' : '#4a7a4a', x + 2, y - 3, 1, 4); R(ash ? '#4a3c3c' : '#5e9a5a', x + 2 + s, y - 5, 1, 2); }
-      else if (p < 26) { R(ash ? '#3a2c2c' : '#c9b48a', x, y, 2, 1); R(ash ? '#2a2024' : '#a8946a', x + 3, y + 1, 1, 1); }
-    } else if (t === SNOW) {
-      if (p < 12) { const k = Math.sin(time * 2.6 + (h >>> 4) % 63); if (k > 0.72) { R('#ffffff', x, y, 1, 1); if (k > 0.93) { R('#dff0ff', x - 1, y, 3, 1); R('#dff0ff', x, y - 1, 1, 3); } } }
-      else if (p < 19) { R('#8aa8b8', x, y - 1, 1, 2); R('#c8dce8', x + s, y - 3, 1, 2); R('#8aa8b8', x + 2, y, 1, 1); }
-    } else if (t === STONE && p < 14) { R(ash ? '#4a3c3c' : '#8a94a4', x, y, 2, 1); R(ash ? '#2a2024' : '#5a6474', x, y + 1, 2, 1); R(ash ? '#4a3c3c' : '#8a94a4', x + 4, y + 1, 1, 1); }
-  }
-}
-function drawWater(ox, oy, i0, i1, j0, j1) { // foam that laps in and out along every shore
-  const lava = FLOOR === 2, ph = time * (lava ? 0.7 : 1.3);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const arr = ground.foam[j * N + i]; if (!arr) continue;
-    for (let k = 0; k < arr.length; k++) {
-      const v = arr[k], X = v & 2047, Y = (v >> 11) & 2047, d = v >> 22;
-      const reach = 2.2 + 2.1 * Math.sin(ph + X * 0.05 + Y * 0.035);
-      if (d > reach + 0.5) continue;
-      vx.fillStyle = lava ? (d > reach - 0.6 ? '#ffd23a' : d <= 1 ? 'rgba(26,12,10,.85)' : 'rgba(255,140,40,.5)') : d > reach - 0.6 ? '#f4f9ff' : d <= 1 ? 'rgba(236,246,255,.75)' : 'rgba(170,210,248,.45)';
-      vx.fillRect(X - ox, Y - oy, 1, 1);
-    }
-  }
-  const tick = Math.floor(time * 2);
-  for (let i = 0; i < 18; i++) { // glints on open water
-    const wx = ox + ((i * 97 + tick * 31) % VW), wy = oy + ((i * 53 + tick * 17) % VH);
-    if (solidTile(world.tileAt(wx, wy))) { vx.fillStyle = lava ? (i % 3 ? '#ffd23a' : '#fff1b8') : i % 3 ? '#7fb0e6' : '#d8ecff'; vx.fillRect(wx - ox, wy - oy, i % 3 ? (lava ? 2 : 3) : 1, 1); }
-  }
-}
-function drawHeat(ox, oy) { // Floor 2: the air over lava wobbles, strip by strip
-  const c = vx.canvas, i0 = Math.floor(ox / T), i1 = Math.floor((ox + VW) / T), j0 = Math.floor(oy / T), j1 = Math.floor((oy + VH) / T);
-  const hot = (i, j) => solidTile(world.tileAt(i * T + 8, j * T + 8));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const on = hot(i, j), haze = !on && hot(i, j + 1); if (!on && !haze) continue; // the tile above a lava bank shimmers too
-    let e = i; while (e < i1 && hot(e + 1, j) === on && (on || hot(e + 1, j + 1))) e++;
-    const X = Math.max(0, i * T - ox), W = Math.min(VW, (e + 1) * T - ox) - X;
-    for (let r = haze ? 6 : 0; r < T; r += 2) { const Y = j * T + r - oy; if (Y < 0 || Y + 2 > VH || W < 3) continue;
-      const d = Math.round(Math.sin(time * 4.2 + (j * T + r) * 0.55) * (haze ? 0.8 : 1.25)); if (d) vx.drawImage(c, X, Y, W, 2, X + d, Y, W, 2); }
-    i = e;
-  }
 }
 function stepMark(e) { // footprints in snow and sand
   if (e.fx === undefined) { e.fx = e.x; e.fy = e.y; }
@@ -3388,274 +2941,22 @@ function updateCritters(dt) {
   }
   critters = critters.filter(c => c.life > 0 && Math.abs(c.x - P.x) < 420 && Math.abs(c.y - P.y) < 520);
 }
-function drawCritters(ox, oy, glowPass) {
-  for (const c of critters) {
-    const X = Math.round(c.x - ox), Y = Math.round(c.y - c.h - oy);
-    if (X < -4 || Y < -4 || X > VW + 4 || Y > VH + 4) continue;
-    if (glowPass) {
-      if (c.kind !== 'fly' || c.glow < 0.05) continue;
-      vx.globalAlpha = c.glow; vx.fillStyle = '#f2ffb0'; vx.fillRect(X, Y, 1, 1);
-      vx.globalAlpha = c.glow * 0.35; vx.fillStyle = '#c8ff70'; vx.fillRect(X - 1, Y, 3, 1); vx.fillRect(X, Y - 1, 1, 3); vx.globalAlpha = 1;
-    } else if (c.kind === 'bfly') {
-      const open = Math.floor(c.t * 10) % 2; vx.fillStyle = c.col;
-      if (open) { vx.fillRect(X - 1, Y - 1, 1, 2); vx.fillRect(X + 1, Y - 1, 1, 2); } else vx.fillRect(X, Y - 2, 1, 2);
-      vx.fillStyle = '#26303f'; vx.fillRect(X, Y, 1, 1);
-    } else if (c.kind === 'bird') {
-      const up = Math.floor(c.t * 5 + c.h) % 2; vx.fillStyle = '#26303f';
-      vx.fillRect(X, Y, 1, 1); vx.fillRect(X - 1, Y - up, 1, 1); vx.fillRect(X + 1, Y - up, 1, 1);
-      vx.fillRect(X - 2, Y + (up ? -2 : 1), 1, 1); vx.fillRect(X + 2, Y + (up ? -2 : 1), 1, 1);
-    }
-  }
-}
-function makeVignette(w, h) {
-  const c = canvas(w, h), x = c.getContext('2d'), g = x.createRadialGradient(w / 2, h * 0.47, Math.min(w, h) * 0.42, w / 2, h * 0.47, Math.max(w, h) * 0.72);
-  g.addColorStop(0, 'rgba(6,10,24,0)'); g.addColorStop(1, 'rgba(6,10,24,.42)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  return c;
-}
 
 function draw() {
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
   const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy); viewO.x = ox; viewO.y = oy;
-  let inView = (x, y, m = 40) => x > ox - m && x < ox + VW + m && y > oy - m && y < oy + VH + m * 2;
-  w2d: { if (r3) { shakeNow[0] = sx; shakeNow[1] = sy; r3.render(); inView = r3.inView; if (r3.inCave && !caveSeen) { caveSeen = true; toast('You step into a cave. Crystals light the dark, and ore runs through the rock.', 3200); } else if (!r3.inCave && caveSeen && (caveOut = (caveOut || 0) + 1) > 600) { caveSeen = false; caveOut = 0; } break w2d; }
-  vx.fillStyle = FLOOR === 2 ? '#f06a22' : FLOOR === 3 ? '#123f46' : FLOOR === 4 ? '#2a3e66' : FLOOR === 5 ? '#120c2a' : '#27497d'; vx.fillRect(0, 0, VW, VH);
-  vx.drawImage(ground, ox, oy, VW, VH, 0, 0, VW, VH);
-  const i0 = Math.max(0, Math.floor(ox / T) - 2), i1 = Math.min(N - 1, Math.floor((ox + VW) / T) + 2);
-  const j0 = Math.max(0, Math.floor(oy / T) - 2), j1 = Math.min(N - 1, Math.floor((oy + VH) / T) + 3);
-  drawWater(ox, oy, i0, i1, j0, j1);
-  drawFlora(ox, oy, i0, i1, j0, j1); drawTrialRing(ox, oy);
-  for (const d of decals) drawDecal(d, ox, oy);
-  const list = [];
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) if (!o.gone) list.push({ y: o.type === 'bed' || o.type === 'grave' ? o.y - 6 : o.y, o });
-  for (const e of enemies) if (inView(e.x, e.y)) list.push({ y: e.y, e });
-  for (const b of bots) if (inView(b.x, b.y)) list.push({ y: b.y, b });
-  for (const n of npcs) if (inView(n.x, n.y)) list.push({ y: n.y, n });
-  for (const [, p] of net.peers) if (inView(p.rx, p.ry)) list.push({ y: p.ry, p });
-  list.push({ y: P.y, me: true }); if (pet) list.push({ y: pet.y, pet: true });
-  list.sort((a, b) => a.y - b.y);
-  drawShadows(list, ox, oy);
-  // ground telegraphs: an outline plus a fill that grows until the hit
-  for (const w of walls) if (w.type === 'plank' && !w.gone) { const X = Math.round(w.x - 8 - ox), Y = Math.round(w.y - 12 - oy); vx.drawImage(w.piece === 'sfloor' ? ART.slab : w.piece === 'plot' ? ART.plot : w.piece === 'path' ? ART.path : w.piece === 'bridge' ? ART.bridge : ART.plank, X, Y); if (w.piece === 'plot') drawCrop(w, X, Y); }
-  if (indoor && room) { vx.fillStyle = `rgba(255,190,110,0.16)`; for (const k of room) { const [tx, ty] = k.split(',').map(Number); vx.fillRect(tx * T - ox, ty * T - oy, T, T); } } // lamplight on the floor of your room
-  if (buildOn && !P.dead) { const t = buildTile(), ok = buildOk(), X = t.tx * T - ox, Y = t.ty * T - oy, c = ok ? '95,224,138' : '255,90,90'; // the placement ghost: the piece itself, green if it fits, red if not
-    if (t.aimed) { vx.fillStyle = `rgba(${c},.35)`; const px = Math.round(P.x - ox), py = Math.round(P.y - 6 - oy), n = Math.max(1, Math.round(Math.hypot(X + 8 - px, Y + 8 - py) / 5)); for (let i = 1; i < n; i++) vx.fillRect(Math.round(px + (X + 8 - px) * i / n), Math.round(py + (Y + 8 - py) * i / n), 1, 1); } // a dotted line from you to the tile
-    vx.fillStyle = `rgba(${c},${0.2 + Math.sin(time * 6) * 0.08})`; vx.fillRect(X, Y, T, T); vx.fillStyle = `rgb(${c})`;
-    for (const [a, b] of [[0, 0], [T - 4, 0], [0, T - 1], [T - 4, T - 1]]) vx.fillRect(X + a, Y + b, 4, 1); for (const [a, b] of [[0, 0], [0, T - 4], [T - 1, 0], [T - 1, T - 4]]) vx.fillRect(X + a, Y + b, 1, 4); // corner brackets
-    if (buildPiece !== 'remove') { const pl = { floor: ART.plank, sfloor: ART.slab, plot: ART.plot, path: ART.path, bridge: ART.bridge }[buildPiece], bob = ok ? Math.round(Math.sin(time * 5) * 1) : 0;
-      vx.globalAlpha = ok ? 0.7 : 0.4; if (pl) vx.drawImage(pl, X, Y); else vx.drawImage(ART[buildPiece === 'wall' ? 'hwall' : buildPiece], X, Y - 8 - bob); vx.globalAlpha = 1; }
-    else if (ok) { vx.fillStyle = 'rgb(255,90,90)'; for (let i = 3; i < 13; i++) { vx.fillRect(X + i, Y + i, 1, 1); vx.fillRect(X + 15 - i, Y + i, 1, 1); } } }
-  for (const g of ghosts) { vx.globalAlpha = g.life * 1.6; vx.drawImage(ghostArt(g.face), Math.round(g.x - 12 - ox), Math.round(g.y - 29 - oy)); } vx.globalAlpha = 1; // dash afterimages
-  for (const f of flames) { // burning ground left by the Stag's charge
-    const X = Math.round(f.x - ox), Y = Math.round(f.y - oy), k = Math.min(1, f.life / 0.8), h = Math.round((2 + Math.sin(time * 18 + f.x) * 1.5 + 2) * k);
-    vx.fillStyle = 'rgba(30,14,10,.5)'; vx.fillRect(X - 4, Y - 1, 9, 2);
-    vx.fillStyle = '#b8321c'; vx.fillRect(X - 3, Y - h, 2, h); vx.fillRect(X + 2, Y - h + 1, 2, h - 1); vx.fillStyle = '#ff6a2b'; vx.fillRect(X - 1, Y - h - 1, 3, h + 1); vx.fillStyle = '#ffd23a'; vx.fillRect(X, Y - h + 1, 1, h - 1);
-  }
-  for (const w of waves) { // shockwave rings
-    const a0 = Math.min(1, w.life * 2); vx.globalAlpha = a0;
-    for (let a = 0; a < 6.28; a += 2 / Math.max(4, w.r)) { const X = Math.round(w.x - ox + Math.cos(a) * w.r), Y = Math.round(w.y - oy + Math.sin(a) * w.r / 1.5); vx.fillStyle = '#ffb347'; vx.fillRect(X, Y - 1, 2, 1); vx.fillStyle = '#6e6158'; vx.fillRect(X, Y, 2, 1); }
-    vx.globalAlpha = 1;
-  }
-  for (const t of teles) {
-    const u = 1 - t.t / t.max;
-    if (t.lane) { // the Stag's charge lane: two edges that race out, and a band that fills in
-      const L = t.len * Math.min(1, u * 1.8), ca = Math.cos(t.a), sa = Math.sin(t.a), W2 = 9;
-      vx.fillStyle = `rgba(255,106,43,${0.12 + u * 0.2})`; vx.beginPath();
-      vx.moveTo(t.x - ox - sa * W2, t.y - oy + ca * W2); vx.lineTo(t.x - ox - sa * W2 + ca * L, t.y - oy + ca * W2 + sa * L); vx.lineTo(t.x - ox + sa * W2 + ca * L, t.y - oy - ca * W2 + sa * L); vx.lineTo(t.x - ox + sa * W2, t.y - oy - ca * W2); vx.fill();
-      vx.fillStyle = `rgba(255,170,70,${0.4 + u * 0.5})`;
-      for (let d = 0; d < L; d += 4) for (const sd of [-1, 1]) vx.fillRect(Math.round(t.x - ox + ca * d - sa * W2 * sd), Math.round(t.y - oy + sa * d + ca * W2 * sd), 2, 1);
-      continue;
-    }
-    vx.fillStyle = `rgba(123,224,143,${0.35 + u * 0.4})`;
-    for (let a = 0; a < 6.28; a += 0.08) vx.fillRect(Math.round(t.x - ox + Math.cos(a) * t.r), Math.round(t.y - oy + Math.sin(a) * t.r * 0.6), 2, 1);
-    vx.fillStyle = `rgba(123,224,143,${0.12 + u * 0.22})`; vx.beginPath(); vx.ellipse(t.x - ox, t.y - oy, t.r * u, t.r * u * 0.6, 0, 0, 7); vx.fill();
-  }
-  for (const it of list) {
-    if (it.o) {
-      const o = it.o, x = Math.round(o.x - ox), y = Math.round(o.y - oy), w = o.wob > 0 ? Math.round(Math.sin(o.wob * 60)) : 0;
-      if (o.type === 'tree') {
-        if (o.down) vx.drawImage(ART.stump, x - 3, y - 3);
-        else {
-          vx.fillStyle = 'rgba(12,28,36,.3)'; vx.fillRect(x - 6, y - 1, 13, 2); vx.fillRect(x - 4, y + 1, 9, 1);
-          const behind = !P.dead && P.y < o.y && P.y > o.y - 44 && Math.abs(P.x - o.x) < 15; // canopy fade
-          if (behind) vx.globalAlpha = 0.42;
-          const sw = Math.sin(time * (clock.blizzard ? 3.4 : 1.7) + o.x * 0.11 + o.y * 0.07) > (clock.blizzard ? -0.1 : 0.55) ? 1 : 0;
-          if (o.charred) vx.drawImage(ART.charred[o.v % 2][sw], x - 13 + w, y - 42);
-          else if (o.oak) vx.drawImage((o.ember ? ART.emberOak : ART.oak)[o.v % 2][sw], x - 16 + w, y - 36);
-          else vx.drawImage((o.snowy ? ART.pineSnow : FLOOR === 3 ? PINE_TIDE : FLOOR === 4 ? PINE_GLASS : FLOOR === 5 ? PINE_DUSK : ART.pine)[o.v][sw], x - 14 + w, y - 44);
-          vx.globalAlpha = 1;
-        }
-      }
-      else if (o.type === 'rock') { if (!o.down) vx.drawImage(o.basalt ? (o.ore ? ART.cinderite : ART.basalt) : o.ore ? ART.ore : o.snowy ? ART.rockSnow : ART.rock, x - 7 + w, y - 9); }
-      else if (o.type === 'bush') vx.drawImage(o.ember ? (o.berries ? ART.emberBush : ART.emberBushBare) : o.berries ? ART.bush : ART.bushBare, x - 6 + w, y - 9);
-      else if (o.type === 'vent') drawVent(o, ox, oy);
-      else if (o.type === 'gate') drawGate(o, ox, oy);
-      else if (o.type === 'fire') drawFire(o, ox, oy);
-      else if (o.type === 'shrine') drawShrine(o, ox, oy);
-      else if (o.type === 'bell') drawBell(o, ox, oy);
-      else if (o.type === 'qboard') drawQBoard(o, ox, oy);
-      else if (o.type === 'house' || o.type === 'lamppost' || o.type === 'stall' || o.type === 'well') drawTown(o, ox, oy);
-      else if (o.type === 'cache') drawCache(o, ox, oy);
-      else if (o.type === 'trial' || o.type === 'pillar') drawTrialSite(o, ox, oy);
-      else if (o.type === 'furn') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const fx = Math.floor(o.x / T), fy = Math.floor(o.y / T), isF = (a, b) => { const q = o.piece === 'fence' && pieceAt(fx + a, fy + b); return q && (q.piece === 'fence' || q.piece === 'fgate'); }, up = isF(0, -1), side = isF(-1, 0) || isF(1, 0);
-        vx.drawImage(o.piece === 'fence' && !side && (up || isF(0, 1)) ? ART.post : o.piece === 'fgate' && o.open ? ART.fgateOpen : ART[o.piece], x - 8, y - 20);
-        if (up) { vx.fillStyle = '#2a1c12'; vx.fillRect(x - 3, y - 24, 4, 12); vx.fillStyle = '#b88a58'; vx.fillRect(x - 2, y - 24, 1, 12); vx.fillStyle = '#8a6440'; vx.fillRect(x - 1, y - 24, 1, 12); } // a rail up to the fence behind
-        if (o.piece === 'furnace') { const f = Math.floor(time * 8 + o.x) % 3, hot = o.hot > 0; vx.fillStyle = hot ? '#ffd23a' : '#c8501e'; vx.fillRect(x - 2, y - 4 - f, 4, 2 + f); vx.fillStyle = hot ? '#fff3c0' : '#ff8a3a'; vx.fillRect(x - 1, y - 3, 2, 1 + (f > 0)); }
-        if (o.piece === 'torch') { const f = Math.floor(time * 9 + o.x) % 3; vx.fillStyle = '#ff7a2a'; vx.fillRect(x - 2, y - 16 - f % 2, 4, 4 + f % 2); vx.fillStyle = '#ffd23a'; vx.fillRect(x - 1, y - 15, 2, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 1 + (f === 2), y - 14, 1, 1); } if (dy) vx.translate(0, dy); }
-      else if (o.type === 'wall') { const dy = o.pop > 0 ? Math.round(o.pop * o.pop * 260) : 0; if (dy) vx.translate(0, -dy); const behind = P.y < o.y && P.y > o.y - 20 && Math.abs(P.x - o.x) < 10; if (behind) vx.globalAlpha = 0.5; vx.drawImage(o.piece === 'door' ? (o.open ? ART.doorOpen : ART.door) : o.piece === 'window' ? ART.window : o.piece === 'swall' ? ART.swall : o.piece ? ART.hwall : ART.wall, x - 8, y - 20);
-        if (o.piece) { const tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); vx.fillStyle = '#2a1c12'; if (!wallSet.has((tx - 1) + ',' + ty)) vx.fillRect(x - 8, y - 20, 1, 22); if (!wallSet.has((tx + 1) + ',' + ty)) vx.fillRect(x + 7, y - 20, 1, 22); }
-        if (o.piece === 'window' && clock.night) { vx.fillStyle = '#ffd27a'; vx.fillRect(x - 4, y - 14, 3, 3); vx.fillRect(x, y - 14, 4, 3); vx.fillRect(x - 4, y - 10, 3, 3); vx.fillRect(x, y - 10, 4, 3); vx.fillStyle = '#fff3c0'; vx.fillRect(x - 4, y - 14, 2, 1); } // lit from inside
-        vx.globalAlpha = 1; if (dy) vx.translate(0, dy); }
-      else if (o.type === 'bed') vx.drawImage(ART.bed, x - 7, y - 4);
-      else if (o.type === 'grave') vx.drawImage(ART.grave, x - 5, y - 12);
-    } else if (it.e) {
-      const e = it.e; if (e.rare) { const X = Math.round(e.x - ox), Y = Math.round(e.y - oy); vx.fillStyle = `rgba(255,210,58,${0.18 + Math.sin(time * 5) * 0.08})`; vx.fillRect(X - 13, Y - 2, 26, 4); vx.fillRect(X - 9, Y - 4, 18, 8); vx.save(); vx.translate(X, Y); vx.scale(1.4, 1.4); vx.translate(-X, -Y); if (Math.random() < 0.15) parts.push({ x: e.x + rand(-9, 9), y: e.y - rand(2, 22), vx: 0, vy: -14, life: 0.5, max: 0.5, col: '#ffd23a' }); }
-      const x = Math.round(e.x - ox), y = Math.round(e.y - oy), jit = e.hit > 0 && hitStop > 0 ? Math.round(rand(-1, 1)) : 0;
-      if (e.kind === 'slime') {
-        const air = e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 5 : 0, sq = e.air > 0 ? 0 : Math.sin(e.t * 6) * 0.5;
-        vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 6, y - 1, 12, 2);
-        const im = e.hit > 0 ? ART.slimeHit : ART.slime, tell = e.air <= 0 && e.hop < 0.3 && e.aim ? 1 - e.hop / 0.3 : 0; // squash down before a hop at you, stretch in the air
-        const kx = 1 + tell * 0.35 - (e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) * 0.18 : 0), w = Math.round(im.width * kx), h = Math.round(im.height / kx);
-        vx.drawImage(im, x - Math.round(w / 2) + jit, Math.round(y - h - air + sq), w, h);
-        if (tell > 0.4 && Math.floor(time * 16) % 2) { vx.globalAlpha = 0.5; vx.drawImage(ART.slimeHit, x - Math.round(w / 2), Math.round(y - h), w, h); vx.globalAlpha = 1; }
-      } else if (e.kind === 'hare') {
-        const air = e.air > 0 ? Math.sin(e.air * 12) * 3 : 0, s = e.face > 0 ? 'hare' : 'hareL';
-        vx.fillStyle = 'rgba(10,20,40,.25)'; vx.fillRect(x - 5, y - 1, 10, 2);
-        vx.drawImage(e.hit > 0 ? ART[s + 'Hit'] : ART[s], x - 7 + jit, Math.round(y - 11 - Math.abs(air)));
-      } else if (e.kind === 'wolf') {
-        const fr = e.state === 'stalk' ? Math.floor(e.t * 8) % 2 : 0, set = e.face > 0 ? (e.hit > 0 ? ART.wolfHit : ART.wolf) : (e.hit > 0 ? ART.wolfLHit : ART.wolfL);
-        vx.globalAlpha = Math.max(0, e.fade);
-        vx.fillStyle = 'rgba(10,20,40,.3)'; vx.fillRect(x - 10, y - 1, 20, 2);
-        if (e.state === 'crouch') { vx.drawImage(set[0], x - 11 + jit, y - 12, 22, 12); vx.fillStyle = '#ff5a6b'; vx.fillRect(x - 1, y - 23, 2, 5); vx.fillRect(x - 1, y - 17, 2, 2); }
-        else vx.drawImage(set[fr], x - 11 + jit, y - 15);
-        vx.globalAlpha = 1;
-      } else if (e.kind === 'ember') {
-        const Y = Math.round(y - e.h - 15), tell = e.state === 'tell';
-        vx.fillStyle = 'rgba(20,10,8,.3)'; vx.fillRect(x - 3, y - 1, 6, 2);
-        if (tell && Math.floor(time * 16) % 2) { vx.fillStyle = '#fff1b8'; vx.fillRect(x - 7, Y + 4, 15, 10); }
-        vx.drawImage(e.hit > 0 ? ART.emberHit : ART.ember, x - 6 + jit, Y);
-        if (Math.sin(time * 17 + e.max) > 0.3) { vx.fillStyle = '#ffb347'; vx.fillRect(x, Y - 1, 1, 1); }
-      } else if (e.kind === 'boar') {
-        const fr = e.state === 'charge' ? Math.floor(e.t * 16) % 2 : Math.floor(e.walk) % 2, R = e.face > 0;
-        const set = R ? (e.hit > 0 ? ART.boarHit : ART.boar) : (e.hit > 0 ? ART.boarLHit : ART.boarL);
-        vx.fillStyle = 'rgba(10,8,12,.3)'; vx.fillRect(x - 10, y - 1, 20, 2);
-        vx.drawImage(set[fr], x - 11 + jit + (e.state === 'scrape' ? Math.round(Math.sin(e.t * 30)) : 0), y - 14);
-        if (e.state === 'scrape') { vx.fillStyle = '#ff5a3a'; vx.fillRect(x - 1, y - 25, 2, 5); vx.fillRect(x - 1, y - 19, 2, 2); }
-        if (e.state === 'daze') for (let k = 0; k < 3; k++) { const a = time * 6 + k * 2.1; vx.fillStyle = '#ffd23a'; vx.fillRect(Math.round(x + Math.cos(a) * 6), Math.round(y - 18 + Math.sin(a) * 2), 1, 1); }
-      } else {
-        vx.globalAlpha = Math.max(0, e.fade) * 0.92;
-        const bob = Math.round(Math.sin(e.t * 3) * 2);
-        const im = e.hit > 0 ? ART.shadeHit : ART.shade;
-        if (e.sw > 0) { const k = 1 - e.sw / 0.42, w = Math.round(im.width * (1 + k * 0.25)), h = Math.round(im.height * (1 + k * 0.25)); // swelling before the lunge
-          vx.drawImage(im, x - Math.round(w / 2) + jit, y - h + bob, w, h);
-          if (Math.floor(time * 18) % 2) { vx.globalAlpha = 0.55; vx.drawImage(ART.shadeHit, x - Math.round(w / 2), y - h + bob, w, h); }
-          vx.globalAlpha = 1; vx.fillStyle = '#ff5a3a'; vx.fillRect(x - 1, y - h - 7 + bob, 2, 4); vx.fillRect(x - 1, y - h - 2 + bob, 2, 1);
-        } else vx.drawImage(im, x - 8 + jit, y - 24 + bob);
-        vx.globalAlpha = 1;
-      }
-      if (it.e && it.e.rare) vx.restore();
-    } else if (it.b) drawPerson(it.b, it.b.art, ox, oy, { flash: it.b.iT > 0.4 });
-    else if (it.n) { drawPerson(it.n, it.n.art, ox, oy); drawNpcMark(it.n, ox, oy); }
-    else if (it.pet) drawPet(ox, oy);
-    else if (it.p) {
-      const p = it.p; let art = peerArt.get(p.id); if (!art || art.key !== JSON.stringify(p.look)) { art = avatar(p.look || {}); art.key = JSON.stringify(p.look); peerArt.set(p.id, art); }
-      drawPerson({ x: p.rx, y: p.ry, face: p.face || 'down', moving: p.moving, walk: time * 8, trail: [] }, art, ox, oy, { ghost: p.dead });
-      if (p.atk && Math.random() < 0.2) slashes.push({ x: p.rx, y: p.ry - 12, a: DIRS[p.face || 'down'], life: 0.12, max: 0.16, by: p });
-    } else if (it.me) {
-      if (P.dead) { vx.globalAlpha = 0.5; vx.drawImage(heroArt.flash.right[0], Math.round(P.x - 15 - ox), Math.round(P.y - 9 - oy), 30, 10); vx.globalAlpha = 1; }
-      else if (P.art || !(P.iT > 0 && Math.floor(time * 14) % 2)) { const k = P.atkT > 0 ? Math.sin(Math.min(1, P.atkT / 0.2) * Math.PI) * 2.5 : 0; if (P.riding) { if (P.face === 'left' || P.face === 'right') P.hdir = P.face === 'left' ? -1 : 1; drawElk(vx, Math.round(P.x - ox), Math.round(P.y - oy) + 2, P.hdir || 1, time, P.moving); } drawPerson(P, heroArt, ox - Math.cos(P.angle) * k, oy - Math.sin(P.angle) * k + (P.riding ? 9 + (P.moving ? Math.round(Math.abs(Math.sin(time * 16))) : 0) : 0), { flash: P.hurtFlash > 0.15 }); } // lean into each swing
-    }
-  }
-  for (const p of parts) if (p.col === 'ghost') { vx.globalAlpha = p.life / p.max * 0.4; vx.drawImage(heroArt.flash[p.face][0], Math.round(p.x - 12 - ox), Math.round(p.y - 29 - oy)); vx.globalAlpha = 1; }
-  drawFishing(ox, oy);
-  if (FLOOR === 2) drawHeat(ox, oy);
-  drawRoofs(ox, oy, 1 / 60);
-  for (const s of slashes) drawSlash(s, ox, oy);
-  for (const o of orbs) { const x = Math.round(o.x - ox), y = Math.round(o.y - oy), f = o.fire; vx.fillStyle = f ? '#b8321c' : '#2c8a4a'; vx.fillRect(x - 2, y - 2, 5, 5); vx.fillStyle = f ? '#ff8a3a' : '#7be08f'; vx.fillRect(x - 1, y - 2, 3, 5); vx.fillRect(x - 2, y - 1, 5, 3); vx.fillStyle = f ? '#fff1b8' : '#e9fff0'; vx.fillRect(x, y - 1, 1, 1);
-    if (f && Math.random() < 0.4) parts.push({ x: o.x, y: o.y, vx: 0, vy: -10, life: 0.25, max: 0.25, col: '#ffb347', grav: 0, sz: 1 }); }
-  for (const p of parts) {
-    if (p.col === 'ghost') continue;
-    if (p.col === 'smoke') { const u = 1 - p.life / p.max, z = 1 + Math.floor(u * 3.5); vx.fillStyle = `rgba(196,204,218,${0.55 * (1 - u)})`; vx.fillRect(Math.round(p.x - ox - z / 2), Math.round(p.y - oy - z / 2), z, z); continue; }
-    vx.globalAlpha = Math.min(1, p.life / p.max * 1.5); vx.fillStyle = p.col; vx.fillRect(Math.round(p.x - ox), Math.round(p.y - oy), p.sz, p.sz);
-  }
-  vx.globalAlpha = 1;
-  drawCritters(ox, oy, false);
-  drawClouds(ox, oy);
-
-  // light: an ambient colour for the time of day plus coloured lights, dithered into bands and multiplied over the scene
-  const amb = ambient(), lum = amb[0] + amb[1] + amb[2], nightK = clamp((700 - lum) / 420, 0, 1);
-  if (lum < 762 || bolts.length) {
-    lx.globalCompositeOperation = 'source-over'; lx.fillStyle = `rgb(${amb[0] | 0},${amb[1] | 0},${amb[2] | 0})`; lx.fillRect(0, 0, VW, VH);
-    lx.globalCompositeOperation = 'lighter';
-    const glow = (x, y, r, c, k) => {
-      const X = Math.round(x - ox), Y = Math.round(y - oy); if (k <= 0.01 || X < -r || Y < -r || X > VW + r || Y > VH + r) return;
-      const g = lx.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(${c},${k})`); g.addColorStop(0.5, `rgba(${c},${k * 0.6})`); g.addColorStop(1, `rgba(${c},0)`);
-      lx.fillStyle = g; lx.fillRect(X - r, Y - r, r * 2, r * 2);
-    };
-    if (FEST && world._fest) for (const b of world._fest.bulbs) if (b.i % 2 === 0 && Math.sin(time * 3 + b.i * 1.7) > -0.3) glow(b.x, b.y, 16, FEST_RGB[b.i % 5], 0.7 * nightK);
-    if (!P.dead) glow(P.x, P.y - 14, 40 + (P.blade >= 2 ? 10 : 0), P.blade >= 2 ? '140,185,255' : '160,172,210', 0.8 * nightK);
-    if (pet && pet.kind === 'wisp') glow(pet.x, pet.y - 12, 62 + (petLvl('wisp') - 1) * 5, '255,150,70', 1.0);
-    if (indoor && !P.dead) glow(P.x, P.y - 8, 78, '255,190,110', 0.95 * nightK); // lamplight in your home
-    for (const f of fires) if (!f.gone) glow(f.x, f.y - 4, (f.fuel > 0 ? fireR(f) * 1.5 : 14) + Math.sin(time * 9 + f.x) * 2 + Math.sin(time * 23 + f.y), '255,128,44', (f.fuel > 0 ? 1.3 : 0.45) * nightK);
-    glow(world.spawn.x, world.spawn.y - 14, 50, FLOOR === 2 ? '255,170,90' : '90,200,130', 0.5 * nightK);
-    for (const b of bots) glow(b.x, b.y - 14, 24, '160,172,210', 0.45 * nightK);
-    for (const o of orbs) glow(o.x, o.y, 18, o.fire ? '255,130,50' : '110,230,140', 0.9);
-    if (ground.lava) { lx.imageSmoothingEnabled = true; lx.globalAlpha = 0.3 + 0.7 * nightK; lx.drawImage(ground.lava, ox / T, oy / T, VW / T, VH / T, -T / 2, -T / 2, VW, VH); lx.globalAlpha = 1; lx.imageSmoothingEnabled = false; }
-    for (const e of enemies) if (e.kind === 'ember') glow(e.x, e.y - e.h - 6, e.state === 'tell' ? 36 : 26, '255,120,40', 0.9);
-    for (const w of walls) if (w.piece === 'window' && !w.gone && clock.night) glow(w.x, w.y - 6, 20, '255,200,120', 0.7);
-    for (const w of walls) if (w.piece === 'furnace' && !w.gone) glow(w.x, w.y - 4, w.hot > 0 ? 36 : 24, '255,140,50', w.hot > 0 ? 1.2 : 0.8);
-    for (const w of walls) if (w.piece === 'lamp' && !w.gone) glow(w.x, w.y - 12, 58, '170,215,255', 1.1);
-    for (const w of walls) if (w.piece === 'torch' && !w.gone) glow(w.x, w.y - 12, 40 + Math.sin(time * 11 + w.x) * 1.5, '255,170,80', 1.1);
-    for (const f of flames) glow(f.x, f.y - 3, 16, '255,110,40', Math.min(1, f.life) * 0.8);
-    for (const it of list) if (it.o && (it.o.type === 'vent' || (it.o.type === 'gate' && gateOpen()))) it.o.type === 'vent' ? glow(it.o.x, it.o.y - 2, 30, '255,110,40', 0.75 * nightK + 0.2) : glow(it.o.x, it.o.y - 14, 46, '140,200,255', 0.8 * nightK + 0.1);
-    if (boss && boss.kind === 'stag') glow(boss.x + boss.face * 12, boss.y - 72, 70, '255,130,50', 1.1 * boss.rise);
-    if (P.art && !P.dead) glow(P.x, P.y - 12, 64, ARTS[P.art.id].rgb, 1.1);
-    for (const r of ribbons) { const q = r.pts[r.pts.length - 1]; if (q && q.age < 0.3 && q.age >= 0) glow(q.x, q.y, 34, r.rgb, 0.9 * (1 - q.age / 0.3)); }
-    for (const r of rings) glow(r.x, r.y, r.r + 20, '200,230,255', r.life / r.max * 1.2);
-    for (const b of bolts) glow(b.x1, b.y1, 70, '190,225,255', b.life / b.max * 1.6);
-    for (const c of critters) if (c.kind === 'fly') glow(c.x, c.y - c.h, 9, '210,255,120', c.glow * 0.6 * nightK);
-    ditherLight(ox, oy);
-    vx.globalCompositeOperation = 'multiply'; vx.drawImage(lights, 0, 0); vx.globalCompositeOperation = 'source-over';
-  }
-  // things that glow sit on top of the light: flames, eyes, fireflies, sparks
-  vx.globalCompositeOperation = 'lighter';
-  for (const f of fires) if (f.fuel > 0 && !f.gone && inView(f.x, f.y)) {
-    const X = Math.round(f.x - ox), Y = Math.round(f.y - 7 - oy), r = 12 + Math.sin(time * 11 + f.x) * 2;
-    const g = vx.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(255,150,60,${0.25 + nightK * 0.3})`); g.addColorStop(1, 'rgba(255,150,60,0)'); vx.fillStyle = g; vx.fillRect(X - r, Y - r, r * 2, r * 2);
-    if (nightK > 0.05) { const R2 = fireR(f) * 1.15, g2 = vx.createRadialGradient(X, Y + 3, 0, X, Y + 3, R2); g2.addColorStop(0, `rgba(255,110,30,${0.2 * nightK})`); g2.addColorStop(0.6, `rgba(255,90,20,${0.08 * nightK})`); g2.addColorStop(1, 'rgba(255,90,20,0)'); vx.fillStyle = g2; vx.fillRect(X - R2, Y + 3 - R2, R2 * 2, R2 * 2); }
-  }
-  vx.globalCompositeOperation = 'source-over';
-  if (nightK > 0.2) for (const e of enemies) if (inView(e.x, e.y)) {
-    if (e.kind === 'wolf' && e.state !== 'crouch') { vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#ff6b7a'; vx.fillRect(Math.round(e.x - ox + (e.face > 0 ? 7 : -8)), Math.round(e.y - oy - 12), 1, 1); }
-    if (e.kind === 'shade') { const bob = Math.round(Math.sin(e.t * 3) * 2), X = Math.round(e.x - ox) - 8, Y = Math.round(e.y - oy) - 24 + bob + 6; vx.globalAlpha = Math.max(0, e.fade); vx.fillStyle = '#b6ffc4'; vx.fillRect(X + 5, Y, 2, 2); vx.fillRect(X + 9, Y, 2, 2); }
-    vx.globalAlpha = 1;
-  }
-  drawCritters(ox, oy, true);
-  drawRibbons(ox, oy); drawShards(ox, oy);
-  for (const sp of impacts) {
-    const u = 1 - sp.life / sp.max, X = Math.round(sp.x - ox), Y = Math.round(sp.y - oy), r = Math.round((sp.big ? 4 : 2) + u * (sp.big ? 6 : 4));
-    vx.fillStyle = u < 0.5 ? '#ffffff' : '#ffe08a'; vx.fillRect(X - r, Y, r * 2 + 1, 1); vx.fillRect(X, Y - r, 1, r * 2 + 1);
-    if (u < 0.6) { const q = Math.round(r * 0.6); for (const [a, b] of [[-q, -q], [q, -q], [-q, q], [q, q]]) vx.fillRect(X + a, Y + b, 1, 1); }
-  }
-  if (FEST) drawFest(ox, oy);
-  if (boss) drawBoss(ox, oy);
-  for (const b of bolts) drawBolt(vx, b, ox, oy, b.life / b.max > 0.5 || Math.random() < 0.7 ? 1 : 0.3);
-  vx.fillStyle = FLOOR === 2 ? '#c8c0bc' : '#f2f7ff';
-  for (const f of flakes) { if (f.rain) { vx.globalAlpha = 0.55; vx.fillStyle = '#bcd8f0'; pline(vx, f.x, f.y, f.x + 1.6, f.y - 7, 1); vx.globalAlpha = 1; vx.fillStyle = '#f2f7ff'; continue; } if (f.ember) { vx.fillStyle = Math.sin(time * 9 + f.ph) > 0 ? '#ffb347' : '#ff6a2b'; vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); vx.fillStyle = '#c8c0bc'; continue; } if (clock.blizzard) { vx.globalAlpha = 0.7; pline(vx, f.x, f.y, f.x - 3, f.y - 1, 1); vx.globalAlpha = 1; } else vx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
-  drawFog(ox, oy);
-  if (clock.blizzard && clock.night) { vx.fillStyle = `rgba(220,235,255,${0.06 + Math.sin(time * 1.3) * 0.03})`; vx.fillRect(0, 0, VW, VH); }
-  if (vig) vx.drawImage(vig, 0, 0);
-  if (flash > 0) { vx.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.6)})`; vx.fillRect(0, 0, VW, VH); }
-  if (P.hurtFlash > 0) { vx.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.15 : 0.5)})`; vx.fillRect(0, 0, VW, VH); }
-  }
+  if (!r3) return; // the 3D view is still loading
+  const inView = r3.inView;
+  { shakeNow[0] = sx; shakeNow[1] = sy; r3.render(); if (r3.inCave && !caveSeen) { caveSeen = true; toast('You step into a cave. Crystals light the dark, and ore runs through the rock.', 3200); } else if (!r3.inCave && caveSeen && (caveOut = (caveOut || 0) + 1) > 600) { caveSeen = false; caveOut = 0; } }
 
   // crisp text layer
   ux.clearRect(0, 0, ui.width, ui.height);
-  const sc = S * DPR, toS = r3 ? r3.toS : (x, y, h = 0) => [(x - ox) * sc, (y - h - oy) * sc];
+  const sc = S * DPR, toS = r3.toS;
   if (r3) { if (flash > 0) { ux.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.5)})`; ux.fillRect(0, 0, ui.width, ui.height); } if (P.hurtFlash > 0) { ux.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.12 : 0.35)})`; ux.fillRect(0, 0, ui.width, ui.height); } }
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
-  const ls = d => r3 ? clamp(10 / (d || 10), 0.66, 1.08) : 1; // name tags shrink with distance in 3D
+  const ls = d => clamp(10 / (d || 10), 0.66, 1.08); // name tags shrink with distance in 3D
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
       ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#ffd23a' : '#cfe0f2';
@@ -3710,7 +3011,7 @@ function draw() {
   }
   const ua = useAction();
   if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
-  for (const t of texts) { const [x, y] = r3 ? toS(t.x, t.y + 14, 14) : toS(t.x, t.y); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
+  for (const t of texts) { const [x, y] = toS(t.x, t.y + 14, 14); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
   // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
   if ((qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const qt = qtCache;
@@ -3963,7 +3264,7 @@ const had = load();
 P.scarf = P.look.scarf; heroArt = avatar(P.look);
 $('#name').value = P.name || '';
 const OPTS = [
-  ['#optStyle', 'style', [...HAIR_STYLES, ...(USE3D ? ['twin', 'bob', 'wild'] : [])].map(v => ({ k: v, v, t: v }))],
+  ['#optStyle', 'style', [...HAIR_STYLES, 'twin', 'bob', 'wild'].map(v => ({ k: v, v, t: v }))],
   ['#optHair', 'hair', Object.entries(HAIR_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
   ['#optEye', 'eye', EYE_COLS.map(v => ({ k: v, v, sw: v }))],
   ['#optCoat', 'coat', Object.entries(COAT_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
@@ -4070,11 +3371,6 @@ if (QS.has('boss')) setTimeout(() => { $('#enter').click(); summonBoss(); }, 400
 function attract(dt) {
   const tx = P.x + Math.sin(time * 0.11) * 70, ty = P.y - 10 + Math.sin(time * 0.17 + 1) * 46, k = 1 - Math.exp(-dt * 1.5);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-  if (flakes.length < 70) flakes.push(FLOOR === 2 && Math.random() < 0.3
-    ? { x: rand(0, VW), y: VH + 2, vy: -rand(8, 18), vx: rand(-4, 4), ph: rand(0, 7), ember: true }
-    : { x: rand(-20, VW), y: flakes.length < 40 ? rand(0, VH) : -2, vy: rand(10, 22) * (FLOOR === 2 ? 0.55 : 1), vx: rand(-6, 2), ph: rand(0, 7) });
-  for (const f of flakes) { f.y += f.vy * dt; f.x += (f.rain ? f.vx : f.vx + Math.sin(time * 1.5 + f.ph) * 6) * dt; }
-  flakes = flakes.filter(f => f.y < (f.rain ? f.end : VH + 3) && f.y > -9 && f.x < VW + 42);
 }
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
@@ -4085,7 +3381,7 @@ const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, 
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
-if (USE3D) import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; view.style.display = 'none'; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable, staying with the classic view', e); });
+import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable', e); document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:28px;text-align:center;background:#1b1f3a;color:#fff;font:600 17px/1.5 system-ui">PocketRealms needs 3D graphics (WebGL), and this browser could not start it. Try updating your browser or turning on hardware acceleration.</div>'); });
 
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;

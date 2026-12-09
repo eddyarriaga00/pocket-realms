@@ -18,7 +18,7 @@ const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi
 const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const sC = (c, r, g, b) => c.setRGB(r, g, b, T.SRGBColorSpace);
 
-export function look3(l = {}, o = {}) { // the 2D game's look (palette names) as colours for the 3D body
+export function look3(l = {}, o = {}) { // a saved look (palette names) as colours for the 3D body
   const hc = HAIR_COLS[l.hair] || HAIR_COLS.silver, cc = COAT_COLS[l.coat] || COAT_COLS.night;
   return { style: l.style || 'spiky', hair: hc[0], coat: cc[0], trim: cc[2], legs: cc[1], boots: '#2e2622', eye: l.eye || '#3b7be0', scarf: l.scarf ? l.scarf[0] : null, ...o };
 }
@@ -293,7 +293,7 @@ export async function createR3D(G) {
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
-    const me = person(P, pl, P.x, P.y, Math.PI / 2 - P.angle, dt, { down: P.dead, lift: P.riding ? 0.82 : 0, still: P.riding || P.dead, snap: 16, hide: blink });
+    const me = person(P, pl, P.x, P.y, Math.PI / 2 - P.angle, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), still: P.riding || P.dead, snap: 16, hide: blink });
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     for (const b of G.bots) { const c = person(b, look3(b.look || {}, { face: (b.name.length) % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
