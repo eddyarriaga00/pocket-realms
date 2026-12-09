@@ -794,3 +794,17 @@ body.r3d #talkText { font-size: 14.5px; line-height: 1.5; }
 .stat-top .stage { background: radial-gradient(ellipse at 50% 88%, rgba(255, 224, 138, .45), transparent 58%), linear-gradient(170deg, #4a5cc0, #7a5cc8 55%, #e79ab0); border-radius: 18px; border: 2px solid rgba(255, 224, 138, .55); overflow: hidden; }
 .attrs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .attr .btn { flex: none; width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; }
+
+/* v0.23 painted icons: smooth, never pixel-snapped; item cards carry their rarity colour with a cream name strip */
+body.r3d img, body.r3d .pix { image-rendering: auto; }
+body.r3d .slot img { width: 24px; height: 24px; margin: -2px 0; }
+#talk .sitem img, .cost img, .item img { width: 26px; height: 26px; }
+#bag .itile { padding: 6px 0 0; gap: 0; min-height: 0; overflow: hidden; border: 0; border-radius: 12px; background: linear-gradient(165deg, #6d7791, #a4adc2); box-shadow: 0 2px 6px rgba(10, 12, 40, .35); }
+#bag .itile.r2 { background: linear-gradient(165deg, #3f8f6a, #86cf96); } #bag .itile.r3 { background: linear-gradient(165deg, #4a6fc8, #7fb6f2); }
+#bag .itile.r4 { background: linear-gradient(165deg, #7a55c8, #c39af2); } #bag .itile.r5 { background: linear-gradient(165deg, #c07a2a, #f6cf6a); }
+#bag .itile .pix { width: 50px; height: 50px; filter: drop-shadow(0 2px 2px rgba(20, 16, 50, .35)); }
+#bag .itile span { display: block; width: 100%; margin-top: 4px; padding: 4px 2px; background: #f4ead6; color: #4a4560; font-weight: 800; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bag .itile b { top: 4px; right: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(28, 26, 60, .78); color: #fff; font-size: 11px; text-shadow: none; }
+#bag .itile.on { background-clip: padding-box; box-shadow: 0 0 0 3px #ffd166, 0 0 14px rgba(255, 209, 102, .7); }
+#bag .itile.none { opacity: .38; filter: saturate(.3); }
+#bag .ctile .pix, #bag .cdet .pix { image-rendering: auto; }

@@ -1243,6 +1243,7 @@ function craft(id) {
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
 }
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
+const ITEM_TIER = { iron: 2, cooked: 2, fish: 2, cfish: 2, pepper: 2, hide: 2, essence: 3, ember: 3, tonic: 3, rod: 3, coin: 3, cinder: 4, antler: 5, lantern: 5 }; // 1 grey, 2 green, 3 blue, 4 purple, 5 gold
 const ICON_URL = {}; for (const k of ITEMS) ICON_URL[k] = icon(k).toDataURL();
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
@@ -2371,7 +2372,7 @@ const MENU = {
   items() {
     const order = ITEMS.slice().sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
     if (!itemSel) itemSel = order.find(k => P.inv[k] > 0) || null;
-    const tiles = order.map(k => `<button class="itile ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''} ${k === 'lantern' || k === 'antler' ? 'gold' : ''}" data-item="${k}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
+    const tiles = order.map(k => `<button class="itile r${ITEM_TIER[k] || 1} ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''}" data-item="${k}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
     let det = '<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
@@ -2448,7 +2449,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.22.1. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.23.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };

@@ -1,3 +1,4 @@
+import { icon2 } from './icons.js';
 /* PocketRealms: pixel art. Every sprite is either a string grid (one letter per pixel) or drawn with shapes on a tiny
    canvas and then "pixelized": alpha is snapped to on/off through a 4x4 ordered dither, so fades become crunchy
    dither patterns instead of blur. Nothing here is loaded from image files. */
@@ -524,7 +525,7 @@ const ICON_OVR = { coin: { W: '#fff1b8', o: '#c4902a' }, tonic: { z: '#d8403a', 
   blade: { W: '#f0f4fa', x: '#9aa6bb', y: '#e0b23a', h: '#6b4630' }, blade2: { W: '#e6f6ff', x: '#8fd3ff', y: '#e0b23a', h: '#6b4630' }, blade3: { W: '#ffffff', x: '#aab4c5', y: '#c9893f', h: '#46301f' },
   blade4: { W: '#e6f6ff', x: '#47b8ff', y: '#8fd3ff', h: '#33456b' }, blade5: { W: '#fff1b8', x: '#ff6a2b', y: '#ffd23a', h: '#2a2024' },
   cloak: { c: '#3f74a8', C: '#8fd3ff' }, plate: { M: '#3a3440', z: '#ff6a2b' }, ember: { o: '#ff6a2b', y: '#ffb347', W: '#fff1b8' }, cinder: { M: '#2e2a33', r: '#ff3a2a', y: '#ffd23a' }, pepper: { y: '#ffd23a', o: '#e8702a', g: '#8a3220' }, antler: { W: '#4a3a34', o: '#ff6a2b' }, meat: { p: '#e8738a', q: '#ffb3c1', W: '#f2ecdc' }, cooked: { b: '#8a4a2a', y: '#c4733f', W: '#f2ecdc' } };
-export const icon = name => sprite(ICONS[name] || ICONS[name.replace(/\d+$/, '')], { ...ICON_PAL, ...(ICON_OVR[name.replace(/^blade1$/, 'blade')] || ICON_OVR[name] || {}) });
+export const icon = name => icon2(name) || sprite(ICONS[name] || ICONS[name.replace(/\d+$/, '')], { ...ICON_PAL, ...(ICON_OVR[name.replace(/^blade1$/, 'blade')] || ICON_OVR[name] || {}) });
 export const ITEM_NAMES = { wood: 'Wood', stone: 'Stone', iron: 'Iron ore', berry: 'Frostberries', meat: 'Raw meat', cooked: 'Cooked meat', hide: 'Hide', gel: 'Slime gel', essence: 'Shade essence', lantern: 'Hollow charm', ember: 'Ember mote', cinder: 'Cinderite', pepper: 'Emberberries', antler: 'Cinder antler', coin: 'Coins', tonic: 'Red tonic', fish: 'Raw fish', cfish: 'Grilled fish', rod: 'Fishing rod' };
 
 /* ---------- Line and lightning helpers (pixel-true) ---------- */

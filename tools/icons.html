@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>icons</title><body style="margin:0;background:#2a2f5a;display:grid;grid-template-columns:repeat(8,1fr);gap:10px;padding:14px;font:12px system-ui;color:#fff">
+<script type="module">
+import { icon2, ICON_NAMES } from '../js/icons.js';
+for (const n of ICON_NAMES) { const d = document.createElement('div'); d.style.cssText = 'background:linear-gradient(160deg,#4b5aa8,#7a6cc8);border-radius:14px;padding:8px;text-align:center'; const c = icon2(n); c.style.width = '96px'; d.append(c, document.createElement('br'), n); const s = icon2(n).cloneNode(); s.getContext('2d').drawImage(c, 0, 0); s.style.width = '28px'; d.append(s); document.body.append(d); }
+window.__ready = 1;
+</script>
