@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>vrm test</title>
+<style>html,body{margin:0;height:100%;background:#9cc4ea}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js","three/addons/":"../js/vendor/addons/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '../js/vendor/three-vrm.module.min.js';
+const r = new T.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio); document.body.appendChild(r.domElement);
+const sc = new T.Scene(); sc.background = new T.Color('#9cc4ea'); const q = new URLSearchParams(location.search);
+const cam = new T.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100); cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || 1.0), +(q.get('cz') || 7)); cam.lookAt(+(q.get('cx') || 0), +(q.get('ty') || 0.85), 0);
+sc.add(new T.HemisphereLight(0xffffff, 0x8899aa, 1.5)); const sun = new T.DirectionalLight(0xfff2dd, 2.2); sun.position.set(3, 6, 4); sc.add(sun);
+const gnd = new T.Mesh(new T.CircleGeometry(8, 40), new T.MeshToonMaterial({ color: '#6fae6a' })); gnd.rotation.x = -Math.PI / 2; sc.add(gnd);
+const L = new GLTFLoader(); L.register(p => new VRMLoaderPlugin(p)); window.__info = [];
+const N = 6; let done = 0;
+for (let i = 1; i <= N; i++) L.loadAsync(`../models/avatars/a${i}.vrm`).then(g => { const v = g.userData.vrm; VRMUtils.rotateVRM0(v); v.scene.position.x = (i - 3.5) * 0.95; sc.add(v.scene); v.update(0.016);
+  let dc = 0, tri = 0; v.scene.traverse(o => { if (o.isMesh) { dc += Array.isArray(o.material) ? o.material.length : 1; tri += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+  const h = v.humanoid, wp = n => h.getRawBoneNode(n).getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(2)).join(',');
+  window.__info.push(`a${i} draws ${dc} tris ${tri} hips ${wp('hips')} head ${wp('head')} LHand ${wp('leftHand')} LFoot ${wp('leftFoot')}`); if (++done === N) window.__ready = true; }).catch(e => { console.error('a' + i, e.message); if (++done === N) window.__ready = true; });
+(function loop() { r.render(sc, cam); requestAnimationFrame(loop); })();
+</script>

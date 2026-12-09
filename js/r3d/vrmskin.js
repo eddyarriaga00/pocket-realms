@@ -1,0 +1,79 @@
+// Full anime character models (VRM, made in VRoid Studio, CC0) worn as a "skin" over the game's own animated rig.
+// The game keeps animating its hidden body; each frame the pose is copied bone by bone onto the model, so every
+// clip the game already has (idle, walk, run, sword swing) works on any model without re-authoring.
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { VRMLoaderPlugin, VRMUtils } from '../vendor/three-vrm.module.min.js';
+
+export const AVATARS = [null, { name: 'Shibu' }, { name: 'Shino' }, { name: 'Vivi' }, { name: 'Vita' }, { name: 'Victoria' }, { name: 'Fumiriya' }];
+// VRM humanoid bone -> the game rig's bone
+const MAP = { hips: 'DEF-hips', spine: 'DEF-spine001', chest: 'DEF-spine002', upperChest: 'DEF-spine003', neck: 'DEF-neck', head: 'DEF-head' };
+for (const [s, S] of [['left', 'L'], ['right', 'R']]) Object.assign(MAP, { [s + 'Shoulder']: 'DEF-shoulder' + S, [s + 'UpperArm']: 'DEF-upper_arm' + S, [s + 'LowerArm']: 'DEF-forearm' + S, [s + 'Hand']: 'DEF-hand' + S, [s + 'UpperLeg']: 'DEF-thigh' + S, [s + 'LowerLeg']: 'DEF-shin' + S, [s + 'Foot']: 'DEF-foot' + S, [s + 'Toes']: 'DEF-toe' + S });
+const FINGERS = ['Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Proximal', 'Intermediate', 'Distal'].map(p => f + p));
+
+const TPL = new Map(), LOADING = new Map(); let loader = null, srcRest = null;
+export function setSourceRest(map) { srcRest = map; } // the game rig's rest pose: bone key -> world quaternion
+export const skinReady = id => TPL.has(id);
+export function loadSkin(id, base = 'models/avatars/') {
+  if (TPL.has(id)) return Promise.resolve(TPL.get(id)); if (LOADING.has(id)) return LOADING.get(id);
+  if (!loader) { loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p)); }
+  const pr = loader.loadAsync(`${base}a${id}.vrm`).then(g => { const t = prepare(g.userData.vrm); TPL.set(id, t); return t; }).catch(e => { console.warn('avatar', id, e); LOADING.delete(id); return null; });
+  LOADING.set(id, pr); return pr;
+}
+
+// one model has 70 to 110 little meshes (every lock of hair is its own). Meshes that share a material and a skeleton
+// are welded into one, which takes a character from ~90 draw calls to ~20
+function weld(scene) {
+  const groups = new Map();
+  scene.traverse(o => { if (!o.isSkinnedMesh || o.geometry.morphAttributes.position) return; const mats = Array.isArray(o.material) ? o.material : [o.material]; const key = o.parent.uuid + '|' + mats.map(m => m.uuid).join(','); (groups.get(key) || groups.set(key, []).get(key)).push(o); });
+  for (const list of groups.values()) { if (list.length < 2) continue;
+    const names = Object.keys(list[0].geometry.attributes); if (!list.every(m => Object.keys(m.geometry.attributes).length === names.length && names.every(n => m.geometry.attributes[n]))) continue;
+    let geo = null; try { geo = mergeGeometries(list.map(m => { const g = m.geometry.clone(); g.clearGroups(); return g; }), false); } catch (e) { geo = null; } if (!geo) continue;
+    const first = list[0], mats = Array.isArray(first.material) ? first.material : [first.material]; if (mats.length > 1) for (let i = 0; i < mats.length; i++) geo.addGroup(0, geo.index.count, i);
+    const m = new T.SkinnedMesh(geo, first.material); m.name = first.name + '_welded'; m.bind(first.skeleton, first.bindMatrix); m.frustumCulled = false; first.parent.add(m);
+    for (const o of list) { o.parent.remove(o); o.geometry.dispose(); }
+  }
+}
+function prepare(vrm) {
+  VRMUtils.rotateVRM0(vrm); // older models face backwards
+  vrm.humanoid.autoUpdateHumanBones = false; // we pose the real bones ourselves
+  weld(vrm.scene);
+  vrm.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+  vrm.scene.updateMatrixWorld(true);
+  const names = {}, rest = {}; let headY = 1.4;
+  for (const h of [...Object.keys(MAP), ...['left', 'right'].flatMap(s => FINGERS.map(f => s + f))]) { const n = vrm.humanoid.getRawBoneNode(h); if (!n) continue; names[h] = n.name; rest[h] = n.getWorldQuaternion(new T.Quaternion()); if (h === 'head') headY = n.getWorldPosition(new T.Vector3()).y; }
+  // fingers: the sword hand closes round the grip, the other hangs relaxed
+  for (const [s, curl] of [['right', 1.15], ['left', -0.4]]) for (const f of FINGERS) { const n = vrm.humanoid.getRawBoneNode(s + f); if (n) n.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), curl * (f.endsWith('Proximal') ? 0.8 : 1))); }
+  const hips = vrm.humanoid.getRawBoneNode('hips'), hipsY = hips.getWorldPosition(new T.Vector3()).y, hipsParentInv = hips.parent.matrixWorld.clone().invert();
+  return { vrm, names, rest, hipsY, headY, hipsParentInv, used: false };
+}
+
+const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _ri = new T.Quaternion(), _v = new T.Vector3(), _m = new T.Matrix4();
+// make a wearable instance. The first one made with prime gets the original (with hair and skirt physics); the rest are clones
+export function makeSkin(id, prime) {
+  const t = TPL.get(id); if (!t || !srcRest) return null;
+  const own = prime && !t.used, scene = own ? t.vrm.scene : skClone(t.vrm.scene); if (own) t.used = true;
+  const root = new T.Group(); root.add(scene);
+  const byName = {}; scene.traverse(o => { byName[o.name] = o; });
+  // the mapped bones, parents before children, each with the constant that turns a source pose into a target pose
+  const list = []; for (const [h, src] of Object.entries(MAP)) { const node = byName[t.names[h]]; if (!node || !srcRest[src]) continue; let depth = 0; for (let p = node; p && p !== scene; p = p.parent) depth++; list.push({ h, src, node, depth, K: srcRest[src].clone().invert().multiply(t.rest[h]), cq: new T.Quaternion() }); }
+  list.sort((a, b) => a.depth - b.depth); const mapped = new Map(list.map(b => [b.node, b]));
+  const sceneQ = scene.quaternion.clone();
+  // a node's rotation in the character's own space: mapped bones know theirs, the rest inherit down the chain
+  const charQ = (node, out) => { if (node === scene) return out.copy(sceneQ); const b = mapped.get(node); if (b) return out.copy(b.cq); charQ(node.parent, out); return out.multiply(node.quaternion); };
+  const hips = byName[t.names.hips], scale = 1 + (1.42 / t.headY - 1) * 0.7; root.scale.setScalar(scale);
+  const skin = { id, root, scene, scale, own, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
+    update(ch, dt) {
+      const sr = ch.root; root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
+      sr.updateMatrixWorld(true); sr.getWorldQuaternion(_ri).invert();
+      for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.getWorldQuaternion(_q); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
+      // the hips ride at the source's height, scaled to this model's legs
+      const sh = ch.bones['DEF-hips']; sh.getWorldPosition(_v); sr.worldToLocal(_v); const restY = 1.06 * ch.body.scale.y + ch.body.position.y; _v.multiplyScalar(t.hipsY / restY); hips.position.copy(_v.applyMatrix4(t.hipsParentInv));
+      if (own) t.vrm.update(Math.min(dt, 0.05)); // hair and cloth physics, blinking
+    },
+    blink(k) { if (own && t.vrm.expressionManager) t.vrm.expressionManager.setValue('blink', k); },
+    dispose() { if (root.parent) root.parent.remove(root); if (own) t.used = false; } };
+  return skin;
+}

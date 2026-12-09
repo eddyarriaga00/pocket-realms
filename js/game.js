@@ -1652,11 +1652,12 @@ function duelTick(dt) {
 }
 // a portrait on a canvas: the 3D body rendered in a little studio
 function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; if (!c || !r3) return; const im = r3.portrait(look, o); if (c.width !== im.width) { c.width = im.width; c.height = im.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }
-const npcX = n => ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0 });
+const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
+const npcX = n => ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 });
 function renderSocial(force) {
   const w = socialT; if (!w) return;
   const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;
-  face('#pFace', w.look || {}, { bust: 1, extra: w.bot ? { face: w.name.length % 5 } : {} });
+  face('#pFace', w.look || {}, { bust: 1, extra: w.bot ? { face: w.name.length % 5, avatar: 0 } : {} });
   $('#pName').innerHTML = `<b>${inP ? '★ ' : ''}${w.name || 'Wanderer'}${w.friend >= 3 ? ' <i>♥ friend</i>' : ''}</b><small>Lv ${w.lvl || 1} · ${inP ? 'in your party' : w.bot ? 'wanderer' : 'player in another tab'}</small>`;
   const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
   const give = socialTab === 'give' ? `<div class="pgive">${ITEMS.filter(k => P.inv[k] > 0).map(k => `<button class="slot" data-give="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></button>`).join('') || '<i>Your bag is empty.</i>'}</div>` : '';
@@ -2449,7 +2450,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.24.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.25.0. Character models: CC0 VRoid samples by pixiv. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3267,9 +3268,11 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 /* ---------- start: character creator and the dive ---------- */
 const had = load();
-P.scarf = P.look.scarf; heroArt = avatar(P.look);
+if (P.look.avatar === undefined) P.look.avatar = 4; // players start as a full character model; 'classic' in the maker brings back the colour pickers
+P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.toggle('vrm', P.look.avatar !== 0);
 $('#name').value = P.name || '';
 const OPTS = [
+  ['#optAvatar', 'avatar', ['classic', 'Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 'Fumiriya'].map((t, i) => ({ k: i, v: i, t }))],
   ['#optStyle', 'style', [...HAIR_STYLES, 'twin', 'bob', 'wild'].map(v => ({ k: v, v, t: v }))],
   ['#optHair', 'hair', Object.entries(HAIR_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
   ['#optEye', 'eye', EYE_COLS.map(v => ({ k: v, v, sw: v }))],
@@ -3277,11 +3280,11 @@ const OPTS = [
   ['#scarves', 'scarf', SCARF_COLS.map(v => ({ k: v[0], v, sw: v[0] }))],
 ];
 for (const [sel, field, items] of OPTS) {
-  const el = $(sel), cur = () => field === 'scarf' ? P.look.scarf[0] : P.look[field];
+  const el = $(sel), cur = () => field === 'scarf' ? P.look.scarf[0] : field === 'avatar' ? (P.look.avatar === undefined ? 4 : P.look.avatar) : P.look[field];
   el.innerHTML = items.map((it, i) => `<button data-i="${i}" ${it.sw ? `style="--s:${it.sw}"` : ''} class="${cur() === it.k ? 'on' : ''}" aria-label="${field} ${it.t || it.k}">${it.t || ''}</button>`).join('');
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-i]'); if (!b) return;
-    P.look = { ...P.look, [field]: items[b.dataset.i].v }; P.scarf = P.look.scarf; heroArt = avatar(P.look);
+    P.look = { ...P.look, [field]: items[b.dataset.i].v }; P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.toggle('vrm', P.look.avatar !== 0);
     for (const x of el.children) x.classList.toggle('on', x === b); pvT = 0; sfx('ui');
   });
 }
@@ -3293,7 +3296,7 @@ if (had) {
 $('#editLook').addEventListener('click', () => { $('#start').classList.add('editing'); sfx('ui'); });
 $('#shuffle').addEventListener('click', () => { // a random look, and the chips follow
   for (const [sel, field, items] of OPTS) { const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
-  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui');
+  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui'); $('#creator').classList.toggle('vrm', P.look.avatar !== 0);
 });
 /* save slots: three journeys kept side by side, picked on the title screen, with a backup you can copy out and paste back */
 let slotArm = 0;

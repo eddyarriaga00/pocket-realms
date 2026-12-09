@@ -55,3 +55,7 @@ rules live in [`js/game.js`](js/game.js). Item icons, portraits and the map are 
 hosted on GitHub Pages from `main`.
 
 The world, names and art are all its own and fictional.
+
+## Credits
+
+Character models in `models/avatars/` are CC0 VRoid sample avatars by pixiv (via OpenGameArt), slimmed with `tools/vrm_slim.py`. Loaded with [three-vrm](https://github.com/pixiv/three-vrm) (MIT).

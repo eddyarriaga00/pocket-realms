@@ -808,3 +808,7 @@ body.r3d .slot img { width: 24px; height: 24px; margin: -2px 0; }
 #bag .itile.on { background-clip: padding-box; box-shadow: 0 0 0 3px #ffd166, 0 0 14px rgba(255, 209, 102, .7); }
 #bag .itile.none { opacity: .38; filter: saturate(.3); }
 #bag .ctile .pix, #bag .cdet .pix { image-rendering: auto; }
+
+/* v0.25 full character models: the colour pickers only apply to the classic body */
+#creator.vrm .row.cl { display: none; }
+#optAvatar { flex-wrap: wrap; }

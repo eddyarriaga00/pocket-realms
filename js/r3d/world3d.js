@@ -3,7 +3,8 @@
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime } from './character.js';
+import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime, sourceRest } from './character.js';
+import { loadSkin, makeSkin, skinReady, setSourceRest } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
@@ -18,13 +19,14 @@ const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi
 const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const sC = (c, r, g, b) => c.setRGB(r, g, b, T.SRGBColorSpace);
 
+const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 }; // which full model each of the camp folk wears
 export function look3(l = {}, o = {}) { // a saved look (palette names) as colours for the 3D body
   const hc = HAIR_COLS[l.hair] || HAIR_COLS.silver, cc = COAT_COLS[l.coat] || COAT_COLS.night;
-  return { style: l.style || 'spiky', hair: hc[0], coat: cc[0], trim: cc[2], legs: cc[1], boots: '#2e2622', eye: l.eye || '#3b7be0', scarf: l.scarf ? l.scarf[0] : null, ...o };
+  return { style: l.style || 'spiky', hair: hc[0], coat: cc[0], trim: cc[2], legs: cc[1], boots: '#2e2622', eye: l.eye || '#3b7be0', scarf: l.scarf ? l.scarf[0] : null, avatar: l.avatar | 0, ...o };
 }
 
 export async function createR3D(G) {
-  await loadCharacters('models/');
+  await loadCharacters('models/'); setSourceRest(sourceRest());
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
   const mobile = matchMedia('(pointer: coarse)').matches;
@@ -280,15 +282,24 @@ export async function createR3D(G) {
   const chars = new Map(); let frame = 0;
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
-    if (!c || c.key !== key) { if (c) { scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS; c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P && dP < 110); if (far) { c.px = x; c.py = y; return c; }
+    if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    c.seen = frame; const dP = Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS;
+    if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P && dP < 110); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = cd < (mobile ? 14 : 26);
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26);
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.position.set(x / TS, gy(x, y) + (st.lift || 0), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18;
-    animate(c.ch, dt, { speed: st.still ? 0 : c.sp, talk: st.talk, dance: st.dance }); return c;
+    animate(c.ch, dt, { speed: st.still ? 0 : c.sp, talk: st.talk, dance: st.dance }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
+  // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
+  let worn = 0; const WORN_MAX = mobile ? 5 : 10;
+  function wear(c, id, prime) {
+    if (!prime && worn >= WORN_MAX) return; if (!skinReady(id)) { loadSkin(id); return; } const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
+    const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
+    if (sw && sk.hand) { c.swHome = sw.parent; const hold = new T.Group(); hold.quaternion.copy(sk.handK); hold.scale.setScalar(c.ch.body.scale.x * 0.86 / sk.scale); sk.hand.add(hold); hold.add(sw); c.swHold = hold; sw.traverse(o => { if (o.isMesh) o.visible = true; }); }
+  }
+  function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
@@ -297,9 +308,9 @@ export async function createR3D(G) {
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     for (const b of G.bots) { const c = person(b, look3(b.look || {}, { face: (b.name.length) % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
-    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n, snap: 5 }); }
+    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n, snap: 5 }); }
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
-    for (const [e, c] of chars) if (c.seen !== frame) { scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
+    for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
 
   /* ---------- creatures ---------- */
@@ -500,16 +511,18 @@ export async function createR3D(G) {
   { pScene.add(new T.HemisphereLight(0xffffff, 0x9aa4c8, 2.1)); const k = new T.DirectionalLight(0xfff4e0, 2.2); k.position.set(1.4, 2.6, 3); pScene.add(k); }
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
     const W = 192, H = 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
+    const av = look.avatar, avOk = av && skinReady(av); if (av && !avOk) loadSkin(av);
     if (pCache.size > 60) pCache.clear();
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
+    let sk = null; if (avOk && (sk = makeSkin(av, false))) { ch.root.traverse(m => { if (m.isMesh) m.visible = false; }); pScene.add(sk.root); sk.update(ch, 0); sk.root.updateMatrixWorld(true); }
     if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
     pRT = pRT || new T.WebGLRenderTarget(W, H, { samples: 4 }); const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
-    pScene.remove(ch.root); ch.mesh.material.dispose();
+    pScene.remove(ch.root); ch.mesh.material.dispose(); if (sk) { sk.scene.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); sk.dispose(); }
     c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data, g = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2));
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
-    x.putImageData(im, 0, 0); pCache.set(key, c); return c;
+    x.putImageData(im, 0, 0); if (!av || avOk) pCache.set(key, c); return c;
   }
   return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }) });
 }

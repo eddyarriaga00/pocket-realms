@@ -61,6 +61,8 @@ export function animeMat(color, o = {}, kind = 0) {
   m.customProgramCacheKey = () => 'anime' + kind; AMAT.set(key, m); return m;
 }
 
+// the rig's rest pose, for anything that wants to copy poses off it: bone key -> world quaternion
+export function sourceRest() { const m = {}; TPL.scene.updateMatrixWorld(true); TPL.scene.traverse(o => { if (o.isBone) m[bk(o.name)] = o.getWorldQuaternion(new T.Quaternion()); }); return m; }
 export function loadCharacters(base = 'models/') {
   if (TPL) return Promise.resolve(TPL);
   if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'body.glb'), new GLTFLoader().loadAsync(base + 'player.glb')]).then(([gb, gp]) => (TPL = template(gb, gp)));
