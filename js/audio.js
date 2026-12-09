@@ -1,4 +1,5 @@
-/* PocketRealms: sound. Every effect and every note is synthesised with WebAudio: no audio files.
+/* PocketRealms: sound. Music and the bright little chimes are synthesised with WebAudio; impacts, footsteps, doors,
+   pages and creatures are short CC0 recordings in sounds/, with the synth as their fallback.
    iOS only allows audio after a touch, so unlock() runs on the first tap. Music has three moods (day, night, boss)
    and is scheduled a little ahead of time so it never stutters. */
 
@@ -20,6 +21,7 @@ export function unlock() {
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
   }
   if (ctx.state === 'suspended') ctx.resume();
+  loadBank();
 }
 export function setMuted(m) { muted = m; localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
@@ -91,10 +93,48 @@ const SFX = {
   dive: () => { tone({ type: 'sine', f: 110, f2: 1760, dur: 1.3, vol: 0.09, a: 0.2 }); tone({ type: 'sine', f: 165, f2: 2640, dur: 1.3, vol: 0.05, a: 0.25 }); noise({ dur: 1.4, vol: 0.08, f: 400, f2: 8000, q: 0.8, a: 0.4 }); [1319, 1760, 2637].forEach((f, i) => tone({ type: 'triangle', f, dur: 0.5, vol: 0.05, at: 1.25 + i * 0.06 })); },
   howl: () => { tone({ type: 'sine', f: 400, f2: 720, dur: 0.5, vol: 0.06, a: 0.15 }); tone({ type: 'sine', f: 720, f2: 520, dur: 0.6, vol: 0.06, at: 0.5 }); },
 };
+/* ---------- recorded sounds ----------
+   Real recordings (all CC0: Kenney and others via OpenGameArt, see the README) sit over or replace the synth.
+   'rep' plays only the recording; 'mix' plays it with the synth, so the musical sparkle stays. Until a clip has
+   loaded, or if it fails, the synth plays alone. */
+const BANK = {
+  swing: ['swing', 3, 0.32, 'rep'], hit: ['hit', 3, 0.42, 'mix'], crit: ['crit', 2, 0.55, 'mix'], chop: ['chop', 4, 0.55, 'rep'], mine: ['mine', 4, 0.5, 'rep'],
+  fell: ['fell', 2, 0.5, 'mix'], coin: ['coin', 4, 0.38, 'rep'], door: ['door', 2, 0.42, 'mix'], open: ['open', 2, 0.45, 'mix'], page: ['page', 3, 0.45, 'rep'],
+  book: ['book', 1, 0.45, 'rep'], build: ['build', 4, 0.48, 'rep'], craft: ['craft', 3, 0.38, 'mix'], ui: ['ui', 3, 0.2, 'rep'], deny: ['deny', 2, 0.28, 'rep'],
+  slime: ['slime', 4, 0.3, 'rep'], roar: ['roar', 2, 0.55, 'mix'], howl: ['howl', 1, 0.45, 'rep'], bell: ['bell', 2, 0.5, 'rep'], shatter: ['shatter', 3, 0.4, 'mix'],
+  slam: ['slam', 3, 0.6, 'mix'], step: ['step', 10, 0.18, 'rep'], hurt: ['hurt', 3, 0.42, 'mix'], dash: ['dash', 2, 0.35, 'mix'], storm: ['storm', 1, 0.55, 'mix'],
+  artCharge: ['draw', 3, 0.32, 'mix'], artRelease: ['spell', 2, 0.3, 'mix'], bossDie: ['die', 1, 0.6, 'mix'],
+};
+const BUF = {}, LOOP = {}; let loading = false;
+const SND = f => new URL('../sounds/' + f, import.meta.url).href;
+const decode = ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); });
+function loadBank() {
+  if (loading || !ctx) return; loading = true;
+  const want = new Set(Object.values(BANK).map(b => b[0]));
+  for (const k of want) { const n = Object.values(BANK).find(b => b[0] === k)[1]; BUF[k] = [];
+    for (let i = 0; i < n; i++) fetch(SND(k + i + '.mp3')).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(decode).then(b => BUF[k].push(b)).catch(() => {}); }
+  for (const k of ['water', 'wind']) fetch(SND('loop_' + k + '.mp3')).then(r => r.arrayBuffer()).then(decode).then(b => startLoop(k, b)).catch(() => {});
+}
+function play(buf, vol, rate = 1, at = 0) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
+  s.connect(g).connect(sfxBus); s.start(ctx.currentTime + at);
+}
 export function sfx(name) {
   if (!ctx || muted || ctx.state !== 'running') return;
   const now = performance.now(); if (now - (last[name] || 0) < 35) return; last[name] = now;
-  SFX[name]?.();
+  const b = BANK[name], got = b && BUF[b[0]] && BUF[b[0]].length ? BUF[b[0]] : null;
+  if (got) play(got[(Math.random() * got.length) | 0], b[2] * (0.85 + Math.random() * 0.3), 0.94 + Math.random() * 0.12);
+  if (!got || b[3] === 'mix') (SFX[name] || SFX[name === 'book' ? 'page' : ''])?.();
+}
+// ambience: running water near the shore, wind on open ground; the game sets how much of each, each frame or so
+function startLoop(k, buf) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.loopStart = 0.06; s.loopEnd = buf.duration - 0.06;
+  g.gain.value = 0; s.connect(g).connect(sfxBus); s.start(0, Math.random() * buf.duration * 0.8); LOOP[k] = g;
+}
+export function ambience(water = 0, wind = 0) {
+  if (!ctx) return; const t = ctx.currentTime;
+  if (LOOP.water) LOOP.water.gain.setTargetAtTime(Math.min(1, water) * 0.22, t, 0.6);
+  if (LOOP.wind) LOOP.wind.gain.setTargetAtTime(Math.min(1, wind) * 0.16, t, 0.8);
 }
 
 /* ---------- music ---------- */
@@ -137,3 +177,4 @@ export function babble(base = 300, n = 6) {
   if (!ctx || muted || ctx.state !== 'running') return;
   for (let i = 0; i < n; i++) tone({ type: 'triangle', f: base * (0.88 + Math.random() * 0.4), dur: 0.05, vol: 0.05, at: i * 0.07 + Math.random() * 0.02 });
 }
+export const bankInfo = () => ({ ctx: ctx && ctx.state, clips: Object.values(BUF).reduce((a, v) => a + v.length, 0), loops: Object.keys(LOOP) });

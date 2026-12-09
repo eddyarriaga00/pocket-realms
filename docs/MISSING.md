@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.28.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 8 December 2026 (v0.29.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
 
 ## 1. Being online together
 
@@ -66,7 +66,7 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 ## 6. Interface and comfort
 
-- [x] Minimap, world map, quest tracker, party frames, buffs, floating damage, build bar.
+- [x] Minimap and a painted world map with pan, pinch zoom, markers, routes along paths and a glowing trail in the world (v0.29), quest tracker, party frames, buffs, floating damage, build bar.
 - [~] A tonic quick slot (v0.12.10: H, RT or the red flask). No action bars you arrange yourself or more than three skills on the bar.
 - [~] Interface size (85 to 130%), gentle flashes (v0.12.16) and key rebinding (v0.12.19). No colour-blind palettes yet. Controller support landed in v0.12.5 (standard gamepad: stick or d-pad, A attack, B dash, X use, Y storm, LB/RB/LT arts, Start menu, Back map, L3 ride).
 - [~] Enemy nameplates show levels (v0.12.3). No target frame with cast bars.

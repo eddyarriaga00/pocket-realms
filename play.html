@@ -69,7 +69,7 @@
     <div id="chat" aria-live="polite"></div>
   </div>
   <div class="tr">
-    <canvas id="mini" width="128" height="128" aria-label="Map"></canvas>
+    <canvas id="mini" width="172" height="172" aria-label="Map"></canvas>
     <button id="who">● 1 here</button>
     <div class="trrow"><button id="bBag" aria-label="Menu: bag, crafting and feats"><i>☰</i><span> MENU</span></button><button id="bJournal" aria-label="Journal: story, tasks and notes"><i>📖</i><span> JOURNAL</span></button><button id="bBuild" aria-label="Build mode"><i>⚒</i><span> BUILD</span></button><button id="bChat" aria-label="Chat and emotes"><i>💬</i><span> CHAT</span></button><button id="mute" aria-label="Sound on or off">♪ on</button></div>
   </div>
@@ -131,11 +131,10 @@
 </div>
 
 <div id="map" role="dialog" aria-modal="true" aria-label="Map">
-  <div class="mapwrap">
-    <header class="mhead"><div class="mwho"><small id="mapFloor">FLOOR 1</small><b id="mapName">Frostmere</b></div><span class="mpause">❚❚ PAUSED</span><button id="mapClose" class="x" aria-label="Close map">✕</button></header>
-    <canvas id="bigmap"></canvas>
-    <div class="legend" id="legend"></div>
-  </div>
+  <canvas id="bigmap"></canvas>
+  <header class="mtop"><div class="mwho"><small id="mapFloor">FLOOR 1</small><b id="mapName">Frostmere</b></div><button id="mapClose" class="mx" aria-label="Close map">✕</button></header>
+  <div class="mzoom"><button id="mzIn" aria-label="Zoom in">+</button><button id="mzOut" aria-label="Zoom out">−</button><button id="mzMe" aria-label="Centre on me"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button></div>
+  <div id="mcard" class="mcard" hidden></div>
 </div>
 
 <div id="start" class="screen on gate">
@@ -151,7 +150,7 @@
     <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
     <button id="tapGo" class="tap" type="button"><i aria-hidden="true"></i><span id="tapTxt">Tap to begin</span></button>
     <button id="editLook" class="link" type="button">Change hero or name</button>
-    <p class="kick" id="kick">PocketRealms · v0.28</p>
+    <p class="kick" id="kick">PocketRealms · v0.29</p>
   </div>
   <div class="sheet" id="pickSheet">
     <div class="shead"><button id="pickBack" type="button" aria-label="Back">‹</button><b>Choose your hero</b><button id="shuffle" type="button" aria-label="Random hero">⟳</button></div>

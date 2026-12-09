@@ -510,6 +510,31 @@ export async function createR3D(G) {
 
   let last = performance.now(), first = true;
   const sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
+  // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(235,255,252,1)'); g.addColorStop(0.42, 'rgba(120,240,225,.8)'); g.addColorStop(1, 'rgba(80,220,205,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const TRN = 28, trailM = new T.InstancedMesh(new T.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#c8fff6', map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }), TRN);
+  trailM.frustumCulled = false; trailM.count = 0; trailM.renderOrder = 3; scene.add(trailM);
+  const beamTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); return new T.CanvasTexture(c); })();
+  const beacon = new T.Group(), beamMat = new T.MeshBasicMaterial({ color: '#9ff7ea', map: beamTex, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false });
+  const beam = new T.Mesh(new T.CylinderGeometry(0.2, 0.34, 18, 16, 1, true).translate(0, 9, 0), beamMat), core = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 18, 8, 1, true).translate(0, 9, 0), new T.MeshBasicMaterial({ color: '#ffffff', map: beamTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  const ringM = new T.Mesh(new T.RingGeometry(0.45, 0.6, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#9ff7ea', transparent: true, depthWrite: false, fog: false, toneMapped: false })), pool0 = new T.Mesh(new T.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#9ff7ea', map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  ringM.position.y = pool0.position.y = 0.06; beacon.add(beam, core, ringM, pool0); beacon.visible = false; beacon.renderOrder = 3; scene.add(beacon);
+  api.trailDbg = () => ({ vis: beacon.visible, n: trailM.count, pos: beacon.position.toArray() });
+  const tM = new T.Matrix4(), tQ = new T.Quaternion(), tS = new T.Vector3(), tV = new T.Vector3();
+  function trail(t) {
+    const R = G.route && G.started ? G.route() : null; trailM.count = 0; beacon.visible = false; if (!R || G.indoor) return;
+    const mx = R.mark.x, mz = R.mark.y, pxT = G.P.x / TS, pzT = G.P.y / TS, md = Math.hypot(mx - pxT, mz - pzT);
+    if (md > 2) { beacon.visible = true; beacon.position.set(mx, gy(mx * TS, mz * TS), mz); const pr = (t * 0.7) % 1; ringM.scale.setScalar(0.6 + pr * 1.6); ringM.material.opacity = 0.9 * (1 - pr); beamMat.opacity = 0.55 + Math.sin(t * 3) * 0.12; beam.rotation.y = t * 0.4; }
+    const pts = R.pts; if (!pts || pts.length < 2) return;
+    let walked = 0, n = 0; const step = 1.15, start = 1.1, maxD = 26;
+    for (let i = 1; i < pts.length && n < TRN; i++) { const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], L = Math.hypot(bx - ax, bz - az); if (!L) continue;
+      for (let s0 = (walked < start ? start - walked : (step - (walked - start) % step) % step); s0 <= L && n < TRN; s0 += step) { const along = walked + s0; if (along > maxD) break; const f = s0 / L, x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+        const k = along / maxD, wave = 0.5 + 0.5 * Math.sin(t * 5 - along * 0.9), sc = (0.75 + wave * 0.45) * (1 - k * 0.5);
+        tS.setScalar(sc); tV.set(x, gy(x * TS, z * TS) + 0.05, z); tM.compose(tV, tQ, tS); trailM.setMatrixAt(n++, tM); }
+      walked += L; if (walked > maxD) break; }
+    trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
+  }
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
@@ -564,6 +589,7 @@ export async function createR3D(G) {
     if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
+    trail(t);
     wantL.sort((a, b) => a[6] - b[6]);
     for (let i = 0; i < LN; i++) { const l = lamps[i], w = wantL[i]; if (!w) { l.intensity = 0; continue; } l.position.set(w[0], w[1], w[2]); l.color.set(w[3]); l.intensity = w[4]; l.distance = w[5]; }
     if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }

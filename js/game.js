@@ -5,7 +5,8 @@ import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_C
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
-import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble } from './audio.js';
+import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
+import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2450,7 +2451,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.28.0. Character models: CC0 VRoid samples by pixiv. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.29.0. Character models: CC0 VRoid samples by pixiv. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3052,7 +3053,7 @@ const ACT_NAMES = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act
 let jTab = 'story', jNoteOpen = null, jNew = null;
 const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
 function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); $('#bJournal').classList.add('has'); }
-function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); $('#bJournal').classList.remove('has'); sfx(fresh ? 'page' : 'ui'); renderJournal(); }
+function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); $('#bJournal').classList.remove('has'); sfx(fresh ? 'page' : 'book'); renderJournal(); }
 function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const J_PAGES = {
@@ -3136,6 +3137,8 @@ function hud(dt) {
   const ua = useAction().k; if (ua !== lastUse) { lastUse = ua; $('#bUse').textContent = ua; $('#bUse').classList.toggle('hot', ua !== 'Eat'); }
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
+  { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
+    const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9) * inside, (FLOOR === 2 ? 0.25 : 0.45 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `F${FLOOR} · <b>${clock.night ? '☾' : '☀'}</b> Day ${clock.day} · ${String(hrs).padStart(2, '0')}:00`;
   $('#lvl').textContent = 'Lv ' + P.lvl; $('#pname').textContent = P.name || 'You';
@@ -3147,79 +3150,151 @@ function hud(dt) {
   $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
   $('#bBag').classList.toggle('has', gearReady() > 0);
   renderQuest();
-  mx.drawImage(miniBase, 0, 0);
-  const dot = (x, y, c, s = 3) => { mx.fillStyle = c; mx.fillRect(Math.round(x / T - s / 2), Math.round(y / T - s / 2), s, s); };
-  dot(world.spawn.x, world.spawn.y, '#7be08f', 4);
-  { const b = world.objects.find(o => o.type === 'qboard'); if (b) dot(b.x, b.y, '#48f5d6', 3); }
-  { const g = world.objects.find(o => o.type === 'gate'); if (g) dot(g.x, g.y, gateOpen() ? '#8fd3ff' : '#6b7789', 4); }
-  for (const f of fires) if (!f.gone) dot(f.x, f.y, f.fuel > 0 ? '#ffb347' : '#6b7789', 3);
-  if (bed && !bed.gone) dot(bed.x, bed.y, '#d8403a', 3);
-  if (grave) dot(grave.x, grave.y, '#c3cfe0', 4);
-  for (const b of bots) dot(b.x, b.y, b.art.scarf[0], 3);
-  for (const n of npcs) { const st = npcState(n); if (st === 'offer' || st === 'ready') dot(n.x, n.y, '#48f5d6', 3); }
-  for (const [, p] of net.peers) dot(p.rx, p.ry, '#3ddc84', 3);
-  if (qtCache && !(qtCache.dead || qtCache.gone)) dot(qtCache.x, qtCache.y, '#48f5d6', 3);
-  if (boss) dot(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 6);
-  for (const e of enemies) if (e.raid && !e.dead) dot(e.x, e.y, '#ff5a6e', 3);
-  for (const e of enemies) if (e.rare && !e.dead) dot(e.x, e.y, '#48f5d6', 4);
-  if (world.trial) dot(world.trial.x, world.trial.y, '#b47cff', 4);
-  dot(P.x, P.y, '#fff', 4); dot(P.x, P.y, '#d8403a', 2);
-  if ($('#map').classList.contains('open')) drawBigMap();
 }
+/* ---------- the map: painted base, icons, fog, markers and routes ---------- */
+const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null };
+const HOUSE_NAME = { guild: 'Guild hall', inn: 'Inn', smith: 'Smithy', store: 'Store' };
+const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
+function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; save(); }
+function mapBase() {
+  const has3 = !!(r3 && r3.gy);
+  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base = paintBase(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
+  return MAP.base;
+}
+function mapFog() { const d = discList(), key = FLOOR + ':' + d.join(','); if (MAP.fogKey !== key || !MAP.fog) { MAP.fog = paintFog(regions(), d, RG); MAP.fogKey = key; } return MAP.fog; }
+function caveMouths() { // one entrance per cave, where its tunnel meets open ground
+  if (MAP.cavesW === world) return MAP.caves; if (!r3 || !r3.caves) return []; const { cave } = r3.caves(); if (!cave) return []; MAP.cavesW = world; const out = [];
+  for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { if (!cave[j * N + i]) continue; let open = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.tiles[(j + b) * N + i + a] !== STONE) open = true;
+    if (open && !out.some(o => Math.hypot(o[0] - i, o[1] - j) < 9)) out.push([i + 0.5, j + 0.5]); }
+  return (MAP.caves = out);
+}
+// everything the map marks: [kind, tileX, tileY, label, priority, ring colour]
+const mapSeen = p => { if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = N / RG, k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
+function mapPins() {
+  const out = [], tt = o => [o.x / T, o.y / T];
+  out.push(['shrine', ...tt(world.spawn), 'Shrine', 3]);
+  for (const o of world.objects) { if (o.gone) continue;
+    if (o.type === 'gate') out.push(['gate', ...tt(o), gateOpen() ? 'Ascent Gate' : 'Ascent Gate (sealed)', 3, gateOpen() ? '#8fd3ff' : '#9aa6bd']);
+    else if (o.type === 'house' && HOUSE_NAME[o.kind]) out.push([o.kind, o.door ? o.door.x / T : o.x / T, o.door ? o.door.y / T : o.y / T, HOUSE_NAME[o.kind], 1]);
+    else if (o.type === 'qboard') out.push(['board', ...tt(o), 'Job board', 1]);
+    else if (o.type === 'bell') out.push(['bell', ...tt(o), 'Town bell', 1]);
+    else if (o.type === 'cache' && cacheOpen(o)) out.push(['chest', ...tt(o), 'Cache (found)', 0, '#9aa6bd']); }
+  if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
+  for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
+  for (const f of fires) if (!f.gone) out.push(['fire', ...tt(f), f.fuel > 0 ? 'Your fire' : 'Cold fire', 0, f.fuel > 0 ? '#ffb347' : '#9aa6bd']);
+  if (bed && !bed.gone) out.push(['bed', ...tt(bed), 'Bed', 2, '#ff9a9a']);
+  if (grave) out.push(['grave', ...tt(grave), 'Your grave', 4, '#c3cfe0']);
+  for (const n of npcs) { const st = npcState(n); if (st === 'offer' || st === 'ready') out.push([st === 'ready' ? 'turnin' : 'quest', ...tt(n), n.name, 2, '#8fe9dc']); }
+  for (const b of bots) out.push(['friend', ...tt(b), b.name, 0, b.art.scarf[0]]);
+  for (const [, p] of net.peers) out.push(['friend', p.rx / T, p.ry / T, p.name || 'Wanderer', 1, '#3ddc84']);
+  for (const e of enemies) if (e.rare && !e.dead) out.push(['trial', ...tt(e), '★ ' + e.rare, 2, '#8fe9dc']);
+  if (qtCache && !(qtCache.dead || qtCache.gone || qtCache.down)) out.push(['goal', ...tt(qtCache), 'Quest goal', 4, '#8fe9dc']);
+  if (boss) out.push(['boss', ...tt(boss), 'Boss', 5, '#ff6a6a']);
+  const m = markOf(); if (m) out.push(['mark', m.x, m.y, 'Marker', 5, '#8fe9dc']);
+  return out;
+}
+// the route to your marker, kept fresh as you walk; arriving clears the marker
+function mapRoute(dt) {
+  const m = markOf(); if (!m) { MAP.route = null; return; }
+  const px = P.x / T, py = P.y / T; if (Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast('Marker reached'); sfx('quest'); return; }
+  if ((MAP.routeT -= dt) > 0) return; MAP.routeT = 0.6;
+  if (MAP.route && MAP.routeAt && Math.hypot(px - MAP.routeAt[0], py - MAP.routeAt[1]) < 1.2) return;
+  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; }
+  const r = findRoute(MAP.cost, px | 0, py | 0, m.x | 0, m.y | 0); MAP.routeAt = [px, py];
+  if (r) { r[0] = [px, py]; r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
+}
+const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
+function pathOn(x, pts, toC, w, col, dash, off = 0) { if (!pts || pts.length < 2) return; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(p[0], p[1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.lineWidth = w + 3 * (w / 3); x.strokeStyle = 'rgba(12,20,48,.55)'; x.setLineDash([]); x.stroke(); x.lineWidth = w; x.strokeStyle = col; if (dash) { x.setLineDash(dash); x.lineDashOffset = off; } x.stroke(); x.setLineDash([]); }
+function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an arrow the way you face, in a ring
+  if (r3) { const vy = -Math.sin(r3.cam.yaw), vx = -Math.cos(r3.cam.yaw), a = Math.atan2(vx, vy), g = x.createRadialGradient(X, Y, 0, X, Y, 34 * k); g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(X, Y); x.arc(X, Y, 34 * k, a - 0.6, a + 0.6); x.closePath(); x.fill(); }
+  const a = P.angle; x.fillStyle = '#1b2240'; x.beginPath(); x.arc(X, Y, 9 * k, 0, 7); x.fill(); x.lineWidth = 2 * k; x.strokeStyle = '#fff'; x.stroke();
+  x.beginPath(); for (const [r, d] of [[7, 0], [5, 2.4], [2, Math.PI], [5, -2.4]]) x.lineTo(X + Math.cos(a + d) * r * k, Y + Math.sin(a + d) * r * k); x.closePath(); x.fillStyle = '#8fe9dc'; x.fill(); }
+
+/* the minimap: the painted map around you, north up, with your route and the nearest marks */
+function drawMini() {
+  const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
+  const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
+  x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
+  x.imageSmoothingEnabled = true; const sw = W / z * 8; x.drawImage(base, (cx - W / 2 / z) * 8, (cy - W / 2 / z) * 8, sw, sw, 0, 0, W, W);
+  pathOn(x, MAP.route, toC, 2.2 * D, '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
+  const pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p));
+  for (const p of pins) { let [X, Y] = toC(p[1], p[2]); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 9 * D; const edge = dd > R; if (edge) { if (p[4] < 3) continue; X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
+    const s = Math.round((p[4] >= 3 ? 17 : 13) * D), im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
+  x.globalAlpha = 1; playerMark(x, W / 2, W / 2, D * 0.8);
+  x.restore(); x.lineWidth = 2 * D; x.strokeStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - D, 0, 7); x.stroke();
+  x.fillStyle = '#fff'; x.font = `800 ${9 * D}px ui-rounded, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('N', W / 2, 7 * D);
+}
+
+/* the big map: full screen, drag to move, pinch or wheel to zoom, tap to place a marker */
 function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
-  m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused); if (on) { drawBigMap(); sfx('ui'); }
+  m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
+  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); sfx('ui'); requestAnimationFrame(mapLoop); }
 }
+function mapLoop() { if (!$('#map').classList.contains('open')) return; drawBigMap(); requestAnimationFrame(mapLoop); }
+function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
+function mapClampView(c) { // keep the island on screen: centred when it is smaller than the screen, edge to edge when larger
+  const [z0, z1] = mapZoomLimits(c), V = MAP.view, r = c.getBoundingClientRect(); V.z = clamp(V.z, z0, z1);
+  const hx = r.width / 2 / V.z, hy = r.height / 2 / V.z, m = 6; V.x = hx * 2 >= N + m * 2 ? N / 2 : clamp(V.x, hx - m, N + m - hx); V.y = hy * 2 >= N + m * 2 ? N / 2 : clamp(V.y, hy - m, N + m - hy); }
 function drawBigMap() {
-  const c = $('#bigmap'), x = c.getContext('2d'), S = 5; c.width = c.height = N * S; x.imageSmoothingEnabled = false;
+  const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
   $('#mapFloor').textContent = `FLOOR ${FLOOR} · DAY ${clock.day}`; $('#mapName').textContent = FLOORS[FLOOR].name;
-  x.drawImage(miniBase, 0, 0, N * S, N * S);
-  x.fillStyle = 'rgba(11,16,32,.18)'; // a faint holo grid every 16 tiles
-  for (let g = 16; g < N; g += 16) { x.fillRect(g * S, 0, 1, N * S); x.fillRect(0, g * S, N * S, 1); }
-  const grad = x.createRadialGradient(N * S / 2, N * S / 2, N * S * 0.3, N * S / 2, N * S / 2, N * S * 0.72); grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(3,6,14,.55)'); x.fillStyle = grad; x.fillRect(0, 0, N * S, N * S);
-  { const disc = discList(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'italic 700 20px "Pixelify Sans", monospace';
-    for (const r of regions()) { const X = r.cx * RG * S, Y = r.cy * RG * S, Z = RG * S;
-      if (!disc.includes(r.k)) { x.fillStyle = 'rgba(5,8,18,.5)'; x.fillRect(X, Y, Z, Z); x.fillStyle = 'rgba(200,215,240,.35)'; x.fillText('?', X + Z / 2, Y + Z / 2); }
-      else { x.fillStyle = 'rgba(11,16,32,.55)'; x.fillText(r.name, X + Z / 2 + 1, Y + 18); x.fillStyle = 'rgba(255,236,190,.8)'; x.fillText(r.name, X + Z / 2, Y + 17); } }
-    x.textAlign = 'left'; }
-  const P2 = (wx, wy) => [wx / T * S, wy / T * S];
-  const pins = [], labels = [];
-  const pin = (wx, wy, col, label, s = 12, prio = 1) => { const [X, Y] = P2(wx, wy); pins.push({ X, Y, col, s }); if (label) labels.push({ X, Y, s, col, label, prio }); };
-  const gate = world.objects.find(o => o.type === 'gate');
-  pin(world.spawn.x, world.spawn.y, '#7be08f', 'Shrine', 12, 2);
-  if (gate) pin(gate.x, gate.y, gateOpen() ? '#8fd3ff' : '#6b7789', gateOpen() ? 'Gate' : 'Gate (sealed)', 12, 2);
-  for (const f of fires) if (!f.gone) pin(f.x, f.y, f.fuel > 0 ? '#ffb347' : '#6b7789', '', 10);
-  if (bed && !bed.gone) pin(bed.x, bed.y, '#d8403a', 'Bed', 11, 2);
-  if (grave) pin(grave.x, grave.y, '#c3cfe0', 'Your grave', 12, 3);
-  for (const b of bots) pin(b.x, b.y, b.art.scarf[0], '', 8);
-  for (const n of npcs) pin(n.x, n.y, '#48f5d6', n.name, 10, 2);
-  if (world.trial) pin(world.trial.x, world.trial.y, '#b47cff', trialDef().name, 12, 2);
-  if (qtCache && !(qtCache.dead || qtCache.gone)) pin(qtCache.x, qtCache.y, '#48f5d6', 'Goal', 12, 3);
-  if (boss) pin(boss.x, boss.y, boss.kind === 'stag' ? '#ff6a2b' : '#7be08f', 'BOSS', 16, 4);
-  for (const p of pins) { x.fillStyle = '#0b1020'; x.fillRect(p.X - p.s / 2 - 2, p.Y - p.s / 2 - 2, p.s + 4, p.s + 4); x.fillStyle = p.col; x.fillRect(p.X - p.s / 2, p.Y - p.s / 2, p.s, p.s); }
-  // you: a white arrow pointing the way you face, in a ring
-  const [PX, PY] = P2(P.x, P.y), a = P.angle;
-  x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 2; x.beginPath(); x.arc(PX, PY, 15, 0, 6.29); x.stroke();
-  x.fillStyle = '#0b1020'; x.beginPath(); for (const [r, d] of [[14, 0], [9, 2.5], [9, -2.5]]) x.lineTo(PX + Math.cos(a + d) * r, PY + Math.sin(a + d) * r); x.closePath(); x.lineWidth = 5; x.strokeStyle = '#0b1020'; x.stroke();
-  x.fillStyle = '#ffffff'; x.fill();
-  labels.push({ X: PX, Y: PY, s: 34, col: '#ffffff', label: 'You', prio: 5 });
-  // labels: highest priority first, each tries right, left, below, above and is skipped if all four overlap
-  x.font = '700 22px "Pixelify Sans", monospace'; x.textBaseline = 'middle';
-  const used = [[PX - 16, PY - 16, 32, 32]]; // labels dodge each other and your arrow, not the small pins
-  const hit = r => used.some(u => r[0] < u[0] + u[2] && r[0] + r[2] > u[0] && r[1] < u[1] + u[3] && r[1] + r[3] > u[1]);
-  for (const l of labels.sort((a, b) => b.prio - a.prio)) {
-    const w = x.measureText(l.label).width + 6, h = 24, g = l.s / 2 + 6;
-    const tries = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]];
-    const spot = tries.find(([X, Y]) => X > 0 && Y > 0 && X + w < N * S && Y + h < N * S && !hit([X, Y, w, h])); if (!spot) continue;
-    used.push([spot[0], spot[1], w, h]);
-    x.fillStyle = 'rgba(11,16,32,.72)'; x.fillRect(spot[0], spot[1], w, h);
-    x.fillStyle = l.col; x.fillText(l.label, spot[0] + 3, spot[1] + h / 2 + 1);
-  }
-  const lg = [['#ffffff', 'You'], ['#7be08f', 'Shrine'], ['#8fd3ff', 'Ascent Gate'], ['#ffb347', 'Your fires'], ['#d8403a', 'Bed'], ['#48f5d6', 'Quest goal'], ['#c99bff', 'Players']];
-  if (grave) lg.push(['#c3cfe0', 'Grave']);
-  $('#legend').innerHTML = lg.map(([c, t]) => `<span><i style="--c:${c}"></i>${t}</span>`).join('') + `<span style="width:100%;justify-content:center">${matchMedia('(hover: hover)').matches ? 'Close with Esc or M' : 'Close with ✕ or the minimap'}</span>`;
+  x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, H);
+  const [ox, oy] = toC(0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(mapBase(), ox, oy, N * z, N * z);
+  x.drawImage(mapFog(), ox, oy, N * z, N * z);
+  // region names: serif, white on a soft shadow; faint when zoomed in close
+  const disc = discList(); x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const rg of regions()) { if (!disc.includes(rg.k)) continue; const [X, Y] = toC((rg.cx + 0.5) * RG, (rg.cy + 0.5) * RG); x.globalAlpha = clamp(1.3 - V.z / 14, 0.25, 0.95);
+    x.font = `italic 600 ${Math.round(clamp(V.z * 2.4, 13, 22) * D)}px 'Iowan Old Style', Palatino, Georgia, serif`; x.lineWidth = 4 * D; x.strokeStyle = 'rgba(14,22,50,.55)'; x.strokeText(rg.name, X, Y); x.fillStyle = '#fff'; x.fillText(rg.name, X, Y); }
+  x.globalAlpha = 1;
+  pathOn(x, MAP.route, toC, 3.2 * D, '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
+  // icons, the important ones on top and larger; labels when zoomed in, dodging each other
+  const pins = mapPins().filter(mapSeen).sort((a, b) => a[4] - b[4]), labels = [];
+  for (const p of pins) { const [X, Y] = toC(p[1], p[2]); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue; const s = Math.round((p[4] >= 3 ? 30 : p[4] >= 1 ? 25 : 19) * D), im = mapIcon(p[0], s, p[5] || '#fff');
+    if (p[0] === 'mark') { const t = performance.now() / 1000, pr = (t % 1.6) / 1.6; x.strokeStyle = `rgba(143,233,220,${1 - pr})`; x.lineWidth = 2 * D; x.beginPath(); x.arc(X, Y, s * (0.5 + pr * 0.8), 0, 7); x.stroke(); }
+    x.drawImage(im, X - s / 2, Y - s / 2); if (p[3] && (p[4] >= 3 || V.z >= 9 && p[4] >= 1 || V.z >= 16)) labels.push({ X, Y, s, l: p[3], prio: p[4] }); }
+  const [PX, PY] = toC(P.x / T, P.y / T); playerMark(x, PX, PY, D * 1.25);
+  x.font = `700 ${Math.round(11.5 * D)}px ui-rounded, system-ui, sans-serif`; x.textAlign = 'left'; const used = [[PX - 14 * D, PY - 14 * D, 28 * D, 28 * D]];
+  const hit = q => used.some(u => q[0] < u[0] + u[2] && q[0] + q[2] > u[0] && q[1] < u[1] + u[3] && q[1] + q[3] > u[1]);
+  for (const l of labels.sort((a, b) => b.prio - a.prio)) { const w = x.measureText(l.l).width + 12 * D, h = 19 * D, g = l.s / 2 + 3 * D;
+    const spot = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]].find(q => !hit([q[0], q[1], w, h])); if (!spot) continue; used.push([spot[0], spot[1], w, h]);
+    x.fillStyle = 'rgba(18,26,58,.82)'; x.beginPath(); x.roundRect ? x.roundRect(spot[0], spot[1], w, h, h / 2) : x.rect(spot[0], spot[1], w, h); x.fill(); x.fillStyle = '#fff'; x.fillText(l.l, spot[0] + 6 * D, spot[1] + h / 2 + D * 0.5); }
+  // a scale bar
+  { const m = 20, px = m / 1.6 * z, X = 16 * D, Y = H - 18 * D; x.fillStyle = 'rgba(18,26,58,.6)'; x.fillRect(X - 6 * D, Y - 14 * D, px + 12 * D, 22 * D); x.fillStyle = '#fff'; x.fillRect(X, Y, px, 2 * D); x.fillRect(X, Y - 4 * D, 2 * D, 6 * D); x.fillRect(X + px - 2 * D, Y - 4 * D, 2 * D, 6 * D); x.font = `700 ${10 * D}px ui-rounded, system-ui, sans-serif`; x.fillText(m + ' m', X + 2 * D, Y - 7 * D); }
 }
+// the card along the bottom: what you tapped, how far, and what you can do with it
+function mapCard(pin) {
+  const el = $('#mcard'), m = markOf();
+  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${pin[3] || 'Here'}<small>${mapMetres(d)} m from you</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
+  if (m) { const len = MAP.route ? routeLen(MAP.route) : Math.hypot(m.x - P.x / T, m.y - P.y / T), mins = Math.max(1, Math.round(len / 7.5 / 60 * 1.1));
+    el.innerHTML = `<div class="mci">Marker<small>${mapMetres(len)} m by ${MAP.route ? 'the path' : 'the crow'} · about ${mins} min</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
+  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>A path to it shows here, on the minimap and on the ground</small></div>`; el.hidden = false;
+}
+{ const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
+  const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; };
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); if (MAP.ptr.size === 1) MAP.down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; else { MAP.down = null; const [a, b] = [...MAP.ptr.values()]; MAP.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; } });
+  c.addEventListener('pointermove', e => { const was = MAP.ptr.get(e.pointerId); if (!was) return; const V = MAP.view;
+    if (MAP.ptr.size >= 2 && MAP.pinch) { MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...MAP.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / MAP.pinch.d); MAP.pinch.d = d; return; }
+    const dx = e.clientX - was[0], dy = e.clientY - was[1]; MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); V.x -= dx / V.z; V.y -= dy / V.z; if (MAP.down) MAP.down.moved += Math.abs(dx) + Math.abs(dy); });
+  const up = e => { const d = MAP.down; MAP.ptr.delete(e.pointerId); if (MAP.ptr.size < 2) MAP.pinch = null;
+    if (d && e.type === 'pointerup' && d.moved < 9 && performance.now() - d.t < 400) { // a tap: an icon, or open ground for a marker
+      const [tx, ty] = tc(e), V = MAP.view, pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p)); let best = null, bd = 18 / V.z;
+      for (const p of pins) { const dd = Math.hypot(p[1] - tx, p[2] - ty); if (dd < bd) { bd = dd; best = p; } }
+      if (best) { MAP.sel = best[0] === 'mark' ? null : best; mapCard(MAP.sel); sfx('ui'); }
+      else { MAP.sel = null; const t = world.tiles[clamp(ty | 0, 0, N - 1) * N + clamp(tx | 0, 0, N - 1)]; if (solidTile(t)) { toast('You can\'t walk on water'); sfx('deny'); } else { setMark({ x: +tx.toFixed(2), y: +ty.toFixed(2) }); mapRoute(1); mapCard(); sfx('pickup'); } } }
+    MAP.down = null; };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+  $('#mzIn').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.4); sfx('ui'); });
+  $('#mzOut').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.4); sfx('ui'); });
+  $('#mzMe').addEventListener('click', () => { MAP.view.x = P.x / T; MAP.view.y = P.y / T; sfx('ui'); });
+  $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number); setMark({ x: a, y: b }); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
+    else if ('unmark' in t.dataset) { setMark(null); sfx('ui'); } mapCard(); });
+  setInterval(() => { if ($('#map').classList.contains('open') && markOf()) mapCard(MAP.sel && MAP.sel[0] !== 'mark' ? MAP.sel : null); }, 1000); }
+
 $('#who').addEventListener('click', () => { // open the nearest player; tap again to step through everyone here
   const all = [...net.peers.values(), ...bots.slice().sort((a, b) => dist(a, P) - dist(b, P))]; if (!all.length) return;
   openSocial(all[(all.indexOf(socialT) + 1) % all.length]);
@@ -3397,7 +3472,7 @@ function attract(dt) {
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
 const shakeNow = [0, 0];
-const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; }, autoCam: () => SET.autocam && stick.id !== null, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
+const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; }, autoCam: () => SET.autocam && stick.id !== null, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
@@ -3411,7 +3486,7 @@ function bootTick() {
   if (BOOT.done) return; const el = $('#boot'), el2 = $('#bootFill'), msg = $('#bootMsg'), t = (performance.now() - BOOT.t0) / 1000;
   let goal, m; if (!r3) { goal = 0.08 + 0.34 * (1 - Math.exp(-t / 2.2)); m = 'Waking the world'; } else { const lp = r3.loadP ? r3.loadP() : 1; goal = 0.45 + 0.5 * lp; m = lp < 1 ? 'Calling your hero' : 'Shaping the land'; if (r3.heroReady && r3.heroReady()) BOOT.frames++; }
   BOOT.shown += (Math.max(BOOT.shown, goal) - BOOT.shown) * 0.25; el2.style.width = (BOOT.shown * 100).toFixed(1) + '%'; if (msg.textContent !== m) msg.textContent = m;
-  if (BOOT.frames > 8 || t > 20) { BOOT.done = true; el2.style.width = '100%'; setTimeout(() => { el.classList.add('out'); $('#start').classList.add('ready'); }, 260); return; }
+  if (BOOT.frames > 8 || t > 20) { BOOT.done = true; if (r3) try { mapBase(); } catch (e) { console.warn(e); } el2.style.width = '100%'; setTimeout(() => { el.classList.add('out'); $('#start').classList.add('ready'); }, 260); return; }
   requestAnimationFrame(bootTick);
 }
 requestAnimationFrame(bootTick);
@@ -3431,11 +3506,11 @@ function loop(now) {
       acc -= STEP; n++;
     }
     if (n >= 5) acc = 0;
-    hud(frame);
+    hud(frame); mapRoute(frame); if (started) drawMini();
   } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
   draw();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
