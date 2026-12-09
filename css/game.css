@@ -785,3 +785,12 @@ body.r3d #banner b, body.r3d #banner strong { letter-spacing: .08em; font-weight
 body.r3d #talk, body.r3d #jobbox, body.r3d #chestbox { clip-path: none; border-radius: 18px; border: 2px solid #fff; background: rgba(34, 40, 82, .94); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
 body.r3d #talkBtns button, body.r3d #jobbox button { clip-path: none; border-radius: 999px; font-weight: 700; }
 body.r3d #talkText { font-size: 14.5px; line-height: 1.5; }
+
+/* v0.23 portraits are 3D renders now: smooth, on a soft coloured card */
+#mAvatar, #mBig, #talkFace, #pFace { image-rendering: auto; }
+#talkFace, #pFace { width: 58px; height: 75px; border-radius: 16px; border: 2px solid rgba(255, 224, 138, .7); background: linear-gradient(160deg, #6c8cf0, #b48cf2 60%, #ffc6a8); object-fit: cover; }
+#bag .mhead #mAvatar { width: 40px; height: 52px; border-radius: 12px; background: linear-gradient(160deg, #6c8cf0, #b48cf2 60%, #ffc6a8); border: 2px solid rgba(255, 224, 138, .7); }
+#mBig { width: 124px; height: 160px; margin: 0; }
+.stat-top .stage { background: radial-gradient(ellipse at 50% 88%, rgba(255, 224, 138, .45), transparent 58%), linear-gradient(170deg, #4a5cc0, #7a5cc8 55%, #e79ab0); border-radius: 18px; border: 2px solid rgba(255, 224, 138, .55); overflow: hidden; }
+.attrs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.attr .btn { flex: none; width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; }

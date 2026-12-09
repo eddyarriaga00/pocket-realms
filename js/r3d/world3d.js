@@ -495,5 +495,21 @@ export async function createR3D(G) {
     for (let k = 0; k < 3; k++) { if (V.y > -0.01) return [G.P.x, G.P.y]; const u = (y0 - camera.position.y) / V.y; hx = camera.position.x + V.x * u; hz = camera.position.z + V.z * u; y0 = Math.max(hRaw(hx, hz), WL); }
     return [hx * TS, hz * TS];
   }
-  return Object.assign(api, { render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }) });
+  // portraits: the same 3D body, posed and lit in a tiny studio, painted onto a 2D canvas for the menus
+  const pScene = new T.Scene(), pCam = new T.PerspectiveCamera(26, 96 / 124, 0.1, 20), pCache = new Map(); let pRT = null;
+  { pScene.add(new T.HemisphereLight(0xffffff, 0x9aa4c8, 2.1)); const k = new T.DirectionalLight(0xfff4e0, 2.2); k.position.set(1.4, 2.6, 3); pScene.add(k); }
+  function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
+    const W = 192, H = 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
+    if (pCache.size > 60) pCache.clear();
+    const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
+    if (o.bust) { pCam.position.set(0, 1.5, 2.35); pCam.lookAt(0, 1.47, 0); } else { pCam.position.set(0, 1.12, 4.9); pCam.lookAt(0, 1.0, 0); } pCam.updateProjectionMatrix();
+    pRT = pRT || new T.WebGLRenderTarget(W, H, { samples: 4 }); const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
+    R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
+    const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
+    pScene.remove(ch.root); ch.mesh.material.dispose();
+    c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data, g = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2));
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
+    x.putImageData(im, 0, 0); pCache.set(key, c); return c;
+  }
+  return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }) });
 }

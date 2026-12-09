@@ -274,7 +274,7 @@ const LOW = new Set(['rock', 'bush', 'cache', 'fire', 'well', 'stall', 'qboard',
 function blocked(x, y, r, hop) {
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b))) return true; // bridges carry you over water
   let hit = false;
-  nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2) hit = true; });
+  nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.type === 'block' ? Math.abs(o.x - x) < 8 + r * 0.8 && Math.abs(o.y - y) < 8 + r * 0.6 : (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2)) hit = true; }); // building tiles are square, so walls are flat to slide along and leave no pockets
   return hit;
 }
 function move(e, dx, dy, r = 4) {
@@ -283,12 +283,15 @@ function move(e, dx, dy, r = 4) {
   if (!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
   return moved;
 }
+// if you are ever inside something solid (an old save under a new building, a wall built on your feet), step out to the nearest clear ground
+function unstick() { if (!blocked(P.x, P.y, 4)) return false; for (let r = 6; r <= 260; r += 6) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + r, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r * 0.8; if (!blocked(x, y, 5)) { P.x = x; P.y = y; P.jT = 0; P.jz = 0; return true; } } return false; }
 // the player's feet: walk, slide round what is tall, and hop over what is low
 function walk(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
     if (P.jT <= 0) { P.jz = 0; P.jT = 0; sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
   P.jz = 0; const len = Math.hypot(dx, dy); if (len < 1e-4) { P.stuck = 0; return; }
+  if (unstick()) return;
   const x0 = P.x, y0 = P.y; move(P, dx, dy);
   if (Math.hypot(P.x - x0, P.y - y0) > len * 0.55) { P.stuck = 0; return; }
   const ux = dx / len, uy = dy / len; P.stuck = (P.stuck || 0) + dt;
@@ -381,14 +384,14 @@ function readKeys() {
 }
 function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
 // floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
-const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null, bTap = null;
+const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null, bTap = null; const taps = new Map();
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open');
 addEventListener('touchstart', e => {
   unlock();
   if (!started || P.dead || overlayOpen()) return;
   lastTouch = performance.now();
   for (const t of e.changedTouches) {
-    if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party') && tapPerson(t.clientX, t.clientY)) continue; // tap a person to talk or interact
+    if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && t.clientX > innerWidth * 0.5 && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
     if (stick.id !== null || t.clientX > innerWidth * 0.5 || t.clientX < 20 || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY;
@@ -407,7 +410,7 @@ addEventListener('touchmove', e => {
   }
   if (started && !overlayOpen()) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
+const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     if (buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the left half places too
     stick.id = null; input.x = input.y = 0; pad.classList.remove('on'); } };
@@ -1646,10 +1649,13 @@ function duelTick(dt) {
   if (duel.t > 0) { duel.t -= dt; const n = Math.ceil(duel.t); if (n < duel.said) { duel.said = n; float(P.x, P.y - 40, n > 0 ? String(n) : 'Duel!', '#ffd23a', true); sfx(n > 0 ? 'ui' : 'swing3'); } return; }
   if (time - duel.start > 75) endDuel(duel.hp / duel.max < P.hp / P.maxHp);
 }
+// a portrait on a canvas: the 3D body rendered in a little studio
+function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; if (!c || !r3) return; const im = r3.portrait(look, o); if (c.width !== im.width) { c.width = im.width; c.height = im.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }
+const npcX = n => ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0 });
 function renderSocial(force) {
   const w = socialT; if (!w) return;
   const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;
-  const art = w.bot ? w.art : (peerArt.get(w.id) || avatar(w.look || {})), pc = $('#pFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(art.down[0], 0, 0);
+  face('#pFace', w.look || {}, { bust: 1, extra: w.bot ? { face: w.name.length % 5 } : {} });
   $('#pName').innerHTML = `<b>${inP ? '★ ' : ''}${w.name || 'Wanderer'}${w.friend >= 3 ? ' <i>♥ friend</i>' : ''}</b><small>Lv ${w.lvl || 1} · ${inP ? 'in your party' : w.bot ? 'wanderer' : 'player in another tab'}</small>`;
   const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
   const give = socialTab === 'give' ? `<div class="pgive">${ITEMS.filter(k => P.inv[k] > 0).map(k => `<button class="slot" data-give="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></button>`).join('') || '<i>Your bag is empty.</i>'}</div>` : '';
@@ -2106,7 +2112,7 @@ function renderTalk() {
   const n = talkNpc; if (!n) return;
   if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = npcState(n), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
-  const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
+  face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · <img src="${ICON_URL.coin}" alt="">${Math.round(q.xp / 5)} coins${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
@@ -2127,7 +2133,7 @@ function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n;
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
-  const pc = $('#talkFace').getContext('2d'); pc.clearRect(0, 0, 24, 31); pc.drawImage(n.art.down[0], 0, 0);
+  face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have <img src="${ICON_URL.coin}" alt="coins"> ${P.inv.coin || 0}</small>`;
   $('#talkText').textContent = '';
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em><img src="${ICON_URL.coin}" alt="coins">${price}</em></button>`;
@@ -2328,10 +2334,9 @@ function renderBag() {
 }
 function drawMenuAvatar(dt) { // the little portrait in the header, and on Status a big one that turns
   mT += dt;
-  mAv.clearRect(0, 0, 24, 31); mAv.drawImage(heroArt.down[1], 0, 0);
+  face(mAv.canvas, P.look, { bust: 1 });
   if (menuTab === 'status' && mBig && mBig.canvas.isConnected) {
-    const dir = ['down', 'right', 'up', 'left'][Math.floor(mT / 1.8) % 4], f = [1, 2, 3, 2][Math.floor(mT * 6) % 4];
-    mBig.clearRect(0, 0, 24, 31); mBig.drawImage(heroArt[dir][f], 0, 0);
+    face(mBig.canvas, P.look, { yaw: Math.round(Math.sin(mT * 0.7) * 0.7 / 0.1) * 0.1 });
   }
 }
 const MENU = {
@@ -2443,7 +2448,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.22.0. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.22.1. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2955,7 +2960,7 @@ function draw() {
   const sc = S * DPR, toS = r3.toS;
   if (r3) { if (flash > 0) { ux.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.5)})`; ux.fillRect(0, 0, ui.width, ui.height); } if (P.hurtFlash > 0) { ux.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.12 : 0.35)})`; ux.fillRect(0, 0, ui.width, ui.height); } }
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
-  const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `600 ${size * DPR}px "Pixelify Sans", monospace`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
+  const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   const ls = d => clamp(10 / (d || 10), 0.66, 1.08); // name tags shrink with distance in 3D
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
@@ -2998,7 +3003,7 @@ function draw() {
   if (callout && !P.dead) { // the sword art's name, called out over your head
     const u = 1 - callout.life / callout.max, [x, y] = toS(P.x, P.y, 42), sz = 13 * (u < 0.1 ? 1 + (0.1 - u) * 5 : 1);
     ux.globalAlpha = Math.min(1, callout.life * 3);
-    ux.font = `700 ${sz * DPR}px "Pixelify Sans", monospace`; const tw = ux.measureText(callout.text).width, k = Math.min(1, u * 6);
+    ux.font = `800 ${sz * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; const tw = ux.measureText(callout.text).width, k = Math.min(1, u * 6);
     ux.fillStyle = callout.col; ux.fillRect(x - (tw / 2 + 8 * DPR) * k, y + DPR, (tw + 16 * DPR) * k, 2 * DPR);
     ux.shadowColor = callout.col; ux.shadowBlur = 10 * DPR; label(x, y, callout.text, '#ffffff', sz, callout.col === '#ffb347' ? '#5a3010' : '#0b1a3a'); ux.shadowBlur = 0;
     ux.globalAlpha = 1;
@@ -3029,7 +3034,7 @@ function draw() {
   if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
 }
 function bubble(x, y, txt) {
-  ux.font = `500 ${10 * DPR}px "Pixelify Sans", monospace`;
+  ux.font = `600 ${10 * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
   const w = ux.measureText(txt).width + 12 * DPR, h = 16 * DPR; x = clamp(x, w / 2 + 4 * DPR, ui.width - w / 2 - 4 * DPR); // keep the whole bubble on the screen
   ux.fillStyle = 'rgba(244,247,251,.95)'; ux.fillRect(x - w / 2, y - h, w, h); ux.fillRect(x - 2 * DPR, y, 4 * DPR, 3 * DPR);
   ux.fillStyle = '#141a2a'; ux.textBaseline = 'middle'; ux.fillText(txt, x, y - h / 2 + DPR); ux.textBaseline = 'bottom';
