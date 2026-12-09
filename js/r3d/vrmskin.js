@@ -16,10 +16,11 @@ const FINGERS = ['Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Proximal', 
 const TPL = new Map(), LOADING = new Map(); let loader = null, srcRest = null;
 export function setSourceRest(map) { srcRest = map; } // the game rig's rest pose: bone key -> world quaternion
 export const skinReady = id => TPL.has(id);
+export const LOADP = {}; // download progress of each model, 0 to 1
 export function loadSkin(id, base = 'models/avatars/') {
   if (TPL.has(id)) return Promise.resolve(TPL.get(id)); if (LOADING.has(id)) return LOADING.get(id);
   if (!loader) { loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p)); }
-  const pr = loader.loadAsync(`${base}a${id}.vrm`).then(g => { const t = prepare(g.userData.vrm); TPL.set(id, t); return t; }).catch(e => { console.warn('avatar', id, e); LOADING.delete(id); return null; });
+  const pr = loader.loadAsync(`${base}a${id}.vrm`, e => { if (e.total) LOADP[id] = e.loaded / e.total; }).then(g => { const t = prepare(g.userData.vrm); TPL.set(id, t); return t; }).catch(e => { console.warn('avatar', id, e); LOADING.delete(id); return null; });
   LOADING.set(id, pr); return pr;
 }
 

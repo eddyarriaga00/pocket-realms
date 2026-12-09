@@ -16,8 +16,39 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/game.css">
+<style>
+#boot { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; color: #fff; font-family: ui-rounded, 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif; overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 110%, #3f7fa8 0, rgba(63, 127, 168, 0) 60%), linear-gradient(180deg, #0c1230 0, #18245a 48%, #23407a 100%); transition: opacity .7s ease, visibility 0s .7s; }
+#boot.out { opacity: 0; visibility: hidden; pointer-events: none; }
+#boot .bmid { display: grid; justify-items: center; gap: 14px; transform: translateY(-4vh); }
+#boot .orn { display: block; width: 150px; height: 12px; position: relative; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75) 30%, transparent 44%, transparent 56%, rgba(255,255,255,.75) 70%, transparent) center / 100% 1px no-repeat; }
+#boot .orn::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%) rotate(45deg); border: 1.5px solid #fff; box-shadow: 0 0 12px #8fe9dc; animation: bspin 3s ease-in-out infinite; }
+@keyframes bspin { 50% { transform: translate(-50%, -50%) rotate(225deg); } }
+#boot h1 { margin: 0; font: 600 44px/1 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; letter-spacing: .03em; text-shadow: 0 2px 22px rgba(120, 200, 255, .35); }
+#boot h1 em { font-style: italic; font-weight: 400; color: #d8fbf5; margin-left: .06em; }
+#boot .bbar { width: 190px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .16); margin-top: 18px; position: relative; }
+#boot .bbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: linear-gradient(90deg, rgba(143, 233, 220, .4), #dffcf7); box-shadow: 0 0 10px #8fe9dc; transition: width .35s ease; }
+#boot .bbar i::after { content: ''; position: absolute; right: -4px; top: 50%; width: 7px; height: 7px; transform: translateY(-50%) rotate(45deg); background: #fff; box-shadow: 0 0 10px #8fe9dc; }
+#boot p { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: rgba(225, 238, 255, .75); }
+#boot .btip { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom) + 28px); text-align: center; text-transform: none; letter-spacing: .02em; font-weight: 500; font-size: 12.5px; line-height: 1.45; color: rgba(215, 228, 250, .62); }
+#boot .bmotes i { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #dffcf7; box-shadow: 0 0 8px #8fe9dc; opacity: 0; animation: bmote 7s linear infinite; }
+#boot .bmotes i:nth-child(1) { left: 12%; animation-delay: 0s; } #boot .bmotes i:nth-child(2) { left: 27%; animation-delay: 2.4s; } #boot .bmotes i:nth-child(3) { left: 41%; animation-delay: 4.1s; } #boot .bmotes i:nth-child(4) { left: 55%; animation-delay: 1.2s; }
+#boot .bmotes i:nth-child(5) { left: 68%; animation-delay: 3.3s; } #boot .bmotes i:nth-child(6) { left: 80%; animation-delay: 5.2s; } #boot .bmotes i:nth-child(7) { left: 90%; animation-delay: .6s; } #boot .bmotes i:nth-child(8) { left: 34%; animation-delay: 6s; }
+@keyframes bmote { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-80vh); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #boot .bmotes, #boot .orn::after { animation: none; display: none; } }
+</style>
 </head>
-<body>
+<body class="r3d">
+<div id="boot" aria-live="polite">
+  <div class="bmotes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="bmid">
+    <i class="orn" aria-hidden="true"></i>
+    <h1>Pocket<em>Realms</em></h1>
+    <div class="bbar"><i id="bootFill"></i></div>
+    <p id="bootMsg">Waking the world</p>
+  </div>
+  <p class="btip" id="bootTip"></p>
+</div>
 <canvas id="ui"></canvas>
 
 <div id="hud">
@@ -120,7 +151,7 @@
     <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
     <button id="tapGo" class="tap" type="button"><i aria-hidden="true"></i><span id="tapTxt">Tap to begin</span></button>
     <button id="editLook" class="link" type="button">Change hero or name</button>
-    <p class="kick" id="kick">PocketRealms · v0.27</p>
+    <p class="kick" id="kick">PocketRealms · v0.28</p>
   </div>
   <div class="sheet" id="pickSheet">
     <div class="shead"><button id="pickBack" type="button" aria-label="Back">‹</button><b>Choose your hero</b><button id="shuffle" type="button" aria-label="Random hero">⟳</button></div>

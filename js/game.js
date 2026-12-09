@@ -2450,7 +2450,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.27.0. Character models: CC0 VRoid samples by pixiv. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.28.0. Character models: CC0 VRoid samples by pixiv. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3403,6 +3403,18 @@ const G3 = { P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, 
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
+// the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
+const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
+{ const tips = ['Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Camp folk with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
+  $('#bootTip').textContent = tips[(Math.random() * tips.length) | 0]; }
+function bootTick() {
+  if (BOOT.done) return; const el = $('#boot'), el2 = $('#bootFill'), msg = $('#bootMsg'), t = (performance.now() - BOOT.t0) / 1000;
+  let goal, m; if (!r3) { goal = 0.08 + 0.34 * (1 - Math.exp(-t / 2.2)); m = 'Waking the world'; } else { const lp = r3.loadP ? r3.loadP() : 1; goal = 0.45 + 0.5 * lp; m = lp < 1 ? 'Calling your hero' : 'Shaping the land'; if (r3.heroReady && r3.heroReady()) BOOT.frames++; }
+  BOOT.shown += (Math.max(BOOT.shown, goal) - BOOT.shown) * 0.25; el2.style.width = (BOOT.shown * 100).toFixed(1) + '%'; if (msg.textContent !== m) msg.textContent = m;
+  if (BOOT.frames > 8 || t > 20) { BOOT.done = true; el2.style.width = '100%'; setTimeout(() => { el.classList.add('out'); $('#start').classList.add('ready'); }, 260); return; }
+  requestAnimationFrame(bootTick);
+}
+requestAnimationFrame(bootTick);
 import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable', e); document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:28px;text-align:center;background:#1b1f3a;color:#fff;font:600 17px/1.5 system-ui">PocketRealms needs 3D graphics (WebGL), and this browser could not start it. Try updating your browser or turning on hardware acceleration.</div>'); });
 
 /* ---------- loop: fixed 60 Hz steps ---------- */

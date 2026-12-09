@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime, sourceRest } from './character.js';
-import { loadSkin, makeSkin, skinReady, setSourceRest } from './vrmskin.js';
+import { loadSkin, makeSkin, skinReady, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
@@ -238,7 +238,7 @@ export async function createR3D(G) {
   const D = new T.Object3D(), CC = new T.Color(), CC2 = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
   function fillNature() {
     for (const k in NAT) { NAT[k].n = 0; NAT[k].gn = 0; }
-    const P = G.P, pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
+    const P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue;
@@ -258,7 +258,7 @@ export async function createR3D(G) {
   }
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ffe27a', '#ff9ac0', '#a8c8ff', '#ffb070'];
   function fillGrass() {
-    const P = G.P, pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
+    const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       const t = tiles[j * N + i];
@@ -333,8 +333,8 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS;
-    if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P && dP < 110); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
+    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS;
+    if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26);
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
@@ -354,7 +354,7 @@ export async function createR3D(G) {
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
-    const me = person(P, pl, P.x, P.y, Math.PI / 2 - P.angle, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink });
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink });
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     for (const b of G.bots) { const c = person(b, look3(b.look || {}, { face: (b.name.length) % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
@@ -375,7 +375,7 @@ export async function createR3D(G) {
     c.cr.tick(e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = e.hit > 0;
     for (const m of c.cr.mats) { m.emissive.setScalar(hit ? 0.75 : 0); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
-    r.visible = fade > 0.02; return c;
+    r.visible = fade > 0.02 && G.started; return c;
   }
   function creatures(dt, t) {
     const tint = TINT[FL] || {};
@@ -465,7 +465,30 @@ export async function createR3D(G) {
   function lightAt(x, y, z, col, k, r) { wantL.push([x, y, z, col, k, r, (x - tgt.x) ** 2 + (z - tgt.z) ** 2]); }
 
   /* ---------- camera ---------- */
-  const startEl = document.getElementById('start'); let showK = 0;
+  const startEl = document.getElementById("start"); let showK = 0;
+  // The title shot is not taken where you stand (the plaza is all walls and pillars) but at a vista found on the island:
+  // open ground you could stand on, nothing between camera and hero, and a long clear view behind them over lower land or sea.
+  let stage = null, stageW = null; const FOCP = { x: 0, y: 0 };
+  const hTop = (x, z) => { if (!Ht) return hRaw(x, z); x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = Math.round(x), j = Math.round(z); return Math.max(hRaw(x, z), Ht[j * (N + 1) + i]); };
+  function stageAt() {
+    if (stageW === world && stage) return stage; stageW = world; const houses = world.objects.filter(o => o.type === 'house' || o.type === 'shrine' || o.type === 'gate' || o.type === 'trial'); const tiles = world.tiles, grid = world.grid, sx = world.spawn.x / TS, sz = world.spawn.y / TS; let best = -1e9;
+    const busy = (x, z) => { const i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) return 0; let n = 0; for (const o of grid[j * N + i]) if (!o.gone && (o.type === 'tree' || o.type === 'rock' || o.type === 'bush' || o.type === 'house' || o.type === 'block' || o.piece)) n++; return n; };
+    for (let j = 4; j < N - 4; j += 2) for (let i = 4; i < N - 4; i += 2) {
+      const d0 = Math.hypot(i - sx, j - sz); if (d0 < 7 || d0 > 40) continue; const t = tiles[j * N + i]; if (t !== GRASS && t !== SNOW && t !== FOREST) continue; { let rocky = false; for (let b = -3; b <= 3 && !rocky; b++) for (let a = -3; a <= 3; a++) { const q = tiles[(j + b) * N + i + a]; if (q === STONE || q <= WATER) { rocky = true; break; } } if (rocky) continue; }
+      if ((world.road && world.road[j * N + i]) || (world.lot && world.lot[j * N + i])) continue; const x = i + 0.5, z = j + 0.5;
+      if (houses.some(h => Math.hypot(h.x / TS - x, h.y / TS - z) < 9 + Math.max(h.w, h.h) / 2)) continue; // keep clear of the town's buildings
+      let clear = true; for (let b = -1; b <= 1 && clear; b++) for (let a = -1; a <= 1; a++) if (busy(x + a, z + b)) { clear = false; break; } if (!clear) continue;
+      const y0 = hTop(x, z); if (Math.abs(hTop(x + 1, z) - hTop(x - 1, z)) + Math.abs(hTop(x, z + 1) - hTop(x, z - 1)) > 0.5) continue; // level footing
+      for (let k = 0; k < 16; k++) { const yaw = k / 16 * Math.PI * 2, fx = Math.sin(yaw), fz = Math.cos(yaw); let sc = y0 * 0.6 - d0 * 0.02, ok = true;
+        for (let d = 0.6; d <= 6.5 && ok; d += 0.7) for (let l = -2.4; l <= 2.4 && ok; l += 1.2) { const qx = x + fx * d + fz * l, qz = z + fz * d - fx * l; if (busy(qx, qz) || (l === 0 && hTop(qx, qz) > y0 + 0.5)) ok = false; } if (!ok) continue; // the camera's side, as wide as a tree's crown
+        for (let d = 1; d <= 9; d += 0.75) for (const l of [-1.6, 0, 1.6]) sc -= busy(x - fx * d + fz * l, z - fz * d - fx * l) * (d < 4 ? 5 : 1.2); // right behind the hero: clear, a tree or two further off is fine
+        for (let d = 2; d <= 44; d += 2) { const h = hTop(x - fx * d, z - fz * d), ii = (x - fx * d) | 0, jj = (z - fz * d) | 0, tt = ii < 0 || jj < 0 || ii >= N || jj >= N ? DEEP : tiles[jj * N + ii];
+          sc += h < y0 + 0.3 + d * 0.03 ? 1 : -2.2 * Math.min(1, (h - y0) / 3) * (d < 12 ? 2 : 1); if (tt <= WATER && d > 8) sc += 0.35; }
+        if (sc > best) { best = sc; stage = { x, z, yaw }; } } }
+    if (!stage) stage = { x: sx, z: sz + 3, yaw: 0 }; return stage; }
+  function foc() { if (G.started || !world) { FOCP.x = G.P.x; FOCP.y = G.P.y; } else { const s = stageAt(); FOCP.x = s.x * TS; FOCP.y = s.z * TS; } return FOCP; }
+  api.loadP = () => { const id = G.P.look && G.P.look.avatar; return !id ? 1 : skinReady(id) ? 1 : LOADP[id] || 0; };
+  api.heroReady = () => { const c = chars.get(G.P); return !!c && (!G.P.look.avatar || !!c.skin); };
   const cam = { yaw: 0, pitch: 0.46, dist: 9, drag: null, tid: null, moved: 0 };
   const freeTarget = e => e.target === cv;
   addEventListener('mousedown', e => { if (!freeTarget(e) || (e.button === 0 && G.build)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
@@ -499,13 +522,13 @@ export async function createR3D(G) {
     // on a phone one thumb steers and the other fights, so the view swings round as you push the stick sideways
     if (G.started && !cam.drag && !cam.pinch && G.autoCam()) { const mv = G.moveRaw(); if (Math.abs(mv[0]) > 0.2) cam.yaw -= mv[0] * dt * (mv[1] > 0.35 ? 0.55 : 1.2); }
     if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
-    const px = P.x / TS, pz = P.y / TS, py = gy(P.x, P.y) + (P.riding ? 1.6 : 1.3 * PS);
+    const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
-      dist = ((wide ? 3.3 : 3.5) + (1 - showK) * 2.4) * PS; pitch = 0.07 + (1 - showK) * 0.09; yaw = Math.sin(t * 0.3) * 0.35 + (1 - showK) * (G.gateYaw || 0); tgt.set(px, gy(P.x, P.y) + (0.98 + (1 - showK) * 0.35) * PS, pz);
-      if (showing !== md) { showing = md; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.04, w, h); } }
+      const gk = 1 - showK; dist = ((wide ? 3.3 : 3.5) + gk * 1.25) * PS; pitch = 0.07 - gk * 0.1; yaw = stageAt().yaw + Math.sin(t * 0.12) * (0.1 + showK * 0.25); tgt.set(px, gy(F.x, F.y) + (0.98 + gk * 0.62) * PS, pz);
+      if (showing !== md) { showing = md; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.06, w, h); } }
     else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
