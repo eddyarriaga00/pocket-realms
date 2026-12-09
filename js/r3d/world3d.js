@@ -502,7 +502,7 @@ export async function createR3D(G) {
     const W = 192, H = 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
     if (pCache.size > 60) pCache.clear();
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
-    if (o.bust) { pCam.position.set(0, 1.5, 2.35); pCam.lookAt(0, 1.47, 0); } else { pCam.position.set(0, 1.12, 4.9); pCam.lookAt(0, 1.0, 0); } pCam.updateProjectionMatrix();
+    if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
     pRT = pRT || new T.WebGLRenderTarget(W, H, { samples: 4 }); const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);

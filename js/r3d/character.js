@@ -95,7 +95,7 @@ function template(gb, gp) {
   const box = new T.Box3(); for (let i = 0; i < n; i++) if (reg[i] === 0) box.expandByPoint(new T.Vector3().fromBufferAttribute(pos, i));
   const headInv = bb['DEF-head'].matrixWorld.clone().invert();
   if (typeof location !== 'undefined' && /measure/.test(location.search)) { const hb = new T.Box3(), fb = {}; for (let i = 0; i < n; i++) { const v = new T.Vector3().fromBufferAttribute(pos, i); if (reg[i] === 0 && v.y > 1.76) hb.expandByPoint(v); if (reg[i] >= 5) { const k = reg[i] + ':' + tvV[i]; (fb[k] || (fb[k] = new T.Box3())).expandByPoint(v); } } const f = b => [b.min, b.max].map(v => v.toArray().map(x => +x.toFixed(3)).join(' ')).join(' | '); for (const [lo, hi] of [[1.09, 1.13], [0.7, 0.76], [1.5, 1.56]]) { const wb = new T.Box3(); for (let i = 0; i < n; i++) { const v = new T.Vector3().fromBufferAttribute(pos, i); if (reg[i] < 3 && v.y > lo && v.y < hi && Math.abs(v.x) < 0.3) wb.expandByPoint(v); } console.warn('BAND ' + lo + ' ' + f(wb)); } console.warn('HIPS ' + bb['DEF-hips'].getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(3))); console.warn('HEAD ' + f(hb) + ' headbone ' + bb['DEF-head'].getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(3))); for (const k in fb) console.warn('PART ' + k + ' ' + f(fb[k])); }
-  return { scene, mesh, reg, tvV, triTV, triBody, clips, height: box.max.y, sets: {}, headInv, hipsInv: bb['DEF-hips'].matrixWorld.clone().invert() };
+  return { scene, mesh, reg, tvV, triTV, triBody, clips, height: box.max.y, sets: {}, headInv, hipsInv: bb['DEF-hips'].matrixWorld.clone().invert(), armInv: bb['DEF-upper_armL'].matrixWorld.clone().invert() };
 }
 
 const C = h => new T.Color(h);
@@ -103,7 +103,7 @@ const C = h => new T.Color(h);
 // collar, belt) is crisp whatever the mesh's triangles do. Palette: 0 skin 1 hair 2 coat 3 coat shade 4 trim 5 legs
 // 6 boots 7 belt 8 glove 9 metal
 function bodyMaterial(look) {
-  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#e0b23a'].map(c => c && C(c));
+  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#f0c04a', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0'].map(c => c && C(c));
   pal[3] = pal[2].clone().multiplyScalar(0.74);
   const m = new T.MeshToonMaterial({ gradientMap: GRAD });
   const flags = (look.sleeves === false ? 1 : 0) + (look.gloves === false ? 2 : 0) + (look.skirt ? 4 : 0);
@@ -112,27 +112,61 @@ function bodyMaterial(look) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 part;\nvarying vec3 vRest;\nflat varying vec2 vPart;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vPart = part;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 uPal[10]; uniform int uFlags; varying vec3 vRest; flat varying vec2 vPart;
+uniform vec3 uPal[12]; uniform int uFlags; varying vec3 vRest; flat varying vec2 vPart;
+vec3 gold() { gMetal = 1.0; return uPal[9]; }
+// the coat's body: collar, an open neck over a pale shirt with a gem at the throat, piping, panel seams, buttons, an emblem on the back
+vec3 torso(float y, float ax, float z) {
+  vec3 coat = uPal[2] * mix(0.84, 1.08, smoothstep(1.12, 1.62, y));
+  if (y > 1.612) return uPal[4];
+  if (y > 1.598) return gold();
+  if (z > 0.0) {
+    float vn = (y - 1.36) * 0.46;
+    if (y > 1.36 && ax < vn) { vec2 g = vec2(ax, y - 1.545); if (abs(g.x) * 1.5 + abs(g.y) < 0.03) { gMetal = 1.0; return uPal[11] * 1.25; } if (abs(g.x) * 1.5 + abs(g.y) < 0.041) return gold(); if (ax < 0.008 && y < 1.5) return uPal[10] * 0.82; return uPal[10]; }
+    if (y > 1.36 && ax < vn + 0.014) return gold();
+    if (y > 1.36 && ax < vn + 0.05) return uPal[4];
+    if (y > 1.185 && y <= 1.36) { if (ax < 0.01) return gold(); vec2 bq = vec2(ax - 0.05, mod(y - 1.2, 0.08) - 0.04); if (dot(bq, bq) < 0.00017) return gold(); }
+  } else { vec2 e = vec2(ax, y - 1.42); float d = abs(e.x) + abs(e.y) * 0.72; if (d < 0.03) return gold(); if (d < 0.062 && d > 0.046) return uPal[4]; }
+  if (ax > 0.118 && ax < 0.128 && y < 1.5) return coat * 0.72;
+  if (ax > 0.128) coat *= 0.9;
+  return y < 1.115 ? uPal[3] : coat;
+}
 vec3 pocketColor() {
   float r = vPart.x, tv = vPart.y, ax = abs(vRest.x), y = vRest.y, z = vRest.z;
+  bool belt = y > 1.108 && y < 1.19;
   if (r < 0.5) {
-    if (ax > 0.2 && y > 1.2) { if (ax > 0.735) { if ((uFlags & 2) != 0) { gSkin = 1.0; return uPal[0]; } return uPal[8]; } if (ax > 0.7) return uPal[4]; if ((uFlags & 1) != 0) { gSkin = 1.0; return uPal[0]; } return ax < 0.26 ? uPal[3] : uPal[2]; }
-    if (y < 0.9) { if (y < 0.03) return uPal[6] * 0.6; if (y < 0.47) return uPal[6]; if (y < 0.51) return uPal[4]; return uPal[5]; }
-    if (y < 1.655 || (ax > 0.085 && y < 1.72)) return y > 1.6 && ax < 0.13 ? uPal[4] : uPal[2];
+    if (ax > 0.2 && y > 1.2) { // the arm: epaulette, upper band, a deep cuff with two gold lines, the glove
+      if (ax > 0.735) { if ((uFlags & 2) != 0) { gSkin = 1.0; return uPal[0]; } return ax < 0.75 ? gold() : uPal[8]; }
+      if (ax > 0.722 || (ax > 0.652 && ax < 0.664)) return gold();
+      if (ax > 0.664) return uPal[4];
+      if ((uFlags & 1) != 0) { gSkin = 1.0; return uPal[0]; }
+      if (ax < 0.3) return ax > 0.288 ? gold() : uPal[4];
+      if (ax > 0.43 && ax < 0.442 && vRest.x > 0.0) return gold();
+      return uPal[2] * (ax < 0.34 ? 0.9 : 1.0);
+    }
+    if (y < 0.9) { // the leg: sole, boot with a toe cap, a turned-down cuff edged in gold, a garter on one thigh
+      if (y < 0.03) return uPal[6] * 0.55;
+      if (y < 0.44) { if (y < 0.11 && z > 0.09) return uPal[6] * 0.72; if (z > 0.02 && abs(ax - 0.09) < 0.007 && y > 0.14) return uPal[6] * 0.7; return uPal[6] * mix(0.86, 1.08, smoothstep(0.03, 0.44, y)); }
+      if (y < 0.455) return gold();
+      if (y < 0.51) return uPal[4];
+      if (y < 0.522) return gold();
+      if (vRest.x > 0.0 && y > 0.74 && y < 0.775) return y > 0.75 && y < 0.765 ? uPal[4] : gold();
+      return uPal[5];
+    }
+    if (belt) { if (ax < 0.045 && z > 0.0) { if (ax < 0.022 && abs(y - 1.149) < 0.022) { gMetal = 1.0; return uPal[11] * 1.2; } return gold(); } return y > 1.18 || y < 1.118 ? uPal[7] * 0.7 : uPal[7]; }
+    if (y < 1.655 || (ax > 0.085 && y < 1.72)) return torso(y, ax, z);
     gSkin = y > 1.74 ? 2.0 : 1.0; return uPal[0];
   }
-  if (r < 2.5 && y > 1.115 && y < 1.185) { if (ax < 0.04 && z > 0.0) { gMetal = 1.0; return uPal[9]; } return uPal[7]; }
-  if (r < 1.5 && z > 0.0 && y > 1.2 && y < 1.56) { vec2 bq = vec2(ax - 0.055, mod(y - 1.2, 0.1) - 0.05); if (dot(bq, bq) < 0.00022) { gMetal = 1.0; return uPal[9]; } }
-  if (r < 1.5) { if (y > 1.6) return uPal[4]; if (ax < 0.011 && z > 0.0 && y > 1.185) return uPal[4]; return y < 1.115 ? uPal[3] : uPal[2]; }
+  if (r < 2.5 && belt) { if (ax < 0.045 && z > 0.0) { if (ax < 0.022 && abs(y - 1.149) < 0.022) { gMetal = 1.0; return uPal[11] * 1.2; } return gold(); } return y > 1.18 || y < 1.118 ? uPal[7] * 0.7 : uPal[7]; }
+  if (r < 1.5) return torso(y, ax, z);
   if (r < 2.5) { if ((uFlags & 4) != 0) return y < 0.735 ? uPal[4] : uPal[3]; return y < 0.725 ? uPal[4] : uPal[3]; }
-  if (r < 4.5) return y < 0.03 ? uPal[6] * 0.6 : uPal[6];
+  if (r < 4.5) return y < 0.03 ? uPal[6] * 0.55 : uPal[6];
   if (r < 5.5) { if (abs(tv - 24.0) < 0.5) return uPal[4]; gHair = 1.0; return uPal[1] * (0.8 + 0.24 * smoothstep(1.85, 2.2, y)); }
   if (r < 6.5) return vec3(0.97, 0.97, 0.99);
   return vec3(0.16, 0.1, 0.12);
 }`).replace('#include <color_fragment>', 'diffuseColor.rgb = pocketColor();');
     patchAnime(sh);
   };
-  m.customProgramCacheKey = () => 'pocketbody2';
+  m.customProgramCacheKey = () => 'pocketbody3';
   return m;
 }
 function geoFor(want) {
@@ -200,18 +234,20 @@ function lockGeo(out, p0, pc, p1, w, th) {
     P.set(0, 0, 0).addScaledVector(p0, a).addScaledVector(pc, b).addScaledVector(p1, c); Tn.copy(pc).sub(p0).multiplyScalar(2 * (1 - u)).addScaledVector(new T.Vector3().copy(p1).sub(pc), 2 * u).normalize();
     O.copy(P).sub(HC); O.addScaledVector(Tn, -O.dot(Tn)).normalize(); S.crossVectors(Tn, O).normalize();
     const k = Math.pow(1 - u, 0.75) * (0.5 + 0.5 * Math.min(1, u * 5)) + 0.012;
-    for (let j = 0; j < RAD; j++) { const q = j / RAD * Math.PI * 2, cs = Math.cos(q), sn = Math.sin(q); out.pos.push(P.x + S.x * cs * w * k + O.x * sn * th * k, P.y + S.y * cs * w * k + O.y * sn * th * k, P.z + S.z * cs * w * k + O.z * sn * th * k); } }
+    for (let j = 0; j < RAD; j++) { const q = j / RAD * Math.PI * 2, cs = Math.cos(q), sn = Math.sin(q); out.pos.push(P.x + S.x * cs * w * k + O.x * sn * th * k, P.y + S.y * cs * w * k + O.y * sn * th * k, P.z + S.z * cs * w * k + O.z * sn * th * k); out.u.push(u); } }
   for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) { const a = base + i * RAD + j, b = base + i * RAD + (j + 1) % RAD; out.idx.push(a, a + RAD, b, b, a + RAD, b + RAD); }
 }
 function hairGeo(style) {
   if (HAIRGEO[style]) return HAIRGEO[style];
-  const out = { pos: [], idx: [] }, L = (a, b, c, w, th = w * 0.42) => lockGeo(out, a, b, c, w, th); let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const out = { pos: [], idx: [], u: [] }, L = (a, b, c, w, th = w * 0.42) => lockGeo(out, a, b, c, w, th); let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   // the fringe, swept a little to one side, longer towards the temples
   for (const az of [-0.92, -0.62, -0.33, -0.05, 0.24, 0.52, 0.8, 1.02]) { const side = Math.abs(az + 0.05), el = 0.2 - side * 0.42 - r() * 0.06; L(sp(az * 0.7, 1.12), sp(az * 0.95, 0.72, 1.26), sp(az + 0.1, el, 1.1), 0.062 + r() * 0.014, 0.024); }
   for (const s of [-1, 1]) { L(sp(s * 1.15, 0.85), sp(s * 1.3, 0.1, 1.22), new T.Vector3(s * 0.168, 1.775, 0.1), 0.05, 0.022); L(sp(s * 1.5, 0.9), sp(s * 1.55, 0.1, 1.2), new T.Vector3(s * 0.185, 1.83, 0.02), 0.06, 0.024); }
   // a second, shorter layer under the fringe so the brow reads as a full mass of hair, and one stray lock standing up on top
   for (const az of [-0.78, -0.48, -0.19, 0.1, 0.38, 0.66, 0.92]) L(sp(az * 0.7, 1.05), sp(az * 0.95, 0.78, 1.2), sp(az + 0.06, 0.36 - Math.abs(az) * 0.3, 1.06), 0.075, 0.02);
   if (style !== 'short' && style !== 'fringe') L(new T.Vector3(0, 2.12, 0.03), new T.Vector3(0.02, 2.27, 0.07), new T.Vector3(0.11, 2.2, 0.12), 0.034, 0.02);
+  if (style === 'long' || style === 'twin' || style === 'ponytail' || style === 'wild') for (const s2 of [-1, 1]) { L(sp(s2 * 1.05, 0.8), new T.Vector3(s2 * 0.235, 1.86, 0.14), new T.Vector3(s2 * 0.15, 1.5, 0.15), 0.05, 0.02); L(sp(s2 * 1.25, 0.75), new T.Vector3(s2 * 0.25, 1.8, 0.08), new T.Vector3(s2 * 0.19, 1.58, 0.1), 0.04, 0.018); }
+  for (const az of [-2.6, -1.9, -1.2, 1.2, 1.9, 2.6, 3.14]) L(new T.Vector3(Math.sin(az) * 0.03, 2.125, Math.cos(az) * 0.03 - 0.02), sp(az, 0.95, 1.16), sp(az + 0.15, 0.35, 1.1), 0.1, 0.03);
   const backs = [-1.95, -2.4, -2.85, 3.14, 2.85, 2.4, 1.95];
   if (style === 'spiky') {
     for (const az of [1.2, 1.75, 2.3, 2.85, -2.85, -2.3, -1.75, -1.2]) for (const el of [0.25, 0.85]) { const a = az + (r() - 0.5) * 0.3, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.1).add(new T.Vector3(0, 0.05, 0)), root.clone().addScaledVector(o, 0.19 + r() * 0.05).add(new T.Vector3(0, -0.03 + el * 0.07, -0.03)), 0.085, 0.045); }
@@ -233,12 +269,22 @@ function hairGeo(style) {
     for (const az of [1.1, 1.6, 2.1, 2.6, 3.1, -2.6, -2.1, -1.6, -1.1]) for (const el of [0.2, 0.7, 1.1]) { const a = az + (r() - 0.5) * 0.35, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.16).add(new T.Vector3(0, 0.06, -0.03)), root.clone().addScaledVector(o, 0.3 + r() * 0.08).add(new T.Vector3(0, -0.07 + el * 0.06, -0.1)), 0.09, 0.05); }
     for (const az of backs) { const x = Math.sin(az) * 0.2, z = Math.cos(az) * 0.2; L(sp(az, 0.3), sp(az, -0.5, 1.5), new T.Vector3(x * 1.1, 1.5 + r() * 0.1, z - 0.1), 0.1, 0.04); }
   } else if (style !== 'fringe') for (const az of backs) L(sp(az, 0.5), sp(az, -0.35, 1.22), sp(az, -0.9, 1.1), 0.095, 0.032);
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[style] = g);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setAttribute('lockU', new T.Float32BufferAttribute(out.u, 1)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[style] = g);
 }
 const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1, twin: 1, bob: 1, wild: 1 }, hairInk = inkMaterial(0.007, 0x241a26), lockInk = new T.MeshBasicMaterial({ color: 0x241a26, side: T.BackSide });
 lockInk.onBeforeCompile = sh => { swayPatch(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * 0.007;'); }; lockInk.customProgramCacheKey = () => 'lockink';
+const HMAT = new Map();
+function hairMat(color, tip) { // locks run darker at the root and melt into a second colour at the tip
+  const key = color + tip; let m = HMAT.get(key); if (m) return m;
+  m = new T.MeshToonMaterial({ color, gradientMap: GRAD }); const tc = C(tip);
+  m.onBeforeCompile = sh => { patchAnime(sh); swayPatch(sh); sh.uniforms.uTip = { value: tc };
+    sh.vertexShader = 'attribute float lockU; varying float vLU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLU = lockU;');
+    sh.fragmentShader = 'uniform vec3 uTip; varying float vLU;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gHair = 1.0; diffuseColor.rgb *= mix(0.8, 1.04, smoothstep(0.0, 0.4, vLU)); diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.5, 1.0, vLU) * 0.62);'); };
+  m.customProgramCacheKey = () => 'hairtip'; HMAT.set(key, m); return m;
+}
 function makeHair(ch, look, style) {
-  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, animeMat(look.hair || '#e8e8f0', {}, 1)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, lockInk)); ch.gear.hair = m;
+  const hc = look.hair || '#e8e8f0', tip = look.tip || hex(C(hc).lerp(C(look.accent || look.eye || '#8fd3ff'), 0.42).lerp(C('#ffffff'), 0.22));
+  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, lockInk)); ch.gear.hair = m;
 }
 
 const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
@@ -252,8 +298,11 @@ export function makeCharacter(look = {}) {
   mesh.geometry = geo; mesh.material = bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
   const ink = new T.SkinnedMesh(geo, inkMat); ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);
   const bones = {}; mesh.skeleton.bones.forEach(b => { bones[bk(b.name)] = b; });
-  const k = (look.height || 1.72) / (TPL.height + 0.1); body.scale.setScalar(k);
-  bones['DEF-head'].scale.setScalar(look.head || 1.16);
+  const k = (look.height || 1.78) / (TPL.height + 0.14); body.scale.setScalar(k);
+  // proportions: a smaller head on longer legs (about six heads tall), slim hands and feet
+  const LEG = look.leg || 1.13; bones['DEF-head'].scale.setScalar(look.head || 0.94);
+  for (const sd of ['L', 'R']) { bones['DEF-thigh' + sd].scale.set(0.96, LEG, 0.96); bones['DEF-hand' + sd].scale.setScalar(0.86); bones['DEF-foot' + sd].scale.set(0.9 / 0.96, 0.9 / LEG, 0.9 / 0.96); bones['DEF-upper_arm' + sd].scale.set(0.94, 1.03, 0.94); }
+  body.position.y = 0.96 * (LEG - 1) * k;
   const mixer = new T.AnimationMixer(body), acts = {};
   for (const [name, clip] of Object.entries(TPL.clips)) { const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[name] = a; }
   for (const n of ['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']) if (acts[n]) { acts[n].setLoop(T.LoopOnce, 1); acts[n].clampWhenFinished = true; }
@@ -283,9 +332,27 @@ export function makeCharacter(look = {}) {
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
   }
   ch.eyes = makeEyes(ch, look); makeHair(ch, look, style);
+  { // jewellery and armour: the little asymmetric pieces that make an outfit read as designed
+    const acc = look.accent || look.eye || '#3a7be0', gold = toon('#f0c04a', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) }), ink2 = inkMaterial(0.006, 0x241a26);
+    const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest);
+    // a glowing gem in a gold ring at the hip, on a short chain
+    const gem = new T.Group(); const ring = new T.Mesh(new T.TorusGeometry(0.034, 0.009, 6, 14), gold); const core = new T.Mesh(new T.OctahedronGeometry(0.026, 0), gemM); core.scale.z = 0.6; gem.add(ring, core, new T.Mesh(ring.geometry, ink2));
+    gem.position.set(0.155, 1.075, 0.115); gem.rotation.set(0.1, 0.75, 0); rest.add(gem); ch.gear.gem = core;
+    // a pouch on the other hip
+    const pouch = new T.Mesh(new T.BoxGeometry(0.07, 0.075, 0.04), toon(look.belt || '#5a3c24')); pouch.position.set(-0.17, 1.09, 0.06); pouch.rotation.y = -0.9; { const pi = new T.Mesh(pouch.geometry, ink2); pi.position.copy(pouch.position); pi.rotation.copy(pouch.rotation); rest.add(pouch, pi); }
+    const flap = new T.Mesh(new T.BoxGeometry(0.074, 0.03, 0.044), gold); flap.position.set(-0.17, 1.118, 0.06); flap.rotation.y = -0.9; rest.add(flap);
+    // one pauldron, on the left shoulder: two layered plates edged in gold
+    const sh = new T.Group(), plate = new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    for (const [r2, y2, mat] of [[0.098, 0, trimM], [0.104, -0.006, gold], [0.078, 0.022, trimM]]) { const pm = new T.Mesh(plate, mat); pm.scale.set(r2, r2 * (mat === gold ? 0.5 : 0.62), r2 * 0.95); pm.position.y = y2; sh.add(pm); }
+    const stud = new T.Mesh(new T.SphereGeometry(0.016, 8, 6), gemM); stud.position.y = 0.07; sh.add(stud);
+    const shHold = new T.Group(); shHold.applyMatrix4(new T.Matrix4().copy(TPL.armInv)); bones['DEF-upper_armL'].add(shHold); sh.position.set(0.225, 1.625, -0.065); sh.rotation.z = -0.5; shHold.add(sh);
+    // in the hair: a star pin, or ribbons where the tails are tied
+    if (style === 'twin') for (const s2 of [-1, 1]) { const bow = new T.Group(); for (const q of [-1, 1]) { const w = new T.Mesh(new T.ConeGeometry(0.04, 0.085, 4), toon(acc, { side: T.DoubleSide })); w.rotation.z = q * Math.PI / 2; w.position.x = q * 0.04; w.scale.z = 0.4; bow.add(w); } bow.add(new T.Mesh(new T.SphereGeometry(0.016, 6, 5), gold)); bow.position.set(s2 * 0.2, 2.1, -0.07); bow.rotation.y = s2 * 1.2; ch.face.add(bow); }
+    else if (look.pin !== false) { const pin = new T.Mesh(new T.OctahedronGeometry(0.034, 0), gold); pin.scale.set(1, 1, 0.4); pin.position.set(0.16, 2.02, 0.13); pin.rotation.set(0, 0.9, 0.5); const pg = new T.Mesh(new T.OctahedronGeometry(0.014, 0), gemM); pg.position.copy(pin.position).add(new T.Vector3(0.008, 0, 0.012)); ch.face.add(pin, pg); }
+  }
   if (look.tails !== false) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
-    const AZ = 16, YS = 5, pos = [], col = [], idx = [], cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
-    for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
+    const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#f0c04a'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
+    for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : j === YS - 1 ? cg2 : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
     for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const tails = new T.Mesh(g, animeMat('#ffffff', { vertexColors: true, side: T.DoubleSide })); tails.castShadow = true; tails.userData.base = Float32Array.from(pos);
