@@ -24,7 +24,7 @@ export function initParkour(api) {
   function walk(dx, dy, dt, sp) {
     const k = P.pk; if (!k) return false; k.t = (k.t || 0) + dt;
     if (k.mode === 'climb') { // hand over hand: rise along the wall, then pull up and over the lip
-      const rate = 5.2 + k.h * 0.22; // tall towers go quicker, hand over hand k.alt = Math.min(k.h, k.alt + rate * dt); const u = Math.min(1, k.t / 0.25); P.x = k.sx + (k.tx - k.sx) * u * 0.6; P.y = k.sy + (k.ty - k.sy) * u * 0.6;
+      const rate = 5.2 + k.h * 0.22; k.alt = Math.min(k.h, k.alt + rate * dt); // tall towers go quicker const u = Math.min(1, k.t / 0.25); P.x = k.sx + (k.tx - k.sx) * u * 0.6; P.y = k.sy + (k.ty - k.sy) * u * 0.6;
       if (k.alt >= k.h) { P.x = k.tx; P.y = k.ty; k.mode = 'roof'; k.alt = k.h; sfx('step'); burst(P.x, P.y, '#e8e2d0', 6, 30); }
       return true; }
     if (k.mode === 'roof') { // free running inside the roof's edges; past an edge, the glider opens
