@@ -3335,7 +3335,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); sightTick(dt); carTick(dt); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3835,6 +3835,12 @@ $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagat
 const DAILY = initDaily({ P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true, hp: 100 }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
+// stepping into a wind current on foot: it sweeps you off the ground into a glide, and up
+function draftTick() {
+  if (P.pk || P.car || P.riding || P.swim || P.dead || !started || FLOOR !== 1) return; const top = SHARDS.draftAt(P.x, P.y); if (!top) return;
+  P.pk = { mode: 'glide', alt: 0.4, v: 1, gx: 0, gy: 0 }; sfx('dash'); burst(P.x, P.y, '#bff7ee', 10, 50, 0.6, -60);
+  if (!P.stats.drafts) toast('A wind current! It carries you up. Steer out of it to glide.', 2600); P.stats.drafts = (P.stats.drafts || 0) + 1;
+}
 /* ---------- Elemental Sight: hold to sense the world. Colour drains out, a pulse rolls across the ground, and what is hidden
    lights up through walls as the pulse reaches it: Sky Shards, sealed caches, quest goals, people with work for you, elite foes ---------- */
 const SIGHT = { held: false, on: false, k: 0, wave: 0, list: [], t: 0, swallow: false };
@@ -3919,7 +3925,7 @@ const WANTED = initWanted({ P, T, sfx, siren, toast, banner, burst, float, cash,
   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
   teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; } });
-const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', onPlunge: d => plungeHit(d), plungeCol: () => (EL[PARTY.el()] || { col: '#e8f3ff' }).col, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
+const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', updraft: (x, y) => FLOOR === 1 ? SHARDS.draftAt(x, y) : 0, onPlunge: d => plungeHit(d), plungeCol: () => (EL[PARTY.el()] || { col: '#e8f3ff' }).col, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
   heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 const SHARDS = initShards({ P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
@@ -4387,7 +4393,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get carSmoke() { const out = []; const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get carSmoke() { const out = []; const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },

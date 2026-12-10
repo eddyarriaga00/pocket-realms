@@ -452,6 +452,27 @@ export async function createR3D(G) {
     u.bay.material.opacity = 0.35 + k * 0.5; u.bay.scale.setScalar(1 + k * 0.06); u.pool.material.opacity = 0.18 + NIGHT.value * 0.35;
     if (NIGHT.value > 0.2) { lightAt(s.x - 2.8, tuneG.position.y + 3, s.y, '#ff4fa3', 5 * NIGHT.value, 7); lightAt(s.x + 2.8, tuneG.position.y + 3, s.y, '#3de8ff', 5 * NIGHT.value, 7); }
   }
+  // wind currents: streaks of air spiralling up a faint column, a ring of light where it leaves the ground
+  let windFx = null; const WS = 30, WMAX = 10;
+  const mkWind = () => { const add = o => new T.MeshBasicMaterial({ color: '#bff7ee', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, fog: false, side: T.DoubleSide, ...o });
+    const fade = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,.15)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+    const Q = WS * WMAX, geo = new T.BufferGeometry(), pos = new Float32Array(Q * 12), uv = new Float32Array(Q * 8), idx = [];
+    for (let i = 0; i < Q; i++) { uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8); const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.setDrawRange(0, 0);
+    const streak = new T.Mesh(geo, add({ opacity: 1, map: fade })); streak.frustumCulled = false; scene.add(streak); // one dynamic mesh of quads, one draw
+    const cols = []; for (let i = 0; i < WMAX; i++) { const g = new T.Group(), shaft = new T.Mesh(new T.CylinderGeometry(1.25, 1.5, 1, 20, 1, true).translate(0, 0.5, 0), add({ map: fade, opacity: 0.3 })), ring = new T.Mesh(new T.RingGeometry(1.2, 1.55, 40).rotateX(-Math.PI / 2), add({ opacity: 0.5 }));
+      ring.position.y = 0.06; g.add(shaft, ring); g.visible = false; scene.add(g); cols.push({ g, shaft, ring }); }
+    return { streak, pos, cols }; };
+  function windDraw(t) {
+    const L = G.drafts; if (!L || !L.length) { if (windFx) { windFx.streak.geometry.setDrawRange(0, 0); for (const c of windFx.cols) c.g.visible = false; } return; } if (!windFx) windFx = mkWind();
+    let n = 0, ci = 0; const P3 = windFx.pos, cy = Math.atan2(camera.position.x - tgt.x, camera.position.z - tgt.z), rx = Math.cos(cy) * 0.06, rz = -Math.sin(cy) * 0.06; // half-width, facing the camera
+    for (const d of L) { if (ci >= WMAX || Math.hypot(d.x - tgt.x, d.y - tgt.z) > 80) continue; const c = windFx.cols[ci++], y0 = gy(d.x * TS, d.y * TS), H = d.top + 2;
+      c.g.visible = true; c.g.position.set(d.x, y0, d.y); c.shaft.scale.set(1, H, 1); c.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06); c.ring.material.opacity = 0.35 + Math.sin(t * 3) * 0.15;
+      for (let i = 0; i < WS; i++) { const ph = i / WS, h = ((t * 0.32 + ph * 1.7) % 1) * H, a = t * 2.6 + ph * 6.283 * 3, r = 0.7 + Math.sin(ph * 17) * 0.35;
+        const x = d.x + Math.cos(a) * r, z = d.y + Math.sin(a) * r, y = y0 + h, f = Math.sin(Math.min(1, h / H) * Math.PI), hl = 0.35 + f * 0.5, lean = Math.sin(a) * 0.12, b = n++ * 12;
+        P3[b] = x - rx - lean; P3[b + 1] = y - hl; P3[b + 2] = z - rz; P3[b + 3] = x + rx - lean; P3[b + 4] = y - hl; P3[b + 5] = z + rz; P3[b + 6] = x + rx + lean; P3[b + 7] = y + hl; P3[b + 8] = z + rz; P3[b + 9] = x - rx + lean; P3[b + 10] = y + hl; P3[b + 11] = z - rz; } }
+    for (let i = ci; i < WMAX; i++) windFx.cols[i].g.visible = false; const g = windFx.streak.geometry; g.setDrawRange(0, n * 6); g.attributes.position.needsUpdate = true;
+  }
   // a damaged car's smoke (white, then black) rolling off the bonnet, flames once it is burning, and a wreck smouldering on
   let smokeFx = null; const mkSmoke = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
@@ -746,7 +767,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); sightDraw(t); smokeDraw(dt, t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
