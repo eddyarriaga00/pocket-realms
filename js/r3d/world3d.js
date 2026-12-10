@@ -532,6 +532,8 @@ export async function createR3D(G) {
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
+    { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
+      m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink });
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;

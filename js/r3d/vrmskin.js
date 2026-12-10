@@ -72,8 +72,13 @@ export function makeSkin(id, prime) {
       for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.getWorldQuaternion(_q); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
       // the hips ride at the source's height, scaled to this model's legs
       const sh = ch.bones['DEF-hips']; sh.getWorldPosition(_v); sr.worldToLocal(_v); const restY = 1.06 * ch.body.scale.y + ch.body.position.y; _v.multiplyScalar(t.hipsY / restY); hips.position.copy(_v.applyMatrix4(t.hipsParentInv));
-      if (own) t.vrm.update(Math.min(dt, 0.05)); // hair and cloth physics, blinking
+      if (own) { const em = t.vrm.expressionManager; // a face that lives: blinks every few seconds, eases between moods, talks
+        if (em) { skin.bT -= dt; if (skin.bT < -0.14) skin.bT = 2.2 + Math.random() * 3.5; const bk = skin.bT < 0 ? Math.sin(-skin.bT / 0.14 * Math.PI) : 0;
+          for (const k in skin.mood) { skin.cur[k] = (skin.cur[k] || 0) + (skin.mood[k] - (skin.cur[k] || 0)) * Math.min(1, dt * 8); try { em.setValue(k, skin.cur[k]); } catch (e) { } }
+          em.setValue('blink', Math.max(bk, skin.cur.angry ? skin.cur.angry * 0.3 : 0) * (1 - (skin.cur.happy || 0) * 0.5)); }
+        t.vrm.update(Math.min(dt, 0.05)); } // hair and cloth physics, the face
     },
+    bT: 2, mood: { happy: 0, aa: 0, angry: 0, surprised: 0 }, cur: {},
     blink(k) { if (own && t.vrm.expressionManager) t.vrm.expressionManager.setValue('blink', k); },
     dispose() { if (root.parent) root.parent.remove(root); if (own) t.used = false; } };
   return skin;
