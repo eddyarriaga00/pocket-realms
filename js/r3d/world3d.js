@@ -853,6 +853,12 @@ export async function createR3D(G) {
     if (v.tv !== homeTvOn || (v.tv && (homeTvT -= dt) <= 0)) { homeTvOn = v.tv; homeTvT = 0.08; paintTv(F.tvTex, t, v.tv); }
     F.lap.visible = !!v.laptop; F.mon.material.color.set(v.laptop ? '#5fe0c8' : '#2a3150');
     for (let i = 0; i < F.trophies.length; i++) F.trophies[i].visible = i < Math.min(12, Math.ceil(v.feats / 2));
+    { F.water.visible = !!v.shower; if (v.shower) F.water.children.forEach(d => { const [ox, oz, ph] = d.userData.o, k = (t * 2.6 + ph) % 1; d.position.set(ox, 1.95 - k * 1.9, oz); });
+      const hot = v.shower ? 1 : v.cook ? 0.7 : 0; F.steamK = (F.steamK || 0) + (hot - (F.steamK || 0)) * Math.min(1, dt * 2); const sk = F.steamK, sx = v.shower ? 2.2 : 3.15, sy = v.shower ? 1.55 : 1.0, sz = v.shower ? 0.7 : 8.42;
+      F.steam.forEach(sp => { const k = (t * 0.35 + sp.userData.o) % 1; sp.visible = sk > 0.02; sp.position.set(sx + Math.sin(k * 6 + sp.userData.o * 9) * 0.25, sy + k * (v.shower ? 1.4 : 0.9), sz + Math.cos(k * 5 + sp.userData.o * 7) * 0.2); sp.scale.setScalar(0.35 + k * 0.7); sp.material.opacity = sk * (v.shower ? 0.2 : 0.3) * Math.sin(k * Math.PI); });
+      F.hob.material.opacity = v.cook ? 0.75 + Math.sin(t * 9) * 0.15 : 0; F.pan.position.y = 0.97 + (v.cook ? Math.abs(Math.sin(t * 7)) * 0.03 : 0); F.pan.rotation.y = v.cook ? Math.sin(t * 5) * 0.15 : 0;
+      const e = v.eat; F.plate.visible = !!e; if (e) { F.plate.position.set(e.x - v.x, 0.78, e.y - v.y); const fd = F.plate.userData.food; fd.material.color.set(e.col); fd.scale.set(1 - e.k * 0.6, 0.6 * (1 - e.k * 0.8) + 0.02, 1 - e.k * 0.6); } }
+    if (v.cook) lightAt(v.x + 3.15, y0 + 1.2, v.y + 8.2, '#ff6a8a', 1.4 + Math.sin(t * 9) * 0.3, 3.5);
     lightAt(v.x + 11, y0 + 2.0, v.y + 3.0, '#fff0e6', 2.8 + nk, 9); lightAt(v.x + 4, y0 + 2.0, v.y + 5.5, '#fff6ee', 2.6 + nk, 9); if (v.tv) lightAt(v.x + 13.2, y0 + 1.1, v.y + 5.3, '#8fa8ff', 2, 5); else lightAt(v.x + 6.4, y0 + 1.6, v.y + 0.8, nk > 0.5 ? '#b57aff' : '#dff2ff', 2.2, 7);
   }
   // every other building downtown: the room is built when you walk in and thrown away when you walk into a different one
@@ -1989,7 +1995,7 @@ export async function createR3D(G) {
     effects(dt, t, nightK);
     trail(t);
     wantL.sort((a, b) => a[6] - b[6]);
-    for (let i = 0; i < LN; i++) { const l = lamps[i], w = wantL[i]; if (!w) { l.intensity = 0; continue; } l.position.set(w[0], w[1], w[2]); l.color.set(w[3]); l.intensity = w[4]; l.distance = w[5]; }
+    for (let i = 0; i < LN; i++) { const l = lamps[i], w = wantL[i]; if (!w) { l.intensity = 0; continue; } l.position.set(w[0], w[1], w[2]); l.color.set(w[3]); const hd = Math.hypot(w[0] - px, w[1] - (py + 0.25), w[2] - pz); l.intensity = w[4] * Math.min(1, Math.max(0.2, (hd - 0.35) / 1.5)); l.distance = w[5]; } // a lamp right by the hero's head fades, so pale hair never clips to white
     if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
   }

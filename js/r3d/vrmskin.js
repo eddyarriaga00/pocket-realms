@@ -42,7 +42,10 @@ function weld(scene) {
 // the same near-lens dither the game's own materials use (see patchAnime), on the models' MToon shaders
 function camFade(m) { if (!m || m.userData.camFade) return; m.userData.camFade = 1; const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); if (!sh.fragmentShader.includes('#include <clipping_planes_fragment>') || !sh.fragmentShader.includes('vViewPosition')) return; sh.uniforms.uCamFade = CAMFADE;
-    sh.fragmentShader = 'uniform float uCamFade;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uCamFade > 0.0) { float cfD = length(vViewPosition); if (cfD < uCamFade && smoothstep(uCamFade * 0.55, uCamFade, cfD) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }'); }; }
+    sh.fragmentShader = 'uniform float uCamFade;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uCamFade > 0.0) { float cfD = length(vViewPosition); if (cfD < uCamFade && smoothstep(uCamFade * 0.55, uCamFade, cfD) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }');
+    // a soft knee on the lit colour: pale hair and white cloth under a near lamp roll off gently instead of clipping to a white glare
+    const knee = '\n { float kM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (kM > 0.8) gl_FragColor.rgb *= (0.8 + (kM - 0.8) / (1.0 + (kM - 0.8) * 4.0)) / kM; }';
+    for (const inc of ['#include <dithering_fragment>', '#include <fog_fragment>']) if (sh.fragmentShader.includes(inc)) { sh.fragmentShader = sh.fragmentShader.replace(inc, inc + knee); break; } }; }
 function prepare(vrm) {
   VRMUtils.rotateVRM0(vrm); // older models face backwards
   vrm.humanoid.autoUpdateHumanBones = false; // we pose the real bones ourselves

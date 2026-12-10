@@ -12,7 +12,7 @@ function skyline(night) { return canvasTex(512, 160, (x, w, h) => {
     for (let wy = h - bh + 6; wy < h - 6; wy += 9) for (let wx = bx + 4; wx < bx + bw - 4; wx += 7) if (r() < (night ? 0.45 : 0.25)) { x.fillStyle = night ? ['#ffd6f2', '#8fd3ff', '#ff9be3', '#fff'][(r() * 4) | 0] : '#e8f4ff'; x.fillRect(wx, wy, 3, 4); }
     bx += bw + 2 + r() * 8; }
   if (night) { x.fillStyle = '#ff6ad5'; x.fillRect(300, 40, 4, 120); x.beginPath(); x.arc(302, 38, 5, 0, 7); x.fill(); } }); }
-export function buildHome(tm, glowTex) {
+export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for steam
   const g = new T.Group(), lam = c => new T.MeshLambertMaterial({ color: c }), basic = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
   const box = (w, h, d, x, y, z, m, cast = false) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; g.add(b); return b; };
   // the oak floor
@@ -72,10 +72,36 @@ export function buildHome(tm, glowTex) {
   const trophies = []; for (let i = 0; i < 12; i++) { const tr = new T.Group(); const cup = new T.Mesh(new T.CylinderGeometry(0.07, 0.035, 0.12, 10), tm(['#c9d2e4', '#ff9ab8', '#5fe0c8', '#b57aff'][i % 4])); cup.position.y = 0.14; tr.add(cup); const b = new T.Mesh(new T.BoxGeometry(0.1, 0.06, 0.1), lam('#2a2f3c')); b.position.y = 0.03; tr.add(b); tr.position.set(10.85 + (i % 6) * 0.5, i < 6 ? 0.98 : 0.48, 8.55); tr.visible = false; g.add(tr); trophies.push(tr); }
   // plants, wall art, a floor lamp
   const plant = (x, z, s = 1) => { const p = new T.Mesh(new T.CylinderGeometry(0.16 * s, 0.12 * s, 0.3 * s, 12), tm('#f4f1ea')); p.position.set(x, 0.15 * s, z); p.castShadow = true; g.add(p); for (let k = 0; k < 5; k++) { const l = new T.Mesh(new T.SphereGeometry(0.17 * s, 8, 6), tm(k % 2 ? '#5fae6a' : '#3f8f52')); l.position.set(x + Math.cos(k * 1.3) * 0.12 * s, (0.42 + (k % 3) * 0.14) * s, z + Math.sin(k * 1.3) * 0.12 * s); l.scale.y = 1.3; l.castShadow = true; g.add(l); } };
-  plant(2.3, 0.45, 1.3); plant(13.5, 7.6, 1.2); plant(8.6, 3.6, 0.9);
+  plant(0.62, 3.45, 1.1); plant(13.5, 7.6, 1.2); plant(8.6, 3.6, 0.9);
   for (const [x, c1, c2] of [[0.02, '#ff6ad5', '#3a2a8c'], [W - 0.02, '#5fe0c8', '#2a3f8c']]) { const art = new T.Mesh(new T.PlaneGeometry(1.1, 0.75), new T.MeshLambertMaterial({ map: canvasTex(128, 88, (x2) => { const gg = x2.createLinearGradient(0, 0, 128, 88); gg.addColorStop(0, c1); gg.addColorStop(1, c2); x2.fillStyle = gg; x2.fillRect(0, 0, 128, 88); x2.fillStyle = 'rgba(255,255,255,.7)'; x2.beginPath(); x2.arc(80, 34, 16, 0, 7); x2.fill(); x2.fillStyle = 'rgba(0,0,0,.25)'; x2.beginPath(); x2.moveTo(0, 88); x2.lineTo(40, 50); x2.lineTo(70, 70); x2.lineTo(100, 40); x2.lineTo(128, 88); x2.fill(); }) })); art.position.set(x, 1.55, x < 1 ? 7.0 : 2.0 + 5.5); art.rotation.y = x < 1 ? Math.PI / 2 : -Math.PI / 2; g.add(art); }
   { box(0.04, 1.6, 0.04, 7.9, 0.8, 4.3, lam('#2a2f3c')); const sh = new T.Mesh(new T.ConeGeometry(0.22, 0.25, 16, 1, true), new T.MeshLambertMaterial({ color: '#fff2f8', emissive: '#ffe0f0', emissiveIntensity: 0.7, side: T.DoubleSide })); sh.position.set(7.9, 1.62, 4.3); g.add(sh); box(0.35, 0.03, 0.35, 7.9, 0.015, 4.3, lam('#2a2f3c')); }
-  return { g, view, dayT, nightT, tv, tvTex, lap, mon, trophies, W, H, WH };
+  // the shower booth in the north-west corner: white tile walls, a pink tray, glass on two sides, a chrome head and rail
+  const tileT = canvasTex(128, 128, (x) => { x.fillStyle = '#f4f8fc'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#d8e2ee'; for (let i = 0; i <= 128; i += 32) { x.fillRect(i - 1, 0, 2, 128); x.fillRect(0, i - 1, 128, 2); } });
+  tileT.wrapS = tileT.wrapT = T.RepeatWrapping; tileT.repeat.set(2, 3); const tileM = new T.MeshLambertMaterial({ map: tileT });
+  box(1.2, 0.08, 1.25, 2.2, 0.04, 0.825, tm('#ff9ab8')); box(1.2, 2.3, 0.04, 2.2, 1.15, 0.02, tileM);
+  for (const [x, z, w, d] of [[1.6, 0.825, 0.03, 1.25], [2.2, 1.45, 1.2, 0.03]]) { const gl = new T.Mesh(new T.BoxGeometry(w, 2.0, d), new T.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false })); gl.position.set(x, 1.08, z); g.add(gl); }
+  const chrome = lam('#c9d2e4'); box(1.2, 0.04, 0.04, 2.2, 2.1, 1.45, chrome); box(0.04, 2.1, 0.04, 1.6, 1.05, 1.45, chrome);
+  box(0.04, 0.5, 0.04, 2.2, 1.95, 0.08, chrome); { const hd = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.05, 16), chrome); hd.position.set(2.2, 2.0, 0.3); hd.rotation.x = 0.35; g.add(hd); box(0.04, 0.04, 0.24, 2.2, 2.16, 0.18, chrome); }
+  box(0.3, 0.04, 0.12, 2.55, 1.1, 0.08, lam('#e8eef8')); box(0.08, 0.16, 0.06, 2.5, 1.2, 0.08, tm('#5fe0c8')); box(0.07, 0.13, 0.06, 2.62, 1.19, 0.08, tm('#ff6ad5'));
+  // falling water and rising steam, shown while you shower
+  const water = new T.Group(); for (let i = 0; i < 22; i++) { const d = new T.Mesh(new T.BoxGeometry(0.012, 0.22, 0.012), new T.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: 0.7, toneMapped: false })); d.userData.o = [Math.cos(i * 2.4) * 0.12 * (1 + (i % 3) * 0.3), Math.sin(i * 2.4) * 0.12 * (1 + (i % 3) * 0.3), i / 22]; water.add(d); }
+  water.position.set(2.2, 0, 0.5); water.visible = false; g.add(water);
+  const steamM = new T.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }); const steam = []; for (let i = 0; i < 7; i++) { const sp = new T.Sprite(steamM.clone()); sp.userData.o = i / 7; g.add(sp); steam.push(sp); }
+  // the dining table: a light oak top on dark legs, two chairs, a runner and a little vase
+  box(1.4, 0.06, 0.9, 3.7, 0.74, 5.75, tm('#d8c2a8'), true); for (const [a, b] of [[3.08, 5.38], [4.32, 5.38], [3.08, 6.12], [4.32, 6.12]]) box(0.06, 0.72, 0.06, a, 0.36, b, lam('#2a2f3c'));
+  box(0.3, 0.012, 0.88, 3.7, 0.776, 5.75, tm('#ff9ab8')); { const v = new T.Mesh(new T.CylinderGeometry(0.05, 0.04, 0.16, 10), tm('#5fe0c8')); v.position.set(4.2, 0.85, 5.75); g.add(v); const fl = new T.Mesh(new T.SphereGeometry(0.06, 8, 6), tm('#ff6ad5')); fl.position.set(4.2, 0.97, 5.75); g.add(fl); }
+  for (const [z, ry] of [[4.7, 0], [6.8, Math.PI]]) { const ch = new T.Group(); const cm = tm('#a87a52'); const seat = new T.Mesh(new T.BoxGeometry(0.46, 0.05, 0.44), cm); seat.position.y = 0.46; ch.add(seat);
+    const back = new T.Mesh(new T.BoxGeometry(0.46, 0.5, 0.05), cm); back.position.set(0, 0.72, -0.2); ch.add(back); for (const [a, b] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) { const l = new T.Mesh(new T.BoxGeometry(0.04, 0.46, 0.04), lam('#2a2f3c')); l.position.set(a, 0.23, b); ch.add(l); }
+    ch.position.set(3.7, 0, z); ch.rotation.y = ry; ch.traverse(o => { o.castShadow = true; }); g.add(ch); }
+  // your plate: shown on the table while you eat, with the dish on it (a coloured mound, a garnish, chopsticks)
+  const plate = new T.Group(); { const pl = new T.Mesh(new T.CylinderGeometry(0.2, 0.15, 0.03, 20), lam('#ffffff')); plate.add(pl); const bowl = new T.Mesh(new T.SphereGeometry(0.13, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), tm('#ff6ad5')); bowl.rotation.x = Math.PI; bowl.position.y = 0.14; plate.add(bowl);
+    const food = new T.Mesh(new T.SphereGeometry(0.115, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), tm('#ff8a9a')); food.scale.y = 0.6; food.position.y = 0.12; plate.add(food); plate.userData.food = food; plate.userData.bowl = bowl;
+    for (const dx of [-0.02, 0.02]) { const c = new T.Mesh(new T.BoxGeometry(0.012, 0.012, 0.32), lam('#2a2f3c')); c.position.set(0.25 + dx, 0.03, 0); plate.add(c); } }
+  plate.visible = false; g.add(plate);
+  // the stove: a hob glow and a lidded pot that steams while you cook
+  const hob = new T.Mesh(new T.CircleGeometry(0.13, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff5a7a', transparent: true, opacity: 0, toneMapped: false })); hob.position.set(3.15, 0.936, 8.42); g.add(hob);
+  const pan = new T.Group(); { const p2 = new T.Mesh(new T.CylinderGeometry(0.16, 0.13, 0.05, 16), lam('#2a2f3c')); pan.add(p2); const h2 = new T.Mesh(new T.BoxGeometry(0.28, 0.02, 0.04), lam('#2a2f3c')); h2.position.set(-0.28, 0.01, 0); pan.add(h2); } pan.position.set(3.15, 0.97, 8.42); g.add(pan);
+  return { g, view, dayT, nightT, tv, tvTex, lap, mon, trophies, W, H, WH, water, steam, plate, hob, pan };
 }
 export function paintTv(tex, t, on) { const c = tex.userData.c, x = c.getContext('2d'), w = c.width, h = c.height;
   if (!on) { x.fillStyle = '#0a0c14'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(20, 10, 60, 120); tex.needsUpdate = true; return; }

@@ -8,13 +8,17 @@ export const HW = 14, HH = 9;
 export const HRECTS = [
   [10.0, 0.25, 13.75, 2.7, 'bed'], [0.25, 0.4, 1.05, 2.8, 'wardrobe'], [0.25, 4.1, 1.15, 6.3, 'desk'], [8.7, 4.3, 9.5, 6.3, 'couch'], [10.3, 4.85, 11.6, 5.75, ''],
   [13.1, 4.1, 13.75, 6.5, 'tv'], [0.25, 8.15, 3.9, 8.75, 'kitchen'], [4.0, 8.0, 4.95, 8.75, 'fridge'], [10.6, 8.3, 13.75, 8.75, 'shelf'], [12.9, 3.0, 13.6, 3.6, ''],
+  [1.6, 0.2, 2.8, 1.45, 'shower'], [3.0, 5.3, 4.4, 6.2, 'table'],
 ];
+// the two dining chairs (not solid): where you sit, which way you face, and where your plate goes
+export const CHAIRS = [{ x: 3.7, y: 4.7, a: Math.PI / 2, face: 'down', px: 3.7, py: 5.48 }, { x: 3.7, y: 6.8, a: -Math.PI / 2, face: 'up', px: 3.7, py: 6.02 }];
+export const SHOWER = { x: 2.2, y: 0.85 };
 export const HDOOR = 7;
 export const PRICES = [900, 1100, 1300, 1600];
 export const MODELS = ['Classic', 'Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 'Fumiriya'], MODEL_COL = ['#3a4152', '#5fe0c8', '#b57aff', '#ff6ad5', '#8fd3ff', '#ff9ab8', '#7ad08a'];
 export const OUTFIT = { coat: ['night', 'snow', 'crimson', 'forest', 'violet'], hair: ['silver', 'ink', 'chestnut', 'ember', 'rose', 'moss', 'azure'], style: ['spiky', 'long', 'pony', 'short'], scarf: [0, 1, 3, 4, 5] };
 export function initHome(api) {
-  const { P, T, sfx, toast, float, save, banner, homes, recentre, onOpen, day, news, laptop, openLaptop, rerender, COLS } = api;
+  const { P, T, sfx, toast, float, save, banner, homes, recentre, onOpen, day, news, laptop, openLaptop, rerender, COLS, life } = api;
   const OX = 8 * T, OY = 160 * T;
   const H = () => (P.stats.home ||= { n: -1, fridge: -1, bought: 0 });
   let inside = false, out = null, el = null, tab = 'avatar', armed = -1, armT = 0, tvOn = false;
@@ -23,7 +27,8 @@ export function initHome(api) {
     const [lx, ly] = L(x, y), rr = r / T;
     if (lx < -3 || ly < -3 || lx > HW + 3 || ly > HH + 3) return null;
     if (lx < rr + 0.22 || ly < rr + 0.22 || lx > HW - rr - 0.22 || ly > HH - rr - 0.2) return true;
-    for (const [x0, y0, x1, y1] of HRECTS) if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true;
+    const [cx, cy] = L(P.x, P.y); // the shower booth lets you out once you are in it
+    for (const [x0, y0, x1, y1, tag] of HRECTS) { if (tag === 'shower' && cx > x0 - 0.1 && cx < x1 + 0.1 && cy > y0 - 0.1 && cy < y1 + 0.1) continue; if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
     return false;
   }
   /* ---------- the houses outside ---------- */
@@ -57,7 +62,10 @@ export function initHome(api) {
     if (best === 'desk') return { k: 'Laptop', sub: laptop() ? 'Stocks and news' : 'No laptop yet' };
     if (best === 'couch') return { k: 'Relax', sub: 'Sink into the couch' };
     if (best === 'tv') return { k: 'Watch TV', sub: 'Aozora News Network' };
-    if (best === 'kitchen' || best === 'fridge') return { k: 'Fridge', sub: H().fridge === day() ? 'Empty till tomorrow' : 'A home-cooked meal' };
+    if (best === 'kitchen') return { k: 'Cook', sub: 'Your stove · recipes' };
+    if (best === 'fridge') return { k: 'Fridge', sub: H().fridge === day() ? 'Leftovers gone till tomorrow' : 'Free leftovers' };
+    if (best === 'shower') return { k: 'Shower', sub: 'Hygiene to full · fresh' };
+    if (best === 'table') return { k: 'Dine', sub: life().mealsN() ? 'Eat a packed meal' : 'Sit at the table' };
     if (best === 'shelf') return { k: 'Trophies', sub: 'Your shelf' };
     return null;
   }
@@ -65,11 +73,14 @@ export function initHome(api) {
     if (!inside || !a) return false; const k = a.k;
     if (k === 'Leave' && a.home) { leave(); return true; } if (touring()) return false;
     if (k === 'Wardrobe') { open('ward'); return true; }
-    if (k === 'Watch TV') { tvOn = true; open('tv'); return true; }
+    if (k === 'Watch TV') { tvOn = true; open('tv'); const h = H(); if ((h.tvAt || 0) < performance.now() - 60000) { h.tvAt = performance.now(); life().fun(35); float(P.x, P.y - 26, '📺 Fun +35', '#c99aff'); } return true; }
     if (k === 'Laptop') { if (!laptop()) { sfx('deny'); toast('No laptop yet. The Aozora Mart downtown sells them.', 2200); return true; } openLaptop(); return true; }
-    if (k === 'Relax') { P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.3)); P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '♨ +30% HP · warm', '#8fd3ff'); return true; }
+    if (k === 'Relax') { P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.3)); P.warm = 100; life().fun(15); life().nrg(10); sfx('rest'); float(P.x, P.y - 26, '♨ +30% HP · warm · fun +15', '#8fd3ff'); return true; }
+    if (k === 'Cook') { life().openBook(); return true; }
+    if (k === 'Shower') { life().takeShower(); return true; }
+    if (k === 'Dine') { life().dine(); return true; }
     if (k === 'Fridge') { const h = H(); if (h.fridge === day()) { sfx('deny'); toast('The fridge is empty. You restock it every morning.', 2000); return true; }
-      h.fridge = day(); P.food = Math.min(100, (P.food || 0) + 60); P.hp = Math.min(P.maxHp, P.hp + 40); sfx('eat'); float(P.x, P.y - 26, '🍛 Home curry: food +60, HP +40', '#ff9ab8'); save(); return true; }
+      h.fridge = day(); P.food = Math.min(100, (P.food || 0) + 40); P.hp = Math.min(P.maxHp, P.hp + 30); sfx('eat'); float(P.x, P.y - 26, '🍲 Cold leftovers: food +40, HP +30. Cook for more.', '#ff9ab8'); save(); return true; }
     if (k === 'Trophies') { const s = P.stats; toast(`🏆 Feats ${Object.keys(P.feats || {}).length} · Metro rides ${s.metro || 0} · Mart visits ${s.konVisits || 0} · Busts ${s.busts || 0} · Followers ${(s.chirp && s.chirp.fol) || 0}`, 3600); sfx('ui'); return true; }
     return false;
   }
@@ -108,6 +119,8 @@ export function initHome(api) {
     if (!inside) return; const [lx, ly] = L(P.x, P.y);
     if (lx < -12 || ly < -12 || lx > HW + 12 || ly > HH + 12) { inside = false; close(); return; } // warped out some other way
   }
-  function view3() { return inside ? { x: OX / T, y: OY / T, tv: tvOn || (isOpen() && view === 'tv'), feats: touring() ? 0 : Object.keys(P.feats || {}).length, laptop: touring() ? 0 : laptop() } : null; }
-  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, get touring() { return touring(); }, wardrobe: () => open('ward'), get inside() { return inside; }, get out() { return out; }, get owned() { return mine(); } };
+  function view3() { return inside ? { x: OX / T, y: OY / T, tv: tvOn || (isOpen() && view === 'tv'), feats: touring() ? 0 : Object.keys(P.feats || {}).length, laptop: touring() ? 0 : laptop(), ...life().view() } : null; }
+  const chair = () => { if (!inside || touring()) return null; const [lx, ly] = L(P.x, P.y); const c = CHAIRS.slice().sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly))[0], q = px(c.x, c.y), pl = px(c.px, c.py); return { x: q.x, y: q.y, a: c.a, face: c.face, px: pl.x / T, py: pl.y / T }; };
+  const showerAt = () => inside && !touring() ? px(SHOWER.x, SHOWER.y) : null;
+  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, chair, showerAt, get touring() { return touring(); }, wardrobe: () => open('ward'), get inside() { return inside; }, get out() { return out; }, get owned() { return mine(); } };
 }

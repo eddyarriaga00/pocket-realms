@@ -20,11 +20,15 @@ export const SECTIONS = {
   fridge: { name: 'Drinks Fridge', em: '🧊', col: '#8fd3ff', items: [
     ['ramune', 'Ramune', '🫧', 2, { h: 22 }, 'Heal 22'], ['melon', 'Melon Soda', '🍈', 2, { h: 16, f: 6 }, 'Heal 16, a little food'],
     ['peach', 'Peach Tea', '🍑', 2, { h: 18 }, 'Heal 18'], ['volt', 'Volt Energy', '⚡', 5, { h: 30, s: 100 }, 'Heal 30, full stamina'],
-    ['milktea', 'Royal Milk Tea', '🥛', 3, { f: 15, h: 10 }, 'Food 15, heal 10'], ['water', 'Ion Water', '💧', 1, { h: 12 }, 'Heal 12'] ] },
+    ['milktea', 'Royal Milk Tea', '🥛', 3, { f: 15, h: 10 }, 'Food 15, heal 10'], ['water', 'Ion Water', '💧', 1, { h: 12 }, 'Heal 12'],
+    ['g_egg', 'Eggs', '🥚', 2, { ing: 'egg' }, 'Grocery · for cooking'], ['g_milk', 'Fresh Milk', '🥛', 2, { ing: 'milk' }, 'Grocery · for cooking'], ['g_pork', 'Pork Cutlet', '🥩', 4, { ing: 'pork' }, 'Grocery · for cooking'],
+    ['g_salmon', 'Salmon Fillet', '🐟', 5, { ing: 'salmon' }, 'Grocery · for cooking'], ['g_cabbage', 'Cabbage', '🥬', 2, { ing: 'cabbage' }, 'Grocery · for cooking'], ['g_berry', 'Strawberries', '🍓', 3, { ing: 'berry' }, 'Grocery · for cooking'] ] },
   snack: { name: 'Snack Aisle', em: '🍙', col: '#ff9ab8', items: [
     ['onigiri', 'Tuna Onigiri', '🍙', 3, { f: 30, h: 12 }, 'Food 30, heal 12'], ['melonpan', 'Melon Pan', '🥐', 4, { f: 35 }, 'Food 35'],
     ['pocky', 'Choco Sticks', '🍫', 3, { f: 12, h: 8 }, 'Food 12, heal 8'], ['cupramen', 'Cup Ramen', '🍜', 4, { f: 45, w: 40 }, 'Food 45, warms you'],
-    ['sando', 'Egg Sando', '🥪', 6, { f: 50, h: 20 }, 'Food 50, heal 20'], ['bento', 'Karaage Bento', '🍱', 9, { f: 70, h: 45 }, 'Food 70, heal 45'] ] },
+    ['sando', 'Egg Sando', '🥪', 6, { f: 50, h: 20 }, 'Food 50, heal 20'], ['bento', 'Karaage Bento', '🍱', 9, { f: 70, h: 45 }, 'Food 70, heal 45'],
+    ['g_rice', 'Rice Bag', '🍚', 2, { ing: 'rice' }, 'Grocery · for cooking'], ['g_noodle', 'Ramen Noodles', '🥢', 2, { ing: 'noodle' }, 'Grocery · for cooking'], ['g_roux', 'Curry Roux', '🍫', 3, { ing: 'roux' }, 'Grocery · for cooking'],
+    ['g_matcha', 'Matcha Powder', '🍵', 3, { ing: 'matcha' }, 'Grocery · for cooking'] ] },
   hot: { name: 'Hot Case & Coffee', em: '☕', col: '#ff8a5a', items: [
     ['nikuman', 'Nikuman Bun', '🥟', 3, { f: 30, w: 50 }, 'Food 30, warms you'], ['chicken', 'Mart Chicken', '🍗', 4, { f: 35, h: 15 }, 'Food 35, heal 15'],
     ['oden', 'Oden Cup', '🍢', 5, { f: 40, h: 20, w: 60 }, 'Food 40, heal 20, warm'], ['coffee', 'Hot Coffee', '☕', 2, { s: 100, w: 30, f: 5 }, 'Full stamina, warm'] ] },
@@ -32,7 +36,7 @@ export const SECTIONS = {
     ['bag_pink', 'Book Bag · Sakura', '🎒', 120, { own: 'bag', v: '#ff6ad5' }, 'Wear it. Cash finds +10%'],
     ['bag_night', 'Book Bag · Midnight', '🎒', 120, { own: 'bag', v: '#2a3150' }, 'Wear it. Cash finds +10%'],
     ['bag_mint', 'Book Bag · Mint', '🎒', 120, { own: 'bag', v: '#5fe0c8' }, 'Wear it. Cash finds +10%'],
-    ['firstaid', 'First Aid Kit', '🩹', 12, { h: 60 }, 'Heal 60'],
+    ['firstaid', 'First Aid Kit', '🩹', 12, { h: 60 }, 'Heal 60'], ['g_bundle', 'Grocery Bundle', '🛒', 16, { ing: 'bundle' }, '8 basics for the kitchen'],
     ['omamori', 'Omamori Charm', '🧧', 30, { own: 'charm' }, 'Kept forever: crit +3%'],
     ['umbrella', 'Clear Umbrella', '☂️', 15, { own: 'umbrella' }, 'Held over you in the rain; less chill'] ] },
   tech: { name: 'Laptops & Tech', em: '💻', col: '#5fe0c8', items: [
@@ -52,7 +56,7 @@ const TIPS = {
     'Relic sets of four beat four strong odd pieces.', 'The Hollow waits beyond the city. Meet it on open ground.'],
 };
 export function initKonbini(api) {
-  const { P, T, sfx, toast, float, burst, save, banner, gainXP, crime, armed, door, onOpen, recentre, day, busy, onRob, onBuy } = api;
+  const { P, T, sfx, toast, float, burst, save, banner, gainXP, crime, armed, door, onOpen, recentre, day, busy, onRob, onBuy, onIng, onNrg } = api;
   const OX = 8 * T, OY = 8 * T; // the room's north-west corner, in world px: a deep-water corner nobody reaches
   const K = () => (P.stats.kon ||= { own: {}, snacks: {}, robDay: -1, spent: 0 });
   let inside = false, out = null, inT = 0, basket = [], el = null, sec = null, scan = null, rob = null, alarm = 0, hey = 0, clerkSay = '', sayT = 0, mood = 0;
@@ -154,6 +158,7 @@ export function initKonbini(api) {
       return;
     }
     if (fx.read) { const t = TIPS[fx.read]; gainXP(fx.read === 'hunter' ? 40 : fx.read === 'manga' ? 25 : fx.read === 'sim' ? 5 : 15); if (t) toast(`${I.em} ${t[(Math.random() * t.length) | 0]}`, 3600); else if (fx.read === 'manga') toast('📚 Chapter 112: the hero rises again. You feel inspired.', 2600); else toast('📶 New number. Same old you.', 1800); return; }
+    if (fx.ing) { onIng && onIng(fx.ing, 1); return; } // groceries go in your pantry, for the stove at home
     k.snacks[I.id] = (k.snacks[I.id] || 0) + 1; if (stolen) return;
   }
   // the snack pouch: the Eat button reaches for the best thing in it before anything you foraged
@@ -163,7 +168,7 @@ export function initKonbini(api) {
     const score = id => { const f = ITEM[id].fx; return (hurt ? (f.h || 0) * 1.2 : 0) + (hungry ? f.f || 0 : 0) + (tired ? (f.s || 0) * 0.5 : 0) + ((P.warm ?? 100) < 50 ? (f.w || 0) * 0.4 : 0) + 1; };
     if (!hurt && !hungry && !tired) return false;
     ids.sort((a, b) => score(b) - score(a)); const id = ids[0], I = ITEM[id], f = I.fx; k.snacks[id]--; if (!k.snacks[id]) delete k.snacks[id];
-    if (f.h) P.hp = Math.min(P.maxHp, P.hp + f.h); if (f.f) P.food = Math.min(100, (P.food || 0) + f.f); if (f.s) P.stam = Math.min(100, (P.stam ?? 100) + f.s); if (f.w) P.warm = Math.min(100, (P.warm ?? 100) + f.w);
+    if (f.h) P.hp = Math.min(P.maxHp, P.hp + f.h); if (f.f) P.food = Math.min(100, (P.food || 0) + f.f); if (f.s) { P.stam = Math.min(100, (P.stam ?? 100) + f.s); onNrg && onNrg(25); } if (f.w) P.warm = Math.min(100, (P.warm ?? 100) + f.w);
     sfx(I.sec === 'fridge' ? 'can' : 'eat'); float(P.x, P.y - 34, `${I.em} ${I.name}`, I.col); burst(P.x, P.y - 16, I.col, 8, 36, 0.4, -20); save(); return true;
   }
   const snackCount = () => Object.values(K().snacks).reduce((a, n) => a + n, 0);
