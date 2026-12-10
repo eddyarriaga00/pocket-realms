@@ -640,6 +640,49 @@ export async function createR3D(G) {
     return { g, y0, om, rune, cubeI, faceI, core, gem, cm, inner, halo, cubes, edgeM, faceM, sm, rm, rune2, rune3, tel, spk, nova, novaW, novaM, beam, beamM, pyl, beacon, h: 1.2 };
   }
   const WB_COL3 = '#8ff6ff';
+  // the police helicopter: navy and white with a light bar, two-blade main rotor (a soft blur disc at speed), tail rotor,
+  // skids, and a searchlight that throws a cone of light down to a bright spot on the ground
+  let heliFx = null; const _hq = new T.Quaternion(), _hv = new T.Vector3(), _hu = new T.Vector3(0, 1, 0);
+  function mkHeli() {
+    const g = new T.Group(), b = new T.Group(); g.add(b); const add = (geo, mat, par = b) => { const m = new T.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
+    const navy = tm('#1d2a4a'), white = tm('#e9eef7'), dark = tm('#22252e'), steel = tm('#8f98ad'), glass = new T.MeshBasicMaterial({ color: '#7fc8ff', transparent: true, opacity: 0.55, depthWrite: false });
+    add(new T.SphereGeometry(1, 18, 12).scale(0.95, 0.82, 1.6), navy);                                            // the cabin
+    add(new T.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.97, 0.84, 1.62).rotateX(-Math.PI / 2).translate(0, 0.02, 0.05), white); // a white nose
+    add(new T.SphereGeometry(0.84, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 0.95, 1.25).rotateX(Math.PI / 2 - 0.15).translate(0, 0.22, 0.75), glass); // canopy glass
+    add(new T.BoxGeometry(1.92, 0.16, 1.6).translate(0, -0.08, -0.1), white);                                         // the white door stripe
+    add(new T.CylinderGeometry(0.16, 0.36, 3.1, 10).rotateX(Math.PI / 2).translate(0, 0.22, -2.75), navy);            // tail boom
+    add(new T.BoxGeometry(0.08, 0.95, 0.6).translate(0, 0.62, -4.15), navy); add(new T.BoxGeometry(1.1, 0.06, 0.36).translate(0, 0.28, -3.9), navy); // fin and stabiliser
+    add(mergeGeo([-1, 1].map(sd => new T.CylinderGeometry(0.05, 0.05, 2.6, 6).rotateX(Math.PI / 2).translate(sd * 0.72, -1.05, 0))), steel); // skids
+    add(mergeGeo([-1, 1].flatMap(sd => [-0.6, 0.6].map(z => new T.CylinderGeometry(0.035, 0.035, 0.5, 5).rotateZ(sd * 0.35).translate(sd * 0.62, -0.82, z)))), steel);
+    add(new T.CylinderGeometry(0.22, 0.3, 0.32, 10).translate(0, 0.9, -0.1), dark);                                   // rotor mast housing
+    const bar = new T.Group(); bar.position.set(0, 0.86, 0.35); b.add(bar); const red = new T.MeshBasicMaterial({ color: '#ff3a55', toneMapped: false }), blue = new T.MeshBasicMaterial({ color: '#3a7bff', toneMapped: false });
+    const lr = add(new T.BoxGeometry(0.22, 0.1, 0.14).translate(-0.14, 0, 0), red, bar), lb = add(new T.BoxGeometry(0.22, 0.1, 0.14).translate(0.14, 0, 0), blue, bar);
+    const rot = new T.Group(); rot.position.set(0, 1.1, -0.1); b.add(rot); add(mergeGeo([0, Math.PI].map(a => new T.BoxGeometry(0.22, 0.04, 2.7).translate(0, 0, 1.35).rotateY(a))), dark, rot);
+    const disc = new T.Mesh(new T.CircleGeometry(2.75, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#2a2f3e', transparent: true, opacity: 0.16, depthWrite: false, side: T.DoubleSide })); rot.add(disc);
+    const tr = new T.Group(); tr.position.set(0.12, 0.62, -4.25); b.add(tr); add(new T.BoxGeometry(0.03, 0.85, 0.1), dark, tr);
+    const lamp = add(new T.CylinderGeometry(0.12, 0.16, 0.18, 10).translate(0, -0.85, 0.95), steel);
+    const beamMat = new T.ShaderMaterial({ uniforms: { uOp: { value: 0.1 }, uCol: { value: new T.Color('#dff1ff') } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false,
+      // a soft shaft of light: brightest through its middle where you look straight through the most of it, fading to nothing at its rim and toward the ground
+      vertexShader: 'varying vec3 vN, vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying vec3 vN, vV; varying float vY; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uCol * uOp * pow(f, 2.2) * (0.35 + 0.65 * smoothstep(-1.0, -0.15, vY)), 1.0); }' });
+    const beam = new T.Mesh(new T.CylinderGeometry(0.12, 1, 1, 20, 1, true).translate(0, -0.5, 0), beamMat); beam.renderOrder = 4; scene.add(beam);
+    const spot = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#e4f3ff', map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false })); spot.renderOrder = 3; scene.add(spot);
+    g.scale.setScalar(0.62); scene.add(g); return { g, b, rot, disc, tr, lr, lb, beam, spot, beamMat, bank: 0, pitch: 0 };
+  }
+  function heliDraw(dt, t) {
+    const h = G.heli; if (!h) { if (heliFx) heliFx.g.visible = heliFx.beam.visible = heliFx.spot.visible = false; return; } if (!heliFx) heliFx = mkHeli();
+    const F = heliFx, x = h.x / TS, z = h.y / TS, y = Math.max(gy(h.x, h.y), WL, tgt.y - 1) + 7 + (1 - h.in) * 18 + Math.sin(t * 1.3) * 0.25; F.g.visible = true; F.g.position.set(x, y, z);
+    const sp = Math.hypot(h.vx, h.vy), yaw = Math.PI / 2 - h.a; F.g.rotation.y += Math.atan2(Math.sin(yaw - F.g.rotation.y), Math.cos(yaw - F.g.rotation.y)) * Math.min(1, dt * 2);
+    F.pitch += (Math.min(0.3, sp / 600) - F.pitch) * Math.min(1, dt * 2); F.b.rotation.x = F.pitch; F.rot.rotation.y = t * 26; F.tr.rotation.x = t * 40; F.disc.material.opacity = 0.12 + 0.05 * Math.sin(t * 60);
+    const ph = (t * 2.2) % 1; F.lr.visible = ph < 0.5; F.lb.visible = ph >= 0.5;
+    const lx = h.lx / TS, lz = h.ly / TS, ly = gy(h.lx, h.ly) + 0.06, on = h.in > 0.3 && !h.leave, nk = NIGHT.value;
+    F.beam.visible = F.spot.visible = on; if (!on) return;
+    const sx = x, sy = y - 0.6, sz = z; _hv.set(lx - sx, ly - sy, lz - sz); const L = _hv.length(); _hv.normalize(); _hq.setFromUnitVectors(_hu, _hv.clone().negate());
+    F.beam.position.set(sx, sy, sz); F.beam.quaternion.copy(_hq); F.beam.scale.set(1.5, L, 1.5); F.beamMat.uniforms.uOp.value = (0.12 + nk * 0.45) * (h.lit ? 1.25 : 1);
+    F.spot.position.set(lx, ly, lz); F.spot.scale.setScalar(h.lit ? 4.6 : 4); F.spot.material.opacity = 0.25 + nk * 0.55; F.spot.material.color.set(h.lit ? '#ffe8f4' : '#e4f3ff');
+    if (nk > 0.2) lightAt(lx, ly + 1.2, lz, '#e8f4ff', 4 * nk, 5);
+    if (Math.hypot(x - tgt.x, z - tgt.z) < 40) lightAt(x, y + 0.6, z, ph < 0.5 ? '#ff3a55' : '#3a7bff', 2.5, 6);
+  }
   function wbDraw(dt, t) {
     const v = G.wboss; if (!v) { if (wbFx) wbFx.g.visible = false; return; } const d = Math.hypot(v.x - tgt.x, v.y - tgt.z); if (d > 110 && !wbFx) return; if (!wbFx) wbFx = mkWb(v);
     const F = wbFx; F.g.visible = d < 110; if (!F.g.visible) { for (const q of F.tel) q.d.visible = false; for (const m of F.spk) m.visible = false; for (const q of F.pyl) q.p.visible = q.link.visible = false; return; }
@@ -1093,7 +1136,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;

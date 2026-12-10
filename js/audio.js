@@ -252,6 +252,18 @@ export function engine(on, speed = 0, throttle = 0, bike = false) { // a bike sc
 
 // a police siren in the distance: a wailing two-oscillator tone, louder as the nearest car closes in (0..1)
 let SIR = null;
+// a helicopter overhead: low noise chopped by the rotor (about 11 beats a second), with a turbine whine on top
+let ROT = null;
+export function rotor(level = 0) {
+  if (!ctx) return; const t = ctx.currentTime;
+  if (!ROT && level > 0) { const g = ctx.createGain(); g.gain.value = 0; g.connect(sfxBus);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.9;
+    const chop = ctx.createGain(); chop.gain.value = 0.5; const lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 11; const lg = ctx.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(chop.gain);
+    n.connect(lp); lp.connect(chop); chop.connect(g);
+    const w = ctx.createOscillator(); w.type = 'triangle'; w.frequency.value = 1850; const wg = ctx.createGain(); wg.gain.value = 0.05; w.connect(wg); wg.connect(g);
+    n.start(); lfo.start(); w.start(); ROT = { g }; }
+  if (ROT) ROT.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.22, t, 0.4);
+}
 export function siren(level = 0) {
   if (!ctx) return; const t = ctx.currentTime;
   if (!SIR && level > 0) { const g = ctx.createGain(); g.gain.value = 0; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.8; bp.connect(g); g.connect(sfxBus);
