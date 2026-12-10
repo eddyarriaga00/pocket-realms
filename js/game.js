@@ -3932,12 +3932,39 @@ $('#phone').addEventListener('click', e => {
   if ((phView === 'gps' || phView === 'work') && t.closest('#phBody')) { const r = WORK.click(e, gpsList); if (r === 'close') closePhone(); else if (r === 'render') renderPhoneApp(); return; }
   if (t.closest('#phHomeBar') || t === $('#phone')) { if (phView) phoneView(null); else closePhone(); sfx('ui'); }
 });
-// photo mode: the HUD steps away so you can frame a shot; the shutter saves what the camera sees
-function photoMode(on) { photoOn = on; document.body.classList.toggle('photo', on); }
+// photo mode: the HUD steps away so you can frame a shot. Pick a filter, a pose, or flip to a selfie; the shutter bakes the
+// filter, a soft vignette and a small caption into the picture and hands it to the phone's share sheet (or downloads it)
+const PH_FILTERS = { none: ['Natural', ''], film: ['Film', 'sepia(.18) saturate(1.15) contrast(1.06) brightness(1.03)'], dream: ['Dream', 'saturate(1.25) brightness(1.08) hue-rotate(-8deg) contrast(.94)'],
+  neon: ['Neon', 'saturate(1.6) contrast(1.18) hue-rotate(12deg)'], mono: ['Mono', 'grayscale(1) contrast(1.15) brightness(1.04)'], dusk: ['Dusk', 'sepia(.3) hue-rotate(-30deg) saturate(1.4) brightness(.96)'] };
+const PH_VIG = { film: 0.45, dream: 0.3, dusk: 0.5, mono: 0.4, neon: 0.35, none: 0 };
+let phF = 'none', phPose = '', phSelf = false;
+function photoMode(on) {
+  photoOn = on; document.body.classList.toggle('photo', on); const cv = r3 && r3.canvas;
+  if (!$('#phTools')) { const d = document.createElement('div'); d.id = 'phTools'; $('#photo').appendChild(d);
+    d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sfx('ui');
+      if (b.dataset.f) phF = b.dataset.f; else if (b.dataset.p !== undefined) phPose = phPose === b.dataset.p ? '' : b.dataset.p; else if (b.id === 'phFlip') { phSelf = !phSelf; r3 && r3.selfie && r3.selfie(phSelf); } photoUi(); }); }
+  if (!on) { phPose = ''; if (phSelf && r3 && r3.recentre) r3.recentre(); phSelf = false; }
+  photoUi();
+}
+function photoUi() {
+  const cv = r3 && r3.canvas, f = photoOn ? phF : 'none'; if (cv) cv.style.filter = PH_FILTERS[f][1]; const v = $('#photo'); v.style.setProperty('--vig', photoOn ? PH_VIG[f] : 0);
+  $('#phTools').innerHTML = `<div class="phrow">${Object.entries(PH_FILTERS).map(([k, [n]]) => `<button data-f="${k}" class="${k === phF ? 'on' : ''}"><i class="fx-${k}"></i>${n}</button>`).join('')}</div>
+    <div class="phrow small">${[['', 'Still'], ['talk', 'Chat'], ['dance', 'Dance']].map(([k, n]) => `<button data-p="${k}" class="${k === phPose ? 'on' : ''}">${n}</button>`).join('')}<button id="phFlip" class="${phSelf ? 'on' : ''}">⇆ Selfie</button></div>`;
+}
 $('#phExit').addEventListener('click', () => { photoMode(false); sfx('ui'); });
 $('#phShot').addEventListener('click', () => {
-  sfx('ui'); const fx = $('#photo'); fx.classList.remove('snap'); void fx.offsetWidth; fx.classList.add('snap');
-  requestAnimationFrame(() => { try { const a = document.createElement('a'); a.href = r3.canvas.toDataURL('image/jpeg', 0.92); a.download = `pocketrealms-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`; a.click(); } catch (err) { console.warn(err); } });
+  sfx('ui'); const fx = $('#photo'); fx.classList.remove('snap'); void fx.offsetWidth; fx.classList.add('snap'); P.stats.photos = (P.stats.photos || 0) + 1;
+  requestAnimationFrame(() => { try {
+    const src = r3.canvas, W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.filter = PH_FILTERS[phF][1] || 'none'; x.drawImage(src, 0, 0); x.filter = 'none';
+    const vg = PH_VIG[phF]; if (vg) { const g = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.56); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(8,6,20,${vg})`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+    const u = Math.max(1, W / 390), M = N / RG, rk = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M, place = ((regions().find(r => r.k === rk) || {}).name) || FLOORS[FLOOR].name; x.font = `700 ${13 * u}px system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.88)'; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6 * u;
+    x.fillText(`PocketRealms · ${place}`, 16 * u, H - 34 * u); x.font = `500 ${11 * u}px system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillText(`${P.name || 'Wanderer'} · Day ${clock.day} · ${new Date().toLocaleDateString()}`, 16 * u, H - 16 * u);
+    const name = `pocketrealms-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`;
+    c.toBlob(b => { if (!b) return; const file = new File([b], name, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'PocketRealms' }).catch(() => {});
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } toast('Photo saved', 1400); }, 'image/jpeg', 0.92);
+  } catch (err) { console.warn(err); } });
 });
 
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
@@ -4276,7 +4303,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },

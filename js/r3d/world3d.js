@@ -667,7 +667,7 @@ export async function createR3D(G) {
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car });
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -912,6 +912,7 @@ export async function createR3D(G) {
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
   api.fwDbg = () => [fwFx.rockets.length, fwFx.sparks.length, fwFx.g.drawRange.count, fwFx.sparks[0] && [fwFx.sparks[0].x, fwFx.sparks[0].y, fwFx.sparks[0].z].map(v => +v.toFixed(1)), camera.position.toArray().map(v => +v.toFixed(1)), fwFx.pts.visible, fwFx.pts.parent === scene];
+  api.selfie = on => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   function camInput(dt) {
     const now = performance.now(), lk = G.padLook ? G.padLook() : null;
