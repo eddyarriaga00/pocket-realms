@@ -9,6 +9,7 @@ import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from '.
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
+import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
@@ -793,6 +794,17 @@ export async function createR3D(G) {
     if (umb) { if (gr.umbrella && umb.parent !== root) root.add(umb); if (!gr.umbrella && umb.parent) umb.parent.remove(umb); umb.position.set(0.18, 0.75, 0.12); }
   }
 
+  // the Sakura Loop: two buses round the ring road, and their stops
+  const busFx = new Map(), stopFx = new Map();
+  function busDraw(dt, t) {
+    const L = G.buses || [], S = G.busStops || [], nk = NIGHT.value;
+    for (const q of S) { const d = Math.hypot(q.x - tgt.x, q.z - tgt.z); let F = stopFx.get(q.id); if (d > 70) { if (F) F.g.visible = false; continue; } if (!F) { F = buildStop(tm); F.g.position.set(q.x, hRaw(q.x, q.z), q.z); F.g.rotation.y = q.yaw; scene.add(F.g); stopFx.set(q.id, F); }
+      F.g.visible = !chunks || chunks.visAt(q.x, q.z); F.sign.rotation.y = cam.yaw - q.yaw; if (nk > 0.3 && d < 24 && F.g.visible) lightAt(q.x, hRaw(q.x, q.z) + 1.4, q.z, '#bff7ee', 1.1 * nk, 3.2); }
+    for (const b of L) { let F = busFx.get(b.id); const d = Math.hypot(b.x - tgt.x, b.z - tgt.z); if (d > 90) { if (F) F.g.visible = false; continue; } if (!F) { F = buildBus(tm); scene.add(F.g); busFx.set(b.id, F); F.yaw = b.yaw; }
+      F.yaw = lerpAng(F.yaw, b.yaw, Math.min(1, dt * 5)); F.g.position.set(b.x, hRaw(b.x, b.z) + 0.02, b.z); F.g.rotation.y = F.yaw; F.g.visible = b.rider || !chunks || chunks.visAt(b.x, b.z);
+      for (const q of F.leaves) q.d.position.z = 2.0 + q.s * (0.21 + b.door * 0.36);
+      F.win.emissiveIntensity = 0.12 + nk * 0.55; F.beam.material.opacity = nk * 0.5; }
+  }
   // ATMs on the sidewalks, and cash lying in the street
   const atmMap = new Map();
   function atmDraw(t) {
@@ -1172,6 +1184,7 @@ export async function createR3D(G) {
       { const ax = px - cx, az = pz - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.2 && side < 1.4 && !P.dead) want = 0; } // someone in the road
       for (const w of walkers) { if (!w.cross && !w.pause) continue; const ax = w.x - cx, az = w.z - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.5 && side < 1.6) want = 0; } // someone on the crossing
       for (const o of traffic) { if (o === c || o.vert !== c.vert || o.line !== c.line || o.dir !== c.dir) continue; const ahead = (o.pos - c.pos) * c.dir; if (ahead > 0 && ahead < 3.4) want = Math.min(want, Math.max(0, (ahead - 2.6) * 2)); }
+      for (const o of G.buses || []) { if (o.vert !== c.vert || Math.abs(o.line - c.line) > 0.6 || o.dir !== c.dir) continue; const ahead = (o.pos - c.pos) * c.dir; if (ahead > 0 && ahead < 6) want = Math.min(want, Math.max(0, (ahead - 4.6) * 2)); } // queue behind the bus
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); const np = c.pos + c.dir * c.v * dt, cross = c.vert ? crossH : crossV, span = (c.vert ? crossV : crossH).map(q => q[0]);
       let turned = false;
       for (const [q, qd] of cross) { if ((q - c.pos) * c.dir <= 0 || (q - np) * c.dir > 0) continue; // passing over a crossing lane this frame
@@ -1311,8 +1324,8 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); atmDraw(t); cashDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1693,7 +1706,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, G.kon ? 8.5 : 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, G.kon ? 0.82 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, G.kon ? 8.5 : 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon ? 0.82 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
