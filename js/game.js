@@ -1515,7 +1515,7 @@ function useAction() {
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
-  if (P.car && !P.car.loan && TUNE.near()) return { k: 'Tune' };
+  if (P.car && !P.car.loan && !P.car.bike && TUNE.near()) return { k: 'Tune' };
   if (P.car) return { k: 'Exit' };
   { const hb = HEIST.near(); if (hb) return { k: 'Grab cash', hb }; }
   { const cb = !boss && CHESTS.near(); if (cb) return { k: 'Open chest', cb }; }
@@ -1965,7 +1965,7 @@ function ride(on = !P.riding) {
 /* ---------- cars: any parked car in the city can be driven. The stick says where you want to go (from the camera, like
    walking): the car speeds up toward it and turns as fast as its speed allows; pull the stick back to brake, hold it back
    to reverse. Sprint is a boost. Walls and other cars stop you hard; foes in the road get knocked flying ---------- */
-const CAR_NAME = { sedan: 'Sedan', 'sedan-sports': 'Sports coupe', suv: 'SUV', 'suv-luxury': 'Luxury SUV', van: 'Van', 'hatchback-sports': 'Hot hatch', taxi: 'Taxi', truck: 'Pickup', police: 'Police cruiser' };
+const CAR_NAME = { sedan: 'Sedan', 'sedan-sports': 'Sports coupe', suv: 'SUV', 'suv-luxury': 'Luxury SUV', van: 'Van', 'hatchback-sports': 'Hot hatch', taxi: 'Taxi', truck: 'Pickup', police: 'Police cruiser', bike: 'Kaze 600' };
 const CAR_MAX = { 'sedan-sports': 330, 'hatchback-sports': 310, 'suv-luxury': 290, police: 320, van: 230, truck: 250 };
 function enterCar(o) {
   if (P.dead || P.art || P.jT > 0) return; if (P.riding) ride(false);
@@ -1974,6 +1974,12 @@ function enterCar(o) {
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
   toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, Sprint to boost.`);
   radioOn();
+}
+function mountBike() {
+  if (P.riding) ride(false); if (PK.flying) PK.fly(false);
+  P.car = { model: 'bike', bike: true, hue: 0, a: Math.atan2(Math.cos(P.angle), Math.sin(P.angle)), v: 0, steer: 0, max: 360, crashT: 0, hp: P.stats.bikeHp ?? 100, mine: false };
+  P.vx = P.vy = 0; closeTalk(); sfx('bikeStart'); burst(P.x, P.y, '#ff4f9a', 10, 40); P.stats.drives = (P.stats.drives || 0) + 1;
+  toast('Kaze 600: steer with the stick, Sprint to boost. Lean in, and watch the walls.'); radioOn();
 }
 function radioOn() { setTimeout(() => { if (P.car && !radioNow()) tuneRadio(P.stats.radio === undefined ? 'lofi' : P.stats.radio, true); }, 700); } // the radio comes on with the engine
 // the car radio: three stations, each a little band made live in the browser. R (or the chip under the speedometer) flips through them
@@ -1986,6 +1992,7 @@ function tuneRadio(st, quiet) {
 function nextStation() { const i = ST_ORDER.indexOf(P.stats.radio === undefined ? 'lofi' : P.stats.radio); tuneRadio(ST_ORDER[(i + 1) % ST_ORDER.length]); }
 function exitCar() {
   const c = P.car; if (!c) return; if (c.air) return; if (Math.abs(c.v) > 90) { toast('Slow down first.'); sfx('deny'); return; }
+  if (c.bike) { P.car = null; engine(false); radio(null); unstick(); sfx('door'); toast('Kaze 600 parked. Summon it again from the Garage app.'); return; } // the bike goes back to the garage
   const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false);
   P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
@@ -1998,19 +2005,26 @@ function drive(dt) {
   if (mag > 0.12) { const want = Math.atan2(ix, iy), d = Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a));
     if (Math.abs(d) < 2.0 || c.v > 60) { target = Math.abs(d) > 1.7 ? 0 : c.max * boost * (perk('drive') ? 1.12 : 1) * mag * (1 - Math.min(0.6, Math.abs(d) * 0.35)); turn = d; } // ahead or to the side: drive and steer; straight back while moving: brake
     else { const b = Math.atan2(Math.sin(want - c.a - Math.PI), Math.cos(want - c.a - Math.PI)); target = -c.max * 0.38 * mag; turn = b; } } // back while stopped: reverse
-  const brake = target * c.v < 0 || Math.abs(target) < Math.abs(c.v); c.v += clamp(target - c.v, -(brake ? 420 : 170) * dt, (brake ? 420 : 170 * boost) * dt);
-  const grip = Math.min(1, Math.abs(c.v) / 70) * (2.4 - Math.min(1, Math.abs(c.v) / c.max) * 0.9), dA = clamp(turn, -grip * dt, grip * dt) * Math.sign(c.v || 1);
+  const brake = target * c.v < 0 || Math.abs(target) < Math.abs(c.v); const bk = c.bike, acc = bk ? 245 : 170, brk = bk ? 500 : 420; c.v += clamp(target - c.v, -(brake ? brk : acc) * dt, (brake ? brk : acc * boost) * dt);
+  const grip = Math.min(1, Math.abs(c.v) / (bk ? 50 : 70)) * ((bk ? 3.3 : 2.4) - Math.min(1, Math.abs(c.v) / c.max) * 0.9), dA = clamp(turn, -grip * dt, grip * dt) * Math.sign(c.v || 1);
   c.a += c.v >= 0 ? dA : -dA; c.steer += (clamp(turn * 1.5, -1, 1) - c.steer) * Math.min(1, dt * 8);
   const fx = Math.sin(c.a), fy = Math.cos(c.a), dx = fx * c.v * dt, dy = fy * c.v * dt, x0 = P.x, y0 = P.y; c.crashT -= dt;
   const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
-  if (!r3hit) move(P, dx, dy, 9);
+  if (!r3hit) move(P, dx, dy, bk ? 6 : 9);
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
-  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
+  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200 && !bk) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); if (bk && Math.abs(c.v) > 165) c.thrown = Math.abs(c.v); } c.v *= -0.25; }
   P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
   { const r = STUNT.onRamp(P.x, P.y, c.a, c.v); if (r) launch(c, r); }
   if (HEIST.ram(P.x + Math.sin(c.a) * T * 0.6, P.y + Math.cos(c.a) * T * 0.6, c.v)) { c.v *= -0.3; P.vx = P.vy = 0; }
-  engine(true, c.v, Math.min(1, Math.abs(target) / c.max));
+  engine(true, c.v, Math.min(1, Math.abs(target) / c.max), bk);
+  if (bk && c.crashT > 0.3 && c.thrown) { c.thrown = 0; return bikeThrow(); }
   if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); carHurt(c, 1.5); }
+}
+// a hard hit on the bike throws you over the bars: a beat of slow motion, a tumble, and the bike is gone back to the garage
+function bikeThrow() {
+  const c = P.car, v = c.thrown || 200, fx = Math.sin(c.a), fy = Math.cos(c.a); P.car = null; engine(false); radio(null); slow = Math.max(slow, 0.7);
+  hurt(Math.round(6 + (v - 165) / 10), P.x + fx * 20, P.y + fy * 20); shake(0.8); sfx('slam'); burst(P.x, P.y, '#e8e2d0', 16, 70); unstick();
+  P.stats.bikeFalls = (P.stats.bikeFalls || 0) + 1; toast('Thrown off the Kaze 600! Summon it again from the Garage app.', 2400);
 }
 /* ---------- stunt jumps: off a ramp the car flies on a ballistic arc in slow motion, watched from the side ---------- */
 const STUNT_G = 15; let stuntN = 0;
@@ -3102,7 +3116,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.39.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.40.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3856,7 +3870,7 @@ const USE_LABEL = { 'Grab cash': ['Grab', 'Cash bag', 'key'], 'Open chest': ['Op
   Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
   Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'], Tune: ['Tune', 'Tune Shop', 'car'] };
-function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
+function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
 /* ---------- the social layer (js/social.js): friends, messages, crews, mail ---------- */
@@ -3954,7 +3968,7 @@ function carTick(dt) {
   if (c.hp < 10) { c.burn = (c.burn || 0) + dt; c.hp -= dt * 2.2; if (Math.random() < dt * 3) sfx('crack2'); if (c.hp <= 0) carBoom(); }
 }
 function carBoom() {
-  const c = P.car; if (!c) return; const x = P.x, y = P.y, o = { type: 'wreck', model: c.model, x, y, yaw: c.a, hue: c.hue, r: 0, solid: false };
+  const c = P.car; if (!c) return; if (c.bike) { c.thrown = 260; bikeThrow(); sfx('boom'); burst(P.x, P.y, '#ff6a3a', 20, 100, 0.8, -40); burst(P.x, P.y, 'smoke', 10, 40, 1.4, -30); P.stats.bikeHp = 100; return; } const x = P.x, y = P.y, o = { type: 'wreck', model: c.model, x, y, yaw: c.a, hue: c.hue, r: 0, solid: false };
   P.car = null; engine(false); radio(null); TUNE.leave(false); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: x + Math.sin(c.a) * s2 * T, y: y + Math.cos(c.a) * s2 * T, r: 9.5, solid: true, car: true });
   wrecks.push({ x, y, t: 45 }); if (c.mine) { delete P.stats.myCar; toast('Your car is gone. The Tune Shop can make you another.', 2600); }
   for (const side of [1, -1]) { const ex = x + Math.cos(c.a) * side * 26, ey = y - Math.sin(c.a) * side * 26; if (!blocked(ex, ey, 5)) { P.x = ex; P.y = ey; break; } } unstick();
@@ -3981,6 +3995,8 @@ function garageView() {
   const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [];
   if (my) rows.push(`<div class="rcard" style="--c:#5affc8"><div class="rinfo"><b>${CAR_NAME[my.model] || 'Car'}</b><span>Your car${my.mods && my.mods.glow ? ' · underglow' : ''}${my.mods && my.mods.wing ? ' · spoiler' : ''}${my.mods && my.mods.tune ? ' · engine +' + my.mods.tune * 8 + '%' : ''}</span><small>Brought to the nearest kerb and marked on your map</small></div><button class="rgo" data-g="car">Deliver</button></div>`);
   else rows.push(`<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>No car yet</b><span>Drive any car under the neon arch on the east avenue: the Tune Shop</span><small>Whatever you tune there becomes yours</small></div><button class="rgo" data-g="shop">Route</button></div>`);
+  rows.push(P.stats.bike ? `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600</b><span>Sport bike · ${P.car && P.car.bike ? 'riding now' : 'quick, light, leans into turns'}</span><small>Summoned under you anywhere in the city</small></div><button class="rgo" data-g="bike">${P.car && P.car.bike ? 'Park' : 'Ride'}</button></div>`
+    : `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600 · sport bike</b><span>Fastest off the line in Aozora. Hit a wall hard and you go over the bars</span><small>Yours for good: summon it from here</small></div><button class="rgo" data-g="buybike">${cash(400)}</button></div>`);
   if (mounts.some(m => m !== 'dragon')) rows.push(`<div class="rcard" style="--c:#8fd3ff"><div class="rinfo"><b>Mount</b><span>${P.riding ? 'Riding now' : 'Whistle for your ride'}</span></div><button class="rgo" data-g="mount">${P.riding ? 'Dismount' : 'Ride'}</button></div>`);
   if (mounts.includes('dragon')) rows.push(`<div class="rcard" style="--c:#3fbfb0"><div class="rinfo"><b>Sky dragon</b><span>Over the city and the hills</span></div><button class="rgo" data-g="dragon">Fly</button></div>`);
   return `<div class="race-app"><div class="rhead"><b>Garage</b><span>${P.stats.tuned || 0} tune-ups</span></div>${rows.join('')}</div>`;
@@ -3991,6 +4007,9 @@ function garageGo(k) {
     const o = TUNE.deliver(); if (!o || typeof o === 'string') { toast('No street close enough. Head into the city.'); sfx('deny'); return; } closePhone(); toast(`Your ${CAR_NAME[o.model] || 'car'} is parked nearby. It is on your map.`, 2600); sfx('door'); return; }
   if (k === 'shop') { const s = TUNE.where(); if (!s) { toast('The Tune Shop is in the city, on the first floor.'); sfx('deny'); return; } setMark({ x: s.x, y: s.y }); closePhone(); toast('Tune Shop marked on your map.'); return; }
   if (k === 'mount') { closePhone(); ride(); return; }
+  if (k === 'buybike') { if ((P.inv.coin || 0) < 400) { toast('You need $400.'); sfx('deny'); return; } P.inv.coin -= 400; P.stats.bike = true; renderInv(); save(); sfx('coin'); banner('NEW RIDE', 'KAZE 600', 'Sport bike · summon it from the Garage app', 'level', 2600); renderPhoneApp(); return; }
+  if (k === 'bike') { if (P.car && P.car.bike) { closePhone(); P.car.v = Math.min(P.car.v, 80); exitCar(); return; } if (P.car) { toast('Get out of the car first.'); sfx('deny'); return; } if (FLOOR !== 1) { toast('The Kaze 600 lives in Aozora, on the first floor.'); sfx('deny'); return; }
+    if (P.dead || P.pk || boss || trial || duel) { toast('Not now.'); sfx('deny'); return; } closePhone(); mountBike(); return; }
   if (k === 'dragon') { closePhone(); if (FLOOR === 1 && !P.car) skyDragon(); else { toast('The dragon only answers in open sky over Aozora.'); sfx('deny'); } }
 }
 const RACE = initRace({ P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
@@ -4024,7 +4043,7 @@ const TTR = initTrials({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 // the time-trial clock along the top of the screen
 let ttEl = null, ttKey = '';
-function ttHud() { const h = TTR.hud(); if (!ttEl) { ttEl = document.createElement('div'); ttEl.id = 'tthud'; document.body.appendChild(ttEl); }
+function ttHud() { const h = TTR.hud(); if (!ttEl) { ttEl = document.createElement('div'); ttEl.id = 'tthud'; ttEl.hidden = true; document.body.appendChild(ttEl); }
   const k = h ? (h.count ? 'c' + h.count : `${h.left.toFixed(1)}|${h.n}`) : ''; if (k === ttKey) return; ttKey = k; ttEl.hidden = !h; if (!h) return;
   ttEl.className = h.count ? 'count' : h.left < 8 ? 'low' : ''; ttEl.innerHTML = h.count ? `<b>${h.count}</b>` : `<small>${h.kind}</small><b>${h.left.toFixed(1)}<i>s</i></b><span>${h.n} / ${h.of}</span>`; }
 const WP = initWaypoints({ glass: n => earnGlass(n), P, T, N, sfx, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });

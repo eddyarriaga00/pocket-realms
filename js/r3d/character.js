@@ -481,6 +481,7 @@ export function makeCharacter(look = {}) {
 export function animate(ch, dt, st = {}) {
   const sp = st.speed || 0, want = {};
   if (st.cast) want.Spell_Simple_Shoot = 1;
+  else if (st.crouch) want.Crouch_Idle_Loop = 1;
   else if (st.dance) want.Dance_Loop = 1;
   else if (st.air) want.Jump_Loop = 1;
   else if (sp < 0.25) want[st.talk ? 'Idle_Talking_Loop' : 'Idle_Loop'] = 1;
@@ -489,7 +490,7 @@ export function animate(ch, dt, st = {}) {
   else { const k = Math.min(1, (sp - 5.2) / 2); want.Jog_Fwd_Loop = 1 - k; want.Sprint_Loop = k; }
   const r = Math.min(1, dt * 9);
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
-  for (const n of ['Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Dance_Loop', 'Spell_Simple_Shoot']) { const a = ch.acts[n]; if (!a) continue; const w = (ch.w[n] || 0) + ((want[n] || 0) - (ch.w[n] || 0)) * r; ch.w[n] = w; a.setEffectiveWeight(w * (1 - pw)); }
+  for (const n of ['Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Dance_Loop', 'Spell_Simple_Shoot', 'Crouch_Idle_Loop']) { const a = ch.acts[n]; if (!a) continue; const w = (ch.w[n] || 0) + ((want[n] || 0) - (ch.w[n] || 0)) * r; ch.w[n] = w; a.setEffectiveWeight(w * (1 - pw)); }
   // keep the legs in step with the ground covered
   if (ch.acts.Walk_Loop) ch.acts.Walk_Loop.timeScale = Math.max(0.6, Math.min(1.6, sp / 1.5));
   if (ch.acts.Jog_Fwd_Loop) ch.acts.Jog_Fwd_Loop.timeScale = Math.max(0.7, Math.min(1.5, sp / 3.8));

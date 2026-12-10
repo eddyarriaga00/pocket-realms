@@ -744,10 +744,10 @@ body.stunt #hud > :not(#toast):not(#banner), body.stunt #ui, body.stunt #combo, 
 .rshine i { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #9fe8ff 40%, #6a7bff); box-shadow: 0 0 8px #8fd8ff; }
 .rshine b { font: 900 16px system-ui; color: #2b1c5c; } .rshine span { font: 700 12px system-ui; color: #7a6c9a; flex: 1; }
 .rshine button { border: 0; border-radius: 999px; padding: 7px 12px; font: 800 11px system-ui; color: #5a4a8c; background: #fff; box-shadow: 0 2px 0 #d6cdee; }
-.rcard { border-radius: 18px; padding: 12px; background: linear-gradient(170deg, color-mix(in srgb, var(--rc) 22%, #fff), #fff 46%); border: 1px solid color-mix(in srgb, var(--rc) 40%, #e6e0f6); box-shadow: 0 4px 14px rgba(90, 60, 170, .12); display: flex; flex-direction: column; gap: 10px; }
-.rhead { display: flex; align-items: center; gap: 12px; } .rhead > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rhead small { font: 800 10px system-ui; letter-spacing: .08em; color: color-mix(in srgb, var(--rc) 75%, #2b1c5c); text-transform: uppercase; }
-.rhead b { font: 900 17px/1.1 'Cinzel', Georgia, serif; color: #2b1c5c; } .rlv { font: 700 11px system-ui; color: #7a6c9a; }
+.relics .rcard { border-radius: 18px; padding: 12px; background: linear-gradient(170deg, color-mix(in srgb, var(--rc) 22%, #fff), #fff 46%); border: 1px solid color-mix(in srgb, var(--rc) 40%, #e6e0f6); box-shadow: 0 4px 14px rgba(90, 60, 170, .12); display: flex; flex-direction: column; gap: 10px; }
+.relics .rhead { display: flex; align-items: center; gap: 12px; } .relics .rhead > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.relics .rhead small { font: 800 10px system-ui; letter-spacing: .08em; color: color-mix(in srgb, var(--rc) 75%, #2b1c5c); text-transform: uppercase; }
+.relics .rhead b { font: 900 17px/1.1 'Cinzel', Georgia, serif; color: #2b1c5c; } .rlv { font: 700 11px system-ui; color: #7a6c9a; }
 .rlock { border: 0; background: #f2eefb; width: 34px; height: 34px; border-radius: 10px; font-size: 15px; } .rlock.on { background: #e9dcff; }
 .rstats { display: flex; flex-direction: column; gap: 3px; }
 .rstats span { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 8px; border-radius: 8px; font: 600 12px system-ui; color: #4a4466; }
@@ -775,6 +775,7 @@ body.stunt #hud > :not(#toast):not(#banner), body.stunt #ui, body.stunt #combo, 
 /* ---------- heists ---------- */
 #heistHud { position: fixed; top: calc(env(safe-area-inset-top) + 226px); left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none; min-width: 170px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 16px 8px; border-radius: 16px;
   background: linear-gradient(180deg, rgba(70, 14, 40, .82), rgba(30, 10, 34, .82)); border: 1px solid rgba(255, 79, 123, .6); box-shadow: 0 0 18px rgba(255, 79, 123, .35); color: #fff; }
+#heistHud[hidden], #tthud[hidden] { display: none !important; }
 #heistHud small { font: 800 9px system-ui; letter-spacing: .18em; color: #ff9ab4; } #heistHud b { font: 900 15px system-ui; } #heistHud span { font: 700 11px system-ui; opacity: .8; }
 #heistHud .hbar { width: 140px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .15); overflow: hidden; } #heistHud .hbar i { display: block; height: 100%; background: linear-gradient(90deg, #ff4f7b, #ff9ab4); transition: width .25s; }
 .heist { display: flex; flex-direction: column; gap: 9px; padding-bottom: 14px; }

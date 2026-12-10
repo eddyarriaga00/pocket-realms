@@ -94,6 +94,7 @@ const SFX = {
   freeze: () => { noise({ dur: 0.18, vol: 0.06, f: 6000, f2: 2500, q: 1.2 }); bell(vary(2793, 0.03), 0, 0.03, 0.25); bell(vary(3520, 0.03), 0.05, 0.025, 0.3); bell(vary(4186, 0.03), 0.09, 0.02, 0.35); },
   coin: () => { bell(vary(1976, 0.02), 0, 0.045, 0.1); bell(vary(2637, 0.02), 0.06, 0.05, 0.28); },
   rank: () => { [392, 523, 659, 784, 1047].forEach((f, i) => { bell(f, i * 0.11, 0.08, 0.5); tone({ type: 'triangle', f: f / 2, dur: 0.2, vol: 0.05, at: i * 0.11 }); }); [1047, 1319, 1568].forEach(f => bell(f, 0.62, 0.06, 1.3)); noise({ dur: 0.5, vol: 0.05, f: 6000, f2: 9000, q: 0.7, at: 0.62 }); },
+  bikeStart: () => { tone({ type: 'sawtooth', f: 60, f2: 190, dur: 0.38, vol: 0.07 }); tone({ type: 'sawtooth', f: 190, f2: 120, dur: 0.3, vol: 0.06, at: 0.36 }); noise({ dur: 0.5, vol: 0.06, f: 500, f2: 900, q: 1.5 }); },
   door: () => { noise({ dur: 0.12, vol: 0.12, f: 300, f2: 180, q: 3 }); tone({ type: 'sine', f: 140, f2: 100, dur: 0.14, vol: 0.12, at: 0.06 }); bell(1319, 0.14, 0.04, 0.5); bell(1047, 0.26, 0.035, 0.6); },
   rest: () => { [523, 659, 784, 659, 523, 392].forEach((f, i) => bell(f, i * 0.2, 0.06, 0.6)); },
   open: () => { noise({ dur: 0.14, vol: 0.07, f: 1200, f2: 3600, q: 0.7 }); bell(988, 0.05, 0.035, 0.22); },
@@ -233,7 +234,7 @@ export const bankInfo = () => ({ ctx: ctx && ctx.state, clips: Object.values(BUF
 /* ---------- a car engine: two detuned saws and a growl of noise through a lowpass; pitch and brightness follow speed
    and throttle, it idles low when you stop and fades away when you get out ---------- */
 let ENG = null;
-export function engine(on, speed = 0, throttle = 0) {
+export function engine(on, speed = 0, throttle = 0, bike = false) { // a bike screams higher, through six short gears
   if (!ctx) return; const t = ctx.currentTime;
   if (!ENG && on) {
     const g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; lp.Q.value = 2.5; lp.connect(g); g.connect(sfxBus);
@@ -243,9 +244,9 @@ export function engine(on, speed = 0, throttle = 0) {
   }
   if (!ENG) return;
   // a gearbox of sorts: revs climb within each gear, drop a little at each change
-  const s = Math.min(1.4, Math.abs(speed) / 300), gear = Math.min(4, Math.floor(s * 4.2)), rev = s * 4.2 - gear, f = 38 + gear * 7 + rev * 46 + throttle * 6;
+  const s = Math.min(1.4, Math.abs(speed) / 300), G = bike ? 6.2 : 4.2, gear = Math.min(bike ? 6 : 4, Math.floor(s * G)), rev = s * G - gear, f = (38 + gear * 7 + rev * 46 + throttle * 6) * (bike ? 1.85 : 1);
   ENG.a.frequency.setTargetAtTime(f, t, 0.06); ENG.b.frequency.setTargetAtTime(f * 1.5, t, 0.06); ENG.nf.frequency.setTargetAtTime(120 + f * 2, t, 0.08);
-  ENG.lp.frequency.setTargetAtTime(260 + throttle * 900 + s * 700, t, 0.08); ENG.g.gain.setTargetAtTime(on ? 0.16 + throttle * 0.08 + s * 0.06 : 0, t, on ? 0.1 : 0.25);
+  ENG.lp.frequency.setTargetAtTime((260 + throttle * 900 + s * 700) * (bike ? 1.6 : 1), t, 0.08); ENG.g.gain.setTargetAtTime(on ? 0.16 + throttle * 0.08 + s * 0.06 : 0, t, on ? 0.1 : 0.25);
 }
 
 // a police siren in the distance: a wailing two-oscillator tone, louder as the nearest car closes in (0..1)
