@@ -328,3 +328,26 @@ function radTick() {
   }
 }
 export const radioNow = () => RAD ? RAD.st : null;
+
+// ---------- Neon Beat: plays a rhythm-game song from its event list, a little ahead, on the music bus ----------
+// Events are { t (seconds from the start), k: kick | snare | hat | clap | bass | chord | lead, m (midi), d (seconds) }.
+let BT = null;
+function beatVoice(e, at) {
+  const B = sfxBus; // with the sound effects, so the song plays at the level you hear the game at
+  if (e.k === 'kick') { tone({ type: 'sine', f: 160, f2: 42, dur: 0.16, vol: 0.16, at, bus: B }); tone({ type: 'triangle', f: 90, f2: 50, dur: 0.05, vol: 0.05, at, bus: B }); }
+  else if (e.k === 'snare') { noise({ dur: 0.14, vol: 0.09, f: 1900, f2: 900, q: 0.7, at }); tone({ type: 'triangle', f: 210, f2: 140, dur: 0.07, vol: 0.035, at, bus: B }); }
+  else if (e.k === 'clap') { for (let i = 0; i < 3; i++) noise({ dur: 0.05, vol: 0.05, f: 1500, q: 1.1, at: at + i * 0.012 }); }
+  else if (e.k === 'hat') noise({ dur: e.d || 0.035, vol: e.v || 0.025, f: 8500, q: 1.2, at });
+  else if (e.k === 'bass') { tone({ type: 'triangle', f: mtof(e.m), dur: e.d, vol: 0.075, a: 0.008, at, bus: B }); tone({ type: 'sine', f: mtof(e.m - 12), dur: e.d * 0.9, vol: 0.05, a: 0.01, at, bus: B }); }
+  else if (e.k === 'chord') { for (const m of e.m) tone({ type: 'triangle', f: mtof(m), dur: e.d, vol: 0.013, a: 0.05, at, bus: B }); }
+  else if (e.k === 'lead') { tone({ type: e.w || 'triangle', f: mtof(e.m), dur: e.d, vol: 0.04, a: 0.006, at, bus: B }); tone({ type: 'sine', f: mtof(e.m + 12), dur: e.d * 0.7, vol: 0.013, a: 0.006, at, bus: B }); }
+}
+export function beatStart(events, lead = 1.2) {
+  if (!ctx) return null; beatStop(); const was = mood; music(null); const t0 = ctx.currentTime + lead;
+  BT = { ev: events, i: 0, t0, was, id: setInterval(() => { if (!BT || !ctx) return; const now = ctx.currentTime; while (BT.i < BT.ev.length && BT.t0 + BT.ev[BT.i].t < now + 0.3) { const e = BT.ev[BT.i++], at = BT.t0 + e.t - now; if (at > -0.02) beatVoice(e, Math.max(0, at)); } }, 40) };
+  return t0;
+}
+export function beatStop() { if (!BT) return; clearInterval(BT.id); const was = BT.was; BT = null; if (was) music(was); }
+// the song clock, with the output's own delay taken off so notes line up with what you hear
+export const beatClock = () => ctx ? ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) : performance.now() / 1000;
+export const beatTap = (lane) => { if (ctx && !muted) tone({ type: 'sine', f: [1320, 1480, 1660, 1760][lane] || 1400, dur: 0.05, vol: 0.035, a: 0.002 }); };
