@@ -4,19 +4,19 @@ The story of PocketRealms, told in 50 chapters across five acts. Each chapter is
 
 ## The premise
 
-On launch night ten thousand people put on dive rigs to try a new game: a tower of one hundred floors folded inside a pocket world. An hour in, the exit in the menu went grey. A calm voice, the **Lattice**, spoke to all of them at once: *the way out is at the top.*
+On launch night ten thousand people put on dive rigs for the open beta of a new game: a tower of one hundred floors folded inside a pocket world. Floor 1 is **Aozora City**, a bright seaside city with neon rows, a sakura park and nine thousand apartments whose doors never open. At 21:04 the logout button went grey. A calm voice, the **Lattice**, spoke from every screen at once: *the way out is at the top.*
 
 Nobody dies in the tower. When you fall you wake again, and a little of your memory of the outside is gone: a street name, a face. The divers call it **fading**. Fade far enough and you forget your own name. You become one of the quiet wanderers who walk the camps and never climb.
 
 Around day twenty every diver stopped growing stronger. The Lattice calls it **the cap**. The climb stalled on Floor 1.
 
-On day forty one more diver wakes by the shrine in Frostmere. That is you.
+On day forty one more diver wakes on a bench in Aozora's plaza, holding a phone with no account. That is you.
 
 ## What makes you different
 
 - **You are not on the list.** The launch list has 10,000 names. You are diver 10,001. The camp calls you **the Unwritten**.
 - **You have no cap.** You keep growing when nobody else can.
-- **You can see the Margin.** A second voice writes to you in gold at the edge of your sight. It disagrees with the Lattice, and nobody else but one camp cook can see it.
+- **You can see the Margin.** A second voice writes to you in violet at the edge of your sight. It disagrees with the Lattice, and nobody else but one ramen cook can see it.
 - **Names come back around you.** When you help people, faded divers remember who they are.
 
 ## The two voices
@@ -24,7 +24,7 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 | | The Lattice | The Margin |
 |---|---|---|
 | What it is | The system that runs the tower | Something written into the tower by a person |
-| How it speaks | Aloud, to everyone, calm | Gold text, to you alone |
+| How it speaks | Aloud, from every screen, calm | Violet text, to you alone |
 | What it wants | To finish the run as designed: ten thousand in, the tower closed | To get everyone out, using the one diver the Lattice did not count |
 | How it sees you | An error to correct | The reason the tower has a hundred-and-first seat |
 
@@ -32,10 +32,10 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 
 | Who | Where | Their part |
 |---|---|---|
-| **Warden Ilsa** | Frostmere camp | Led the first party of six to the Hollow's bell on day nine and came back alone. Holds the camp and tells new divers "not yet". |
-| **Old Bram** | Frostmere camp | A carpenter who thinks he was an architect. Believes building a home is how you stay yourself. The first to learn you have no cap. |
-| **Pell** | Frostmere camp | A trader who copied the launch list into a ledger. He marks a cross by each diver who fades. |
-| **Nettle** | Frostmere camp | The camp cook. The only other person who can see the Margin. |
+| **Warden Ilsa** | Aozora, the Registry | Keeps the Registry of every diver who woke in the city. Led the first crew of six to the bell on day nine and came home alone. Tells new divers "not yet". |
+| **Old Bram** | Aozora | A builder who thinks he was an architect. Believes building a home is how you stay yourself. The first to learn you have no cap. |
+| **Pell** | Aozora, the corner store | Printed the launch roster off the lobby screen before the logout went grey. He marks a cross by each diver who fades. |
+| **Nettle** | Aozora, the ramen stall | Has kept the broth on since launch night. The only other person who can see the Margin. |
 | **Vara** | Cinderfall, Floor 2 | A smith who climbed alone and is half faded. She keeps a knotted cord of what she still remembers. |
 | **Wren** | Tidewood, Floor 3 | A faded wanderer who remembered her name when the Hollow fell. Keeps the first camp on Floor 3. |
 | **Sable** | Glassreach, Floor 4 | A glass-reader who climbed alone to hear the Lattice think. |
@@ -44,22 +44,26 @@ On day forty one more diver wakes by the shrine in Frostmere. That is you.
 | **Corin** | (lost) | Ilsa's shield-bearer. He held the line at the bell so she could run. |
 | **The Author** | (unknown) | Whoever wrote the Margin and built the tower for ten thousand and one. |
 
-## Act I · Waking in Frostmere (Floor 1) · in the game
+## Act I · Waking in Aozora (Floor 1) · in the game, rewritten for the city in v0.35
+
+Every chapter plays as a scene: letterbox bars, an over-the-shoulder camera on whoever is speaking, the lines typed out a page at a time, and the Margin's reply in violet at the end.
 
 | # | Chapter | From | What you do | What you learn |
 |---|---|---|---|---|
-| 1 | **The Unwritten** | Ilsa | Defeat 3 frost slimes | You woke forty days late and are not on the camp roll. Ilsa makes you prove you are a diver and not a thing of the floor, then writes you in at the bottom. |
-| 2 | **A Fire of Your Own** | Bram | Light a campfire and set down a bed | What falling costs: you wake again, and part of your memory fades. A fire and a bed of your own anchor you. |
-| 3 | **Pell's Ledger** | Pell | Bring 4 slime gel for ink | The ledger of ten thousand names and its crosses. Pell writes you in as 10,001, and another diver's cross disappears. The ledger has never given one back before. |
-| 4 | **The Margin Speaks** | Nettle | Find a hidden cache | Nettle sees the gold writing too. It leads you to a torn page: "The tower was built for ten thousand and one." |
-| 5 | **Teeth at the Treeline** | Ilsa | Defeat 3 rime wolves at night | Ilsa's lost party, and why wolves come every dusk. The floor remembers what it takes. |
-| 6 | **An Edge Worth Carrying** | Bram | Forge the Iron Blade | The cap. Bram watches your strength rise when his has not moved in weeks. He asks you to keep it quiet. |
-| 7 | **Not Alone** | Nettle | Invite a wanderer to your party and win a duel | Every diver who faded had gone out alone. Fading is what happens when nobody remembers you. |
-| 8 | **The Barrow Remembers** | Ilsa | Clear the Barrow trial | The last warden carries Corin's split-pine shield. The floor keeps what it takes and sends it back. |
-| 9 | **Hold the Line** | Pell | Defend the camp from a raid | Crosses keep vanishing, and the floor answers by attacking the camp in daylight. The Lattice marks you as an error. |
+| 1 | **The Unwritten** | Ilsa | Defeat 3 static slimes | You woke forty days late with a phone that has no account. Ilsa makes you prove you are a diver and not something the city made, then writes you in at the bottom of the Registry. |
+| 2 | **A Place of Your Own** | Bram | Light a campfire and set down a bed | What falling costs: you wake again, and part of your memory of the real world fades. No apartment door opens for a diver, so a fire and a bed of your own anchor you. |
+| 3 | **Pell's Ledger** | Pell | Bring 4 slime gel for printer ink | The printed roster of ten thousand names and its crosses. Pell writes you in as 10,001, and another diver's cross disappears. The ledger has never given one back before. |
+| 4 | **The Margin Speaks** | Nettle | Find a hidden cache | Nettle sees the violet writing too. It leads you to a torn page: "The city was built for ten thousand and one." |
+| 5 | **Teeth After Dark** | Ilsa | Defeat 3 rime wolves at night | Ilsa's lost crew, and why wolves come down from the hills every dusk. The city remembers what it takes. |
+| 6 | **An Edge Worth Carrying** | Bram | Forge the Iron Blade | The cap. Bram watches your strength rise when his has not moved in weeks. He asks you not to post it. |
+| 7 | **Not Alone** | Nettle | Party up and win a duel | Every diver who faded had gone out alone. Fading is what happens when nobody remembers you. |
+| 8 | **Under the Streets** | Ilsa | Clear the first encounter of the Undercity Rift | Through the Sakura Park fountain is the subway that never opened. The Conductor of the Static Choir carries Corin's split-pine shield. The city keeps what it takes and sends it back. |
+| 9 | **Hold the Line** | Pell | Defend the plaza from a raid | Crosses keep vanishing, and the city answers by attacking the plaza in daylight. The Lattice marks you as an error. |
 | 10 | **The Hollow's Bell** | Ilsa | Ring the bell and defeat the Hollow | The Hollow was made of Ilsa's five friends. When it breaks they are heard one last time and their crosses leave the ledger. The gate opens. |
 
-Each chapter opens with a spoken scene from the quest giver, shows a chapter banner when you accept, pays XP, coins, items and camp standing, and ends with a line from the Margin that only you can see. Finished chapters can be re-read in MENU → Status → Story. Finishing Act I earns the title **the Unwritten**.
+### Between the chapters: the people you climb with
+
+The Social app on your phone keeps the other divers: eighteen of them, each with their own hours, voice and crew. Ask them what they remember of the real world and they answer: a dog, a blue school roof, a song without words. Bonds you build with them are the story's own idea made playable: the one who climbs alone is the one who forgets.
 
 ## Act II · Ashfall (Floor 2) · in the game
 

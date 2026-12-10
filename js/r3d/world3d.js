@@ -868,10 +868,10 @@ export async function createR3D(G) {
       if (showing !== md) { showing = md; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.06, w, h); } }
     else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
     // story scenes: the camera drops to a low two-shot of you and whoever is speaking, from the side you were already looking from
-    if (!show) { const cn = G.cine; if (cn) { if (cineN !== cn) { const a = Math.atan2(cn.y - P.y, cn.x - P.x), y1 = -a + 0.38, y2 = Math.PI - a - 0.38, d1 = Math.abs(Math.atan2(Math.sin(y1 - cam.yaw), Math.cos(y1 - cam.yaw))), d2 = Math.abs(Math.atan2(Math.sin(y2 - cam.yaw), Math.cos(y2 - cam.yaw))); cineYaw = d1 < d2 ? y1 : y2; cineN = cn; } }
+    if (!show) { const cn = G.cine; if (cn) { if (cineN !== cn) { const a = Math.atan2(cn.y - P.y, cn.x - P.x), b0 = Math.atan2(-Math.cos(a), -Math.sin(a)), y1 = b0 + 0.42, y2 = b0 - 0.42, d1 = Math.abs(Math.atan2(Math.sin(y1 - cam.yaw), Math.cos(y1 - cam.yaw))), d2 = Math.abs(Math.atan2(Math.sin(y2 - cam.yaw), Math.cos(y2 - cam.yaw))); cineYaw = d1 < d2 ? y1 : y2; cineN = cn; } }
       cineK += ((cn ? 1 : 0) - cineK) * Math.min(1, dt * (cn ? 2.6 : 4)); if (!cn && cineK < 0.002) cineN = null;
-      if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.45 + n.x * 0.55) / TS, mz = (P.y * 0.45 + n.y * 0.55) / TS, sep = Math.hypot(n.x - P.x, n.y - P.y) / TS;
-        tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.12 * PS - tgt.y) * e; dist += ((2.6 + sep * 0.75) * PS - dist) * e; pitch += (0.1 - pitch) * e;
+      if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.25 + n.x * 0.75) / TS, mz = (P.y * 0.25 + n.y * 0.75) / TS, sep = Math.min(4, Math.hypot(n.x - P.x, n.y - P.y) / TS);
+        tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.22 * PS - tgt.y) * e; dist += (sep * 0.75 + 1.25 - dist) * e; pitch += (0.08 - pitch) * e;
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;

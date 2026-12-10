@@ -1,16 +1,16 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.34.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.35.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
 
 ## 1. Being online together
 
 - [ ] **Real servers.** Today "other players" are five simulated wanderers, plus your own other browser tabs. Nothing crosses the internet. This is the largest gap and it blocks most of this section (roadmap M3).
 - [ ] Accounts, login, cloud saves. Saves live in one browser.
-- [ ] Friends list that survives a session, and seeing who is online.
-- [ ] Guilds or clans, with a guild chat, a rank ladder and a shared bank.
-- [ ] Looking-for-group and matchmaking for dungeons.
-- [ ] Mail between players.
+- [x] Friends list that survives a session, with who is online, bonds and messages (v0.35, with simulated players until servers land).
+- [x] Crews (guilds): crew chat, a rank ladder, a shared bank, weekly goals and perks (v0.35).
+- [~] A group finder fills your party for the Rift (v0.35). No cross-player matchmaking yet.
+- [~] Mail: daily gifts, Rift reports and presents from friends (v0.35). No player-to-player mail yet.
 - [ ] Auction house or player market.
 - [~] **Trade.** You can hand one item at a time to another player. There is no two-sided trade window where both sides agree.
 - [~] **Chat.** Local chat with speech bubbles, /w whispers, /p party chat, and a history with channel tabs (v0.12.14). No guild or world channels, no mute or report.
@@ -36,13 +36,13 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 
 - [x] Main story (The Long Dive, 50 chapters), camp-folk quest chains, repeatable job board.
 - [~] **Dungeons.** Every floor has a wave trial with a warden (v0.7.5, Floors 3 to 5 in v0.12). Still no instanced dungeons with rooms, trash packs and several bosses.
-- [~] World bosses on a timer: each floor boss rises every third night, and story raids gather the wanderers. No 10- or 20-player raid instances.
+- [~] World bosses on a timer, and the Undercity Rift (v0.35): a three-encounter raid for a party of three on three difficulties with weekly loot. No 10- or 20-player raids.
 - [~] Bosses: five floor bosses (the Hollow, the Cinder Stag, the Tide Warden, the Mirror, the Lattice), plus five trial wardens, all fought in the open world.
 - [x] Rare named monsters with guaranteed loot.
 - [~] Monster variety: six body types, renamed and retinted per floor over five floors.
 - [~] Zones: five floors (Frostmere, Ashgrove, Tidewood, Glassreach, the Spire). No towns, caves, interiors you enter, or underwater areas.
 - [~] Reputation: camp standing with five ranks (v0.8.2); the job board refills as you go. Frostfest runs through December (v0.12.18), and a weekly bounty tops the job board (v0.12.20). No rival factions.
-- [~] Story: The Long Dive, all 50 chapters over five floors, with an ending choice (v0.12.3). No cutscenes yet.
+- [~] Story: The Long Dive, all 50 chapters over five floors, with an ending choice (v0.12.3). Chapters play as cinematic scenes with a camera two-shot (v0.35). Act I rewritten for modern Aozora. No voice acting.
 - [x] Exploration rewards: six hidden caches per floor (v0.12.3), and named lands on every floor that give discovery XP and fill in the map (v0.12.9).
 - [~] Minigames: fishing, and the elk run, an eight-gate race round the camp against your best time (v0.12.13). No cooking contests or card games.
 
