@@ -57,7 +57,13 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
             cGlass = sky * (0.35 + 0.65 * fr) * (0.8 + 0.4 * fract(h * 5.3));
             diffuseColor.rgb = mix(c, mix(c * vec3(0.32, 0.38, 0.5), vec3(0.85, 0.82, 0.8), curtain * 0.6), cWin);
             // ground contact: walls darken a little toward the pavement, and catch a touch more sky up top
-            diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vCH)) * mix(1.0, 1.06, smoothstep(4.0, 14.0, vCH)); }`
+            diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vCH)) * mix(1.0, 1.06, smoothstep(4.0, 14.0, vCH));
+            // plain walls: floor bands, panel seams, and faint rain streaks, drawn in world space and faded out with distance
+            float wall = (1.0 - cWin) * (1.0 - smoothstep(0.4, 0.6, abs(N.y)));
+            if (wall > 0.0) { vec3 Tg = normalize(vec3(-N.z, 0.0, N.x) + 1e-5); float u = dot(vCW, Tg), v = vCH; float fw = length(fwidth(vec2(u, v))), near = 1.0 - smoothstep(0.04, 0.16, fw);
+              float band = 1.0 - smoothstep(0.0, 0.035, abs(fract(v / 1.15) - 0.02)), seam = 1.0 - smoothstep(0.0, 0.02, abs(fract(u / 2.3) - 0.5));
+              float hs = fract(sin(floor(u * 3.0) * 91.7) * 4375.85), streak = smoothstep(0.62, 1.0, hs) * smoothstep(0.0, 1.0, fract(-v / 1.15)) * 0.08;
+              diffuseColor.rgb *= 1.0 - wall * near * (band * 0.1 + seam * 0.07 + streak); } }`
           : road ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.85, min(c.r, min(c.g, c.b))); float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); cGlass = c * step(0.55, (mx - mn) / max(mx, 0.01)) * step(0.3, mx) * 0.9; }`
           : `diffuseColor.rgb = mix(diffuseColor.rgb, sky, 0.12 + 0.5 * fr); cGlass = sky * fr * 0.25;`}
         }`)

@@ -163,7 +163,8 @@ export function genWorld(seed, floor = 1) {
     for (const [a, b, f] of [[0, -HB, 2], [0, HB, 0], [-HB, 0, 1], [HB, 0, 3]]) { const i = cx + a, j = cy + b; if (landT(i, j) && lot[j * N + i] !== 2) add({ type: 'lamppost', x: i * T + 8, y: j * T + 8, r: 3, solid: true, n: lampN++, city: true, face: f }); }
     // benches, drinks machines, bins, hydrants and the odd bus shelter along the kerb, either side of the light
     if (bx || by) for (const [a, b, f] of [[0, -HB, 2], [0, HB, 0], [-HB, 0, 1], [HB, 0, 3]]) for (const off of [-3, 3]) { const u = a ? 0 : off, v = a ? off : 0, i = cx + a + u, j = cy + b + v; if (!landT(i, j) || lot[j * N + i] === 2) continue;
-      const q = r(), kind = q < 0.1 && off < 0 ? 'bus' : q < 0.32 ? 'bench' : q < 0.5 ? 'vend' : q < 0.66 ? 'bin' : q < 0.78 ? 'hydrant' : q < 0.86 ? 'bollards' : null; if (!kind) continue;
+      const q = r(), kind = q < 0.1 && off < 0 ? 'bus' : q < 0.28 ? 'bench' : q < 0.44 ? 'vend' : q < 0.54 ? 'bin' : q < 0.62 ? 'hydrant' : q < 0.68 ? 'bollards' : null;
+      if (!kind) { add({ type: 'tree', x: i * T + 8, y: j * T + 8, r: 4, solid: true, hp: 4, max: 4, v: (r() * 4) | 0, kind: r() < 0.6 ? 'blossom' : 'oak', oak: true, street: true }); continue; } // a street tree, sakura more often than not
       add({ type: 'furn', kind, x: i * T + 8, y: j * T + 8, r: kind === 'bus' ? 0 : 3, solid: kind !== 'bus', face: f, n: (r() * 8) | 0 }); }
     for (const [a, b] of [[-HB, -HB], [HB, HB]]) { const i = cx + a, j = cy + b; if (landT(i, j) && lot[j * N + i] !== 2) add({ type: 'tlight', x: i * T + 8, y: j * T + 8, r: 3, solid: true, face: a < 0 ? 1 : 3 }); } }
   // parked cars along the kerbs, nose to tail, gaps between
