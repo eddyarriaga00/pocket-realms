@@ -683,6 +683,29 @@ export async function createR3D(G) {
     if (nk > 0.2) lightAt(lx, ly + 1.2, lz, '#e8f4ff', 4 * nk, 5);
     if (Math.hypot(x - tgt.x, z - tgt.z) < 40) lightAt(x, y + 0.6, z, ph < 0.5 ? '#ff3a55' : '#3a7bff', 2.5, 6);
   }
+  // squad cars from the wanted system: the city kit's police car with a light bar that strobes red and blue, a glow on
+  // the road under it at night, and a little lean into its turns
+  const crz = new Map(), _crR = new T.MeshBasicMaterial({ color: '#ff2f55', toneMapped: false }), _crB = new T.MeshBasicMaterial({ color: '#2f6bff', toneMapped: false }), _crO = new T.MeshBasicMaterial({ color: '#30343f' });
+  function mkCruiser() {
+    const g = new T.Group(), m = cityPiece('car/police', 0.95, 0); if (m) { carLights(m); g.add(m); }
+    const bar = new T.Group(); bar.position.set(0, 0.78, -0.05); g.add(bar); bar.add(new T.Mesh(new T.BoxGeometry(0.62, 0.06, 0.16), _crO));
+    const r = new T.Mesh(new T.BoxGeometry(0.26, 0.1, 0.15).translate(-0.16, 0.06, 0), _crR), b = new T.Mesh(new T.BoxGeometry(0.26, 0.1, 0.15).translate(0.16, 0.06, 0), _crB); bar.add(r, b);
+    const fl = new T.MeshBasicMaterial({ color: '#ff2f55', map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false }), fs = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff2f55', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+    fs.scale.setScalar(1.4); fs.position.set(0, 0.9, -0.05); g.add(fs);
+    const pool = new T.Mesh(new T.PlaneGeometry(4.4, 4.4).rotateX(-Math.PI / 2), fl); pool.position.y = 0.04; pool.renderOrder = 3; g.add(pool);
+    scene.add(g); return { g, r, b, fs, pool, lean: 0, a: null };
+  }
+  function cruiserDraw(dt, t) {
+    const list = G.cruisers || [], seen = new Set();
+    for (const c of list) { let F = crz.get(c.id); if (!F) { F = mkCruiser(); crz.set(c.id, F); } seen.add(c.id);
+      const x = c.x / TS, z = c.y / TS; F.g.position.set(x, hRaw(x, z) + 0.02, z); if (F.a === null) F.a = c.a; const da = Math.atan2(Math.sin(c.a - F.a), Math.cos(c.a - F.a)); F.a += da * Math.min(1, dt * 10);
+      F.lean += (Math.max(-0.12, Math.min(0.12, -da * 0.9 * Math.min(1, Math.abs(c.v) / 120))) - F.lean) * Math.min(1, dt * 6); F.g.rotation.set(0, F.a, F.lean, 'YXZ');
+      F.g.visible = !chunks || chunks.visAt(x, z); const ph = (t * 3.1 + (c.id * 7) % 1) % 1, red = ph < 0.5, nk = NIGHT.value;
+      F.r.visible = red || ph > 0.92; F.b.visible = !red || ph < 0.08; F.fs.material.color.set(red ? '#ff2f55' : '#2f6bff'); F.fs.material.opacity = 0.55 + nk * 0.45;
+      F.pool.material.color.set(red ? '#ff2f55' : '#2f6bff'); F.pool.material.opacity = 0.18 + nk * 0.5;
+      if (F.g.visible && Math.hypot(x - tgt.x, z - tgt.z) < 30) lightAt(x, hRaw(x, z) + 1.4, z, red ? '#ff2f55' : '#2f6bff', 2 + nk * 3, 6); }
+    for (const [id, F] of crz) if (!seen.has(id)) { scene.remove(F.g); crz.delete(id); }
+  }
   function wbDraw(dt, t) {
     const v = G.wboss; if (!v) { if (wbFx) wbFx.g.visible = false; return; } const d = Math.hypot(v.x - tgt.x, v.y - tgt.z); if (d > 110 && !wbFx) return; if (!wbFx) wbFx = mkWb(v);
     const F = wbFx; F.g.visible = d < 110; if (!F.g.visible) { for (const q of F.tel) q.d.visible = false; for (const m of F.spk) m.visible = false; for (const q of F.pyl) q.p.visible = q.link.visible = false; return; }
@@ -1136,7 +1159,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
