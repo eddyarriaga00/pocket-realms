@@ -274,10 +274,10 @@ const cam = { x: P.x, y: P.y, lx: 0, ly: 0 };
 /* ---------- other people ---------- */
 const net = new Net(); net.floor = FLOOR;
 const BOTS = [
-  ['Mira', { style: 'long', hair: 'ink', coat: 'crimson', eye: '#d04a3c', scarf: ['#e0b23a', '#9a7420'] }],
+  ['Mira', { style: 'long', hair: 'ink', coat: 'crimson', eye: '#d04a3c', scarf: ['#ff5a7a', '#a8324a'] }],
   ['tobi_77', { style: 'spiky', hair: 'chestnut', coat: 'forest', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] }],
   ['Kestrel', { style: 'pony', hair: 'gold', coat: 'violet', eye: '#9a5ae0', scarf: ['#b47cff', '#6b44b0'] }],
-  ['ashfern', { style: 'short', hair: 'ember', coat: 'amber', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] }],
+  ['ashfern', { style: 'short', hair: 'ember', coat: 'amber', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] }],
   ['Duun', { style: 'spiky', hair: 'moss', coat: 'snow', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] }],
 ];
 const LINES = {
@@ -1878,7 +1878,7 @@ const NPC_DEFS = {
           offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
     { id: 'pell', name: 'Pell', role: 'Trader', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
       idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, 'mount:elk': 120, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
-    { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0a02a', scarf: ['#ff7aa8', '#b0456c'] },
+    { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'If it moves, it stews. If it does not move, it garnishes.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
           offer: 'Hungry people make bad decisions. Hunt a hare or two, cook the meat at a fire, and bring me three for the pot.', wait: 'Stand by a lit fire with raw meat and tap Cook.', done: 'Mm. A bit burnt. Perfect. Have some berries for the road.' },

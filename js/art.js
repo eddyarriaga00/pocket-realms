@@ -100,8 +100,8 @@ export const HAIR_COLS = {
   gold: ['#f2d06a', '#c49a38', '#fff2b8'], azure: ['#6aa8f2', '#3f6fb8', '#b8dbff'],
 };
 export const COAT_COLS = {
-  night: ['#2a3550', '#1b2238', '#8fd3ff'], snow: ['#e6ecf5', '#b4c0d4', '#d8403a'], crimson: ['#a8323a', '#6e1f2a', '#f2c65a'],
-  forest: ['#3f7a52', '#28543a', '#e9d9a0'], violet: ['#6a4fa8', '#43307a', '#dccfff'], amber: ['#b8782e', '#7d4f1d', '#fff0c0'],
+  night: ['#2a3550', '#1b2238', '#8fd3ff'], snow: ['#e6ecf5', '#b4c0d4', '#d8403a'], crimson: ['#a8323a', '#6e1f2a', '#ffc4d4'],
+  forest: ['#3f7a52', '#28543a', '#d6f5e0'], violet: ['#6a4fa8', '#43307a', '#dccfff'], amber: ['#b8782e', '#7d4f1d', '#fff0c0'],
 };
 export const EYE_COLS = ['#3b7be0', '#3fae6a', '#d04a3c', '#9a5ae0', '#e0a02a', '#5a6078'];
 export const SCARF_COLS = [['#d8403a', '#8f2430'], ['#47b8ff', '#2a6fb0'], ['#e0b23a', '#9a7420'], ['#b47cff', '#6b44b0'], ['#7be08f', '#3f8f52'], ['#ff7aa8', '#b0456c']];
