@@ -1553,6 +1553,9 @@ function useAction() {
   { const tq = !boss && !P.pk && TTR.near(); if (tq) return { k: 'Time trial', tq }; }
   { const tg = !boss && !P.pk && TAGS.near(); if (tg) return { k: 'Spray', tg }; }
   { const ms = !boss && !P.pk && !P.car && METRO.near(); if (ms) return { k: 'Metro', ms }; }
+  if (P.sit) return { k: 'Stand' };
+  { const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) return { k: 'Drink', vm }; }
+  { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) return { k: 'Sit', bn }; }
   { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) return { k: 'Order', fs }; }
   if (P.pk) return { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : 'Climbing' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
@@ -1590,6 +1593,9 @@ function use() {
   if (a.k === 'Spray') { TAGS.start(a.tg); return; }
   if (a.k === 'Order') { EATS.open(a.fs); return; }
   if (a.k === 'Metro') { METRO.open(a.ms); return; }
+  if (a.k === 'Drink') { buyDrink(a.vm); return; }
+  if (a.k === 'Sit') { const b = a.bn, th = [0, -Math.PI / 2, Math.PI, Math.PI / 2][b.face || 0], fa = Math.atan2(Math.cos(th), Math.sin(th)); /* the seat looks along the bench's own +z */ P.sit = { x: b.x, y: b.y, t: 0 }; P.x = b.x + Math.cos(fa) * 2; P.y = b.y + Math.sin(fa) * 2; P.angle = fa; P.face = faceAngle(fa); sfx('rustle'); toast('You sit and watch the city go by. Move to stand up.', 1800); return; }
+  if (a.k === 'Stand') { P.sit = null; return; }
   if (a.k === 'Time trial') { TTR.start(a.tq); const o = TTR.run && a.tq.pts[0]; if (o) { P.angle = Math.atan2(o[1] * T - P.y, o[0] * T - P.x); r3 && r3.recentre && r3.recentre(); } return; }
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
   if (a.k === 'Drive') { enterCar(a.cr); return; }
@@ -1650,7 +1656,7 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
 }
 function perk(k) { return !!((P.stats.civic || {}).perks || {})[k]; } // classes passed at the Academy (js/civic.js)
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
-const USE_ICON = { Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
+const USE_ICON = { Drink: '🥤', Sit: '🪑', Stand: '🧍', Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
   const [food0, hp0, col, warm] = FOOD[k], kk = k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1, food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
@@ -3186,7 +3192,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.60.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.61.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3896,7 +3902,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); sitTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3955,7 +3961,7 @@ function hud(dt) {
 // skill buttons take a cool or pink accent in the HUD (the world effects keep their own colours)
 const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#ff8a7a', cross: '#ff7aa8' };
 // the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
-const USE_LABEL = { Metro: ['Metro', 'Sakura Line', 'hand'], Order: ['Order', 'Street food', 'hand'], Spray: ['Spray', 'Neon tag', 'pen'], 'Grab cash': ['Grab', 'Cash bag', 'key'], 'Open chest': ['Open', 'Chest', 'key'], 'Time trial': ['Start', 'Time trial', 'flag'], Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
+const USE_LABEL = { Drink: ['Buy', 'Drink · $2', 'hand'], Sit: ['Sit', 'Bench', 'hand'], Stand: ['Stand', 'Up you get', 'hand'], Metro: ['Metro', 'Sakura Line', 'hand'], Order: ['Order', 'Street food', 'hand'], Spray: ['Spray', 'Neon tag', 'pen'], 'Grab cash': ['Grab', 'Cash bag', 'key'], 'Open chest': ['Open', 'Chest', 'key'], 'Time trial': ['Start', 'Time trial', 'flag'], Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
   Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
@@ -4037,6 +4043,19 @@ function gateAt() {
 function gateGround(x, y) { // land under a 7-tile clearing, off the roads, with nothing solid or leafy right where the Gate stands
   for (let b = -48; b <= 48; b += 16) for (let a = -48; a <= 48; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST && t !== STONE) || (world.road && world.road[j * N + i])) return false; }
   return !world.objects.some(o => !o.gone && (o.solid || /tree|pine|oak|birch|willow|rock/.test(o.type || '')) && Math.abs(o.x - x) < 44 && Math.abs(o.y - y) < 40);
+}
+function nearObj(f, r) { let best = null, bd = r; nearObjects(P.x, P.y, r, o => { if (!o.gone && f(o)) { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; best = o; } } }); return best; }
+const DRINKS = [['Ramune', '#8fd3ff', 'heal', 22], ['Melon Soda', '#5fe0c8', 'heal', 16], ['Canned Coffee', '#c99a7a', 'food', 25], ['Peach Tea', '#ff9ab8', 'heal', 18], ['Ion Water', '#cfe8ff', 'heal', 26]];
+function buyDrink(vm) {
+  if (P.inv.coin < 2) { toast('A drink is $2.'); sfx('deny'); return; }
+  P.inv.coin -= 2; const D = DRINKS[(Math.random() * DRINKS.length) | 0]; sfx('coin'); setTimeout(() => sfx('can'), 250);
+  if (D[2] === 'heal') P.hp = Math.min(P.maxHp, P.hp + D[3]); P.food = Math.min(100, (P.food || 0) + (D[2] === 'food' ? D[3] : 6));
+  P.stats.drinks = (P.stats.drinks || 0) + 1; burst(vm.x, vm.y - 14, D[1], 10, 40, 0.5, -20); float(P.x, P.y - 40, `🥤 ${D[0]}${D[2] === 'heal' ? ` +${D[3]} HP` : ' · refreshed'}`, D[1], true);
+}
+function sitTick(dt) { // on a bench: still, slowly healing, up again the moment you move or anything happens
+  const S = P.sit; if (!S) return; S.t += dt;
+  if ((P.moving && S.t > 0.4) || P.car || P.dead || boss || P.riding || P.pk) { P.sit = null; return; }
+  if (P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + dt * 4); P.warm = Math.min(100, (P.warm || 0) + dt * 2);
 }
 function cityGuard(dt) { // wild things that chase you to the kerb stop at the edge and fall back; deep inside, they melt away
   if (!cityFloor()) return;

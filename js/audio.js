@@ -131,6 +131,7 @@ const SFX = {
   bossDie: () => { for (let i = 0; i < 6; i++) tone({ type: 'square', f: 880 - i * 110, f2: 60, dur: 0.3, vol: 0.12, at: i * 0.09 }); noise({ dur: 1.2, vol: 0.3, f: 2000, f2: 100, q: 0.5 }); },
   craft: () => { noise({ dur: 0.06, vol: 0.12, f: 900, q: 2 }); [659, 784, 1047, 1319].forEach((f, i) => bell(f, 0.06 + i * 0.065, 0.06, 0.3)); },
   build: () => { noise({ dur: 0.07, vol: 0.22, f: vary(520), q: 2 }); tone({ type: 'sine', f: 190, f2: 90, dur: 0.12, vol: 0.16 }); noise({ dur: 0.05, vol: 0.1, f: 2400, q: 1.2, at: 0.07 }); bell(vary(880, 0.04), 0.08, 0.035, 0.18); },
+  can: () => { tone({ type: 'triangle', f: 190, f2: 90, dur: 0.12, vol: 0.14 }); noise({ dur: 0.09, vol: 0.12, f: 900, q: 2, at: 0.02 }); noise({ dur: 0.05, vol: 0.06, f: 3000, q: 3, at: 0.12 }); },
   train: () => { [988, 1175, 1319, 1568, 1319, 1760].forEach((f, i) => bell(f, i * 0.15, 0.05, 0.45)); noise({ dur: 2.0, vol: 0.16, f: 150, f2: 90, q: 0.6, type: 'lowpass', at: 0.8, a: 0.3 }); for (let i = 0; i < 7; i++) noise({ dur: 0.05, vol: 0.1, f: 700, q: 3, at: 1.0 + i * 0.17 }); },
   eat: () => { for (let i = 0; i < 3; i++) noise({ dur: 0.04, vol: 0.12, f: vary(1400), q: 3, at: i * 0.08 }); },
   quest: () => { [659, 784, 988, 1319].forEach((f, i) => bell(f, i * 0.09, 0.07, 0.4)); bell(1976, 0.4, 0.04, 0.7); },
