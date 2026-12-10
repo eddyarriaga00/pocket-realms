@@ -1034,3 +1034,23 @@ body.r3d .buff.dish{color:#fff;border-color:color-mix(in srgb,var(--c) 60%,trans
 .cabTo i{font-style:normal;font-size:20px}.cabTo b{font:800 13px system-ui;display:grid}.cabTo b small{font:500 10.5px system-ui;opacity:.65}.cabTo em{font-style:normal;font:900 13px system-ui;color:#ff9ae0}.cabTo:active{transform:scale(.98)}
 .cabIc{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(140deg,#ff6ad5,#7a3ad8);color:#fff;font-style:normal}.cabIc svg{width:24px;height:24px}
 #cabCard .cabIc{width:34px;height:34px}.cabHero .cabIc{width:46px;height:46px}.cabHero .cabIc svg{width:30px;height:30px}
+/* Chirp social feed */
+.chirp{display:grid;gap:9px;color:#eef2ff;font-family:system-ui}
+.chHead{display:grid;gap:6px;padding:11px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(255,106,213,.22),rgba(90,58,216,.3))}
+.chHead b{font:900 20px system-ui;letter-spacing:-.3px}.chHead small{display:block;font-size:11px;opacity:.75}
+.chHead span{display:flex;gap:5px;flex-wrap:wrap}.chHead em,.chPost em{font-style:normal;color:#ff9be3;font-weight:700}
+.chHead span em{font-size:10.5px;padding:2px 7px;border-radius:99px;background:rgba(255,106,213,.16)}
+.chCompose{display:grid;gap:5px;padding:9px;border-radius:14px;background:rgba(255,255,255,.05)}
+.chCompose small{font-size:10.5px;opacity:.7;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.chCompose>div{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -9px;padding:0 9px}.chCompose>div::-webkit-scrollbar{display:none}
+.chCompose button{all:unset;cursor:pointer;flex:0 0 auto;max-width:210px;white-space:normal;font-size:12px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.08);line-height:1.3}
+.chCompose button:active{background:rgba(255,106,213,.3)}
+.chTrend{font-size:12px;padding:8px 10px;border-radius:12px;background:linear-gradient(90deg,rgba(255,79,123,.25),rgba(255,106,213,.1));line-height:1.35}
+.chList{display:grid;gap:2px}
+.chPost{display:grid;grid-template-columns:36px 1fr;gap:9px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
+.chPost>i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font:900 15px system-ui;background:color-mix(in srgb,var(--c) 30%,#1a1d33);border:2px solid var(--c)}
+.chPost b{display:block;font:800 13px system-ui}.chPost b small{font-weight:500;font-size:10.5px;opacity:.6;margin-left:5px}
+.chPost p{margin:3px 0 5px;font-size:13px;line-height:1.38}.chPost u{text-decoration:none;color:#8fd3ff;font-weight:700}
+.chPost button{all:unset;cursor:pointer;font-size:12px;opacity:.75;padding:2px 8px 2px 0}.chPost button.on{color:#ff6ad5;opacity:1}
+.chPost.me{background:rgba(255,106,213,.07);border-radius:12px}.chPost.hot{background:rgba(255,79,123,.08);border-radius:12px}
+.chEmpty{opacity:.6;text-align:center;padding:24px}

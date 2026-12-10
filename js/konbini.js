@@ -52,7 +52,7 @@ const TIPS = {
     'Relic sets of four beat four strong odd pieces.', 'The Hollow waits beyond the city. Meet it on open ground.'],
 };
 export function initKonbini(api) {
-  const { P, T, sfx, toast, float, burst, save, banner, gainXP, crime, armed, door, onOpen, recentre, day, busy, onRob } = api;
+  const { P, T, sfx, toast, float, burst, save, banner, gainXP, crime, armed, door, onOpen, recentre, day, busy, onRob, onBuy } = api;
   const OX = 8 * T, OY = 8 * T; // the room's north-west corner, in world px: a deep-water corner nobody reaches
   const K = () => (P.stats.kon ||= { own: {}, snacks: {}, robDay: -1, spent: 0 });
   let inside = false, out = null, inT = 0, basket = [], el = null, sec = null, scan = null, rob = null, alarm = 0, hey = 0, clerkSay = '', sayT = 0, mood = 0;
@@ -146,6 +146,7 @@ export function initKonbini(api) {
   /* ---------- what a thing does once it is yours ---------- */
   function grant(I, stolen) {
     const fx = I.fx, k = K();
+    if (fx.own && !stolen && onBuy && (fx.own === 'bag' || fx.own === 'laptop')) onBuy(fx.own);
     if (fx.own) {
       if (fx.own === 'bag') { k.own.bag = fx.v; toast(`🎒 ${I.name}: on your back. Cash finds +10%.`, 2400); }
       else if (fx.own === 'laptop') { k.own.laptop = Math.max(k.own.laptop || 0, fx.v); toast(`💻 ${I.name}: open the Laptop app on your phone.`, 2600); }
