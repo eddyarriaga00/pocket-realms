@@ -705,3 +705,11 @@ body.tuning #tune { display: block; animation: tuIn .28s cubic-bezier(.2, .9, .3
 .wmini:nth-child(2) { animation-delay: .05s; } .wmini:nth-child(3) { animation-delay: .1s; } .wmini:nth-child(4) { animation-delay: .15s; } .wmini:nth-child(5) { animation-delay: .2s; } .wmini:nth-child(6) { animation-delay: .25s; } .wmini:nth-child(7) { animation-delay: .3s; } .wmini:nth-child(8) { animation-delay: .35s; } .wmini:nth-child(9) { animation-delay: .4s; } .wmini:nth-child(10) { animation-delay: .45s; }
 /* stunt jump: the HUD steps away while the car is in the air */
 body.stunt #hud > :not(#toast):not(#banner), body.stunt #ui, body.stunt #combo, body.stunt #bRadio, body.stunt #radioCard, body.stunt #heroes { visibility: hidden !important; }
+/* time trial clock */
+#tthud { position: fixed; top: calc(env(safe-area-inset-top) + 226px); left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 18px 7px; border-radius: 16px; background: linear-gradient(180deg, rgba(40, 18, 70, .78), rgba(20, 12, 44, .78)); border: 1px solid rgba(255, 122, 217, .55); box-shadow: 0 0 18px rgba(255, 122, 217, .35); color: #fff; }
+#tthud small { font: 800 9px system-ui; letter-spacing: .18em; text-transform: uppercase; color: #ffb3ea; }
+#tthud b { font: 900 28px/1 ui-rounded, system-ui; font-variant-numeric: tabular-nums; } #tthud b i { font-size: 14px; font-style: normal; opacity: .7; margin-left: 2px; }
+#tthud span { font: 700 12px system-ui; opacity: .85; }
+#tthud.low b { color: #ff6a8a; animation: warnBlink .5s steps(2) infinite; }
+#tthud.count { background: none; border: 0; box-shadow: none; top: 34%; } #tthud.count b { font-size: 96px; color: #ffd6f3; text-shadow: 0 0 30px #ff7ad9; animation: ttPop .9s ease-out infinite; }
+@keyframes ttPop { from { transform: scale(1.5); opacity: 0; } 30% { transform: scale(1); opacity: 1; } }

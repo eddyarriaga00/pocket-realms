@@ -474,6 +474,30 @@ export async function createR3D(G) {
   function mkCourt(q) { const g = new T.Group(), st = tm('#8f98b0'); g.add(new T.Mesh(mergeGeo([0, 1, 2, 3, 4].map(k => { const a = k / 5 * 6.283; return new T.CylinderGeometry(0.09, 0.12, 0.42, 6).translate(Math.cos(a) * 1.05, 0.21, Math.sin(a) * 1.05); })), st));
     const ring = new T.Mesh(new T.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#8ff6ff', transparent: true, opacity: 0.12, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); ring.position.y = 0.04; g.add(ring);
     g.userData = { ring }; g.position.set(q.cx, gy(q.cx * TS, q.cy * TS), q.cy); scene.add(g); return g; }
+  // time trials: a dark monolith with a ring of light standing on its edge and a turning crystal inside it; while a trial
+  // runs, its orbs hang in the air, each in a spinning ring, the next one brightest with a thin beam over it
+  const ttMap = new Map(); let ttFx = null;
+  const mkTtFx = () => { const add = o => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide, ...o });
+    const ring = new T.TorusGeometry(0.42, 0.035, 8, 40), orbs = [];
+    for (let i = 0; i < 12; i++) { const g = new T.Group(), sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff9ae6', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })), rg = new T.Mesh(ring, add({ color: '#ffd0f2' }));
+      sp.scale.setScalar(0.9); g.add(sp, rg); g.visible = false; scene.add(g); orbs.push({ g, sp, rg }); }
+    const beam = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1, 8, 1, true).translate(0, 0.5, 0), add({ color: '#ff9ae6', opacity: 0.45 })); beam.scale.y = 30; beam.visible = false; scene.add(beam);
+    return { add, orbs, beam, base: mergeGeo([new T.CylinderGeometry(0.5, 0.6, 0.16, 6).translate(0, 0.08, 0), new T.BoxGeometry(0.34, 1.5, 0.22).translate(0, 0.9, 0)]), halo: new T.TorusGeometry(0.42, 0.04, 8, 40) }; };
+  function mkTt(q) { if (!ttFx) ttFx = mkTtFx(); const g = new T.Group(), b = new T.Mesh(ttFx.base, tm('#2a2440')); b.castShadow = true; g.add(b);
+    const rm = ttFx.add({ color: '#ff7ad9' }), ring = new T.Mesh(ttFx.halo, rm); ring.position.y = 2.05; g.add(ring);
+    const gem = new T.Mesh(new T.OctahedronGeometry(0.16, 0).scale(0.8, 1.3, 0.8), new T.MeshBasicMaterial({ color: '#ffb8ee', toneMapped: false })); gem.position.y = 2.05; g.add(gem);
+    const strip = new T.Mesh(new T.BoxGeometry(0.04, 1.2, 0.23), rm); strip.position.y = 0.9; g.add(strip);
+    g.userData = { ring, gem, rm }; g.position.set(q.x, gy(q.x * TS, q.y * TS), q.y); g.scale.setScalar(0.85); scene.add(g); return g; }
+  function ttDraw(t) {
+    for (const q of G.ttSites || []) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let g = ttMap.get(q.id); if (d > 70) { if (g) g.visible = false; continue; } if (!g) { g = mkTt(q); ttMap.set(q.id, g); }
+      g.visible = true; const u = g.userData; u.ring.rotation.y = t * 0.8; u.gem.rotation.y = -t * 1.6; u.gem.position.y = 2.05 + Math.sin(t * 2) * 0.05; u.rm.color.set(q.done ? '#b98bff' : '#ff7ad9'); u.rm.opacity = 0.7 + Math.sin(t * 3) * 0.2;
+      if (NIGHT.value > 0.3 && d < 25) lightAt(q.x, g.position.y + 2, q.y, '#ff7ad9', 2 * NIGHT.value, 4); }
+    const O = G.ttOrbs; if (!ttFx) { if (!O || !O.length) return; ttFx = mkTtFx(); }
+    let next = -1; (O || []).forEach((o, i) => { if (next < 0 && !o.got) next = i; });
+    ttFx.orbs.forEach((it, i) => { const o = O && O[i]; it.g.visible = !!o && !o.got; if (!it.g.visible) return; const y = gy(o.x * TS, o.y * TS) + o.alt + Math.sin(t * 2.4 + i) * 0.08, nx = i === next;
+      it.g.position.set(o.x, y, o.y); it.rg.rotation.set(t * 1.3 + i, t * 0.9, 0); it.sp.material.opacity = nx ? 1 : 0.5; it.g.scale.setScalar(nx ? 1.25 + Math.sin(t * 6) * 0.08 : 0.85); });
+    const n = next >= 0 && O[next]; ttFx.beam.visible = !!n; if (n) ttFx.beam.position.set(n.x, gy(n.x * TS, n.y * TS) + n.alt, n.y);
+  }
   // stunt ramps: a steel kicker on two legs, glowing chevrons up its face (pink until you clear it, teal after) and a lit lip
   const rampMap = new Map(); let rampFx = null;
   const mkRampFx = () => { const W = 2 * 0.78, L = 2.6, H = 0.95, sh = new T.Shape(); sh.moveTo(-L, 0); sh.lineTo(0, H); sh.lineTo(0, 0); sh.lineTo(-L, 0);
@@ -861,7 +885,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
