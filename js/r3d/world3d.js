@@ -573,7 +573,8 @@ export async function createR3D(G) {
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink || !!P.car });
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
-    for (const b of G.bots) { const c = person(b, look3(b.look || {}, { face: (b.name.length) % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
+    // in the city the other players dress for the street
+    for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#1e2028' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n, snap: 5 }); }
     for (const w of walkers) person(w, w.look, w.x * TS, w.z * TS, null, dt, {});
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
@@ -645,7 +646,7 @@ export async function createR3D(G) {
     const P = G.P; let n = 0;
     const put = (x, y, z, c, s) => { if (n >= PMAX) return; pPos[n * 3] = x; pPos[n * 3 + 1] = y; pPos[n * 3 + 2] = z; pCol[n * 3] = c.r; pCol[n * 3 + 1] = c.g; pCol[n * 3 + 2] = c.b; pSz[n++] = s; };
     for (const p of G.parts) { if (p.col === 'ghost') continue; if (p._z === undefined) p._z = (p.y + 10) / TS; const gyy = gy(p.x, p._z * TS); put(p.x / TS, gyy + Math.max(0, (p._z * TS - p.y)) * HK, p._z, colOf(p.col === 'smoke' ? '#c4ccda' : p.col), p.col === 'smoke' ? 0.3 : 0.07 * (p.sz || 1) + 0.05); }
-    for (const c of G.critters) { if (c.kind === 'fly') put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#d8ff78'), 0.05 + c.glow * 0.08); else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
+    for (const c of G.critters) { if (c.kind === 'fly') put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
     const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? 'rain' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
@@ -860,7 +861,7 @@ export async function createR3D(G) {
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45);
-    skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06); skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cTop, nk * 0.5); skyU.uCov.value = cl.blizzard ? 1 : FL === 2 ? 0.25 : FL === 5 ? 0.35 : 0.5;
+    skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75); skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cTop.clone().multiplyScalar(0.7), nk * 0.85); // by night: dark banks with moonlit edges skyU.uCov.value = cl.blizzard ? 1 : FL === 2 ? 0.25 : FL === 5 ? 0.35 : 0.5;
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
