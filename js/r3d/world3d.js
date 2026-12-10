@@ -653,7 +653,12 @@ export async function createR3D(G) {
   let stage = null, stageW = null; const FOCP = { x: 0, y: 0 };
   const hTop = (x, z) => { if (!Ht) return hRaw(x, z); x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = Math.round(x), j = Math.round(z); return Math.max(hRaw(x, z), Ht[j * (N + 1) + i]); };
   function stageAt() {
-    if (stageW === world && stage) return stage; stageW = world; const houses = world.objects.filter(o => o.type === 'house' || o.type === 'shrine' || o.type === 'gate' || o.type === 'trial'); const tiles = world.tiles, grid = world.grid, sx = world.spawn.x / TS, sz = world.spawn.y / TS; let best = -1e9;
+    if (stageW === world && stage) return stage; stageW = world; { const C = world.town && world.town.city; if (C) { // in the city: on the plaza, looking back past the hero at the beacon and the towers, with nothing in the way
+      const cx = C.si + 0.5, cz = C.sj + 0.5, solid = world.objects.filter(o => o.solid || o.type === 'stall' || o.type === 'furn');
+      const clear = (x0, z0, x1, z1, r) => { for (let f = 0; f <= 1; f += 0.1) { const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; if (solid.some(o => Math.hypot(o.x / TS - x, o.y / TS - z) < r + Math.min(1.6, (o.r || 4) / TS))) return false; } return true; };
+      for (const rr of [3.2, 3.6, 2.8]) for (let k = 0; k < 24; k++) { const a = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = cx + Math.sin(a) * rr, z = cz + Math.cos(a) * rr, x2 = x + Math.sin(a) * 2.6, z2 = z + Math.cos(a) * 2.6;
+        if (clear(x, z, x2, z2, 0.8)) return (stage = { x, z, yaw: a }); }
+      return (stage = { x: cx, z: cz + 3.2, yaw: 0 }); } } const houses = world.objects.filter(o => o.type === 'house' || o.type === 'shrine' || o.type === 'gate' || o.type === 'trial'); const tiles = world.tiles, grid = world.grid, sx = world.spawn.x / TS, sz = world.spawn.y / TS; let best = -1e9;
     const busy = (x, z) => { const i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) return 0; let n = 0; for (const o of grid[j * N + i]) if (!o.gone && (o.type === 'tree' || o.type === 'rock' || o.type === 'bush' || o.type === 'house' || o.type === 'block' || o.piece)) n++; return n; };
     for (let j = 4; j < N - 4; j += 2) for (let i = 4; i < N - 4; i += 2) {
       const d0 = Math.hypot(i - sx, j - sz); if (d0 < 7 || d0 > 40) continue; const t = tiles[j * N + i]; if (t !== GRASS && t !== SNOW && t !== FOREST) continue; { let rocky = false; for (let b = -3; b <= 3 && !rocky; b++) for (let a = -3; a <= 3; a++) { const q = tiles[(j + b) * N + i + a]; if (q === STONE || q <= WATER) { rocky = true; break; } } if (rocky) continue; }
