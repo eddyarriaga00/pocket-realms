@@ -578,6 +578,67 @@ export async function createR3D(G) {
     F.bags.forEach((g, i) => { const b = B && B[i]; g.visible = !!b; if (b) { g.position.set(b.x, gy(b.x * TS, b.y * TS), b.y); g.rotation.y = i * 1.3 + Math.sin(t * 2 + i) * 0.1; g.children[2].material.opacity = 0.45 + Math.sin(t * 4 + i) * 0.2; } });
     F.beam.visible = F.ring.visible = !!D; if (D) { const y = gy(D.x * TS, D.y * TS); F.beam.position.set(D.x, y, D.y); F.ring.position.set(D.x, y + 0.05, D.y); const k = (t * 0.7) % 1; F.ring.scale.setScalar(0.8 + k * 0.5); F.ring.material.opacity = 0.7 * (1 - k); F.beam.material.opacity = 0.14 + Math.sin(t * 3) * 0.05; if (NIGHT.value > 0.3) lightAt(D.x, y + 1.5, D.y, '#5affc8', 3 * NIGHT.value, 6); }
   }
+  // the Aether Prism: a ring of broken obelisks with a rune circle, a crystal core inside a shell of eight dark cubes that
+  // close round it, fall away when the shell breaks and orbit wide while its pylons feed it. Telegraphs are pink discs that
+  // fill before crystal spikes burst up; the shockwave is a ring on the ground; the beam a bar of light swung round
+  const WB_EL = { pyro: '#ff6a2b', hydro: '#4fb4ff', cryo: '#9fefff', electro: '#b57aff' }; let wbFx = null; const _wbc = new T.Color();
+  function mkWb(v) {
+    const g = new T.Group(), y0 = gy(v.x * TS, v.y * TS); g.position.set(v.x, y0, v.y); scene.add(g);
+    const add = (c, o = {}) => new T.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide, fog: false, ...o });
+    const obs = [], strips = [];
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2, h = 1.3 + ((i * 7) % 3) * 0.75, x = Math.cos(a) * (v.R + 0.6), z = Math.sin(a) * (v.R + 0.6), dy = gy((v.x + x) * TS, (v.y + z) * TS) - y0, tilt = (i % 2 ? 1 : -1) * 0.07;
+      const ob = new T.BoxGeometry(0.62, h, 0.62).translate(0, h / 2, 0); obs.push(ob.rotateZ(tilt).rotateY(-a).translate(x, dy - 0.05, z), new T.BoxGeometry(0.9, 0.22, 0.9).translate(0, 0.11, 0).rotateY(-a + 0.4).translate(x, dy - 0.05, z));
+      if (i % 3 !== 2) obs.push(new T.BoxGeometry(0.4, 0.32, 0.5).rotateZ(0.5).rotateY(-a).translate(x + Math.cos(a + 1.2) * 0.7, dy + 0.1, z + Math.sin(a + 1.2) * 0.7)); // a broken-off chunk at its foot
+      strips.push(new T.BoxGeometry(0.07, h * 0.62, 0.64).translate(0, h * 0.45, 0).rotateZ(tilt).rotateY(-a).translate(x, dy - 0.05, z)); }
+    const om = new T.Mesh(mergeGeo(obs), tm('#4b5068')); om.castShadow = om.receiveShadow = true; g.add(om);
+    const sm = add(WB_COL3, { opacity: 0.8 }); g.add(new T.Mesh(mergeGeo(strips), sm));
+    const rm = add(WB_COL3, { opacity: 0.35 }), rune = new T.Mesh(mergeGeo([new T.RingGeometry(v.R - 0.28, v.R - 0.12, 96), new T.RingGeometry(2.1, 2.22, 6), new T.RingGeometry(3.3, 3.36, 3), new T.RingGeometry(3.3, 3.36, 3).rotateZ(Math.PI)].map(q => q.rotateX(-Math.PI / 2))), rm); rune.position.y = 0.05; g.add(rune); const rune2 = rune, rune3 = rune;
+    // the core and its shell
+    const core = new T.Group(); g.add(core); const cm = new T.MeshBasicMaterial({ color: '#e8fdff', toneMapped: false }), gem = new T.Mesh(new T.OctahedronGeometry(0.62, 0).scale(1, 1.35, 1), cm); core.add(gem);
+    const inner = new T.Mesh(new T.OctahedronGeometry(0.36, 0).scale(1, 1.35, 1), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); core.add(inner);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: WB_COL3, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, fog: false })); halo.scale.setScalar(4.2); core.add(halo);
+    const cubeG = new T.BoxGeometry(0.66, 0.66, 0.66), cubeM = tm('#1d2236'), edgeG = new T.EdgesGeometry(cubeG), edgeM = new T.LineBasicMaterial({ color: WB_COL3, transparent: true, toneMapped: false, fog: false }), faceM = add(WB_COL3, { opacity: 0.18 });
+    const cubeI = new T.InstancedMesh(cubeG, cubeM, 8), faceI = new T.InstancedMesh(new T.BoxGeometry(0.69, 0.69, 0.69), faceM, 8); cubeI.castShadow = true; cubeI.frustumCulled = faceI.frustumCulled = false; g.add(cubeI, faceI); // one draw call each for the eight
+    const cubes = []; for (let i = 0; i < 8; i++) { const c = new T.Group(); c.add(new T.LineSegments(edgeG, edgeM)); g.add(c); cubes.push({ c, p: new T.Vector3(), r: new T.Euler() }); }
+    // telegraphs, spikes, the shockwave, the beam, the pylons, a beacon seen from across the map
+    const discG = new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2), edgeRG = new T.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2), tel = [];
+    for (let i = 0; i < 8; i++) { const d = new T.Group(), f = new T.Mesh(discG, add('#ff4f7b', { opacity: 0.3 })), e = new T.Mesh(edgeRG, add('#ff8ab0', { opacity: 0.9 })); d.add(f, e); d.visible = false; scene.add(d); tel.push({ d, f, e }); }
+    const spG = mergeGeo([0, 1, 2, 3, 4].map(i => { const a = i / 5 * 6.28, r = i ? 0.42 : 0, h = i ? 0.9 : 1.5; return new T.ConeGeometry(i ? 0.14 : 0.2, h, 5).translate(0, h / 2, 0).rotateZ(i ? 0.25 : 0).rotateY(-a).translate(Math.cos(a) * r, 0, Math.sin(a) * r); })), spM = new T.MeshBasicMaterial({ color: '#c6fbff', toneMapped: false, transparent: true }), spk = [];
+    for (let i = 0; i < 8; i++) { const m = new T.Mesh(spG, spM); m.visible = false; scene.add(m); spk.push(m); }
+    const novaM = add(WB_COL3, { opacity: 0.8 }), nova = new T.Mesh(new T.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), novaM); nova.visible = false; g.add(nova);
+    const novaW = new T.Mesh(new T.CylinderGeometry(1, 1, 0.5, 64, 1, true).translate(0, 0.25, 0), add(WB_COL3, { opacity: 0.25 })); novaW.visible = false; g.add(novaW);
+    const beamM = add('#ffffff', { opacity: 0.9 }), beam = new T.Group(), bb = new T.Mesh(new T.BoxGeometry(1, 0.16, 0.16).translate(0.5, 0, 0), beamM), bg = new T.Mesh(new T.BoxGeometry(1, 0.5, 0.5).translate(0.5, 0, 0), add(WB_COL3, { opacity: 0.3 })); beam.add(bb, bg); beam.visible = false; g.add(beam);
+    const pyl = []; for (let i = 0; i < 3; i++) { const p = new T.Group(), b = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, 1.3, 6).translate(0, 0.65, 0), tm('#3a3f5c')), cr = new T.Mesh(new T.OctahedronGeometry(0.28, 0).scale(1, 1.6, 1), new T.MeshBasicMaterial({ color: '#bff8ff', toneMapped: false }));
+      cr.position.y = 1.75; b.castShadow = true; p.add(b, cr); const link = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 1, 6).translate(0, 0.5, 0).rotateX(Math.PI / 2), add(WB_COL3, { opacity: 0.7 })); p.visible = link.visible = false; scene.add(p); scene.add(link); pyl.push({ p, cr, link }); }
+    const beacon = new T.Mesh(new T.CylinderGeometry(0.5, 0.9, 40, 16, 1, true).translate(0, 20, 0), add(WB_COL3, { opacity: 0.12 })); g.add(beacon);
+    return { g, y0, om, rune, cubeI, faceI, core, gem, cm, inner, halo, cubes, edgeM, faceM, sm, rm, rune2, rune3, tel, spk, nova, novaW, novaM, beam, beamM, pyl, beacon, h: 1.2 };
+  }
+  const WB_COL3 = '#8ff6ff';
+  function wbDraw(dt, t) {
+    const v = G.wboss; if (!v) { if (wbFx) wbFx.g.visible = false; return; } const d = Math.hypot(v.x - tgt.x, v.y - tgt.z); if (d > 110 && !wbFx) return; if (!wbFx) wbFx = mkWb(v);
+    const F = wbFx; F.g.visible = d < 110; if (!F.g.visible) { for (const q of F.tel) q.d.visible = false; for (const m of F.spk) m.visible = false; for (const q of F.pyl) q.p.visible = q.link.visible = false; return; }
+    const col = v.el ? WB_EL[v.el] : WB_COL3, sleep = v.phase === 'sleep'; _wbc.set(col);
+    F.h += ((sleep ? 1.9 : 1.6 + v.alt * 1.3) - F.h) * Math.min(1, dt * 3); const cy = F.h + Math.sin(t * 1.6) * 0.12;
+    F.core.position.set(0, cy, 0); F.core.rotation.y = t * (sleep ? 0.4 : 1.2); const hk = v.hit > 0 ? 1.18 : 1; F.gem.scale.setScalar(hk); F.cm.color.copy(_wbc).lerp(new T.Color('#ffffff'), 0.45);
+    F.halo.material.color.copy(_wbc); F.halo.material.opacity = sleep ? (v.ready ? 0.55 : 0.2) : 0.75 + Math.sin(t * 5) * 0.15; F.halo.scale.setScalar(sleep ? 3 : v.phase === 'open' ? 5.5 : 4.2);
+    F.edgeM.color.copy(_wbc); F.faceM.color.copy(_wbc); F.faceM.opacity = v.phase === 'shell' ? 0.12 + v.sk * 0.2 : 0.06; F.sm.color.copy(_wbc); F.rm.color.copy(_wbc); F.rm.opacity = sleep ? 0.22 : 0.45 + Math.sin(t * 3) * 0.1;
+    F.rune.rotation.y = t * 0.15; F.beacon.visible = sleep && v.ready; F.beacon.material.color.copy(_wbc);
+    // the shell: closed on the corners of a cube round the core, fallen on the ground when open, a wide orbit during the pylons
+    const near = d < 35; if (F.near !== near) { F.near = near; for (const c of F.cubes) c.c.visible = near; F.faceI.visible = near; F.cubeI.castShadow = F.om.castShadow = near; } // far off: just the dark cubes
+    F.cubes.forEach((c, i) => { const sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1, sz = i & 4 ? 1 : -1; let px, py, pz, rx = 0, ry = 0, rz = 0;
+      if (v.phase === 'open') { const a = i / 8 * 6.28 + 0.3, r = 1.7 + (i % 3) * 0.35; px = Math.cos(a) * r; pz = Math.sin(a) * r; py = 0.33; rx = i * 0.7; rz = i * 0.4; }
+      else if (v.phase === 'rise') { const a = i / 8 * 6.28 + t * 1.4; px = Math.cos(a) * 2.4; pz = Math.sin(a) * 2.4; py = cy + Math.sin(t * 2 + i) * 0.4; rx = t + i; ry = t * 1.3; }
+      else { const spin = t * (sleep ? 0.3 : 0.9), br = 0.7 + (sleep ? 0 : Math.sin(t * 4) * 0.05), ca = Math.cos(spin), sa = Math.sin(spin), lx = sx * br, lz = sz * br; px = lx * ca - lz * sa; pz = lx * sa + lz * ca; py = cy + sy * br; ry = -spin; }
+      c.p.set(px, py, pz); c.c.position.lerp(c.p, Math.min(1, dt * (v.phase === 'open' ? 6 : 4))); c.c.rotation.x += (rx - c.c.rotation.x) * Math.min(1, dt * 4); c.c.rotation.y += (ry - c.c.rotation.y) * Math.min(1, dt * 6); c.c.rotation.z += (rz - c.c.rotation.z) * Math.min(1, dt * 4); c.c.updateMatrix(); F.cubeI.setMatrixAt(i, c.c.matrix); F.faceI.setMatrixAt(i, c.c.matrix); }); F.cubeI.instanceMatrix.needsUpdate = F.faceI.instanceMatrix.needsUpdate = true;
+    lightAt(v.x, F.y0 + cy, v.y, col, sleep ? 1.5 : 3, 9);
+    // telegraphs and spikes
+    F.tel.forEach((q, i) => { const s = v.tele[i]; q.d.visible = !!s; if (!s) return; q.d.position.set(s.x, gy(s.x * TS, s.y * TS) + 0.06, s.y); q.d.scale.setScalar(s.r); q.f.scale.setScalar(Math.max(0.05, s.u)); q.f.material.opacity = 0.25 + s.u * 0.35; q.e.material.opacity = 0.6 + Math.sin(t * 20) * 0.3; });
+    F.spk.forEach((m, i) => { const s = v.spikes[i]; m.visible = !!s; if (!s) return; const k = s.u < 0.2 ? s.u / 0.2 : 1 - (s.u - 0.2) / 0.8; m.position.set(s.x, gy(s.x * TS, s.y * TS), s.y); m.scale.set(s.r * 1.2, Math.max(0.01, k) * 1.4, s.r * 1.2); m.rotation.y = i; m.material.opacity = Math.min(1, k * 2); });
+    F.nova.visible = F.novaW.visible = !!v.nova; if (v.nova) { F.nova.scale.setScalar(v.nova.r); F.novaW.scale.set(v.nova.r, 1, v.nova.r); F.novaM.color.copy(_wbc); F.novaM.opacity = 0.9 * (1 - v.nova.u * 0.6); F.novaW.material.opacity = 0.3 * (1 - v.nova.u); }
+    F.beam.visible = !!v.beam; if (v.beam) { F.beam.position.set(0, Math.max(0.6, cy - 0.6), 0); F.beam.rotation.set(0, -v.beam.a, v.beam.on ? -0.06 : 0); F.beam.scale.set(v.beam.on ? 11 : 11, v.beam.on ? 1 : 0.3, v.beam.on ? 1 : 0.3); F.beamM.opacity = v.beam.on ? 0.95 : 0.35 + Math.sin(t * 30) * 0.2; F.beam.children[1].material.color.copy(_wbc); }
+    F.pyl.forEach((q, i) => { const p = v.pylons[i]; q.p.visible = !!p && !p.dead; q.link.visible = q.p.visible; if (!q.p.visible) return; const py = gy(p.x * TS, p.y * TS); q.p.position.set(p.x, py, p.y); q.cr.rotation.y = t * 2; q.cr.position.y = 1.75 + Math.sin(t * 3 + i) * 0.1; q.cr.scale.setScalar(p.hit > 0 ? 1.3 : 1);
+      const a = new T.Vector3(p.x, py + 1.75, p.y), b = new T.Vector3(v.x, F.y0 + cy, v.y), L = a.distanceTo(b); q.link.position.copy(a); q.link.lookAt(b); q.link.scale.set(1 + Math.sin(t * 12 + i) * 0.3, 1 + Math.sin(t * 12 + i) * 0.3, L); });
+  }
   // elemental puzzles: weathered stone pillars round a rune circle that holds the chest down. Torches carry a bowl that
   // takes a flame when struck and dims as it burns down; seals carry a ring in their element's colour that wakes when hit
   const puzMap = new Map(); let puzFx = null;
@@ -1006,7 +1067,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && P.car.bike), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1070,7 +1131,7 @@ export async function createR3D(G) {
   }
   function creatures(dt, t) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
-    for (const e of G.enemies) { if (e.dead) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
+    for (const e of G.enemies) { if (e.dead || e.wb || e.wbPart) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
     for (let i = sigN; i < sigils.length; i++) sigils[i].visible = false; for (let i = iceN; i < ices.length; i++) ices[i].visible = false; for (let i = shN; i < shields.length; i++) shields[i].visible = false;
     const b = G.boss;
     if (b) { const P = G.P, fd = b.phase === 'fade' ? clamp(1 - b.t / 1.4) : 1, yaw = Math.atan2(P.x - b.x, P.y - b.y);
@@ -1266,6 +1327,7 @@ export async function createR3D(G) {
       out.push('#' + col.map(v => srgb(Math.min(1, Math.max(0, v))).toString(16).padStart(2, '0')).join('')); }
     paintCache.set(model, out); return out; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
+  api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   function camInput(dt) {
@@ -1342,6 +1404,7 @@ export async function createR3D(G) {
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
       const gk = 1 - showK; dist = ((wide ? 3.3 : 3.5) + gk * 1.25) * PS; pitch = 0.07 - gk * 0.1; yaw = stageAt().yaw + Math.sin(t * 0.12) * (0.1 + showK * 0.25); tgt.set(px, gy(F.x, F.y) + (0.98 + gk * 0.62) * PS, pz);
