@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRAD, inkMaterial, patchAnime } from './character.js';
+import { SURF, surfPatch, cardQuad, LEAF_UV } from './surf.js';
 
 const C = new T.Color(), C2 = new T.Color();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -31,7 +32,28 @@ function warp(g, amt, seed = 0) { // push each vertex in or out; shared corners 
 }
 const M4 = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), S3 = new T.Vector3();
 function place(g, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) { g.applyMatrix4(M4.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S3.set(sx, sy, sz))); return g; }
-const join = parts => mergeGeometries(parts.map(prep));
+const join = parts => mergeGeometries(parts.map(g => { g = prep(g); const n = g.attributes.position.count;
+  if (!g.attributes.surf) g.setAttribute('surf', new T.BufferAttribute(new Float32Array(n), 1));
+  if (g.attributes.cuv) { g.setAttribute('uv', g.attributes.cuv); g.deleteAttribute('cuv'); } else { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = LEAF_UV[0]; a[i * 2 + 1] = LEAF_UV[1]; } g.setAttribute('uv', new T.BufferAttribute(a, 2)); }
+  return g; }));
+// mark what a part is made of, for the painted surfaces (rock, bark, foliage)
+const tag = (g, k) => { g = prep(g); g.setAttribute('surf', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); return g; };
+/* leaf cards round a canopy blob: painted clumps that break up the silhouette, lit as one soft mass from the tree's middle.
+   colFn(x, y, z, ny) is the blob's own colouring, so cards and blob read as one crown */
+function cards(cx, cy, cz, rx, ry, n, colFn, seed, cell, o, size = 0.9, droop = 0) {
+  const r = rnd(seed * 131 + 7), out = { pos: [], uv: [], nor: [] };
+  for (let i = 0; i < n; i++) {
+    let dx = r() * 2 - 1, dy = r() * 1.6 - 0.55, dz = r() * 2 - 1; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    const k = 0.78 + r() * 0.28, p = [cx + dx * rx * k, cy + dy * ry * k, cz + dz * rx * k];
+    let fx = dx + (r() - 0.5) * 0.9, fy = dy * 0.6 + 0.25 - droop + (r() - 0.5) * 0.6, fz = dz + (r() - 0.5) * 0.9; const fl = Math.hypot(fx, fy, fz) || 1;
+    const w = rx * size * (0.75 + r() * 0.5), up = [(r() - 0.5) * 0.8, 1, (r() - 0.5) * 0.8];
+    cardQuad(out, p, [fx / fl, fy / fl, fz / fl], up, w, w, cell, o);
+  }
+  const g = new T.BufferGeometry(), np = out.pos.length / 3, col = new Float32Array(np * 3);
+  for (let i = 0; i < np; i++) { const c2 = colFn(out.pos[i * 3], out.pos[i * 3 + 1], out.pos[i * 3 + 2], out.nor[i * 3 + 1]); col[i * 3] = c2.r; col[i * 3 + 1] = c2.g; col[i * 3 + 2] = c2.b; }
+  g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(out.nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.setAttribute('cuv', new T.Float32BufferAttribute(out.uv, 2)); g.setAttribute('surf', new T.BufferAttribute(new Float32Array(np).fill(SURF.card), 1)); return g;
+}
 
 /* ---------- palettes per floor ---------- */
 export const NATURE = {
@@ -45,7 +67,7 @@ export const NATURE = {
 /* ---------- trees ---------- */
 export function pineGeo(pal, snowy, seed = 1) {
   const r = rnd(seed * 977 + 3), parts = [];
-  parts.push(flat(paint(place(new T.CylinderGeometry(0.1, 0.2, 1.4, 7), 0, 0.7, 0), (x, y) => mixc(pal.bark[0], pal.bark[1], y / 1.4 * 0.6 + (h2(x * 9, y * 5) > 0.6 ? 0.4 : 0)))));
+  parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.1, 0.2, 1.4, 7), 0, 0.7, 0), (x, y) => mixc(pal.bark[0], pal.bark[1], y / 1.4 * 0.6 + (h2(x * 9, y * 5) > 0.6 ? 0.4 : 0)))), SURF.bark));
   const tiers = 6 + (seed % 2);
   for (let k = 0; k < tiers; k++) { // skirts of boughs: each tier a cone with a scalloped, drooping hem and a rounded shoulder
     const u = k / (tiers - 1), y0 = 0.8 + k * (3.15 / tiers), rad = 1.42 * Math.pow(1 - u, 0.85) + 0.26, h = 1.28 - u * 0.34, lobes = 5 + ((seed + k) % 3);
@@ -53,23 +75,27 @@ export function pineGeo(pal, snowy, seed = 1) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (!(x || z)) continue; const sc = Math.sin(Math.atan2(z, x) * lobes + ph);
       if (y < -h / 2 + 0.01) p.setXYZ(i, x * (1 + sc * 0.17), y - (sc + 1) * 0.13, z * (1 + sc * 0.17)); else if (y < h / 2 - 0.01) p.setXYZ(i, x * (1.16 + sc * 0.06), y + 0.04, z * (1.16 + sc * 0.06)); }
     g = place(g, (r() - 0.5) * 0.1, y0 + h / 2, (r() - 0.5) * 0.1, 1, 1, 1, 0, rot, 0);
-    g = paint(g, (x, y, z, ny) => { const t = clamp((y - y0 + 0.26) / (h + 0.26)), base = mixc(pal.leaf[0], pal.leaf[1], t * 1.15).lerp(C2.set(pal.leaf[2]), t > 0.5 ? (t - 0.5) * 0.7 : 0); return snowy && (t > 0.34 || ny > 0.6) ? base.lerp(C2.set(pal.snow), t > 0.52 ? 0.95 : 0.7) : base; });
-    parts.push(puff(smooth(g), 0, y0 - 0.5, 0, 0.55));
+    const pc = (x, y, z, ny) => { const t = clamp((y - y0 + 0.26) / (h + 0.26)), base = mixc(pal.leaf[0], pal.leaf[1], t * 1.15).lerp(C2.set(pal.leaf[2]), t > 0.5 ? (t - 0.5) * 0.7 : 0); return snowy && (t > 0.34 || ny > 0.6) ? base.lerp(C2.set(pal.snow), t > 0.52 ? 0.95 : 0.7) : base; };
+    g = paint(g, pc); parts.push(tag(puff(smooth(g), 0, y0 - 0.5, 0, 0.55), SURF.leaf));
+    const hem = (x, y, z, ny) => mixc(pal.leaf[0], pal.leaf[1], 0.35 + clamp((y - y0) / h) * 0.7).lerp(C2.set(snowy ? pal.snow : pal.leaf[2]), snowy ? (y > y0 + h * 0.45 ? 0.82 : 0.5) : 0.08);
+    parts.push(cards(0, y0 + h * 0.12, 0, rad * 1.0, h * 0.4, 8 + ((rad * 6) | 0), hem, seed * 17 + k, 2, [0, y0 - 0.9, 0], 0.6, 0.7));
   }
   return join(parts);
 }
 export function oakGeo(pal, seed = 1, cols = pal.oak) {
   const r = rnd(seed * 613 + 11), parts = [];
   const bark = (x, y) => mixc(pal.bark[0], pal.bark[1], y / 2 * 0.7 + (h2(x * 8, y * 4) > 0.62 ? 0.35 : 0));
-  parts.push(flat(paint(place(new T.CylinderGeometry(0.15, 0.27, 1.9, 7), 0, 0.95, 0, 1, 1, 1, 0, 0, 0.05), bark)));
-  parts.push(flat(paint(place(new T.CylinderGeometry(0.06, 0.1, 0.9, 5), 0.3, 1.7, 0.05, 1, 1, 1, 0, 0, -0.8), bark)));
-  parts.push(flat(paint(place(new T.CylinderGeometry(0.06, 0.1, 0.8, 5), -0.28, 1.75, -0.1, 1, 1, 1, 0.3, 0, 0.75), bark)));
+  parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.15, 0.27, 1.9, 7), 0, 0.95, 0, 1, 1, 1, 0, 0, 0.05), bark)), SURF.bark));
+  parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.06, 0.1, 0.9, 5), 0.3, 1.7, 0.05, 1, 1, 1, 0, 0, -0.8), bark)), SURF.bark));
+  parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.06, 0.1, 0.8, 5), -0.28, 1.75, -0.1, 1, 1, 1, 0.3, 0, 0.75), bark)), SURF.bark));
   const blobs = [[0, 2.65, 0, 1.2], [0.85, 2.3, 0.3, 0.85], [-0.8, 2.35, -0.2, 0.9], [0.1, 2.4, -0.85, 0.8], [-0.05, 3.35, 0.15, 0.85], [0.25, 2.25, 0.85, 0.78], [-0.6, 2.9, 0.5, 0.6]];
+  const lc = (px, py, pz, ny) => { const t = clamp((py - 1.7) / 2.2 + ny * 0.22); return t > 0.72 ? mixc(cols[1], cols[2], (t - 0.72) * 3.2) : mixc(cols[0], cols[1], t * 1.4); };
   for (const [x, y, z, s] of blobs) {
+    const bx = x + (r() - 0.5) * 0.2, by = y + (r() - 0.5) * 0.15, bz = z + (r() - 0.5) * 0.2;
     let g = warp(new T.IcosahedronGeometry(1, 1), 0.3, seed + x * 7);
-    g = place(g, x + (r() - 0.5) * 0.2, y + (r() - 0.5) * 0.15, z + (r() - 0.5) * 0.2, s, s * 0.82, s, 0, r() * 6, 0);
-    g = paint(g, (px, py, pz, ny) => { const t = clamp((py - 1.7) / 2.2 + ny * 0.22); return t > 0.72 ? mixc(cols[1], cols[2], (t - 0.72) * 3.2) : mixc(cols[0], cols[1], t * 1.4); });
-    parts.push(puff(smooth(g), 0, 2.3, 0, 0.8));
+    g = place(g, bx, by, bz, s * 0.76, s * 0.64, s * 0.76, 0, r() * 6, 0);
+    parts.push(tag(puff(smooth(paint(g, (a, b, c, d) => lc(a, b, c, d).multiplyScalar(0.64))), 0, 2.3, 0, 0.8), SURF.leaf));
+    parts.push(cards(bx, by, bz, s * 0.98, s * 0.82, 15 + ((s * 10) | 0), lc, seed * 7 + x * 13 + z * 5, s > 0.84 ? 0 : 1, [0, 2.3, 0], 1.25));
   }
   return join(parts);
 }
@@ -77,16 +103,19 @@ export function oakGeo(pal, seed = 1, cols = pal.oak) {
 export const LEAF = { maple: ['#a03a1a', '#e8742a', '#ffc24a'], blossom: ['#d0608f', '#f7a3c6', '#ffe3f0'], birch: ['#6aa838', '#a9d455', '#e6f08a'], willow: ['#2f6a40', '#5fa052', '#a6d070'] };
 export function birchGeo(pal, seed = 1, cols = LEAF.birch) { // a slim white trunk barred with black, a light airy crown
   const r = rnd(seed * 457 + 3), parts = [];
-  parts.push(flat(paint(place(new T.CylinderGeometry(0.07, 0.12, 2.9, 7, 6), 0, 1.45, 0, 1, 1, 1, 0, 0, 0.04), (x, y) => h2(Math.floor(y * 7), seed) > 0.72 && h2(x * 30, y * 7) > 0.35 ? mixc('#2a2a30', '#2a2a30', 0) : mixc('#e8e6de', '#ffffff', h2(x * 9, y * 5)))));
+  parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.07, 0.12, 2.9, 7, 6), 0, 1.45, 0, 1, 1, 1, 0, 0, 0.04), (x, y) => h2(Math.floor(y * 7), seed) > 0.72 && h2(x * 30, y * 7) > 0.35 ? mixc('#2a2a30', '#2a2a30', 0) : mixc('#e8e6de', '#ffffff', h2(x * 9, y * 5)))), SURF.bark));
   for (const [x, y, z, sc] of [[0, 3.05, 0, 0.72], [0.4, 2.6, 0.1, 0.5], [-0.34, 2.7, -0.18, 0.54], [0.05, 3.65, 0.05, 0.5], [-0.1, 2.45, 0.4, 0.42]]) {
-    let g = warp(new T.IcosahedronGeometry(1, 1), 0.32, seed + x * 5); g = place(g, x + (r() - 0.5) * 0.15, y, z + (r() - 0.5) * 0.15, sc, sc * 0.9, sc, 0, r() * 6, 0);
-    g = paint(g, (px, py, pz, ny) => { const t = clamp((py - 2.1) / 1.9 + ny * 0.25); return t > 0.7 ? mixc(cols[1], cols[2], (t - 0.7) * 3.3) : mixc(cols[0], cols[1], t * 1.43); }); parts.push(puff(smooth(g), 0, 2.7, 0, 0.8)); }
+    const bx = x + (r() - 0.5) * 0.15, bz = z + (r() - 0.5) * 0.15, bc = (px, py, pz, ny) => { const t = clamp((py - 2.1) / 1.9 + ny * 0.25); return t > 0.7 ? mixc(cols[1], cols[2], (t - 0.7) * 3.3) : mixc(cols[0], cols[1], t * 1.43); };
+    let g = warp(new T.IcosahedronGeometry(1, 1), 0.32, seed + x * 5); g = place(g, bx, y, bz, sc * 0.8, sc * 0.72, sc * 0.8, 0, r() * 6, 0);
+    parts.push(tag(puff(smooth(paint(g, (a, b, c, d) => bc(a, b, c, d).multiplyScalar(0.72))), 0, 2.7, 0, 0.8), SURF.leaf)); parts.push(cards(bx, y, bz, sc * 0.98, sc * 0.88, 12 + ((sc * 9) | 0), bc, seed * 5 + x * 11, 0, [0, 2.7, 0], 1.25)); }
   return join(parts);
 }
 export function willowGeo(pal, seed = 1, cols = LEAF.willow) { // a leaning trunk, a low wide crown, and curtains of leaves hanging to the ground
   const r = rnd(seed * 811 + 5), parts = [], bark = (x, y) => mixc(pal.bark[0], pal.bark[1], y / 2 * 0.7 + (h2(x * 8, y * 4) > 0.62 ? 0.35 : 0));
-  parts.push(flat(paint(place(new T.CylinderGeometry(0.16, 0.3, 1.9, 7), 0.06, 0.95, 0, 1, 1, 1, 0, 0, -0.08), bark)));
-  let top = warp(new T.IcosahedronGeometry(1, 1), 0.22, seed); top = place(top, 0, 2.3, 0, 1.45, 0.62, 1.45); top = paint(top, (px, py, pz, ny) => mixc(cols[0], cols[2], clamp((py - 1.9) / 0.9 + ny * 0.2))); parts.push(puff(smooth(top), 0, 1.9, 0, 0.8));
+  parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.16, 0.3, 1.9, 7), 0.06, 0.95, 0, 1, 1, 1, 0, 0, -0.08), bark)), SURF.bark));
+  const wc = (px, py, pz, ny) => mixc(cols[0], cols[2], clamp((py - 1.9) / 0.9 + ny * 0.2));
+  let top = warp(new T.IcosahedronGeometry(1, 1), 0.22, seed); top = place(top, 0, 2.3, 0, 1.3, 0.55, 1.3); top = paint(top, (a, b, c, d) => wc(a, b, c, d).multiplyScalar(0.75)); parts.push(tag(puff(smooth(top), 0, 1.9, 0, 0.8), SURF.leaf));
+  parts.push(cards(0, 2.3, 0, 1.4, 0.6, 22, wc, seed * 3, 1, [0, 1.9, 0], 0.7, 0.5));
   for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + r() * 0.3, d = 1.05 + r() * 0.3, len = 1.3 + r() * 0.7; let g = prep(new T.ConeGeometry(0.2 + r() * 0.1, len, 5, 2)); g = place(g, Math.cos(a) * d, 2.25 - len / 2, Math.sin(a) * d, 1, -1, 1, 0, a, 0);
     g = paint(g, (px, py) => mixc(cols[0], cols[1], clamp((py - 0.6) / 1.6))); parts.push(puff(smooth(g), 0, 2.2, 0, 0.5)); }
   return join(parts);
@@ -114,7 +143,7 @@ export function charredGeo(pal, seed = 1) {
   return join(parts);
 }
 export function stumpGeo(pal) {
-  return join([flat(paint(place(new T.CylinderGeometry(0.2, 0.28, 0.32, 8), 0, 0.16, 0), (x, y, z, ny) => ny > 0.9 ? mixc('#c9a274', '#a87f52', Math.hypot(x, z) * 4 % 1) : mixc(pal.bark[0], pal.bark[1], 0.5)))]);
+  return join([tag(flat(paint(place(new T.CylinderGeometry(0.2, 0.28, 0.32, 8), 0, 0.16, 0), (x, y, z, ny) => ny > 0.9 ? mixc('#c9a274', '#a87f52', Math.hypot(x, z) * 4 % 1) : mixc(pal.bark[0], pal.bark[1], 0.5))), SURF.bark)]);
 }
 
 /* ---------- rocks and bushes ---------- */
@@ -122,13 +151,13 @@ export function rockGeo(pal, kind = '', seed = 1) {
   const parts = [], top = kind === 'snow';
   if (kind === 'basalt' || kind === 'cinder') { // a cluster of six-sided columns
     const r = rnd(seed * 71);
-    for (let k = 0; k < 5; k++) { const h = 0.5 + r() * 0.9, a = k * 1.3, d = k ? 0.3 : 0; parts.push(flat(paint(place(new T.CylinderGeometry(0.22, 0.24, h, 6), Math.cos(a) * d, h / 2, Math.sin(a) * d), (x, y, z, ny) => kind === 'cinder' && ny > 0.9 ? new T.Color('#ff8a3a') : mixc(pal.rock[0], pal.rock[1], ny * 0.5 + y * 0.25)))); }
+    for (let k = 0; k < 5; k++) { const h = 0.5 + r() * 0.9, a = k * 1.3, d = k ? 0.3 : 0; parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.22, 0.24, h, 6), Math.cos(a) * d, h / 2, Math.sin(a) * d), (x, y, z, ny) => kind === 'cinder' && ny > 0.9 ? new T.Color('#ff8a3a') : mixc(pal.rock[0], pal.rock[1], ny * 0.5 + y * 0.25))), SURF.rock)); }
     return join(parts);
   }
   let g = warp(new T.IcosahedronGeometry(0.58, 1), 0.42, seed);
   g = place(g, 0, 0.26, 0, 1.05, 0.78, 0.95);
-  parts.push(flat(paint(g, (x, y, z, ny) => top && ny > 0.35 ? new T.Color(pal.snow) : mixc(pal.rock[0], pal.rock[1], ny * 0.55 + 0.4 + (h3(q3(x), q3(y), q3(z)) - 0.5) * 0.25))));
-  parts.push(flat(paint(place(warp(new T.IcosahedronGeometry(0.3, 0), 0.4, seed + 3), 0.45, 0.14, 0.25, 1, 0.8, 1), (x, y, z, ny) => mixc(pal.rock[0], pal.rock[1], ny * 0.5 + 0.35))));
+  parts.push(tag(flat(paint(g, (x, y, z, ny) => top && ny > 0.35 ? new T.Color(pal.snow) : mixc(pal.rock[0], pal.rock[1], ny * 0.55 + 0.4 + (h3(q3(x), q3(y), q3(z)) - 0.5) * 0.25))), SURF.rock));
+  parts.push(tag(flat(paint(place(warp(new T.IcosahedronGeometry(0.3, 0), 0.4, seed + 3), 0.45, 0.14, 0.25, 1, 0.8, 1), (x, y, z, ny) => mixc(pal.rock[0], pal.rock[1], ny * 0.5 + 0.35))), SURF.rock));
   if (kind === 'ore') for (const [x, y, z, s, a] of [[0.2, 0.6, 0.1, 0.2, 0.4], [-0.3, 0.42, 0.25, 0.16, -0.5], [0, 0.5, -0.38, 0.15, 0.2], [0.42, 0.3, -0.1, 0.12, 0.9]])
     parts.push(flat(paint(place(new T.OctahedronGeometry(1, 0), x, y, z, s * 0.7, s * 1.5, s * 0.7, a, 0, a * 0.7), (px, py, pz, ny) => mixc(pal.ore, '#ffffff', ny * 0.4 + 0.1))));
   return join(parts);
@@ -136,7 +165,9 @@ export function rockGeo(pal, kind = '', seed = 1) {
 export function bushGeo(pal, berries) {
   const parts = [];
   for (const [x, y, z, s] of [[0, 0.3, 0, 0.42], [0.3, 0.24, 0.12, 0.3], [-0.28, 0.25, -0.1, 0.32], [0.05, 0.22, -0.3, 0.26]])
-    parts.push(puff(smooth(paint(place(warp(new T.IcosahedronGeometry(1, 1), 0.28, x * 9 + 2), x, y, z, s, s * 0.85, s), (px, py, pz, ny) => mixc(pal.bush[0], pal.bush[1], py * 1.5 + ny * 0.3))), 0, 0.05, 0, 0.8));
+  { const bc = (px, py, pz, ny) => mixc(pal.bush[0], pal.bush[1], py * 1.5 + ny * 0.3);
+    parts.push(tag(puff(smooth(paint(place(warp(new T.IcosahedronGeometry(1, 1), 0.28, x * 9 + 2), x, y, z, s * 0.85, s * 0.75, s * 0.85), (a, b, c, d) => bc(a, b, c, d).multiplyScalar(0.75))), 0, 0.05, 0, 0.8), SURF.leaf));
+    parts.push(cards(x, y, z, s * 0.97, s * 0.82, 9, bc, x * 31 + 5, 0, [0, 0.05, 0], 1.05)); }
   if (berries) for (const [x, y, z] of [[0.2, 0.52, 0.22], [-0.18, 0.5, 0.2], [0.02, 0.66, -0.05], [0.4, 0.36, -0.05], [-0.36, 0.4, -0.15], [0.1, 0.42, 0.4], [-0.1, 0.38, -0.46]])
     parts.push(smooth(paint(place(new T.IcosahedronGeometry(0.07, 1), x, y, z), (px, py, pz, ny) => mixc(pal.berry, '#ffffff', ny > 0.6 ? 0.45 : 0))));
   return join(parts);
@@ -160,7 +191,9 @@ export function flowerGeo() {
 
 /* ---------- mesh helpers for buildings and creatures ---------- */
 const MATS = new Map(), GEOS = new Map();
-export function tm(color, o) { const k = color + (o ? JSON.stringify(o) : ''); let m = MATS.get(k); if (!m) { m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o }); m.onBeforeCompile = patchAnime; m.customProgramCacheKey = () => 'animeprop'; MATS.set(k, m); } return m; }
+// the building colours wear painted surfaces of their own: timber is planked, stone is laid slate, plaster is mottled
+const AUTO_SURF = { '#a5754c': 6, '#6b4630': 6, '#c9a274': 6, '#7a4e32': 6, '#9a6a40': 6, '#8a3a34': 6, '#8a93a7': 7, '#5c667c': 7, '#b4bdd0': 7, '#b9bfcc': 7, '#c9cfdc': 7, '#aeb6c8': 7, '#c97a5a': 7, '#fbf0d8': 5, '#d9d2c6': 5 };
+export function tm(color, o, surf) { const sk = surf ?? (typeof color === 'string' ? AUTO_SURF[color.toLowerCase()] || 0 : 0), k = color + (o ? JSON.stringify(o) : '') + '|' + sk; let m = MATS.get(k); if (!m) { m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o }); m.onBeforeCompile = sk ? sh => { patchAnime(sh); surfPatch(sh, sk); } : patchAnime; m.customProgramCacheKey = () => 'animeprop' + sk; MATS.set(k, m); } return m; }
 export function gm(color, opacity = 1, add = false) { const k = 'g' + color + opacity + add; let m = MATS.get(k); if (!m) { m = new T.MeshBasicMaterial({ color, transparent: opacity < 1 || add, opacity, blending: add ? T.AdditiveBlending : T.NormalBlending, depthWrite: !(opacity < 1 || add), fog: !add }); MATS.set(k, m); } return m; }
 const geo = (k, mk) => { let g = GEOS.get(k); if (!g) { g = mk(); GEOS.set(k, g); } return g; };
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); if (!m.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } return o; };
@@ -184,14 +217,14 @@ function flame(s = 1, col = '#ff7a2a') { // three nested cones that flicker
 const WOOD = '#a5754c', WOOD_D = '#6b4630', WOOD_L = '#c9a274', STONE_C = '#8a93a7', STONE_D = '#5c667c', STONE_L = '#b4bdd0', IRON = '#3a4256', GOLD = '#e0b23a', CLOTH = '#c8403a';
 /* ---------- the town: storybook houses with bright roofs, timber frames and windows that light up at night ---------- */
 const prismGeo = (w, h, d) => geo(`pr${w},${h},${d}`, () => { const x = w / 2, z = d / 2, v = [[-x, 0, z], [x, 0, z], [0, h, z], [x, 0, -z], [-x, 0, -z], [0, h, -z], [-x, 0, -z], [-x, 0, z], [0, h, z], [-x, 0, -z], [0, h, z], [0, h, -z], [x, 0, z], [x, 0, -z], [0, h, -z], [x, 0, z], [0, h, -z], [0, h, z]]; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v.flat(), 3)); g.computeVertexNormals(); return g; });
-const ROOFS = { guild: '#e2483f', inn: '#3f8fe0', smith: '#5d6680', store: '#2fb894', tower: '#4a7fe0' }, HOME_ROOF = ['#f58a3a', '#9a78e0', '#f27a9e', '#62c25a', '#f2c23a'];
+const ROOFS = { guild: '#e2483f', inn: '#3f8fe0', smith: '#5d6680', store: '#2fb894', tower: '#4a7fe0' }, HOME_ROOF = ['#f58a3a', '#9a78e0', '#f27a9e', '#62c25a', '#3fb8c8'];
 const WALL_C = '#fbf0d8', BEAM = '#7a4e32', GLASS_D = '#9fd8f5', GLASS_N = '#ffdf8a';
 function house(o, G) {
   const face = o.face || 0, W = (face & 1) ? o.h : o.w, D = (face & 1) ? o.w : o.h, kind = o.kind, g = new T.Group(), wins = [];
-  if (kind === 'tower') { const st = tm('#c9cfdc'); g.add(cyl(0.85, 1.0, 4.2, st, 0, 2.1, 0, 10), cyl(1.05, 0.9, 0.5, tm('#aeb6c8'), 0, 4.4, 0, 10), cone(1.25, 1.7, tm(ROOFS.tower), 0, 5.5, 0, 10), cyl(0.03, 0.03, 0.9, tm(IRON), 0, 6.6, 0, 5), box(0.5, 0.3, 0.02, tm('#ffd166'), 0.27, 6.85, 0), box(0.42, 0.75, 0.08, tm(BEAM), 0, 0.42, 0.95));
+  if (kind === 'tower') { const st = tm('#c9cfdc'); g.add(cyl(0.85, 1.0, 4.2, st, 0, 2.1, 0, 10), cyl(1.05, 0.9, 0.5, tm('#aeb6c8'), 0, 4.4, 0, 10), cone(1.25, 1.7, tm(ROOFS.tower, undefined, SURF.roof), 0, 5.5, 0, 10), cyl(0.03, 0.03, 0.9, tm(IRON), 0, 6.6, 0, 5), box(0.5, 0.3, 0.02, tm('#ffd166'), 0.27, 6.85, 0), box(0.42, 0.75, 0.08, tm(BEAM), 0, 0.42, 0.95));
     for (const [a, y] of [[0.6, 2.4], [2.6, 3.2], [4.4, 2.0]]) { const w = box(0.3, 0.45, 0.06, gm(GLASS_D), Math.sin(a) * 0.9, y, Math.cos(a) * 0.9); w.rotation.y = a; wins.push(w); g.add(w); } }
   else {
-    const big = kind === 'guild', wh = big ? 3.0 : kind === 'inn' ? 2.5 : 1.9, rh = Math.min(W * 0.48, big ? 2.2 : 1.6), w = W - 0.5, d = D - 0.5, roof = tm(ROOFS[kind] || HOME_ROOF[(o.n || 0) % HOME_ROOF.length]), roofD = tm(mixc(ROOFS[kind] || HOME_ROOF[(o.n || 0) % HOME_ROOF.length], '#3a2a4a', 0.28).getStyle()), wall = tm(kind === 'smith' ? '#d9d2c6' : WALL_C), beam = tm(BEAM), stone = tm('#b9bfcc');
+    const big = kind === 'guild', wh = big ? 3.0 : kind === 'inn' ? 2.5 : 1.9, rh = Math.min(W * 0.48, big ? 2.2 : 1.6), w = W - 0.5, d = D - 0.5, roof = tm(ROOFS[kind] || HOME_ROOF[(o.n || 0) % HOME_ROOF.length], undefined, SURF.roof), roofD = tm(mixc(ROOFS[kind] || HOME_ROOF[(o.n || 0) % HOME_ROOF.length], '#3a2a4a', 0.28).getStyle(), undefined, SURF.roof), wall = tm(kind === 'smith' ? '#d9d2c6' : WALL_C), beam = tm(BEAM), stone = tm('#b9bfcc');
     g.add(box(w + 0.16, 0.36, d + 0.16, stone, 0, 0.18, 0), box(w, wh, d, wall, 0, 0.36 + wh / 2, 0), mesh(prismGeo(w, rh, d), wall, 0, 0.36 + wh, 0));
     // roof: two slabs meeting at the ridge, with a cap and a darker eave
     const sl = Math.hypot(w / 2 + 0.35, rh * (1 + 0.7 / w)), an = Math.atan2(rh, w / 2), ry = 0.36 + wh + rh / 2 + 0.04;
@@ -265,7 +298,7 @@ export const STRUCT = {
     const col = G.FLOOR === 2 ? '#ff8a3a' : '#b47cff', lean = (h2(o.x, o.y) - 0.5) * 0.24;
     const st = flat(paint(place(warp(new T.BoxGeometry(0.62, 2.6, 0.46, 2, 4, 2), 0.16, o.k || 0), 0, 1.25, 0), (x, y, z, ny) => mixc(STONE_D, STONE_L, y / 2.6 * 0.6 + ny * 0.3 + 0.1)));
     const r1 = box(0.2, 0.05, 0.02, gm(col), 0, 1.75, 0.25), r2 = box(0.05, 0.5, 0.02, gm(col), 0, 1.5, 0.25), r3 = box(0.2, 0.05, 0.02, gm(col), 0, 1.25, 0.25);
-    const g = grp(mesh(st, tm('#ffffff', { vertexColors: true })), r1, r2, r3); g.rotation.z = lean; g.userData.face = true;
+    const g = grp(mesh(st, tm('#ffffff', { vertexColors: true }, SURF.rock)), r1, r2, r3); g.rotation.z = lean; g.userData.face = true;
     g.userData.tick = () => { const on = !!G.trial; r1.visible = r2.visible = r3.visible = true; r1.material = r2.material = r3.material = on ? gm(col) : gm('#4a5262'); }; return g;
   },
   cache(o, G) {

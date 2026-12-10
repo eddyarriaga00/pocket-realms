@@ -7,6 +7,7 @@ import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime, source
 import { loadSkin, makeSkin, skinReady, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
+import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
@@ -68,9 +69,9 @@ export async function createR3D(G) {
   const land = new T.Group(); scene.add(land);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   const gy = (px, py) => Math.max(hRaw(px / TS, py / TS), WL + 0.04); // where feet stand: the ground, or just over the water on a bridge
-  const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
-    m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
-  const MAT_N = natMat(false), MAT_G = natMat(true);
+  const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
+    m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
+  const MAT_N = natMat(false), MAT_G = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
   const GRASSN = mobile ? 9000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => { s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -81,7 +82,7 @@ export async function createR3D(G) {
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
   let grass = null, flowers = null;
-  function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
+  function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
     world = G.world; FL = G.FLOOR; pal = NATURE[FL] || NATURE[1];
@@ -132,9 +133,9 @@ export async function createR3D(G) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
-    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea };
+    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
-      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea;
+      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea;
         float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
         \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -156,11 +157,17 @@ export async function createR3D(G) {
           vec3 rc = uRoad * (0.86 + t1 * 0.2 + t2 * 0.1) * mix(0.8, 1.0, smoothstep(0.5, 0.68, wr)); rc = mix(rc, rc * (pb > 0.93 ? 1.22 : 0.78), pk); gr = mix(gr, rc, rd); }
         // the plaza: fitted cobbles with dark joints
         float wp = vW.z + edge * 0.3, pz = smoothstep(0.42, 0.5, wp);
-        if (pz > 0.0) { vec2 cb = cobble(vWp.xz * 1.9); vec3 pc = uPlaza * (0.8 + cb.y * 0.26 + t1 * 0.1) * mix(0.62, 1.0, smoothstep(0.03, 0.12, cb.x)); pc = mix(pc, pc * vec3(0.8, 0.9, 0.82), step(0.86, cb.y) * 0.6); gr = mix(gr, pc, pz); }
+        if (pz > 0.0) { vec2 cq = vWp.xz * 3.4, cb = cobble(cq), cb2 = cobble(cq + vec2(0.06, 0.06)); float sid = cb.y, dome = smoothstep(0.02, 0.3, cb.x);
+          vec3 pc = uPlaza * mix(vec3(1.05, 0.99, 0.92), vec3(0.9, 0.96, 1.06), sid) * (0.84 + fract(sid * 7.3) * 0.2 + t1 * 0.08);
+          pc *= 0.9 + dome * 0.14 + clamp((cb.x - cb2.x) * 3.0, -0.12, 0.12); // each stone rounded, lit from the upper left
+          vec3 joint = mix(uPlaza * 0.52, gr * 0.8, smoothstep(0.7, 0.82, t2 + t4 * 0.3) * 0.8); // moss and grass in some joints
+          pc = mix(joint, pc, smoothstep(0.015, 0.07, cb.x)); pc = mix(pc, pc * vec3(0.85, 0.92, 0.86), step(0.9, sid) * 0.5); gr = mix(gr, pc, pz); }
         // sand: wind ripples, a dark wet band at the water, and the sea's colour below it
         float ws = vW.y + edge * 0.5, sd = smoothstep(0.4, 0.52, ws);
         if (sd > 0.0) { vec3 sc = uSand * (0.9 + t1 * 0.14 + sin((vWp.x + vWp.z * 0.55) * 5.5 + t2 * 9.0) * 0.035 + step(0.93, hsh(floor(vWp.xz * 16.0))) * smoothstep(0.4, 0.2, length(fract(vWp.xz * 16.0) - 0.5)) * 0.1);
           sc *= mix(0.74, 1.0, smoothstep(${(WL + 0.02).toFixed(2)}, ${(WL + 0.2).toFixed(2)}, vWp.y)); sc = mix(mix(uSea, sc, 0.35), sc, smoothstep(${(WL - 0.5).toFixed(2)}, ${(WL - 0.02).toFixed(2)}, vWp.y)); gr = mix(gr, sc, sd); }
+        if (steep > 0.01) { vec3 an = abs(vNw); // painted cliff rock, from the side the cliff faces most; only where rock shows
+          float cr = texture2D(uDB, an.x > an.z ? vWp.zy * vec2(0.28, 0.42) : vWp.xy * vec2(0.28, 0.42)).g; rk *= mix(1.0, cr * 1.18, 0.8); }
         rk *= (0.88 + t4 * 0.24) * mix(0.7, 1.0, smoothstep(0.0, 0.035, abs(t1 - 0.52))) * mix(0.82, 1.0, smoothstep(0.0, 0.05, abs(t2 - 0.5))); // weathering, and cracks along the grain of the paint
         // rock shows on the steep; grass creeps a little way down it
         steep *= smoothstep(-0.25, 0.25, steep - 0.5 + edge * 0.9) ;
@@ -183,10 +190,24 @@ export async function createR3D(G) {
         for (const [i, j] of list) for (let k = 0; k < 3; k++) { const x = i + 0.2 + h2(i + k, j) * 0.6, z = j + 0.2 + h2(i, j + k * 3) * 0.6; D.position.set(x, hRaw(x, z) - 0.05, z); D.rotation.set((h2(x, z) - 0.5) * 0.9, h2(z, x) * 6, (h2(x * 2, z) - 0.5) * 0.9); D.scale.setScalar(0.4 + h2(x * 5, z * 3) * 0.8); D.updateMatrix(); cm.setMatrixAt(n, D.matrix); cm.setColorAt(n++, CC.set(CL[(h2(i * 7, j * 3 + k) * CL.length) | 0]).multiplyScalar(1.5)); }
         cm.count = n; cm.frustumCulled = false; land.add(cm); } }
     // far peaks standing out of the sea all round the horizon, hazed towards the sky
-    { const parts = [], r = rnd(FL * 131 + 7), top = new T.Color(SNOWY ? '#f4f8ff' : FL === 2 ? '#5a4048' : '#c8d4e8'), low = new T.Color(FL === 2 ? '#3a2c38' : '#8fa6cc');
-      for (let k = 0; k < 16; k++) { const an = k / 16 * 6.283 + r() * 0.25, d = 150 + r() * 90, h = 34 + r() * 52, g = new T.ConeGeometry(22 + r() * 26, h, 8, 4).toNonIndexed(), p = g.attributes.position, cc = new Float32Array(p.count * 3);
-        for (let v = 0; v < p.count; v++) { const x = p.getX(v), y = p.getY(v), z = p.getZ(v), jg = 0.75 + h2(Math.round(x * 3) + k, Math.round(z * 3 + y)) * 0.5; if (y < h / 2 - 0.1) p.setXYZ(v, x * jg, y + (jg - 1) * 6, z * jg); const t = (p.getY(v) + h / 2) / h; cT.copy(low).lerp(top, sm(t + h2(v, k) * 0.12, 0.5, 0.72)); cc[v * 3] = cT.r; cc[v * 3 + 1] = cT.g; cc[v * 3 + 2] = cT.b; }
-        g.setAttribute('color', new T.BufferAttribute(cc, 3)); g.translate(N / 2 + Math.cos(an) * d, h / 2 - 3, N / 2 + Math.sin(an) * d); g.deleteAttribute('uv'); g.deleteAttribute('normal'); parts.push(g); }
+    { const parts = [], r = rnd(FL * 131 + 7), haze = new T.Color(FL === 2 ? '#4a3038' : '#a9bede'), litC = new T.Color(FL === 2 ? '#6a4a4e' : FL === 3 ? '#7f86b0' : '#7f95c0'), shC = new T.Color(FL === 2 ? '#2a1c26' : FL === 3 ? '#3e4470' : '#4a5a8a'),
+        snC = new T.Color(FL === 2 ? '#8a6a64' : '#f6f9ff'), snS = new T.Color(FL === 2 ? '#5a4448' : '#b8c8e8'), grC = new T.Color(FL === 2 ? '#3a2a2a' : FL === 3 ? '#3e6a70' : '#5a8a7a'), sun = new T.Vector3(0.55, 0.62, 0.35).normalize(), cA = new T.Color(), cB = new T.Color();
+      // painted mountains: each massif a ridged heightfield with the light baked in: sunny and shadowed faces, a snow line
+      // broken by the ridges, green lower slopes and haze settling round the foot
+      const ridged = (x, y) => { let a = 0, f = 1, w = 0.55; for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); a += n * n * w; f *= 2.1; w *= 0.5; } return a; };
+      for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 34 + r() * 50, G = 34, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
+        const cx = N / 2 + Math.cos(an) * d, cz = N / 2 + Math.sin(an) * d, hs = new Float32Array((G + 1) * (G + 1));
+        for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1, rr = Math.hypot(u, v * 1.25), fall = Math.max(0, 1 - rr); hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.15) * (0.35 + 0.75 * ridged(u * 2.4 + sx, v * 2.4 + sz)) - 4 : -6; }
+        const pos = [], col = [], idx = [], H = (i, j) => hs[Math.min(G, Math.max(0, j)) * (G + 1) + Math.min(G, Math.max(0, i))], cell = R * 2 / G;
+        for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = (i / G * 2 - 1) * R, v = (j / G * 2 - 1) * R, h = H(i, j); pos.push(cx + u * ca - v * sa, h, cz + u * sa + v * ca);
+          const nx = (H(i - 1, j) - H(i + 1, j)) / (2 * cell), nz = (H(i, j - 1) - H(i, j + 1)) / (2 * cell), nl = Math.hypot(nx, 1, nz), wx = (nx * ca - nz * sa) / nl, wy = 1 / nl, wz = (nx * sa + nz * ca) / nl;
+          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = lit > 0.55 ? 1 : lit > 0.3 ? 0.6 : 0.15, t = Math.max(0, h) / Hm, snowLine = 0.5 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.3;
+          cA.copy(shC).lerp(litC, band * 0.85 + lit * 0.15);
+          if (t < 0.32 && FL !== 4) cA.lerp(cB.copy(grC).lerp(litC, band * 0.4), (0.32 - t) / 0.32 * 0.8);
+          if (t > snowLine && wy > 0.42 && (SNOWY || FL === 3 || Hm > 70)) cA.copy(snS).lerp(snC, band);
+          cA.lerp(haze, Math.min(1, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.75 + 0.18)); col.push(cA.r, cA.g, cA.b); }
+        for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     terrain = new T.Mesh(tg, tmat); terrain.receiveShadow = true; land.add(terrain);
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
@@ -217,7 +238,7 @@ export async function createR3D(G) {
     nat('basalt', rockGeo(pal, 'basalt', 4), 300); nat('cinder', rockGeo(pal, 'cinder', 5), 200); nat('bushB', bushGeo(pal, true), 400); nat('bush', bushGeo(pal, false), 400);
     grass = new T.InstancedMesh(tuftGeo(), grassMat, GRASSN); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
     flowers = new T.InstancedMesh(flowerGeo(), grassMat, 1400); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
-    const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; }; stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), new T.MeshLambertMaterial({ flatShading: true }), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); stoneC = cols[STONE].clone().lerp(new T.Color('#c4c0bc'), 0.5); ferns = deco(fernGeo(), 500); reeds = deco(reedGeo(), 500); shrooms = deco(shroomGeo(), 260);
+    const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; }; stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), (() => { const m = new T.MeshLambertMaterial(); m.onBeforeCompile = sh => surfPatch(sh, 1); m.customProgramCacheKey = () => 'stone1'; return m; })(), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); stoneC = cols[STONE].clone().lerp(new T.Color('#c4c0bc'), 0.5); ferns = deco(fernGeo(), 500); reeds = deco(reedGeo(), 500); shrooms = deco(shroomGeo(), 260);
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
   let _blade = null;
