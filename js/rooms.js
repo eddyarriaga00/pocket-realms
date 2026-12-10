@@ -124,7 +124,7 @@ const MENUS = {
 const TIPS = ['Flash Step right before a hit lands and the world slows.', 'Relic sets of four beat four strong odd pieces.', 'The Sakura Line goes under all four districts.', 'Gates open in the west clearing. Nothing comes through into town.',
   'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift raids take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
 export function initRooms(api) {
-  const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance } = api;
+  const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
   const OX = 160 * T, OY = 8 * T;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
   let dancing = false, danceT = 0, inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
@@ -167,7 +167,7 @@ export function initRooms(api) {
     if (d === 'guild') { guild(b); return true; }
     if (d === 'rank') { toast(rankLine(), 3000); sfx('ui'); return true; }
     if (d === 'sit') { P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20); sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
-    if (d === 'read') { if (st.read === day()) { toast(`📖 "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
+    if (d === 'read') { if (st.read === day()) { toast(`📖 "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast('Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is $20.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
     if (d === 'beat') { beat(); return true; }
@@ -176,6 +176,7 @@ export function initRooms(api) {
     if (d === 'claw') { if ((P.inv.coin || 0) < 1) { toast('A go is $1.'); sfx('deny'); return true; } P.inv.coin -= 1; sfx('tick');
       setTimeout(() => { if (Math.random() < 0.28) { st.plush++; sfx('quest'); float(P.x, P.y - 28, `🧸 Got one! (${st.plush})`, '#ff9be3'); save(); } else { sfx('deny'); float(P.x, P.y - 28, 'So close…', '#cfe8ff'); } }, 900); return true; }
     if (d === 'prizes') { toast(st.plush ? `🧸 You have ${st.plush} plush${st.plush > 1 ? 'ies' : 'y'}. Jin: "A collector!"` : 'Jin: "Win something at the claw machine first."', 2400); sfx('ui'); return true; }
+    if ((d === 'train' || d === 'punch') && gym) { gym(); return true; }
     if (d === 'train') { if (st.train === day()) { P.stam = 100; toast('Already trained today. A cooldown jog: stamina full.', 2000); sfx('ui'); return true; } if ((P.inv.coin || 0) < 5) { toast('A day pass is $5.'); sfx('deny'); return true; }
       P.inv.coin -= 5; st.train = day(); const n = 25 + P.lvl * 3; gainXP(n); P.stam = 100; sfx('level'); float(P.x, P.y - 28, `💪 Trained · +${n} XP`, '#5fe0c8'); save(); return true; }
     if (d === 'punch') { sfx('punch'); float(P.x, P.y - 26, ['THUD', 'WHAM', 'POW'][(Math.random() * 3) | 0], '#ff9ab8'); return true; }

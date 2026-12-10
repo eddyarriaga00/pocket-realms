@@ -2,7 +2,7 @@
 // a quiet hour of study), the Hospital (patched up, and tonics at cost) and the Police (a bounty board of named
 // troublemakers, each one marked on your GPS). One panel, opened at the door.
 export function initCivic(api) {
-  const { P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, setMark, spot, spawnBoss, alive, clockDay, heal, feat } = api;
+  const { P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill, setMark, spot, spawnBoss, alive, clockDay, heal, feat } = api;
   const C = () => (P.stats.civic ||= { perks: {}, books: [], study: -1, bounty: null, caught: 0 });
   const PLACES = {
     school: { name: 'Aozora Academy', sub: 'Night classes · all ages', ic: '🏫', col: '#7aa8ff', col2: '#3a4fa8' },
@@ -59,9 +59,9 @@ export function initCivic(api) {
   function click(e) {
     const t = e.target, c = C();
     if (t === $('#civic') || t.closest('[data-cvx]')) { close(); return; }
-    const cl = t.closest('[data-class]'); if (cl) { const k = cl.dataset.class, v = CLASSES[k]; if ((P.inv.coin || 0) < v.cost) { toast(`Tuition is ${cash(v.cost)}.`); sfx('deny'); return; } P.inv.coin -= v.cost; c.perks[k] = 1; sfx('level'); banner('CLASS PASSED', v.name.toUpperCase(), v.does, 'level', 2600); gainXP(30); feat(); save(); render(); return; }
-    if (t.closest('[data-study]')) { if (c.study === clockDay()) return; c.study = clockDay(); const n = 20 + P.lvl * 4; gainXP(n); sfx('book'); toast(`You read until the lamps buzz. +${n} XP`); save(); render(); return; }
-    const bk = t.closest('[data-book]'); if (bk) { const i = +bk.dataset.book, b = BOOKS[i], first = !c.books.includes(i); if (first) { c.books.push(i); gainXP(25); if (c.books.length === BOOKS.length) { banner('WELL READ', 'THE WHOLE SHELF', 'Every book in Hoshi Library', 'level', 2600); addGp(5); } feat(); save(); }
+    const cl = t.closest('[data-class]'); if (cl) { const k = cl.dataset.class, v = CLASSES[k]; if ((P.inv.coin || 0) < v.cost) { toast(`Tuition is ${cash(v.cost)}.`); sfx('deny'); return; } P.inv.coin -= v.cost; c.perks[k] = 1; sfx('level'); banner('CLASS PASSED', v.name.toUpperCase(), v.does, 'level', 2600); gainXP(30); skill && skill('mind', 30); feat(); save(); render(); return; }
+    if (t.closest('[data-study]')) { if (c.study === clockDay()) return; c.study = clockDay(); const n = 20 + P.lvl * 4; gainXP(n); skill && skill('mind', 25); sfx('book'); toast(`You read until the lamps buzz. +${n} XP`); save(); render(); return; }
+    const bk = t.closest('[data-book]'); if (bk) { const i = +bk.dataset.book, b = BOOKS[i], first = !c.books.includes(i); if (first) { c.books.push(i); gainXP(25); skill && skill('mind', 15); if (c.books.length === BOOKS.length) { banner('WELL READ', 'THE WHOLE SHELF', 'Every book in Hoshi Library', 'level', 2600); addGp(5); } feat(); save(); }
       sfx('page'); render(); const pg = $('#cvPage'); if (pg) { pg.innerHTML = `<div class="cv-page"><b>${esc(b[0])}</b><small>${esc(b[1])}</small><p>${esc(b[2])}</p></div>`; pg.scrollIntoView({ block: 'nearest' }); } return; }
     if (t.closest('[data-heal]')) { const cost = P.lvl < 5 ? 0 : 3 + P.lvl; if ((P.inv.coin || 0) < cost) { toast(`Treatment is ${cash(cost)}.`); sfx('deny'); return; } P.inv.coin -= cost; heal(); sfx('rest'); toast('Good as new. Try not to come back.'); render(); return; }
     const by = t.closest('[data-buy]'); if (by) { const k = by.dataset.buy, cost = k === 'tonic' ? 10 : 6; if ((P.inv.coin || 0) < cost) { toast(`That is ${cash(cost)}.`); sfx('deny'); return; } P.inv.coin -= cost; give(k, 1, P.x, P.y - 20, true); sfx('coin'); toast(k === 'tonic' ? 'One tonic.' : 'One bento.'); return; }

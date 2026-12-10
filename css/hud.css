@@ -1208,3 +1208,40 @@ body.cut #cutSkip { opacity: .85; pointer-events: auto; }
 #cutTitle.on { animation: cutTitle 3s ease forwards; } #cutTitle.on::before { animation: cutLine 3s ease forwards; }
 @keyframes cutTitle { 0% { opacity: 0; transform: translateX(-24px); letter-spacing: .02em; } 14% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(8px); } }
 @keyframes cutLine { 0% { width: 0; } 30% { width: 180px; } 100% { width: 220px; } }
+/* ---------- v0.78 skills and the gym ---------- */
+.skGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 8px}
+.skItem{display:flex;gap:8px;align-items:center;padding:8px 9px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.skItem>i{font-style:normal;font-size:20px}
+.skItem>div{flex:1;min-width:0;display:grid;gap:3px}
+.skItem b{font:800 12.5px system-ui;color:#fff;display:flex;justify-content:space-between}
+.skItem b em{font-style:normal;color:var(--c);font-weight:900}
+.skItem span{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+.skItem span s{display:block;height:100%;background:var(--c);border-radius:3px}
+.skItem small{font:600 10px/1.3 system-ui;color:rgba(255,255,255,.62)}
+#gymSheet{position:fixed;inset:0;z-index:61;display:none;align-items:flex-end;justify-content:center;background:linear-gradient(transparent 35%,rgba(8,10,24,.45))}
+#gymSheet.open{display:flex;animation:eatsIn .22s ease-out}
+.gyCard{width:min(100%,430px);padding-bottom:calc(16px + var(--sb,0px))}
+.gyPick{display:grid;gap:8px;margin-top:6px}
+.gyPick button{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;align-items:center;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid rgba(95,224,200,.3);background:rgba(95,224,200,.08);color:#fff}
+.gyPick i{grid-row:1/3;font-style:normal;font-size:28px}.gyPick b{font:800 15px system-ui}.gyPick small{font:600 11px system-ui;color:rgba(255,255,255,.65)}
+.gyLvl{display:flex;align-items:center;gap:8px;margin-top:10px;font:700 12px system-ui;color:#cfe;}.gyLvl b{color:#5fe0c8}.gyLvl span{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.gyLvl s{display:block;height:100%;background:#5fe0c8}
+.gyRun,.gyBag,.gyLift{display:grid;justify-items:center;gap:8px;margin-top:8px}
+.gyRun small,.gyBag small,.gyLift small{font:700 12px system-ui;color:rgba(255,255,255,.7)}
+.gyPace{position:relative;width:100%;height:18px;border-radius:9px;background:rgba(255,255,255,.1)}
+.gyPace .ok{position:absolute;left:45.8%;width:29.2%;top:0;bottom:0;border-radius:9px;background:rgba(95,224,200,.45);box-shadow:0 0 12px rgba(95,224,200,.5)}
+.gyPace i{position:absolute;top:-4px;width:6px;height:26px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px #fff}
+.gyFeet{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.gyFeet button{height:76px;border-radius:20px;border:0;font:900 20px system-ui;color:#fff;background:linear-gradient(135deg,#5fe0c8,#3a7af0);touch-action:manipulation}
+.gyFeet button.on,.gyFeet button:active{transform:scale(.95);filter:brightness(1.25)}
+.gyTarget{position:relative;width:150px;height:150px;display:grid;place-items:center}
+.gyTarget b{font-size:54px;z-index:1}
+.gyTarget s{position:absolute;inset:0;border-radius:50%;border:4px solid #ff6ad5;box-shadow:0 0 14px #ff6ad5}
+.gyTarget::after{content:'';position:absolute;inset:56px;border-radius:50%;border:2px dashed rgba(255,255,255,.5)}
+.gyTarget.hit b{animation:stylePop .2s}
+.gyBar{position:relative;width:46px;height:170px;border-radius:23px;background:rgba(255,255,255,.1);overflow:hidden}
+.gyBar .zone{position:absolute;left:0;right:0;height:12%;background:rgba(255,106,213,.55);box-shadow:0 0 12px #ff6ad5}
+.gyBar i{position:absolute;left:4px;right:4px;height:8px;margin-top:-4px;border-radius:4px;background:#fff}
+.gyDone{display:grid;justify-items:center;text-align:center;gap:6px}
+.gyDone>b{font:900 20px system-ui;color:#fff}.gyDone>small{font:700 12px system-ui;color:#bfeee4}
+.gyGrade{font:900 italic 64px/1 system-ui;color:#5fe0c8;text-shadow:0 0 22px currentColor}
+.gyGrade.gS{color:#ff6ad5}.gyGrade.gA{color:#c99aff}.gyGrade.gB{color:#8fd3ff}.gyGrade.gC{color:#9aa4b8}

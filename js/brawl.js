@@ -82,7 +82,7 @@ export function initBrawl(api) {
     if (e.state === 'wind' || e.state === 'strike') tokens = Math.max(0, tokens - 1);
     if (e.up > 0) { e.up--; e.dead = false; e.hp = 1; e.state = 'down'; e.st = 3.2; float(e.x, e.y - 40, 'Not done yet…', '#ff6ad5', true); return true; }
     ko.push({ x: e.x, y: e.y, ang: e.ang || 0, look: e.look, ty: e.ty, i: e.i, t: 9, ref: e }); const L = lvl(), c = 6 + ((Math.random() * 10) | 0) + (e.ty === 'boss' ? 40 : 0) + Math.floor(L / 2);
-    give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); gainXP(10 + L * 2 + (e.ty === 'boss' ? 30 : 0)); P.stats.thugs = (P.stats.thugs || 0) + 1; sfx('slam'); shake(0.2);
+    give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); gainXP(10 + L * 2 + (e.ty === 'boss' ? 30 : 0)); P.stats.thugs = (P.stats.thugs || 0) + 1; fx.skill && fx.skill('fit', 3); sfx('slam'); shake(0.2);
     if (gang && !gangThugs().length) clear(true); return false;
   }
   function addStyle(p, hit) { style.pts += p; if (hit) style.n++; style.t = 2.8; }

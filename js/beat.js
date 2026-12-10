@@ -66,6 +66,7 @@ export function initBeat(api) {
   function finish() {
     const r = run; stop(); run = null; cancelAnimationFrame(raf); raf = 0;
     const total = r.chart.length, acc = total ? (r.n.p + r.n.g * 0.7 + r.n.o * 0.4) / total : 0, grade = GRADE(acc), B = best(), old = B[r.S.id], newBest = !old || r.score > old.score;
+    api.skill && api.skill('groove', Math.round(8 + acc * 30));
     if (newBest) B[r.S.id] = { score: r.score, acc, grade: old && 'SABCD'.indexOf(old.grade) < 'SABCD'.indexOf(grade) ? old.grade : grade };
     else if ('SABCD'.indexOf(grade) < 'SABCD'.indexOf(old.grade)) old.grade = grade;
     let prize = ''; const day = new Date().toDateString(), paid = P.stats.beatDay || (P.stats.beatDay = {});

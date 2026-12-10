@@ -75,7 +75,7 @@ export function initLife(api) {
       el.innerHTML = `<div class="eatsCard lfCard"><div class="eatsTop"><b>${md[0]} Feeling ${md[1].toLowerCase()}</b><small>${md[3] || 'Look after your needs to stay inspired.'}</small><button data-l="x">✕</button></div>
         <div class="lfNeeds">${NEEDS.map(([k, l, ic, c]) => bar(k, l, ic, c)).join('')}</div>
         ${moodlets().length ? `<div class="lfMoods">${moodlets().map(([ic, n, d, c]) => `<span style="--c:${c}"><i>${ic}</i><b>${n}</b><small>${d}</small></span>`).join('')}</div>` : ''}
-        ${low.length ? `<div class="lfTip">💡 ${low.map(n => n[4]).join(' ')}</div>` : ''}
+        ${low.length ? `<div class="lfTip">💡 ${low.map(n => n[4]).join(' ')}</div>` : ''}${api.skillsHTML ? api.skillsHTML() : ''}
         <div class="lfSec">🍱 Bento box</div>${meals.length ? `<div class="lfMeals">${meals.map(([k, n]) => { const D = DISHES['ck_' + k]; return D ? `<button data-l="meal" data-v="${k}" style="--c:${QC[+k.slice(-1)]}"><i>${D.em}</i><b>${D.name}</b><small>Tap to eat</small>${n > 1 ? `<em>×${n}</em>` : ''}</button>` : ''; }).join('')}</div>` : '<div class="lfNote">Empty. Cook at home and pack the leftovers.</div>'}
         <div class="lfSec">🧺 Pantry</div>${pan.length ? `<div class="lfPantry">${pan.map(([k, n]) => `<span>${INGR[k] ? INGR[k][1] : '?'} ${INGR[k] ? INGR[k][0] : k} <b>×${n}</b></span>`).join('')}</div>` : '<div class="lfNote">Buy groceries at the Aozora Mart: the fridges and the snack aisle.</div>'}</div>`;
       return; }
@@ -102,7 +102,7 @@ export function initLife(api) {
     else if (s.k === 'stir') { const a = (s.pos % 1), d = Math.min(Math.abs(a - s.z), 1 - Math.abs(a - s.z)); const sc = d < 0.05 ? 1 : d < 0.11 ? 0.6 : 0.15; s.hits.push(sc); sfx(sc >= 1 ? 'coin' : 'ui'); g.flash = 0.15; s.msg = sc >= 1 ? 'Perfect!' : sc > 0.5 ? 'Good' : 'Off beat'; if (s.hits.length >= 3) stepEnd(s.hits.reduce((a, b) => a + b, 0) / 3); }
     drawGame(); }
   function stepEnd(sc) { const g = game; g.scores.push(sc); g.st.msg = sc >= 0.9 ? 'Perfect!' : sc >= 0.5 ? 'Good' : 'Oops'; sfx(sc >= 0.9 ? 'quest' : sc >= 0.5 ? 'coin' : 'deny'); g.st.end = 0.55; }
-  function finish() { const g = game, avg = g.scores.reduce((a, b) => a + b, 0) / g.scores.length, q = avg >= 0.85 ? 2 : avg >= 0.4 ? 1 : 0;
+  function finish() { const g = game, avg = g.scores.reduce((a, b) => a + b, 0) / g.scores.length, ck = (api.cookLvl ? api.cookLvl() : 0) * 0.02, q = avg >= 0.85 - ck ? 2 : avg >= 0.4 - ck ? 1 : 0;
     g.done = { id: g.id, q }; g.st = null; const s = L(); s.cooked++; P.stats.cooked = (P.stats.cooked || 0) + 1; sfx(q === 2 ? 'level' : q ? 'quest' : 'deny'); api.onCooked && api.onCooked(g.id, q); render(); save(); }
   function loop() { cancelAnimationFrame(raf); let last = performance.now();
     const f = now => { if (!game) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; const g = game, s = g.st;
