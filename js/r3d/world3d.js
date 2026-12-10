@@ -108,7 +108,7 @@ export async function createR3D(G) {
       vec2 aw = ip.xz - uP.xz; float d = length(aw); transformed.xz += normalize(aw + 0.001) * max(0.0, 1.0 - d / 0.9) * 0.5 * k;
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
-  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null;
+  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null;
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
@@ -237,7 +237,8 @@ export async function createR3D(G) {
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
-    if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); } makeTraffic(); makeWalkers();
+    if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
+    if (cityW) { land.remove(cityW); cityW.geometry.dispose(); cityW = null; } if (CY) { cityW = cityWires(CY); land.add(cityW); } makeTraffic(); makeWalkers();
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
     for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
@@ -380,6 +381,25 @@ export async function createR3D(G) {
           diffuseColor.rgb = c; }`);
     };
     const m = new T.Mesh(g, gm); m.receiveShadow = true; return m;
+  }
+  // overhead wires, the way anime draws a city street: a utility pole on every sidewalk corner, with three cables sagging
+  // along each block and across to the next one, and a transformer drum here and there
+  function cityWires(C) {
+    const y0 = hRaw(C.si + 0.5, C.sj + 0.5), parts = [], up = new T.Vector3(0, 1, 0), poles = new Map(), R = rnd(world.seed + 21);
+    const pole = (x, z) => { const k = x + ',' + z; if (poles.has(k)) return; poles.set(k, 1);
+      parts.push(new T.CylinderGeometry(0.07, 0.1, 6.4, 6).translate(x, y0 + 3.2, z), new T.BoxGeometry(1.1, 0.08, 0.08).translate(x, y0 + 5.95, z), new T.BoxGeometry(0.08, 0.08, 1.1).translate(x, y0 + 5.65, z));
+      if (R() < 0.3) parts.push(new T.CylinderGeometry(0.2, 0.2, 0.5, 8).translate(x + 0.24, y0 + 5.0, z)); };
+    const wire = (ax, az, bx, bz) => { const d = Math.hypot(bx - ax, bz - az), sag = 0.05 * d; for (const [h, off] of [[5.95, -0.45], [5.95, 0.45], [5.65, 0]]) {
+      const nx = -(bz - az) / d * off, nz = (bx - ax) / d * off, pts = []; for (let q = 0; q <= 10; q++) { const u = q / 10; pts.push(new T.Vector3(ax + (bx - ax) * u + nx, y0 + h - sag * 4 * u * (1 - u), az + (bz - az) * u + nz)); }
+      parts.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 10, 0.018, 3, false)); } };
+    const E = C.HB - 0.5;
+    for (let by = -1; by <= 1; by++) for (let bx = -1; bx <= 1; bx++) { const cx = C.si + bx * C.PITCH + 0.5, cz = C.sj + by * C.PITCH + 0.5, cs = [[-E, -E], [E, -E], [E, E], [-E, E]];
+      for (const [a, b] of cs) pole(cx + a, cz + b);
+      for (let q = 0; q < 4; q++) { const [a1, b1] = cs[q], [a2, b2] = cs[(q + 1) % 4]; if (bx === 0 && by === 0) continue; wire(cx + a1, cz + b1, cx + a2, cz + b2); } // round the block (not across the plaza)
+      if (bx < 1 && (by + bx) % 2 === 0) wire(cx + E, cz - E, cx + C.PITCH - E, cz - E); // across the street to the next block
+      if (by < 1 && (by - bx) % 2 !== 0) wire(cx - E, cz + E, cx - E, cz + C.PITCH - E); }
+    const m = new T.Mesh(mergeGeo(parts.map(g => g.index ? g.toNonIndexed() : g).map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; })), new T.MeshLambertMaterial({ color: '#2a2e3c' }));
+    m.castShadow = true; return m;
   }
   // traffic: cars that drive the city's lanes on the right, turn at the junctions, and stop for you and for each other
   const traffic = [], CARM = ['sedan', 'sedan-sports', 'suv', 'van', 'hatchback-sports', 'taxi', 'police', 'truck', 'suv-luxury', 'ambulance'];
