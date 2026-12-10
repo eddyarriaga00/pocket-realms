@@ -11,7 +11,7 @@ import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH } from './chunks.js';
-import { CITY, cityLoad, cityPiece, NIGHT, CTIME } from './city.js';
+import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
 import { carLights, tickGlow } from './signs.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
@@ -160,9 +160,9 @@ export async function createR3D(G) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
-    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B;
+    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
-      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea;
+      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet;
         float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
         \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -199,6 +199,7 @@ export async function createR3D(G) {
         // rock shows on the steep; grass creeps a little way down it
         steep *= smoothstep(-0.25, 0.25, steep - 0.5 + edge * 0.9) ;
         diffuseColor.rgb = mix(gr, rk, clamp(steep, 0.0, 1.0));
+        diffuseColor.rgb *= 1.0 - uWet * (0.14 + 0.16 * max(rd, pz)); // rain soaks the ground, the paths and cobbles most
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
     // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
     { const lp = [], lc = [], bp = [], vq = (i, j) => j * n1 + i, ceil = (i, j) => Math.min(Ht[vq(i, j)] - 0.45, H[vq(i, j)] + 2.7 + vn(i * 0.7, j * 0.7) * 0.9);
@@ -1208,6 +1209,42 @@ export async function createR3D(G) {
   const points = new T.Points(pg, pMat); points.frustumCulled = false; fx.add(points);
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
+  // rain: thin streaks slanted by the wind, brighter at the foot than the head, and a ring and a few beads where each one lands
+  const RN = 760, RBOX = 8, rPos = new Float32Array(RN * 12), rAl = new Float32Array(RN * 4), rSd = new Float32Array(RN * 4), rIx = new Uint16Array(RN * 6), rG = new T.BufferGeometry();
+  for (let i = 0; i < RN; i++) { const a = 0.55 + h2(i, 9) * 0.45, v = i * 4; rAl.set([0, 0, a, a], v); rSd.set([-1, 1, -1, 1], v); rIx.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6); }
+  rG.setAttribute('position', new T.BufferAttribute(rPos, 3)); rG.setAttribute('al', new T.BufferAttribute(rAl, 1)); rG.setAttribute('sd', new T.BufferAttribute(rSd, 1)); rG.setIndex(new T.BufferAttribute(rIx, 1));
+  const rU = { uOp: { value: 0 }, uCol: { value: new T.Color('#cfe2f6') } };
+  const rMat = new T.ShaderMaterial({ uniforms: rU, transparent: true, depthWrite: false, fog: false,
+    // a ribbon that always faces the camera, a little wider far off so it never thins to nothing
+    vertexShader: 'attribute float al, sd; varying float vA, vS; void main(){ vA = al; vS = sd; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.x += sd * (0.006 + -mv.z * 0.0016); vA *= smoothstep(0.6, 2.2, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying float vA, vS; void main(){ gl_FragColor = vec4(uCol, vA * uOp * (1.0 - vS * vS * 0.6)); }' });
+  const rainL = new T.Mesh(rG, rMat); rainL.frustumCulled = false; rainL.visible = false; rainL.renderOrder = 4; fx.add(rainL);
+  const drops = Array.from({ length: RN }, () => ({ x: 0, y: -99, z: 0, g: 0, v: 0 })), RSPL = 96;
+  const splM = new T.InstancedMesh(new T.RingGeometry(0.55, 1, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), RSPL);
+  splM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(RSPL * 3), 3); splM.frustumCulled = false; splM.count = 0; fx.add(splM);
+  const spl = Array.from({ length: RSPL }, () => ({ x: 0, y: 0, z: 0, t: 1 })); let splI = 0, rainK = 0; const _sm = new T.Matrix4(), _rsc = new T.Color();
+  function rainTick(dt, t, put) {
+    const on = G.clock.rain && !G.indoor && FL !== 2; rainK += ((on ? (G.clock.storm ? 1 : 0.75) : 0) - rainK) * Math.min(1, dt * 1.2);
+    rainL.visible = rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
+    const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
+    const wind = G.clock.storm ? 3.2 : 1.4, wx2 = wind * 0.8, wz2 = wind * 0.6, len = G.clock.storm ? 0.75 : 0.55, sp = G.clock.storm ? 24 : 19;
+    const nl = Math.hypot(wx2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
+    for (let i = 0; i < RN; i++) { const d = drops[i], o = i * 12;
+      if (i >= live) { rPos[o + 1] = rPos[o + 4] = rPos[o + 7] = rPos[o + 10] = -999; continue; }
+      d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
+      if (d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
+        if (d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
+          const dc = Math.hypot(d.x - camera.position.x, d.z - camera.position.z); if (dc < 11 && (i & 1)) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
+        d.x = cx + (Math.random() * 2 - 1) * RBOX; d.z = cz + (Math.random() * 2 - 1) * RBOX; d.g = gy(d.x * TS, d.z * TS);
+        d.y = d.v ? top + Math.random() * 3 : d.g + Math.random() * (top - d.g + 3); d.v = sp * (0.85 + Math.random() * 0.3); }
+      rPos[o] = rPos[o + 3] = d.x - lx; rPos[o + 1] = rPos[o + 4] = d.y + ly; rPos[o + 2] = rPos[o + 5] = d.z - lz; rPos[o + 6] = rPos[o + 9] = d.x; rPos[o + 7] = rPos[o + 10] = d.y; rPos[o + 8] = rPos[o + 11] = d.z; }
+    rG.attributes.position.needsUpdate = true; rU.uOp.value = 0.4 + rainK * 0.35 + NIGHT.value * 0.1;
+    let n = 0; const bead = colOf('#e4f1ff');
+    for (const q of spl) { if (q.t >= 1) continue; q.t += dt * 4.2; if (q.t >= 1) continue; const u = q.t, r = 0.02 + u * 0.09;
+      _sm.makeScale(r, 1, r); _sm.setPosition(q.x, q.y, q.z); splM.setMatrixAt(n, _sm); _rsc.setRGB(0.75, 0.85, 1).multiplyScalar((1 - u) * (0.6 + rainK * 0.4)); splM.setColorAt(n++, _rsc);
+      if (u < 0.45) { const hgt = Math.sin(u / 0.45 * Math.PI) * 0.09; put(q.x + u * 0.12, q.y + hgt, q.z, bead, 0.03); put(q.x - u * 0.1, q.y + hgt * 0.8, q.z + u * 0.06, bead, 0.026); } }
+    splM.count = n; splM.instanceMatrix.needsUpdate = true; if (splM.instanceColor) splM.instanceColor.needsUpdate = true;
+  }
   function effects(dt, t, nightK) {
     const P = G.P; let n = 0;
     const put = (x, y, z, c, s) => { if (n >= PMAX) return; pPos[n * 3] = x; pPos[n * 3 + 1] = y; pPos[n * 3 + 2] = z; pCol[n * 3] = c.r; pCol[n * 3 + 1] = c.g; pCol[n * 3 + 2] = c.b; pSz[n++] = s; };
@@ -1215,11 +1252,11 @@ export async function createR3D(G) {
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
-    const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? 'rain' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
+    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
     if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
-    else if (cityK > 0.3 && FL === 1) { const pk = [colOf('#ff9cc8'), colOf('#ff7eb6'), colOf('#ffd6e8')]; // sakura petals drifting through the streets, tumbling as they fall
+    else if (cityK > 0.3 && FL === 1 && !cl.rain) { const pk = [colOf('#ff9cc8'), colOf('#ff7eb6'), colOf('#ffd6e8')]; // sakura petals drifting through the streets, tumbling as they fall
       for (let i = 0; i < 90; i++) { const w = wx[i]; w.y -= (0.4 + h2(i, 7) * 0.3) * dt; w.x += (0.55 + Math.sin(t * 0.7 + w.p) * 0.45) * dt; w.z += Math.cos(t * 1.3 + w.p * 2.0) * 0.3 * dt;
         const px = ((w.x % 20) + 30) % 20 - 10, pz = ((w.z % 20) + 30) % 20 - 10, py = ((w.y % 7) + 7) % 7; // a box of air round the view
         put(tgt.x + px + Math.sin(t * 2.3 + w.p) * 0.25, tgt.y - 1.2 + py, tgt.z + pz, pk[i % 3], -(0.16 + 0.06 * Math.abs(Math.sin(t * 3.1 + w.p)))); } }
@@ -1352,6 +1389,7 @@ export async function createR3D(G) {
       out.push('#' + col.map(v => srgb(Math.min(1, Math.max(0, v))).toString(16).padStart(2, '0')).join('')); }
     paintCache.set(model, out); return out; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
+  api.rainDbg = () => ({ vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
@@ -1494,7 +1532,7 @@ export async function createR3D(G) {
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8; if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
-    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; tickGlow(nightK, t);
+    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; WET.value += ((G.clock.rain && FL !== 2 ? 1 : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
