@@ -452,6 +452,30 @@ export async function createR3D(G) {
     const s = PS * 0.95; body.scale.setScalar(s); body.position.z = 0.1; /* the seat under the rider's hips */ g.userData = { body, fork, front, rear, beam }; return g;
   }
   const BIKE_SEAT = 0.08;
+  // the Nami jet ski: a white and teal hull with a pointed bow, a dark saddle and bars, a pink stripe and a jet nozzle;
+  // it sits on the water, bobs, lifts its nose with speed and banks hard into turns
+  function mkSki() {
+    const g = new T.Group(), body = new T.Group(); g.add(body);
+    const hull = tm('#eef3fa'), teal = tm('#19b8c8'), dark = tm('#22252f'), pink = new T.MeshBasicMaterial({ color: '#ff4f9a', toneMapped: false });
+    const add = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = true; body.add(m); return m; };
+    // hull: one long box, its front half drawn in to a point and its keel swept up, a teal skirt the same shape at the waterline
+    const taper = (w, h, y, k) => { const g2 = new T.BoxGeometry(w, h, 2.0, 1, 1, 8), p = g2.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), u = Math.max(0, (z + 0.1) / 1.1); p.setX(i, p.getX(i) * (1 - u * u * 0.92)); if (p.getY(i) < 0) p.setY(i, p.getY(i) + u * u * h * k); } g2.computeVertexNormals(); return g2.translate(0, y, -0.1); };
+    add(taper(0.74, 0.32, 0.18, 0.7), hull); add(taper(0.8, 0.09, 0.03, 0.2), teal);
+    add(new T.BoxGeometry(0.5, 0.2, 0.7).translate(0, 0.38, 0.32).rotateX(-0.12), teal); // the console in front of the rider
+    add(new T.BoxGeometry(0.32, 0.12, 0.8).translate(0, 0.38, -0.42), dark); // saddle
+    add(new T.BoxGeometry(0.6, 0.04, 0.05).translate(0, 0.62, 0.36), dark); add(new T.CylinderGeometry(0.025, 0.025, 0.22, 6).translate(0, 0.5, 0.38), dark);
+    add(new T.PlaneGeometry(0.28, 0.16).rotateX(-0.6).translate(0, 0.6, 0.56), new T.MeshBasicMaterial({ color: '#9fe8ff', transparent: true, opacity: 0.5, depthWrite: false }));
+    for (const sx of [-1, 1]) add(new T.BoxGeometry(0.02, 0.06, 1.3).translate(sx * 0.365, 0.24, -0.15), pink);
+    add(new T.CylinderGeometry(0.09, 0.07, 0.16, 10).rotateX(Math.PI / 2).translate(0, 0.08, -0.95), dark);
+    body.scale.setScalar(PS * 1.25); g.userData = { body }; return g;
+  }
+  function skiMesh(c, P, dt) {
+    if (!drv || drv.key !== 'ski') { if (drv) scene.remove(drv.m); const m = mkSki(); scene.add(m); drv = { m, key: 'ski', lv: c.v, pitch: 0, air: 0, roll: 0, bikeY: 0.2 }; }
+    const x = P.x / TS, z = P.y / TS, sp = Math.abs(c.v), t = performance.now() / 1000, k = Math.min(1, sp / c.max);
+    drv.roll += (-c.steer * Math.min(1, sp / 120) * 0.38 - drv.roll) * Math.min(1, dt * 5);
+    const bob = Math.sin(t * 2.2) * 0.03 * (1 - k * 0.6), y = WL + 0.02 + bob + k * 0.06; drv.pitch += (-(0.05 + k * 0.12) * (sp > 15 ? 1 : 0.3) + Math.sin(t * 1.7) * 0.02 - drv.pitch) * Math.min(1, dt * 4);
+    drv.m.position.set(x, y, z); drv.m.rotation.set(drv.pitch, c.a - (c.drift || 0) * 0.6, drv.roll, 'YXZ'); drv.bikeY = (y - gy(P.x, P.y) + 0.12) / PS; // the rider stands on gy, which over water is the surface
+  }
   function bikeMesh(c, P, dt) {
     if (!drv || !drv.bike || drv.key !== 'bike' + c.paint) { if (drv) scene.remove(drv.m); const m = mkBike(c.paint); scene.add(m); drv = { m, bike: true, key: 'bike' + c.paint, lv: c.v, pitch: 0, air: 0, roll: 0, spin: 0, bikeY: 0.3 }; }
     const u = drv.m.userData, x = P.x / TS, z = P.y / TS, sp = Math.abs(c.v);
@@ -466,7 +490,7 @@ export async function createR3D(G) {
   }
   function driveMesh(P, dt) {
     const c = P.car; if (!c) { if (drv) { scene.remove(drv.m); drv = null; } return; }
-    if (c.bike) return bikeMesh(c, P, dt);
+    if (c.bike) return bikeMesh(c, P, dt); if (c.boat) return skiMesh(c, P, dt);
     if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0, air: 0, mk: '' }; }
     const mk = c.mods ? c.mods.glow + '|' + c.mods.wing : ''; if (drv.mk !== mk) { drv.mk = mk; carMods(drv.m, c.mods); }
     if (c.mods && c.mods.glow && NIGHT.value > 0.2) lightAt(P.x / TS, hRaw(P.x / TS, P.y / TS) + 0.15, P.y / TS, GLOW_COL[c.mods.glow], 3 * NIGHT.value, 4.5);
@@ -1069,7 +1093,7 @@ export async function createR3D(G) {
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const bikeOn = !!(P.car && P.car.bike), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -1404,7 +1428,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
