@@ -227,10 +227,10 @@ const nightOf = G => !!(G.clock && (G.clock.night || G.clock.t > 0.6));
 // a city building from the kit; until the kit has loaded, a plain block the same size
 function cityBuilding(o, G, kind) {
   const p = cityPiece(o.model, o.k), g = new T.Group();
-  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11); }
+  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11, kind); }
   else { const w = (o.face & 1 ? o.h : o.w) - 0.6, d = (o.face & 1 ? o.w : o.h) - 0.6, hgt = /skyscraper/.test(o.model) ? 14 : 5; g.add(box(w, hgt, d, tm('#c9cfdb'), 0, hgt / 2, 0)); }
   g.rotation.y = FACE_ROT[o.face || 0];
-  if (kind === 'guild' || kind === 'inn' || kind === 'store') { let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#dfe8ff', 3.0, 1.5, 9] : null; }
+  if (kind === 'guild' || kind === 'inn' || kind === 'store' || kind === 'hospital' || kind === 'police') { let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#dfe8ff', 3.0, 1.5, 9] : null; }
   return g;
 }
 // the plaza in the modern city: the same jobs (heal and respawn, the rift gate, the alarm, the job board) in steel and light
@@ -498,6 +498,82 @@ export const CREATURE = {
     for (let i = 0; i < 5; i++) { const a = i * 1.256; fl.add(rot(cone(0.09, 0.4, gm(i % 2 ? '#ff6a2b' : '#ffb347', 0.9), Math.cos(a) * 0.2, 0.22, Math.sin(a) * 0.2, 5), Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); }
     const body = grp(core, shell, halo, fl, eye(-0.08, 0.03, 0.27, 0.035), eye(0.08, 0.03, 0.27, 0.035)), root = grp(body);
     return { root, mats: k.mats, glow: true, tick(e, dt, t) { body.position.y = 0.95 + (e.h || 0) * 0.064 + Math.sin(t * 4 + e.max) * 0.08; shell.rotation.set(t * 1.3, t * 1.7, 0); const tell = e.state === 'tell' ? 1.35 + Math.sin(t * 40) * 0.12 : 1; body.scale.setScalar(tell); fl.rotation.y = -t * 2; fl.children.forEach((c, i) => { c.scale.y = 1 + Math.sin(t * 12 + i * 2) * 0.3; }); } };
+  },
+};
+// the city's animals. Each faces +z, stands on y = 0 and reads its state from the entity: sit, wag, joy, fly, z
+export const FAUNA = {
+  dog(coat = '#d98a4a', cream = '#fff4e6') { // a shiba: big head, white cheeks, a curled tail
+    const k = kit(), d = k.c(coat), l = k.c(cream), spine = new T.Group();
+    spine.add(ink(scl(sph(0.3, d, 0, 0.6, -0.02), 0.88, 0.86, 1.45)), scl(sph(0.24, l, 0, 0.52, 0.06), 0.85, 0.72, 1.3), ink(scl(sph(0.2, l, 0, 0.66, 0.32), 0.95, 1.05, 0.8), true));
+    const head = grp(ink(sph(0.27, d, 0, 0, 0)), scl(sph(0.18, l, 0, -0.08, 0.12), 1.3, 0.78, 1.05), ink(scl(sph(0.11, l, 0, -0.08, 0.27), 1, 0.78, 1.15), true), sph(0.042, gm('#1b1e2e'), 0, -0.04, 0.39, 8, 6),
+      eye(-0.11, 0.05, 0.225, 0.048), eye(0.11, 0.05, 0.225, 0.048), sph(0.016, gm('#ffffff'), -0.095, 0.07, 0.268, 5, 4), sph(0.016, gm('#ffffff'), 0.125, 0.07, 0.268, 5, 4),
+      scl(sph(0.05, l, -0.13, 0.12, 0.2, 6, 5), 1.2, 0.6, 0.6), scl(sph(0.05, l, 0.13, 0.12, 0.2, 6, 5), 1.2, 0.6, 0.6));
+    for (const s of [-1, 1]) head.add(rot(grp(ink(cone(0.1, 0.22, d, 0, 0.11, 0, 4), true), scl(cone(0.06, 0.15, k.c('#f4b8c4'), 0, 0.09, 0.035, 4), 1, 1, 0.4)), -0.1, 0, s * -0.32), ...[]), head.children[head.children.length - 1].position.set(s * 0.15, 0.2, -0.03);
+    head.position.set(0, 0.98, 0.46); spine.add(head);
+    const tail = grp(ink(mesh(geo('dogtail', () => new T.TorusGeometry(0.11, 0.055, 6, 12, Math.PI * 1.6)), d)), sph(0.06, l, 0.11, 0, 0, 6, 5)); tail.position.set(0, 0.9, -0.44); tail.rotation.set(0, Math.PI / 2, 0.4); spine.add(tail);
+    const legs = [leg(d, 0.42, 0.062, -0.14, 0.44, 0.3), leg(d, 0.42, 0.062, 0.14, 0.44, 0.3), leg(d, 0.42, 0.068, -0.14, 0.44, -0.32), leg(d, 0.42, 0.068, 0.14, 0.44, -0.32)];
+    for (const g of legs) g.add(scl(sph(0.07, l, 0, -0.4, 0.02, 6, 5), 1, 0.6, 1.2));
+    const root = grp(spine, ...legs);
+    return { root, mats: k.mats, tick(e, dt, t, sp) {
+      const sit = e.sit ? 1 : 0, ph = t * (5 + sp * 2.4), a = sit ? 0 : Math.min(0.75, sp * 0.3);
+      legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a + (i > 1 ? sit * -1.25 : 0); g.position.y = i > 1 ? 0.44 - sit * 0.2 : 0.44; });
+      spine.rotation.x = -sit * 0.42; spine.position.y = sit * 0.02; spine.position.z = -sit * 0.04; head.rotation.x = sit * 0.42 + Math.sin(t * 1.7) * 0.04; head.rotation.z = Math.sin(t * 0.9 + (e.seed || 0)) * (sit ? 0.16 : 0.05);
+      tail.rotation.z = 0.4 + Math.sin(t * (e.wag ? 22 : 7)) * (e.wag ? 0.55 : 0.18); const j = e.joy > 0 ? Math.abs(Math.sin(e.joy * 9)) * 0.38 : 0; root.position.y = j + (sp > 0.4 && !sit ? Math.abs(Math.sin(ph)) * 0.04 : 0); } };
+  },
+  cat(coat = '#3b3f52', cream = '#f2f0f6', eyeC = '#5fd6c4') { // slim, big ears, a long tail that sways
+    const k = kit(), d = k.c(coat), l = k.c(cream), spine = new T.Group();
+    spine.add(ink(scl(sph(0.24, d, 0, 0.5, -0.04), 0.8, 0.82, 1.6)), scl(sph(0.17, l, 0, 0.47, 0.18), 0.85, 0.8, 1));
+    const head = grp(ink(scl(sph(0.22, d, 0, 0, 0), 1.08, 0.94, 1)), scl(sph(0.12, l, 0, -0.07, 0.13), 1.25, 0.8, 0.9), sph(0.03, gm('#f29bb0'), 0, -0.02, 0.22, 6, 4));
+    for (const s of [-1, 1]) { head.add(scl(eye(s * 0.09, 0.03, 0.18, 0.05, eyeC), 1, 1.1, 0.5), scl(eye(s * 0.09, 0.03, 0.2, 0.022, '#0e1220'), 0.6, 1.5, 0.5), sph(0.014, gm('#ffffff'), s * 0.09 + 0.02, 0.06, 0.205, 5, 4));
+      const ear = grp(ink(cone(0.09, 0.2, d, 0, 0.1, 0, 4), true), scl(cone(0.055, 0.13, k.c('#f4b8c4'), 0, 0.08, 0.03, 4), 1, 1, 0.4)); ear.position.set(s * 0.12, 0.17, -0.02); ear.rotation.set(-0.05, 0, s * -0.3); head.add(ear);
+      for (const w of [-1, 1]) head.add(rot(box(0.16, 0.006, 0.006, gm('#ffffff', 0.8), s * 0.17, -0.06 + w * 0.02, 0.17), 0, 0, w * s * 0.15)); }
+    head.position.set(0, 0.8, 0.36); spine.add(head);
+    const tail = new T.Group(), tg = geo('cattail', () => new T.TubeGeometry(new T.CatmullRomCurve3([[0, 0, 0], [0, 0.12, -0.18], [0, 0.4, -0.3], [0, 0.62, -0.22]].map(p => new T.Vector3(...p))), 12, 0.04, 6));
+    tail.add(ink(mesh(tg, d), true)); tail.position.set(0, 0.56, -0.38); spine.add(tail);
+    const legs = [leg(d, 0.26, 0.055, -0.1, 0.27, 0.22), leg(d, 0.26, 0.055, 0.1, 0.27, 0.22), leg(d, 0.26, 0.06, -0.1, 0.27, -0.28), leg(d, 0.26, 0.06, 0.1, 0.27, -0.28)];
+    for (const g of legs) g.add(scl(sph(0.058, l, 0, -0.25, 0.02, 6, 5), 1, 0.6, 1.2));
+    spine.position.y = -0.1;
+    const root = grp(spine, ...legs);
+    return { root, mats: k.mats, tick(e, dt, t, sp) {
+      const sit = e.sit ? 1 : 0, ph = t * (5.5 + sp * 2.6), a = sit ? 0 : Math.min(0.7, sp * 0.3);
+      legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a + (sit ? (i > 1 ? -1.4 : -0.1) : 0); g.position.y = 0.27 - sit * (i > 1 ? 0.13 : 0.02); });
+      spine.rotation.x = -sit * 0.5; spine.position.y = -0.1 - sit * 0.03; head.rotation.x = sit * 0.5; head.rotation.y = Math.sin(t * 0.6 + (e.seed || 0)) * 0.35;
+      tail.rotation.y = Math.sin(t * (e.wag ? 5 : 1.6) + (e.seed || 0)) * 0.6; tail.rotation.x = sit * 0.8; const j = e.joy > 0 ? Math.sin(Math.min(1, e.joy) * Math.PI) * 0.06 : 0; root.scale.y = 1 + j; } };
+  },
+  pigeon(tint = '#8b93a8') { // pecks the pavement; takes off when you come close
+    const k = kit(), d = k.c(tint), dk = k.c('#5d6478'), nk = k.c('#5fbfa0');
+    const body = ink(scl(sph(0.15, d, 0, 0.2, 0, 10, 8), 0.85, 0.85, 1.35), true), tailF = scl(box(0.14, 0.02, 0.16, dk, 0, 0.22, -0.22), 1, 1, 1);
+    const head = grp(ink(sph(0.08, dk, 0, 0, 0, 8, 6), true), scl(sph(0.075, nk, 0, -0.06, -0.02, 8, 6), 1, 0.8, 1), rot(cone(0.022, 0.07, k.c('#e8a0a8'), 0, -0.005, 0.1, 5), 1.5708), eye(-0.05, 0.02, 0.05, 0.016, '#ff6a5a'), eye(0.05, 0.02, 0.05, 0.016, '#ff6a5a'));
+    head.position.set(0, 0.36, 0.13);
+    const wings = []; for (const s of [-1, 1]) { const w = grp(scl(sph(0.13, dk, s * 0.1, 0, -0.03, 8, 6), 0.9, 0.22, 1.4)); w.position.set(s * 0.04, 0.26, 0); wings.push(w); }
+    const legs = grp(cyl(0.012, 0.012, 0.1, k.c('#e8a0a8'), -0.04, 0.05, 0.02, 4), cyl(0.012, 0.012, 0.1, k.c('#e8a0a8'), 0.04, 0.05, 0.02, 4));
+    const root = grp(body, tailF, head, legs, ...wings);
+    return { root, mats: k.mats, tick(e, dt, t) {
+      const fly = (e.z || 0) > 0.05; legs.visible = !fly;
+      wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.z = fly ? s * (0.2 + Math.sin(t * 26 + (e.seed || 0)) * 1.0) : s * 0.05; });
+      const peck = !fly && Math.sin(t * 2.3 + (e.seed || 0) * 7) > 0.6; head.position.y = peck ? 0.26 : 0.36; head.position.z = peck ? 0.19 : 0.13 + Math.sin(t * 9 + (e.seed || 0)) * 0.015; root.rotation.x = fly ? -0.25 : peck ? 0.3 : 0; } };
+  },
+  dragon(c1 = '#3fbfb0', c2 = '#2a5f8a', glow = '#bffff0') { // a sky dragon: long neck, horns, a whip of a tail and big membrane wings
+    const k = kit(), d = k.c(c1), b = k.c(c2), m = k.c(c2, { side: T.DoubleSide, transparent: true, opacity: 0.92 }), h = k.c('#eef4ff');
+    const body = grp(ink(scl(sph(0.5, d, 0, 0, 0, 14, 10), 0.85, 0.8, 1.5)), scl(sph(0.4, h, 0, -0.16, 0.12, 12, 8), 0.8, 0.6, 1.3));
+    for (let i = 0; i < 5; i++) body.add(rot(cone(0.07, 0.22, b, 0, 0.38 - i * 0.02, 0.45 - i * 0.24, 4), -0.3)); // spines down the back
+    const neck = []; let par = body; for (let i = 0; i < 4; i++) { const n = grp(ink(scl(sph(0.24 - i * 0.025, d, 0, 0, 0, 10, 8), 1, 1, 1.5), true)); n.position.set(0, i ? 0.14 : 0.26, i ? 0.24 : 0.6); par.add(n); neck.push(n); par = n; }
+    const head = grp(ink(scl(sph(0.28, d, 0, 0, 0.05, 12, 9), 0.9, 0.8, 1.25)), ink(scl(sph(0.17, d, 0, -0.05, 0.4, 10, 8), 0.85, 0.6, 1.7), true), scl(sph(0.15, h, 0, -0.15, 0.34, 10, 8), 0.8, 0.38, 1.5), sph(0.03, gm('#0e1220'), -0.06, 0.0, 0.66, 5, 4), sph(0.03, gm('#0e1220'), 0.06, 0.0, 0.66, 5, 4),
+      sph(0.06, gm(glow), -0.14, 0.07, 0.25, 8, 6), sph(0.06, gm(glow), 0.14, 0.07, 0.25, 8, 6), sph(0.09, gm(glow, 0.12, true), 0, 0.07, 0.24, 8, 6));
+    for (const s of [-1, 1]) { head.add(rot(ink(cone(0.06, 0.5, h, s * 0.13, 0.2, -0.18, 5), true), -1.0, 0, s * -0.25)); head.add(rot(cone(0.035, 0.26, h, s * 0.22, 0.02, -0.1, 4), -1.2, 0, s * -0.9)); }
+    head.position.set(0, 0.12, 0.26); par.add(head);
+    const tail = []; par = body; for (let i = 0; i < 6; i++) { const n = grp(ink(scl(sph(0.26 - i * 0.036, d, 0, 0, 0, 10, 8), 1, 0.9, 1.7), true)); n.position.set(0, i ? 0 : 0.02, i ? -0.34 - i * 0.02 : -0.7); par.add(n); tail.push(n); par = n; }
+    par.add(rot(scl(cone(0.16, 0.36, b, 0, 0, -0.2, 4), 1.6, 1, 0.3), -1.5708));
+    const wingG = geo('dwing', () => { const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(1.1, 0.55); s.lineTo(2.3, 0.3); s.quadraticCurveTo(2.0, -0.05, 2.05, -0.35); s.quadraticCurveTo(1.6, -0.15, 1.45, -0.55); s.quadraticCurveTo(1.05, -0.3, 0.8, -0.72); s.quadraticCurveTo(0.45, -0.4, 0, -0.5); s.closePath(); const g = new T.ShapeGeometry(s, 6); g.rotateX(-1.5708); return g; });
+    const wings = []; for (const s of [-1, 1]) { const w = new T.Group(), mem = mesh(wingG, m); mem.scale.set(s, 1, 1); w.add(ink(mem, true), rot(cyl(0.035, 0.05, 2.4, b, s * 1.1, 0.02, -0.2, 5), 0, s * -0.2, 1.5708)); w.position.set(s * 0.32, 0.25, 0.2); body.add(w); wings.push(w); }
+    const legs = []; for (const [x, z] of [[-0.25, 0.35], [0.25, 0.35], [-0.28, -0.35], [0.28, -0.35]]) { const g = grp(cyl(0.07, 0.05, 0.4, d, 0, -0.2, 0, 6), rot(cone(0.03, 0.1, h, 0, -0.42, 0.06, 4), 1.4)); g.position.set(x, -0.25, z); body.add(g); legs.push(g); }
+    body.position.y = 1; const root = grp(body);
+    return { root, mats: k.mats, glow: true, tick(e, dt, t) {
+      const fl = e.flap ?? 1, ph = t * (e.fast ? 5 : 2.6) + (e.seed || 0); wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.z = s * (Math.sin(ph) * 0.75 * fl + 0.1); w.rotation.y = s * Math.cos(ph) * 0.12; });
+      body.position.y = 1 - Math.sin(ph) * 0.15 * fl; body.rotation.z = (e.bank || 0) * 0.5; body.rotation.x = Math.sin(ph * 0.5) * 0.05;
+      neck.forEach((n, i) => { n.rotation.x = (i ? 0.12 : -0.35) + Math.sin(t * 1.3 + i * 0.6) * 0.06; n.rotation.y = Math.sin(t * 0.8 + i * 0.5) * 0.12 + (e.bank || 0) * 0.15; });
+      tail.forEach((n, i) => { n.rotation.y = Math.sin(t * 2 - i * 0.7 + (e.seed || 0)) * 0.22; n.rotation.x = Math.sin(t * 1.4 - i * 0.5) * 0.06; });
+      legs.forEach(g => { g.rotation.x = 0.9; }); } };
   },
 };
 // a tall deer: the Cinder Stag as a boss, a frost elk as your mount

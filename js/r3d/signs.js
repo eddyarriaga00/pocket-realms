@@ -50,8 +50,20 @@ const FRAME = new T.MeshLambertMaterial({ color: '#2a2e3a' });
 const box = (w, h, d, mats) => new T.Mesh(new T.BoxGeometry(w, h, d), mats);
 
 // hang signs on a building group (in its own frame, front facing +z). seed picks what goes up
-export function addSigns(g, model, k, seed) {
+const CIVIC_SIGN = { school: ['AOZORA ACADEMY', '#7aa8ff', 'cap'], library: ['HOSHI LIBRARY', '#a77bff', 'book'], hospital: ['AOZORA GENERAL', '#ff5a6e', 'cross'], police: ['POLICE', '#3de8ff', 'star'] };
+function emblemTex(kind, col) { // a round lit badge beside a civic sign
+  const k = 'em' + kind + col; if (TEX.has(k)) return TEX.get(k);
+  const t = canvas(128, 128, (x, w, h) => { x.fillStyle = '#10121c'; x.fillRect(0, 0, w, h); x.shadowColor = col; x.shadowBlur = 14; x.strokeStyle = col; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke(); x.fillStyle = kind === 'cross' ? '#ffffff' : col; x.strokeStyle = x.fillStyle; x.lineWidth = 9; x.lineJoin = 'round';
+    if (kind === 'cross') { x.fillStyle = '#ff5a6e'; x.fillRect(52, 26, 24, 76); x.fillRect(26, 52, 76, 24); }
+    else if (kind === 'book') { x.beginPath(); x.moveTo(30, 40); x.quadraticCurveTo(48, 32, 64, 44); x.quadraticCurveTo(80, 32, 98, 40); x.lineTo(98, 90); x.quadraticCurveTo(80, 82, 64, 94); x.quadraticCurveTo(48, 82, 30, 90); x.closePath(); x.stroke(); x.beginPath(); x.moveTo(64, 44); x.lineTo(64, 94); x.stroke(); }
+    else if (kind === 'cap') { x.beginPath(); x.moveTo(20, 56); x.lineTo(64, 36); x.lineTo(108, 56); x.lineTo(64, 76); x.closePath(); x.fill(); x.beginPath(); x.moveTo(40, 66); x.lineTo(40, 86); x.quadraticCurveTo(64, 100, 88, 86); x.lineTo(88, 66); x.stroke(); }
+    else { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 18 : 40; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.closePath(); x.fill(); } });
+  TEX.set(k, t); return t;
+}
+export function addSigns(g, model, k, seed, name) {
   const p = CITY.parts[model.replace('/', '')]; if (!p) return; const bb = p.geo.boundingBox, sx = (bb.max.x - bb.min.x) * k, sz = (bb.max.z - bb.min.z) * k, H = bb.max.y * k, cx = (bb.max.x + bb.min.x) / 2 * k, fz = bb.max.z * k;
+  if (CIVIC_SIGN[name]) { const [word, col, em] = CIVIC_SIGN[name], w = Math.min(sx * 0.78, 4.6), f = box(w, 0.7, 0.1, [FRAME, FRAME, FRAME, FRAME, glowMat(fasciaTex(word, col)), FRAME]); f.position.set(cx, Math.min(H - 0.5, 3.1), fz + 0.08); g.add(f);
+    const e = box(0.9, 0.9, 0.1, [FRAME, FRAME, FRAME, FRAME, glowMat(emblemTex(em, col)), FRAME]); e.position.set(cx + w / 2 + 0.6 > sx / 2 ? cx - w / 2 - 0.55 : cx + w / 2 + 0.6, Math.min(H - 0.5, 3.1), fz + 0.08); g.add(e); return; }
   const r = i => { const s = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return s - Math.floor(s); };
   if (/commercial/.test(model)) roofKit(g, p.geo, k, bb, r);
   if (/suburban|industrial/.test(model)) return;

@@ -152,13 +152,14 @@ export function genWorld(seed, floor = 1) {
   const BIG = ['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c', 'commercial/building-skyscraper-e', 'commercial/building-j', 'commercial/building-l', 'commercial/building-m', 'commercial/building-i'];
   const bldg = P => { if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; fill(P.i0, P.j0, P.w, P.h); add({ type: 'bldg', model: P.model, k: P.k, x: P.x, y: P.y, face: P.face, r: 0, solid: false }); };
   const Q = [[-2.25, -2.25, 2], [2.25, -2.25, 2], [-2.25, 2.25, 0], [2.25, 2.25, 0]], small = (cx, cy, [a, b, f]) => bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + b, f, 4.3));
-  for (const [bx, by] of [[-1, -1], [1, 1], [1, -1]]) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5, role = bx === 1 && by === 1 ? 'park' : bx === 1 ? 'tower' : 'mixed';
+  for (const [bx, by] of [[-1, -1], [1, 1], [1, -1]]) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5, role = bx === 1 && by === 1 ? 'park' : bx === 1 ? 'tower' : 'civic';
     city.blocks.push({ bx, by, role });
     if (role === 'park') { for (let b = -HB + SW; b <= HB - SW; b++) for (let a = -HB + SW; a <= HB - SW; a++) { const k = (sj + by * PITCH + b) * N + si + bx * PITCH + a; if (!landT(si + bx * PITCH + a, sj + by * PITCH + b)) continue; lot[k] = 0; road[k] = !a || !b ? 4 : 0; } // grass, crossed by two paths
       if (landT(cx | 0, cy | 0)) add({ type: 'well', x: cx * T, y: cy * T, r: 18, solid: true, fountain: true });
       for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) if (landT((cx + a) | 0, (cy + b) | 0)) add({ type: 'tree', x: (cx + a) * T, y: (cy + b) * T, r: 4, solid: true, hp: 4, max: 4, v: (r() * 4) | 0, kind: r() < 0.5 ? 'oak' : 'blossom', oak: true });
       continue; }
-    if (role === 'tower') { for (const q of Q.slice(0, 3)) small(cx, cy, q); continue; } // the water tower has the fourth corner
+    if (role === 'tower') { for (const q of Q.slice(0, 3)) small(cx, cy, q); continue; }
+    if (role === 'civic') { [['school', 'commercial/building-c'], ['library', 'commercial/building-f'], ['police', 'commercial/building-d'], ['hospital', 'commercial/building-h']].forEach(([kind, m], i) => { const [a, b, f] = Q[i]; mkHouse(kind, place(m, cx + a, cy + b, f, 4.3), hn++); }); continue; } // the Academy, the Library, the Police and the Hospital // the water tower has the fourth corner
     if (r() < 0.55) bldg(place(BIG[(r() * BIG.length) | 0], cx, cy, r() < 0.5 ? 0 : 3)); else for (const q of Q) small(cx, cy, q); }
   { const cx = si + 0.5, cy = sj + PITCH + 0.5; for (const a of [-2.25, 2.25]) bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + 2.6, 0, 3.4)); } // behind the store
   // street furniture: a light in the middle of each side of every block, traffic lights on the corners by the crossings

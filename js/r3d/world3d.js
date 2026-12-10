@@ -5,7 +5,7 @@ import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest } from './character.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
-import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
+import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
@@ -618,7 +618,7 @@ export async function createR3D(G) {
   function beast(e, mk, x, y, dt, t, o = {}) {
     let c = beasts.get(e);
     if (!c) { const cr = mk(), outer = new T.Group(); for (const m of cr.mats) m.userData.o = m.opacity; cr.root.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) m.castShadow = true; }); outer.add(cr.root); scene.add(outer); c = { cr, outer, px: x, py: y, sp: 0, yaw: 0 }; beasts.set(e, c); }
-    c.seen = frame; if (chunks && e !== G.boss && !chunks.visAt(x / TS, y / TS)) { c.px = x; c.py = y; c.outer.visible = false; return c; } // out of sight: not drawn, not animated
+    c.seen = frame; if ((o.cull && Math.hypot(x - G.P.x, y - G.P.y) > o.cull * TS) || (chunks && e !== G.boss && !o.sky && !chunks.visAt(x / TS, y / TS))) { c.px = x; c.py = y; c.outer.visible = false; return c; } // out of sight: not drawn, not animated
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
     const P = G.P, want = o.yaw !== undefined ? o.yaw : v > 0.5 ? Math.atan2(dx, dy) : Math.hypot(P.x - x, P.y - y) < 160 ? Math.atan2(P.x - x, P.y - y) : c.yaw; c.yaw = lerpAng(c.yaw, want, Math.min(1, dt * 8));
     const r = c.outer, s = o.scale || 1; r.position.set(x / TS, gy(x, y) + (o.lift || 0), y / TS); r.rotation.y = c.yaw; r.scale.setScalar(s);
@@ -635,7 +635,13 @@ export async function createR3D(G) {
       if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: 1.85 * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
       else beast(b, () => hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
     const pet = G.pet;
-    if (pet) { if (pet.kind === 'wisp') beast(pet, CREATURE.ember, pet.x, pet.y, dt, t, { scale: 0.42, lift: 0.5 }); else beast(pet, CREATURE.hare, pet.x, pet.y, dt, t, { scale: 0.8 }); }
+    if (pet) { const k = pet.kind; if (k === 'wisp') beast(pet, CREATURE.ember, pet.x, pet.y, dt, t, { scale: 0.42, lift: 0.5 }); else if (k === 'shiba') beast(pet, () => FAUNA.dog(), pet.x, pet.y, dt, t, { scale: 0.55 });
+      else if (k === 'cat') beast(pet, () => FAUNA.cat('#d9d6de', '#ffffff', '#4f9dff'), pet.x, pet.y, dt, t, { scale: 0.5 }); else if (k === 'whelp') beast(pet, () => FAUNA.dragon('#b46aff', '#4a2f8a', '#ffd0ff'), pet.x, pet.y, dt, t, { scale: 0.3, lift: 0.9 + Math.sin(t * 2) * 0.12 });
+      else beast(pet, CREATURE.hare, pet.x, pet.y, dt, t, { scale: 0.8 }); }
+    // the city's animals: near ones only (pigeons nearer still), and the dragons always, high over the roofs
+    for (const a of G.fauna || []) { if (a.kind === 'dragon') { beast(a, () => FAUNA.dragon(...a.col), a.x, a.y, dt, t, { scale: 3.2, lift: a.lift || 24, sky: true }); continue; }
+      if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: mobile ? 12 : 18 });
+      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.55 : 0.5, cull: mobile ? 18 : 26 }); }
     for (const [e, c] of beasts) if (c.seen !== frame) { scene.remove(c.outer); for (const m of c.cr.mats) m.dispose(); beasts.delete(e); }
   }
 
@@ -932,7 +938,7 @@ export async function createR3D(G) {
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
-    if (G.pet && G.pet.kind === 'wisp') lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
+    if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);

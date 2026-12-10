@@ -7,6 +7,8 @@ import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld,
 import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
+import { initFauna } from './fauna.js';
+import { initCivic } from './civic.js';
 import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine } from './audio.js';
 
@@ -24,7 +26,9 @@ const ICO = {
   friends: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5a3.5 3.5 0 0 1 0 7M17.5 14.5A6 6 0 0 1 21 20"/>', build: '<path d="M3 21h18M5 21v-9.5L12 5l7 6.5V21M10 21v-5.5h4V21"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', skill: '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.2L12 21l-2.2-6.8L3.5 12l6.3-2.7z"/>',
   craft: '<path d="M14.5 3.5a5 5 0 0 0-4.4 7.1L3.5 17.2l3.3 3.3 6.6-6.6a5 5 0 0 0 7.1-4.4l-3 1.5-2.5-2.5z"/>', cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8 20.5h8"/>',
-  gps: '<path d="M12 2.5 19.5 20 12 16l-7.5 4z"/>', work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
+  gps: '<path d="M12 2.5 19.5 20 12 16l-7.5 4z"/>', paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="11" cy="6" r="1.8"/><circle cx="15.5" cy="6.5" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M8.5 17c0-3 2-5.5 4.5-5.5s4.5 2.5 4.5 5c0 2-1.6 3-3 3-1.2 0-1.5-.7-2.5-.7s-1.4.7-2.4.7C9.6 19.5 8.5 18.6 8.5 17z"/>',
+  school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.5 3.5 2.2 5.5 2.2s4-.7 5.5-2.2v-5M20 9.8V15"/>', book: '<path d="M4 5.5c2.5-1 5.5-1 8 .8 2.5-1.8 5.5-1.8 8-.8v13c-2.5-1-5.5-1-8 .8-2.5-1.8-5.5-1.8-8-.8z"/><path d="M12 6.3v13.5"/>',
+  cross: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>', badge: '<path d="M12 2.5 19 5v6.5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V5z"/><path d="m12 8 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>', work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
   cam: '<path d="M4 8h3.5l2-3h5l2 3H20v11.5H4z"/><circle cx="12" cy="13.5" r="3.5"/>', snd: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 10l4 4M20 10l-4 4"/>', talk: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.3a8 8 0 1 1 15.2-4.2z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
   door: '<path d="M5 21V4.5L14 3v18M14 5h5v16M3 21h18M11 12.5v.01"/>', key: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/>',
@@ -706,7 +710,7 @@ function shoot() {
   if (!((s.mag[id] || 0) > 0)) { if (s.res[id] > 0) reload(true); else { sfx('gunEmpty'); float(P.x, P.y - 40, 'Empty · buy ammo at Aozora Arms', '#ff9aa8'); P.atkCd = 0.4; } return; }
   s.mag[id]--; P.atkCd = W.rate; P.buf = 0; P.aimT = 0.7; P.shotT = 0.06; P.stats.shots = (P.stats.shots || 0) + 1;
   const tgt = gunTarget(W.range); if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
-  const lvlK = 1 + P.lvl * 0.04 + bonus('dmg') * 0.08, critP = 0.08 + bonus('crit') / 100, mx = P.x + Math.cos(P.angle) * 12, my = P.y - 12 + Math.sin(P.angle) * 12;
+  const lvlK = (1 + P.lvl * 0.04 + bonus('dmg') * 0.08) * (perk('aim') ? 1.15 : 1), critP = 0.08 + bonus('crit') / 100, mx = P.x + Math.cos(P.angle) * 12, my = P.y - 12 + Math.sin(P.angle) * 12;
   sfx('shot_' + id); shake(id === 'shotgun' ? 0.16 : id === 'rifle' ? 0.08 : 0.05, P.angle + Math.PI, id === 'shotgun' ? 2 : 0.7); buzz(id === 'smg' ? 4 : 9);
   let hitAny = false;
   for (let k = 0; k < (W.pellets || 1); k++) {
@@ -764,7 +768,7 @@ function doAttack() {
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (wid !== 'fist') slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat' });
   let hitSomething = false;
-  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg(), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit }); hitSomething = true;
@@ -1332,8 +1336,9 @@ function useAction() {
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   if (P.car) return { k: 'Exit' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
+  { const an = !boss && FAUNA.pettable(); if (an) return { k: 'Pet', an }; }
   { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) return { k: 'Drive', cr }; }
-  { const hs = !boss && world.town && world.town.houses.find(h => h.kind !== 'home' && h.kind !== 'tower' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) return { k: { guild: 'Guild', inn: 'Rest', smith: 'Forge', store: 'Shop' }[hs.kind], hs }; }
+  { const hs = !boss && world.town && world.town.houses.find(h => h.kind !== 'home' && h.kind !== 'tower' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) return { k: { guild: 'Guild', inn: 'Rest', smith: 'Forge', store: 'Shop', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' }[hs.kind], hs }; }
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
   const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) return { k: 'Open', ca };
   const qb = nearest('qboard', P.x, P.y, 30);
@@ -1365,6 +1370,8 @@ function use() {
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
+  if (a.k === 'Pet') { FAUNA.pet(a.an); return; }
+  if (a.k === 'Academy' || a.k === 'Library' || a.k === 'Hospital' || a.k === 'Police') { CIVIC.open ? CIVIC.close() : CIVIC.show(a.hs.kind); return; }
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
   if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn); shopOn = true; talkKey = ''; renderTalk(); return; }
@@ -1410,11 +1417,12 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
   if (P.hp >= P.maxHp) { toast('You are already at full health.'); sfx('deny'); return; }
   eatItem('tonic'); P.cd.tonic = 2; renderInv(); save();
 }
+function perk(k) { return !!((P.stats.civic || {}).perks || {})[k]; } // classes passed at the Academy (js/civic.js)
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
 const USE_ICON = { Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
-  const [food, hp, col, warm] = FOOD[k]; P.inv[k]--;
+  const [food0, hp0, col, warm] = FOOD[k], kk = k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1, food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
   P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); if (warm) P.warm = Math.min(100, P.warm + warm);
   float(P.x, P.y - 20, k === 'tonic' ? '+50 HP' : k === 'meat' || k === 'fish' ? `raw... +${food} food` : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat'); if (k === 'tonic') burst(P.x, P.y - 12, '#ff8a8a', 12, 40, 0.6, -30);
   if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
@@ -1727,9 +1735,10 @@ function skillUp(k, n = 1) { const sk = (P.stats.sk ||= {}), was = skillLvl(k); 
   if (now > was) { toast(`${SKILLS[k][0]} reached level ${now}: ${(now - 1) * 6}% chance of ${SKILLS[k][1]}.`, 3600); sfx('level'); float(P.x, P.y - 40, `${SKILLS[k][0]} ${now}`, '#8fd3ff', true); checkFeats(); } }
 const skillLuck = k => Math.random() < (skillLvl(k) - 1) * 0.06;
 /* ---------- companions: a pet follows you. The hare digs up berries, the wisp lights the dark ---------- */
-const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: ['Ember wisp', 'Lights the dark around you'] };
+const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: ['Ember wisp', 'Lights the dark around you'], shiba: ['Shiba pup', 'Barks when something hostile is close'], cat: ['Snow cat', 'Naps on you at the inn: rest heals more'], whelp: ['Sky whelp', 'A baby dragon. Lights the dark and scorches what you fight'] };
 { const svgUrl = (k, ammo) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#e8f3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><style>.f{fill:#e8f3ff;stroke:none}</style>${ammo ? '<rect x="5" y="9" width="14" height="10" rx="1.5" fill="#3a4256"/><path d="M8 9V5.5a1 1 0 0 1 2 0V9M11 9V5.5a1 1 0 0 1 2 0V9M14 9V5.5a1 1 0 0 1 2 0V9" stroke="#d9b6ff"/>' : WEP_SVG[k]}</svg>`);
   for (const k of ['bat', 'pistol', 'smg', 'shotgun', 'rifle']) { ICON_URL['wep:' + k] = svgUrl(k); ITEM_NAMES['wep:' + k] = WEP[k].name; if (WEP[k].gun) { ICON_URL['ammo:' + k] = svgUrl(k, 1); ITEM_NAMES['ammo:' + k] = `${WEP[k].name} ammo ×${WEP[k].box[0]}`; } } }
+for (const [k, ic] of [['shiba', '🐕'], ['cat', '🐈'], ['whelp', '🐉']]) { ITEM_NAMES['pet:' + k] = 'Pet: ' + PETS[k][0].toLowerCase(); ICON_URL['pet:' + k] = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34"><text x="12" y="18" font-size="17" text-anchor="middle">${ic}</text></svg>`); }
 ITEM_NAMES['pet:hare'] = 'Pet: snow hare'; ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp'; ICON_URL['pet:hare'] = ART.hare.toDataURL(); ICON_URL['pet:wisp'] = ART.ember.toDataURL();
 let pet = null;
 // companions grow: every creature you slay with them out is one point; level = 1 + √(points / 4), ten at most
@@ -1781,7 +1790,7 @@ function drive(dt) {
   const c = P.car; let [ix, iy] = moveIn(); const mag = Math.min(1, Math.hypot(ix, iy)), boost = sprintWant(dt, mag) ? 1.3 : 1;
   let target = 0, turn = 0;
   if (mag > 0.12) { const want = Math.atan2(ix, iy), d = Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a));
-    if (Math.abs(d) < 2.0 || c.v > 60) { target = Math.abs(d) > 1.7 ? 0 : c.max * boost * mag * (1 - Math.min(0.6, Math.abs(d) * 0.35)); turn = d; } // ahead or to the side: drive and steer; straight back while moving: brake
+    if (Math.abs(d) < 2.0 || c.v > 60) { target = Math.abs(d) > 1.7 ? 0 : c.max * boost * (perk('drive') ? 1.12 : 1) * mag * (1 - Math.min(0.6, Math.abs(d) * 0.35)); turn = d; } // ahead or to the side: drive and steer; straight back while moving: brake
     else { const b = Math.atan2(Math.sin(want - c.a - Math.PI), Math.cos(want - c.a - Math.PI)); target = -c.max * 0.38 * mag; turn = b; } } // back while stopped: reverse
   const brake = target * c.v < 0 || Math.abs(target) < Math.abs(c.v); c.v += clamp(target - c.v, -(brake ? 420 : 170) * dt, (brake ? 420 : 170 * boost) * dt);
   const grip = Math.min(1, Math.abs(c.v) / 70) * (2.4 - Math.min(1, Math.abs(c.v) / c.max) * 0.9), dA = clamp(turn, -grip * dt, grip * dt) * Math.sign(c.v || 1);
@@ -1836,6 +1845,8 @@ function petTick(dt) {
   pet.t += dt; pet.moving = d > 7;
   if (d > 220) { pet.x = tx; pet.y = ty; burst(pet.x, pet.y - 6, '#ffffff', 8, 30); }
   else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
+  if (kind === 'whelp' && (pet.zap = (pet.zap || 0) - dt) <= 0) { let best = null, bd = 90; for (const e of enemies) if (!e.dead && !e.fade) { const d = dist(e, pet); if (d < bd) { bd = d; best = e; } } if (best) { pet.zap = 2.4; damage(best, 2 + P.lvl * 0.4, Math.atan2(best.y - pet.y, best.x - pet.x)); burst(best.x, best.y - 8, '#d08aff', 10, 50); sfx('zap'); } else pet.zap = 0.5; }
+  if (kind === 'shiba' && (pet.bark = (pet.bark || 0) - dt) <= 0) { pet.bark = 1; if (enemies.some(e => !e.dead && dist(e, P) < 120)) { pet.bark = 9; float(pet.x, pet.y - 22, 'woof!', '#ffd0a0'); sfx('howl'); } }
   if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90) / (1 + (petLvl('hare') - 1) * 0.12); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#92f9e7'); }
 }
 /* ---------- loot: trinkets with a rarity and one bonus; you wear one. Rare named creatures always drop one ---------- */
@@ -2081,6 +2092,9 @@ const NPC_DEFS = {
     { id: 'kaji', name: 'Kaji', role: 'Aozora Arms · gun shop', at: [-216, -296], look: { style: 'short', hair: 'ink', coat: 'night', eye: '#8fd3ff', scarf: ['#3a4256', '#20263a'] },
       idle: 'Licensed, registered, and none of my business what you point it at, as long as it is not people. The slimes in the drains do not count.', quests: [],
       shop: { 'wep:bat': 60, 'wep:pistol': 180, 'ammo:pistol': 20, 'wep:smg': 450, 'ammo:smg': 30, 'wep:shotgun': 600, 'ammo:shotgun': 30, 'wep:rifle': 1100, 'ammo:rifle': 45, tonic: 15 } },
+    { id: 'mei', name: 'Mei', role: 'Paws & Claws · pet shop', at: [216, 300], look: { style: 'twin', hair: 'rose', coat: 'snow', eye: '#5fd6c4', scarf: ['#ff8ad8', '#b0456c'] },
+      idle: 'Every one of them is microchipped, vaccinated and spoiled rotten. The whelp came out of an egg somebody found in the Rift. Do not ask me how.', quests: [],
+      shop: { 'pet:shiba': 220, 'pet:cat': 180, 'pet:whelp': 1500, 'pet:hare': 45, cooked: 6 } },
     { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Ramen cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'Broth has been on since launch night. Never let it go cold. Sit.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
@@ -3168,7 +3182,7 @@ function update(dt) {
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
     const run = !P.riding && !buildOn && P.atkT <= 0 && !fight && sprintWant(dt, Math.min(1, mag));
     P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
-    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
+    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + bonus('speed') / 100) * (perk('run') ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
     // a short ramp into and out of each step (about 60 ms up, 45 ms down): starts and stops feel smooth, not robotic, and a dash glides out
@@ -3537,7 +3551,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); gpsTick(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3594,10 +3608,10 @@ const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#
 // the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
 const USE_LABEL = { Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
-  Shop: ['Enter', 'Store', 'store'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
+  Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
   Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'] };
-function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
+function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
 /* ---------- the social layer (js/social.js): friends, messages, crews, mail ---------- */
@@ -3614,24 +3628,30 @@ const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&
 // work and the GPS (js/work.js): shifts from the phone, stops marked on the map, directions along the streets
 const WORK = initWork({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, gainXP, addGp, save, cash, T, SOC, phoneBadge: (k, on) => phoneBadge(k, on),
   city: () => FLOOR === 1 && world.town && world.town.city || null,
-  spot: (lo, hi, from) => { // a random stretch of pavement in the city, between lo and hi tiles from you (or from a point)
-    const C = world.town && world.town.city, fx = from ? from.x : P.x / T, fy = from ? from.y : P.y / T; let best = null;
-    for (let k = 0; k < 400; k++) { const i = C.si + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT, j = C.sj + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT; if (i < 0 || j < 0 || i >= N || j >= N || world.road[j * N + i] !== 4 || blocked((i + 0.5) * T, (j + 0.5) * T, 5)) continue;
-      const d = Math.hypot(i + 0.5 - fx, j + 0.5 - fy); if (d >= lo && d <= hi) return { x: i + 0.5, y: j + 0.5 }; if (!best || Math.abs(d - (lo + hi) / 2) < best[1]) best = [{ x: i + 0.5, y: j + 0.5 }, Math.abs(d - (lo + hi) / 2)]; }
-    return best ? best[0] : { x: fx + 6, y: fy }; },
+  spot: (lo, hi, from) => citySpot(lo, hi, from),
   setMark: m => setMark(m), markOf: () => markOf(), routeInfo: () => MAP.route ? { m: mapMetres(routeLen(MAP.route)) } : null,
   inCar: () => !!P.car, carSpeed: () => P.car ? Math.abs(P.car.v) : 0, crashes: () => P.stats.crashes || 0,
   spawnPest: (x, y, n) => { const out = []; for (let k = 0; k < n; k++) { const a = k / n * 6.28 + Math.random(), e = mkEnemy('slime', x + Math.cos(a) * 34, y + Math.sin(a) * 26, true); e.fromBoss = true; enemies.push(e); out.push(e); burst(e.x, e.y, '#7ff5c8', 8, 40); } return out; },
   pestsLeft: arr => (arr || []).filter(e => !e.dead && enemies.includes(e)).length, npcAt: id => npcs.find(n => n.id === id) });
+function citySpot(lo, hi, from) { // a random stretch of pavement in the city, between lo and hi tiles from you (or from a point)
+  const C = world.town && world.town.city, fx = from ? from.x : P.x / T, fy = from ? from.y : P.y / T; let best = null; if (!C) return { x: fx + 6, y: fy };
+  for (let k = 0; k < 400; k++) { const i = C.si + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT, j = C.sj + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT; if (i < 0 || j < 0 || i >= N || j >= N || world.road[j * N + i] !== 4 || blocked((i + 0.5) * T, (j + 0.5) * T, 5)) continue;
+    const d = Math.hypot(i + 0.5 - fx, j + 0.5 - fy); if (d >= lo && d <= hi) return { x: i + 0.5, y: j + 0.5 }; if (!best || Math.abs(d - (lo + hi) / 2) < best[1]) best = [{ x: i + 0.5, y: j + 0.5 }, Math.abs(d - (lo + hi) / 2)]; }
+  return best ? best[0] : { x: fx + 6, y: fy };
+}
+// the city's animals (js/fauna.js) and its civic block (js/civic.js)
+const FAUNA = initFauna({ P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
+const CIVIC = initCivic({ P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, setMark: m => setMark(m), spot: (lo, hi) => citySpot(lo, hi), clockDay: () => clock.day, feat: () => checkFeats(),
+  heal: () => { P.hp = P.maxHp; burst(P.x, P.y - 10, '#7be08f', 14, 40); float(P.x, P.y - 30, 'Full HP', '#7be08f'); },
+  alive: e => !!e && !e.dead && enemies.includes(e),
+  spawnBoss: (kind, x, y, k, name) => { const e = mkEnemy(kind, x, y, true); e.fromBoss = true; e.rare = name; e.hp = e.max = Math.round(e.max * k + P.lvl * 3); enemies.push(e); return e; } });
 function gpsPlaces() {
-  const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'] };
+  const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'], school: ['Classes that stick', '🏫', '#7aa8ff'], library: ['Books, lore, study', '📚', '#a77bff'], hospital: ['Treatment, pharmacy', '🏥', '#ff6a8a'], police: ['Bounty desk', '🚓', '#3de8ff'] };
   for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);
-  for (const n of npcs) if (n.id === 'kaji') add('Aozora Arms', 'Guns, ammo and the bat', '🎯', '#ff7aa4', n.x / T, n.y / T + 1); else if (n.id === 'nettle') add('Nettle’s Ramen', 'Hot bowls, cheap', '🍜', '#ff9a6b', n.x / T, n.y / T + 1);
-  for (const c of civics()) add(c.name, c.sub, c.ic, c.col, c.door.x / T, c.door.y / T);
+  for (const n of npcs) if (n.id === 'kaji') add('Aozora Arms', 'Guns, ammo and the bat', '🎯', '#ff7aa4', n.x / T, n.y / T + 1); else if (n.id === 'nettle') add('Nettle’s Ramen', 'Hot bowls, cheap', '🍜', '#ff9a6b', n.x / T, n.y / T + 1); else if (n.id === 'mei') add('Paws & Claws', 'Pets: shiba, cat, sky whelp', '🐾', '#ff8ad8', n.x / T, n.y / T + 1);
   const f = world.objects.find(o => o.fountain); if (f) add('Sakura Park', 'The fountain, the Rift', '🌸', '#ff7aa4', f.x / T, f.y / T + 2.4);
   return out.sort((a, b) => a.m - b.m);
 }
-const civics = () => (world.town && world.town.civic) || [];
 // turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
 let gpsT = 0, gpsKey = '';
 function gpsTick(dt) {
@@ -3718,7 +3738,7 @@ $('#phShot').addEventListener('click', () => {
 
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null };
-const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store' };
+const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; save(); }
 function mapBase() {
@@ -4046,7 +4066,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
@@ -4086,5 +4106,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { SOC, WORK, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+$('#civic').addEventListener('click', e => CIVIC.click(e));
+addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
+window.__game = { SOC, WORK, FAUNA, CIVIC, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
