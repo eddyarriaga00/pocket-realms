@@ -10,6 +10,7 @@ import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
+import { buildHome, paintTv } from './home3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
@@ -810,6 +811,17 @@ export async function createR3D(G) {
     if (c && !c.guitar) { const gt = new T.Group(), wood = tm('#c98a5a'), dk = tm('#2a1f2e'); const bd = new T.Mesh(new T.SphereGeometry(0.2, 14, 10), wood); bd.scale.set(1, 1.25, 0.35); gt.add(bd); const bd2 = new T.Mesh(new T.SphereGeometry(0.15, 12, 8), wood); bd2.scale.set(1, 1, 0.35); bd2.position.y = 0.24; gt.add(bd2);
       const hole = new T.Mesh(new T.CircleGeometry(0.06, 12), dk); hole.position.set(0, 0.1, 0.075); gt.add(hole); const nk = new T.Mesh(new T.BoxGeometry(0.06, 0.62, 0.04), dk); nk.position.y = 0.66; gt.add(nk); gt.position.set(0.05, 1.0, 0.24); gt.rotation.z = -1.0; c.ch.root.add(gt); c.guitar = gt; }
   }
+  // your place: built the first time you go home; the window shows the skyline by day or night, the TV plays the news
+  let homeFx = null, homeTvT = 0, homeTvOn = null;
+  function homeDraw(dt, t) {
+    const v = G.home; if (!v) { if (homeFx) homeFx.g.visible = false; return; } if (!homeFx) { homeFx = buildHome(tm, glowTex); scene.add(homeFx.g); }
+    const F = homeFx, y0 = WL + 0.04, nk = NIGHT.value; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
+    const want = nk > 0.5 ? F.nightT : F.dayT; if (F.view.material.map !== want) { F.view.material.map = want; F.view.material.needsUpdate = true; }
+    if (v.tv !== homeTvOn || (v.tv && (homeTvT -= dt) <= 0)) { homeTvOn = v.tv; homeTvT = 0.08; paintTv(F.tvTex, t, v.tv); }
+    F.lap.visible = !!v.laptop; F.mon.material.color.set(v.laptop ? '#5fe0c8' : '#2a3150');
+    for (let i = 0; i < F.trophies.length; i++) F.trophies[i].visible = i < Math.min(12, Math.ceil(v.feats / 2));
+    lightAt(v.x + 11, y0 + 2.0, v.y + 3.0, '#fff0e6', 2.8 + nk, 9); lightAt(v.x + 4, y0 + 2.0, v.y + 5.5, '#fff6ee', 2.6 + nk, 9); if (v.tv) lightAt(v.x + 13.2, y0 + 1.1, v.y + 5.3, '#8fa8ff', 2, 5); else lightAt(v.x + 6.4, y0 + 1.6, v.y + 0.8, nk > 0.5 ? '#b57aff' : '#dff2ff', 2.2, 7);
+  }
   // your own things: a book bag on your back, and an umbrella over you in the rain
   const gearM = new Map(); let umb = null;
   function gearDraw(me) {
@@ -1364,7 +1376,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
@@ -1746,7 +1758,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist, 9, 13) : Math.min(cam.dist, G.kon ? 8.5 : 6.5)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon ? 0.82 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist, 9, 13) : Math.min(cam.dist, G.kon || G.home ? 8.5 : 6.5)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
@@ -1776,6 +1788,7 @@ export async function createR3D(G) {
       camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) camera.position.lerpVectors(tgt, camera.position, camPull); } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     { const kv = G.kon; if (kv && !show) { camera.position.x = clamp(camera.position.x, kv.x + 0.4, kv.x + 11.6); camera.position.z = clamp(camera.position.z, kv.y + 0.5, kv.y + 8.7); } }
+    { const hv = G.home; if (hv && !show) { camera.position.x = clamp(camera.position.x, hv.x + 0.4, hv.x + 13.6); camera.position.z = clamp(camera.position.z, hv.y + 0.5, hv.y + 9.6); } }
     { const sv = G.sub; if (sv && !show) { camera.position.x = clamp(camera.position.x, sv.x + 0.4, sv.x + 23.6); camera.position.z = clamp(camera.position.z, sv.y + 1.0, sv.y + 14.5); } } // down in the station, the lens stays in the hall // in the store, the lens stays over the room
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
     const air = !show && P.car && P.car.air; let look = tgt;

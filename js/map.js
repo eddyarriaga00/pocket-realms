@@ -131,6 +131,7 @@ const ICONS = {}, GLYPH = {
   trial(x) { star(x, 6, 2.6); },
   metro(x) { x.beginPath(); x.moveTo(-5.5, 5); x.lineTo(-5.5, -5); x.lineTo(0, 1); x.lineTo(5.5, -5); x.lineTo(5.5, 5); x.lineWidth = 2.6; x.strokeStyle = '#fff'; x.lineJoin = 'round'; x.stroke(); },
   bus(x) { x.beginPath(); x.roundRect ? x.roundRect(-5.5, -6, 11, 10, 2) : x.rect(-5.5, -6, 11, 10); x.fill(); x.fillStyle = '#1c2238'; x.fillRect(-4, -4.5, 8, 3.5); x.beginPath(); x.arc(-3, 5, 1.5, 0, 7); x.arc(3, 5, 1.5, 0, 7); x.fill(); x.fillStyle = '#fff'; },
+  home(x) { x.beginPath(); x.moveTo(0, -6.5); x.lineTo(6.5, 0); x.lineTo(4.5, 0); x.lineTo(4.5, 6); x.lineTo(-4.5, 6); x.lineTo(-4.5, 0); x.lineTo(-6.5, 0); x.closePath(); x.fill(); x.fillStyle = '#1c2238'; x.fillRect(-1.6, 2, 3.2, 4); x.fillStyle = '#fff'; },
   atm(x) { x.fillRect(-5, -6, 10, 12); x.fillStyle = '#1c2238'; x.fillRect(-3.5, -4.5, 7, 4); x.fillRect(-3, 2, 6, 1.4); x.fillStyle = '#fff'; },
   food(x) { x.beginPath(); x.moveTo(-6, -1); x.lineTo(6, -1); x.quadraticCurveTo(5.5, 6, 0, 6); x.quadraticCurveTo(-5.5, 6, -6, -1); x.fill(); x.fillRect(-1, -7, 1.2, 5.5); x.fillRect(1.8, -7, 1.2, 5.5); },
   spray(x) { x.fillRect(-3, -2, 6, 8); x.fillRect(-1.5, -5, 3, 3); x.beginPath(); x.arc(4, -6, 1, 0, 7); x.arc(6, -3.5, 0.9, 0, 7); x.arc(6.5, -7, 0.8, 0, 7); x.fill(); },
