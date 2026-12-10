@@ -8,7 +8,7 @@ import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
 import { initRace } from './race.js';
-import { initTune } from './tune.js';
+import { initTune, PAINT } from './tune.js';
 import { initWaypoints, WP_COL } from './waypoints.js';
 import { initWish } from './wish.js';
 import { initRelics } from './relics.js';
@@ -85,6 +85,7 @@ const ICO = {
   wish: '<path d="M14.5 3l1.5 3.3 3.6.4-2.7 2.4.8 3.5-3.2-1.8-3.2 1.8.8-3.5-2.7-2.4 3.6-.4z"/><path d="M3 21l6.5-6.5M7 21l3-3M3 17l3-3"/>',
   leaf: '<path d="M12 21v-8M12 13c0-4.5 3-8 8.5-8 0 5.5-3.5 8.5-8.5 8M12 15c0-3.5-2.5-6-7.5-6 0 4.5 3 6.5 7.5 6"/>', star: '<path d="M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z"/>',
   car: '<path d="M4.5 16.5V12l2-5.5h11l2 5.5v4.5zM3 12h18M7 16.5v2.5M17 16.5v2.5M7.5 13.5h.01M16.5 13.5h.01"/>',
+  car: '<path d="M3 15.5V12l2.4-4.5h9.2L18.5 11l2.5 1.2v3.3"/><path d="M3 15.5h18M6.5 11.2h11.5"/><circle cx="7" cy="16.4" r="1.9"/><circle cx="17" cy="16.4" r="1.9"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
@@ -3269,7 +3270,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.72.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.73.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4214,7 +4215,7 @@ function carBoom() {
   P.stats.booms = (P.stats.booms || 0) + 1; banner('WRECKED', CAR_NAME[c.model] ? CAR_NAME[c.model].toUpperCase() : 'CAR', 'Find another set of wheels'); save();
 }
 // the Tune Shop (js/tune.js): paint, underglow, spoiler and engine for the car you drive under its arch; tuned cars are yours
-const TUNE = initTune({ P, T, N, sfx, toast, banner, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, setMark,
+const TUNE = initTune({ P, T, N, sfx, toast, banner, save, renderInv, owned: (m, was) => ownedCar(m, was), world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, setMark,
   near: roadSpot, blockCar: o => { const fx = Math.sin(o.yaw), fy = Math.cos(o.yaw); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true }); },
   nearBlocks: o => nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }), onOpen: on => { if (on) { closeTalk(); if (P.car && P.car.hp < 100) { P.car.hp = 100; P.car.burn = 0; P.car.warned = 0; toast('Dents out, smoke gone: the repair is on the house.', 2200); } } }, paint: m => r3 && r3.carPaint ? r3.carPaint(m) : null,
   clear: sp => nearObjects(sp.x * T, sp.y * T, 4 * T, o => { if (o.type === 'car' && !o.mine && Math.abs(o.y - sp.y * T) < 3.6 * T) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }) });
@@ -4230,8 +4231,10 @@ function roadSpot(lo, hi) {
 // the Garage app: your tuned car brought round, your mount, the dragon
 function garageView() {
   const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [];
-  if (my) rows.push(`<div class="rcard" style="--c:#5affc8"><div class="rinfo"><b>${CAR_NAME[my.model] || 'Car'}</b><span>Your car${my.mods && my.mods.glow ? ' · underglow' : ''}${my.mods && my.mods.wing ? ' · spoiler' : ''}${my.mods && my.mods.tune ? ' · engine +' + my.mods.tune * 8 + '%' : ''}</span><small>Brought to the nearest kerb and marked on your map</small></div><button class="rgo" data-g="car">Deliver</button></div>`);
-  else rows.push(`<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>No car yet</b><span>Drive any car under the neon arch on the east avenue: the Tune Shop</span><small>Whatever you tune there becomes yours</small></div><button class="rgo" data-g="shop">Route</button></div>`);
+  const L = myCars(), sel = P.stats.carSel || 0, mm = c => [c.mods && c.mods.glow ? 'underglow' : '', c.mods && c.mods.wing ? 'spoiler' : '', c.mods && c.mods.tune ? 'engine +' + c.mods.tune * 8 + '%' : ''].filter(Boolean).join(' · ');
+  L.forEach((c, i) => { const on = P.car && P.car.mine && i === sel, img = r3 && r3.carShot ? r3.carShot(c.model, c.hue) : null;
+    rows.push(`<div class="rcard gcar" style="--c:#5affc8">${img ? `<img class="gthumb" src="${img}" alt="">` : ''}<div class="rinfo"><b>${CAR_NAME[c.model] || 'Car'}</b><span>${on ? 'Driving now' : mm(c) || 'Stock'}</span><small>Brought to the nearest kerb</small></div><button class="rgo" data-g="car:${i}"${on ? ' disabled' : ''}>${on ? 'Yours' : 'Deliver'}</button></div>`); });
+  rows.push(`<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>${L.length ? 'Want another?' : 'No car yet'}</b><span>Aozora Motors delivers new cars to your kerb</span><small>Or tune any car at the Tune Shop and it is yours</small></div><button class="rgo" data-g="motors">Shop</button></div>`);
   rows.push(P.stats.bike ? `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600</b><span>Sport bike · ${P.car && P.car.bike ? 'riding now' : 'quick, light, leans into turns'}</span><small>Summoned under you anywhere in the city</small></div><button class="rgo" data-g="bike">${P.car && P.car.bike ? 'Park' : 'Ride'}</button></div>${(P.stats.paints || []).length ? `<div class="rcard" style="--c:${P.stats.bikePaint === 'aurora' ? '#5fe0c8' : '#ff4f9a'}"><div class="rinfo"><b>Paint · ${P.stats.bikePaint === 'aurora' ? 'Aurora' : 'Sakura'}</b><span>${P.stats.bikePaint === 'aurora' ? 'Teal and violet, from the Neon Pass' : 'The factory pink'}</span></div><button class="rgo" data-g="paint">Swap</button></div>` : ''}`
     : `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600 · sport bike</b><span>Fastest off the line in Aozora. Hit a wall hard and you go over the bars</span><small>Yours for good: summon it from here</small></div><button class="rgo" data-g="buybike">${cash(400)}</button></div>`);
   rows.push(P.stats.jetskiOwn ? `<div class="rcard" style="--c:#3de8ff"><div class="rinfo"><b>Nami jet ski</b><span>${P.car && P.car.boat ? 'riding now' : 'the bay, lakes and the river'}</span><small>Launch it from any shore</small></div><button class="rgo" data-g="jetski">${P.car && P.car.boat ? 'Moor' : 'Launch'}</button></div>`
@@ -4242,6 +4245,8 @@ function garageView() {
 }
 function garageGo(k) {
   sfx('ui');
+  if (k === 'motors') { phView = 'motors'; motorsAt = null; renderPhoneApp(); return; }
+  if (k.startsWith('car:')) { const L = myCars(), i = +k.slice(4); if (!L[i]) return; if (P.car) { toast('Get out of the car first.'); sfx('deny'); return; } P.stats.carSel = i; P.stats.myCar = L[i]; k = 'car'; }
   if (k === 'car') { if (P.car) { toast('You are already driving.'); sfx('deny'); return; } if (FLOOR !== 1) { toast('Your car is back in Aozora, on the first floor.'); sfx('deny'); return; }
     const o = TUNE.deliver(); if (!o || typeof o === 'string') { toast('No street close enough. Head into the city.'); sfx('deny'); return; } closePhone(); toast(`Your ${CAR_NAME[o.model] || 'car'} is parked nearby. It is on your map.`, 2600); sfx('door'); return; }
   if (k === 'shop') { const s = TUNE.where(); if (!s) { toast('The Tune Shop is in the city, on the first floor.'); sfx('deny'); return; } setMark({ x: s.x, y: s.y }); closePhone(); toast('Tune Shop marked on your map.'); return; }
@@ -4254,6 +4259,50 @@ function garageGo(k) {
   if (k === 'bike') { if (P.car && P.car.bike) { closePhone(); P.car.v = Math.min(P.car.v, 80); exitCar(); return; } if (P.car) { toast('Get out of the car first.'); sfx('deny'); return; } if (FLOOR !== 1) { toast('The Kaze 600 lives in Aozora, on the first floor.'); sfx('deny'); return; }
     if (P.dead || P.pk || boss || trial || duel) { toast('Not now.'); sfx('deny'); return; } closePhone(); mountBike(); return; }
   if (k === 'dragon') { closePhone(); if (FLOOR === 1 && !P.car) skyDragon(); else { toast('The dragon only answers in open sky over Aozora.'); sfx('deny'); } }
+}
+// your cars: every car you have bought or tuned, one of them chosen (the one the Garage delivers and the Tune Shop updates)
+function myCars() { const S = P.stats; if (!S.cars) S.cars = S.myCar ? [S.myCar] : []; if (!(S.carSel < S.cars.length)) S.carSel = 0; return S.cars; }
+function ownedCar(m, was) { const L = myCars(); if (was && L[P.stats.carSel]) L[P.stats.carSel] = m; else { L.push(m); P.stats.carSel = L.length - 1; } }
+// Aozora Motors: the dealership's website on your phone. Browse the lot, turn a car round the colour wheel, buy it, and it is
+// driven to the kerb next to you (GTA style: no showroom visit needed)
+const MOTORS = [
+  { m: 'sedan', price: 350, tag: 'Everyday', blurb: 'Quiet, comfy, and nobody looks twice.' },
+  { m: 'van', price: 420, tag: 'Utility', blurb: 'Room for the whole crew and their gear.' },
+  { m: 'taxi', price: 480, hue: 4.8, tag: 'Retired cab', blurb: 'An old sakura cab, meter and all. Yours now.' },
+  { m: 'suv', price: 560, tag: 'Family', blurb: 'High seat, solid doors, goes anywhere.' },
+  { m: 'truck', price: 640, tag: 'Workhorse', blurb: 'Tough bed, tougher bumper.' },
+  { m: 'hatchback-sports', price: 900, tag: 'Street', blurb: 'Small, loud and in love with corners.' },
+  { m: 'sedan-sports', price: 1450, tag: 'Sports', blurb: 'Low, wide and the fastest road car in Aozora.' },
+  { m: 'suv-luxury', price: 1800, tag: 'Luxury', blurb: 'Leather, chrome and a lot of quiet power.' },
+];
+let motorsAt = null, motorsHue = 0;
+const motorsDef = m => { const it = MOTORS.find(q => q.m === m); if (it && it.hue != null) return it.hue; const pal = (r3 && r3.carPaint && r3.carPaint(m)) || []; const i = PAINT.findIndex((h, k) => !pal[k] || !yellowHex(pal[k])); return PAINT[Math.max(0, i)]; }; // never a yellow car on the lot
+const yellowHex = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 0.15) return false;
+  const h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; return h * 60 > 30 && h * 60 < 105; };
+function motorsView() {
+  const coin = P.inv.coin || 0, own = new Set(myCars().map(c => c.model)), spd = m => Math.round(((CAR_MAX[m] || 270) - 200) / 160 * 100), shot = (m, h) => (r3 && r3.carShot && r3.carShot(m, h)) || '';
+  if (motorsAt != null) { const it = MOTORS[motorsAt], pal = (r3 && r3.carPaint && r3.carPaint(it.m)) || [], has = own.has(it.m);
+    const sw = PAINT.map((h, i) => (pal[i] && yellowHex(pal[i])) ? '' : `<button data-mo="hue" data-v="${h}" class="${Math.abs(h - motorsHue) < 0.01 ? 'on' : ''}" style="--p:${pal[i] || `hsl(${Math.round(h / 6.283 * 360)}deg 60% 55%)`}"></button>`).join('');
+    return `<div class="moApp"><button class="moBack" data-mo="back">‹ The lot</button><div class="moHero"><img src="${shot(it.m, motorsHue)}" alt=""><em>${it.tag}</em></div>
+      <div class="moName"><b>${CAR_NAME[it.m]}</b><span>$${it.price}</span></div><p class="moBlurb">${it.blurb}</p>
+      <div class="moStat"><label>Top speed</label><i><u style="width:${spd(it.m)}%"></u></i><small>${Math.round((CAR_MAX[it.m] || 270) / 2.2)} km/h</small></div>
+      <div class="moPaint"><label>Paint</label><div>${sw}</div></div>
+      ${has ? `<button class="moBuy own" data-mo="garage">Owned · open Garage</button>` : `<button class="moBuy${coin < it.price ? ' poor' : ''}" data-mo="buy">${coin < it.price ? `Need $${it.price - coin} more` : `Buy for $${it.price}`}</button>`}
+      <small class="moFine">Delivered to the nearest kerb and marked on your map. Glow, spoilers and engine upgrades at the Tune Shop.</small></div>`; }
+  return `<div class="moApp"><div class="moTop"><div><small>AOZORA MOTORS</small><b>New on the lot</b></div><span>$${coin}</span></div>
+    ${MOTORS.map((it, i) => `<button class="moCard" data-mo="open" data-v="${i}"><img src="${shot(it.m, motorsDef(it.m))}" alt=""><div><b>${CAR_NAME[it.m]}</b><small>${it.tag}</small></div><em class="${own.has(it.m) ? 'own' : ''}">${own.has(it.m) ? 'Owned' : '$' + it.price}</em></button>`).join('')}</div>`;
+}
+function motorsGo(k, v) {
+  sfx('ui');
+  if (k === 'open') { motorsAt = +v; motorsHue = motorsDef(MOTORS[motorsAt].m); renderPhoneApp(); return; }
+  if (k === 'back') { motorsAt = null; renderPhoneApp(); return; }
+  if (k === 'hue') { motorsHue = +v; sfx('spray'); renderPhoneApp(); return; }
+  if (k === 'garage') { phView = 'ride'; renderPhoneApp(); return; }
+  if (k === 'buy') { const it = MOTORS[motorsAt]; if (!it) return; if ((P.inv.coin || 0) < it.price) { toast(`That is $${it.price}. Jobs, races and heists pay well.`); sfx('deny'); return; }
+    P.inv.coin -= it.price; const car = { model: it.m, hue: motorsHue, mods: { glow: 0, wing: 0, tune: 0 } }; myCars().push(car); P.stats.carSel = P.stats.cars.length - 1; P.stats.myCar = car; P.stats.carsBought = (P.stats.carsBought || 0) + 1;
+    renderInv(); sfx('coin'); banner('NEW CAR', CAR_NAME[it.m].toUpperCase(), 'Aozora Motors · it is yours', 'level', 2600); FEED.event('car', CAR_NAME[it.m]); save(); motorsAt = null;
+    if (!P.car && FLOOR === 1) { const o = TUNE.deliver(); if (o && typeof o !== 'string') { closePhone(); toast(`Your new ${CAR_NAME[it.m]} is waiting at the kerb. It is on your map.`, 2800); return; } }
+    toast('Bought! Deliver it from the Garage app whenever you are in the city.', 2600); phView = 'ride'; renderPhoneApp(); }
 }
 const RACE = initRace({ P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
   trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)), aim: a => { P.angle = Math.atan2(Math.cos(a), Math.sin(a)); P.face = faceAngle(P.angle); if (r3 && r3.recentre) r3.recentre(); }, busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : null });
@@ -4385,11 +4434,11 @@ const APPS = {
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
-  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], lap: ['Laptop', 'lap', '#5fe0c8,#2a3f8c', null], cab: ['Cabs', 'cab', '#ff6ad5,#7a3ad8', null], feed: ['Chirp', 'feed', '#ff6ad5,#5a3ad8', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], motors: ['Motors', 'car', '#ff6ad5,#7a3cf0', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], lap: ['Laptop', 'lap', '#5fe0c8,#2a3f8c', null], cab: ['Cabs', 'cab', '#ff6ad5,#7a3ad8', null], feed: ['Chirp', 'feed', '#ff6ad5,#5a3ad8', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], heroes: ['Heroes', 'star', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-const HOME_APPS = ['daily', 'pass', 'spire', 'feed', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const HOME_APPS = ['daily', 'pass', 'spire', 'feed', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
@@ -4418,7 +4467,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; BEAT.halt(); $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed') { if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed') { if (k === 'motors') motorsAt = null; if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
@@ -4430,6 +4479,7 @@ function renderPhoneApp() {
   if (phView === 'work') { $('#phTitle').textContent = 'Work'; $('#phBody').innerHTML = WORK.viewWork(); return; }
   if (phView === 'race') { $('#phTitle').textContent = 'Race'; $('#phBody').innerHTML = RACE.view(); return; }
   if (phView === 'ride') { $('#phTitle').textContent = 'Garage'; $('#phBody').innerHTML = garageView(); return; }
+  if (phView === 'motors') { $('#phTitle').textContent = 'Aozora Motors'; $('#phBody').innerHTML = motorsView(); return; }
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
   if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
   if (phView === 'cab') { $('#phTitle').textContent = 'Aozora Cabs'; const m = markOf(), L = gpsPlaces().slice(0, 7); cabList = (m ? [{ name: m.label || 'Your map marker', sub: 'The marker you set', ic: '📍', col: '#ff6ad5', x: m.x, y: m.y }] : []).concat(L);
@@ -4461,6 +4511,7 @@ $('#phone').addEventListener('click', e => {
   if (phView === 'feed' && t.closest('#phBody')) { FEED.click(e); return; }
   if (phView === 'cab' && t.closest('#phBody')) { const b = t.closest('[data-cabto]'); if (b) { const q = cabList[+b.dataset.cabto]; if (q && CAB.call(q)) closePhone(); } return; }
   if (phView === 'ride' && t.closest('#phBody')) { const b = t.closest('[data-g]'); if (b) garageGo(b.dataset.g); return; }
+  if (phView === 'motors' && t.closest('#phBody')) { const b = t.closest('[data-mo]'); if (b) motorsGo(b.dataset.mo, b.dataset.v); return; }
   if ((phView === 'gps' || phView === 'work') && t.closest('#phBody')) { const r = WORK.click(e, gpsList); if (r === 'close') closePhone(); else if (r === 'render') renderPhoneApp(); return; }
   if (t.closest('#phHomeBar') || t === $('#phone')) { if (phView) phoneView(null); else closePhone(); sfx('ui'); }
 });

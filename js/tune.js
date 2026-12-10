@@ -47,8 +47,8 @@ export function initTune(api) {
     const b = e.target.closest('button'); if (!b || !P.car) return; const c = P.car, m = mods(c);
     if (b.classList.contains('tuLeave')) { if (total()) { const o = open.was; c.hue = o.hue; m.glow = o.glow; m.wing = o.wing; m.tune = o.tune; sfx('ui'); render(); } else { leave(false); sfx('ui'); } return; }
     if (b.classList.contains('tuBuy')) { const n = total(); if (!n) return; if (n > (P.inv.coin || 0)) { sfx('deny'); toast(`That comes to $${n}. Jobs on your phone pay well.`); return; }
-      P.inv.coin -= n; sfx('coin'); sfx('spray'); P.stats.tuned = (P.stats.tuned || 0) + 1; c.max = c.base * (1 + m.tune * 0.08);
-      P.stats.myCar = { model: c.model, hue: c.hue, mods: { ...m } }; c.mine = true; open.was = { hue: c.hue, glow: m.glow, wing: m.wing, tune: m.tune };
+      P.inv.coin -= n; sfx('coin'); sfx('spray'); P.stats.tuned = (P.stats.tuned || 0) + 1; c.max = c.base * (1 + m.tune * 0.08); const was = !!c.mine;
+      P.stats.myCar = { model: c.model, hue: c.hue, mods: { ...m } }; c.mine = true; api.owned && api.owned(P.stats.myCar, was); open.was = { hue: c.hue, glow: m.glow, wing: m.wing, tune: m.tune };
       banner('TUNED', carName(c.model).toUpperCase(), 'Your car now. Call it from the Garage app'); api.renderInv && api.renderInv(); save(); render(); return; }
     const k = b.dataset.k, i = +b.dataset.i; if (!k) return;
     if (k === 'paint') { c.hue = PAINT[i]; sfx('spray'); } else if (k === 'glow') { m.glow = i; sfx('tick'); } else if (k === 'wing') { m.wing = i; sfx('craft'); } else if (k === 'tune') { m.tune = i; sfx('rev'); }
@@ -61,7 +61,7 @@ export function initTune(api) {
     tick() { if (open && (!P.car || P.dead)) leave(false); if (open && P.car) P.car.v = 0; },
     // a car you climb into keeps its mods; your own tuned car comes back with them
     fit(c, o) { c.base = c.max; if (o && o.mods) { c.mods = { ...o.mods }; c.max = c.base * (1 + (c.mods.tune || 0) * 0.08); } if (o && o.mine) c.mine = true; },
-    park(c, o) { if (c.mods) o.mods = { ...c.mods }; if (c.mine) { o.mine = true; P.stats.myCar = { model: c.model, hue: c.hue, mods: { ...(c.mods || {}) } }; } },
+    park(c, o) { if (c.mods) o.mods = { ...c.mods }; if (c.mine) { o.mine = true; P.stats.myCar = { model: c.model, hue: c.hue, mods: { ...(c.mods || {}) } }; api.owned && api.owned(P.stats.myCar, true); } },
     // the Garage app: your car is driven round to the nearest kerb near you
     deliver() {
       const my = P.stats.myCar; if (!my) return 'none'; const w = api.world(); if (!city()) return 'far';

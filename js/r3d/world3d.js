@@ -1726,6 +1726,24 @@ export async function createR3D(G) {
       if (col[0] > col[2] * 1.6 + 0.05 && col[1] > col[2] * 1.6 + 0.05 && Math.abs(col[0] - col[1]) < 0.3 * Math.max(col[0], col[1])) col = [col[2] * 0.6, col[1], col[0] * 1.05];
       out.push('#' + col.map(v => srgb(Math.min(1, Math.max(0, v))).toString(16).padStart(2, '0')).join('')); }
     paintCache.set(model, out); return out; };
+  // a showroom photo of a car model in one of its paints: rendered once offscreen (3/4 front, studio light with a pink rim)
+  // and kept as an image for the phone's dealership pages
+  const shotCache = new Map(); let shotKit = null;
+  api.carShot = (model, hue = 0) => { const key = model + '|' + Math.round(hue * 10); if (shotCache.has(key)) return shotCache.get(key);
+    const g = cityPiece('car/' + model, 1, hue); if (!g) return null;
+    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
+      sc.add(new T.HemisphereLight('#e4eeff', '#3a3550', 2.2)); const d = new T.DirectionalLight('#ffffff', 2.6); d.position.set(4, 6, 5); const d2 = new T.DirectionalLight('#ff8fd8', 1.6); d2.position.set(-5, 2.5, -4); sc.add(d, d2);
+      shotKit = { sc, rt, cm, W, H, buf: new Uint8Array(W * H * 4) }; }
+    const K = shotKit, box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), r = Math.hypot(sz.x, sz.y, sz.z);
+    const yaw = sz.z > sz.x ? 0.75 : 0.75 + Math.PI / 2; K.cm.position.set(c.x + Math.sin(yaw) * r * 1.55, c.y + r * 0.42, c.z + Math.cos(yaw) * r * 1.55); K.cm.lookAt(c.x, c.y - sz.y * 0.08, c.z); K.sc.add(g);
+    const pt = R.getRenderTarget(), pc = R.getClearColor(new T.Color()), pa = R.getClearAlpha(), sa = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
+    R.setRenderTarget(K.rt); R.setClearColor(0x000000, 0); R.clear(); R.render(K.sc, K.cm); R.readRenderTargetPixels(K.rt, 0, 0, K.W, K.H, K.buf);
+    R.setRenderTarget(pt); R.setClearColor(pc, pa); R.shadowMap.autoUpdate = sa; K.sc.remove(g);
+    const cv = document.createElement('canvas'); cv.width = K.W; cv.height = K.H; const x = cv.getContext('2d'), im = x.createImageData(K.W, K.H), lut = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) { const v = Math.min(1, i / 255 * 1.15); lut[i] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); } // linear to sRGB, a touch brighter
+    for (let yy = 0; yy < K.H; yy++) for (let xx = 0; xx < K.W; xx++) { const i = ((K.H - 1 - yy) * K.W + xx) * 4, o = (yy * K.W + xx) * 4, al = K.buf[i + 3] / 255 || 1;
+      for (let ch = 0; ch < 3; ch++) im.data[o + ch] = lut[Math.min(255, Math.round(K.buf[i + ch] / al))]; im.data[o + 3] = K.buf[i + 3]; }
+    x.putImageData(im, 0, 0); const url = cv.toDataURL('image/png'); shotCache.set(key, url); return url; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   api.postOn = () => { if (post) post.on = true; slowT = -1e9; };
   api.pdGhosts = () => pdGhosts.length;
