@@ -30,18 +30,19 @@ export function initHome(api) {
   const mine = () => H().n;
   function doorAction(h, i) { // standing at one of the four doors in town
     if (mine() === i) return { k: 'Home', sub: 'Your place', hs: h, i };
-    return { k: 'Buy home', sub: `${mine() >= 0 ? 'Move here' : 'For sale'} · $${PRICES[i % PRICES.length].toLocaleString()}`, hs: h, i };
+    return { k: 'Tour', sub: `Open house · $${PRICES[i % PRICES.length].toLocaleString()}`, hs: h, i };
   }
+  let tourI = -1; const touring = () => inside && tourI !== mine(); // walking round a house that is not yours yet
   function buy(i) {
     const price = PRICES[i % PRICES.length]; if (armed !== i || armT <= 0) { armed = i; armT = 4; sfx('ui'); toast(`🏠 This house is $${price.toLocaleString()}. Tap again to buy it${mine() >= 0 ? ' and move in (your old place goes back on the market)' : ''}.`, 3000); return; }
     armed = -1; if ((P.inv.coin || 0) < price) { sfx('deny'); toast(`You need $${price.toLocaleString()} in cash. Withdraw from an ATM or save up.`, 2600); return; }
     P.inv.coin -= price; const h = H(); h.n = i; h.bought = day(); sfx('quest'); banner('YOUR PLACE', 'HOME SWEET HOME', 'Bed, wardrobe, TV, a fridge that restocks daily. Tap Home at the door.', 'level', 3200); save();
   }
   /* ---------- in and out ---------- */
-  function enter(h) {
-    if (!h) return; out = { x: h.door.x, y: h.door.y + 6 }; inside = true; tvOn = false;
+  function enter(h, i = mine()) {
+    if (!h) return; tourI = i; out = { x: h.door.x, y: h.door.y + 6 }; inside = true; tvOn = false;
     const s = px(HDOOR, HH - 0.9); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
-    sfx('door'); recentre && recentre(); P.stats.homeVisits = (P.stats.homeVisits || 0) + 1;
+    sfx('door'); recentre && recentre(); if (touring()) toast(`🏠 Open house · $${PRICES[tourI % PRICES.length].toLocaleString()} · have a look round. Buy it from any room.`, 2800); else P.stats.homeVisits = (P.stats.homeVisits || 0) + 1;
   }
   function leave() { if (!inside) return; close(); inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   /* ---------- inside ---------- */
@@ -50,6 +51,7 @@ export function initHome(api) {
     if (!inside) return null; const [lx, ly] = L(P.x, P.y);
     if (ly > HH - 1.2 && Math.abs(lx - HDOOR) < 1.1) return { k: 'Leave', sub: 'Out to the street', home: 1 };
     let best = null, bd = 0.85; for (const R of HRECTS) { if (!R[4]) continue; const d = rectD(lx, ly, R); if (d < bd) { bd = d; best = R[4]; } }
+    if (best && touring()) return { k: 'Buy home', sub: `${mine() >= 0 ? 'Move here' : 'Buy this house'} · $${PRICES[tourI % PRICES.length].toLocaleString()}`, i: tourI };
     if (best === 'bed') return { k: 'Sleep', sub: 'Your bed · to morning', hb: { x: P.x, y: P.y } };
     if (best === 'wardrobe') return { k: 'Wardrobe', sub: 'Model, coat, hair, scarf' };
     if (best === 'desk') return { k: 'Laptop', sub: laptop() ? 'Stocks and news' : 'No laptop yet' };
@@ -61,7 +63,7 @@ export function initHome(api) {
   }
   function use(a) {
     if (!inside || !a) return false; const k = a.k;
-    if (k === 'Leave' && a.home) { leave(); return true; }
+    if (k === 'Leave' && a.home) { leave(); return true; } if (touring()) return false;
     if (k === 'Wardrobe') { open('ward'); return true; }
     if (k === 'Watch TV') { tvOn = true; open('tv'); return true; }
     if (k === 'Laptop') { if (!laptop()) { sfx('deny'); toast('No laptop yet. The Aozora Mart downtown sells them.', 2200); return true; } openLaptop(); return true; }
@@ -106,6 +108,6 @@ export function initHome(api) {
     if (!inside) return; const [lx, ly] = L(P.x, P.y);
     if (lx < -12 || ly < -12 || lx > HW + 12 || ly > HH + 12) { inside = false; close(); return; } // warped out some other way
   }
-  function view3() { return inside ? { x: OX / T, y: OY / T, tv: tvOn || (isOpen() && view === 'tv'), feats: Object.keys(P.feats || {}).length, laptop: laptop() } : null; }
-  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, get inside() { return inside; }, get out() { return out; }, get owned() { return mine(); } };
+  function view3() { return inside ? { x: OX / T, y: OY / T, tv: tvOn || (isOpen() && view === 'tv'), feats: touring() ? 0 : Object.keys(P.feats || {}).length, laptop: touring() ? 0 : laptop() } : null; }
+  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, get touring() { return touring(); }, wardrobe: () => open('ward'), get inside() { return inside; }, get out() { return out; }, get owned() { return mine(); } };
 }

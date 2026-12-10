@@ -1,0 +1,193 @@
+// Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
+// the Police station and the pump house under the water tower, and the five shops on the side streets (a café, a
+// boutique, an arcade, a gym and a ramen bar), each a furnished room you walk into, with staff behind the counter,
+// people about, and things to do: take jobs at the Agency reception, read in the Library stacks, get patched up in a
+// hospital bed, order at the counter, try on clothes, play the cabinets, train. One room at a time is moored out in a
+// far sea corner of the island (like the Aozora Mart); the door puts you back on the street where you came in.
+export const RW = 14, RH = 10, RDOOR = 7;
+// a layout: name, floor and wall look, pieces [type, x, y, w, d, opts] (centre, size, in tiles), and people
+// opts: walk (not solid), act { k, sub, do } (what you can do there), col, rot, wall (on the north wall), n (count)
+const L = {
+  guild: { name: 'Hunter Association', sub: 'Aozora branch', floor: 'marble', wall: '#e9edf5', acc: '#5fe0c8', pieces: [
+    ['counter', 7, 2.3, 5.2, 0.8, { col: '#2a3150', act: { k: 'Jobs', sub: 'Agency reception', do: 'guild' } }],
+    ['board', 2.6, 0.12, 3.2, 0.2, { wall: 1, act: { k: 'Board', sub: 'Gate notices & jobs', do: 'guild' } }],
+    ['screen', 11.4, 0.12, 3.2, 0.2, { wall: 1, text: 'HUNTER RANKINGS', act: { k: 'Rankings', sub: 'Where you stand', do: 'rank' } }],
+    ['sofa', 2.4, 6.6, 2.8, 0.9, { col: '#3a4f7a', act: { k: 'Sit', sub: 'Lobby couch', do: 'sit' } }], ['table', 2.4, 5.3, 1.4, 0.7, { low: 1 }],
+    ['sofa', 11.6, 6.6, 2.8, 0.9, { col: '#3a4f7a', act: { k: 'Sit', sub: 'Lobby couch', do: 'sit' } }], ['table', 11.6, 5.3, 1.4, 0.7, { low: 1 }],
+    ['rug', 7, 5.6, 4.5, 3, { walk: 1, col: '#5fe0c8' }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['pillar', 4.2, 4.3, 0.5, 0.5, {}], ['pillar', 9.8, 4.3, 0.5, 0.5, {}],
+    ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'HUNTER ASSOCIATION' }]],
+    people: [['Receptionist Aya', 7, 1.4, 0, { hair: 'ink', style: 'bob' }, { shirt: '#ffffff', coat: '#2a3150', trim: '#5fe0c8' }, ['Welcome, hunter. Jobs are posted at the desk.', 'Gates only open outside the city. Stay sharp out there.']],
+      ['Hunter Ren', 10.8, 4.9, 2.2, { hair: 'silver', style: 'spiky' }, { coat: '#3a2a6e' }, ['Heard an S-rank cleared a Gate solo last night.', 'Bring tonics. Always.']], ['Hunter Mio', 3.4, 4.6, -2.2, { hair: 'rose', style: 'ponytail' }, { coat: '#5a1f6e' }, ['Rift raids need a party. Want in?']]] },
+  inn: { name: 'Hotel Aozora', sub: 'Rooms, lounge, a hot meal', floor: 'carpet', wall: '#f3ece4', acc: '#b57aff', pieces: [
+    ['counter', 3.6, 2.2, 4, 0.8, { col: '#6a4a3a', act: { k: 'Check in', sub: 'A room and a hot meal', do: 'legacy:Rest' } }],
+    ['counter', 11.3, 2.2, 4, 0.8, { col: '#2a2f3c', act: { k: 'Lounge', sub: 'Drinks & light meals', do: 'menu:bar' } }],
+    ['elevator', 7.4, 0.12, 1.8, 0.2, { wall: 1, act: { k: 'Elevator', sub: 'Guest floors', do: 'line:Guest floors only. Your key card works on 4.' } }],
+    ['chair', 2.2, 6.2, 0.9, 0.9, { col: '#8a5ad8', act: { k: 'Sit', sub: 'Armchair', do: 'sit' } }], ['chair', 4.4, 6.2, 0.9, 0.9, { col: '#8a5ad8', act: { k: 'Sit', sub: 'Armchair', do: 'sit' } }], ['table', 3.3, 6.2, 0.9, 0.9, { low: 1, round: 1 }],
+    ['stool', 10, 3.3, 0.5, 0.5, {}], ['stool', 11.2, 3.3, 0.5, 0.5, {}], ['stool', 12.4, 3.3, 0.5, 0.5, {}],
+    ['cart', 9.6, 7.4, 1, 0.6, { act: { k: 'Luggage', sub: 'Not yours', do: 'line:A bellhop waves you off. "Not yours, hunter."' } }], ['rug', 7, 5.8, 3.4, 4.6, { walk: 1, col: '#8a3a6a' }],
+    ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['plant', 6.2, 0.6, 0.5, 0.5, {}], ['logo', 3.6, 0.12, 3, 0.2, { wall: 1, text: 'HOTEL AOZORA' }]],
+    people: [['Concierge Sato', 3.6, 1.4, 0, { hair: 'silver', style: 'spiky' }, { shirt: '#ffffff', coat: '#3a2a4e', trim: '#b57aff' }, ['Welcome to Hotel Aozora. A room for the night?']],
+      ['Bartender Kei', 11.3, 1.4, 0, { hair: 'ink', style: 'spiky' }, { shirt: '#ffffff', coat: '#16181f', trim: '#ff6ad5' }, ['Melon float? House special.']], ['Guest', 12.2, 6.8, -1.2, { hair: 'chestnut', style: 'long' }, { coat: '#c9d2e4' }, ['The view from floor 12 is unreal.']]] },
+  smith: { name: 'Workshop', sub: 'Forge, tools, gear', floor: 'concrete', wall: '#c9cfd8', acc: '#ff8a5a', pieces: [
+    ['forge', 2.4, 1.4, 2.6, 1.6, { act: { k: 'Forge', sub: 'Craft and upgrade', do: 'legacy:Forge' } }],
+    ['bench', 7.2, 1.0, 3.6, 0.9, { act: { k: 'Workbench', sub: 'Craft and upgrade', do: 'legacy:Forge' } }], ['toolwall', 11.6, 0.12, 3.6, 0.2, { wall: 1 }],
+    ['anvil', 4.6, 4.2, 0.9, 0.6, { act: { k: 'Anvil', sub: 'Hammer something', do: 'anvil' } }], ['shelf', 13.3, 4.8, 0.7, 3.4, { fill: 'parts' }], ['shelf', 0.6, 5.6, 0.7, 3, { fill: 'parts' }],
+    ['bike', 9.6, 5.6, 2.4, 0.9, { act: { k: 'Motorbike', sub: 'Half rebuilt', do: 'line:Someone is rebuilding a Kaze 250 here. Nice.' } }], ['crate', 12.6, 8.8, 0.9, 0.9, {}], ['crate', 1.4, 8.8, 0.9, 0.9, {}], ['logo', 7, 0.12, 2.6, 0.2, { wall: 1, text: 'WORKSHOP' }]],
+    people: [['Smith Goro', 5.4, 3.4, 2.4, { hair: 'chestnut', style: 'spiky' }, { shirt: '#3a4152', coat: '#5a4a3a', trim: '#ff8a5a', cap: '#2a2f3c' }, ['Bring me ore, I make you something sharp.', 'Mind the forge. It bites.']]] },
+  school: { name: 'Aozora Academy', sub: 'Classes that stick', floor: 'wood', wall: '#eef2e6', acc: '#7aa8ff', pieces: [
+    ['chalkboard', 7, 0.12, 6, 0.2, { wall: 1, act: { k: 'Classes', sub: 'The timetable', do: 'legacy:Academy' } }],
+    ['desk', 7, 2.0, 2.2, 0.8, { col: '#a87a52', act: { k: 'Enrol', sub: 'Teacher’s desk', do: 'legacy:Academy' } }],
+    ...[3.6, 7, 10.4].flatMap(x => [4.4, 6.2, 8.0].map(y => ['sdesk', x, y, 1.3, 0.7, { act: { k: 'Sit', sub: 'Student desk', do: 'sit' } }])),
+    ['locker', 0.45, 5.4, 0.7, 5, { col: '#7aa8ff' }], ['shelf', 13.5, 4.4, 0.7, 3, { fill: 'books' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}]],
+    people: [['Ms. Hayase', 7.6, 1.2, 0, { hair: 'azure', style: 'long' }, { shirt: '#ffffff', coat: '#2a3f6e' }, ['Class is in session. Sit, or enrol at my desk.']],
+      ['Student', 3.6, 5.0, Math.PI, { hair: 'ink', style: 'twin' }, { shirt: '#ffffff', coat: '#2a3150' }, ['Is this on the test?']], ['Student', 10.4, 6.8, Math.PI, { hair: 'moss', style: 'spiky' }, { shirt: '#ffffff', coat: '#2a3150' }, ['zzz…']]] },
+  library: { name: 'City Library', sub: 'Books, lore, quiet', floor: 'wood', wall: '#efe6da', acc: '#a77bff', pieces: [
+    ...[1.6, 3.6, 5.6].map(y => ['shelf', 3.2, y, 4.6, 0.55, { fill: 'books', act: { k: 'Read', sub: 'Browse the stacks', do: 'read' } }]),
+    ['shelf', 0.45, 7.8, 0.7, 3.6, { fill: 'books', act: { k: 'Read', sub: 'Browse the stacks', do: 'read' } }],
+    ['counter', 10.6, 1.8, 3.6, 0.8, { col: '#6a4a3a', act: { k: 'Librarian', sub: 'Study & borrow', do: 'legacy:Library' } }],
+    ['table', 9.4, 6.0, 2.2, 1.1, { lamp: 1, act: { k: 'Study', sub: 'Reading table', do: 'legacy:Library' } }], ['table', 12.4, 6.0, 1.6, 1.1, { lamp: 1, act: { k: 'Study', sub: 'Reading table', do: 'legacy:Library' } }],
+    ['chair', 9.0, 7.0, 0.6, 0.6, {}], ['chair', 9.9, 7.0, 0.6, 0.6, {}], ['chair', 12.4, 7.0, 0.6, 0.6, {}], ['rug', 11, 6.2, 5, 3, { walk: 1, col: '#5a4a8a' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['globe', 7.6, 8.6, 0.6, 0.6, { act: { k: 'Globe', sub: 'Spin it', do: 'line:You spin the globe. Your finger lands on… the sea, again.' } }]],
+    people: [['Librarian Fumi', 10.6, 1.0, 0, { hair: 'silver', style: 'bob' }, { shirt: '#ffffff', coat: '#5a4a8a' }, ['Shh. Books on the left, study tables on the right.']], ['Reader', 12.4, 6.9, Math.PI, { hair: 'chestnut', style: 'ponytail' }, { coat: '#c9d2e4' }, ['…']]] },
+  hospital: { name: 'Aozora General', sub: 'Treatment, pharmacy', floor: 'tile', wall: '#f2f6f8', acc: '#ff6a8a', pieces: [
+    ['counter', 5.2, 2.2, 4.4, 0.8, { col: '#e8eef8', act: { k: 'Reception', sub: 'Treatment & pharmacy', do: 'legacy:Hospital' } }],
+    ...[1.8, 4.6, 7.4].map(y => ['hbed', 12.6, y, 1.2, 2.1, { act: { k: 'Lie down', sub: 'Full treatment · $20', do: 'bed' } }]), ...[3.2, 6.0].map(y => ['curtain', 12.6, y, 2.2, 0.1, {}]),
+    ...[2.4, 3.4, 4.4, 5.4].map(x => ['chair', x, 6.6, 0.7, 0.7, { col: '#7ac0d8', act: { k: 'Sit', sub: 'Waiting room', do: 'sit' } }]),
+    ['shelf', 0.45, 2.4, 0.7, 3.2, { fill: 'meds' }], ['vending', 8.8, 0.5, 1, 0.8, { act: { k: 'Vending', sub: 'A drink · $2', do: 'menu:vend' } }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 5.2, 0.12, 3, 0.2, { wall: 1, text: '✚ AOZORA GENERAL' }]],
+    people: [['Nurse Emi', 5.2, 1.4, 0, { hair: 'rose', style: 'bob' }, { shirt: '#ffffff', coat: '#ffffff', trim: '#ff6a8a' }, ['Hurt? Sign in here and we will patch you up.']],
+      ['Dr. Kuro', 10.8, 4.6, -1.4, { hair: 'ink', style: 'spiky' }, { shirt: '#ffffff', coat: '#f4f6fa', trim: '#3a8fd8' }, ['Another Gate injury. Rest, fluids, no heroics.']], ['Patient', 3.4, 6.6, Math.PI, { hair: 'azure', style: 'spiky' }, { coat: '#8fd3ff' }, ['Been waiting an hour…']]] },
+  police: { name: 'Aozora Police', sub: 'Bounty desk', floor: 'tile', wall: '#e6ebf2', acc: '#3de8ff', pieces: [
+    ['counter', 5.4, 2.6, 4.6, 0.8, { col: '#2a3f6e', act: { k: 'Front desk', sub: 'Bounties', do: 'legacy:Police' } }],
+    ['board', 2.6, 0.12, 3.4, 0.2, { wall: 1, wanted: 1, act: { k: 'Wanted', sub: 'Bounty board', do: 'legacy:Police' } }],
+    ['cell', 11.9, 2.3, 3.6, 4.2, { act: { k: 'Holding cell', sub: 'Empty, for now', do: 'line:The cell is empty. The bench inside looks very uncomfortable.' } }],
+    ['desk', 3.0, 6.2, 1.8, 0.8, { pc: 1, act: { k: 'Computer', sub: 'Case files', do: 'line:CASE FILE: Aozora Mart robberies. Suspect: unknown. (For now.)' } }], ['desk', 6.4, 6.2, 1.8, 0.8, { pc: 1 }],
+    ['chair', 3.0, 7.0, 0.6, 0.6, {}], ['chair', 6.4, 7.0, 0.6, 0.6, {}], ['shelf', 13.5, 7.6, 0.7, 3, { fill: 'files' }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 7.6, 0.12, 2.6, 0.2, { wall: 1, text: 'POLICE' }]],
+    people: [['Sgt. Mori', 5.4, 1.8, 0, { hair: 'ink', style: 'spiky' }, { shirt: '#2a3f6e', coat: '#2a3f6e', cap: '#1c2440', trim: '#e8eef8' }, ['Bounties are on the board. Bring them in, get paid.']],
+      ['Officer Tan', 6.4, 7.0, Math.PI, { hair: 'chestnut', style: 'spiky' }, { shirt: '#2a3f6e', coat: '#2a3f6e', cap: '#1c2440' }, ['Paperwork. Always paperwork.']]] },
+  tower: { name: 'Pump House', sub: 'Under the water tower', floor: 'concrete', wall: '#b9c0cc', acc: '#5fe0c8', pieces: [
+    ['tank', 3.0, 3.0, 3.2, 3.2, {}], ['tank', 3.0, 7.2, 2.4, 2.4, {}], ['pipes', 8.5, 0.12, 6, 0.2, { wall: 1 }],
+    ['panel', 10.6, 1.0, 2.4, 0.7, { act: { k: 'Control panel', sub: 'Check the pressure', do: 'valve' } }], ['pump', 10.4, 5.4, 2, 1.4, {}],
+    ['crate', 12.8, 8.6, 1, 1, { act: { k: 'Toolbox', sub: 'Have a look', do: 'search' } }], ['crate', 12.8, 7.4, 0.9, 0.9, {}], ['logo', 10.6, 0.12, 2.4, 0.2, { wall: 1, text: 'AOZORA WATER' }]],
+    people: [['Engineer Daichi', 8.6, 3.4, 1.8, { hair: 'chestnut', style: 'spiky' }, { shirt: '#3a4152', coat: '#1f5f8a', cap: '#5fe0c8' }, ['Pressure is fine. Mostly.', 'This tower feeds half of downtown.']]] },
+  cafe: { name: 'Café Hoshi', sub: 'Coffee, cake, a window seat', floor: 'check', wall: '#f6ede2', acc: '#ff9ab8', pieces: [
+    ['counter', 10.6, 2.0, 5, 0.9, { col: '#f4f1ea', act: { k: 'Order', sub: 'Coffee & cake', do: 'menu:cafe' } }], ['case', 10.6, 3.0, 2.6, 0.6, { act: { k: 'Order', sub: 'Cake case', do: 'menu:cafe' } }],
+    ['espresso', 12.6, 0.5, 1.2, 0.6, {}], ['menuboard', 10.6, 0.12, 3.6, 0.2, { wall: 1, text: 'CAFÉ HOSHI' }],
+    ...[[2.6, 3.2], [2.6, 6.4], [5.8, 4.8], [5.8, 8.0]].map(([x, y]) => ['table', x, y, 1.0, 1.0, { round: 1, chairs: 2, act: { k: 'Sit', sub: 'Window table', do: 'sit' } }]),
+    ['plant', 0.6, 0.6, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['rug', 4.2, 5.6, 5, 6.4, { walk: 1, col: '#ffd6e0' }]],
+    people: [['Barista Hoshi', 10.6, 1.2, 0, { hair: 'rose', style: 'ponytail' }, { shirt: '#ffffff', coat: '#6a4a3a', trim: '#ff9ab8' }, ['Welcome to Hoshi! Strawberry shortcake is fresh.']],
+      ['Customer', 2.6, 3.9, Math.PI, { hair: 'ink', style: 'long' }, { coat: '#c99aff' }, ['This latte art is a cat. A CAT.']], ['Customer', 5.8, 8.7, Math.PI, { hair: 'silver', style: 'spiky' }, { coat: '#2a3150' }, ['…typing on a laptop, very focused…']]] },
+  boutique: { name: 'Mode Aozora', sub: 'Clothes, a mirror, a new look', floor: 'wood', wall: '#f7f2f6', acc: '#ff6ad5', pieces: [
+    ...[[3, 2.4], [3, 5.2], [7.2, 3.8]].map(([x, y]) => ['rack', x, y, 2.6, 0.6, { act: { k: 'Try on', sub: 'The racks', do: 'wardrobe' } }]),
+    ['mirror', 0.12, 7.2, 0.2, 1.8, { act: { k: 'Mirror', sub: 'Change your look', do: 'wardrobe' } }], ['counter', 11.6, 2.0, 3.6, 0.8, { col: '#2a2f3c', act: { k: 'Cashier', sub: 'Styling advice', do: 'line:"That coat? Iconic. Try the wardrobe at home too."' } }],
+    ['mannequin', 6.0, 7.6, 0.6, 0.6, { col: '#ff6ad5' }], ['mannequin', 8.4, 7.6, 0.6, 0.6, { col: '#5fe0c8' }], ['shelf', 13.5, 6.4, 0.7, 3, { fill: 'clothes' }], ['rug', 7, 7.4, 4, 2, { walk: 1, col: '#ff9ab8' }], ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'MODE AOZORA' }]],
+    people: [['Stylist Rio', 11.6, 1.2, 0, { hair: 'azure', style: 'twin' }, { shirt: '#16181f', coat: '#ff6ad5' }, ['Everything on the racks, try it on. Free, darling.']], ['Shopper', 3.0, 3.4, 0, { hair: 'chestnut', style: 'bob' }, { coat: '#ff9ab8' }, ['Pink or teal… pink or teal…']]] },
+  arcade: { name: 'Neon Arcade', sub: 'Cabinets, claw machines, prizes', floor: 'dark', wall: '#1c2034', acc: '#ff6ad5', dark: 1, pieces: [
+    ...[1.4, 3.0, 4.6, 6.2].map(x => ['cabinet', x, 1.0, 1.1, 0.9, { act: { k: 'Play', sub: 'Neon Beat cabinet', do: 'beat' } }]),
+    ...[1.4, 3.0, 4.6].map(x => ['cabinet', x, 5.2, 1.1, 0.9, { rot: 1, act: { k: 'Play', sub: 'Neon Beat cabinet', do: 'beat' } }]),
+    ...[9.4, 11.0].map(x => ['claw', x, 1.1, 1.2, 1.2, { act: { k: 'Claw machine', sub: '$1 a go', do: 'claw' } }]),
+    ['counter', 11.6, 6.2, 3.6, 0.8, { col: '#2a1f4e', act: { k: 'Prizes', sub: 'Your plushies', do: 'prizes' } }], ['shelf', 13.5, 8.0, 0.7, 2.6, { fill: 'plush' }], ['logo', 7.6, 0.12, 3, 0.2, { wall: 1, text: 'NEON ARCADE' }]],
+    people: [['Attendant Jin', 11.6, 5.4, 0, { hair: 'moss', style: 'spiky' }, { shirt: '#16181f', coat: '#5a3ad8', trim: '#ff6ad5', cap: '#ff6ad5' }, ['High score wins a plush. Claw machine is $1.']],
+      ['Gamer', 3.0, 1.9, Math.PI, { hair: 'ink', style: 'spiky' }, { coat: '#2a3150' }, ['One more try. ONE more.']], ['Gamer', 4.6, 6.1, 0, { hair: 'rose', style: 'twin' }, { coat: '#ff6ad5' }, ['Full combo!!']]] },
+  gym: { name: 'Iron Lotus Gym', sub: 'Train hard, hunter', floor: 'rubber', wall: '#d8dee7', acc: '#5fe0c8', pieces: [
+    ...[2.0, 4.0, 6.0].map(x => ['treadmill', x, 1.2, 1.0, 1.9, { act: { k: 'Run', sub: 'Treadmill · $5 day pass', do: 'train' } }]),
+    ['weights', 10.4, 1.4, 2.6, 1.2, { act: { k: 'Lift', sub: 'Bench press · $5 day pass', do: 'train' } }], ['rack', 13.4, 4.2, 0.7, 3, { dumbbells: 1 }],
+    ['bag', 9.4, 6.2, 0.7, 0.7, { act: { k: 'Punch', sub: 'Heavy bag', do: 'punch' } }], ['mat', 4, 6.6, 5, 3.4, { walk: 1, col: '#3ab8a8' }], ['mirror', 0.12, 6.6, 0.2, 3, {}],
+    ['counter', 11.8, 8.4, 3.2, 0.7, { col: '#2a2f3c', act: { k: 'Front desk', sub: 'Day pass · $5', do: 'train' } }], ['logo', 8.4, 0.12, 3, 0.2, { wall: 1, text: 'IRON LOTUS' }]],
+    people: [['Coach Ryu', 10.4, 3.0, Math.PI, { hair: 'ink', style: 'spiky' }, { shirt: '#16181f', coat: '#16181f', trim: '#5fe0c8' }, ['Day pass is five bucks. Your legs will hate you.']], ['Member', 4.0, 1.4, Math.PI, { hair: 'moss', style: 'ponytail' }, { shirt: '#ff6ad5', coat: '#2a2f3c' }, ['Kilometre ten…']]] },
+  ramen: { name: 'Ramen Kaze', sub: 'Broth since 1987', floor: 'wood', wall: '#efe2cf', acc: '#ff8a5a', pieces: [
+    ['counter', 7, 2.4, 10, 0.8, { col: '#a87a52', act: { k: 'Order', sub: 'At the counter', do: 'menu:ramen' } }], ['kitchen', 7, 0.6, 10, 0.9, {}],
+    ...[3, 4.5, 6, 7.5, 9, 10.5].map(x => ['stool', x, 3.4, 0.5, 0.5, {}]),
+    ...[[3, 6.6], [7, 6.6], [11, 6.6]].map(([x, y]) => ['table', x, y, 1.6, 1.0, { chairs: 2, act: { k: 'Order', sub: 'Table service', do: 'menu:ramen' } }]),
+    ['noren', 7, 9.6, 2.4, 0.1, { walk: 1 }], ['lantern', 1.2, 0.12, 0.6, 0.2, { wall: 1 }], ['lantern', 12.8, 0.12, 0.6, 0.2, { wall: 1 }], ['menuboard', 7, 0.12, 4, 0.2, { wall: 1, text: 'RAMEN KAZE · 風' }]],
+    people: [['Chef Kaze', 7, 1.4, 0, { hair: 'silver', style: 'spiky' }, { shirt: '#ffffff', coat: '#ffffff', trim: '#ff8a5a', cap: '#ffffff' }, ['Irasshai! Shoyu or spicy miso?']], ['Diner', 4.5, 3.5, 0, { hair: 'chestnut', style: 'spiky' }, { coat: '#3a4f7a' }, ['*slurp*']], ['Diner', 11, 7.2, Math.PI, { hair: 'azure', style: 'long' }, { coat: '#c99aff' }, ['Best gyoza in Aozora.']]] },
+};
+export const LAYOUTS = L;
+const SHOPS = ['cafe', 'boutique', 'arcade', 'gym', 'ramen'];
+const MENUS = {
+  cafe: ['Café Hoshi', [['latte', 'Latte', '☕', 3, { s: 1, w: 20 }, 'Full stamina, warm'], ['matcha', 'Matcha Latte', '🍵', 3, { h: 15, w: 20 }, 'Heal 15, warm'], ['cake', 'Strawberry Shortcake', '🍰', 4, { f: 25, h: 10 }, 'Food 25, heal 10'], ['donut', 'Sakura Donut', '🍩', 3, { f: 30 }, 'Food 30']]],
+  bar: ['Hotel Lounge', [['tea', 'Hot Tea', '🫖', 2, { w: 40 }, 'Warms you right up'], ['float', 'Melon Float', '🥤', 3, { h: 20 }, 'Heal 20'], ['club', 'Club Sandwich', '🥪', 6, { f: 50, h: 15 }, 'Food 50, heal 15']]],
+  ramen: ['Ramen Kaze', [['shoyu', 'Shoyu Ramen', '🍜', 6, { f: 55, w: 50 }, 'Food 55, warm'], ['miso', 'Spicy Miso Ramen', '🌶️', 7, { f: 60, w: 60, h: 10 }, 'Food 60, heal 10, warm'], ['gyoza', 'Gyoza ×6', '🥟', 4, { f: 25 }, 'Food 25'], ['icetea', 'Iced Tea', '🧊', 1, { h: 8 }, 'Heal 8']]],
+  vend: ['Vending Machine', [['ramune', 'Ramune', '🫧', 2, { h: 22 }, 'Heal 22'], ['water', 'Ion Water', '💧', 2, { h: 14, s: 1 }, 'Heal 14, stamina']]],
+};
+const TIPS = ['Flash Step right before a hit lands and the world slows.', 'Relic sets of four beat four strong odd pieces.', 'The Sakura Line goes under all four districts.', 'Gates open in the west clearing. Nothing comes through into town.',
+  'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift raids take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
+export function initRooms(api) {
+  const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy } = api;
+  const OX = 160 * T, OY = 8 * T;
+  const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
+  let inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
+  const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
+  const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
+  // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
+  function kindOf(o, list) { if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o); return i >= 0 ? SHOPS[i % SHOPS.length] : null; }
+  function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
+  function near(objs) { // the building door you are standing at, if any
+    const shops = objs.filter(o => o.type === 'bldg');
+    for (const o of objs) { const k = kindOf(o, shops); if (!k) continue; const d = doorOf(o); if (Math.hypot(d.x - P.x, d.y - P.y) < 22) return { k: 'Enter', sub: L[k].name, room: { o, kind: k } }; }
+    return null;
+  }
+  function blocked(x, y, r) {
+    const [lx, ly] = Lc(x, y), rr = r / T; if (lx < -3 || ly < -3 || lx > RW + 3 || ly > RH + 3) return null;
+    if (lx < rr + 0.22 || ly < rr + 0.22 || lx > RW - rr - 0.22 || ly > RH - rr - 0.15) return true;
+    for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool') continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
+    return false;
+  }
+  function enter(room) {
+    if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
+    b = room.o; key = room.kind; cur = L[key]; const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
+    const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
+    sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; toast(`🚪 ${cur.name} · ${cur.sub}`, 1800);
+  }
+  function leave() { if (!inside) return; close(); inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
+  const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
+  function action() {
+    if (!inside) return null; const [lx, ly] = Lc(P.x, P.y);
+    if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: 'Back to the street', room: 1 };
+    let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
+    if (best) return { k: best.k, sub: best.sub, act: best };
+    return null;
+  }
+  function use(a) {
+    if (!inside || !a) return false; if (a.k === 'Leave' && a.room) { leave(); return true; } const act = a.act; if (!act) return false; const d = act.do, st = R();
+    if (d.startsWith('legacy:')) { legacy(d.slice(7), b); return true; }
+    if (d.startsWith('line:')) { toast(d.slice(5), 2600); sfx('ui'); return true; }
+    if (d.startsWith('menu:')) { openMenu(d.slice(5)); return true; }
+    if (d === 'guild') { guild(b); return true; }
+    if (d === 'rank') { toast(rankLine(), 3000); sfx('ui'); return true; }
+    if (d === 'sit') { P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20); sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
+    if (d === 'read') { if (st.read === day()) { toast(`📖 "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
+    if (d === 'bed') { if (P.hp >= P.maxHp) { toast('Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is $20.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
+    if (d === 'wardrobe') { wardrobe(); return true; }
+    if (d === 'beat') { beat(); return true; }
+    if (d === 'claw') { if ((P.inv.coin || 0) < 1) { toast('A go is $1.'); sfx('deny'); return true; } P.inv.coin -= 1; sfx('tick');
+      setTimeout(() => { if (Math.random() < 0.28) { st.plush++; sfx('quest'); float(P.x, P.y - 28, `🧸 Got one! (${st.plush})`, '#ff9be3'); save(); } else { sfx('deny'); float(P.x, P.y - 28, 'So close…', '#cfe8ff'); } }, 900); return true; }
+    if (d === 'prizes') { toast(st.plush ? `🧸 You have ${st.plush} plush${st.plush > 1 ? 'ies' : 'y'}. Jin: "A collector!"` : 'Jin: "Win something at the claw machine first."', 2400); sfx('ui'); return true; }
+    if (d === 'train') { if (st.train === day()) { P.stam = 100; toast('Already trained today. A cooldown jog: stamina full.', 2000); sfx('ui'); return true; } if ((P.inv.coin || 0) < 5) { toast('A day pass is $5.'); sfx('deny'); return true; }
+      P.inv.coin -= 5; st.train = day(); const n = 25 + P.lvl * 3; gainXP(n); P.stam = 100; sfx('level'); float(P.x, P.y - 28, `💪 Trained · +${n} XP`, '#5fe0c8'); save(); return true; }
+    if (d === 'punch') { sfx('punch'); float(P.x, P.y - 26, ['THUD', 'WHAM', 'POW'][(Math.random() * 3) | 0], '#ff9ab8'); return true; }
+    if (d === 'anvil') { sfx('mine'); float(P.x, P.y - 26, 'CLANG', '#ff8a5a'); return true; }
+    if (d === 'valve') { if (st.valve === day()) { toast('Pressure is steady. Daichi gives you a thumbs up.'); sfx('ui'); return true; } st.valve = day(); gainXP(10); toast('You help Daichi bleed the pressure valve. +10 XP', 2400); sfx('steam'); save(); return true; }
+    if (d === 'search') { if (st.search === day()) { toast('Just tools. And a sandwich. Not yours.'); sfx('ui'); return true; } st.search = day(); const n = 5 + ((Math.random() * 16) | 0); P.inv.coin = (P.inv.coin || 0) + n; toast(`🔧 A tip jar under the wrenches. Daichi says keep it: +$${n}`, 2400); sfx('coin'); save(); return true; }
+    return false;
+  }
+  /* ---------- the menu sheet: order food and drinks ---------- */
+  function sheetEl() {
+    if (el) return el; el = document.createElement('div'); el.id = 'roomSheet'; document.body.appendChild(el);
+    el.addEventListener('click', e => { const t = e.target.closest('[data-r]'); if (t) { if (t.dataset.r === 'x') close(); else buy(t.dataset.m, +t.dataset.v); return; } if (e.target === el) close(); });
+    return el;
+  }
+  function openMenu(m) { const M = MENUS[m]; if (!M) return; onOpen && onOpen(); sheetEl().innerHTML = `<div class="eatsCard"><div class="eatsTop"><b>${M[0]}</b><small>Tap to order · wallet $${P.inv.coin || 0}</small><button data-r="x">✕</button></div>
+    <div class="eatsGrid">${M[1].map(([id, n, em, c, , line], i) => `<button data-r="buy" data-m="${m}" data-v="${i}" class="dish"><i>${em}</i><b>${n}</b><small>${line}</small><em>$${c}</em></button>`).join('')}</div></div>`; el.classList.add('open'); sfx('ui'); }
+  function buy(m, i) { const it = MENUS[m][1][i]; if ((P.inv.coin || 0) < it[3]) { sfx('deny'); toast(`That is $${it[3]}.`); return; } P.inv.coin -= it[3]; eat(it[4]); sfx('eat'); float(P.x, P.y - 26, `${it[2]} ${it[1]}`, '#ffd6f2'); close(); save(); }
+  function close() { if (el) el.classList.remove('open'); }
+  const isOpen = () => !!(el && el.classList.contains('open'));
+  function tick(dt) {
+    if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
+    if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
+    if (ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
+    // staff and regulars say something when you come near
+    if (sayT > 0) sayT -= dt; else say = null;
+    for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
+  }
+  function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say } : null; }
+  return { near, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get out() { return out; }, kindOf, doorOf };
+}
