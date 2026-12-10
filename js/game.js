@@ -879,13 +879,14 @@ const KIND = {
   slime: { col: '#5fd6c4', xp: 4, die: 'slime', name: 'Frost Slime', top: 15 }, shade: { col: '#4f88bd', xp: 8, die: 'shadeDie', name: 'Shade', top: 30 },
   wolf: { col: '#8e9ab0', xp: 10, die: 'hit', name: 'Rime Wolf', top: 19 }, hare: { col: '#eef5fc', xp: 3, die: 'pickup', name: 'Snow Hare', top: 15 },
   ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 28 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 18 },
+  drone: { col: '#ff3a6a', xp: 9, die: 'shatter', name: 'Rogue Drone', top: 36 },
   prism: { col: '#8ff6ff', xp: 0, die: 'shatter', name: 'Aether Prism', top: 60 }, pylon: { col: '#8ff6ff', xp: 12, die: 'shatter', name: 'Prism Pylon', top: 34 },
 };
-const ELVL = { hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7, boar: 9, prism: 20, pylon: 18 };
+const ELVL = { drone: 6, hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7, boar: 9, prism: 20, pylon: 18 };
 const eLvl = e => ELVL[e.kind] + (e.tier || 0) * 2 + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : FLOOR === 5 ? 26 : 0);
-const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light' };
-const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint' };
-const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Warden', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo' };
+const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light', drone: 'Rogue Drone' };
+const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint', drone: 'Rogue Drone' };
+const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Warden', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo', drone: 'Rogue Drone' };
 // Each biome has its own breeds: the same six kinds of creature, but named, coloured and toughened for where they live.
 const VARIANT = {
   1: { slime: { n: 'Tide Slime', c: '#4ab0e0' } },
@@ -972,6 +973,7 @@ function shieldHit(e, n, a, o) {
 }
 function damage(e, n, a, o = {}) {
   if (e.spire && o.el && o.el === SPIRE.ley()) n = Math.round(n * 1.5); // the Spire's ley line
+  if (e.kind === 'drone' && o.el === 'electro') { n *= 2; if (Math.random() < 0.4) float(e.x, e.y - 40, 'Short circuit!', '#b57aff'); } // electro fries their circuits
   if (e.shield && !e.dead) { shieldHit(e, n, a, o); return; }
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
   if (e.wb) { n = WB.absorb(e, n); if (!n) { if (o.by !== 'bot' && Math.random() < 0.3) float(e.x + rand(-8, 8), e.y - 50, 'IMMUNE', '#c9d6ff'); return; } }
@@ -1000,6 +1002,7 @@ function damage(e, n, a, o = {}) {
     else if (e.kind === 'shade') give('essence', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'hare') { P.stats.hares++; give('meat', 1, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
     else if (e.kind === 'wolf') { P.stats.wolves++; give('meat', 1, e.x, e.y - 10); give('hide', 2, e.x, e.y - 18); }
+    else if (e.kind === 'drone') { P.stats.drones = (P.stats.drones || 0) + 1; give('iron', 1, e.x, e.y - 16); burst(e.x, e.y - 20, '#ff3a6a', 16, 70, 0.6); burst(e.x, e.y - 20, '#ffffff', 8, 50, 0.4); }
     else if (e.kind === 'ember') { P.stats.embers++; give('ember', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 16); }
     else if (e.kind === 'boar') { P.stats.boars++; give('meat', 2, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
     checkQuest();
@@ -3175,7 +3178,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.54.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.55.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3229,7 +3232,7 @@ $('#tabbody').addEventListener('change', e => { if (e.target.closest('[data-vol=
 /* ---------- creatures ---------- */
 function walkable(x, y) { const t = world.tileAt(x, y); return t === GRASS || t === FOREST || t === SNOW || t === SHORE || t === STONE; }
 function mkEnemy(kind, x, y, fromBoss = false) {
-  const hp = { slime: 4, shade: 6 + Math.floor(clock.day / 3), wolf: 8 + Math.floor(clock.day / 3), hare: 2, ember: 6 + Math.floor(clock.day / 3), boar: 14 + Math.floor(clock.day / 3) }[kind];
+  const hp = { drone: 9 + Math.floor(clock.day / 3), slime: 4, shade: 6 + Math.floor(clock.day / 3), wolf: 8 + Math.floor(clock.day / 3), hare: 2, ember: 6 + Math.floor(clock.day / 3), boar: 14 + Math.floor(clock.day / 3) }[kind];
   if (FLOOR === 3) return mkE(kind, x, y, Math.round(hp * 1.7 + 2), fromBoss);
   if (FLOOR === 4) return mkE(kind, x, y, Math.round(hp * 2.5 + 4), fromBoss);
   if (FLOOR === 5) return mkE(kind, x, y, Math.round(hp * 3.4 + 6), fromBoss);
@@ -3287,6 +3290,7 @@ function spawnEnemies(dt) {
     if (clock.night && near('shade') < 1 + Math.min(clock.day, 4)) tryAt('shade');
     return;
   }
+  if (clock.night && world.town && world.town.city && Math.hypot(P.x - world.spawn.x, P.y - world.spawn.y) < world.town.r + 420 && near('drone') < 2 && Math.random() < 0.35) tryAt('drone', Math.random() < 0.4 ? 2 : 1); // rogue drones over the city's edge after dark
   if (near('slime') < (clock.night ? 2 : 5)) tryAt('slime');
   if (!clock.night && near('hare') < 4) tryAt('hare');
   if (clock.night && near('shade') < 2 + Math.min(clock.day, 6)) tryAt('shade');
@@ -3351,6 +3355,18 @@ function updateEnemies(dt) {
         } else if (e.sh <= 0 && td < 150) { e.state = 'tell'; e.sh = 0.5; }
       }
       if (Math.random() < 0.3) parts.push({ x: e.x + rand(-2, 2), y: e.y - e.h - 4, vx: rand(-4, 4), vy: -rand(10, 22), life: 0.4, max: 0.4, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 });
+    } else if (e.kind === 'drone') { // rogue delivery drones: hover out of reach, strafe round you, paint you with a red sight, then fire a three-bolt burst
+      e.h = 20 + Math.sin(e.t * 2.4 + e.max) * 3;
+      if (tgt && td < 260) {
+        const a = Math.atan2(tgt.y - e.y, tgt.x - e.x), want = td > 105 ? 1 : td < 62 ? -1 : 0, orbit = e.state === 'tell' ? 0 : (e.max % 2 ? 1 : -1);
+        const nx = e.x + (Math.cos(a) * want * 46 - Math.sin(a) * orbit * 38) * dt, ny = e.y + (Math.sin(a) * want * 46 + Math.cos(a) * orbit * 38) * dt;
+        if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } e.face = Math.cos(a) > 0 ? 1 : -1; e.sh -= dt;
+        if (e.state === 'tell') { e.ax = tgt.x; e.ay = tgt.y; if (e.sh <= 0) { e.state = 'burst'; e.shots = 3; e.sh = 0; } }
+        else if (e.state === 'burst') { if ((e.bt = (e.bt || 0) - dt) <= 0) { e.bt = 0.13; e.shots--; const fa = Math.atan2(e.ay - 12 - (e.y - e.h), e.ax - e.x) + rand(-0.05, 0.05);
+            orbs.push({ x: e.x, y: e.y - e.h, vx: Math.cos(fa) * 190, vy: Math.sin(fa) * 190, life: 1.6, laser: true, dmg: 6, hz: 2.2, dz: 1.4 / Math.max(0.15, td / 190) }); sfx('zap'); if (e.shots <= 0) { e.state = 'stalk'; e.sh = rand(2, 3.2); } } }
+        else if (e.sh <= 0 && td < 190) { e.state = 'tell'; e.sh = 0.75; sfx('lock'); }
+      } else { e.x += Math.cos(e.t * 0.4 + e.max) * 14 * dt; e.y += Math.sin(e.t * 0.5 + e.max) * 14 * dt; }
+      if (!clock.night && !e.trial && !e.raid && !e.spire && !e.rift) { e.fade -= dt * 0.4; if (e.fade <= 0) e.dead = true; } // they fly home at dawn
     } else if (e.kind === 'boar') { // paws the ground (a tell), then charges in a straight line; a tree or rock in the way dazes it
       e.st -= dt;
       if (e.state === 'stalk') {
@@ -3525,8 +3541,8 @@ function update(dt) {
   if (boss) updateBoss(fdt);
   updateDoors(dt); if (roomsDirty) findRooms();
   for (const o of orbs) {
-    o.x += o.vx * fdt; o.y += o.vy * fdt; o.life -= fdt;
-    const oc = o.fire ? '#ff6a2b' : '#7be08f';
+    o.x += o.vx * fdt; o.y += o.vy * fdt; o.life -= fdt; if (o.hz !== undefined) o.hz = Math.max(0.8, o.hz - o.dz * fdt);
+    const oc = o.laser ? '#ff3a6a' : o.fire ? '#ff6a2b' : '#7be08f';
     if (!P.dead && Math.hypot(o.x - P.x, o.y - (P.y - 12)) < 6) { hurt(o.dmg || 9, o.x, o.y); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
     for (const b of bots) if (o.life > 0 && Math.hypot(o.x - b.x, o.y - (b.y - 12)) < 6) { botHurt(b, o.dmg || 9); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
     if (walls.length && wallAt(o.x, o.y + 6, 0)) { o.life = 0; burst(o.x, o.y, oc, 4, 20); }

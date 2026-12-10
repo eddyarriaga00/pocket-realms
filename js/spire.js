@@ -9,9 +9,9 @@ export const FLOORS = [
   { n: 'Hall of Lost Names', ley: 'electro', waves: [[['shade', 4], ['wolf', 2]], [['boar', 2], ['shade', 2]]] },
   { n: 'The Drowned Atrium', ley: 'hydro', waves: [[['ember', 4], ['shade', 2]], [['ember', 3], ['wolf', 3]]], shields: 1 },
   { n: 'First Gate', ley: 'cryo', waves: [[['wolf', 4], ['shade', 3]]], boss: ['boar', 'Warden Okuro', 420], shields: 1 },
-  { n: 'Gallery of Glass', ley: 'electro', waves: [[['wolf', 5], ['shade', 3]], [['boar', 3], ['ember', 3]]], shields: 2 },
+  { n: 'Gallery of Glass', ley: 'electro', waves: [[['wolf', 5], ['shade', 3]], [['boar', 2], ['drone', 3]]], shields: 2 },
   { n: 'The Ember Choir', ley: 'hydro', waves: [[['ember', 6]], [['ember', 4], ['boar', 2]]], shields: 2 },
-  { n: 'Moonless Terrace', ley: 'pyro', waves: [[['shade', 6], ['wolf', 2]], [['boar', 3], ['shade', 4]]], shields: 3 },
+  { n: 'Moonless Terrace', ley: 'pyro', waves: [[['shade', 5], ['drone', 2]], [['boar', 3], ['shade', 3], ['drone', 2]]], shields: 3 },
   { n: 'Throne of the Hollow', ley: 'cryo', waves: [[['shade', 4], ['boar', 2]]], boss: ['shade', 'The Hollow Sovereign', 720], shields: 2 },
 ];
 const LIMIT = 120, STAR_AT = [80, 40]; // seconds on the clock: 3★ with 80 left, 2★ with 40 left, 1★ for any clear

@@ -1232,7 +1232,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- creatures ---------- */
-  const beasts = new Map(), CS = { slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1, ember: 1 };
+  const beasts = new Map(), CS = { drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1, ember: 1 };
   const TINT = { 3: { slime: '#6a9a5a', shade: '#3f8a80', wolf: '#5a7a6a' }, 4: { slime: '#bfe6ff', shade: '#c4ccec', wolf: '#c8d4f0', boar: '#9aa6c4' }, 5: { slime: '#b890ff', shade: '#7a62c4', wolf: '#8a7aa6', boar: '#5a4a76' } };
   function beast(e, mk, x, y, dt, t, o = {}) {
     let c = beasts.get(e);
@@ -1257,7 +1257,7 @@ export async function createR3D(G) {
     else if (el === 'cryo') { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; x.moveTo(32 + Math.cos(a) * 17, 32 + Math.sin(a) * 17); x.lineTo(32 - Math.cos(a) * 17, 32 - Math.sin(a) * 17); } x.stroke(); }
     else { x.arc(32, 32, 13, 0.3, 5.2); x.stroke(); x.beginPath(); x.arc(32, 32, 6, 2.2, 7.6); x.stroke(); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
-  const sigils = [], ices = []; let sigN = 0, iceN = 0;
+  const sigils = [], ices = [], sights = [], sightGeo = new T.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0); let sigN = 0, iceN = 0;
   const iceGeo = new T.IcosahedronGeometry(0.62, 0), iceMat = new T.MeshBasicMaterial({ color: '#c9f6ff', transparent: true, opacity: 0.42, depthWrite: false, fog: false });
   const shields = [], shGeo = new T.IcosahedronGeometry(1, 2), EL_SH = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff' }; let shN = 0;
   function elMark(e, s, lift) {
@@ -1272,6 +1272,10 @@ export async function createR3D(G) {
   function creatures(dt, t) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
     for (const e of G.enemies) { if (e.dead || e.wb || e.wbPart) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
+    { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
+        const sx = e.x / TS, sz = e.y / TS, sy = gy(e.x, e.y) + (1 + e.h * 0.064) * 0.95 - 0.02, tx = e.ax / TS, tz = e.ay / TS, ty = gy(e.ax, e.ay) + 0.7; _hv.set(tx - sx, ty - sy, tz - sz); const L = _hv.length(); _hv.normalize();
+        m.position.set(sx, sy, sz); m.quaternion.setFromUnitVectors(_hu, _hv); m.scale.set(1, L, 1); m.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 30)); m.visible = true; }
+      for (let i = n; i < sights.length; i++) sights[i].visible = false; }
     for (let i = sigN; i < sigils.length; i++) sigils[i].visible = false; for (let i = iceN; i < ices.length; i++) ices[i].visible = false; for (let i = shN; i < shields.length; i++) shields[i].visible = false;
     const b = G.boss;
     if (b) { const P = G.P, fd = b.phase === 'fade' ? clamp(1 - b.t / 1.4) : 1, yaw = Math.atan2(P.x - b.x, P.y - b.y);
@@ -1381,7 +1385,7 @@ export async function createR3D(G) {
       if (tl.lane) { const L = tl.len * Math.min(1, u * 1.8) / TS, m = pLane.get(); m.position.set(tl.x / TS + Math.cos(tl.a) * L / 2, gy(tl.x, tl.y) + 0.12, tl.y / TS + Math.sin(tl.a) * L / 2); m.rotation.y = -tl.a; m.scale.set(L || 0.01, 1, 1.15); m.material.opacity = 0.2 + u * 0.4; continue; }
       const g = pTele.get(), r = tl.r / TS, tc = tl.rift ? '#c47cff' : '#7be08f'; g.userData.a.material.color.set(tc); g.userData.b.material.color.set(tc); g.position.set(tl.x / TS, gy(tl.x, tl.y) + 0.14, tl.y / TS); g.userData.a.scale.set(r, 1, r * 0.625); g.userData.b.scale.set(r * u + 0.001, 1, r * 0.625 * u + 0.001); g.userData.a.material.opacity = 0.6 + u * 0.4; g.userData.b.material.opacity = 0.18 + u * 0.3; }
     pTele.end(); pLane.end();
-    pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + 0.75, (o.y + 10) / TS); g.userData.a.material.color.set(o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
+    pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + (o.hz ?? 0.75), (o.y + 10) / TS); g.userData.a.material.color.set(o.laser ? '#ffe2ec' : o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.laser ? '#ff3a6a' : o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.laser ? '#ff3a6a' : o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
     pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * 0.35; { const sc = s.col || '#cfe8ff'; if (g.userData.c !== sc) { g.userData.c = sc; g.userData.a.material.color.set(sc); g.userData.b.material.color.set(s.col ? '#ffffff' : '#ffffff'); } } g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
     // sword-art ribbons: a tall glowing curtain that follows the blade and burns out behind it
     pRib.begin(); for (const r of G.ribbons) { const pts = r.pts; if (pts.length < 2) continue; const m = pRib.get(), g = m.geometry, pa = g.attributes.position.array, ca = g.attributes.color.array; _c.set(r.col); let n = 0;

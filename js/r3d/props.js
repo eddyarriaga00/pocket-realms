@@ -496,6 +496,19 @@ export const CREATURE = {
     const root = grp(cloak, scl(sph(0.2, gm('#0b1020'), 0, 1.6, 0.1, 10, 8), 1, 1.1, 0.8), eye(-0.08, 1.62, 0.25, 0.04, '#b6ffc4'), eye(0.08, 1.62, 0.25, 0.04, '#b6ffc4'), arms, scl(sph(0.3, dk, 0, 1.25, 0, 8, 6), 1.1, 0.5, 0.9));
     return { root, mats: k.mats, tick(e, dt, t) { const sw = e.sw > 0 ? 1 + (1 - e.sw / 0.42) * 0.25 : 1; root.position.y = 0.12 + Math.sin(e.t * 3) * 0.12; root.scale.setScalar(sw); cloak.rotation.y = Math.sin(t * 1.3) * 0.3; arms.rotation.x = Math.sin(t * 2) * 0.15 - (e.sw > 0 ? 0.9 : 0); } };
   },
+  drone() { // a rogue delivery quadcopter: a dark rounded shell with a pink stripe, four arms with spinning rotors, a red lens that flares when it locks on
+    const k = kit(), shell = k.c('#2a2f44'), trim = k.c('#e8ecf4'), dk = k.c('#161a26'), body = grp();
+    body.add(ink(scl(sph(0.3, shell, 0, 0, 0, 14, 10), 1.15, 0.55, 1.15)), scl(sph(0.31, trim, 0, 0.03, 0, 14, 6), 1.1, 0.18, 1.1), box(0.5, 0.05, 0.06, gm('#ff4f9a'), 0, 0.1, 0.27));
+    const lens = sph(0.085, gm('#ff2f55'), 0, -0.02, 0.33, 10, 8), flare = sph(0.1, gm('#ff2f55', 0.35, true), 0, -0.02, 0.36, 10, 8); body.add(lens, flare);
+    const rot4 = []; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5;
+      body.add(rot(box(0.46, 0.05, 0.07, dk, Math.cos(a) * 0.27, 0.04, Math.sin(a) * 0.27), 0, -a, 0), cyl(0.05, 0.06, 0.08, dk, x, 0.08, z, 8));
+      const r = grp(box(0.42, 0.012, 0.05, gm('#c8d0e0', 0.85), 0, 0, 0), box(0.05, 0.012, 0.42, gm('#c8d0e0', 0.85), 0, 0, 0), cyl(0.22, 0.22, 0.005, gm('#e8f0ff', 0.18, true), 0, 0, 0, 16)); r.position.set(x, 0.14, z); body.add(r); rot4.push(r); }
+    body.add(cyl(0.012, 0.012, 0.22, dk, 0.12, -0.2, -0.05, 4), cyl(0.012, 0.012, 0.22, dk, -0.12, -0.2, -0.05, 4), box(0.3, 0.02, 0.04, dk, 0, -0.3, -0.05)); // landing skid
+    const root = grp(body);
+    return { root, mats: k.mats, tick(e, dt, t, sp) { body.position.y = 1 + (e.h || 0) * 0.064; rot4.forEach((r, i) => { r.rotation.y = t * (i % 2 ? 38 : -38); });
+      const tell = e.state === 'tell' || e.state === 'burst', f = tell ? 0.5 + Math.sin(t * 46) * 0.3 : 0.1; flare.scale.setScalar(0.8 + f); flare.material.opacity = 0.15 + f * 0.35;
+      body.rotation.x = Math.min(0.35, sp * 0.08) + (tell ? -0.15 : 0); body.rotation.z = Math.sin(t * 2 + e.max) * 0.06; } };
+  },
   ember() {
     const k = kit(), core = mesh(new T.IcosahedronGeometry(0.2, 1), gm('#fff1b8')), shell = mesh(new T.IcosahedronGeometry(0.3, 0), gm('#ff8a3a', 0.75)), halo = sph(0.5, gm('#ff6a2b', 0.2, true), 0, 0, 0), fl = grp();
     for (let i = 0; i < 5; i++) { const a = i * 1.256; fl.add(rot(cone(0.09, 0.4, gm(i % 2 ? '#ff6a2b' : '#ffb347', 0.9), Math.cos(a) * 0.2, 0.22, Math.sin(a) * 0.2, 5), Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); }

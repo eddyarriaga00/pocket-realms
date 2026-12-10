@@ -122,6 +122,7 @@ const SFX = {
   hurt: () => { tone({ type: 'sawtooth', f: 300, f2: 90, dur: 0.18, vol: 0.18 }); noise({ dur: 0.12, vol: 0.15, f: 900, q: 1 }); },
   dash: () => noise({ dur: 0.16, vol: 0.14, f: 600, f2: 3000, q: 0.7, a: 0.01 }),
   storm: () => { noise({ dur: 0.7, vol: 0.4, f: 3000, f2: 200, q: 0.4 }); tone({ type: 'sawtooth', f: 60, f2: 30, dur: 0.7, vol: 0.25 }); for (let i = 0; i < 4; i++) noise({ dur: 0.05, vol: 0.3, f: 5000, q: 2, at: i * 0.06 }); },
+  lock: () => { for (let i = 0; i < 3; i++) tone({ type: 'square', f: 1250 + i * 180, dur: 0.05, vol: 0.035, at: i * 0.11 }); },
   zap: () => { noise({ dur: 0.08, vol: 0.2, f: 5000, q: 2 }); tone({ type: 'square', f: vary(1800), f2: 300, dur: 0.07, vol: 0.06 }); },
   orb: () => tone({ type: 'sine', f: vary(500), f2: 900, dur: 0.12, vol: 0.06 }),
   slamWarn: () => tone({ type: 'sine', f: 140, f2: 280, dur: 0.9, vol: 0.12, a: 0.3 }),
