@@ -53,6 +53,8 @@ const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, du
 const SFX = {
   boom: () => { noise({ dur: 1.8, vol: 0.5, f: 380, f2: 40, q: 0.5, type: 'lowpass', a: 0.003 }); tone({ type: 'sine', f: 90, f2: 28, dur: 1.2, vol: 0.4 }); noise({ dur: 0.3, vol: 0.25, f: 3000, f2: 800, q: 0.6, a: 0.002 }); for (let i = 0; i < 6; i++) noise({ dur: 0.08, vol: 0.06, f: 2500 + Math.random() * 2000, f2: 1500, q: 1, at: 0.15 + Math.random() * 0.8 }); },
   crack2: () => { noise({ dur: 0.06, vol: 0.05, f: vary(3200, 0.3), f2: 1800, q: 1.2 }); },
+  attune: () => { [523, 784, 1047, 1568, 2093].forEach((f, i) => bell(f, i * 0.07, 0.05, 1.4)); tone({ type: 'sine', f: 262, f2: 392, dur: 0.9, vol: 0.08, a: 0.05 }); noise({ dur: 0.9, vol: 0.05, f: 4000, f2: 1500, q: 0.5, a: 0.1 }); },
+  warp: () => { tone({ type: 'sine', f: 180, f2: 1400, dur: 0.6, vol: 0.09, a: 0.12 }); noise({ dur: 0.9, vol: 0.08, f: 900, f2: 6000, q: 0.7, a: 0.3 }); [1568, 2093, 2637].forEach((f, i) => bell(f, 0.45 + i * 0.06, 0.04, 1.1)); },
   sight: () => { noise({ dur: 1.2, vol: 0.05, f: 2600, f2: 900, q: 0.6, a: 0.25 }); [2093, 1568, 1319, 1047].forEach((f, i) => bell(f, i * 0.09, 0.035, 0.9)); tone({ type: 'sine', f: 196, f2: 131, dur: 1.1, vol: 0.06, a: 0.2 }); },
   spray: () => { noise({ dur: 0.55, vol: 0.09, f: 6500, f2: 5200, q: 0.7, a: 0.03 }); noise({ dur: 0.08, vol: 0.05, f: 1800, f2: 1200, q: 2 }); },
   rev: () => { tone({ type: 'sawtooth', f: 55, f2: 150, dur: 0.45, vol: 0.06 }); tone({ type: 'sawtooth', f: 150, f2: 70, dur: 0.5, vol: 0.05, at: 0.42 }); noise({ dur: 0.9, vol: 0.05, f: 300, f2: 600, q: 0.8, type: 'lowpass' }); },

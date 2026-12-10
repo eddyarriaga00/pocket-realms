@@ -151,6 +151,7 @@ const ICONS = {}, GLYPH = {
   police(x) { x.beginPath(); x.moveTo(0, -6.5); x.lineTo(5.5, -4); x.lineTo(5, 1.5); x.quadraticCurveTo(3.5, 5, 0, 6.5); x.quadraticCurveTo(-3.5, 5, -5, 1.5); x.lineTo(-5.5, -4); x.closePath(); x.fill(); },
   tune(x) { x.lineWidth = 2.2; x.strokeStyle = '#fff'; x.lineCap = 'round'; x.beginPath(); x.moveTo(-4.5, 4.5); x.lineTo(1.5, -1.5); x.stroke(); x.beginPath(); x.arc(3, -3, 3, 0, 7); x.fill(); x.fillStyle = '#1b2240'; x.beginPath(); x.moveTo(3, -3); x.lineTo(6.5, -4.5); x.lineTo(4.5, -6.5); x.closePath(); x.fill(); },
   car(x) { x.beginPath(); x.moveTo(-6, 3); x.lineTo(-6, 0); x.lineTo(-4, -1); x.lineTo(-2.5, -4); x.lineTo(2.5, -4); x.lineTo(4, -1); x.lineTo(6, 0); x.lineTo(6, 3); x.closePath(); x.fill(); x.fillStyle = '#1b2240'; x.beginPath(); x.arc(-3.3, 3.3, 1.7, 0, 7); x.arc(3.3, 3.3, 1.7, 0, 7); x.fill(); },
+  wp(x) { x.beginPath(); x.moveTo(0, -7); x.lineTo(3.6, -1.5); x.lineTo(0, 3.5); x.lineTo(-3.6, -1.5); x.closePath(); x.fill(); x.fillRect(-5, 4.5, 10, 2.2); x.fillRect(-1, 3, 2, 2); },
   mark(x) { x.beginPath(); x.moveTo(0, 6); x.lineTo(-4.5, -1); x.arc(0, -2, 4.6, Math.PI * 0.85, Math.PI * 0.15); x.closePath(); x.fill(); x.fillStyle = '#1b2240'; x.beginPath(); x.arc(0, -2, 1.8, 0, 7); x.fill(); },
 };
 function star(x, R, r) { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; x.lineTo(Math.cos(a) * q, Math.sin(a) * q); } x.closePath(); x.fill(); }

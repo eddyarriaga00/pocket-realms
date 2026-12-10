@@ -633,3 +633,10 @@ body.tuning #tune { display: block; animation: tuIn .28s cubic-bezier(.2, .9, .3
 #tune .tuBuy { flex: 1; background: linear-gradient(135deg, #ff4fa3, #a77bff); box-shadow: 0 6px 20px rgba(255, 79, 163, .35); }
 #tune .tuBuy:disabled { opacity: .45; box-shadow: none; }
 #tune .tuBuy.poor { background: rgba(255, 90, 110, .25); box-shadow: none; }
+/* waypoint warp: a wash of light that blooms from the middle of the screen, holds while you move, and clears on arrival */
+#warp { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, #ffffff 0%, #c9fbff 18%, #6ff2ff 42%, rgba(40, 90, 180, .92) 78%, #121a3a 100%); transform: scale(1.4); transition: opacity .45s ease-in, transform .5s ease-in; }
+#warp.on { opacity: 1; transform: scale(1); }
+#warp.on.out { opacity: 0; transform: scale(1.15); transition: opacity .7s ease-out, transform .7s ease-out; }
+#warp::after { content: ''; position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.22) 0 3deg, transparent 3deg 14deg); mix-blend-mode: screen; animation: warpSpin 1.4s linear infinite; }
+@keyframes warpSpin { to { transform: rotate(40deg) scale(1.1); } }
+#map .mcb.warp { background: linear-gradient(135deg, #6ff2ff, #4f9dff); color: #0d1a38; font-weight: 800; }

@@ -432,6 +432,37 @@ export async function createR3D(G) {
   // the Tune Shop: a neon arch over the avenue, a sign on the beam both ways, and a pulsing bay painted on the road
   const GLOW_COL = [null, '#3de8ff', '#ff4fa3', '#a77bff', '#5affc8', '#ff5a6e', '#ffffff'];
   let tuneG = null, tuneAt = null;
+  // waypoints: a stepped stone plinth, a slim column with light in its seams and a crystal turning in two rings above it. Dark
+  // and still until you attune it; then it burns teal, with a thin beacon into the sky so you can find it across the city
+  let wpFx = null; const wpMap = new Map();
+  const mkWpFx = () => { const add = o => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, fog: false, side: T.DoubleSide, ...o });
+    const fade = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+    const stone = tm('#3a4160'), dark = tm('#232840'), trim = tm('#c9d4ec');
+    const G1 = { s1: new T.CylinderGeometry(1.15, 1.25, 0.18, 6).translate(0, 0.09, 0), s2: new T.CylinderGeometry(0.86, 0.95, 0.2, 6).translate(0, 0.28, 0), lip: new T.CylinderGeometry(0.9, 0.9, 0.04, 6).translate(0, 0.4, 0),
+      col: new T.CylinderGeometry(0.14, 0.22, 1.7, 6).translate(0, 1.23, 0), cap: new T.ConeGeometry(0.3, 0.26, 6).rotateX(Math.PI).translate(0, 2.2, 0), seam: new T.BoxGeometry(0.03, 1.45, 0.03).translate(0, 1.15, 0),
+      gem: new T.OctahedronGeometry(0.3, 0).scale(0.7, 1.35, 0.7), ring: new T.TorusGeometry(0.55, 0.018, 6, 48), dec: new T.RingGeometry(1.25, 1.45, 6, 1).rotateX(-Math.PI / 2), beam: new T.CylinderGeometry(0.07, 0.07, 1, 8, 1, true).translate(0, 0.5, 0),
+      glow: new T.PlaneGeometry(1, 1) };
+    return { add, fade, stone, dark, trim, G1 }; };
+  function mkWp(q) { if (!wpFx) wpFx = mkWpFx(); const { add, fade, stone, dark, trim, G1 } = wpFx, g = new T.Group(), m = (geo, mat) => { const o = new T.Mesh(geo, mat); g.add(o); return o; };
+    const s1 = m(G1.s1, stone), s2 = m(G1.s2, dark); s1.receiveShadow = s2.receiveShadow = true; m(G1.lip, trim); const col = m(G1.col, dark); col.castShadow = true; m(G1.cap, trim);
+    const lit = add({ color: '#6ff2ff' }), seams = []; for (let i = 0; i < 3; i++) { const o = m(G1.seam, lit), a = i * 2.094 + 0.52; o.position.set(Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17); o.rotation.y = -a; seams.push(o); }
+    const gemM = new T.MeshBasicMaterial({ color: '#6ff2ff', toneMapped: false }), gem = m(G1.gem, gemM), rm = add({ color: '#bff9ff' }), r1 = m(G1.ring, rm), r2 = m(G1.ring, rm); r2.scale.setScalar(0.78);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#6ff2ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); halo.scale.setScalar(1.8); g.add(halo);
+    const dec = m(G1.dec, add({ color: '#6ff2ff', opacity: 0.5 })); dec.position.y = 0.03; const beam = m(G1.beam, add({ color: '#8ff6ff', map: fade, opacity: 0.35 })); beam.position.y = 2.5; beam.scale.set(1, 26, 1);
+    g.scale.setScalar(0.62); g.userData = { gem, gemM, r1, r2, halo, lit, rm, dec, beam, on: null, flash: 0 }; scene.add(g); return g; }
+  const _wc = new T.Color(), _wl = new T.Color('#55617f'), _wo = new T.Color('#6ff2ff');
+  function wpDraw(dt, t) {
+    const L = G.waypoints; if (!L || !L.length) { for (const g of wpMap.values()) g.visible = false; return; }
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let g = wpMap.get(q.id); if (d > 110) { if (g) g.visible = false; continue; } if (!g) { g = mkWp(q); wpMap.set(q.id, g); g.position.set(q.x, gy(q.x * TS, q.y * TS) - 0.04, q.y); }
+      g.visible = true; const u = g.userData; if (u.on === false && q.on) u.flash = 1.6; u.on = q.on; u.flash = Math.max(0, u.flash - dt);
+      const on = q.on ? 1 : 0, fl = u.flash / 1.6, bob = Math.sin(t * 1.8 + q.x) * 0.08;
+      u.gem.position.y = 2.75 + bob; u.gem.rotation.y = t * (on ? 1.4 : 0.3); u.r1.position.y = u.r2.position.y = u.halo.position.y = 2.75 + bob;
+      u.r1.rotation.set(1.2 + Math.sin(t * 0.7) * 0.2, t * 0.9, 0); u.r2.rotation.set(-0.9, -t * 1.3, 0.5); u.r1.visible = u.r2.visible = on || fl > 0;
+      _wc.copy(_wl).lerp(_wo, on); u.gemM.color.copy(_wc).multiplyScalar(1 + fl * 2); u.lit.color.copy(_wc); u.lit.opacity = on ? 0.75 + Math.sin(t * 2.4) * 0.2 : 0.25;
+      u.halo.material.opacity = on ? 0.55 + NIGHT.value * 0.3 + fl : 0.12; u.halo.scale.setScalar(1.8 + fl * 4); u.rm.opacity = on ? 0.7 : fl;
+      u.dec.material.opacity = on ? 0.35 + Math.sin(t * 2) * 0.12 : 0.1; u.dec.scale.setScalar(1 + fl * 1.5); u.beam.visible = !!on; u.beam.material.opacity = (0.22 + NIGHT.value * 0.25) * clamp((d - 4) / 10) + fl;
+      if (on && NIGHT.value > 0.25 && d < 40) lightAt(q.x, g.position.y + 2.7, q.y, '#6ff2ff', 4 * NIGHT.value, 6); }
+  }
   function tuneDraw(t) {
     for (const m of GLOW_MATS.values()) m.opacity = 0.45 + NIGHT.value * 0.55; // underglow: there by day, vivid at night
     const s = G.tuneShop; if (!s || !CITY.ready) { if (tuneG) tuneG.visible = false; return; }
@@ -767,7 +798,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
