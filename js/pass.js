@@ -20,11 +20,12 @@ export function initPass(api) {
     comms: { t: 'Complete 12 commissions', n: 12, s: 'comms', ic: '✓', col: '#5fe0c8' }, shields: { t: 'Break 8 elemental shields', n: 8, s: 'shields', ic: '⬡', col: '#4fb4ff' },
     burst: { t: 'Unleash 10 elemental bursts', n: 10, s: 'bursts', ic: '✺', col: '#ff7aa8' }, photo: { t: 'Take 3 photos', n: 3, s: 'photos', ic: '◉', col: '#c9b8ff' },
   };
-  // the track: glass and cash on most tiers, Shine every third, a relic every fifth, big glass at 10 / 20 / 30, the paint at 40
+  // the track: glass, cash and talent Essence on most tiers, Shine every third, a relic every fifth, big glass at 10 / 20 / 30, the paint at 40
   const reward = L => L === MAX ? { k: 'paint', n: 1, name: 'Aurora paint', sub: 'for the Kaze 600', ic: '✧', col: '#5fe0c8', big: true }
     : L % 10 === 0 ? { k: 'glass', n: 480, name: '480 Star Glass', sub: 'three wishes', ic: '◆', col: '#ff6ad5', big: true }
     : L % 5 === 0 ? { k: 'relic', n: 1, name: 'Relic', sub: '4★ or better', ic: '⬢', col: '#b77bff' }
     : L % 3 === 0 ? { k: 'shine', n: 200, name: '200 Shine', sub: 'relic upgrades', ic: '✧', col: '#9fe8ff' }
+    : L % 4 === 2 ? { k: 'essence', n: 6, name: '6 Essence', sub: 'talents', ic: '✦', col: '#b57aff' }
     : L % 2 ? { k: 'glass', n: 60, name: '60 Star Glass', sub: '', ic: '◆', col: '#ff9ae6' } : { k: 'cash', n: 150, name: '$150', sub: '', ic: '$', col: '#5fe0c8' };
   const seasonNo = () => Math.max(0, Math.floor((Date.now() - EPOCH) / SEASON)), weekNo = () => Math.floor((Date.now() - EPOCH) / (7 * DAY));
   function S() {
@@ -48,7 +49,7 @@ export function initPass(api) {
   }
   function give(L) {
     const r = reward(L);
-    if (r.k === 'glass') glass(r.n); else if (r.k === 'cash') P.inv.coin = (P.inv.coin || 0) + r.n; else if (r.k === 'shine') shine(r.n); else if (r.k === 'relic') relic(2, 'Neon Pass');
+    if (r.k === 'glass') glass(r.n); else if (r.k === 'cash') P.inv.coin = (P.inv.coin || 0) + r.n; else if (r.k === 'essence') P.inv.essence = (P.inv.essence || 0) + r.n; else if (r.k === 'shine') shine(r.n); else if (r.k === 'relic') relic(2, 'Neon Pass');
     else if (r.k === 'paint') { const p = (P.stats.paints ||= []); if (!p.includes('aurora')) p.push('aurora'); P.stats.bikePaint = 'aurora'; }
   }
   function claimAll() {

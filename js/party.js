@@ -37,6 +37,17 @@ const SIGIL = { // small line glyphs for each element
 };
 export const sigil = el => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIGIL[el] || ''}</svg>`;
 
+// talents, Genshin style: every hero levels their Normal Attack, Sword Arts and Elemental Burst on their own,
+// paid in cash and Essence; your adventure level caps how far they can go
+export const TALENT_MAX = 10;
+const TAL_INFO = {
+  atk: ['Normal Attack', 'Combo and finisher damage', 0.07, 'A'],
+  art: ['Sword Arts', 'Damage of every held-charge art', 0.08, 'S'],
+  burst: ['Elemental Burst', 'Burst and Stormcall damage', 0.1, 'Q'],
+};
+const STYLE = { pyro: 'Ember Cuts', hydro: 'Riverflow', electro: 'Thunder Step', cryo: 'Frostglass Form', anemo: 'Wind Weave' };
+export const talentCost = L => ({ coin: 60 * L, essence: Math.ceil(L * 1.5) });
+
 export function initParty(api) {
   const { P, sfx, burst, ring, float, toast, portrait, onSwap, blocked } = api;
   let cd = 0, key = '', shots = {};
@@ -47,6 +58,17 @@ export function initParty(api) {
     return P.party;
   }
   const el = () => (HEROES[cur()] || {}).el || null;
+  const tal = id => { const T = P.stats.talents || (P.stats.talents = {}); return T[id] || (T[id] = { atk: 1, art: 1, burst: 1 }); };
+  const talCap = () => Math.min(TALENT_MAX, 2 + Math.floor((P.lvl || 1) / 2));
+  const talK = k => { const id = cur(); if (!HEROES[id]) return 1; return 1 + TAL_INFO[k][2] * (tal(id)[k] - 1); };
+  function talUp(id, k) { // -> a reason it can't, or '' once levelled
+    const t = tal(id), L = t[k], c = talentCost(L);
+    if (L >= TALENT_MAX) return 'Already at the top';
+    if (L >= talCap()) return `Reach adventure level ${2 * (L - 1)} to go higher`;
+    if ((P.inv.coin || 0) < c.coin) return `Needs $${c.coin}`;
+    if ((P.inv.essence || 0) < c.essence) return `Needs ${c.essence} Essence (shades drop it)`;
+    P.inv.coin -= c.coin; P.inv.essence -= c.essence; t[k] = L + 1; P.stats.talentUps = (P.stats.talentUps || 0) + 1; return '';
+  }
 
   function swap(id) {
     if (!HEROES[id] || id === cur()) return false;
@@ -83,6 +105,7 @@ export function initParty(api) {
         <div class="hpic">${src ? `<img src="${src}" alt="">` : '<span class="hload"></span>'}<i class="hsig">${sigil(h.el)}</i></div>
         <div class="hname"><small>${EL_NAME[h.el].toUpperCase()} · ${h.role}</small><b>${h.name}</b></div>
         <div class="hrow"><i>${sigil(h.el)}</i><div><b>Burst · ${bn}</b><p>${bd}</p></div></div>
+        ${talView(sel, h)}
         <div class="hrow"><i class="ps">P</i><div><b>Passive · ${PASSIVE[h.el].split(':')[0]}</b><p>${PASSIVE[h.el].split(': ')[1].replace(/^./, m => m.toUpperCase())}.</p></div></div>
         <div class="hslots"><span>Party slot</span>${[0, 1, 2, 3].map(i => `<button data-hslot="${i}" class="${at === i ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
         <button class="hplay" data-hplay ${on ? 'disabled' : ''}>${on ? 'Playing now' : 'Play as ' + h.name}</button></div>`; }
@@ -90,13 +113,24 @@ export function initParty(api) {
       Object.entries(HEROES).map(([id, h]) => { id = +id; const c = EL_COL[h.el], at = L.indexOf(id), src = fullShot(id);
         return `<button class="hcard${id === cur() ? ' on' : ''}" data-hsel="${id}" style="--c:${c}">${src ? `<img src="${src}" alt="">` : '<span class="hload"></span>'}<i class="hsig">${sigil(h.el)}</i>${at >= 0 ? `<em>${at + 1}</em>` : ''}<b>${h.name}</b><small>${EL_NAME[h.el]}</small></button>`; }).join('') + '</div></div>';
   }
+  function talView(id, h) {
+    const t = tal(id), cap = talCap();
+    return `<div class="htal"><div class="htalh"><b>Talents</b><span>Cap Lv ${cap} · $${P.inv.coin || 0} · ${P.inv.essence || 0} Essence</span></div>` +
+      Object.entries(TAL_INFO).map(([k, [nm, what, per, key]]) => { const L = t[k], c = talentCost(L), top = L >= TALENT_MAX, capped = L >= cap,
+        ok = !top && !capped && (P.inv.coin || 0) >= c.coin && (P.inv.essence || 0) >= c.essence;
+        const title = k === 'atk' ? `${nm} · ${STYLE[h.el]}` : k === 'burst' ? `${nm} · ${BURST_INFO[h.el][0]}` : nm;
+        return `<div class="htr"><i>${key}</i><div class="htm"><b>${title}</b><p>${what} <em>+${Math.round(per * (L - 1) * 100)}%</em></p>
+          <div class="htp">${Array.from({ length: TALENT_MAX }, (_, j) => `<s class="${j < L ? 'f' : j < cap ? '' : 'x'}"></s>`).join('')}</div></div>
+          <button class="htu${ok ? ' ok' : ''}" data-tal="${k}" ${top ? 'disabled' : ''}><small>Lv ${L}</small>${top ? 'MAX' : capped ? '🔒' : `$${c.coin}<br>${c.essence}✦`}</button></div>`; }).join('') + '</div>';
+  }
   function appClick(e) { // -> 'render' when the page should redraw
     const t = e.target; let b;
     if ((b = t.closest('[data-hsel]'))) { sel = +b.dataset.hsel; sfx('ui'); return 'render'; }
     if (t.closest('[data-hback]')) { sel = 0; sfx('ui'); return 'render'; }
     if ((b = t.closest('[data-hslot]'))) { setSlot(+b.dataset.hslot, sel); if (!list().includes(cur())) { P.look = { ...P.look, avatar: list()[0] }; onSwap(list()[0]); } sfx('ui'); return 'render'; }
+    if ((b = t.closest('[data-tal]'))) { const why = talUp(sel, b.dataset.tal); if (why) { toast(why); sfx('deny'); } else { sfx('level'); toast(`${HEROES[sel].name} · ${TAL_INFO[b.dataset.tal][0]} Lv ${tal(sel)[b.dataset.tal]}`); api.save && api.save(); } return 'render'; }
     if (t.closest('[data-hplay]')) { if (!list().includes(sel)) setSlot(list().indexOf(cur()), sel); swap(sel); return 'render'; }
     return null;
   }
-  return { list, swap, cycle, setSlot, el, hud, click, view, appClick, open: () => { sel = 0; }, get missing() { return missing; }, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };
+  return { tal, talK, talCap, list, swap, cycle, setSlot, el, hud, click, view, appClick, open: () => { sel = 0; }, get missing() { return missing; }, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };
 }

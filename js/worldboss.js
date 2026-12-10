@@ -72,8 +72,8 @@ export function initWorldBoss(api) {
     const b = B, secs = Math.round(now() - b.t0); B = null; tele = []; spikes = []; nova = null; beam = null; bar(false); music(null); nextAt = now() + 300;
     P.stats.wbKills = (P.stats.wbKills || 0) + 1; const best = P.stats.wbBest; if (!best || secs < best) P.stats.wbBest = secs;
     shake(1); stop(0.25); sfx('bossDie'); burst(b.x, b.y - 40, WB_COL, 40, 160, 0.9, -40); burst(b.x, b.y - 40, '#ffffff', 20, 120, 0.7, -20); for (let i = 0; i < 3; i++) ring(b.x, b.y, 50 + i * 40, i ? WB_COL : '#ffffff');
-    coin(500, b.x, b.y - 30); glass(40); gainXP(300); relic(3, 'Aether Prism'); if (Math.random() < 0.5) setTimeout(() => relic(2, 'Aether Prism'), 1800);
-    banner('WORLD BOSS DEFEATED', 'AETHER PRISM', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${!best || secs < best ? ' · new best' : ''} · +$500 · +40 glass · relics`, 'clear', 4200); save();
+    coin(500, b.x, b.y - 30); coin(12, b.x, b.y - 46, 'essence'); glass(40); gainXP(300); relic(3, 'Aether Prism'); if (Math.random() < 0.5) setTimeout(() => relic(2, 'Aether Prism'), 1800);
+    banner('WORLD BOSS DEFEATED', 'AETHER PRISM', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${!best || secs < best ? ' · new best' : ''} · +$500 · +40 glass · 12 essence · relics`, 'clear', 4200); save();
   }
   // damage into the core: dazed it takes more, and during the pylon phase nothing gets through
   function absorb(e, n) { if (e.immune) return 0; return e.phase === 'open' ? Math.round(n * 1.4) : n; }

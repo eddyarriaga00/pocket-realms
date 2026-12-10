@@ -821,7 +821,7 @@ function doAttack() {
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   if (wid !== 'fist') slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
-  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach + (e.rad || 0)) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
@@ -1049,8 +1049,8 @@ function stormFire(hel) {
   bolt(sx + rand(-20, 20), cam.y - VH / 2 - 10, sx, sy, 10, 0.35);
   const targets = enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 115).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 5 + (P.blade >= 4 ? 2 : 0));
   let from = { x: sx, y: sy };
-  targets.forEach((e, i) => setTimeout(() => { if (e.dead) return; bolt(from.x, from.y, e.x, e.y - 5, 7, 0.3); sfx('zap'); damage(e, 7 + P.blade, Math.atan2(e.y - P.y, e.x - P.x), { by: 'storm', el: 'electro' }); from = { x: e.x, y: e.y - 5 }; }, i * 70));
-  if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < 150) setTimeout(() => { if (!boss) return; bolt(sx, sy, boss.x, boss.y - 30, 9, 0.35); hitBoss(14 + P.blade * 2); }, targets.length * 70);
+  targets.forEach((e, i) => setTimeout(() => { if (e.dead) return; bolt(from.x, from.y, e.x, e.y - 5, 7, 0.3); sfx('zap'); damage(e, Math.round((7 + P.blade) * PARTY.talK('burst')), Math.atan2(e.y - P.y, e.x - P.x), { by: 'storm', el: 'electro' }); from = { x: e.x, y: e.y - 5 }; }, i * 70));
+  if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < 150) setTimeout(() => { if (!boss) return; bolt(sx, sy, boss.x, boss.y - 30, 9, 0.35); hitBoss(Math.round((14 + P.blade * 2) * PARTY.talK('burst'))); }, targets.length * 70);
   if (!targets.length && !boss) for (let i = 0; i < 3; i++) { const a = P.angle + rand(-0.6, 0.6); bolt(sx, sy, sx + Math.cos(a) * 60, sy + Math.sin(a) * 60, 8, 0.3); }
   burst(sx, sy, '#bfe6ff', 20, 90, 0.5, 0);
   checkFeats();
@@ -1059,7 +1059,7 @@ function stormFire(hel) {
 // elemental bursts: the storm meter spent as the active hero's element
 const BURSTS = { pyro: 'Sunflare Nova', cryo: 'Glacier Bloom', hydro: 'Tidal Embrace', anemo: 'Skyward Vortex' };
 function heroBurst(el, cined) {
-  const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = 9 + P.blade * 2 + Math.floor(P.lvl / 2);
+  const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = (9 + P.blade * 2 + Math.floor(P.lvl / 2)) * PARTY.talK('burst');
   callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; if (!cined) heroLine(P, 'burst'); if (FLOOR === 1) PUZ.strike(P.x, P.y, R, el); envHit(P.x, P.y, R, el);
   flash = 0.45; shake(0.7); stop(0.08); sfx('storm'); buzz(60); P.iT = Math.max(P.iT, 0.6);
   const foes = () => enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < R);
@@ -1103,7 +1103,7 @@ function useArt(id) {
   sfx('artCharge'); buzz(10);
 }
 function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y); `once` remembers who was already hit
-  let any = false; if (FLOOR === 1) PUZ.strike(x, y, r, A.el || PARTY.el());
+  let any = false; n *= PARTY.talK('art'); if (FLOOR === 1) PUZ.strike(x, y, r, A.el || PARTY.el());
   const crit = () => Math.random() < 0.15 + bonus('crit') / 100;
   for (const e of enemies) {
     if (e.dead || (once && once.has(e)) || Math.hypot(e.x - x, (e.y - 4 - y) * 1.2) > r) continue;
@@ -3153,7 +3153,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.43.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.44.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3945,7 +3945,7 @@ const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.'
   superconduct: 'Superconduct! Cryo and Electro: foes nearby take 40% more damage for a while.', charged: 'Electro-Charged! Shocks over time, and arcs to every wet foe close by.',
   swirl: 'Swirl! Gale Whirl spreads the element it touches to everyone around.', shatter: 'Shatter! A frozen foe breaks for bonus damage.' };
 // the party: four heroes to swap between, each infusing their combo finisher with an element
-const PARTY = initParty({ P, sfx, burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
+const PARTY = initParty({ P, sfx, save: () => save(), burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
   full: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
   portrait: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { bust: 1 }); },
   onSwap: () => { heroArt = avatar(P.look); save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
@@ -4064,7 +4064,7 @@ const HEIST = initHeist({ P, T, sfx, toast, banner, burst, float, gainXP, save, 
   crime: (n, w) => WANTED.crime(n, w), stars: () => WANTED.stars, setMark: m => setMark(m), clearMark: () => setMark(null), roadSpot: (a, b) => roadSpot(a, b),
   trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)),
   busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : RACE.on ? 'Finish the race first.' : WANTED.stars > 0 ? 'Vex: “You are hot. Lose the police first.”' : null });
-const WB = initWorldBoss({ P, T, sfx, toast, banner, burst, float, shake, gainXP, save, stop, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), coin: (n, x, y) => give('coin', n, x, y),
+const WB = initWorldBoss({ P, T, sfx, toast, banner, burst, float, shake, gainXP, save, stop, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), coin: (n, x, y, k = 'coin') => give(k, n, x, y),
   enemies: () => enemies, height: (x, y) => r3 && r3.gy ? r3.gy(x, y) : null, city: () => FLOOR === 1 && world.town && world.town.city || null, walkable: (x, y) => walkable(x, y), blocked: (x, y, r) => blocked(x, y, r),
   hurt: (n, x, y) => hurt(n, x, y), giveShield: e => giveShield(e), ring: (x, y, r, col) => rings.push({ x, y, life: 0.6, max: 0.6, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; document.body.classList.add('boss'); },
