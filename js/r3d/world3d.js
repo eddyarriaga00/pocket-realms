@@ -3,7 +3,7 @@
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest } from './character.js';
+import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
@@ -912,7 +912,7 @@ export async function createR3D(G) {
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
   api.fwDbg = () => [fwFx.rockets.length, fwFx.sparks.length, fwFx.g.drawRange.count, fwFx.sparks[0] && [fwFx.sparks[0].x, fwFx.sparks[0].y, fwFx.sparks[0].z].map(v => +v.toFixed(1)), camera.position.toArray().map(v => +v.toFixed(1)), fwFx.pts.visible, fwFx.pts.parent === scene];
-  api.selfie = on => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
+  api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   function camInput(dt) {
     const now = performance.now(), lk = G.padLook ? G.padLook() : null;
@@ -1013,6 +1013,7 @@ export async function createR3D(G) {
       camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) camera.position.lerpVectors(tgt, camera.position, camPull); } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    CAMFADE.value = show || api.dbgCam ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;

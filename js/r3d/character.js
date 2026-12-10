@@ -32,8 +32,13 @@ export function inkMaterial(w = 0.014, color = 0x161a2a) {
 // Anime shading: two crisp tones instead of a soft ramp, with the shaded side tinted (cool for cloth, warm for skin)
 // rather than just darkened; a thin rim of light on the sunward edge; a band of shine on hair; faces lit almost flat so
 // no blotchy nose and chin shadows. Sun, sky light, shadow maps, lamps and fog all still apply.
+// anything closer to the lens than uCamFade dithers away (Genshin-style), so poles, signs and passers-by never wall off the shot.
+// The renderer keeps uCamFade short of the hero, so they never fade themselves
+export const CAMFADE = { value: 0 };
 export function patchAnime(sh) {
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;')
+  sh.uniforms.uCamFade = CAMFADE;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;\nuniform float uCamFade;')
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uCamFade > 0.0) { float cfD = length(vViewPosition); if (cfD < uCamFade && smoothstep(uCamFade * 0.55, uCamFade, cfD) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }')
     .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
     .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', `
   vec3 aBase = diffuseColor.rgb, aV = normalize(vViewPosition), aN = normal;

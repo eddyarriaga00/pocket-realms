@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '../vendor/three-vrm.module.min.js';
+import { CAMFADE } from './character.js';
 
 export const AVATARS = [null, { name: 'Shibu' }, { name: 'Shino' }, { name: 'Vivi' }, { name: 'Vita' }, { name: 'Victoria' }, { name: 'Fumiriya' }];
 // VRM humanoid bone -> the game rig's bone
@@ -38,11 +39,15 @@ function weld(scene) {
     for (const o of list) { o.parent.remove(o); o.geometry.dispose(); }
   }
 }
+// the same near-lens dither the game's own materials use (see patchAnime), on the models' MToon shaders
+function camFade(m) { if (!m || m.userData.camFade) return; m.userData.camFade = 1; const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); if (!sh.fragmentShader.includes('#include <clipping_planes_fragment>') || !sh.fragmentShader.includes('vViewPosition')) return; sh.uniforms.uCamFade = CAMFADE;
+    sh.fragmentShader = 'uniform float uCamFade;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uCamFade > 0.0) { float cfD = length(vViewPosition); if (cfD < uCamFade && smoothstep(uCamFade * 0.55, uCamFade, cfD) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }'); }; }
 function prepare(vrm) {
   VRMUtils.rotateVRM0(vrm); // older models face backwards
   vrm.humanoid.autoUpdateHumanBones = false; // we pose the real bones ourselves
   weld(vrm.scene);
-  vrm.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+  vrm.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; for (const m of Array.isArray(o.material) ? o.material : [o.material]) camFade(m); } });
   vrm.scene.updateMatrixWorld(true);
   const names = {}, rest = {}; let headY = 1.4;
   for (const h of [...Object.keys(MAP), ...['left', 'right'].flatMap(s => FINGERS.map(f => s + f))]) { const n = vrm.humanoid.getRawBoneNode(h); if (!n) continue; names[h] = n.name; rest[h] = n.getWorldQuaternion(new T.Quaternion()); if (h === 'head') headY = n.getWorldPosition(new T.Vector3()).y; }
