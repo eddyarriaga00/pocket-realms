@@ -64,6 +64,7 @@ const SFX = {
   chestBig: () => { noise({ dur: 0.35, vol: 0.14, f: 600, f2: 250, q: 0.8, a: 0.005 }); [523, 784, 1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.15 + i * 0.08, 0.05, 1.2)); tone({ type: 'sine', f: 262, f2: 392, dur: 1, vol: 0.07, at: 0.15 }); },
   seelie: () => { [1568, 1976, 2349, 2637].forEach((f, i) => bell(f, i * 0.06, 0.03, 0.6)); },
   seelieHome: () => { [1047, 1319, 1568, 2093, 2637].forEach((f, i) => bell(f, i * 0.09, 0.045, 1.2)); noise({ dur: 0.8, vol: 0.04, f: 5000, f2: 2000, q: 0.5, a: 0.2 }); },
+  burstCharge: () => { noise({ dur: 1.2, vol: 0.12, f: 400, f2: 5000, q: 0.9, a: 0.6 }); [392, 523, 659, 784, 1047].forEach((f, i) => bell(f, 0.15 + i * 0.12, 0.05, 1.2)); tone({ type: 'sine', f: 110, f2: 220, dur: 1.2, vol: 0.08 }); },
   heistTip: () => { [659, 523, 659, 784].forEach((f, i) => bell(f, i * 0.09, 0.05, 0.5)); tone({ type: 'sawtooth', f: 82, dur: 0.7, vol: 0.05 }); },
   heistGo: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.06, 0.06, 0.7)); noise({ dur: 0.4, vol: 0.06, f: 900, f2: 3000, q: 0.8, a: 0.05 }); },
   crash: () => { noise({ dur: 0.9, vol: 0.45, f: 500, f2: 80, q: 0.6 }); tone({ type: 'sine', f: 60, f2: 25, dur: 0.7, vol: 0.3 }); noise({ dur: 0.5, vol: 0.12, f: 6000, f2: 2500, q: 1.5, a: 0.03 }); },

@@ -790,3 +790,19 @@ body.stunt #hud > :not(#toast):not(#banner), body.stunt #ui, body.stunt #combo, 
 .hsteps li { counter-increment: s; display: flex; align-items: center; gap: 8px; font: 600 12px system-ui; color: #e8e2fa; } .hsteps li::before { content: counter(s); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 900 10px system-ui; color: #fff; background: #ff4f7b; flex: none; }
 .hgo { border: 0; border-radius: 16px; padding: 13px; font: 900 15px system-ui; color: #fff; background: linear-gradient(135deg, #ff4f7b, #7a2f9c); box-shadow: 0 3px 0 #5a1f6e, 0 4px 16px rgba(255, 79, 123, .35); } .hgo:disabled { opacity: .5; filter: grayscale(.4); }
 .hquit { border: 0; background: none; font: 700 12px system-ui; color: #c2416b; }
+/* ---------- burst cinematic ---------- */
+body.bursting #hud > :not(#toast):not(#banner), body.bursting #ui, body.bursting #combo, body.bursting #bRadio, body.bursting #radioCard, body.bursting #heroes, body.bursting #tthud, body.bursting #heistHud, body.bursting #gps { visibility: hidden !important; }
+#burstFx { position: fixed; inset: 0; z-index: 40; pointer-events: none; display: none; overflow: hidden; }
+#burstFx.on, #burstFx.off { display: block; }
+#burstFx .bfwash { position: absolute; inset: -10%; background: radial-gradient(ellipse 70% 55% at 50% 48%, transparent 40%, color-mix(in srgb, var(--c) 55%, transparent) 78%, color-mix(in srgb, var(--c) 85%, #000) 100%); opacity: 0; }
+#burstFx .bflines { position: absolute; inset: -20%; background: repeating-linear-gradient(-58deg, transparent 0 46px, color-mix(in srgb, var(--c) 40%, transparent) 46px 48px, transparent 48px 120px, rgba(255, 255, 255, .25) 120px 121px); opacity: 0; mix-blend-mode: screen; }
+#burstFx .bfname { position: absolute; left: 0; right: 0; top: 63%; display: flex; flex-direction: column; align-items: flex-end; padding-right: 22px; transform: skewX(-10deg); opacity: 0; }
+#burstFx .bfname small { font: 800 12px system-ui; letter-spacing: .3em; text-transform: uppercase; color: #fff; text-shadow: 0 0 10px var(--c); }
+#burstFx .bfname b { font: 900 40px/1 'Cinzel', Georgia, serif; font-style: italic; color: #fff; text-shadow: 0 0 22px var(--c), 0 0 4px var(--c), 0 3px 0 color-mix(in srgb, var(--c) 60%, #000); letter-spacing: .02em; }
+#burstFx .bfname::before { content: ''; position: absolute; right: 0; left: 22%; top: 50%; height: 64px; transform: translateY(-50%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 55%, transparent) 30%, color-mix(in srgb, var(--c) 30%, transparent)); z-index: -1; }
+#burstFx .bfflash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #fff, color-mix(in srgb, var(--c) 70%, #fff) 50%, transparent 80%); opacity: 0; }
+#burstFx.on .bfwash { animation: bfWash 1.3s ease-out forwards; } @keyframes bfWash { 0% { opacity: 0; transform: scale(1.2); } 18% { opacity: 1; transform: scale(1); } 85% { opacity: .9; } 100% { opacity: .6; } }
+#burstFx.on .bflines { animation: bfLines 1.3s linear forwards; } @keyframes bfLines { 0% { opacity: 0; transform: translateX(-60px); } 20% { opacity: .9; } 100% { opacity: .5; transform: translateX(80px); } }
+#burstFx.on .bfname { animation: bfName 1.3s cubic-bezier(.2, .9, .3, 1) forwards; } @keyframes bfName { 0% { opacity: 0; transform: skewX(-10deg) translateX(140px); } 22% { opacity: 1; transform: skewX(-10deg) translateX(0); } 80% { opacity: 1; transform: skewX(-10deg) translateX(-14px); } 100% { opacity: 0; transform: skewX(-10deg) translateX(-60px); } }
+#burstFx.off .bfflash { animation: bfFlash .5s ease-out forwards; } @keyframes bfFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
+#burstFx.off .bfwash, #burstFx.off .bflines, #burstFx.off .bfname { opacity: 0; }

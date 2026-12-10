@@ -531,6 +531,18 @@ export async function createR3D(G) {
     F.bags.forEach((g, i) => { const b = B && B[i]; g.visible = !!b; if (b) { g.position.set(b.x, gy(b.x * TS, b.y * TS), b.y); g.rotation.y = i * 1.3 + Math.sin(t * 2 + i) * 0.1; g.children[2].material.opacity = 0.45 + Math.sin(t * 4 + i) * 0.2; } });
     F.beam.visible = F.ring.visible = !!D; if (D) { const y = gy(D.x * TS, D.y * TS); F.beam.position.set(D.x, y, D.y); F.ring.position.set(D.x, y + 0.05, D.y); const k = (t * 0.7) % 1; F.ring.scale.setScalar(0.8 + k * 0.5); F.ring.material.opacity = 0.7 * (1 - k); F.beam.material.opacity = 0.14 + Math.sin(t * 3) * 0.05; if (NIGHT.value > 0.3) lightAt(D.x, y + 1.5, D.y, '#5affc8', 3 * NIGHT.value, 6); }
   }
+  // burst aura: motes of the element spiral up round the hero while the cinematic plays, over a ring on the ground
+  let bAura = null;
+  function burstDraw(t) {
+    const bc = G.burstCine; if (!bAura) { if (!bc) return; const sp = []; for (let i = 0; i < 16; i++) { const s2 = new T.Sprite(new T.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); s2.visible = false; scene.add(s2); sp.push(s2); }
+      const ring = new T.Mesh(new T.RingGeometry(0.55, 0.75, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); ring.visible = false; scene.add(ring); bAura = { sp, ring }; }
+    const on = !!bc; bAura.ring.visible = on; for (const s2 of bAura.sp) s2.visible = on; if (!on) return;
+    const P = G.P, hx = P.x / TS, hz = P.y / TS, hy = gy(P.x, P.y), u = bc.u;
+    bAura.ring.position.set(hx, hy + 0.04, hz); bAura.ring.material.color.set(bc.col); bAura.ring.scale.setScalar(0.6 + u * 1.4); bAura.ring.material.opacity = 0.9 * (1 - u * 0.6);
+    bAura.sp.forEach((s2, i) => { const k = i / 16, a = k * 6.283 + t * 3.2 + u * 4, r = 0.75 - u * 0.35 + Math.sin(i * 1.7) * 0.12, h = ((k * 1.6 + u * 1.4) % 1.3);
+      s2.position.set(hx + Math.cos(a) * r, hy + 0.1 + h, hz + Math.sin(a) * r); s2.material.color.set(bc.col); s2.scale.setScalar(0.18 + 0.12 * Math.sin(i + t * 9) ** 2); s2.material.opacity = 0.9; });
+    lightAt(hx, hy + 1, hz, bc.col, 4, 5);
+  }
   // stunt ramps: a steel kicker on two legs, glowing chevrons up its face (pink until you clear it, teal after) and a lit lip
   const rampMap = new Map(); let rampFx = null;
   const mkRampFx = () => { const W = 2 * 0.78, L = 2.6, H = 0.95, sh = new T.Shape(); sh.moveTo(-L, 0); sh.lineTo(0, H); sh.lineTo(0, 0); sh.lineTo(-L, 0);
@@ -891,13 +903,13 @@ export async function createR3D(G) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
-    if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
+    if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 8 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 6 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
+    animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
   let worn = 0; const WORN_MAX = mobile ? 3 : 10;
@@ -915,11 +927,11 @@ export async function createR3D(G) {
   let glider = null; const skyMount = { kind: 'skymount', fast: 0 };
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
-    const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
+    const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
-      m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
+      m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); burstDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -1238,7 +1250,7 @@ export async function createR3D(G) {
       walked += L; if (walked > maxD) break; }
     trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
   }
-  const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3();
+  const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3(); const bcLook = new T.Vector3();
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
@@ -1285,6 +1297,9 @@ export async function createR3D(G) {
     if (air) { if (stCam.id !== air.id) { const fx = Math.sin(P.car.a), fz = Math.cos(P.car.a), R = Math.max(10, air.range || 14), r = air.r || {}, sx = r.cx || fz, sz = r.cy || -fx; // down the road at the landing, across the lanes, looking back
         const cx = air.x0 + fx * R * 1.05 + sx * 4.6, cz = air.y0 + fz * R * 1.05 + sz * 4.6; stCam.id = air.id; stCam.pos.set(cx, hRaw(cx, cz) + 1.3, cz); }
       camera.position.copy(stCam.pos); stLook.set(P.x / TS, air.y + 0.45, P.y / TS); look = stLook; }
+    // a burst: close in on the hero's face from the front and swing round as they cast
+    const bc = !show && G.burstCine; if (bc) { const u = bc.u, e = u * u * (3 - 2 * u), hx = P.x / TS, hz = P.y / TS, hy = gy(P.x, P.y), fx = Math.cos(P.angle), fz = Math.sin(P.angle), d = 2.2 - e * 0.75, sd = 1.0 - e * 1.7;
+      camera.position.set(hx + fx * d - fz * sd, hy + 0.5 + e * 0.3, hz + fz * d + fx * sd); bcLook.set(hx, hy + 0.72 - e * 0.05, hz); look = bcLook; }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
