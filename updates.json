@@ -1,99 +1,2374 @@
 [
-  {"id": "2026-12-10g", "v": "0.36.0", "date": "Dec 10", "name": "City Life", "lines": [["new", "Weapons: fists, the bat, pistol, SMG, shotgun and rifle beside your blade. Aozora Arms (Kaji) sells guns and ammo; magazines, reloads (double-tap a gun or press Y), tracers, muzzle flash and an aim pose. People run when you fire"], ["new", "An always-on hotbar at the bottom of the screen: rarity cards with a rendered picture of each weapon, ammo counts, tap to equip, tap again to put it away; food and tonic beside it"], ["new", "Work: Courier, Taxi, Ramen run and Street patrol shifts from the new Work app. Ranks from Trainee to Legend raise your pay; taxi fares wave from the kerb and tip for smooth, quick driving"], ["new", "GPS: a turn-by-turn card under your objective (next turn, distance, street name and your job's clock), a GPS app that routes you to any place in town, and car routes that keep to the road"], ["new", "Animals: shibas trot the park and come to say hello, cats loaf on the pavement, pigeons take off as you pass, and sky dragons circle over the city. Walk up to a dog or a cat and tap Pet"], ["new", "Mei's Paws & Claws by the park: a shiba pup that barks at danger, a snow cat, and a sky whelp that lights the dark and scorches what you fight"], ["new", "Ride a sky dragon: Mei sells one for $2400. Summon it from Phone → Garage (or R), tap Jump to flap higher, glide over rooftops and land on any of them"], ["new", "Street races: a Race app with three courses (Plaza Loop, Neon Ring, Zigzag Sprint) against three rival drivers. A grid start with a countdown, glowing rings with a light pillar, your place, lap and time live, the course on the minimap, prize money and best times"], ["new", "Elements and reactions: Comet is Cryo, Gale Whirl is Anemo, Sixfold Rush and the Storm are Electro, Flare and Cross are Pyro, and rain soaks foes in Hydro. Mix them for Melt, Vaporize, Overloaded, Frozen (then Shatter), Superconduct, Electro-Charged and Swirl. Glowing sigils show each foe's element; static slimes crackle with Electro and frost wolves are Cryo"], ["new", "A party of four: swap between heroes mid-fight from the portraits on the right (or the ` key). Each hero carries an element (Shibu Cryo, Shino Hydro, Vivi Pyro, Vita Electro, Victoria Anemo, Fumiriya Pyro) that charges the last cut of their combo, so a swap sets up the next reaction"], ["new", "Elemental bursts: the storm meter now fires your active hero's burst. Sunflare Nova (Pyro), Glacier Bloom (Cryo), Tidal Embrace (Hydro, heals you), Skyward Vortex (Anemo, pulls foes in) or Stormcall (Electro). The burst button glows in your hero's colour"], ["new", "Daily commissions: a Daily app with four small tasks a day (reactions, a race, a shift, pet the animals and more), each paid on the spot, and a bonus from the Agency when you clear all four"], ["new", "Wanted level: gunfire in the street and reckless driving bring the police. One to five stars, officers on foot who tase you from two stars, a siren that closes in. Stand still beside one and you are busted (a fine and a walk out of the Police HQ); break their line of sight and the stars drain away"], ["new", "Parkour: walk into any building (or tap Climb) to scale it, run across the rooftops, then Leap and glide down on a sail. A lower roof catches you, so you can hop across the city; the police lose you up there"], ["new", "A civic block: Aozora Academy classes that stick for good (marksmanship, driver's ed, athletics, home ec, first aid, kendo), Hoshi Library books with lore and a daily study, Aozora General for treatment and a pharmacy, and the Police bounty board of named targets"], ["fix", "Phones load about half as much before you dive in and draw a third fewer triangles: lighter far characters, one outfit at a time, softer shadows on phones"]]},
-  {"id": "2026-12-10f", "v": "0.35.0", "date": "Dec 10", "name": "Crews & Rifts", "lines": [["new", "Phone → Social: a Friends list with who is online and what they are doing, friend requests, bonds that grow from Stranger to Best friend (hearts), and messages with quick replies. Everyone types back in their own voice, and friends text you first"], ["new", "Crews (guilds): join one of four (Neon Saints, Bluebell Club, Night Shift, Mint Condition) or found your own for $100 with a name and colour. Crew chat (also a Crew tab in chat), ranks from Recruit to Captain, a shared bank, a Crew Feast for +20% XP, weekly crew goals and ten crew levels of perks"], ["new", "Rift raids: the Undercity Rift opens at the Sakura Park fountain. The group finder fills your party to three, then three encounters: the Static Choir, the Glass Hound and the Echo of the Hollow, each boss with its own pattern of purple circles on the ground. Normal, Hard and Nightmare, weekly loot per difficulty, best times kept"], ["new", "Mail: a seven-day daily gift calendar (day 7 is the big one), Rift reports with rewards, and presents from friends as your bond grows"], ["new", "Story scenes: chapters now play as a scene. Black bars close in, the camera moves over your shoulder to whoever is speaking, the lines type out a page at a time, a title card opens each chapter, and the Margin answers in violet at the end"], ["new", "Act I rewritten for modern Aozora: the Registry, the printed launch roster, the ramen stall, wolves under the street lamps, and a new chapter 8 that sends you into the Rift to find Corin’s shield"], ["improved", "The first tasks fit the city: break static slimes by the park, then take a car for a spin. Ilsa, Ada and Sable lose their last yellow"], ["new", "Four new trophies: Social butterfly, Crewmate, Rift walker and Nightmare walker"]]},
-  {"id": "2026-12-10e", "v": "0.34.0", "date": "Dec 10", "name": "Painted Skies", "lines": [["new", "A painted anime sky: banks of cel-shaded cumulus drift overhead with sunlit rims and lavender bellies, glowing pink at sunset and dark with moonlit edges at night"], ["new", "Look into a low sun for a soft glare, a light streak and lens ghosts; buildings and cloud hide it"], ["new", "Aozora City: the downtown has a name, and its blocks are districts you discover (Downtown, Neon Row, Sakura Park, Midtown and more)"], ["new", "Sakura petals tumble through the city streets"], ["new", "Cars have tinted glass with the sky in it, and an engine that revs through the gears as you drive"], ["improved", "The plaza is warm granite laid in rings round the beacon; each building gets its own pastel paint; a deeper blue sky and a cooler fill light so shadows read"], ["new", "Overhead wires sag between utility poles on every block, striped awnings shade the shopfronts, and after dark the street lamps throw long rippled streaks across the wet asphalt"], ["improved", "Other players dress for the street in the city; no more yellow traffic lights or yellow scarves; fireflies only after dark"], ["improved", "Crowd hair: black hair shows its locks in deep ink blue, ponytails are full bundles of strands; every character gets a cool rim light on its shaded side; the other players chat about the city"]]},
-  {"id": "2026-12-10d", "v": "0.33.0", "date": "Dec 10", "name": "Neon City", "lines": [["new", "A modern downtown at the heart of the island: a street grid with asphalt, sidewalks, zebra crossings and traffic lights; offices, shops, towers, a hotel, a workshop and a row of houses; a park with a fountain"], ["new", "Traffic drives the lanes on the right, turns at the junctions and stops for you and for people on the crossings; parked cars line the kerbs"], ["new", "Drive: walk up to any parked car and tap Drive. Steer with the stick, pull back to brake or reverse, Sprint for a boost; a chase camera, a speedometer, crashes that stop you hard, and foes in the road knocked flying. Get out and the car stays where you parked it"], ["new", "Crowds: people in hoodies, jackets, tees, jeans and trainers walk the blocks with headphones and backpacks, and cross at the zebras"], ["new", "Neon at night: blade signs, lit shopfronts, rooftop billboards, big screens on the towers, windows lit room by room (one or two flicker with a TV), light pools under the street lamps, headlights and tail lights, blinking lights on the antennas"], ["new", "Glass that reflects the sky, paving slabs and worn asphalt up close, soft shadows where walls meet the pavement, sakura street trees, drinks machines, benches, bus shelters, rooftop air-con and water tanks"], ["new", "A new HUD in the style of the big anime open-world games: level ring, cash, GPS objective with metres, a minimap ring, and a skill cluster with Burst, Jump and Sprint"], ["new", "Your phone: Map, Messages, Quests, Backpack, Profile, Skills, Craft, Friends, Camera (photo mode), Garage, Settings and more, in place of the old menu buttons"], ["feel", "The plaza is modern: a hologram rift beacon, a steel rift gate, an alarm mast and a JOBS board. The Guild is now the Agency, the Inn the Hotel, the Smith the Workshop; coins are cash"], ["feel", "Faces live: anime models blink, smile, talk and wince. The camera never ends up inside a building. The title screen stands you on the plaza"], ["fix", "Snowflakes right at the lens no longer fill the screen. The island was redrawn round the city, so an old save starts you on the plaza with everything you carried"]]},
-  {"id": "2026-12-10c", "v": "0.32.0", "date": "Dec 10", "name": "Chunks", "lines": [["new", "The island is cut into 16 by 16 squares, as in a block game. Only the squares in front of the camera get trees, rocks, bushes, grass and flowers; the rest wait until you turn to face them"], ["new", "People and creatures out of sight are not drawn or animated, and buildings past the mist are skipped, so the island draws about a quarter fewer triangles in town and up to two thirds fewer out in the wild"], ["new", "View distance in Settings: Near, Normal or Far. Near brings the mist in and runs faster on older phones"], ["feel", "Controls overhaul: a smoother stick curve, sprint at full tilt, a camera that eases behind you as you run, aim assist, buffered attacks, a contextual Use button, vibration, a left-handed layout and camera speed, invert and joystick size settings"], ["fix", "No more black band at the bottom of the screen on iPhone: the game now always fills the real screen height, even as Safari's bars slide in and out"]]},
-  {"id": "2026-12-10b", "v": "0.31.0", "date": "Dec 10", "name": "Village", "lines": [["look", "Every tree is a hand-modelled one now: broad oaks, autumn maples, pink blossom, pale birches, layered pines, frosted pines in the snow, a twisted willow and bare dead trees, each tinted to its floor"], ["look", "Leaves sway and flutter in the wind and cast leaf-shaped shadows; trees further off swap to lighter copies so the island still runs smoothly"], ["look", "Mossy boulders, round bushes, flowering bushes for berries, ferns, broad-leaved plants, clover, mushrooms and clumps of wildflowers through the grass, and real pebbles along the paths"], ["look", "The town is rebuilt: timber-framed plaster and stone houses with arched windows and shutters, wooden doors, gables, chimneys and clay-tiled roofs in red, teal, slate and plum"], ["look", "The guild hall and the inn stand two storeys high; the smithy is stone with a slate roof"], ["look", "Market stalls and a produce cart full of apples and carrots, barrels, a bench, crates, an anvil and weapon rack at the smithy, a training dummy by the guild"], ["note", "Models: CC0 MegaKits by Quaternius, packed small for phones (about 2.5 MB). It all loads in the background: until it arrives you see the drawn trees and houses"]]},
-  {"id": "2026-12-10a", "v": "0.30.0", "date": "Dec 10", "name": "Painted", "lines": [["look", "Trees are made of leaves now: every crown is built from hundreds of painted leaf clusters round a soft shaded core, with ragged edges against the sky and dappled, leaf-shaped shadows"], ["look", "Pines hang with drooping sprays of needles, and snowy pines are dusted white instead of grey"], ["look", "Buildings are textured: mottled plaster walls, planked timber, laid slate at the base and real rows of roof tiles in every roof colour"], ["look", "Rocks, cliffs, standing stones and loose pebbles are painted layered rock, and tree trunks have bark"], ["look", "The plaza is smaller, rounded cobblestones in warm and cool greys, with moss in a few of the joints"], ["look", "Far mountains are painted ranges with sunlit and shaded faces, ridges, green lower slopes, a broken snow line and haze at their feet, replacing the flat blue cones"], ["fix", "No more yellow roofs: that house colour is teal now"], ["note", "Surface textures are CC0 photographs from Poly Haven, repainted into soft brush strokes and tinted to each object's colour. They add about 90 KB"]]},
-  {"id": "2026-12-09j", "v": "0.29.0", "date": "Dec 9", "name": "Charted", "lines": [["new", "A real map: the whole island painted from above, with relief shading, contour lines, beaches, shallows, every road and path, the plaza, tree crowns, rocks and roofed buildings"], ["new", "Drag to move the map, pinch or use + and − to zoom, and tap the target button to find yourself again. Region names, a scale bar and clear icons for the shrine, gate, guild, inn, smithy, store, job board, caves, quests and your fires"], ["new", "Tap anywhere on land to drop a marker, or tap an icon and choose Track: a path is worked out along roads and round water, cliffs and buildings, with its length and walking time"], ["new", "Follow the glow: stepping stones of light lead you along the path in the world, and a beam of light stands over your marker until you reach it"], ["look", "The minimap is the painted map too, centred on you, showing your path, where the camera looks and the way to the nearest landmarks round its edge"], ["look", "Places you have not walked yet sit under drifting cloud, so the map fills in as you explore"], ["new", "Real recorded sounds: sword swings and hits, wood chops, stone, footsteps, doors, coins, book pages, building, glass, slimes, roars, the town bell and thunder on your storm strike"], ["new", "Ambience: running water when you are near the shore and wind on open ground, stronger in a blizzard and quiet indoors"], ["note", "All recordings are CC0 (Kenney and others via OpenGameArt) and add half a megabyte. The old synth sounds still play if a recording cannot load"]]},
-  {"id": "2026-12-09i", "v": "0.28.0", "date": "Dec 9", "name": "First light", "lines": [["new", "A loading screen: the title, a progress line and a tip while the world and your hero load, so nothing pops in behind the menu"], ["look", "The title is shot at a vista found on each island: your hero on open ground by the water, with sea, mountains and sky behind, instead of squeezed against the shrine"], ["look", "The title fades in once everything is ready, and your hero turns to face you"], ["fix", "No more flash of pixel text, an old flat hero sprite and stray glows when the game opens"], ["fix", "The simple body no longer shows for a moment before your chosen model loads"], ["fix", "Creatures and other people stay out of the title shot"]]},
-  {"id": "2026-12-09h", "v": "0.27.0", "date": "Dec 9", "name": "Underfoot", "lines": [["look", "The ground is painted, not flat colour: grass is brushed with blade strokes in lighter and deeper patches"], ["look", "The town plaza is fitted cobblestone with dark joints, and roads are packed earth scattered with pebbles, with ragged edges where grass creeps in"], ["look", "Beaches have wind ripples, a dark wet band at the waterline and a smooth curving line of foam instead of blocky corners"], ["look", "Snow has blue hollows and a glitter of ice; cliff faces are cracked and weathered"], ["look", "Finer, denser grass, and loose stones on beaches, along roads and under the crags"], ["look", "Roads and plaza are earth brown and cool grey rather than yellow"]]},
-  {"id": "2026-12-09g", "v": "0.26.1", "date": "Dec 9", "name": "Cliffs and campfires", "lines": [["look", "Cliff faces are pale layered rock with bands of strata instead of flat dark grey"], ["look", "Chests, campfires, wells, stalls, beds and furniture are sized to the people who use them"], ["look", "The storm strike button is white and aqua"]]},
-  {"id": "2026-12-09f", "v": "0.26.0", "date": "Dec 9", "name": "A bigger world", "lines": [["look", "The world is now in proportion: people are smaller against it, so houses have real doors, trees tower overhead and the island feels more than half again as wide"], ["look", "Hills are broad rolling downs instead of bumps, and crags rise as cliffs to rounded, snow-capped tops instead of grey spikes"], ["look", "Far less clutter: trees, rocks and bushes now stand in groves and outcrops with open ground between them, and grass and flowers are finer"], ["new", "A new start screen: the live world behind a quiet title, tap anywhere to begin, then pick your hero from portrait cards"], ["look", "No more yellow: buttons, highlights, quest markers and labels are now aqua and white"], ["fix", "White hair no longer blows out into a glare on the start screen"], ["note", "Fewer trees and rocks means gathering takes a little more walking"]]},
-  {"id": "2026-12-09e", "v": "0.25.0", "date": "Dec 9", "name": "New faces", "lines": [["new", "Full anime character models: six detailed heroes with real faces, layered hair and tailored outfits, about 30 times the detail of the old bodies"], ["new", "Pick your model on the start screen: Shibu, Shino, Vivi, Vita, Victoria or Fumiriya, or keep the classic body with its colour options"], ["look", "Camp folk and other divers wear the new models too, and portraits in menus and talk windows show them"], ["feel", "Hair and skirts sway on your own hero as you run; all the old moves (run, jump, sword arts) drive the new bodies"], ["note", "Each model downloads once (2 to 3 MB) and is kept for offline play. Far-away people fall back to the simple body to keep phones fast"], ["note", "Models are CC0 VRoid sample avatars by pixiv, free for any use"]]},
-  {"id": "2026-12-09d", "v": "0.24.0", "date": "Dec 9", "name": "Dressed up", "lines": [["look", "Characters are taller and slimmer: a smaller head, longer legs, finer hands and feet"], ["look", "Outfits are designed, not plain: an open collar over a pale shirt, a gem at the throat, gold piping, epaulettes, deep cuffs, a jewelled belt, boot cuffs, a garter and an emblem on the back"], ["look", "New pieces to wear: a pauldron on one shoulder, a glowing gem in a gold ring at the hip, a belt pouch, a star hairpin, and ribbons on twin tails"], ["look", "Fuller hair with a layered crown and long framing locks, darker at the root and melting into a second colour at the tips"]]},
-  {"id": "2026-12-09c", "v": "0.23.0", "date": "Dec 9", "name": "Painted", "lines": [["look", "Every item icon is repainted: smooth, glossy and colourful, in place of the tiny pixel pictures"], ["look", "Items in your bag sit on rarity cards: grey, green, blue, purple and gold, each with a cream name strip"], ["look", "Your character page shows your real 3D character, turning slowly on a coloured stage"], ["fix", "The attribute cards on the character page no longer run off the side of a phone screen"]]},
-  {"id": "2026-12-09b", "v": "0.22.1", "date": "Dec 9", "name": "Walk fix", "lines": [["fix", "Putting your thumb down on top of a character no longer opens their menu and blocks the joystick. A quick tap still talks to them"], ["fix", "If your save puts you inside a building, you step out to clear ground the moment you move"], ["fix", "Building walls are flat to walk along now, with no pockets to get caught in"], ["look", "Portraits in the menu, in conversations and on player cards are real 3D renders of the character, not pixel sprites"], ["look", "Name tags and floating numbers use the soft rounded lettering"]]},
-  {"id": "2026-12-09a", "v": "0.22.0", "date": "Dec 9", "name": "3D only", "lines": [["new", "Auto-jump: walk into a rock, bush, market stall or campfire and you hop straight over it"], ["new", "You slide round trees, lamp posts and buildings now and no longer stop dead against them"], ["note", "The classic 2D view is gone. PocketRealms is a 3D game now, and the switch has left Settings"], ["note", "Lighter to load: the old pixel renderer and its giant ground picture are no longer built in the background"]]},
-  {"id": "2026-12-08zx", "v": "0.21.0", "date": "Dec 8", "name": "Brighter", "lines": [["new", "Three new hairstyles in the character maker: twin tails, a bob and a wild mane. Every style gets a layered fringe and a stray lock on top"], ["new", "Brighter, richer colours across the whole world, with clearer air so you can see further"], ["new", "A softer, rounder look for the on-screen buttons, health bars, quest tracker and pop-ups"], ["new", "New sounds: coins, guild rank-ups, doors, resting at the inn and opening your bag. Pick-ups, crafting, building, quests and level-ups ring like bells now"]]},
-  {"id": "2026-12-08zw", "v": "0.20.0", "date": "Dec 8", "name": "The town", "lines": [["new", "Every floor has a town round its shrine: a paved square, roads leading out, street lamps, market stalls and a well"], ["new", "Buildings with bright roofs, timber frames and windows that light up at night: a guild hall, an inn, a smithy, a store, homes and a watchtower"], ["new", "The Adventurers’ Guild: jobs, bounties, chapters and bosses earn guild points. Climb from Rank F to Rank S; each rank makes jobs pay more"], ["new", "Walk up to a door: the guild opens the job board, the inn sells a rest that heals you, the smithy opens crafting, the store opens the shop"], ["new", "Proper spawn rates: a limit on how many creatures gather round you, slower by day and quicker at night, and fast to refill an empty field"], ["new", "The town is safe ground. The further you walk from it, the tougher the creatures get"], ["note", "Towns take up room, so things you built near the shrine may now stand inside a house"]]},
-  {"id": "2026-12-08zv", "v": "0.19.0", "date": "Dec 8", "name": "The journal", "lines": [["new", "A paper journal you carry: it pops open when a new chapter begins, with the words that were said to you and the task to follow"], ["new", "Story page: every finished chapter is written up as you go, and you can add your own note under any of them"], ["new", "Tasks page: first steps, the story, requests, the job board and the weekly bounty in one list, each with its progress and an arrow button"], ["new", "Notes and Diary: a page that is yours to write on, and a diary that fills in by day as things happen, with lines you add yourself"], ["new", "A new title screen: brighter, softer, one big gold button"], ["new", "Three save slots on the title screen, and a backup code you can copy out and paste back"], ["new", "Tap the quest box to open the journal; the 📖 button is on the right"]]},
-  {"id": "2026-12-08zu", "v": "0.18.0", "date": "Dec 8", "name": "Build as you walk", "lines": [["new", "Building is free-form: walk and turn the camera while you place. The real piece floats in front of you as a see-through preview, green when it fits"], ["new", "Hold the Place button and walk, and a row of pieces follows behind you. A quick tap on the ground still places there"], ["new", "The build tray sits along the bottom of a phone with bigger tiles and a Done button; the other buttons step aside"], ["new", "The menu is a full-screen book made for a phone held upright: round tabs under your thumb, soft lettering, brighter cards"], ["new", "Crafting has a tile grid and a card for what you picked, with every material counted and a Craft ×5 button"], ["new", "Three new recipes: Red Tonic, Trail Jerky and a Fishing Rod"], ["fix", "Placing a piece no longer swings your sword"]]},
-  {"id": "2026-12-08zt", "v": "0.17.0", "date": "Dec 8", "name": "Living biomes", "lines": [["new", "Every floor is regenerated: bigger landmasses, mountain ranges, lakes and rivers with fords, and eleven biomes from flower meadows and blossom groves to autumn woods, marsh, steppe and frozen forest"], ["new", "New trees for each biome: birch, maple, cherry blossom and willow join the oaks and pines, with ferns, reeds and mushrooms underneath"], ["new", "Creatures belong to where they live: Petal Slimes, Amber Foxes, Frost Stalkers, Bog Slimes, Jackals and more, each with its own colour, size and toughness"], ["new", "A small note names each biome as you cross into it, and the ground and grass take its colour"], ["fix", "The camera rises over a slope instead of sinking into it"], ["note", "The map changed shape, so an old save wakes at the new camp and things you built may sit somewhere new"]]},
-  {"id": "2026-12-08zs", "v": "0.16.0", "date": "Dec 8", "name": "High ground", "lines": [["new", "The land has real height now: rolling hills that grow as you head inland, a raised snowy highland, and crags that climb into true mountain peaks you can walk up"], ["new", "Caves: a winding tunnel runs through every big mountain, with a chamber at its heart. Step in and the rock above fades, the light dims, and glowing crystals show the way"], ["new", "Far peaks stand out of the sea all round the horizon, hazed towards the sky"], ["new", "Snow caps the high ground, and steep faces turn to bare rock"], ["fix", "The camp and the trial ground sit on levelled ground, and the camera keeps clear of slopes"]]},
-  {"id": "2026-12-08zr", "v": "0.15.1", "date": "Dec 8", "name": "Fuller forests", "lines": [["new", "Pines are rebuilt as layered skirts of boughs with scalloped, drooping hems, lighter towards the tips"], ["new", "Hair sways: every lock moves from its tip, long hair and ponytails most of all"], ["new", "Clouds are fuller, with sunlit tops and lavender undersides"], ["new", "Coats get a double row of gold buttons"]]},
-  {"id": "2026-12-08zq", "v": "0.15.0", "date": "Dec 8", "name": "The anime pass", "lines": [["new", "New character art: hand-painted anime eyes with lashes, shaded irises and catchlights, drawn brows and mouths, and faces lit cleanly with no blotchy shadows"], ["new", "Sculpted anime hair: a swept fringe and side locks on everyone, with spiky, long, bob and ponytail backs, and a band of shine that follows the light"], ["new", "Coats now have skirts that flare to the knee and stream back as you run"], ["new", "Cel shading across the whole game: two crisp tones with colour-tinted shadows, a rim of light on sunlit edges, and glints on metal"], ["new", "A cinematic finish: soft bloom on bright things, richer colour, warm lights and cool shadows, and a gentle vignette"], ["new", "Lusher grass, softer rounded foliage on trees and bushes, and a brighter sun with a wide glow"], ["fix", "On slower phones the game drops the bloom pass by itself to keep the frame rate up"]]},
-  {"id": "2026-12-08zp", "v": "0.14.0", "date": "Dec 8", "name": "Made for your phone", "lines": [["new", "A phone-first screen: Menu, Build and Chat are now a slim rail of round buttons, your party sits in compact chips, and the quest, chat and boss bar are trimmed so you see more of the world"], ["new", "The camera follows your thumb: it swings gently round as you steer, pinch to zoom, drag the right side to look, and double-tap to snap the view behind you. You can switch the auto-turn off in Settings"], ["new", "The start screen is in 3D: your hero stands in the world while you pick hair, eyes, coat and scarf, and every choice shows on them at once"], ["new", "Houses have roofs again: hipped, shingled roofs over every closed room, which fade away when you step inside or pick up the hammer"], ["new", "Sword arts leave glowing ribbons behind the blade, and dashing leaves cyan afterimages"], ["fix", "Name tags shrink with distance and your own is hidden, so a crowd no longer covers the view"]]},
-  {"id": "2026-12-08zo", "v": "0.13.0", "date": "Dec 8", "name": "The third dimension", "lines": [["new", "PocketRealms is now a third-person 3D game. The whole world is rebuilt in 3D: rolling land, lapping shores, swaying pines and oaks, grass that bends as you walk through it"], ["new", "Anime-styled 3D people with toon shading and ink outlines: you, the camp folk, the bots and other players, all wearing the hair, coat and scarf you already chose, with walk, run and sword-swing animation"], ["new", "Every creature, both floor bosses, your elk, the shrine, the gate and every piece you can build are now 3D models"], ["new", "Orbit camera: drag the world (or use the right stick, or , and .) to look around, wheel to zoom. Movement follows the camera"], ["new", "Real sunlight and shadows that follow the clock, a starry night sky, and fires, torches and lamps that light the ground around them"], ["fix", "Everything else is the same game underneath: story, quests, building, saves and menus all carry over. Settings has a Classic 2D view switch if you want the old look"]]},
-  {"id": "2026-12-08zn", "v": "0.12.21", "date": "Dec 8", "name": "Camp voices", "lines": [["new", "The camp folk now speak when you talk to them: a short babble pitched to each of them, from Bram's low rumble to Wren's quick chirp"]]},
-  {"id": "2026-12-08zm", "v": "0.12.20", "date": "Dec 8", "name": "Weekly bounty", "lines": [["new", "The job board now pins a weekly bounty above the jobs: a bigger task that changes every Monday, such as slaying 40 creatures or clearing 2 trials"], ["new", "Claim it for 150 XP, 60 coins, a rare-or-better trinket and a boost to camp standing"]]},
-  {"id": "2026-12-08zl", "v": "0.12.19", "date": "Dec 8", "name": "Key rebinding", "lines": [["new", "MENU → System → Key bindings: tap an action, then press the key you want. Twelve actions, from movement to the map. Rebound keys show in gold, and Reset keys puts them back"]]},
-  {"id": "2026-12-08zk", "v": "0.12.18", "date": "Dec 8", "name": "Frostfest", "lines": [["new", "It's December, so the camp on every floor below the Spire has strung coloured lights round the shrine. They blink by day and glow after dark"], ["new", "Each day of Frostfest the shrine leaves you a gift: 15 coins, two cooked meals and a red tonic"], ["new", "New title: Merrymaker, for opening your first Frostfest gift"]]},
-  {"id": "2026-12-08zj", "v": "0.12.17", "date": "Dec 8", "name": "Pet names and levels", "lines": [["new", "Name your companion in MENU → Items. The name floats above them as they follow you"], ["new", "Companions level up to 10 from every creature you slay with them out. The snow hare digs faster and the ember wisp's light grows wider"]]},
-  {"id": "2026-12-08zi", "v": "0.12.16", "date": "Dec 8", "name": "Interface size", "lines": [["new", "MENU → System → Interface size scales the HUD and the touch buttons: 85%, 100%, 115% or 130%"], ["new", "Gentle flashes: a new option that softens the white storm flash and the red hurt flash"]]},
-  {"id": "2026-12-08zh", "v": "0.12.15", "date": "Dec 8", "name": "Attributes", "lines": [["new", "Every level past the first now gives an attribute point. Spend it in MENU → Status on Might (+0.4 damage), Vigor (+5 max HP), Focus (+1% crit chance) or Swiftness (+1% speed)"], ["new", "Ten points at most in each. Reset any time for free, so try builds with your path"]]},
-  {"id": "2026-12-08zg", "v": "0.12.14", "date": "Dec 8", "name": "Chat channels", "lines": [["new", "Opening chat now shows your history, with tabs for All, Say, Party, Whisper and System"], ["new", "/w name message whispers a wanderer anywhere on the floor (in pink), and /p message talks to your party (in blue). /help lists the commands"]]},
-  {"id": "2026-12-08zf", "v": "0.12.13", "date": "Dec 8", "name": "The elk run", "lines": [["new", "Own the frost elk? Start an elk run from MENU → Status: eight glowing gates appear in a loop round the camp. Ride through them in order against the clock"], ["new", "The gold arrow leads to the next gate. Your best time is kept, the first run pays 20 coins, and every finish gives XP"], ["new", "New feat, Swift hooves: finish an elk run in under 60 seconds"]]},
-  {"id": "2026-12-08ze", "v": "0.12.12", "date": "Dec 8", "name": "Trinket comparison", "lines": [["new", "Each trinket in Items now compares itself with the one you wear: green ▲ when it is better, red ▼ when it is worse, and blue ⇄ for what you would give up when the bonus is different"]]},
-  {"id": "2026-12-08zd", "v": "0.12.11", "date": "Dec 8", "name": "Field guide", "lines": [["new", "MENU → System has a field guide: six short pages on staying alive, building, parties, quests and the story, floors and bosses, and fighting well"], ["new", "The controls table now lists touch, keyboard and controller side by side, including the tonic, the elk, build mode and chat"], ["fix", "The About line showed an old version number"]]},
-  {"id": "2026-12-08zc", "v": "0.12.10", "date": "Dec 8", "name": "Tonic quick slot", "lines": [["new", "A red flask now sits next to the Eat button while you carry tonics, with a count. Tap it, press H, or pull RT on a controller to drink one mid-fight (+50 HP, 2-second cooldown)"]]},
-  {"id": "2026-12-08zb", "v": "0.12.9", "date": "Dec 8", "name": "Lands to discover", "lines": [["new", "Every floor is now split into named lands, like Stillcrossing, Kelpshallows or Prismgarden. Walk into a new one for discovery XP and a banner"], ["new", "The world map veils the lands you have not found and writes in the names of the ones you have"], ["new", "New feat, Cartographer: discover every land on one floor. Your count is under Records in Status"]]},
-  {"id": "2026-12-08za", "v": "0.12.8", "date": "Dec 8", "name": "Buy-back", "lines": [["new", "Sold something by mistake? Every trader now has a Buy back row with your last 12 sales, at the price you got for them"]]},
-  {"id": "2026-12-08z", "v": "0.12.7", "date": "Dec 8", "name": "Morning fog", "lines": [["new", "Some mornings, fog banks drift over the floor from dawn until mid-morning. It is thickest on Tidewood and tinted to each floor"], ["new", "In fog, creatures notice you later: a good time to slip past a pack or reach a cache"]]},
-  {"id": "2026-12-08y", "v": "0.12.6", "date": "Dec 8", "name": "Quest tracking", "lines": [["new", "Each quest in your log has a Track button. The gold arrow then leads you to it: the trial ring for a trial, or back to the quest giver once it is done"], ["new", "Once the first quest line is finished, the arrow leads to whoever has your next story chapter"], ["fix", "The Abandon button in the quest log was drawn as a blank white bar"]]},
-  {"id": "2026-12-08x", "v": "0.12.5", "date": "Dec 8", "name": "Controllers", "lines": [["new", "Plug in a gamepad and play: left stick or d-pad to move, A to attack, B to dash, X to use or talk, Y for storm"], ["new", "LB, RB and LT fire your three sword arts. Start opens the menu (d-pad changes tabs), Back opens the map, clicking the left stick rides your elk and the right stick waves at the nearest wanderer"]]},
-  {"id": "2026-12-08w", "v": "0.12.4", "date": "Dec 8", "name": "Frost elk", "lines": [["new", "Pell now sells a frost elk for 120 coins. Ride it with R (or the chip in Status) to move 65% faster across the floor"], ["new", "Swinging your blade or taking a hit throws you from the saddle, and you cannot ride into boss fights, trials or duels"]]},
-  {"id": "2026-12-08v", "v": "0.12.3", "date": "Dec 8", "name": "Camp routines", "lines": [["new", "The camp folk on every floor now keep a daily routine. By day they potter about their own corner of the camp; after dark they gather around the shrine fire. They stop and face you when you walk up"]]},
-  {"id": "2026-12-08u", "v": "0.12.2", "date": "Dec 8", "name": "Fight reports", "lines": [["new", "After every floor boss, a fight report: how long it took, your share of the damage against the wanderers', how much you took, and your best time on that floor"]]},
-  {"id": "2026-12-08t", "v": "0.12.1", "date": "Dec 8", "name": "Prologue", "lines": [["new", "New players now see a short prologue between letterbox bars as they wake: ten thousand divers, a grey exit, and one more who wakes forty days late. Then the Margin speaks for the first time"]]},
-  {"id": "2026-12-08s", "v": "0.12.0", "date": "Dec 8", "name": "The Spire and the ending", "lines": [["new", "Floor 5: the Spire, a dusk-lit garden at the top of the tower with starwater, gilt stone and cloud. Reached from the Floor 4 gate once the Mirror falls. The Lattice's wardens come out of the light at night"], ["new", "The final boss: the Lattice itself, a hollow drawn in gold wire and counting numbers. And a final trial, the Herald"], ["new", "Act V of The Long Dive: chapters 41 to 50. Meet Ada Quill, the Author. The story is complete at 50 chapters"], ["new", "The last chapter is a choice: step through the grey door, or hold it open. Each ending has its own title: the Found, or Doorkeeper"], ["new", "Feats: Stairclimber, Uncounted, The Long Dive"]]},
-  {"id": "2026-12-08r", "v": "0.11.0", "date": "Dec 8", "name": "Glassreach and Act IV", "lines": [["new", "Floor 4: Glassreach, a white waste of salt and glass. Shard Slimes, Glass Hounds, Prism Boars, and the Lattice Sentinels, which walk at every hour. Everything here is much tougher and worth far more XP"], ["new", "A new floor boss, the Mirror: a glass copy of you, wearing your scarf. And a new trial, the Prism"], ["new", "Sable the glass-reader keeps the Floor 4 camp, with a shop and two side quests"], ["new", "Act IV of The Long Dive: chapters 31 to 40. The story is now 40 chapters. Title: the Unmirrored"], ["new", "The Tide Warden now looks the part: sea-green and scaled with drowned faces"], ["new", "Raids can come to the Floor 3 and Floor 4 camps"]]},
-  {"id": "2026-12-08q", "v": "0.10.0", "date": "Dec 8", "name": "Tidewood and Act III", "lines": [["new", "Floor 3: Tidewood, a drowned forest of teal water, moss and lilac mistflats. Its creatures are tougher (Mire Slimes, Fen Wolves that hunt by day, Reed Boars, Drowned Shades) and worth more XP. It rains here often"], ["new", "A new floor boss, the Tide Warden, and a new trial, the Sump"], ["new", "Wren the tide-keeper runs the Floor 3 camp: a shop, three side quests, and most of the new story"], ["new", "Act III of The Long Dive: chapters 21 to 30. The story is now 30 chapters long. Title: Namekeeper"], ["new", "The Ascent Gate now asks where you want to go once more than one floor is open. Clearing the Cinder Stag opens the way to Floor 3"], ["new", "You can fish on Floor 3"]]},
-  {"id": "2026-12-08p", "v": "0.9.1", "date": "Dec 8", "name": "The Long Dive, Act II", "lines": [["new", "Act II: Ashfall. Ten more chapters on Floor 2, given by Vara the cinder-smith, who climbed alone and has four memories of the outside left. It opens once Act I is finished"], ["new", "The story now runs to 20 chapters. The journal in MENU → Status groups them by act"], ["new", "Title: the Returner, for finishing Act II"]]},
-  {"id": "2026-12-08o", "v": "0.9.0", "date": "Dec 8", "name": "The Long Dive, Act I", "lines": [["new", "A story. Ten thousand divers are shut inside a tower of a hundred floors, and you wake forty days late as diver 10,001: the Unwritten. Act I is ten chapters on Floor 1, given in order by Ilsa, Bram, Pell and Nettle. Look for the gold ! at camp"], ["new", "Each chapter opens with a scene from the person who gives it and ends with a line from the Margin, a gold voice only you can see"], ["new", "Re-read finished chapters in MENU → Status → Story. Finishing Act I earns the title 'the Unwritten'"], ["new", "Chapter 9 brings a raid to the camp at the next midday, so you never wait on luck"], ["new", "The full 50-chapter outline is in docs/STORY.md"]]},
-  {"id": "2026-12-08n", "v": "0.8.2", "date": "Dec 8", "name": "Camp standing", "lines": [["new", "Camp standing: quests (+10), jobs (+4), trials (+8) and raids (+15) raise your standing with the camp through five ranks, from Stranger to Champion"], ["new", "Each rank takes 5% off shop prices, up to 20%. Your rank and progress show in MENU → Status"], ["new", "Title: Champion of the Camp, for the top rank"]]},
-  {"id": "2026-12-08m", "v": "0.8.1", "date": "Dec 8", "name": "Duels", "lines": [["new", "Duel a wanderer: tap them and pick ⚔ Duel. After a count of three you trade blows until one of you yields. Nobody dies, and dashing dodges their cuts"], ["new", "Winning pays 6 coins and 20 XP. Their guard shows as a gold bar under their name"], ["new", "Feat: Duelist"]]},
-  {"id": "2026-12-08l", "v": "0.8.0", "date": "Dec 8", "name": "Camp raids", "lines": [["new", "World event: some middays from day 2 a pack attacks the camp in three waves. The wanderers fight beside you and the raiders show red on the map"], ["new", "Clear all three waves near camp for coins, a tonic and 60 XP. If nobody stops them within two and a half minutes the pack slips away"], ["new", "Hone the edge in MENU → Craft: three steps, each +1 sword damage for good, paid in coins and materials"], ["new", "Feat: Camp guard"]]},
-  {"id": "2026-12-08k", "v": "0.7.9", "date": "Dec 8", "name": "Rain", "lines": [["new", "Rain on Floor 1: some mornings from day 2 it rains until dusk. The light turns grey, drops streak down and ripple on the ground"], ["new", "While it rains, crops grow twice as fast and fish bite almost twice as soon"]]},
-  {"id": "2026-12-08j", "v": "0.7.8", "date": "Dec 8", "name": "Quest log", "lines": [["new", "Quest log in MENU → Status: every quest you hold from the camp folk, with its goal, progress and reward"], ["new", "Abandon a quest from the log (tap twice). You can take it again from the same person"], ["new", "Creatures show a level on their nameplate when you target them"]]},
-  {"id": "2026-12-08i", "v": "0.7.7", "date": "Dec 8", "name": "Caches and the charm", "lines": [["new", "Six hidden caches on each floor, off the beaten track and not on the map. Each holds coins, materials, a tonic and 25 XP. The third and the last one also hold a trinket"], ["new", "Homeward charm in MENU → Status: carries you and your party back to your bed, or to camp if you have none. It needs four minutes between uses and does not work during a boss or a trial"], ["new", "Feat: Treasure hunter, for finding every cache on a floor"]]},
-  {"id": "2026-12-08h", "v": "0.7.6", "date": "Dec 8", "name": "Paths", "lines": [["new", "Paths open at level 3 in MENU → Status. Warden: +25 max HP and takes 25% less damage, deals 15% less. Reaver: +25% damage and +8% crit, takes 20% more damage. Mender: every third strike heals you and your party for 5, deals 15% less"], ["new", "Swap path any time at no cost, or stay a Wanderer with no path"]]},
-  {"id": "2026-12-08g", "v": "0.7.5", "date": "Dec 8", "name": "The trials", "lines": [["new", "A trial on each floor: The Barrow on Floor 1 and The Kiln on Floor 2. Find the ring of standing stones (it is pinned on the map), wake the altar and survive four waves inside the ring, ending with a warden"], ["new", "Clearing a trial pays coins and XP, and once per in-game day a trinket of Rare quality or better. Your best time is saved"], ["new", "Party members fight the trial with you"], ["new", "Ilsa has a new job that sends you to The Barrow. Two feats and the title 'the Delver'"]]},
-  {"id": "2026-12-08f", "v": "0.7.4", "date": "Dec 8", "name": "Companions and skills", "lines": [["new", "Companions: Pell sells a snow hare that follows you and digs up frostberries. Vara on Floor 2 sells an ember wisp that lights the dark around you. Swap between them in MENU → Items"], ["new", "Skills: Woodcutting, Mining, Cooking, Fishing and Building each level up as you use them, to level 10. Every level adds a 6% chance of a bonus: an extra log, extra ore, a double portion, a second fish or a free piece"], ["new", "Your skill levels show in MENU → Status"], ["new", "Two feats: Best friend and Practised hand"]]},
-  {"id": "2026-12-08e", "v": "0.7.3", "date": "Dec 8", "name": "Rare creatures, loot and titles", "lines": [["new", "Rare named creatures now roam: bigger, tougher, with a gold glow and a ★ by their name. You get a warning when one is near, and it shows on the minimap"], ["new", "Loot: trinkets in four rarities (Common, Uncommon, Rare, Epic), each with one bonus: max HP, damage, critical hits, speed, XP or less cold. Wear one at a time from MENU → Items, or sell spares for coins"], ["new", "Rares always drop an Uncommon or better trinket, bosses a Rare or better, and any creature has a small chance. Fishing can hook one too"], ["new", "Titles: earn them (Slime-bane, the Angler, Hollow-slayer and eight more) and pick one in MENU → System. It shows by your name, and other players see it"], ["new", "New feat: Trophy hunter"]]},
-  {"id": "2026-12-08d", "v": "0.7.2", "date": "Dec 8", "name": "Coins, a trader and fishing", "lines": [["new", "Coins: creatures drop them, and quests and jobs pay them. You keep your coins when you fall"], ["new", "Pell the trader has set up at camp. Buy a fishing rod, red tonics, wood, stone, hides and iron, and sell almost anything from your bag. Nettle sells food; Vara trades on Floor 2"], ["new", "Red tonic: heals 50 HP at once. Use it from the Items tab"], ["new", "Fishing: with a rod, stand at the water on Floor 1 and tap Fish. Wait for the splash and the !, then tap Reel. Fish, big catches, lost purses and the odd bit of iron"], ["new", "Grill fish at a fire or furnace. Grilled fish is the best food in the game"], ["new", "Two fishing jobs on the board, and two feats: Angler and Haggler"]]},
-  {"id": "2026-12-08c", "v": "0.7.1", "date": "Dec 8", "name": "Play with others", "lines": [["new", "Tap or click any player to open their card: wave, cheer and other emotes, invite them to your party, hand them a gift, or inspect them"], ["new", "Party up with up to three players. Party members follow you, fight beside you and give +10% XP each while they are near. Their frames sit at the top of the list with a star"], ["new", "Chat: tap 💬 Chat or press Enter, type, and your words appear over your head. Nearby players answer. Type /wave, /cheer, /dance and more for emotes"], ["new", "Gifts: give any item from your bag. Everyone has a favourite, and friends give something back"], ["new", "Two tabs on one device can now chat, emote, invite each other to a party and trade gifts"], ["new", "Press T to target the nearest player. Three new feats: Better together, Generous, Friend of the camp"]]},
-  {"id": "2026-12-08b", "v": "0.7.0", "date": "Dec 8", "name": "Camp folk and quests", "lines": [["new", "Three people now live at the Frostmere camp: Warden Ilsa, Old Bram the carpenter and Nettle the cook. Vara the cinder-smith waits on Floor 2"], ["new", "Each has a chain of four quests with their own dialogue: hunting, building a home, cooking and gardening, and the floor boss. 16 quests in all"], ["new", "A gold ! over someone's head means a quest to give; a gold ? means one to hand in. Walk up and tap Talk"], ["new", "Accepted quests show under the main quest with live progress, in the menu, and their givers show on the map"]]},
-  {"id": "2026-12-08a", "v": "0.6.2", "date": "Dec 8", "name": "Easier building, livelier ground", "lines": [["new", "Build by pointing: tap the ground on a phone, or click with a mouse, to place a piece on that tile. Drag to place a whole row of walls or floor"], ["new", "The placement ghost now shows the piece itself, a dotted line from you to the tile, and says why a piece will not fit: too far, occupied, need 2 wood, needs a workbench and so on"], ["new", "On a keyboard, Q copies the piece you point at"], ["look", "Placing a piece kicks up dust and a ring"], ["look", "The ground is alive: grass tufts that sway in the wind and bend away from your feet, wildflowers, mushrooms under the trees, reeds on the shore, pebbles on the crags, glitter on the snow and glints on the water"]]},
-  {"id": "2026-12-07zd", "v": "0.6.1", "date": "Dec 7", "name": "Decor and trophies", "lines": [["new", "A Decor tab in build mode: potted plants and bookshelves for any home"], ["new", "Earned trophies: a camp banner (3 jobs), a wolf pelt (3 wolves), the Hollow's mask, the Cinder Stag's skull, and a gold statue (10 jobs)"], ["new", "Cosy home: each different decoration near your bed adds to the bonus XP you get from sleeping"]]},
-  {"id": "2026-12-07zc", "v": "0.6.0", "date": "Dec 7", "name": "Job board", "lines": [["new", "A job board stands by the shrine on each floor with three short jobs: hunt, gather, deliver, build, cook or survive the night. Never two of a kind"], ["new", "Finish a job and claim it at the board for XP and a gift. A new job goes up at once"], ["new", "Well rested: sleeping in your own bed now gives +50% XP for a while"], ["new", "New feat: Odd-jobber, for finishing 10 jobs"]]},
-  {"id": "2026-12-07zb", "v": "0.5.20", "date": "Dec 7", "name": "New creature art", "lines": [["look", "Every creature is redrawn bigger and in more detail to match your hero: glossy Frost Slimes, hooded Shades with glowing eyes, Snow Hares with pink ears, Rime Wolves with fangs, taller Ember Sprites and Char Boars with glowing cracks"]]},
-  {"id": "2026-12-07za", "v": "0.5.19", "date": "Dec 7", "name": "Desktop menu fix", "lines": [["fix", "On desktop the menu drawer ran off the right edge of the screen, hiding its close button and clipping the tabs and stats. It now fits"], ["fix", "You can no longer remove a bridge tile while standing out on the bridge"]]},
-  {"id": "2026-12-07z", "v": "0.5.18", "date": "Dec 7", "name": "Clearer chimneys", "lines": [["look", "Chimneys are taller, with a pale stone cap, brick lines and a shadow on the roof, so they stand out against the shingles"]]},
-  {"id": "2026-12-07y", "v": "0.5.17", "date": "Dec 7", "name": "Bridges and gates", "lines": [["new", "Bridges: 2 wood a tile. Start at a bank and build out over water, or over lava on Floor 2, then walk across"], ["new", "Fence gates that swing open when you walk up, like doors"]]},
-  {"id": "2026-12-07x", "v": "0.5.16", "date": "Dec 7", "name": "Chimneys", "lines": [["look", "Every roofed home gets a stone chimney that breathes smoke"], ["look", "Going to sleep fades the screen to black, then it is morning"]]},
-  {"id": "2026-12-07w", "v": "0.5.15", "date": "Dec 7", "name": "Furnace and signs", "lines": [["new", "Furnace (8 stone, by a workbench): the gold button cooks all your raw meat at once, or smelts 4 stone and 1 wood into 1 iron ore. It glows at night"], ["new", "Signs: place one, press the gold button to write on it. The words show when you walk up"]]},
-  {"id": "2026-12-07v", "v": "0.5.14", "date": "Dec 7", "name": "Tidy build bar", "lines": [["look", "The build bar is sorted into three tabs: Build (floors, walls, doors, windows), Home (lights and furniture) and Yard (workbench, plots, paths, fences). Remove is always at the end"], ["new", "Keys 1 to 6 pick a piece in the open tab, R switches tab, X picks Remove"]]},
-  {"id": "2026-12-07u", "v": "0.5.13", "date": "Dec 7", "name": "Sleep", "lines": [["new", "Beds: build one by a workbench. At night, stand by it and press the gold button (E) to sleep until morning, fully healed and Rested. You can't sleep with foes close or on a boss night"], ["new", "You wake in your bed when you fall"], ["new", "Lanterns that cast a wide pale light, and chairs"]]},
-  {"id": "2026-12-07t", "v": "0.5.12", "date": "Dec 7", "name": "Boss entrance", "lines": [["look", "When a floor boss rises, black bars slide in, the camera turns to it, and a red WARNING banner names it"], ["look", "At half health an ENRAGED banner and shock rings mark the change"]]},
-  {"id": "2026-12-07s", "v": "0.5.11", "date": "Dec 7", "name": "Paths and fences", "lines": [["new", "Stone paths: lay them anywhere and you walk 20% faster on them"], ["new", "Fences: 1 wood each. They join into runs and corners, block foes, and don't turn a yard into a roofed room"]]},
-  {"id": "2026-12-07r", "v": "0.5.10", "date": "Dec 7", "name": "Lit windows", "lines": [["look", "At night your windows light up gold from inside and cast a warm glow outside"], ["look", "Pieces you build drop into place"]]},
-  {"id": "2026-12-07q", "v": "0.5.9", "date": "Dec 7", "name": "Farm plots", "lines": [["new", "Farm plots in build mode: plant one for 1 wood and 1 berry. It sprouts, grows into a bush, and ripens in about 80 seconds"], ["new", "Stand on a ripe plot and press the gold button (E) to pick 3 berries. It grows back. On Floor 2 plots grow emberberries"]]},
-  {"id": "2026-12-07p", "v": "0.5.8", "date": "Dec 7", "name": "House fronts", "lines": [["look", "Roofs now stop at the top of the front wall, so you can see a house's door and windows from outside"], ["new", "This page has a v0.5 section and five new screenshots: a house, a home at night, a chest, build mode and the menu"]]},
-  {"id": "2026-12-07o", "v": "0.5.7", "date": "Dec 7", "name": "Chests", "lines": [["new", "Chests: stand by one and press the gold button (E) to open it. Tap a stack to store it or take it back. What you store stays there"], ["new", "Workbench: a chest can only be built with a workbench close by"], ["look", "The build bar is one row you can swipe; keys 1 to 0 pick a piece and X picks Remove"]]},
-  {"id": "2026-12-07n", "v": "0.5.6", "date": "Dec 7", "name": "Heat haze", "lines": [["look", "On Floor 2 the air over lava wobbles with heat, and the banks beside it shimmer"], ["fix", "Picking the stone slab in build mode no longer breaks the placement preview"]]},
-  {"id": "2026-12-07m", "v": "0.5.5", "date": "Dec 7", "name": "Stone and torches", "lines": [["new", "Stone walls and stone slab floors, built from stone"], ["new", "Standing torches that flicker and light up the night, and tables. Furniture can stand on a floor"], ["look", "The build bar holds nine pieces (keys 1 to 9) and wraps to two rows on phones"]]},
-  {"id": "2026-12-07l", "v": "0.5.4", "date": "Dec 7", "name": "Title screen", "lines": [["look", "The start screen now looks out over the living world: the camera drifts across the land while snow falls (ash and embers on Floor 2)"], ["look", "The title glows softly"]]},
-  {"id": "2026-12-07k", "v": "0.5.3", "date": "Dec 7", "name": "Roofs", "lines": [["look", "House walls are now log walls with a lit top face that join into one continuous wall"], ["new", "A closed room with a floor gets a shingled roof. It lifts away when you step inside or open build mode"], ["feel", "Creatures no longer appear inside your rooms"]]},
-  {"id": "2026-12-07j", "v": "0.5.2", "date": "Dec 7", "name": "Readable foes", "lines": [["feel", "Shades now stop, swell and flash before they lunge, so you can dash aside. They no longer hurt you just by touching"], ["look", "Slimes squash down and flash before hopping at you, and stretch in the air"]]},
-  {"id": "2026-12-07i", "v": "0.5.1", "date": "Dec 7", "name": "Home", "lines": [["new", "A closed room is a home: stand inside walls, doors and windows and you get the Home buff, stay warm, and the room glows with lamplight at night"]]},
-  {"id": "2026-12-07h", "v": "0.5.0", "date": "Dec 7", "name": "Build mode", "lines": [["new", "Build mode (⚒ BUILD or F): pick a piece, face a tile and tap ⚔ to place it. A green or red outline shows where it goes"], ["new", "Pieces: wood floor, wall, door that opens as you walk up, window. Remove gives the materials back"], ["new", "Your buildings are saved on the floor you built them"], ["look", "Your character leans into each sword swing"]]},
-  {"id": "2026-12-07g", "v": "0.4.2", "date": "Dec 7", "name": "Combat feel", "lines": [["new", "Hit chain counter: keep landing hits to build it. Every 10 hits charges your storm strike; getting hit resets it"], ["look", "Sword swings leave a glowing crescent; the Emberbrand's is fire"], ["look", "Afterimages trail behind you when you dash or lunge with a sword art"], ["look", "Damage numbers scatter so they don't stack, and crits are bigger and say CRIT"], ["look", "The screen edges flash red when you're hit and pulse when your HP is low"], ["new", "Sword-art buttons count down the seconds left on their cooldown"], ["look", "Bigger menu text on desktop"]]},
-  {"id": "2026-12-07f", "v": "0.4.1", "date": "Dec 7", "name": "Better menus", "lines": [["new", "The menu has tabs: Status, Items, Arts, Craft, Feats and System, with pixel icons for gear and recipes"], ["new", "Tap an item to see what it does and where to find it, and eat food straight from the bag"], ["new", "System tab: effects and music volume, a screen-shake switch, controls, back to title, delete character"], ["look", "The menu and map open as drawers, so the world stays in view"], ["look", "A map with a header, a legend, an arrow for you and labels that don't overlap"], ["look", "Returning players get a Continue card; a Random look button; a clearer death screen"]]},
-  {"id": "2026-12-07e", "v": "0.4.0", "date": "Dec 7", "name": "Ashgrove", "lines": [["new", "Floor 2 · Ashgrove: beat the Hollow and the Ascent Gate beside the shrine opens. A burnt wood over rivers of lava"], ["new", "The Cinder Stag: a lane-marked charge that leaves the ground burning, flare rings and ember volleys from its antlers, and stomp shockwaves you dash through"], ["new", "Ember sprites that spit fireballs and char boars that charge. Sidestep a boar and it crashes, dazed, for double damage"], ["new", "Two sword arts: Flare Rise (Lv 6) and Cross Ember (Lv 8), keys 4 and 5. Choose which arts sit on buttons 1 to 3 in the menu"], ["new", "Cinderplate armour from cinderite and the Emberbrand blade from the Stag's antler. Emberberries to eat, vents to warm up by"], ["look", "Glowing lava, charred trees, ember oaks, basalt crags, ash fall and rising sparks"], ["feel", "Each floor keeps its own camp. Your level, arts and gear come with you, and you can go back down any time"]]},
-  {"id": "2026-12-07d", "v": "0.3.0", "date": "Dec 7", "name": "Sword Arts", "lines": [["new", "Character creator: hair style and colour, eyes, coat and scarf, on a bigger anime-style avatar with a preview that turns and walks"], ["new", "Three sword arts with cooldowns: Comet Thrust (Lv 1), Gale Whirl (Lv 3) and Sixfold Rush (Lv 5). Keys 1 2 3 or the new buttons"], ["look", "Arts wind up with a glowing blade, leave light ribbons, light up the night and call out their name"], ["look", "Defeated foes shatter into glowing shards; the Hollow bursts into ninety of them"], ["new", "Floating HP bars and names over foes, and a target cursor over the one you're fighting"], ["look", "A holographic HUD: player frame with HP numbers, party frames for nearby players, a floor-boss bar"], ["new", "The dive: a light-tunnel intro, then FLOOR 1 · FROSTMERE. System banners for level ups and VICTORY"], ["feel", "Simulated players now take hits (see their HP in the party frames) and fire sword arts of their own in boss fights"], ["look", "Taller pines and oaks to match the new avatars"]]},
-  {"id": "2026-12-07c", "v": "0.2.1", "date": "Dec 7", "name": "Light and shadow", "lines": [["look", "Time of day colours: pink dawn, golden hour, orange dusk and blue moonlit nights"], ["look", "Every tree, rock, player and creature casts a shadow that swings with the sun; cloud shadows drift over"], ["look", "Warm dithered firelight, glowing eyes in the dark, fireflies, and a soft vignette"], ["look", "Terrain with depth: crag cliffs, snow ledges, dirt banks, shallow water and foam that laps at every shore"], ["look", "Round meadow oaks, trees that sway in the wind (harder in a blizzard), mushrooms, flowers, shells and driftwood"], ["look", "Butterflies, passing birds, campfire smoke and embers, footprints in snow and sand, impact sparks"], ["new", "A screenshot gallery on this page"]]},
-  {"id": "2026-12-07b", "v": "0.2.0", "date": "Dec 7", "name": "The Long Night", "lines": [["new", "An 11-step questline with a yellow arrow, XP and levels, and 12 feats to earn"], ["feel", "3-hit combo, crits, hit-stop, directional screen kick, input buffer, aim assist, camera look-ahead"], ["new", "Sound: 30 synthesised effects and day, night and boss music (♪ button to mute)"], ["new", "Snow hares to hunt, and frost wolf packs that stalk, crouch and lunge from night 2"], ["new", "Cooking, fire fuel, the Rested buff, blizzards, a stone pick, iron ore, the Iron Blade"], ["new", "Wooden walls, a bedroll to wake at, and a full-screen map (tap the minimap)"], ["fix", "Death no longer takes your things: they wait in a grave, or a nearby player revives you"], ["feel", "The Hollow winds up before it attacks, warns you 45 s ahead, and rages at half health"], ["fix", "You fade the trees you walk behind, forests are thinner, and the day is 6 minutes"]]},
-  {"id": "2026-12-07a", "v": "0.1.0", "date": "Dec 7", "name": "First night", "lines": [["new", "PocketRealms begins: the plan, this page, and a playable prototype"], ["new", "Gather, craft campfires, eat, and keep warm through a 4-minute day"], ["new", "Shades at night, slimes by day, and the Hollow every third night (or ring the bell)"], ["feel", "Storm strike: fill the meter by fighting, then call lightning down through your blade"], ["look", "Every sprite drawn in code, scarves that stream in the wind, dithered night light"], ["new", "Five simulated players, and every open tab shares the world"]]}
+  {
+    "id": "2026-12-10g",
+    "v": "0.36.0",
+    "date": "Dec 10",
+    "name": "City Life",
+    "lines": [
+      [
+        "new",
+        "Car radio: three stations played live in the game — Aozora Lo-fi 88.1, Neon Drive 101.5 (synthwave) and Sakura City Pop 92.7. It comes on with the engine; tap the radio chip under the speedometer (or R) to change station or switch it off"
+      ],
+      [
+        "new",
+        "Weapons: fists, the bat, pistol, SMG, shotgun and rifle beside your blade. Aozora Arms (Kaji) sells guns and ammo; magazines, reloads (double-tap a gun or press Y), tracers, muzzle flash and an aim pose. People run when you fire"
+      ],
+      [
+        "new",
+        "An always-on hotbar at the bottom of the screen: rarity cards with a rendered picture of each weapon, ammo counts, tap to equip, tap again to put it away; food and tonic beside it"
+      ],
+      [
+        "new",
+        "Work: Courier, Taxi, Ramen run and Street patrol shifts from the new Work app. Ranks from Trainee to Legend raise your pay; taxi fares wave from the kerb and tip for smooth, quick driving"
+      ],
+      [
+        "new",
+        "GPS: a turn-by-turn card under your objective (next turn, distance, street name and your job's clock), a GPS app that routes you to any place in town, and car routes that keep to the road"
+      ],
+      [
+        "new",
+        "Animals: shibas trot the park and come to say hello, cats loaf on the pavement, pigeons take off as you pass, and sky dragons circle over the city. Walk up to a dog or a cat and tap Pet"
+      ],
+      [
+        "new",
+        "Mei's Paws & Claws by the park: a shiba pup that barks at danger, a snow cat, and a sky whelp that lights the dark and scorches what you fight"
+      ],
+      [
+        "new",
+        "Ride a sky dragon: Mei sells one for $2400. Summon it from Phone → Garage (or R), tap Jump to flap higher, glide over rooftops and land on any of them"
+      ],
+      [
+        "new",
+        "Street races: a Race app with three courses (Plaza Loop, Neon Ring, Zigzag Sprint) against three rival drivers. A grid start with a countdown, glowing rings with a light pillar, your place, lap and time live, the course on the minimap, prize money and best times"
+      ],
+      [
+        "new",
+        "Elements and reactions: Comet is Cryo, Gale Whirl is Anemo, Sixfold Rush and the Storm are Electro, Flare and Cross are Pyro, and rain soaks foes in Hydro. Mix them for Melt, Vaporize, Overloaded, Frozen (then Shatter), Superconduct, Electro-Charged and Swirl. Glowing sigils show each foe's element; static slimes crackle with Electro and frost wolves are Cryo"
+      ],
+      [
+        "new",
+        "A party of four: swap between heroes mid-fight from the portraits on the right (or the ` key). Each hero carries an element (Shibu Cryo, Shino Hydro, Vivi Pyro, Vita Electro, Victoria Anemo, Fumiriya Pyro) that charges the last cut of their combo, so a swap sets up the next reaction"
+      ],
+      [
+        "new",
+        "Elemental bursts: the storm meter now fires your active hero's burst. Sunflare Nova (Pyro), Glacier Bloom (Cryo), Tidal Embrace (Hydro, heals you), Skyward Vortex (Anemo, pulls foes in) or Stormcall (Electro). The burst button glows in your hero's colour"
+      ],
+      [
+        "new",
+        "Daily commissions: a Daily app with four small tasks a day (reactions, a race, a shift, pet the animals and more), each paid on the spot, and a bonus from the Agency when you clear all four"
+      ],
+      [
+        "new",
+        "Wanted level: gunfire in the street and reckless driving bring the police. One to five stars, officers on foot who tase you from two stars, a siren that closes in. Stand still beside one and you are busted (a fine and a walk out of the Police HQ); break their line of sight and the stars drain away"
+      ],
+      [
+        "new",
+        "Parkour: walk into any building (or tap Climb) to scale it, run across the rooftops, then Leap and glide down on a sail. A lower roof catches you, so you can hop across the city; the police lose you up there"
+      ],
+      [
+        "new",
+        "A civic block: Aozora Academy classes that stick for good (marksmanship, driver's ed, athletics, home ec, first aid, kendo), Hoshi Library books with lore and a daily study, Aozora General for treatment and a pharmacy, and the Police bounty board of named targets"
+      ],
+      [
+        "fix",
+        "Phones load about half as much before you dive in and draw a third fewer triangles: lighter far characters, one outfit at a time, softer shadows on phones"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-10f",
+    "v": "0.35.0",
+    "date": "Dec 10",
+    "name": "Crews & Rifts",
+    "lines": [
+      [
+        "new",
+        "Phone → Social: a Friends list with who is online and what they are doing, friend requests, bonds that grow from Stranger to Best friend (hearts), and messages with quick replies. Everyone types back in their own voice, and friends text you first"
+      ],
+      [
+        "new",
+        "Crews (guilds): join one of four (Neon Saints, Bluebell Club, Night Shift, Mint Condition) or found your own for $100 with a name and colour. Crew chat (also a Crew tab in chat), ranks from Recruit to Captain, a shared bank, a Crew Feast for +20% XP, weekly crew goals and ten crew levels of perks"
+      ],
+      [
+        "new",
+        "Rift raids: the Undercity Rift opens at the Sakura Park fountain. The group finder fills your party to three, then three encounters: the Static Choir, the Glass Hound and the Echo of the Hollow, each boss with its own pattern of purple circles on the ground. Normal, Hard and Nightmare, weekly loot per difficulty, best times kept"
+      ],
+      [
+        "new",
+        "Mail: a seven-day daily gift calendar (day 7 is the big one), Rift reports with rewards, and presents from friends as your bond grows"
+      ],
+      [
+        "new",
+        "Story scenes: chapters now play as a scene. Black bars close in, the camera moves over your shoulder to whoever is speaking, the lines type out a page at a time, a title card opens each chapter, and the Margin answers in violet at the end"
+      ],
+      [
+        "new",
+        "Act I rewritten for modern Aozora: the Registry, the printed launch roster, the ramen stall, wolves under the street lamps, and a new chapter 8 that sends you into the Rift to find Corin’s shield"
+      ],
+      [
+        "improved",
+        "The first tasks fit the city: break static slimes by the park, then take a car for a spin. Ilsa, Ada and Sable lose their last yellow"
+      ],
+      [
+        "new",
+        "Four new trophies: Social butterfly, Crewmate, Rift walker and Nightmare walker"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-10e",
+    "v": "0.34.0",
+    "date": "Dec 10",
+    "name": "Painted Skies",
+    "lines": [
+      [
+        "new",
+        "A painted anime sky: banks of cel-shaded cumulus drift overhead with sunlit rims and lavender bellies, glowing pink at sunset and dark with moonlit edges at night"
+      ],
+      [
+        "new",
+        "Look into a low sun for a soft glare, a light streak and lens ghosts; buildings and cloud hide it"
+      ],
+      [
+        "new",
+        "Aozora City: the downtown has a name, and its blocks are districts you discover (Downtown, Neon Row, Sakura Park, Midtown and more)"
+      ],
+      [
+        "new",
+        "Sakura petals tumble through the city streets"
+      ],
+      [
+        "new",
+        "Cars have tinted glass with the sky in it, and an engine that revs through the gears as you drive"
+      ],
+      [
+        "improved",
+        "The plaza is warm granite laid in rings round the beacon; each building gets its own pastel paint; a deeper blue sky and a cooler fill light so shadows read"
+      ],
+      [
+        "new",
+        "Overhead wires sag between utility poles on every block, striped awnings shade the shopfronts, and after dark the street lamps throw long rippled streaks across the wet asphalt"
+      ],
+      [
+        "improved",
+        "Other players dress for the street in the city; no more yellow traffic lights or yellow scarves; fireflies only after dark"
+      ],
+      [
+        "improved",
+        "Crowd hair: black hair shows its locks in deep ink blue, ponytails are full bundles of strands; every character gets a cool rim light on its shaded side; the other players chat about the city"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-10d",
+    "v": "0.33.0",
+    "date": "Dec 10",
+    "name": "Neon City",
+    "lines": [
+      [
+        "new",
+        "A modern downtown at the heart of the island: a street grid with asphalt, sidewalks, zebra crossings and traffic lights; offices, shops, towers, a hotel, a workshop and a row of houses; a park with a fountain"
+      ],
+      [
+        "new",
+        "Traffic drives the lanes on the right, turns at the junctions and stops for you and for people on the crossings; parked cars line the kerbs"
+      ],
+      [
+        "new",
+        "Drive: walk up to any parked car and tap Drive. Steer with the stick, pull back to brake or reverse, Sprint for a boost; a chase camera, a speedometer, crashes that stop you hard, and foes in the road knocked flying. Get out and the car stays where you parked it"
+      ],
+      [
+        "new",
+        "Crowds: people in hoodies, jackets, tees, jeans and trainers walk the blocks with headphones and backpacks, and cross at the zebras"
+      ],
+      [
+        "new",
+        "Neon at night: blade signs, lit shopfronts, rooftop billboards, big screens on the towers, windows lit room by room (one or two flicker with a TV), light pools under the street lamps, headlights and tail lights, blinking lights on the antennas"
+      ],
+      [
+        "new",
+        "Glass that reflects the sky, paving slabs and worn asphalt up close, soft shadows where walls meet the pavement, sakura street trees, drinks machines, benches, bus shelters, rooftop air-con and water tanks"
+      ],
+      [
+        "new",
+        "A new HUD in the style of the big anime open-world games: level ring, cash, GPS objective with metres, a minimap ring, and a skill cluster with Burst, Jump and Sprint"
+      ],
+      [
+        "new",
+        "Your phone: Map, Messages, Quests, Backpack, Profile, Skills, Craft, Friends, Camera (photo mode), Garage, Settings and more, in place of the old menu buttons"
+      ],
+      [
+        "feel",
+        "The plaza is modern: a hologram rift beacon, a steel rift gate, an alarm mast and a JOBS board. The Guild is now the Agency, the Inn the Hotel, the Smith the Workshop; coins are cash"
+      ],
+      [
+        "feel",
+        "Faces live: anime models blink, smile, talk and wince. The camera never ends up inside a building. The title screen stands you on the plaza"
+      ],
+      [
+        "fix",
+        "Snowflakes right at the lens no longer fill the screen. The island was redrawn round the city, so an old save starts you on the plaza with everything you carried"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-10c",
+    "v": "0.32.0",
+    "date": "Dec 10",
+    "name": "Chunks",
+    "lines": [
+      [
+        "new",
+        "The island is cut into 16 by 16 squares, as in a block game. Only the squares in front of the camera get trees, rocks, bushes, grass and flowers; the rest wait until you turn to face them"
+      ],
+      [
+        "new",
+        "People and creatures out of sight are not drawn or animated, and buildings past the mist are skipped, so the island draws about a quarter fewer triangles in town and up to two thirds fewer out in the wild"
+      ],
+      [
+        "new",
+        "View distance in Settings: Near, Normal or Far. Near brings the mist in and runs faster on older phones"
+      ],
+      [
+        "feel",
+        "Controls overhaul: a smoother stick curve, sprint at full tilt, a camera that eases behind you as you run, aim assist, buffered attacks, a contextual Use button, vibration, a left-handed layout and camera speed, invert and joystick size settings"
+      ],
+      [
+        "fix",
+        "No more black band at the bottom of the screen on iPhone: the game now always fills the real screen height, even as Safari's bars slide in and out"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-10b",
+    "v": "0.31.0",
+    "date": "Dec 10",
+    "name": "Village",
+    "lines": [
+      [
+        "look",
+        "Every tree is a hand-modelled one now: broad oaks, autumn maples, pink blossom, pale birches, layered pines, frosted pines in the snow, a twisted willow and bare dead trees, each tinted to its floor"
+      ],
+      [
+        "look",
+        "Leaves sway and flutter in the wind and cast leaf-shaped shadows; trees further off swap to lighter copies so the island still runs smoothly"
+      ],
+      [
+        "look",
+        "Mossy boulders, round bushes, flowering bushes for berries, ferns, broad-leaved plants, clover, mushrooms and clumps of wildflowers through the grass, and real pebbles along the paths"
+      ],
+      [
+        "look",
+        "The town is rebuilt: timber-framed plaster and stone houses with arched windows and shutters, wooden doors, gables, chimneys and clay-tiled roofs in red, teal, slate and plum"
+      ],
+      [
+        "look",
+        "The guild hall and the inn stand two storeys high; the smithy is stone with a slate roof"
+      ],
+      [
+        "look",
+        "Market stalls and a produce cart full of apples and carrots, barrels, a bench, crates, an anvil and weapon rack at the smithy, a training dummy by the guild"
+      ],
+      [
+        "note",
+        "Models: CC0 MegaKits by Quaternius, packed small for phones (about 2.5 MB). It all loads in the background: until it arrives you see the drawn trees and houses"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-10a",
+    "v": "0.30.0",
+    "date": "Dec 10",
+    "name": "Painted",
+    "lines": [
+      [
+        "look",
+        "Trees are made of leaves now: every crown is built from hundreds of painted leaf clusters round a soft shaded core, with ragged edges against the sky and dappled, leaf-shaped shadows"
+      ],
+      [
+        "look",
+        "Pines hang with drooping sprays of needles, and snowy pines are dusted white instead of grey"
+      ],
+      [
+        "look",
+        "Buildings are textured: mottled plaster walls, planked timber, laid slate at the base and real rows of roof tiles in every roof colour"
+      ],
+      [
+        "look",
+        "Rocks, cliffs, standing stones and loose pebbles are painted layered rock, and tree trunks have bark"
+      ],
+      [
+        "look",
+        "The plaza is smaller, rounded cobblestones in warm and cool greys, with moss in a few of the joints"
+      ],
+      [
+        "look",
+        "Far mountains are painted ranges with sunlit and shaded faces, ridges, green lower slopes, a broken snow line and haze at their feet, replacing the flat blue cones"
+      ],
+      [
+        "fix",
+        "No more yellow roofs: that house colour is teal now"
+      ],
+      [
+        "note",
+        "Surface textures are CC0 photographs from Poly Haven, repainted into soft brush strokes and tinted to each object's colour. They add about 90 KB"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09j",
+    "v": "0.29.0",
+    "date": "Dec 9",
+    "name": "Charted",
+    "lines": [
+      [
+        "new",
+        "A real map: the whole island painted from above, with relief shading, contour lines, beaches, shallows, every road and path, the plaza, tree crowns, rocks and roofed buildings"
+      ],
+      [
+        "new",
+        "Drag to move the map, pinch or use + and − to zoom, and tap the target button to find yourself again. Region names, a scale bar and clear icons for the shrine, gate, guild, inn, smithy, store, job board, caves, quests and your fires"
+      ],
+      [
+        "new",
+        "Tap anywhere on land to drop a marker, or tap an icon and choose Track: a path is worked out along roads and round water, cliffs and buildings, with its length and walking time"
+      ],
+      [
+        "new",
+        "Follow the glow: stepping stones of light lead you along the path in the world, and a beam of light stands over your marker until you reach it"
+      ],
+      [
+        "look",
+        "The minimap is the painted map too, centred on you, showing your path, where the camera looks and the way to the nearest landmarks round its edge"
+      ],
+      [
+        "look",
+        "Places you have not walked yet sit under drifting cloud, so the map fills in as you explore"
+      ],
+      [
+        "new",
+        "Real recorded sounds: sword swings and hits, wood chops, stone, footsteps, doors, coins, book pages, building, glass, slimes, roars, the town bell and thunder on your storm strike"
+      ],
+      [
+        "new",
+        "Ambience: running water when you are near the shore and wind on open ground, stronger in a blizzard and quiet indoors"
+      ],
+      [
+        "note",
+        "All recordings are CC0 (Kenney and others via OpenGameArt) and add half a megabyte. The old synth sounds still play if a recording cannot load"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09i",
+    "v": "0.28.0",
+    "date": "Dec 9",
+    "name": "First light",
+    "lines": [
+      [
+        "new",
+        "A loading screen: the title, a progress line and a tip while the world and your hero load, so nothing pops in behind the menu"
+      ],
+      [
+        "look",
+        "The title is shot at a vista found on each island: your hero on open ground by the water, with sea, mountains and sky behind, instead of squeezed against the shrine"
+      ],
+      [
+        "look",
+        "The title fades in once everything is ready, and your hero turns to face you"
+      ],
+      [
+        "fix",
+        "No more flash of pixel text, an old flat hero sprite and stray glows when the game opens"
+      ],
+      [
+        "fix",
+        "The simple body no longer shows for a moment before your chosen model loads"
+      ],
+      [
+        "fix",
+        "Creatures and other people stay out of the title shot"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09h",
+    "v": "0.27.0",
+    "date": "Dec 9",
+    "name": "Underfoot",
+    "lines": [
+      [
+        "look",
+        "The ground is painted, not flat colour: grass is brushed with blade strokes in lighter and deeper patches"
+      ],
+      [
+        "look",
+        "The town plaza is fitted cobblestone with dark joints, and roads are packed earth scattered with pebbles, with ragged edges where grass creeps in"
+      ],
+      [
+        "look",
+        "Beaches have wind ripples, a dark wet band at the waterline and a smooth curving line of foam instead of blocky corners"
+      ],
+      [
+        "look",
+        "Snow has blue hollows and a glitter of ice; cliff faces are cracked and weathered"
+      ],
+      [
+        "look",
+        "Finer, denser grass, and loose stones on beaches, along roads and under the crags"
+      ],
+      [
+        "look",
+        "Roads and plaza are earth brown and cool grey rather than yellow"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09g",
+    "v": "0.26.1",
+    "date": "Dec 9",
+    "name": "Cliffs and campfires",
+    "lines": [
+      [
+        "look",
+        "Cliff faces are pale layered rock with bands of strata instead of flat dark grey"
+      ],
+      [
+        "look",
+        "Chests, campfires, wells, stalls, beds and furniture are sized to the people who use them"
+      ],
+      [
+        "look",
+        "The storm strike button is white and aqua"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09f",
+    "v": "0.26.0",
+    "date": "Dec 9",
+    "name": "A bigger world",
+    "lines": [
+      [
+        "look",
+        "The world is now in proportion: people are smaller against it, so houses have real doors, trees tower overhead and the island feels more than half again as wide"
+      ],
+      [
+        "look",
+        "Hills are broad rolling downs instead of bumps, and crags rise as cliffs to rounded, snow-capped tops instead of grey spikes"
+      ],
+      [
+        "look",
+        "Far less clutter: trees, rocks and bushes now stand in groves and outcrops with open ground between them, and grass and flowers are finer"
+      ],
+      [
+        "new",
+        "A new start screen: the live world behind a quiet title, tap anywhere to begin, then pick your hero from portrait cards"
+      ],
+      [
+        "look",
+        "No more yellow: buttons, highlights, quest markers and labels are now aqua and white"
+      ],
+      [
+        "fix",
+        "White hair no longer blows out into a glare on the start screen"
+      ],
+      [
+        "note",
+        "Fewer trees and rocks means gathering takes a little more walking"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09e",
+    "v": "0.25.0",
+    "date": "Dec 9",
+    "name": "New faces",
+    "lines": [
+      [
+        "new",
+        "Full anime character models: six detailed heroes with real faces, layered hair and tailored outfits, about 30 times the detail of the old bodies"
+      ],
+      [
+        "new",
+        "Pick your model on the start screen: Shibu, Shino, Vivi, Vita, Victoria or Fumiriya, or keep the classic body with its colour options"
+      ],
+      [
+        "look",
+        "Camp folk and other divers wear the new models too, and portraits in menus and talk windows show them"
+      ],
+      [
+        "feel",
+        "Hair and skirts sway on your own hero as you run; all the old moves (run, jump, sword arts) drive the new bodies"
+      ],
+      [
+        "note",
+        "Each model downloads once (2 to 3 MB) and is kept for offline play. Far-away people fall back to the simple body to keep phones fast"
+      ],
+      [
+        "note",
+        "Models are CC0 VRoid sample avatars by pixiv, free for any use"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09d",
+    "v": "0.24.0",
+    "date": "Dec 9",
+    "name": "Dressed up",
+    "lines": [
+      [
+        "look",
+        "Characters are taller and slimmer: a smaller head, longer legs, finer hands and feet"
+      ],
+      [
+        "look",
+        "Outfits are designed, not plain: an open collar over a pale shirt, a gem at the throat, gold piping, epaulettes, deep cuffs, a jewelled belt, boot cuffs, a garter and an emblem on the back"
+      ],
+      [
+        "look",
+        "New pieces to wear: a pauldron on one shoulder, a glowing gem in a gold ring at the hip, a belt pouch, a star hairpin, and ribbons on twin tails"
+      ],
+      [
+        "look",
+        "Fuller hair with a layered crown and long framing locks, darker at the root and melting into a second colour at the tips"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09c",
+    "v": "0.23.0",
+    "date": "Dec 9",
+    "name": "Painted",
+    "lines": [
+      [
+        "look",
+        "Every item icon is repainted: smooth, glossy and colourful, in place of the tiny pixel pictures"
+      ],
+      [
+        "look",
+        "Items in your bag sit on rarity cards: grey, green, blue, purple and gold, each with a cream name strip"
+      ],
+      [
+        "look",
+        "Your character page shows your real 3D character, turning slowly on a coloured stage"
+      ],
+      [
+        "fix",
+        "The attribute cards on the character page no longer run off the side of a phone screen"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09b",
+    "v": "0.22.1",
+    "date": "Dec 9",
+    "name": "Walk fix",
+    "lines": [
+      [
+        "fix",
+        "Putting your thumb down on top of a character no longer opens their menu and blocks the joystick. A quick tap still talks to them"
+      ],
+      [
+        "fix",
+        "If your save puts you inside a building, you step out to clear ground the moment you move"
+      ],
+      [
+        "fix",
+        "Building walls are flat to walk along now, with no pockets to get caught in"
+      ],
+      [
+        "look",
+        "Portraits in the menu, in conversations and on player cards are real 3D renders of the character, not pixel sprites"
+      ],
+      [
+        "look",
+        "Name tags and floating numbers use the soft rounded lettering"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-09a",
+    "v": "0.22.0",
+    "date": "Dec 9",
+    "name": "3D only",
+    "lines": [
+      [
+        "new",
+        "Auto-jump: walk into a rock, bush, market stall or campfire and you hop straight over it"
+      ],
+      [
+        "new",
+        "You slide round trees, lamp posts and buildings now and no longer stop dead against them"
+      ],
+      [
+        "note",
+        "The classic 2D view is gone. PocketRealms is a 3D game now, and the switch has left Settings"
+      ],
+      [
+        "note",
+        "Lighter to load: the old pixel renderer and its giant ground picture are no longer built in the background"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zx",
+    "v": "0.21.0",
+    "date": "Dec 8",
+    "name": "Brighter",
+    "lines": [
+      [
+        "new",
+        "Three new hairstyles in the character maker: twin tails, a bob and a wild mane. Every style gets a layered fringe and a stray lock on top"
+      ],
+      [
+        "new",
+        "Brighter, richer colours across the whole world, with clearer air so you can see further"
+      ],
+      [
+        "new",
+        "A softer, rounder look for the on-screen buttons, health bars, quest tracker and pop-ups"
+      ],
+      [
+        "new",
+        "New sounds: coins, guild rank-ups, doors, resting at the inn and opening your bag. Pick-ups, crafting, building, quests and level-ups ring like bells now"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zw",
+    "v": "0.20.0",
+    "date": "Dec 8",
+    "name": "The town",
+    "lines": [
+      [
+        "new",
+        "Every floor has a town round its shrine: a paved square, roads leading out, street lamps, market stalls and a well"
+      ],
+      [
+        "new",
+        "Buildings with bright roofs, timber frames and windows that light up at night: a guild hall, an inn, a smithy, a store, homes and a watchtower"
+      ],
+      [
+        "new",
+        "The Adventurers’ Guild: jobs, bounties, chapters and bosses earn guild points. Climb from Rank F to Rank S; each rank makes jobs pay more"
+      ],
+      [
+        "new",
+        "Walk up to a door: the guild opens the job board, the inn sells a rest that heals you, the smithy opens crafting, the store opens the shop"
+      ],
+      [
+        "new",
+        "Proper spawn rates: a limit on how many creatures gather round you, slower by day and quicker at night, and fast to refill an empty field"
+      ],
+      [
+        "new",
+        "The town is safe ground. The further you walk from it, the tougher the creatures get"
+      ],
+      [
+        "note",
+        "Towns take up room, so things you built near the shrine may now stand inside a house"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zv",
+    "v": "0.19.0",
+    "date": "Dec 8",
+    "name": "The journal",
+    "lines": [
+      [
+        "new",
+        "A paper journal you carry: it pops open when a new chapter begins, with the words that were said to you and the task to follow"
+      ],
+      [
+        "new",
+        "Story page: every finished chapter is written up as you go, and you can add your own note under any of them"
+      ],
+      [
+        "new",
+        "Tasks page: first steps, the story, requests, the job board and the weekly bounty in one list, each with its progress and an arrow button"
+      ],
+      [
+        "new",
+        "Notes and Diary: a page that is yours to write on, and a diary that fills in by day as things happen, with lines you add yourself"
+      ],
+      [
+        "new",
+        "A new title screen: brighter, softer, one big gold button"
+      ],
+      [
+        "new",
+        "Three save slots on the title screen, and a backup code you can copy out and paste back"
+      ],
+      [
+        "new",
+        "Tap the quest box to open the journal; the 📖 button is on the right"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zu",
+    "v": "0.18.0",
+    "date": "Dec 8",
+    "name": "Build as you walk",
+    "lines": [
+      [
+        "new",
+        "Building is free-form: walk and turn the camera while you place. The real piece floats in front of you as a see-through preview, green when it fits"
+      ],
+      [
+        "new",
+        "Hold the Place button and walk, and a row of pieces follows behind you. A quick tap on the ground still places there"
+      ],
+      [
+        "new",
+        "The build tray sits along the bottom of a phone with bigger tiles and a Done button; the other buttons step aside"
+      ],
+      [
+        "new",
+        "The menu is a full-screen book made for a phone held upright: round tabs under your thumb, soft lettering, brighter cards"
+      ],
+      [
+        "new",
+        "Crafting has a tile grid and a card for what you picked, with every material counted and a Craft ×5 button"
+      ],
+      [
+        "new",
+        "Three new recipes: Red Tonic, Trail Jerky and a Fishing Rod"
+      ],
+      [
+        "fix",
+        "Placing a piece no longer swings your sword"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zt",
+    "v": "0.17.0",
+    "date": "Dec 8",
+    "name": "Living biomes",
+    "lines": [
+      [
+        "new",
+        "Every floor is regenerated: bigger landmasses, mountain ranges, lakes and rivers with fords, and eleven biomes from flower meadows and blossom groves to autumn woods, marsh, steppe and frozen forest"
+      ],
+      [
+        "new",
+        "New trees for each biome: birch, maple, cherry blossom and willow join the oaks and pines, with ferns, reeds and mushrooms underneath"
+      ],
+      [
+        "new",
+        "Creatures belong to where they live: Petal Slimes, Amber Foxes, Frost Stalkers, Bog Slimes, Jackals and more, each with its own colour, size and toughness"
+      ],
+      [
+        "new",
+        "A small note names each biome as you cross into it, and the ground and grass take its colour"
+      ],
+      [
+        "fix",
+        "The camera rises over a slope instead of sinking into it"
+      ],
+      [
+        "note",
+        "The map changed shape, so an old save wakes at the new camp and things you built may sit somewhere new"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zs",
+    "v": "0.16.0",
+    "date": "Dec 8",
+    "name": "High ground",
+    "lines": [
+      [
+        "new",
+        "The land has real height now: rolling hills that grow as you head inland, a raised snowy highland, and crags that climb into true mountain peaks you can walk up"
+      ],
+      [
+        "new",
+        "Caves: a winding tunnel runs through every big mountain, with a chamber at its heart. Step in and the rock above fades, the light dims, and glowing crystals show the way"
+      ],
+      [
+        "new",
+        "Far peaks stand out of the sea all round the horizon, hazed towards the sky"
+      ],
+      [
+        "new",
+        "Snow caps the high ground, and steep faces turn to bare rock"
+      ],
+      [
+        "fix",
+        "The camp and the trial ground sit on levelled ground, and the camera keeps clear of slopes"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zr",
+    "v": "0.15.1",
+    "date": "Dec 8",
+    "name": "Fuller forests",
+    "lines": [
+      [
+        "new",
+        "Pines are rebuilt as layered skirts of boughs with scalloped, drooping hems, lighter towards the tips"
+      ],
+      [
+        "new",
+        "Hair sways: every lock moves from its tip, long hair and ponytails most of all"
+      ],
+      [
+        "new",
+        "Clouds are fuller, with sunlit tops and lavender undersides"
+      ],
+      [
+        "new",
+        "Coats get a double row of gold buttons"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zq",
+    "v": "0.15.0",
+    "date": "Dec 8",
+    "name": "The anime pass",
+    "lines": [
+      [
+        "new",
+        "New character art: hand-painted anime eyes with lashes, shaded irises and catchlights, drawn brows and mouths, and faces lit cleanly with no blotchy shadows"
+      ],
+      [
+        "new",
+        "Sculpted anime hair: a swept fringe and side locks on everyone, with spiky, long, bob and ponytail backs, and a band of shine that follows the light"
+      ],
+      [
+        "new",
+        "Coats now have skirts that flare to the knee and stream back as you run"
+      ],
+      [
+        "new",
+        "Cel shading across the whole game: two crisp tones with colour-tinted shadows, a rim of light on sunlit edges, and glints on metal"
+      ],
+      [
+        "new",
+        "A cinematic finish: soft bloom on bright things, richer colour, warm lights and cool shadows, and a gentle vignette"
+      ],
+      [
+        "new",
+        "Lusher grass, softer rounded foliage on trees and bushes, and a brighter sun with a wide glow"
+      ],
+      [
+        "fix",
+        "On slower phones the game drops the bloom pass by itself to keep the frame rate up"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zp",
+    "v": "0.14.0",
+    "date": "Dec 8",
+    "name": "Made for your phone",
+    "lines": [
+      [
+        "new",
+        "A phone-first screen: Menu, Build and Chat are now a slim rail of round buttons, your party sits in compact chips, and the quest, chat and boss bar are trimmed so you see more of the world"
+      ],
+      [
+        "new",
+        "The camera follows your thumb: it swings gently round as you steer, pinch to zoom, drag the right side to look, and double-tap to snap the view behind you. You can switch the auto-turn off in Settings"
+      ],
+      [
+        "new",
+        "The start screen is in 3D: your hero stands in the world while you pick hair, eyes, coat and scarf, and every choice shows on them at once"
+      ],
+      [
+        "new",
+        "Houses have roofs again: hipped, shingled roofs over every closed room, which fade away when you step inside or pick up the hammer"
+      ],
+      [
+        "new",
+        "Sword arts leave glowing ribbons behind the blade, and dashing leaves cyan afterimages"
+      ],
+      [
+        "fix",
+        "Name tags shrink with distance and your own is hidden, so a crowd no longer covers the view"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zo",
+    "v": "0.13.0",
+    "date": "Dec 8",
+    "name": "The third dimension",
+    "lines": [
+      [
+        "new",
+        "PocketRealms is now a third-person 3D game. The whole world is rebuilt in 3D: rolling land, lapping shores, swaying pines and oaks, grass that bends as you walk through it"
+      ],
+      [
+        "new",
+        "Anime-styled 3D people with toon shading and ink outlines: you, the camp folk, the bots and other players, all wearing the hair, coat and scarf you already chose, with walk, run and sword-swing animation"
+      ],
+      [
+        "new",
+        "Every creature, both floor bosses, your elk, the shrine, the gate and every piece you can build are now 3D models"
+      ],
+      [
+        "new",
+        "Orbit camera: drag the world (or use the right stick, or , and .) to look around, wheel to zoom. Movement follows the camera"
+      ],
+      [
+        "new",
+        "Real sunlight and shadows that follow the clock, a starry night sky, and fires, torches and lamps that light the ground around them"
+      ],
+      [
+        "fix",
+        "Everything else is the same game underneath: story, quests, building, saves and menus all carry over. Settings has a Classic 2D view switch if you want the old look"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zn",
+    "v": "0.12.21",
+    "date": "Dec 8",
+    "name": "Camp voices",
+    "lines": [
+      [
+        "new",
+        "The camp folk now speak when you talk to them: a short babble pitched to each of them, from Bram's low rumble to Wren's quick chirp"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zm",
+    "v": "0.12.20",
+    "date": "Dec 8",
+    "name": "Weekly bounty",
+    "lines": [
+      [
+        "new",
+        "The job board now pins a weekly bounty above the jobs: a bigger task that changes every Monday, such as slaying 40 creatures or clearing 2 trials"
+      ],
+      [
+        "new",
+        "Claim it for 150 XP, 60 coins, a rare-or-better trinket and a boost to camp standing"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zl",
+    "v": "0.12.19",
+    "date": "Dec 8",
+    "name": "Key rebinding",
+    "lines": [
+      [
+        "new",
+        "MENU → System → Key bindings: tap an action, then press the key you want. Twelve actions, from movement to the map. Rebound keys show in gold, and Reset keys puts them back"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zk",
+    "v": "0.12.18",
+    "date": "Dec 8",
+    "name": "Frostfest",
+    "lines": [
+      [
+        "new",
+        "It's December, so the camp on every floor below the Spire has strung coloured lights round the shrine. They blink by day and glow after dark"
+      ],
+      [
+        "new",
+        "Each day of Frostfest the shrine leaves you a gift: 15 coins, two cooked meals and a red tonic"
+      ],
+      [
+        "new",
+        "New title: Merrymaker, for opening your first Frostfest gift"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zj",
+    "v": "0.12.17",
+    "date": "Dec 8",
+    "name": "Pet names and levels",
+    "lines": [
+      [
+        "new",
+        "Name your companion in MENU → Items. The name floats above them as they follow you"
+      ],
+      [
+        "new",
+        "Companions level up to 10 from every creature you slay with them out. The snow hare digs faster and the ember wisp's light grows wider"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zi",
+    "v": "0.12.16",
+    "date": "Dec 8",
+    "name": "Interface size",
+    "lines": [
+      [
+        "new",
+        "MENU → System → Interface size scales the HUD and the touch buttons: 85%, 100%, 115% or 130%"
+      ],
+      [
+        "new",
+        "Gentle flashes: a new option that softens the white storm flash and the red hurt flash"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zh",
+    "v": "0.12.15",
+    "date": "Dec 8",
+    "name": "Attributes",
+    "lines": [
+      [
+        "new",
+        "Every level past the first now gives an attribute point. Spend it in MENU → Status on Might (+0.4 damage), Vigor (+5 max HP), Focus (+1% crit chance) or Swiftness (+1% speed)"
+      ],
+      [
+        "new",
+        "Ten points at most in each. Reset any time for free, so try builds with your path"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zg",
+    "v": "0.12.14",
+    "date": "Dec 8",
+    "name": "Chat channels",
+    "lines": [
+      [
+        "new",
+        "Opening chat now shows your history, with tabs for All, Say, Party, Whisper and System"
+      ],
+      [
+        "new",
+        "/w name message whispers a wanderer anywhere on the floor (in pink), and /p message talks to your party (in blue). /help lists the commands"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zf",
+    "v": "0.12.13",
+    "date": "Dec 8",
+    "name": "The elk run",
+    "lines": [
+      [
+        "new",
+        "Own the frost elk? Start an elk run from MENU → Status: eight glowing gates appear in a loop round the camp. Ride through them in order against the clock"
+      ],
+      [
+        "new",
+        "The gold arrow leads to the next gate. Your best time is kept, the first run pays 20 coins, and every finish gives XP"
+      ],
+      [
+        "new",
+        "New feat, Swift hooves: finish an elk run in under 60 seconds"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08ze",
+    "v": "0.12.12",
+    "date": "Dec 8",
+    "name": "Trinket comparison",
+    "lines": [
+      [
+        "new",
+        "Each trinket in Items now compares itself with the one you wear: green ▲ when it is better, red ▼ when it is worse, and blue ⇄ for what you would give up when the bonus is different"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zd",
+    "v": "0.12.11",
+    "date": "Dec 8",
+    "name": "Field guide",
+    "lines": [
+      [
+        "new",
+        "MENU → System has a field guide: six short pages on staying alive, building, parties, quests and the story, floors and bosses, and fighting well"
+      ],
+      [
+        "new",
+        "The controls table now lists touch, keyboard and controller side by side, including the tonic, the elk, build mode and chat"
+      ],
+      [
+        "fix",
+        "The About line showed an old version number"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zc",
+    "v": "0.12.10",
+    "date": "Dec 8",
+    "name": "Tonic quick slot",
+    "lines": [
+      [
+        "new",
+        "A red flask now sits next to the Eat button while you carry tonics, with a count. Tap it, press H, or pull RT on a controller to drink one mid-fight (+50 HP, 2-second cooldown)"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08zb",
+    "v": "0.12.9",
+    "date": "Dec 8",
+    "name": "Lands to discover",
+    "lines": [
+      [
+        "new",
+        "Every floor is now split into named lands, like Stillcrossing, Kelpshallows or Prismgarden. Walk into a new one for discovery XP and a banner"
+      ],
+      [
+        "new",
+        "The world map veils the lands you have not found and writes in the names of the ones you have"
+      ],
+      [
+        "new",
+        "New feat, Cartographer: discover every land on one floor. Your count is under Records in Status"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08za",
+    "v": "0.12.8",
+    "date": "Dec 8",
+    "name": "Buy-back",
+    "lines": [
+      [
+        "new",
+        "Sold something by mistake? Every trader now has a Buy back row with your last 12 sales, at the price you got for them"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08z",
+    "v": "0.12.7",
+    "date": "Dec 8",
+    "name": "Morning fog",
+    "lines": [
+      [
+        "new",
+        "Some mornings, fog banks drift over the floor from dawn until mid-morning. It is thickest on Tidewood and tinted to each floor"
+      ],
+      [
+        "new",
+        "In fog, creatures notice you later: a good time to slip past a pack or reach a cache"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08y",
+    "v": "0.12.6",
+    "date": "Dec 8",
+    "name": "Quest tracking",
+    "lines": [
+      [
+        "new",
+        "Each quest in your log has a Track button. The gold arrow then leads you to it: the trial ring for a trial, or back to the quest giver once it is done"
+      ],
+      [
+        "new",
+        "Once the first quest line is finished, the arrow leads to whoever has your next story chapter"
+      ],
+      [
+        "fix",
+        "The Abandon button in the quest log was drawn as a blank white bar"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08x",
+    "v": "0.12.5",
+    "date": "Dec 8",
+    "name": "Controllers",
+    "lines": [
+      [
+        "new",
+        "Plug in a gamepad and play: left stick or d-pad to move, A to attack, B to dash, X to use or talk, Y for storm"
+      ],
+      [
+        "new",
+        "LB, RB and LT fire your three sword arts. Start opens the menu (d-pad changes tabs), Back opens the map, clicking the left stick rides your elk and the right stick waves at the nearest wanderer"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08w",
+    "v": "0.12.4",
+    "date": "Dec 8",
+    "name": "Frost elk",
+    "lines": [
+      [
+        "new",
+        "Pell now sells a frost elk for 120 coins. Ride it with R (or the chip in Status) to move 65% faster across the floor"
+      ],
+      [
+        "new",
+        "Swinging your blade or taking a hit throws you from the saddle, and you cannot ride into boss fights, trials or duels"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08v",
+    "v": "0.12.3",
+    "date": "Dec 8",
+    "name": "Camp routines",
+    "lines": [
+      [
+        "new",
+        "The camp folk on every floor now keep a daily routine. By day they potter about their own corner of the camp; after dark they gather around the shrine fire. They stop and face you when you walk up"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08u",
+    "v": "0.12.2",
+    "date": "Dec 8",
+    "name": "Fight reports",
+    "lines": [
+      [
+        "new",
+        "After every floor boss, a fight report: how long it took, your share of the damage against the wanderers', how much you took, and your best time on that floor"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08t",
+    "v": "0.12.1",
+    "date": "Dec 8",
+    "name": "Prologue",
+    "lines": [
+      [
+        "new",
+        "New players now see a short prologue between letterbox bars as they wake: ten thousand divers, a grey exit, and one more who wakes forty days late. Then the Margin speaks for the first time"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08s",
+    "v": "0.12.0",
+    "date": "Dec 8",
+    "name": "The Spire and the ending",
+    "lines": [
+      [
+        "new",
+        "Floor 5: the Spire, a dusk-lit garden at the top of the tower with starwater, gilt stone and cloud. Reached from the Floor 4 gate once the Mirror falls. The Lattice's wardens come out of the light at night"
+      ],
+      [
+        "new",
+        "The final boss: the Lattice itself, a hollow drawn in gold wire and counting numbers. And a final trial, the Herald"
+      ],
+      [
+        "new",
+        "Act V of The Long Dive: chapters 41 to 50. Meet Ada Quill, the Author. The story is complete at 50 chapters"
+      ],
+      [
+        "new",
+        "The last chapter is a choice: step through the grey door, or hold it open. Each ending has its own title: the Found, or Doorkeeper"
+      ],
+      [
+        "new",
+        "Feats: Stairclimber, Uncounted, The Long Dive"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08r",
+    "v": "0.11.0",
+    "date": "Dec 8",
+    "name": "Glassreach and Act IV",
+    "lines": [
+      [
+        "new",
+        "Floor 4: Glassreach, a white waste of salt and glass. Shard Slimes, Glass Hounds, Prism Boars, and the Lattice Sentinels, which walk at every hour. Everything here is much tougher and worth far more XP"
+      ],
+      [
+        "new",
+        "A new floor boss, the Mirror: a glass copy of you, wearing your scarf. And a new trial, the Prism"
+      ],
+      [
+        "new",
+        "Sable the glass-reader keeps the Floor 4 camp, with a shop and two side quests"
+      ],
+      [
+        "new",
+        "Act IV of The Long Dive: chapters 31 to 40. The story is now 40 chapters. Title: the Unmirrored"
+      ],
+      [
+        "new",
+        "The Tide Warden now looks the part: sea-green and scaled with drowned faces"
+      ],
+      [
+        "new",
+        "Raids can come to the Floor 3 and Floor 4 camps"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08q",
+    "v": "0.10.0",
+    "date": "Dec 8",
+    "name": "Tidewood and Act III",
+    "lines": [
+      [
+        "new",
+        "Floor 3: Tidewood, a drowned forest of teal water, moss and lilac mistflats. Its creatures are tougher (Mire Slimes, Fen Wolves that hunt by day, Reed Boars, Drowned Shades) and worth more XP. It rains here often"
+      ],
+      [
+        "new",
+        "A new floor boss, the Tide Warden, and a new trial, the Sump"
+      ],
+      [
+        "new",
+        "Wren the tide-keeper runs the Floor 3 camp: a shop, three side quests, and most of the new story"
+      ],
+      [
+        "new",
+        "Act III of The Long Dive: chapters 21 to 30. The story is now 30 chapters long. Title: Namekeeper"
+      ],
+      [
+        "new",
+        "The Ascent Gate now asks where you want to go once more than one floor is open. Clearing the Cinder Stag opens the way to Floor 3"
+      ],
+      [
+        "new",
+        "You can fish on Floor 3"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08p",
+    "v": "0.9.1",
+    "date": "Dec 8",
+    "name": "The Long Dive, Act II",
+    "lines": [
+      [
+        "new",
+        "Act II: Ashfall. Ten more chapters on Floor 2, given by Vara the cinder-smith, who climbed alone and has four memories of the outside left. It opens once Act I is finished"
+      ],
+      [
+        "new",
+        "The story now runs to 20 chapters. The journal in MENU → Status groups them by act"
+      ],
+      [
+        "new",
+        "Title: the Returner, for finishing Act II"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08o",
+    "v": "0.9.0",
+    "date": "Dec 8",
+    "name": "The Long Dive, Act I",
+    "lines": [
+      [
+        "new",
+        "A story. Ten thousand divers are shut inside a tower of a hundred floors, and you wake forty days late as diver 10,001: the Unwritten. Act I is ten chapters on Floor 1, given in order by Ilsa, Bram, Pell and Nettle. Look for the gold ! at camp"
+      ],
+      [
+        "new",
+        "Each chapter opens with a scene from the person who gives it and ends with a line from the Margin, a gold voice only you can see"
+      ],
+      [
+        "new",
+        "Re-read finished chapters in MENU → Status → Story. Finishing Act I earns the title 'the Unwritten'"
+      ],
+      [
+        "new",
+        "Chapter 9 brings a raid to the camp at the next midday, so you never wait on luck"
+      ],
+      [
+        "new",
+        "The full 50-chapter outline is in docs/STORY.md"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08n",
+    "v": "0.8.2",
+    "date": "Dec 8",
+    "name": "Camp standing",
+    "lines": [
+      [
+        "new",
+        "Camp standing: quests (+10), jobs (+4), trials (+8) and raids (+15) raise your standing with the camp through five ranks, from Stranger to Champion"
+      ],
+      [
+        "new",
+        "Each rank takes 5% off shop prices, up to 20%. Your rank and progress show in MENU → Status"
+      ],
+      [
+        "new",
+        "Title: Champion of the Camp, for the top rank"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08m",
+    "v": "0.8.1",
+    "date": "Dec 8",
+    "name": "Duels",
+    "lines": [
+      [
+        "new",
+        "Duel a wanderer: tap them and pick ⚔ Duel. After a count of three you trade blows until one of you yields. Nobody dies, and dashing dodges their cuts"
+      ],
+      [
+        "new",
+        "Winning pays 6 coins and 20 XP. Their guard shows as a gold bar under their name"
+      ],
+      [
+        "new",
+        "Feat: Duelist"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08l",
+    "v": "0.8.0",
+    "date": "Dec 8",
+    "name": "Camp raids",
+    "lines": [
+      [
+        "new",
+        "World event: some middays from day 2 a pack attacks the camp in three waves. The wanderers fight beside you and the raiders show red on the map"
+      ],
+      [
+        "new",
+        "Clear all three waves near camp for coins, a tonic and 60 XP. If nobody stops them within two and a half minutes the pack slips away"
+      ],
+      [
+        "new",
+        "Hone the edge in MENU → Craft: three steps, each +1 sword damage for good, paid in coins and materials"
+      ],
+      [
+        "new",
+        "Feat: Camp guard"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08k",
+    "v": "0.7.9",
+    "date": "Dec 8",
+    "name": "Rain",
+    "lines": [
+      [
+        "new",
+        "Rain on Floor 1: some mornings from day 2 it rains until dusk. The light turns grey, drops streak down and ripple on the ground"
+      ],
+      [
+        "new",
+        "While it rains, crops grow twice as fast and fish bite almost twice as soon"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08j",
+    "v": "0.7.8",
+    "date": "Dec 8",
+    "name": "Quest log",
+    "lines": [
+      [
+        "new",
+        "Quest log in MENU → Status: every quest you hold from the camp folk, with its goal, progress and reward"
+      ],
+      [
+        "new",
+        "Abandon a quest from the log (tap twice). You can take it again from the same person"
+      ],
+      [
+        "new",
+        "Creatures show a level on their nameplate when you target them"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08i",
+    "v": "0.7.7",
+    "date": "Dec 8",
+    "name": "Caches and the charm",
+    "lines": [
+      [
+        "new",
+        "Six hidden caches on each floor, off the beaten track and not on the map. Each holds coins, materials, a tonic and 25 XP. The third and the last one also hold a trinket"
+      ],
+      [
+        "new",
+        "Homeward charm in MENU → Status: carries you and your party back to your bed, or to camp if you have none. It needs four minutes between uses and does not work during a boss or a trial"
+      ],
+      [
+        "new",
+        "Feat: Treasure hunter, for finding every cache on a floor"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08h",
+    "v": "0.7.6",
+    "date": "Dec 8",
+    "name": "Paths",
+    "lines": [
+      [
+        "new",
+        "Paths open at level 3 in MENU → Status. Warden: +25 max HP and takes 25% less damage, deals 15% less. Reaver: +25% damage and +8% crit, takes 20% more damage. Mender: every third strike heals you and your party for 5, deals 15% less"
+      ],
+      [
+        "new",
+        "Swap path any time at no cost, or stay a Wanderer with no path"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08g",
+    "v": "0.7.5",
+    "date": "Dec 8",
+    "name": "The trials",
+    "lines": [
+      [
+        "new",
+        "A trial on each floor: The Barrow on Floor 1 and The Kiln on Floor 2. Find the ring of standing stones (it is pinned on the map), wake the altar and survive four waves inside the ring, ending with a warden"
+      ],
+      [
+        "new",
+        "Clearing a trial pays coins and XP, and once per in-game day a trinket of Rare quality or better. Your best time is saved"
+      ],
+      [
+        "new",
+        "Party members fight the trial with you"
+      ],
+      [
+        "new",
+        "Ilsa has a new job that sends you to The Barrow. Two feats and the title 'the Delver'"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08f",
+    "v": "0.7.4",
+    "date": "Dec 8",
+    "name": "Companions and skills",
+    "lines": [
+      [
+        "new",
+        "Companions: Pell sells a snow hare that follows you and digs up frostberries. Vara on Floor 2 sells an ember wisp that lights the dark around you. Swap between them in MENU → Items"
+      ],
+      [
+        "new",
+        "Skills: Woodcutting, Mining, Cooking, Fishing and Building each level up as you use them, to level 10. Every level adds a 6% chance of a bonus: an extra log, extra ore, a double portion, a second fish or a free piece"
+      ],
+      [
+        "new",
+        "Your skill levels show in MENU → Status"
+      ],
+      [
+        "new",
+        "Two feats: Best friend and Practised hand"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08e",
+    "v": "0.7.3",
+    "date": "Dec 8",
+    "name": "Rare creatures, loot and titles",
+    "lines": [
+      [
+        "new",
+        "Rare named creatures now roam: bigger, tougher, with a gold glow and a ★ by their name. You get a warning when one is near, and it shows on the minimap"
+      ],
+      [
+        "new",
+        "Loot: trinkets in four rarities (Common, Uncommon, Rare, Epic), each with one bonus: max HP, damage, critical hits, speed, XP or less cold. Wear one at a time from MENU → Items, or sell spares for coins"
+      ],
+      [
+        "new",
+        "Rares always drop an Uncommon or better trinket, bosses a Rare or better, and any creature has a small chance. Fishing can hook one too"
+      ],
+      [
+        "new",
+        "Titles: earn them (Slime-bane, the Angler, Hollow-slayer and eight more) and pick one in MENU → System. It shows by your name, and other players see it"
+      ],
+      [
+        "new",
+        "New feat: Trophy hunter"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08d",
+    "v": "0.7.2",
+    "date": "Dec 8",
+    "name": "Coins, a trader and fishing",
+    "lines": [
+      [
+        "new",
+        "Coins: creatures drop them, and quests and jobs pay them. You keep your coins when you fall"
+      ],
+      [
+        "new",
+        "Pell the trader has set up at camp. Buy a fishing rod, red tonics, wood, stone, hides and iron, and sell almost anything from your bag. Nettle sells food; Vara trades on Floor 2"
+      ],
+      [
+        "new",
+        "Red tonic: heals 50 HP at once. Use it from the Items tab"
+      ],
+      [
+        "new",
+        "Fishing: with a rod, stand at the water on Floor 1 and tap Fish. Wait for the splash and the !, then tap Reel. Fish, big catches, lost purses and the odd bit of iron"
+      ],
+      [
+        "new",
+        "Grill fish at a fire or furnace. Grilled fish is the best food in the game"
+      ],
+      [
+        "new",
+        "Two fishing jobs on the board, and two feats: Angler and Haggler"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08c",
+    "v": "0.7.1",
+    "date": "Dec 8",
+    "name": "Play with others",
+    "lines": [
+      [
+        "new",
+        "Tap or click any player to open their card: wave, cheer and other emotes, invite them to your party, hand them a gift, or inspect them"
+      ],
+      [
+        "new",
+        "Party up with up to three players. Party members follow you, fight beside you and give +10% XP each while they are near. Their frames sit at the top of the list with a star"
+      ],
+      [
+        "new",
+        "Chat: tap 💬 Chat or press Enter, type, and your words appear over your head. Nearby players answer. Type /wave, /cheer, /dance and more for emotes"
+      ],
+      [
+        "new",
+        "Gifts: give any item from your bag. Everyone has a favourite, and friends give something back"
+      ],
+      [
+        "new",
+        "Two tabs on one device can now chat, emote, invite each other to a party and trade gifts"
+      ],
+      [
+        "new",
+        "Press T to target the nearest player. Three new feats: Better together, Generous, Friend of the camp"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08b",
+    "v": "0.7.0",
+    "date": "Dec 8",
+    "name": "Camp folk and quests",
+    "lines": [
+      [
+        "new",
+        "Three people now live at the Frostmere camp: Warden Ilsa, Old Bram the carpenter and Nettle the cook. Vara the cinder-smith waits on Floor 2"
+      ],
+      [
+        "new",
+        "Each has a chain of four quests with their own dialogue: hunting, building a home, cooking and gardening, and the floor boss. 16 quests in all"
+      ],
+      [
+        "new",
+        "A gold ! over someone's head means a quest to give; a gold ? means one to hand in. Walk up and tap Talk"
+      ],
+      [
+        "new",
+        "Accepted quests show under the main quest with live progress, in the menu, and their givers show on the map"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-08a",
+    "v": "0.6.2",
+    "date": "Dec 8",
+    "name": "Easier building, livelier ground",
+    "lines": [
+      [
+        "new",
+        "Build by pointing: tap the ground on a phone, or click with a mouse, to place a piece on that tile. Drag to place a whole row of walls or floor"
+      ],
+      [
+        "new",
+        "The placement ghost now shows the piece itself, a dotted line from you to the tile, and says why a piece will not fit: too far, occupied, need 2 wood, needs a workbench and so on"
+      ],
+      [
+        "new",
+        "On a keyboard, Q copies the piece you point at"
+      ],
+      [
+        "look",
+        "Placing a piece kicks up dust and a ring"
+      ],
+      [
+        "look",
+        "The ground is alive: grass tufts that sway in the wind and bend away from your feet, wildflowers, mushrooms under the trees, reeds on the shore, pebbles on the crags, glitter on the snow and glints on the water"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07zd",
+    "v": "0.6.1",
+    "date": "Dec 7",
+    "name": "Decor and trophies",
+    "lines": [
+      [
+        "new",
+        "A Decor tab in build mode: potted plants and bookshelves for any home"
+      ],
+      [
+        "new",
+        "Earned trophies: a camp banner (3 jobs), a wolf pelt (3 wolves), the Hollow's mask, the Cinder Stag's skull, and a gold statue (10 jobs)"
+      ],
+      [
+        "new",
+        "Cosy home: each different decoration near your bed adds to the bonus XP you get from sleeping"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07zc",
+    "v": "0.6.0",
+    "date": "Dec 7",
+    "name": "Job board",
+    "lines": [
+      [
+        "new",
+        "A job board stands by the shrine on each floor with three short jobs: hunt, gather, deliver, build, cook or survive the night. Never two of a kind"
+      ],
+      [
+        "new",
+        "Finish a job and claim it at the board for XP and a gift. A new job goes up at once"
+      ],
+      [
+        "new",
+        "Well rested: sleeping in your own bed now gives +50% XP for a while"
+      ],
+      [
+        "new",
+        "New feat: Odd-jobber, for finishing 10 jobs"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07zb",
+    "v": "0.5.20",
+    "date": "Dec 7",
+    "name": "New creature art",
+    "lines": [
+      [
+        "look",
+        "Every creature is redrawn bigger and in more detail to match your hero: glossy Frost Slimes, hooded Shades with glowing eyes, Snow Hares with pink ears, Rime Wolves with fangs, taller Ember Sprites and Char Boars with glowing cracks"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07za",
+    "v": "0.5.19",
+    "date": "Dec 7",
+    "name": "Desktop menu fix",
+    "lines": [
+      [
+        "fix",
+        "On desktop the menu drawer ran off the right edge of the screen, hiding its close button and clipping the tabs and stats. It now fits"
+      ],
+      [
+        "fix",
+        "You can no longer remove a bridge tile while standing out on the bridge"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07z",
+    "v": "0.5.18",
+    "date": "Dec 7",
+    "name": "Clearer chimneys",
+    "lines": [
+      [
+        "look",
+        "Chimneys are taller, with a pale stone cap, brick lines and a shadow on the roof, so they stand out against the shingles"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07y",
+    "v": "0.5.17",
+    "date": "Dec 7",
+    "name": "Bridges and gates",
+    "lines": [
+      [
+        "new",
+        "Bridges: 2 wood a tile. Start at a bank and build out over water, or over lava on Floor 2, then walk across"
+      ],
+      [
+        "new",
+        "Fence gates that swing open when you walk up, like doors"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07x",
+    "v": "0.5.16",
+    "date": "Dec 7",
+    "name": "Chimneys",
+    "lines": [
+      [
+        "look",
+        "Every roofed home gets a stone chimney that breathes smoke"
+      ],
+      [
+        "look",
+        "Going to sleep fades the screen to black, then it is morning"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07w",
+    "v": "0.5.15",
+    "date": "Dec 7",
+    "name": "Furnace and signs",
+    "lines": [
+      [
+        "new",
+        "Furnace (8 stone, by a workbench): the gold button cooks all your raw meat at once, or smelts 4 stone and 1 wood into 1 iron ore. It glows at night"
+      ],
+      [
+        "new",
+        "Signs: place one, press the gold button to write on it. The words show when you walk up"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07v",
+    "v": "0.5.14",
+    "date": "Dec 7",
+    "name": "Tidy build bar",
+    "lines": [
+      [
+        "look",
+        "The build bar is sorted into three tabs: Build (floors, walls, doors, windows), Home (lights and furniture) and Yard (workbench, plots, paths, fences). Remove is always at the end"
+      ],
+      [
+        "new",
+        "Keys 1 to 6 pick a piece in the open tab, R switches tab, X picks Remove"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07u",
+    "v": "0.5.13",
+    "date": "Dec 7",
+    "name": "Sleep",
+    "lines": [
+      [
+        "new",
+        "Beds: build one by a workbench. At night, stand by it and press the gold button (E) to sleep until morning, fully healed and Rested. You can't sleep with foes close or on a boss night"
+      ],
+      [
+        "new",
+        "You wake in your bed when you fall"
+      ],
+      [
+        "new",
+        "Lanterns that cast a wide pale light, and chairs"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07t",
+    "v": "0.5.12",
+    "date": "Dec 7",
+    "name": "Boss entrance",
+    "lines": [
+      [
+        "look",
+        "When a floor boss rises, black bars slide in, the camera turns to it, and a red WARNING banner names it"
+      ],
+      [
+        "look",
+        "At half health an ENRAGED banner and shock rings mark the change"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07s",
+    "v": "0.5.11",
+    "date": "Dec 7",
+    "name": "Paths and fences",
+    "lines": [
+      [
+        "new",
+        "Stone paths: lay them anywhere and you walk 20% faster on them"
+      ],
+      [
+        "new",
+        "Fences: 1 wood each. They join into runs and corners, block foes, and don't turn a yard into a roofed room"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07r",
+    "v": "0.5.10",
+    "date": "Dec 7",
+    "name": "Lit windows",
+    "lines": [
+      [
+        "look",
+        "At night your windows light up gold from inside and cast a warm glow outside"
+      ],
+      [
+        "look",
+        "Pieces you build drop into place"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07q",
+    "v": "0.5.9",
+    "date": "Dec 7",
+    "name": "Farm plots",
+    "lines": [
+      [
+        "new",
+        "Farm plots in build mode: plant one for 1 wood and 1 berry. It sprouts, grows into a bush, and ripens in about 80 seconds"
+      ],
+      [
+        "new",
+        "Stand on a ripe plot and press the gold button (E) to pick 3 berries. It grows back. On Floor 2 plots grow emberberries"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07p",
+    "v": "0.5.8",
+    "date": "Dec 7",
+    "name": "House fronts",
+    "lines": [
+      [
+        "look",
+        "Roofs now stop at the top of the front wall, so you can see a house's door and windows from outside"
+      ],
+      [
+        "new",
+        "This page has a v0.5 section and five new screenshots: a house, a home at night, a chest, build mode and the menu"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07o",
+    "v": "0.5.7",
+    "date": "Dec 7",
+    "name": "Chests",
+    "lines": [
+      [
+        "new",
+        "Chests: stand by one and press the gold button (E) to open it. Tap a stack to store it or take it back. What you store stays there"
+      ],
+      [
+        "new",
+        "Workbench: a chest can only be built with a workbench close by"
+      ],
+      [
+        "look",
+        "The build bar is one row you can swipe; keys 1 to 0 pick a piece and X picks Remove"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07n",
+    "v": "0.5.6",
+    "date": "Dec 7",
+    "name": "Heat haze",
+    "lines": [
+      [
+        "look",
+        "On Floor 2 the air over lava wobbles with heat, and the banks beside it shimmer"
+      ],
+      [
+        "fix",
+        "Picking the stone slab in build mode no longer breaks the placement preview"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07m",
+    "v": "0.5.5",
+    "date": "Dec 7",
+    "name": "Stone and torches",
+    "lines": [
+      [
+        "new",
+        "Stone walls and stone slab floors, built from stone"
+      ],
+      [
+        "new",
+        "Standing torches that flicker and light up the night, and tables. Furniture can stand on a floor"
+      ],
+      [
+        "look",
+        "The build bar holds nine pieces (keys 1 to 9) and wraps to two rows on phones"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07l",
+    "v": "0.5.4",
+    "date": "Dec 7",
+    "name": "Title screen",
+    "lines": [
+      [
+        "look",
+        "The start screen now looks out over the living world: the camera drifts across the land while snow falls (ash and embers on Floor 2)"
+      ],
+      [
+        "look",
+        "The title glows softly"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07k",
+    "v": "0.5.3",
+    "date": "Dec 7",
+    "name": "Roofs",
+    "lines": [
+      [
+        "look",
+        "House walls are now log walls with a lit top face that join into one continuous wall"
+      ],
+      [
+        "new",
+        "A closed room with a floor gets a shingled roof. It lifts away when you step inside or open build mode"
+      ],
+      [
+        "feel",
+        "Creatures no longer appear inside your rooms"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07j",
+    "v": "0.5.2",
+    "date": "Dec 7",
+    "name": "Readable foes",
+    "lines": [
+      [
+        "feel",
+        "Shades now stop, swell and flash before they lunge, so you can dash aside. They no longer hurt you just by touching"
+      ],
+      [
+        "look",
+        "Slimes squash down and flash before hopping at you, and stretch in the air"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07i",
+    "v": "0.5.1",
+    "date": "Dec 7",
+    "name": "Home",
+    "lines": [
+      [
+        "new",
+        "A closed room is a home: stand inside walls, doors and windows and you get the Home buff, stay warm, and the room glows with lamplight at night"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07h",
+    "v": "0.5.0",
+    "date": "Dec 7",
+    "name": "Build mode",
+    "lines": [
+      [
+        "new",
+        "Build mode (⚒ BUILD or F): pick a piece, face a tile and tap ⚔ to place it. A green or red outline shows where it goes"
+      ],
+      [
+        "new",
+        "Pieces: wood floor, wall, door that opens as you walk up, window. Remove gives the materials back"
+      ],
+      [
+        "new",
+        "Your buildings are saved on the floor you built them"
+      ],
+      [
+        "look",
+        "Your character leans into each sword swing"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07g",
+    "v": "0.4.2",
+    "date": "Dec 7",
+    "name": "Combat feel",
+    "lines": [
+      [
+        "new",
+        "Hit chain counter: keep landing hits to build it. Every 10 hits charges your storm strike; getting hit resets it"
+      ],
+      [
+        "look",
+        "Sword swings leave a glowing crescent; the Emberbrand's is fire"
+      ],
+      [
+        "look",
+        "Afterimages trail behind you when you dash or lunge with a sword art"
+      ],
+      [
+        "look",
+        "Damage numbers scatter so they don't stack, and crits are bigger and say CRIT"
+      ],
+      [
+        "look",
+        "The screen edges flash red when you're hit and pulse when your HP is low"
+      ],
+      [
+        "new",
+        "Sword-art buttons count down the seconds left on their cooldown"
+      ],
+      [
+        "look",
+        "Bigger menu text on desktop"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07f",
+    "v": "0.4.1",
+    "date": "Dec 7",
+    "name": "Better menus",
+    "lines": [
+      [
+        "new",
+        "The menu has tabs: Status, Items, Arts, Craft, Feats and System, with pixel icons for gear and recipes"
+      ],
+      [
+        "new",
+        "Tap an item to see what it does and where to find it, and eat food straight from the bag"
+      ],
+      [
+        "new",
+        "System tab: effects and music volume, a screen-shake switch, controls, back to title, delete character"
+      ],
+      [
+        "look",
+        "The menu and map open as drawers, so the world stays in view"
+      ],
+      [
+        "look",
+        "A map with a header, a legend, an arrow for you and labels that don't overlap"
+      ],
+      [
+        "look",
+        "Returning players get a Continue card; a Random look button; a clearer death screen"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07e",
+    "v": "0.4.0",
+    "date": "Dec 7",
+    "name": "Ashgrove",
+    "lines": [
+      [
+        "new",
+        "Floor 2 · Ashgrove: beat the Hollow and the Ascent Gate beside the shrine opens. A burnt wood over rivers of lava"
+      ],
+      [
+        "new",
+        "The Cinder Stag: a lane-marked charge that leaves the ground burning, flare rings and ember volleys from its antlers, and stomp shockwaves you dash through"
+      ],
+      [
+        "new",
+        "Ember sprites that spit fireballs and char boars that charge. Sidestep a boar and it crashes, dazed, for double damage"
+      ],
+      [
+        "new",
+        "Two sword arts: Flare Rise (Lv 6) and Cross Ember (Lv 8), keys 4 and 5. Choose which arts sit on buttons 1 to 3 in the menu"
+      ],
+      [
+        "new",
+        "Cinderplate armour from cinderite and the Emberbrand blade from the Stag's antler. Emberberries to eat, vents to warm up by"
+      ],
+      [
+        "look",
+        "Glowing lava, charred trees, ember oaks, basalt crags, ash fall and rising sparks"
+      ],
+      [
+        "feel",
+        "Each floor keeps its own camp. Your level, arts and gear come with you, and you can go back down any time"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07d",
+    "v": "0.3.0",
+    "date": "Dec 7",
+    "name": "Sword Arts",
+    "lines": [
+      [
+        "new",
+        "Character creator: hair style and colour, eyes, coat and scarf, on a bigger anime-style avatar with a preview that turns and walks"
+      ],
+      [
+        "new",
+        "Three sword arts with cooldowns: Comet Thrust (Lv 1), Gale Whirl (Lv 3) and Sixfold Rush (Lv 5). Keys 1 2 3 or the new buttons"
+      ],
+      [
+        "look",
+        "Arts wind up with a glowing blade, leave light ribbons, light up the night and call out their name"
+      ],
+      [
+        "look",
+        "Defeated foes shatter into glowing shards; the Hollow bursts into ninety of them"
+      ],
+      [
+        "new",
+        "Floating HP bars and names over foes, and a target cursor over the one you're fighting"
+      ],
+      [
+        "look",
+        "A holographic HUD: player frame with HP numbers, party frames for nearby players, a floor-boss bar"
+      ],
+      [
+        "new",
+        "The dive: a light-tunnel intro, then FLOOR 1 · FROSTMERE. System banners for level ups and VICTORY"
+      ],
+      [
+        "feel",
+        "Simulated players now take hits (see their HP in the party frames) and fire sword arts of their own in boss fights"
+      ],
+      [
+        "look",
+        "Taller pines and oaks to match the new avatars"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07c",
+    "v": "0.2.1",
+    "date": "Dec 7",
+    "name": "Light and shadow",
+    "lines": [
+      [
+        "look",
+        "Time of day colours: pink dawn, golden hour, orange dusk and blue moonlit nights"
+      ],
+      [
+        "look",
+        "Every tree, rock, player and creature casts a shadow that swings with the sun; cloud shadows drift over"
+      ],
+      [
+        "look",
+        "Warm dithered firelight, glowing eyes in the dark, fireflies, and a soft vignette"
+      ],
+      [
+        "look",
+        "Terrain with depth: crag cliffs, snow ledges, dirt banks, shallow water and foam that laps at every shore"
+      ],
+      [
+        "look",
+        "Round meadow oaks, trees that sway in the wind (harder in a blizzard), mushrooms, flowers, shells and driftwood"
+      ],
+      [
+        "look",
+        "Butterflies, passing birds, campfire smoke and embers, footprints in snow and sand, impact sparks"
+      ],
+      [
+        "new",
+        "A screenshot gallery on this page"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07b",
+    "v": "0.2.0",
+    "date": "Dec 7",
+    "name": "The Long Night",
+    "lines": [
+      [
+        "new",
+        "An 11-step questline with a yellow arrow, XP and levels, and 12 feats to earn"
+      ],
+      [
+        "feel",
+        "3-hit combo, crits, hit-stop, directional screen kick, input buffer, aim assist, camera look-ahead"
+      ],
+      [
+        "new",
+        "Sound: 30 synthesised effects and day, night and boss music (♪ button to mute)"
+      ],
+      [
+        "new",
+        "Snow hares to hunt, and frost wolf packs that stalk, crouch and lunge from night 2"
+      ],
+      [
+        "new",
+        "Cooking, fire fuel, the Rested buff, blizzards, a stone pick, iron ore, the Iron Blade"
+      ],
+      [
+        "new",
+        "Wooden walls, a bedroll to wake at, and a full-screen map (tap the minimap)"
+      ],
+      [
+        "fix",
+        "Death no longer takes your things: they wait in a grave, or a nearby player revives you"
+      ],
+      [
+        "feel",
+        "The Hollow winds up before it attacks, warns you 45 s ahead, and rages at half health"
+      ],
+      [
+        "fix",
+        "You fade the trees you walk behind, forests are thinner, and the day is 6 minutes"
+      ]
+    ]
+  },
+  {
+    "id": "2026-12-07a",
+    "v": "0.1.0",
+    "date": "Dec 7",
+    "name": "First night",
+    "lines": [
+      [
+        "new",
+        "PocketRealms begins: the plan, this page, and a playable prototype"
+      ],
+      [
+        "new",
+        "Gather, craft campfires, eat, and keep warm through a 4-minute day"
+      ],
+      [
+        "new",
+        "Shades at night, slimes by day, and the Hollow every third night (or ring the bell)"
+      ],
+      [
+        "feel",
+        "Storm strike: fill the meter by fighting, then call lightning down through your blade"
+      ],
+      [
+        "look",
+        "Every sprite drawn in code, scarves that stream in the wind, dithered night light"
+      ],
+      [
+        "new",
+        "Five simulated players, and every open tab shares the world"
+      ]
+    ]
+  }
 ]

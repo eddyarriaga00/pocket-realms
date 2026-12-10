@@ -216,3 +216,60 @@ export function siren(level = 0) {
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.45; const lg = ctx.createGain(); lg.gain.value = 260; lfo.connect(lg); lg.connect(a.frequency); lg.connect(b.frequency); a.frequency.value = b.frequency.value = 880; a.start(); b.start(); lfo.start(); SIR = { g }; }
   if (SIR) SIR.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.07, t, 0.3);
 }
+
+// ---------- the car radio: three stations, each a small generative band playing through a car speaker ----------
+// Every station has a four-bar chord loop, a bass line, drums and a lead whose phrase is drawn once per tune and
+// then repeated with small changes, so it sounds written rather than random. 16th-note steps, scheduled ahead.
+const STATIONS = {
+  lofi: { name: 'Aozora Lo-fi', fm: '88.1', bpm: 76, swing: 0.18, wave: 'triangle', lp: 1100, chords: [[62, 65, 69, 72], [67, 71, 74, 77], [60, 64, 67, 71], [57, 60, 64, 67]], bass: [38, 43, 36, 33],
+    kick: [0, 7, 10], snare: [4, 12], hat: 2, lead: 'sine', leadLp: 2400, scale: [0, 3, 5, 7, 10], root: 74, crackle: true, padVol: 0.035, leadVol: 0.05 },
+  synth: { name: 'Neon Drive', fm: '101.5', bpm: 104, swing: 0, wave: 'sawtooth', lp: 1500, chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bass: [33, 29, 36, 31],
+    kick: [0, 4, 8, 12], snare: [4, 12], hat: 1, lead: 'square', leadLp: 3200, arp: true, scale: [0, 2, 3, 7, 8], root: 69, padVol: 0.022, leadVol: 0.03, bass8: true },
+  pop: { name: 'Sakura City Pop', fm: '92.7', bpm: 112, swing: 0.06, wave: 'triangle', lp: 2600, chords: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [60, 64, 67, 71]], bass: [41, 40, 38, 36],
+    kick: [0, 6, 8], snare: [4, 12], hat: 2, lead: 'triangle', leadLp: 4200, scale: [0, 2, 4, 7, 9], root: 72, padVol: 0.03, leadVol: 0.055, slap: true },
+};
+export const RADIO = Object.fromEntries(Object.entries(STATIONS).map(([k, s]) => [k, { name: s.name, fm: s.fm }]));
+let RAD = null;
+export function radio(st) {
+  if (!ctx) return;
+  if (RAD && RAD.st === st) return;
+  const t = ctx.currentTime;
+  if (RAD) { const old = RAD; old.out.gain.setTargetAtTime(0, t, 0.08); clearInterval(old.timer); setTimeout(() => old.out.disconnect(), 600); RAD = null; }
+  if (musBus) musBus.gain.setTargetAtTime(st ? 0 : 0.22 * vol.music, t, 0.3); // the radio takes over from the score
+  if (!st || !STATIONS[st]) return;
+  const S = STATIONS[st], out = ctx.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(0.9 * vol.music, t + 0.15, 0.2);
+  const spk = ctx.createBiquadFilter(); spk.type = 'lowpass'; spk.frequency.value = 6500; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; out.connect(hp).connect(spk).connect(sfxBus);
+  // a lead phrase: 16 steps over two bars, notes on the scale, rests between; the second half answers the first
+  const ph = []; for (let i = 0; i < 16; i++) ph.push(Math.random() < (S.arp ? 0 : i % 2 ? 0.25 : 0.6) ? S.scale[(Math.random() * 5) | 0] + (Math.random() < 0.25 ? 12 : 0) : null);
+  RAD = { st, S, out, step: 0, next: t + 0.25, ph, timer: setInterval(radTick, 50) };
+}
+function rv(o) { // one voice into the radio: oscillator(s) through a lowpass with a simple envelope
+  const R = RAD, t = ctx.currentTime + o.at, g = ctx.createGain(), fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.lp || 2000; fl.Q.value = o.q || 0.7;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol, t + (o.a || 0.006)); g.gain.setTargetAtTime(0.0001, t + Math.max(o.a || 0.006, o.dur * 0.6), o.dur * 0.35);
+  fl.connect(g).connect(R.out);
+  for (const d of o.det || [0]) { const os = ctx.createOscillator(); os.type = o.type; os.frequency.setValueAtTime(o.f, t); os.detune.value = d; if (o.f2) os.frequency.exponentialRampToValueAtTime(o.f2, t + o.dur * 0.5); os.connect(fl); os.start(t); os.stop(t + o.dur + 0.3); }
+}
+function rn(o) { // a noise hit into the radio (snare, hats, vinyl)
+  const t = ctx.currentTime + o.at, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; fl.type = o.type || 'highpass'; fl.frequency.value = o.f; fl.Q.value = o.q || 0.7;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+  s.connect(fl).connect(g).connect(RAD.out); s.start(t, Math.random() * 0.8); s.stop(t + o.dur + 0.02);
+}
+function radTick() {
+  const R = RAD; if (!R || ctx.state !== 'running') return; const S = R.S, sp16 = 60 / S.bpm / 4;
+  while (R.next < ctx.currentTime + 0.35) {
+    const st = R.step % 16, bar = Math.floor(R.step / 16) % 4, at = R.next - ctx.currentTime + (st % 2 ? S.swing * sp16 : 0), ch = S.chords[bar];
+    if (st === 0) for (const n of ch) rv({ type: S.wave, f: mtof(n), dur: sp16 * 15, vol: S.padVol, a: S.arp ? 0.02 : 0.12, lp: S.lp, det: [-7, 7], at }); // the chord
+    if (S.arp && st % 2 === 0) rv({ type: 'square', f: mtof(ch[(st / 2) % ch.length] + 12), dur: sp16 * 1.6, vol: 0.022, lp: 2600, at }); // a running arpeggio
+    const bn = S.bass[bar]; // bass: roots on the beat, a fifth or an octave in between
+    if (S.bass8 ? st % 2 === 0 : [0, 6, 10].includes(st)) rv({ type: S.bass8 ? 'sawtooth' : S.slap ? 'square' : 'sine', f: mtof(bn + (st === 10 ? 7 : st === 6 && S.slap ? 12 : 0)), dur: sp16 * (S.bass8 ? 1.7 : 3), vol: S.slap ? 0.05 : 0.11, lp: S.bass8 ? 600 : S.slap ? 900 : 400, at });
+    if (S.kick.includes(st)) rv({ type: 'sine', f: 140, f2: 42, dur: 0.22, vol: S.crackle ? 0.25 : 0.32, lp: 900, at });
+    if (S.snare.includes(st)) { rn({ f: 1700, type: 'bandpass', q: 0.6, vol: S.crackle ? 0.07 : 0.11, dur: 0.16, at }); rv({ type: 'triangle', f: 210, f2: 160, dur: 0.08, vol: 0.05, lp: 1500, at }); }
+    if (st % S.hat === 0) rn({ f: 7500, vol: (st % 4 === 2 ? 0.035 : 0.02) * (S.crackle ? 0.7 : 1), dur: st % 8 === 6 && !S.crackle ? 0.12 : 0.035, at });
+    if (!S.arp && st % 2 === 0) { const n = R.ph[((R.step % 32) / 2) | 0]; if (n !== null && n !== undefined && bar !== 3) rv({ type: S.lead, f: mtof(S.root + n - (bar === 2 ? 2 : 0)), dur: sp16 * 2.6, vol: S.leadVol, a: 0.01, lp: S.leadLp, at }); }
+    if (S.arp && st === 8 && bar % 2 === 1) { const n = R.ph.find(x => x !== null); rv({ type: 'sawtooth', f: mtof(S.root + (n ?? 7)), dur: sp16 * 6, vol: 0.02, a: 0.05, lp: 2200, det: [-10, 10], at }); }
+    if (S.crackle && Math.random() < 0.12) rn({ f: 3000 + Math.random() * 4000, vol: 0.01 + Math.random() * 0.02, dur: 0.008, at });
+    if (R.step % 128 === 127) for (let i = 0; i < 16; i++) if (Math.random() < 0.25) R.ph[i] = Math.random() < 0.5 ? null : S.scale[(Math.random() * 5) | 0]; // the tune drifts every few loops
+    R.next += sp16; R.step++;
+  }
+}
+export const radioNow = () => RAD ? RAD.st : null;

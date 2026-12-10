@@ -16,7 +16,7 @@ import { initCivic } from './civic.js';
 import { initWanted } from './wanted.js';
 import { initParkour } from './parkour.js';
 import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
-import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine, siren } from './audio.js';
+import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine, siren, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Cash'; // shown as $; the save key stays 'coin'
@@ -24,6 +24,7 @@ const cash = n => '$' + n;
 // line icons for the HUD and the phone (24 px grid, drawn in currentColor)
 const ICO = {
   atk: '<path d="M20 4v3.5L10.5 17 7 13.5 16.5 4z"/><path d="M5 12.5l6.5 6.5M7.5 16.5 4 20"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8 17 3.5"/><circle cx="15.5" cy="14" r="2.6"/><path d="M6.5 12.5h3M6.5 15.5h3"/>',
   dash: '<path d="M3 8h6M2 12h7M3 16h6M12 6l6 6-6 6M16 6l6 6-6 6"/>', jump: '<path d="M12 17V5M7 10l5-5 5 5M5 20h14"/>', sprint: '<path d="M4 6l6 6-6 6M12 6l6 6-6 6"/>',
   burst: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>', phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
   map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/>', msg: '<path d="M4 5.5h16v11H10l-5 4v-4H4z"/><path d="M8 10h8M8 13h5"/>',
@@ -422,6 +423,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ' && started) equip('fist', true);
   if (e.code === 'Backquote' && started && !buildOn) PARTY.cycle();
   if (e.code === 'KeyY' && started) reload();
+  if (e.code === 'KeyR' && !buildOn && P.car) { nextStation(); return; }
   if (e.code === 'KeyR' && !buildOn) { if (PK.flying || ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car && !P.riding)) skyDragon(); else ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
@@ -1826,11 +1828,21 @@ function enterCar(o) {
   P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0 };
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
   toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, Sprint to boost.`);
+  radioOn();
 }
+function radioOn() { setTimeout(() => { if (P.car && !radioNow()) tuneRadio(P.stats.radio === undefined ? 'lofi' : P.stats.radio, true); }, 700); } // the radio comes on with the engine
+// the car radio: three stations, each a little band made live in the browser. R (or the chip under the speedometer) flips through them
+const ST_ORDER = ['lofi', 'synth', 'pop', null];
+function tuneRadio(st, quiet) {
+  radio(P.car ? st : null); if (!P.car) return; P.stats.radio = st; const r = st && RADIO[st]; sfx('tick');
+  const b = $('#bRadio'); if (b) { b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip'); }
+  if (!quiet || st) { const c = $('#radioCard'); if (c) { c.innerHTML = r ? `<i>${svgI('radio')}</i><div><small>${r.fm} FM</small><b>${r.name}</b></div><span class="eq"><em></em><em></em><em></em><em></em></span>` : `<i>${svgI('radio')}</i><div><small>RADIO</small><b>Off</b></div>`; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); clearTimeout(tuneRadio.t); tuneRadio.t = setTimeout(() => c.classList.remove('on'), 2600); } }
+}
+function nextStation() { const i = ST_ORDER.indexOf(P.stats.radio === undefined ? 'lofi' : P.stats.radio); tuneRadio(ST_ORDER[(i + 1) % ST_ORDER.length]); }
 function exitCar() {
   const c = P.car; if (!c) return; if (Math.abs(c.v) > 90) { toast('Slow down first.'); sfx('deny'); return; }
   const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false };
-  P.car = null; engine(false); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
+  P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
   unstick(); sfx('door');
 }
@@ -3216,7 +3228,7 @@ function updateClock(dt) {
 function update(dt) {
   time += dt;
   if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time);
-  if (P.car && (P.dead || traveling)) { P.car = null; engine(false); } // knocked out of the car, or carried off through a gate
+  if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
@@ -3630,7 +3642,10 @@ function hud(dt) {
       b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;
       e.classList.toggle('empty', !f); e.querySelector('img').src = ICON_URL[f || 'berry']; e.querySelector('em').textContent = f ? P.inv[f] : 0; e.setAttribute('aria-label', f ? 'Eat: ' + ITEM_NAMES[f] : 'Nothing to eat'); } }
   // the speedometer: a lit arc and the speed in km/h, only while you drive
-  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo'; sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small>'; document.body.appendChild(sp); }
+  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo'; sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small>'; document.body.appendChild(sp);
+      const rb = document.createElement('button'); rb.id = 'bRadio'; rb.setAttribute('aria-label', 'Car radio: next station (R)'); rb.innerHTML = svgI('radio'); rb.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); nextStation(); }); document.body.appendChild(rb);
+      const rc = document.createElement('div'); rc.id = 'radioCard'; document.body.appendChild(rc); }
+    { const rb = $('#bRadio'); if (!P.car && radioNow()) radio(null); rb.classList.toggle('on', !!P.car); rb.classList.toggle('off', !!P.car && !P.stats.radio && P.stats.radio !== undefined); }
     const c = P.car; sp.classList.toggle('on', !!c); if (c) { const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
@@ -3706,7 +3721,7 @@ $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagat
 // daily commissions: four small tasks a day from the Daily app
 const DAILY = initDaily({ P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
-function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; P.vx = P.vy = 0; sfx('door'); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
+function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
 const RACE = initRace({ P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
   trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)), aim: a => { P.angle = Math.atan2(Math.cos(a), Math.sin(a)); P.face = faceAngle(P.angle); if (r3 && r3.recentre) r3.recentre(); }, busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : null });
 const FAUNA = initFauna({ P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
@@ -4191,5 +4206,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

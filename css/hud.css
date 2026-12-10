@@ -549,3 +549,22 @@ body.racing #quest, body.racing #gps{display:none !important}
 .daily .dbonus{margin-top:6px;padding:13px 14px;border-radius:16px;text-align:center;background:linear-gradient(135deg,rgba(95,224,200,.18),rgba(122,90,255,.22));border:1px dashed rgba(255,255,255,.3)}
 .daily .dbonus b{display:block;font-size:14px}.daily .dbonus span{font-size:11px;opacity:.8}
 .daily .dbonus.done{border-style:solid;border-color:#5fe0c8;box-shadow:0 0 18px rgba(95,224,200,.35)}
+/* the car radio: a round chip under the speedometer, and a station card that slides in when you tune */
+#bRadio{position:fixed;right:calc(36px + env(safe-area-inset-right));top:calc(290px + env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(14,18,30,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#5fe0c8;display:none;place-items:center;z-index:7;padding:0;box-shadow:0 6px 16px rgba(0,0,0,.25);touch-action:none}
+#bRadio.on{display:grid}
+#bRadio.off{color:rgba(255,255,255,.45)}
+#bRadio .ic{width:22px;height:22px}
+#bRadio.flip{animation:rflip .35s ease}
+@keyframes rflip{40%{transform:scale(.82) rotate(-8deg)}}
+#radioCard{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translate(-50%,-14px);opacity:0;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 9px;border-radius:999px;background:linear-gradient(135deg,rgba(28,22,52,.82),rgba(14,30,44,.82));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);color:#fff;z-index:8;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 10px 26px rgba(0,0,0,.3)}
+#radioCard.on{opacity:1;transform:translate(-50%,0)}
+#radioCard i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ff7aa8,#7a8cff);color:#fff}
+#radioCard i .ic{width:19px;height:19px}
+#radioCard small{display:block;font:700 9px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.16em;color:#9fefff}
+#radioCard b{font:800 15px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap}
+#radioCard .eq{display:flex;align-items:flex-end;gap:2px;height:16px;margin-left:4px}
+#radioCard .eq em{width:3px;background:#5fe0c8;border-radius:2px;animation:eq .9s ease-in-out infinite}
+#radioCard .eq em:nth-child(2){animation-delay:-.3s;background:#7a8cff}
+#radioCard .eq em:nth-child(3){animation-delay:-.6s;background:#ff7aa8}
+#radioCard .eq em:nth-child(4){animation-delay:-.15s}
+@keyframes eq{0%,100%{height:4px}50%{height:16px}}
