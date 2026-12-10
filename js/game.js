@@ -10,6 +10,7 @@ import { initWork } from './work.js';
 import { initRace } from './race.js';
 import { initElements, EL } from './elements.js';
 import { initParty } from './party.js';
+import { initShards, SHARD_COL } from './shards.js';
 import { initDaily } from './daily.js';
 import { initFauna } from './fauna.js';
 import { initCivic } from './civic.js';
@@ -3243,7 +3244,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) iceTick(dt);
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); SHARDS.tick(dt, time); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3753,6 +3754,8 @@ const WANTED = initWanted({ P, T, sfx, siren, toast, banner, burst, float, cash,
 const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
   heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
+const SHARDS = initShards({ P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
+  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 function gpsPlaces() {
   const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'], school: ['Classes that stick', '🏫', '#7aa8ff'], library: ['Books, lore, study', '📚', '#a77bff'], hospital: ['Treatment, pharmacy', '🏥', '#ff6a8a'], police: ['Bounty desk', '🚓', '#3de8ff'] };
   for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);
@@ -3922,6 +3925,8 @@ function drawMini() {
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
     if (rs.next) { let [X, Y] = toC(rs.next.x / T, rs.next.y / T); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 8 * D; if (dd > R) { X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
       x.lineWidth = 2.5 * D; x.strokeStyle = '#fff'; x.fillStyle = rs.col; x.beginPath(); x.arc(X, Y, 5.5 * D, 0, 7); x.fill(); x.stroke(); } }
+  for (const q of SHARDS.visible(P.x, P.y, 24 * T)) { const [X, Y] = toC(q.x / T, q.y / T), r = 4.2 * D, p = 0.75 + Math.sin(time * 4 + q.x) * 0.25; // shard sense: nearby shards glint on the minimap
+    x.globalAlpha = p; x.fillStyle = SHARD_COL; x.strokeStyle = '#fff'; x.lineWidth = 1.4 * D; x.beginPath(); x.moveTo(X, Y - r * 1.3); x.lineTo(X + r, Y); x.lineTo(X, Y + r * 1.3); x.lineTo(X - r, Y); x.closePath(); x.fill(); x.stroke(); } x.globalAlpha = 1;
   const pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p));
   for (const p of pins) { let [X, Y] = toC(p[1], p[2]); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 9 * D; const edge = dd > R; if (edge) { if (p[4] < 3) continue; X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
     const s = Math.round((p[4] >= 3 ? 17 : 13) * D), im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
@@ -4183,7 +4188,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get ice() { return ice; }, auraOf: e => ELEM.aura(e), get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
@@ -4225,5 +4230,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SHARDS, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

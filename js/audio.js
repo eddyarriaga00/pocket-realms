@@ -51,6 +51,7 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  shard: () => { [1568, 1976, 2349, 3136].forEach((f, i) => bell(f, i * 0.07, 0.05, 0.6)); noise({ dur: 0.4, vol: 0.03, f: 7000, f2: 4000, q: 0.8 }); },
   freeze: () => { noise({ dur: 0.18, vol: 0.06, f: 6000, f2: 2500, q: 1.2 }); bell(vary(2793, 0.03), 0, 0.03, 0.25); bell(vary(3520, 0.03), 0.05, 0.025, 0.3); bell(vary(4186, 0.03), 0.09, 0.02, 0.35); },
   coin: () => { bell(vary(1976, 0.02), 0, 0.045, 0.1); bell(vary(2637, 0.02), 0.06, 0.05, 0.28); },
   rank: () => { [392, 523, 659, 784, 1047].forEach((f, i) => { bell(f, i * 0.11, 0.08, 0.5); tone({ type: 'triangle', f: f / 2, dur: 0.2, vol: 0.05, at: i * 0.11 }); }); [1047, 1319, 1568].forEach(f => bell(f, 0.62, 0.06, 1.3)); noise({ dur: 0.5, vol: 0.05, f: 6000, f2: 9000, q: 0.7, at: 0.62 }); },

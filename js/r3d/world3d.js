@@ -438,6 +438,20 @@ export async function createR3D(G) {
       o.position.set(c.tx + 0.5 + (h - 0.5) * 0.12, WL + 0.03 - (1 - fade) * 0.08, c.ty + 0.5 + (((c.tx * 3 + c.ty * 5) % 5) / 5 - 0.5) * 0.12); o.rotation.set(0, h * 1.05, 0);
       o.scale.set(0.35 + 0.75 * k, 1, 0.35 + 0.75 * k); o.updateMatrix(); iceFx.a.setMatrixAt(n, o.matrix); o.position.y += 0.06; o.updateMatrix(); iceFx.b.setMatrixAt(n, o.matrix); n++; }
     iceFx.a.count = iceFx.b.count = n; iceFx.a.instanceMatrix.needsUpdate = iceFx.b.instanceMatrix.needsUpdate = true; }
+  // Sky Shards: a spinning crystal with a soft glow round it and a thin light thread to the ground, so you spot them from afar
+  const shardFx = (() => { const N = 40, cg = new T.OctahedronGeometry(0.3, 0).scale(1, 1.6, 1), bg = new T.CylinderGeometry(0.025, 0.025, 1, 6, 1, true).translate(0, -0.5, 0);
+    const cm = new T.MeshStandardMaterial({ color: '#a8e8ff', emissive: '#3aa8ff', emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.45, flatShading: true });
+    const tex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(190,240,255,.85)'); g.addColorStop(0.5, 'rgba(110,200,255,.25)'); g.addColorStop(1, 'rgba(110,200,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t2 = new T.CanvasTexture(cv); t2.colorSpace = T.SRGBColorSpace; return t2; })();
+    const c = new T.InstancedMesh(cg, cm, N), b = new T.InstancedMesh(bg, new T.MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending }), N);
+    const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)); const glow = new T.Points(pg, new T.PointsMaterial({ map: tex, size: 2.4, sizeAttenuation: true, color: '#9fe2ff', transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending }));
+    for (const m of [c, b, glow]) { m.frustumCulled = false; scene.add(m); } c.count = b.count = 0; pg.setDrawRange(0, 0); c.castShadow = true; return { c, b, glow, pg, N, o: new T.Object3D() }; })();
+  function shardDraw(P, t) {
+    const L = G.shardsNear ? G.shardsNear(P.x, P.y, 70 * TS) : []; let n = 0; const o = shardFx.o, pa = shardFx.pg.attributes.position;
+    for (const q of L) { if (n >= shardFx.N) break; const x = q.x / TS, z = q.y / TS, g = gy(q.x, q.y), y = g + q.alt + Math.sin(t * 2 + x) * 0.12;
+      o.position.set(x, y, z); o.rotation.set(0, t * 1.4 + x, 0); o.scale.setScalar(1); o.updateMatrix(); shardFx.c.setMatrixAt(n, o.matrix); pa.setXYZ(n, x, y, z);
+      o.position.set(x, y - 0.45, z); o.rotation.set(0, 0, 0); o.scale.set(1, Math.max(0.1, y - 0.45 - g), 1); o.updateMatrix(); shardFx.b.setMatrixAt(n, o.matrix); n++; }
+    shardFx.c.count = shardFx.b.count = n; shardFx.c.instanceMatrix.needsUpdate = shardFx.b.instanceMatrix.needsUpdate = true; pa.needsUpdate = true; shardFx.pg.setDrawRange(0, n);
+    shardFx.glow.material.size = 2.2 + Math.sin(t * 3) * 0.25; }
   const rivalM = new Map();
   function raceDraw(P, dt, t) {
     const R = G.race; if (!R) { if (raceFx.g.visible) { raceFx.g.visible = false; for (const [, m] of rivalM) scene.remove(m); rivalM.clear(); } return; }
@@ -624,7 +638,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t);
+    driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t); shardDraw(P, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : 0, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
