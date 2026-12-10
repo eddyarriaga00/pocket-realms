@@ -20,8 +20,11 @@ export function toonGradient() {
 export const GRAD = toonGradient();
 export function inkMaterial(w = 0.014, color = 0x161a2a) {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide });
-  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(4)};`); };
-  m.customProgramCacheKey = () => 'ink' + w;
+  // the shell is also pushed back from the eye by a few times its width, so it only shows past the silhouette and never
+  // pokes through the front of the body where it folds (armpits, chest, collar) as black specks
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(4)};`)
+    .replace('#include <project_vertex>', `#include <project_vertex>\n { float iw = length((modelViewMatrix * vec4(normalize(normal) * ${w.toFixed(4)}, 0.0)).xyz); mvPosition.xyz += normalize(mvPosition.xyz) * iw * 3.5; gl_Position = projectionMatrix * mvPosition; }`); };
+  m.customProgramCacheKey = () => 'ink2' + w;
   return m;
 }
 

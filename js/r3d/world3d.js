@@ -20,7 +20,7 @@ const TS = 16, HK = 0.064, WL = -0.22;
 const PS = 0.64; // people stand 1.15 units tall in a world of 1-unit tiles, so houses, trees and hills are properly bigger than they are
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const DIRS = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
-const SKY = { 1: ['#3f86dc', '#c4e4f6'], 2: ['#4a2420', '#f08a4a'], 3: ['#2a6670', '#a8d4cc'], 4: ['#6fa0e0', '#f0f6fc'], 5: ['#1c1244', '#d49ac8'] };
+const SKY = { 1: ['#2a72da', '#bcdff7'], 2: ['#4a2420', '#f08a4a'], 3: ['#2a6670', '#a8d4cc'], 4: ['#6fa0e0', '#f0f6fc'], 5: ['#1c1244', '#d49ac8'] };
 const BASE_H = [-1.5, -0.62, 0.05, 0.22, 0.3, 0.52, 1.2];
 const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (h2(xi, yi) * (1 - u) + h2(xi + 1, yi) * u) * (1 - v) + (h2(xi, yi + 1) * (1 - u) + h2(xi + 1, yi + 1) * u) * v; };
 const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -51,20 +51,42 @@ export async function createR3D(G) {
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
-  const skyU = { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uStars: { value: 0 } };
-  const sky = new T.Mesh(new T.SphereGeometry(400, 24, 16), new T.ShaderMaterial({ uniforms: skyU, side: T.BackSide, depthWrite: false, fog: false,
+  // a tileable noise for the painted clouds: four octaves of value noise that wrap at the edges
+  const cloudTex = (() => { const S = 256, d = new Uint8Array(S * S * 4), r = rnd(91);
+    const oct = [[8, 0.5], [16, 0.26], [32, 0.15], [64, 0.09]].map(([n, w]) => { const g = new Float32Array(n * n); for (let i = 0; i < n * n; i++) g[i] = r(); return { n, w, g }; });
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0; for (const { n, w, g } of oct) { const fx = x / S * n, fy = y / S * n, xi = fx | 0, yi = fy | 0, u = fx - xi, t = fy - yi, a = u * u * (3 - 2 * u), b = t * t * (3 - 2 * t), X = (xi + 1) % n, Y = (yi + 1) % n;
+        v += w * ((g[yi * n + xi] * (1 - a) + g[yi * n + X] * a) * (1 - b) + (g[Y * n + xi] * (1 - a) + g[Y * n + X] * a) * b); }
+      const o = (y * S + x) * 4; d[o] = d[o + 1] = d[o + 2] = Math.round(Math.min(1, v) * 255); d[o + 3] = 255; }
+    const t = new T.DataTexture(d, S, S, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
+  const skyU = { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uStars: { value: 0 },
+    uN: { value: cloudTex }, uT: UT, uCl: { value: new T.Color() }, uCs: { value: new T.Color() }, uCov: { value: 0.5 } };
+  // The sky is painted, not modelled: a deep zenith fading to a pale horizon, a sun with a soft halo, and a deck of anime cumulus
+  // laid on a plane overhead (so they crowd together towards the horizon). Their edges are crisp, the sides facing the sun are
+  // lit almost white with a thin bright rim, and their bellies fall into a cool lavender, the way a cel-painted sky is shaded.
+  const sky = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ uniforms: skyU, side: T.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSun, uSunDir; uniform float uStars;
-      void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(uHor, uTop, pow(h, 0.5)); float s = max(dot(d, uSunDir), 0.0);
+    fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSun, uSunDir, uCl, uCs; uniform float uStars, uT, uCov; uniform sampler2D uN;
+      float cn(vec2 p){ return texture2D(uN, p * 0.021).r * 0.66 + texture2D(uN, p * 0.05 + 0.31).r * 0.26 + texture2D(uN, p * 0.13 + 0.7).r * 0.08; }
+      void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(uHor, uTop, pow(h, 0.42)); float s = max(dot(d, uSunDir), 0.0);
+        c = mix(c, uHor * 1.06, pow(1.0 - h, 6.0) * 0.5);                                         // a hazy band right at the horizon
         c += uSun * (smoothstep(0.9986, 0.9992, s) * 3.0 + pow(s, 60.0) * 0.4 + pow(s, 6.0) * 0.12);
         vec3 p = floor(d * 150.0); float st = step(0.997, fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453)); c += st * uStars * smoothstep(0.02, 0.3, h);
+        if (d.y > 0.0) {
+          vec2 q = d.xz / (d.y + 0.1) * 24.0 + vec2(uT * 0.5, uT * 0.16);
+          float n = cn(q), th = 0.64 - uCov * 0.14 + (0.5 - texture2D(uN, q * 0.0045 + 0.5).r) * 0.3, fade = smoothstep(0.0, 0.22, d.y); // big clear gaps between banks
+          float body = smoothstep(th, th + 0.025, n) * fade, soft = smoothstep(th - 0.1, th + 0.05, n) * fade * 0.25;
+          float ns = cn(q + normalize(uSunDir.xz + 1e-4) * 1.6);                                   // denser towards the sun = in its own shadow
+          float lit = clamp(0.5 + (n - ns) * 5.0, 0.0, 1.0), core = smoothstep(th + 0.03, th + 0.2, n);
+          vec3 cc = mix(uCs, uCl, clamp(lit * 0.85 + (1.0 - core) * 0.35, 0.0, 1.0));
+          cc += uCl * smoothstep(th + 0.02, th, n) * lit * 0.35 * smoothstep(0.92, 1.0, 1.0 - abs(n - th) * 8.0); // a bright rim on the sunny edge
+          cc += uSun * pow(s, 8.0) * 0.5 * (1.0 - core);                                         // edges near the sun glow through
+          c = mix(c, cc, max(body, soft));
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }` }));
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
-  const cloudMat = new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.95, vertexColors: true }), clouds = new T.Group(); scene.add(clouds);
-  { const r = rnd(77), sg = new T.SphereGeometry(1, 14, 10); { const p = sg.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.min(1, Math.max(0, y * 0.9 + 0.55)); if (y < -0.35) p.setY(i, -0.35 - (y + 0.35) * 0.25); c[i * 3] = 0.66 + 0.5 * k; c[i * 3 + 1] = 0.68 + 0.48 * k; c[i * 3 + 2] = 0.86 + 0.3 * k; } sg.setAttribute('color', new T.BufferAttribute(c, 3)); }
-    for (let i = 0; i < 16; i++) { const c = new T.Group(), n = 3 + (r() * 3 | 0); for (let k = 0; k < n * 2; k++) { const m = new T.Mesh(sg, cloudMat), big = k < n; m.position.set((k % n - n / 2) * 4.2 + r() * 2.5, big ? r() * 0.6 : 1 + r() * 1.6, r() * 4 - 2); const q = big ? 1 : 0.62; m.scale.set((4 + r() * 3) * q, (2.2 + r() * 1.4) * q, (3 + r() * 2) * q); c.add(m); } c.position.set(r() * 360 - 116, 30 + r() * 14, r() * 360 - 116); c.userData.v = 0.5 + r() * 0.7; clouds.add(c); } }
+  const cloudCol = new T.Color();
 
   /* ---------- the land ---------- */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
@@ -819,17 +841,17 @@ export async function createR3D(G) {
     const dp = (cl.t - 0.04) / 0.6, day = dp > 0 && dp < 1;
     if (day) sunDir.set(Math.cos(Math.PI * dp) * 0.85, 0.3 + Math.sin(Math.PI * dp) * 0.85, 0.5).normalize(); else sunDir.set(-0.45, 0.8, 0.35).normalize();
     const sxz = Math.round(tgt.x), szz = Math.round(tgt.z); sun.target.position.set(sxz, 0, szz); sun.position.set(sxz + sunDir.x * 60, sunDir.y * 60, szz + sunDir.z * 60);
-    if (day) sC(sun.color, 0.55 + ar * 0.45, 0.5 + ag * 0.48, 0.45 + ab * 0.5); else sun.color.set('#8fa8ff'); sun.intensity = day ? 0.5 + 1.9 * lum * lum : 0.75;
-    sC(hemi.color, ar * 0.85 + 0.15, ag * 0.85 + 0.15, ab * 0.85 + 0.15); sC(hemi.groundColor, ar * 0.55, ag * 0.6, ab * 0.62); hemi.intensity = 1.3 + nightK * 1.5;
+    if (day) sC(sun.color, 0.55 + ar * 0.45, 0.5 + ag * 0.48, 0.45 + ab * 0.5); else sun.color.set('#8fa8ff'); sun.intensity = day ? 0.6 + 2.25 * lum * lum : 0.75;
+    sC(hemi.color, (ar * 0.85 + 0.15) * 0.9, (ag * 0.85 + 0.15) * 0.96, (ab * 0.85 + 0.15) * 1.08); sC(hemi.groundColor, ar * 0.6, ag * 0.58, ab * 0.55); hemi.intensity = (day ? 1.08 : 1.3) + nightK * 1.5; // a cooler, lower fill by day so the sun's shadows read
     { const Cc = world.town && world.town.city; cityK = Cc ? clamp((Cc.EXT * 1.5 - Math.hypot(px - Cc.si, pz - Cc.sj)) / (Cc.EXT * 0.5)) : 0; hemi.intensity *= 1 - 0.4 * nightK * cityK; } // the city at night is darker, so its own lights carry it
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
     cTop.multiply(cA).lerp(colOf('#0a1030'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#1a2450'), nk * 0.35); if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
-    sky.position.copy(camera.position); cloudMat.color.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
-    farMat.color.copy(cloudMat.color).lerp(scene.fog.color, 0.45);
-    for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 250) c.position.x = -120; }
+    sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
+    farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45);
+    skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06); skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cTop, nk * 0.5); skyU.uCov.value = cl.blizzard ? 1 : FL === 2 ? 0.25 : FL === 5 ? 0.35 : 0.5;
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
