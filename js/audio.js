@@ -178,3 +178,21 @@ export function babble(base = 300, n = 6) {
   for (let i = 0; i < n; i++) tone({ type: 'triangle', f: base * (0.88 + Math.random() * 0.4), dur: 0.05, vol: 0.05, at: i * 0.07 + Math.random() * 0.02 });
 }
 export const bankInfo = () => ({ ctx: ctx && ctx.state, clips: Object.values(BUF).reduce((a, v) => a + v.length, 0), loops: Object.keys(LOOP) });
+
+/* ---------- a car engine: two detuned saws and a growl of noise through a lowpass; pitch and brightness follow speed
+   and throttle, it idles low when you stop and fades away when you get out ---------- */
+let ENG = null;
+export function engine(on, speed = 0, throttle = 0) {
+  if (!ctx) return; const t = ctx.currentTime;
+  if (!ENG && on) {
+    const g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; lp.Q.value = 2.5; lp.connect(g); g.connect(sfxBus);
+    const a = ctx.createOscillator(), b = ctx.createOscillator(); a.type = b.type = 'sawtooth'; b.detune.value = 14; const ga = ctx.createGain(); ga.gain.value = 0.5; a.connect(ga); b.connect(ga); ga.connect(lp);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 180; nf.Q.value = 1.2; const gn = ctx.createGain(); gn.gain.value = 0.35; n.connect(nf); nf.connect(gn); gn.connect(lp);
+    a.start(); b.start(); n.start(); ENG = { g, lp, a, b, nf };
+  }
+  if (!ENG) return;
+  // a gearbox of sorts: revs climb within each gear, drop a little at each change
+  const s = Math.min(1.4, Math.abs(speed) / 300), gear = Math.min(4, Math.floor(s * 4.2)), rev = s * 4.2 - gear, f = 38 + gear * 7 + rev * 46 + throttle * 6;
+  ENG.a.frequency.setTargetAtTime(f, t, 0.06); ENG.b.frequency.setTargetAtTime(f * 1.5, t, 0.06); ENG.nf.frequency.setTargetAtTime(120 + f * 2, t, 0.08);
+  ENG.lp.frequency.setTargetAtTime(260 + throttle * 900 + s * 700, t, 0.08); ENG.g.gain.setTargetAtTime(on ? 0.16 + throttle * 0.08 + s * 0.06 : 0, t, on ? 0.1 : 0.25);
+}

@@ -12,7 +12,7 @@ export const TILE_COLORS = [
 ];
 export const solidTile = t => t <= WATER;
 export const FLOORS = {
-  1: { name: 'Frostmere', sub: 'The isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
+  1: { name: 'Aozora City', sub: 'A bright city on the isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
   5: { name: 'The Spire', sub: 'The top of the tower, at the end of Ada’s stair', boss: 'The Lattice', tiles: ['Void', 'Starwater', 'Gilt stone', 'Dusk lawn', 'Old orchard', 'Cloudfloor', 'Spire rock'], seed: 20261207 + 4099 },
   4: { name: 'Glassreach', sub: 'The white waste where the Lattice watches', boss: 'The Mirror', tiles: ['Deep glass', 'Glassmelt', 'Salt', 'Pale meadow', 'Crystal wood', 'Saltflat', 'Glass crag'], seed: 20261207 + 3041 },
   3: { name: 'Tidewood', sub: 'The drowned forest of the Tide Warden', boss: 'The Tide Warden', tiles: ['Deep tide', 'Tidewater', 'Silt', 'Moss meadow', 'Drowned wood', 'Mistflat', 'Wet slate'], seed: 20261207 + 2027 },

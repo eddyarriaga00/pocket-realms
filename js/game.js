@@ -6,7 +6,7 @@ import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_C
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
-import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience } from './audio.js';
+import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine } from './audio.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Cash'; // shown as $; the save key stays 'coin'
@@ -1575,7 +1575,7 @@ function enterCar(o) {
 function exitCar() {
   const c = P.car; if (!c) return; if (Math.abs(c.v) > 90) { toast('Slow down first.'); sfx('deny'); return; }
   const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false };
-  P.car = null; world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
+  P.car = null; engine(false); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
   unstick(); sfx('door');
 }
@@ -1594,6 +1594,7 @@ function drive(dt) {
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
   if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
   P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
+  engine(true, c.v, Math.min(1, Math.abs(target) / c.max));
   if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); }
 }
 /* ---------- the elk run: eight glowing gates in a loop round the camp, ridden in order against the clock ---------- */
@@ -1854,7 +1855,7 @@ $('#party').addEventListener('click', e => { const el = e.target.closest('[data-
 const NPC_DEFS = {
   1: [
     { id: 'ilsa', name: 'Warden Ilsa', role: 'Camp warden', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e0b23a', '#9a7420'] },
-      idle: 'Keep your blade loose. Frostmere bites back.', quests: [
+      idle: 'Keep your blade loose. Aozora bites back after dark.', quests: [
         { id: 'i1', title: 'Thin the slimes', t: 'hunt', key: 'slime', n: 5, goal: 'Defeat 5 frost slimes', xp: 40, gift: [['cooked', 2]],
           offer: 'New face. Good. The slimes keep creeping up to the shrine and I am one sword short. Clear out five of them, then we talk.', wait: 'Slimes squash down before they hop at you. Step aside, then cut.', done: 'Clean work. You hold a blade better than most who wash up here.' },
         { id: 'i2', title: 'Eyes in the dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (night)', xp: 70, gift: [['iron', 2]],
@@ -2058,11 +2059,11 @@ const STORY = [
     beat: 'Pell ruled a second column in the ledger: “returned”. Nine names stand in it. A third floor has appeared on the gate map, and nobody has ever stood on it. End of Act II.' },
   // ---- Act III · The Quiet Floors (Floor 3) ----
   { id: 's21', ch: 21, from: 'wren', title: 'Floor Three', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on Floor 3', xp: 220, gift: [['cooked', 3], ['tonic', 1]],
-    offer: 'You came through the gate. I watched it light. I came through it an hour behind you, following you, and I do not know why, because until yesterday I did not know my own name. I was one of the quiet ones at the Frostmere fire. When you broke the Hollow I remembered it. Wren. My name is Wren. Nobody has slept on this floor. Sleep on it. Survive one night here, and then it is a place people have been.',
+    offer: 'You came through the gate. I watched it light. I came through it an hour behind you, following you, and I do not know why, because until yesterday I did not know my own name. I was one of the quiet ones at the Aozora fire. When you broke the Hollow I remembered it. Wren. My name is Wren. Nobody has slept on this floor. Sleep on it. Survive one night here, and then it is a place people have been.',
     wait: 'Light a fire, or build a roof. Wait for dawn. The fen wolves will test you.',
     done: 'Dawn on Floor 3. The first one anybody has seen. It is grey and it smells of the sea and I think it is the most beautiful thing I have ever looked at.',
     sys: '“Floor 3 of 100: occupied. This floor was not expected to be reached before day 400. The Lattice is rewriting its rules in response.”',
-    beat: 'Wren, one of the quiet faded wanderers from Frostmere, remembered her own name the night the Hollow broke and followed you through the gate. On Tidewood, a drowned forest no diver had ever reached, you survived the first night anyone had spent there.' },
+    beat: 'Wren, one of the quiet faded wanderers from Aozora, remembered her own name the night the Hollow broke and followed you through the gate. On Tidewood, a drowned forest no diver had ever reached, you survived the first night anyone had spent there.' },
   { id: 's22', ch: 22, from: 'wren', title: 'First Camp', n: 3, val: () => (homeBed() ? 1 : 0) + (walls.some(w => w.piece === 'chest' && !w.gone) ? 1 : 0) + (fires.length ? 1 : 0), goal: 'Build a bed, a chest and a fire on Floor 3', xp: 220, gift: [['wood', 10], ['hide', 3]],
     offer: 'Bram told everyone that a bed and a fire are how you stay yourself. I believed him without ever having either. On this floor there is nothing. No shrine, no camp, no roll. Build the first. A bed, a chest for what you carry, and a fire. I will tell the others where it is.',
     wait: 'BUILD has the bed and the chest. The fire is in Craft. Put them together, by the gate.',
@@ -2161,7 +2162,7 @@ const STORY = [
     sys: '“Twenty correction units have left the Lattice’s control. They are not sentinels now. They are divers.”',
     beat: 'Pell ground essence into ink and wrote twenty names on twenty blank tags. On Floor 4, twenty sentinels laid down their weapons and walked into camp, holding out their wrists for their names.' },
   { id: 's38', ch: 38, from: 'sable', raid: true, title: 'The Siege', n: 2, cnt: () => P.stats.raids || 0, goal: 'Defend the camp from 2 raids', xp: 440, gift: [['tonic', 4], ['iron', 5]],
-    offer: 'The Lattice has done the arithmetic. If names keep coming back at this rate, it loses the count in thirty days. So it is going to try the one thing it has not tried: every camp, every floor, all at once. Ilsa holds Frostmere. Vara holds Cinderfall. Wren holds Tidewood. This camp is ours. Hold it twice.',
+    offer: 'The Lattice has done the arithmetic. If names keep coming back at this rate, it loses the count in thirty days. So it is going to try the one thing it has not tried: every camp, every floor, all at once. Ilsa holds Aozora. Vara holds Cinderfall. Wren holds Tidewood. This camp is ours. Hold it twice.',
     wait: 'Raids come at midday. Hold two, here or on any floor.',
     done: 'Every camp held. Every one. Ilsa sent word with a wanderer whose name is Tomas, which he told us himself, twice, laughing. The Lattice has nothing left to throw but itself.',
     sys: '“All camps intact. The Lattice has one tactic remaining: it has made a copy of 10,001 and placed it behind the Glass Bell.”',
@@ -2309,7 +2310,7 @@ $('#talk').addEventListener('click', e => {
     delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
-    if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Frostmere · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
+    if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Aozora · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
   }
   closeTalk(); sfx('ui');
@@ -2507,7 +2508,7 @@ const MENU = {
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
@@ -2907,6 +2908,7 @@ function updateClock(dt) {
 function update(dt) {
   time += dt;
   if (started && !P.dead) checkRegion(dt); updateRun();
+  if (P.car && (P.dead || traveling)) { P.car = null; engine(false); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
@@ -3046,7 +3048,7 @@ let qtCache = null, qtT = 0;
 
 /* ---------- regions: each floor splits into a 4×4 grid of named lands. Walk into a new one for discovery XP; the map veils the rest ---------- */
 const RG = 32, REGION_WORDS = {
-  1: [['Rime', 'Pale', 'Whisper', 'Hollow', 'Frost', 'Bell', 'Lantern', 'Still'], ['wood', 'fen', 'reach', 'downs', 'shelf', 'mere', 'vale', 'crossing']],
+  1: [['North ', 'Cedar ', 'Silver ', 'Maple ', 'Harbor ', 'Blue ', 'Pine ', 'Lantern '], ['Heights', 'Hills', 'Bay', 'Point', 'Park', 'Ridge', 'Shore', 'Woods']],
   2: [['Ember', 'Cinder', 'Soot', 'Charred', 'Kindle', 'Ash', 'Smoke', 'Brand'], ['grove', 'ridge', 'hollow', 'field', 'run', 'stand', 'barrow', 'scar']],
   3: [['Brine', 'Drowned', 'Tide', 'Kelp', 'Salt', 'Mist', 'Heron', 'Low'], ['marsh', 'flats', 'reed', 'shallows', 'mouth', 'bank', 'pool', 'strand']],
   4: [['Glass', 'Prism', 'Bright', 'Mirror', 'Shard', 'Clear', 'Facet', 'Sun'], ['reach', 'field', 'span', 'steps', 'garden', 'plain', 'spire', 'rise']],
@@ -3058,6 +3060,8 @@ function regions() {
     let land = 0; for (let j = cy * RG; j < (cy + 1) * RG; j++) for (let i = cx * RG; i < (cx + 1) * RG; i++) if (!solidTile(world.tiles[j * N + i])) land++;
     if (land < RG * RG * 0.12) continue;
     let h = (world.seed * 31 + cx * 7 + cy * 13 + FLOOR * 101) >>> 0, name;
+    const C = FLOOR === 1 && world.town && world.town.city; // the city's squares are its districts
+    if (C && Math.abs((cx + 0.5) * RG - C.si) < C.EXT + 8 && Math.abs((cy + 0.5) * RG - C.sj) < C.EXT + 8) { const D = ['Downtown', 'Neon Row', 'Sakura Park', 'Midtown', 'Tower Hill', 'Station Square', 'Old Market', 'Harbor Gate', 'Riverside']; name = Math.floor(C.si / RG) === cx && Math.floor(C.sj / RG) === cy ? 'Downtown' : D.find(d => d !== 'Downtown' && !used.has(d)) || 'Uptown'; used.add(name); out.push({ k: cx + cy * M, cx, cy, name, city: true }); continue; }
     do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; } while (used.has(name)); used.add(name);
     out.push({ k: cx + cy * M, cx, cy, name: name[0] + name.slice(1) });
   }
@@ -3219,7 +3223,7 @@ let hudT = 0, lastUse = '', partyHtml = '';
 const artBtns = [...document.querySelectorAll('#btns .art')];
 let questHtml = '';
 /* the journal: a paper book that opens over the world. The story so far, what to do next, and pages you write yourself */
-const ACT_NAMES = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward'];
+const ACT_NAMES = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward'];
 let jTab = 'story', jNoteOpen = null, jNew = null;
 const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
 function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); phoneBadge('msg', true); }
