@@ -392,7 +392,7 @@ export async function createR3D(G) {
   }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
-    W_HAIR = ['#2e3248', '#1b1b22', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];
+    W_HAIR = ['#2e3248', '#222640', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];
   const ringAt = (C, bx, by, s) => { const cx = C.si + bx * C.PITCH + 0.5, cz = C.sj + by * C.PITCH + 0.5, h = C.HB - 0.5; s = ((s % 44) + 44) % 44;
     return s < 11 ? [cx - h + s, cz - h] : s < 22 ? [cx + h, cz - h + (s - 11)] : s < 33 ? [cx + h - (s - 22), cz + h] : [cx - h, cz + h - (s - 33)]; };
   // the car you are driving: the city kit's model at your position, leaning into turns and squatting under braking
@@ -408,7 +408,7 @@ export async function createR3D(G) {
     walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = mobile ? 10 : 18;
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
       walkers.push({ bx: ((R() * 3) | 0) - 1, by: ((R() * 3) | 0) - 1, s: R() * 44, dir: R() < 0.5 ? 1 : -1, sp: 0.85 + R() * 0.5, x: 0, z: 0, cross: null, pause: 0,
-        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#1e2028', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false } }); }
+        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false } }); }
   }
   function tickWalkers(dt) {
     const C = world.town && world.town.city; if (!C) return;
@@ -574,7 +574,7 @@ export async function createR3D(G) {
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
-    for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#1e2028' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
+    for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n, snap: 5 }); }
     for (const w of walkers) person(w, w.look, w.x * TS, w.z * TS, null, dt, {});
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }

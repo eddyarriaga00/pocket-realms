@@ -304,7 +304,9 @@ function hairGeo(style) {
     for (const s of [-1, 1]) L(sp(s * 1.3, 0.7), sp(s * 1.4, -0.3, 1.25), new T.Vector3(s * 0.16, 1.5, 0.11), 0.055, 0.024);
   } else if (style === 'ponytail') {
     for (const az of backs) L(sp(az, 0.5), sp(az, 0.1, 1.2), sp(az * 0.6 + (az > 0 ? 1.25 : -1.25), 0.42, 1.0).setZ(-0.19), 0.085, 0.03);
-    L(new T.Vector3(0, 2.07, -0.15), new T.Vector3(0, 2.16, -0.5), new T.Vector3(0.02, 1.5, -0.36), 0.1, 0.07); L(new T.Vector3(0, 2.06, -0.16), new T.Vector3(0.05, 2.1, -0.44), new T.Vector3(-0.05, 1.62, -0.3), 0.07, 0.05);
+    // the tail: a bundle of strands from one tie, full at the top, fanning a little and tapering to points at different lengths
+    for (const [dx, dz, len, w] of [[0, 0, 0, 0.12], [-0.045, 0.01, 0.08, 0.085], [0.045, 0.01, 0.05, 0.085], [-0.02, -0.04, 0.12, 0.075], [0.025, -0.035, 0.1, 0.075], [0, 0.03, 0.16, 0.07]])
+      L(new T.Vector3(dx * 0.4, 2.07, -0.15 + dz * 0.3), new T.Vector3(dx * 1.6, 2.17, -0.5 + dz), new T.Vector3(dx * 2.2 + (r() - 0.5) * 0.03, 1.5 + len, -0.36 + dz * 1.5), w, w * 0.7);
   } else if (style === 'twin') { // two long tails tied high at the sides, swinging out and down past the shoulders
     for (const az of backs) L(sp(az, 0.5), sp(az, -0.2, 1.2), sp(az, -0.75, 1.08), 0.09, 0.03);
     for (const s of [-1, 1]) { L(sp(s * 1.75, 0.72), new T.Vector3(s * 0.42, 2.06, -0.1), new T.Vector3(s * 0.33, 1.38, -0.04), 0.11, 0.08); L(sp(s * 1.9, 0.66), new T.Vector3(s * 0.46, 1.96, -0.16), new T.Vector3(s * 0.4, 1.5, -0.12), 0.075, 0.055); L(sp(s * 1.6, 0.7), new T.Vector3(s * 0.36, 2.0, 0.0), new T.Vector3(s * 0.27, 1.47, 0.04), 0.06, 0.045); }
@@ -322,7 +324,9 @@ lockInk.onBeforeCompile = sh => { swayPatch(sh); sh.vertexShader = sh.vertexShad
 const HMAT = new Map();
 function hairMat(color, tip) { // locks run darker at the root and melt into a second colour at the tip
   const key = color + tip; let m = HMAT.get(key); if (m) return m;
-  m = new T.MeshToonMaterial({ color, gradientMap: GRAD }); const tc = C(tip);
+  // jet black reads as a hole in the picture: anime black hair is a deep ink blue that still shows its locks and shine
+  const hc = C(color), hl = hc.r * 0.3 + hc.g * 0.59 + hc.b * 0.11; if (hl < 0.03) hc.lerp(C('#2a3052'), 0.7);
+  m = new T.MeshToonMaterial({ color: hc, gradientMap: GRAD }); const tc = C(tip);
   m.onBeforeCompile = sh => { patchAnime(sh); swayPatch(sh); sh.uniforms.uTip = { value: tc };
     sh.vertexShader = 'attribute float lockU; varying float vLU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLU = lockU;');
     sh.fragmentShader = 'uniform vec3 uTip; varying float vLU;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gHair = 1.0; diffuseColor.rgb *= mix(0.8, 1.04, smoothstep(0.0, 0.4, vLU)); diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.5, 1.0, vLU) * 0.62);'); };
