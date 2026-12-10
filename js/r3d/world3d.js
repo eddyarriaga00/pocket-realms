@@ -336,8 +336,11 @@ export async function createR3D(G) {
     const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
       if (rd === 3) { x.fillStyle = '#3d4350'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
-      else if (rd === 4) { x.fillStyle = '#c4c9d3'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
-      else if (rd === 2) { x.fillStyle = (a + b) % 2 ? '#d9dce3' : '#cfd3dc'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.12)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); }
+      else if (rd === 4) { x.fillStyle = '#aeb3bd'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
+      else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
+        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
+        for (let q = 0; q < 4; q++) { const sx = X + (q & 1) * PX / 2, sy = Y + (q >> 1) * PX / 2, d = Math.hypot(i + (q & 1) * 0.5 + 0.25 - C.si - 0.5, j + (q >> 1) * 0.5 + 0.25 - C.sj - 0.5), ring = Math.floor(d / 1.6);
+          x.fillStyle = edge ? '#8f8a86' : d < 1.2 ? '#9c9590' : ring % 2 ? '#b8b2ab' : '#a9a29b'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
       else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
     // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
     x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';
@@ -369,9 +372,10 @@ export async function createR3D(G) {
           float big = gN(p * 0.6) * 0.6 + gN(p * 2.3) * 0.4;
           c *= mix(1.0, 0.86 + 0.26 * big, asp);                                           // patched, sun-faded asphalt
           c *= mix(1.0, 0.8 + 0.4 * gH(floor(p * 40.0)), asp * near * 0.7);                 // its grain
-          float sz = l > 0.6 ? 1.0 : 0.5; vec2 q = p / sz; q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5 * step(0.6, l); // running bond on the plaza
+          float warm = step(0.012, c.r - c.b), sz = warm > 0.5 ? 0.8 : l > 0.6 ? 0.66 : 0.5; vec2 q = p / sz; q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5 * warm; // big stones in running bond on the plaza
           vec2 fq = fract(q); float e = min(min(fq.x, 1.0 - fq.x), min(fq.y, 1.0 - fq.y));
-          c *= mix(1.0, (0.93 + 0.12 * gH(floor(q))) * (1.0 - 0.28 * (1.0 - smoothstep(0.015, 0.05, e))), pave * near);
+          c *= mix(1.0, (0.92 + 0.14 * gH(floor(q))) * (1.0 - 0.3 * (1.0 - smoothstep(0.015, 0.05, e))) * (0.96 + 0.08 * gN(p * 3.1)), pave * near);
+          c *= mix(1.0, 0.9 + 0.1 * gN(p * 0.35 + 7.0), pave);                              // big soft patches of wear, even far off
           c *= mix(1.0, 0.92 + 0.12 * gN(p * 9.0), paint);                                  // worn road paint
           diffuseColor.rgb = c; }`);
     };
@@ -631,8 +635,9 @@ export async function createR3D(G) {
   pg.setAttribute('position', new T.BufferAttribute(pPos, 3)); pg.setAttribute('pc', new T.BufferAttribute(pCol, 3)); pg.setAttribute('sz', new T.BufferAttribute(pSz, 1));
   const pU = { uScale: { value: 600 } };
   const pMat = new T.ShaderMaterial({ uniforms: pU, transparent: true, depthWrite: false,
-    vertexShader: 'attribute vec3 pc; attribute float sz; varying vec3 vC; varying float vA; uniform float uScale; void main(){ vC = pc; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(sz * uScale / -mv.z, 1.5, 48.0); vA = smoothstep(0.5, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }', // flakes right at the lens fade rather than fill the screen
-    fragmentShader: 'varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25 || vA < 0.01) discard; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.12, 0.25, r) * 0.6) * vA);\n#include <colorspace_fragment>\n }' });
+    // a negative size marks a petal: an ellipse with a notch at its tip, spun by where it is so each one tumbles its own way
+    vertexShader: 'attribute vec3 pc; attribute float sz; varying vec3 vC; varying float vA, vPet, vRot; uniform float uScale; void main(){ vC = pc; vPet = step(sz, 0.0); vRot = fract(sin(dot(position.xz, vec2(3.1, 7.7))) * 91.0) * 6.28 + position.y * 1.7; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, 48.0); vA = smoothstep(0.5, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }', // flakes right at the lens fade rather than fill the screen
+    fragmentShader: 'varying vec3 vC; varying float vA, vPet, vRot; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (vA < 0.01) discard;\n if (vPet > 0.5) { float c = cos(vRot), s = sin(vRot); vec2 q = vec2(c * d.x - s * d.y, s * d.x + c * d.y); float e = q.x * q.x * 9.0 + q.y * q.y * 4.2; if (e > 1.0 || (q.y > 0.36 && abs(q.x) < 0.05)) discard; gl_FragColor = vec4(vC * (0.92 + 0.16 * q.y), vA * 0.95); }\n else { if (r > 0.25) discard; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.12, 0.25, r) * 0.6) * vA); }\n#include <colorspace_fragment>\n }' });
   const points = new T.Points(pg, pMat); points.frustumCulled = false; fx.add(points);
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
@@ -643,10 +648,14 @@ export async function createR3D(G) {
     for (const c of G.critters) { if (c.kind === 'fly') put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#d8ff78'), 0.05 + c.glow * 0.08); else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
-    const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? 'rain' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || G.FEST ? 'snow' : '';
+    const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? 'rain' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
     if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? 300 : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
+    else if (cityK > 0.3 && FL === 1) { const pk = [colOf('#ff9cc8'), colOf('#ff7eb6'), colOf('#ffd6e8')]; // sakura petals drifting through the streets, tumbling as they fall
+      for (let i = 0; i < 90; i++) { const w = wx[i]; w.y -= (0.4 + h2(i, 7) * 0.3) * dt; w.x += (0.55 + Math.sin(t * 0.7 + w.p) * 0.45) * dt; w.z += Math.cos(t * 1.3 + w.p * 2.0) * 0.3 * dt;
+        const px = ((w.x % 20) + 30) % 20 - 10, pz = ((w.z % 20) + 30) % 20 - 10, py = ((w.y % 7) + 7) % 7; // a box of air round the view
+        put(tgt.x + px + Math.sin(t * 2.3 + w.p) * 0.25, tgt.y - 1.2 + py, tgt.z + pz, pk[i % 3], -(0.16 + 0.06 * Math.abs(Math.sin(t * 3.1 + w.p)))); } }
     pg.setDrawRange(0, n); pg.attributes.position.needsUpdate = pg.attributes.pc.needsUpdate = pg.attributes.sz.needsUpdate = true;
     pTele.begin(); pLane.begin();
     for (const tl of G.teles) { const u = 1 - tl.t / tl.max;
