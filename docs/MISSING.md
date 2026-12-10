@@ -63,7 +63,8 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [ ] Boats. (Bridges exist.)
 - [~] Companions: five pets that follow you (hare, wisp, and from v0.36 a shiba, a snow cat and a sky whelp). Name them, and they level to 10 from the creatures you slay together, with stronger perks (v0.12.17). No pet battles.
 - [x] City life (v0.36): jobs with ranks (courier, taxi, ramen, patrol), turn-by-turn GPS, animals to pet, an Academy, Library, Hospital and Police with a bounty board.
-- [~] Guns (v0.36): pistol, SMG, shotgun and rifle with ammo and reloads. No wanted level or police response yet.
+- [x] Guns (v0.36): pistol, SMG, shotgun and rifle with ammo and reloads, and a wanted level with police on foot.
+- [x] Parkour (v0.36): climb any city building, run the rooftops, glide down.
 - [ ] Hired followers or summons.
 
 ## 6. Interface and comfort
