@@ -3230,7 +3230,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.68.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.68.1. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4439,6 +4439,7 @@ $('#phShot').addEventListener('click', () => {
     c.toBlob(b => { if (!b) return; const file = new File([b], name, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'PocketRealms' }).catch(() => {});
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } toast('Photo saved', 1400); }, 'image/jpeg', 0.92);
+    { const tw = 240, th = Math.round(tw * H / W), t2 = document.createElement('canvas'); t2.width = tw; t2.height = th; t2.getContext('2d').drawImage(c, 0, 0, tw, th); FEED.photo(t2.toDataURL('image/jpeg', 0.6), place, phF); } // and onto Chirp, as a small thumbnail
   } catch (err) { console.warn(err); } });
 });
 

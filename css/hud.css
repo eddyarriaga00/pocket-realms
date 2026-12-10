@@ -1063,3 +1063,4 @@ body.r3d .buff.dish{color:#fff;border-color:color-mix(in srgb,var(--c) 60%,trans
 .tvItem.lead p{font-size:15px;font-weight:800}.tvItem+.tvItem{border-top:1px solid rgba(255,255,255,.1);padding-top:8px}
 .tvTicker{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding:7px 10px;border-radius:10px;background:#ff6ad5;color:#fff;font:700 11.5px system-ui;white-space:nowrap}.tvTicker b{font-weight:900}
 .homeNote{font-size:11.5px;color:#ffd6f2;background:rgba(255,106,213,.12);padding:7px 10px;border-radius:10px;margin-bottom:8px;line-height:1.35}
+.chImg{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin:5px 0 2px;border:1px solid rgba(255,255,255,.1)}

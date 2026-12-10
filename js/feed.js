@@ -29,8 +29,8 @@ export function initFeed(api) {
   const stamp = () => { const c = clock(), h = ((c.t + 0.25) % 1) * 24; return `Day ${c.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; };
   function post(who, text, o = {}) {
     const f = F(), a = ACCT[who], fr = !a && FRIEND.find(q => q[0] === who); const p = { id: f.nid++, who, name: a ? a[0] : fr ? fr[0] : who, h: a ? a[1] : o.me ? me() : '@' + (fr ? fr[0].toLowerCase() : who), av: a ? a[2] : (fr ? fr[0][0] : '★'), col: a ? a[3] : fr ? fr[1] : '#ff6ad5',
-      text, t: stamp(), likes: o.likes ?? ((Math.random() * 40) | 0), liked: false, me: !!o.me, grow: o.me ? 20 + ((Math.random() * 60) | 0) : 0, hot: !!o.hot };
-    f.posts.unshift(p); if (f.posts.length > 40) f.posts.length = 40; if (o.mention) { badge(true); toast(`💬 Chirp: ${p.name} mentioned you.`, 1800); } rerender(); return p;
+      text, img: o.img || null, t: stamp(), likes: o.likes ?? ((Math.random() * 40) | 0), liked: false, me: !!o.me, grow: o.me ? 20 + ((Math.random() * 60) | 0) : 0, hot: !!o.hot };
+    f.posts.unshift(p); if (f.posts.length > 40) f.posts.length = 40; let ni = 0; for (const q of f.posts) if (q.img && ++ni > 4) q.img = null; /* only the newest few photos keep their picture: saves stay small */ if (o.mention) { badge(true); toast(`💬 Chirp: ${p.name} mentioned you.`, 1800); } rerender(); return p;
   }
   const me = () => '@' + String(name() || 'you').toLowerCase().replace(/[^a-z0-9_]/g, '');
   // what the city says when you do something
@@ -62,6 +62,14 @@ export function initFeed(api) {
     const f = F(), c = clock(), L = mine(); if (f.lastPost === Math.floor(c.day * 24 + ((c.t + 0.25) % 1) * 24)) { sfx('deny'); toast('You already posted this hour. Let it breathe.'); return; }
     f.lastPost = Math.floor(c.day * 24 + ((c.t + 0.25) % 1) * 24); post(name() || 'You', L[i % L.length], { me: true, likes: 0 }); sfx('ui'); save();
   }
+  // a photo from the phone camera, posted with a small thumbnail
+  let lastPhoto = -99;
+  function photo(img, place, filter) {
+    const now = performance.now() / 1000; if (now - lastPhoto < 20) return; lastPhoto = now;
+    const lines = [`out in ${place} 📸`, `${place} hits different today`, `caught this in ${place}`, `${place}. no filter needed${filter && filter !== 'none' ? ' (ok one filter)' : ''}`];
+    const p = post(name() || 'You', lines[(Math.random() * lines.length) | 0] + ' #AozoraSnaps', { me: true, likes: 0, img }); p.grow = 60 + ((Math.random() * 140) | 0); save();
+    toast('📸 Posted to Chirp. Watch the likes roll in.', 1800);
+  }
   function like(id) { const p = F().posts.find(q => q.id === id); if (!p) return; p.liked = !p.liked; p.likes += p.liked ? 1 : -1; sfx('tick'); rerender(); }
   function tick(dt) {
     const f = F(), s = stars();
@@ -78,9 +86,9 @@ export function initFeed(api) {
     return `<div class="chirp"><div class="chHead"><div><b>Chirp</b><small>${f.fol.toLocaleString()} followers · ${me()}</small></div><span>${tags.slice(0, 3).map(t => `<em>${t}</em>`).join('')}</span></div>
       <div class="chCompose"><small>✎ Tap to post</small><div>${L.map((t, i) => `<button data-chirp="post" data-v="${i}">${t}</button>`).join('')}</div></div>
       ${hot ? `<div class="chTrend">▲ Trending: ${hot.text.slice(0, 70)}${hot.text.length > 70 ? '…' : ''}</div>` : ''}
-      <div class="chList">${f.posts.map(p => `<div class="chPost${p.me ? ' me' : ''}${p.hot ? ' hot' : ''}"><i style="--c:${p.col}">${p.av}</i><div><b>${p.name}<small>${p.h} · ${p.t}</small></b><p>${p.text.replace(/(#\w+)/g, '<em>$1</em>').replace(/(@[a-z0-9_]+)/gi, '<u>$1</u>')}</p>
+      <div class="chList">${f.posts.map(p => `<div class="chPost${p.me ? ' me' : ''}${p.hot ? ' hot' : ''}"><i style="--c:${p.col}">${p.av}</i><div><b>${p.name}<small>${p.h} · ${p.t}</small></b>${p.img ? `<img class="chImg" src="${p.img}" alt="">` : ''}<p>${p.text.replace(/(#\w+)/g, '<em>$1</em>').replace(/(@[a-z0-9_]+)/gi, '<u>$1</u>')}</p>
         <button data-chirp="like" data-v="${p.id}" class="${p.liked ? 'on' : ''}">${p.liked ? '♥' : '♡'} ${p.likes.toLocaleString()}</button></div></div>`).join('') || '<div class="chEmpty">Nothing yet. The city is waking up.</div>'}</div></div>`;
   }
   function click(e) { const b = e.target.closest('[data-chirp]'); if (!b) return false; if (b.dataset.chirp === 'like') like(+b.dataset.v); else if (b.dataset.chirp === 'post') myPost(+b.dataset.v); return true; }
-  return { post, event, tick, view, click, get followers() { return F().fol; } };
+  return { post, event, tick, view, click, photo, get followers() { return F().fol; } };
 }
