@@ -150,7 +150,7 @@ const RECIPES = [
   { id: 'blade5', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
 ];
 const QUESTS = [
-  { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They leak out of the drains by the park. Walk up and tap ⚔.', target: 'slime' },
+  { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They leak out of the storm drains just past the city kerb. Walk up and tap ⚔.', target: 'slime' },
   { text: 'Take a car for a spin', goal: 1, prog: () => P.stats.drives || 0, xp: 20, tip: 'Walk up to a parked car and tap Drive. Brake to stop, tap Exit to get out.', target: 'car' },
   { text: 'Light a campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Open BAG and craft a Campfire.' },
   { text: 'Hunt a snow hare', goal: 1, prog: () => P.stats.hares, xp: 25, tip: 'White hares hop around the meadows. They’re quick.', target: 'hare' },
@@ -1300,7 +1300,7 @@ function updateBoss(dt) {
   }
   if (b.kind === 'stag') return updateStag(dt);
   const tx = P.x + Math.sin(b.t * 0.4) * 30, ty = P.y - 30, d = Math.hypot(tx - b.x, ty - b.y), sp = b.rage ? 30 : 22;
-  if (d > 2 && !b.charge) { b.x += (tx - b.x) / d * Math.min(d, sp * dt); b.y += (ty - b.y) / d * Math.min(d, sp * dt); }
+  if (d > 2 && !b.charge) { const ox = b.x, oy = b.y; b.x += (tx - b.x) / d * Math.min(d, sp * dt); b.y += (ty - b.y) / d * Math.min(d, sp * dt); if (cityFloor() && inCityPx(b.x, b.y, 2)) { b.x = ox; b.y = oy; } }
   for (const q of b.queue) q.t -= dt;
   while (b.queue.length && b.queue[0].t <= 0) b.queue.shift().fn();
   if (b.charge) { // the wind-up: a growing glow and a rising tone before anything is thrown
@@ -1804,23 +1804,24 @@ const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Warden', 7
 /* ---------- camp raids: now and then a pack comes for the camp at midday. Everyone nearby fights; everyone is paid ---------- */
 let raid = null;
 const RAIDS = { 5: [[['shade', 4]], [['wolf', 3], ['shade', 2]], [['boar', 2], ['shade', 4]]], 4: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 3: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 1: [[['slime', 4]], [['wolf', 3], ['slime', 2]], [['wolf', 3], ['shade', 2]]], 2: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['boar', 3], ['shade', 2]]] };
+const raidAt = () => gateAt() || world.spawn;
 function raidSpawn(list) {
-  const c = world.spawn, a0 = rand(0, 6.28); let i = 0;
+  const c = raidAt(), a0 = rand(0, 6.28); let i = 0;
   for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y))) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
 }
 function startRaid() {
   if (raid || boss || trial || clock.hollowAt || !started) return;
-  raid = { wave: 0, wait: 5, start: time, kills: 0 }; banner('WORLD EVENT', 'CAMP UNDER ATTACK', 'Get back to camp and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
-  chat('', 'A pack is coming for the camp!', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the camp!', 'they are coming, swords out', 'hold the fire!'])), 1200);
+  raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'CAMP UNDER ATTACK', 'Get back to camp and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
+  chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A pack is coming for the camp!', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the camp!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
 function endRaid(won) {
   const r = raid; raid = null; enemies = enemies.filter(e => !e.raid);
   if (!won) { chat('', 'The raiders slip away into the wild.', 'sys'); toast('The raid is over. The pack slipped away.'); return; }
-  const here = dist(P, world.spawn) < 260 && !P.dead;
+  const here = dist(P, raidAt()) < 260 && !P.dead;
   chat('', 'The camp is safe.', 'sys');
   if (!here) { toast('The camp held without you.'); return; }
   const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; addRep(15); give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
-  banner('WORLD EVENT', 'CAMP DEFENDED', `+$${coins} · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
+  banner(cityFloor() ? 'GATE BREAK' : 'WORLD EVENT', cityFloor() ? 'GATE SEALED' : 'CAMP DEFENDED', `+$${coins} · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
   setTimeout(() => botSay(pick(bots), pick(['we held!', 'gg all', 'that was close', 'nice work everyone'])), 900);
 }
 function raidTick(dt) {
@@ -1828,7 +1829,7 @@ function raidTick(dt) {
   if (boss || trial) { endRaid(false); return; }
   if (time - raid.start > 150) { endRaid(false); return; }
   if (raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Raid · wave ${raid.wave} of ${W.length}`); } return; }
-  for (const e of enemies) if (e.raid && !e.dead && dist(e, P) > 120) { const a = Math.atan2(world.spawn.y + 20 - e.y, world.spawn.x - e.x); if (dist(e, world.spawn) > 60) move(e, Math.cos(a) * 26 * dt, Math.sin(a) * 26 * dt); } // they close on the camp
+  for (const e of enemies) if (e.raid && !e.dead && dist(e, P) > 120) { const rc = raidAt(), a = Math.atan2(rc.y + 20 - e.y, rc.x - e.x); if (dist(e, rc) > 60) move(e, Math.cos(a) * 26 * dt, Math.sin(a) * 26 * dt); } // they close on the camp
   if (!enemies.some(e => e.raid && !e.dead)) { if (raid.wave >= (RAIDS[FLOOR] || RAIDS[1]).length) endRaid(true); else raid.wait = 3; }
 }
 let trial = null;
@@ -1867,13 +1868,13 @@ function trialTick(dt) {
 }
 /* ---------- Rifts: raids for a party of three. The group finder fills your party from whoever is about, then the Rift opens at the
    ring of stones: three encounters, each a few waves and a boss with its own pattern. Loot once a week per difficulty, cash and XP always ---------- */
-const RIFT = { name: 'The Undercity Rift', sub: 'Through the fountain in Sakura Park, where Aozora forgets itself', enc: [
+const RIFT = { name: 'The Undercity Rift', sub: 'Through the Gate west of the city, where Aozora forgets itself', enc: [
   { name: 'The Static Choir', waves: [[['shade', 4]], [['shade', 3], ['wolf', 2]]], boss: ['shade', 'Conductor Vey', 240], mech: 'choir', say: 'A choir of shades hums the city’s lost street names. The Conductor wants yours.' },
   { name: 'The Glass Hound', waves: [[['wolf', 4]], [['wolf', 3], ['slime', 3]]], boss: ['wolf', 'The Glass Hound', 300], mech: 'hound', say: 'It hunts by the sound of your memories. Keep moving.' },
   { name: 'Echo of the Hollow', waves: [[['slime', 4], ['shade', 2]], [['boar', 2], ['shade', 3]]], boss: ['shade', 'Echo of the Hollow', 460], mech: 'echo', say: 'Not the Hollow. What the Hollow left behind when it broke.' }] };
 const RDIFF = [['Normal', 1, 1, 1, '#5fe0c8'], ['Hard', 8, 1.9, 2, '#8fa8ff'], ['Nightmare', 15, 3.2, 3, '#ff6a9a']]; // name, level, hp ×, loot rarity, colour
 let rift = null, riftQ = null;
-const riftAt = () => { const f = world.objects.find(o => o.fountain); return f ? { x: f.x, y: f.y } : world.trial || { x: world.spawn.x, y: world.spawn.y + 36 }; }; // the fountain in Sakura Park, else the ring of stones
+const riftAt = () => { const g = gateAt(); if (g) return g; const f = world.objects.find(o => o.fountain); return f ? { x: f.x, y: f.y } : world.trial || { x: world.spawn.x, y: world.spawn.y + 36 }; }; // the fountain in Sakura Park, else the ring of stones
 function riftWeek() { return Math.floor(clock.day / 7); }
 function riftQueue(d) {
   if (rift || riftQ) return; if (P.lvl < RDIFF[d][1]) { toast(`${RDIFF[d][0]} needs level ${RDIFF[d][1]}.`); sfx('deny'); return; }
@@ -2468,7 +2469,7 @@ const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; re
 const STORY = [
   { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 static slimes', xp: 40, gift: [['cooked', 2]],
     offer: 'Stop. Phone down, hands where I can see them. I keep the Registry: every diver who woke in Aozora, in the order they woke, ten thousand lines. Your phone shows no account. Nobody has woken here in forty days. So either my list is wrong, or you are something the city printed to walk into my office. The slimes in the drains do not fight their own. Go and break three, where I can see you.',
-    wait: 'Three slimes. They leak out of the storm drains by the park. I am watching from the window.',
+    wait: 'Three slimes. They leak out of the storm drains just past the city kerb, never inside it. I am watching from the window.',
     done: 'They went for you like they go for any of us. Good. You are a diver, then. A late one, with no line in the Registry. I will write you in at the bottom myself. Until someone finds a better word for it, you are the Unwritten.',
     sys: 'A line of violet text sits at the edge of your sight, where nobody else is looking: “Diver 10,001 found. Record incomplete. Begin.”',
     beat: 'You woke on a bench in the plaza forty days after everyone else, with a phone that has no account. Warden Ilsa could not find you in the Registry and made you prove you were a diver and not something the city made. She wrote you in at the bottom: the Unwritten.' },
@@ -2509,12 +2510,12 @@ const STORY = [
     sys: '“Bond registered. Witnesses: 1. Fading rate: reduced.”',
     beat: 'Every diver who faded had gone out alone. Nettle sent you to make a party and spar with the other divers. Her guess: fading is what happens when nobody remembers you, so the city stops keeping you.' },
   { id: 's8', ch: 8, from: 'ilsa', title: 'Under the Streets', n: 1, val: () => (P.stats.riftEnc || 0) >= 1 ? 1 : 0, goal: 'Clear the first encounter of the Undercity Rift (Phone → Social → Rifts)', xp: 150, gift: [['iron', 3], ['tonic', 1]],
-    offer: 'There is a place where Aozora forgets itself. The fountain in Sakura Park: stare into it long enough and the water stops reflecting the sky. Step through and you are under the city, in the subway that never opened. We call it the Rift. Something down there sings: a choir of shades humming the names of streets nobody remembers, and a conductor. I have not gone down since the bell. Take two people. Find a group on your phone. And look closely at what the Conductor carries. Tell me what it is.',
-    wait: 'Phone → Social → Rifts. The Rift opens at the fountain in Sakura Park. Take a group in. Purple circles on the ground are coming hits: step out of them.',
+    offer: 'There is a place where Aozora forgets itself. Past the west kerb a Gate hangs in the air: a tear of blue light that hums at night. Step through and you are under the city, in the subway that never opened. We call it the Rift. Something down there sings: a choir of shades humming the names of streets nobody remembers, and a conductor. I have not gone down since the bell. Take two people. Find a group on your phone. And look closely at what the Conductor carries. Tell me what it is.',
+    wait: 'Phone → Social → Rifts. The Rift opens at the Gate west of the city (it is on your map). Take a group in. Purple circles on the ground are coming hits: step out of them.',
     done: 'A shield, painted with a split pine. Yes. That was Corin’s. He stood in front at the bell so I could run. So it is true. The city does not only take us. It keeps what it takes and sends it back wearing a different face. Then the Hollow is made of them too. All five.',
     sys: '“Rift pattern source: diver 0031, faded. This is not in the design.” The violet text is shaking.',
     beat: 'Deep in the Undercity Rift, the Conductor of the Static Choir carried the split-pine shield of Corin, who died holding the line for Ilsa. The city keeps what it takes and sends it back. Ilsa now believes the Hollow is built from her lost crew.' },
-  { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the plaza from a raid (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
+  { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Hold a Gate break west of the city (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
     offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the city has noticed. Wolves are gathering in daylight, out past the ring road. I think it means to wipe the plaza before you reach the bell. I sell snacks, friend. Ilsa cannot be everywhere. When they come, at noon, stand in front of my shop.',
     wait: 'They come at midday. Stay near the plaza and hold all three waves.',
     done: 'We held! All of us, together. I saw the other divers form up on you without anyone asking. Do you understand what you are to them? Proof that this place can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
@@ -3182,7 +3183,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.58.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.59.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3256,7 +3257,7 @@ function spawnEnemies(dt) {
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
       const t = world.tileAt(x, y);
-      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
+      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || inCityPx(x, y, 4) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
       const far = Math.hypot(x - world.spawn.x, y - world.spawn.y) / T, tier = kind === 'hare' ? 0 : far > 58 ? 2 : far > 34 ? 1 : 0; // the wilds get harder the further you walk from town
       for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && P.lvl >= 2 && Math.random() < 0.15) giveShield(e); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
@@ -3467,7 +3468,7 @@ let duskWarned = false;
 function updateClock(dt) {
   clock.t += dt / DAY;
   if (clock.t >= 1) {
-    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false;
+    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; chat('', 'The Hollow sank back at dawn.', 'sys'); }
     if (clock.blizzard) { clock.blizzard = false; chat('', 'The blizzard has passed.', 'sys'); }
     if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
@@ -3487,7 +3488,8 @@ function updateClock(dt) {
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.35) { clock.blizzard = true; toast('A blizzard rolls in. The cold bites twice as hard.', 3200); chat('', 'A blizzard rolls in.', 'sys'); }
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
   }
-  if (clock.hollowAt && time > clock.hollowAt && !boss) summonBoss(`Night ${clock.day}: the Hollow comes for the light.`);
+  if (clock.hollowAt && time > clock.hollowAt && !boss) { if (cityFloor() && inCityPx(P.x, P.y, 2)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
+  if (boss && cityFloor() && inCityPx(P.x, P.y, -1) && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The Hollow will not follow you into the city. It sinks back to wait past the kerb.', 3200); }
   clock.night = night;
   if (!boss) music(clock.night ? 'night' : 'day');
 }
@@ -3803,7 +3805,7 @@ function draw() {
     }
   }
   if (trial) { const D = trialDef(), s = Math.floor(time - trial.start); label(ui.width / 2, ui.height * 0.345, `${D.name.toUpperCase()} · WAVE ${Math.min(D.waves.length + 1, Math.max(1, trial.wave))}/${D.waves.length + 1} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, FLOOR === 2 ? '#ffb347' : '#d9c2ff', 12); }
-  if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
+  if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)), wait = cityFloor() && inCityPx(P.x, P.y, 2); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, wait ? `▲ ${FLOORS[FLOOR].boss.toUpperCase()} WAITS BEYOND THE CITY ▲` : `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
 }
 function bubble(x, y, txt) {
   ux.font = `600 ${10 * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
@@ -3891,7 +3893,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -4013,10 +4015,38 @@ $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagat
 const SPIRE_AT = new WeakMap();
 function spireAt() {
   if (world.trial) return { x: world.trial.x, y: world.trial.y }; if (SPIRE_AT.has(world)) return SPIRE_AT.get(world);
-  const ok = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST) || (world.road && world.road[j * N + i])) return false; }
-    return !world.objects.some(o => !o.gone && (o.solid || /tree|pine|oak|birch|willow|rock/.test(o.type || '')) && Math.abs(o.x - x) < 96 && Math.abs(o.y - y) < 90); }; // open grass with nothing standing on it, so the camera sees the fight
+  const ok = openGround;
   let at = null; for (let d = 560; d < 2400 && !at; d += 32) for (let k = 0; k < 48 && !at; k++) { const an = k / 48 * Math.PI * 2 + d * 0.01, x = Math.round(world.spawn.x + Math.cos(an) * d), y = Math.round(world.spawn.y + Math.sin(an) * d * 0.85); if (ok(x, y)) at = { x, y }; }
   SPIRE_AT.set(world, at); return at;
+}
+// the city is a safe zone: monsters never spawn in it, never follow you into it, and raids, the Rift and the floor boss all
+// happen at the Gate, a tear in the air out past the city's west kerb (Solo Leveling style), never on its streets
+function inCityPx(x, y, pad = 0) { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si - 0.5) < C.EXT + 1 + pad && Math.abs(y / T - C.sj - 0.5) < C.EXT + 1 + pad; }
+const cityFloor = () => !!(world.town && world.town.city);
+const GATE_AT = new WeakMap();
+function gateAt() {
+  if (!cityFloor()) return null; if (GATE_AT.has(world)) return GATE_AT.get(world);
+  const tr = world.trial, wb = WB.site; let at = null;
+  for (let d = 640; d < 2400 && !at; d += 32) for (let k = 0; k < 40 && !at; k++) { const an = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.16, x = Math.round(world.spawn.x + Math.cos(an) * d), y = Math.round(world.spawn.y + Math.sin(an) * d * 0.85);
+    if (inCityPx(x, y, 6) || (tr && Math.hypot(tr.x - x, tr.y - y) < 300) || (wb && Math.hypot(wb.x - x, wb.y - y) < 260)) continue; if (gateGround(x, y)) at = { x, y }; }
+  GATE_AT.set(world, at); return at;
+}
+function gateGround(x, y) { // land under a 7-tile clearing, off the roads, with nothing solid or leafy right where the Gate stands
+  for (let b = -48; b <= 48; b += 16) for (let a = -48; a <= 48; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST && t !== STONE) || (world.road && world.road[j * N + i])) return false; }
+  return !world.objects.some(o => !o.gone && (o.solid || /tree|pine|oak|birch|willow|rock/.test(o.type || '')) && Math.abs(o.x - x) < 44 && Math.abs(o.y - y) < 40);
+}
+function cityGuard(dt) { // wild things that chase you to the kerb stop at the edge and fall back; deep inside, they melt away
+  if (!cityFloor()) return;
+  for (const e of enemies) { if (e.dead || e.trial || e.spire || e.rift || e.raid || !inCityPx(e.x, e.y, 0.5)) continue;
+    const C = world.town.city, dx = e.x / T - C.si - 0.5, dy = e.y / T - C.sj - 0.5;
+    if (!inCityPx(e.x, e.y, -4)) { if (Math.abs(dx) > Math.abs(dy)) e.x += Math.sign(dx) * 110 * dt; else e.y += Math.sign(dy) * 110 * dt; if (Math.random() < 0.06) burst(e.x, e.y - 8, '#8fd3ff', 3, 24, 0.4, -10); }
+    else { e.dead = true; e.gone = true; burst(e.x, e.y - 8, '#8fd3ff', 12, 40, 0.6, -20); } }
+  enemies = enemies.filter(e => !e.gone);
+}
+function openGround(x, y) {
+  const ok = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST) || (world.road && world.road[j * N + i])) return false; }
+    return !world.objects.some(o => !o.gone && (o.solid || /tree|pine|oak|birch|willow|rock/.test(o.type || '')) && Math.abs(o.x - x) < 96 && Math.abs(o.y - y) < 90); }; // open grass with nothing standing on it, so the camera sees the fight
+  return ok(x, y);
 }
 const SPIRE = initSpire({ P, T, sfx, toast, banner, burst, float, shake, save, ring: (x, y, r, col) => rings.push({ x, y, life: 0.7, max: 0.7, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),
   at: () => spireAt(), teleport: (x, y) => { closePhone(); closeTalk(); P.riding = false; if (P.car) exitCar(); P.x = x; P.y = y; cam.x = x; cam.y = y; burst(x, y - 8, '#7ab8ff', 16, 60, 0.6, -20); },
@@ -4183,7 +4213,7 @@ function gpsPlaces() {
   const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'], school: ['Classes that stick', '🏫', '#7aa8ff'], library: ['Books, lore, study', '📚', '#a77bff'], hospital: ['Treatment, pharmacy', '🏥', '#ff6a8a'], police: ['Bounty desk', '🚓', '#3de8ff'] };
   for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);
   for (const n of npcs) if (n.id === 'kaji') add('Aozora Arms', 'Guns, ammo and the bat', '🎯', '#ff7aa4', n.x / T, n.y / T + 1); else if (n.id === 'nettle') add('Nettle’s Ramen', 'Hot bowls, cheap', '🍜', '#ff9a6b', n.x / T, n.y / T + 1); else if (n.id === 'mei') add('Paws & Claws', 'Pets: shiba, cat, sky whelp', '🐾', '#ff8ad8', n.x / T, n.y / T + 1);
-  const f = world.objects.find(o => o.fountain); if (f) add('Sakura Park', 'The fountain, the Rift', '🌸', '#ff7aa4', f.x / T, f.y / T + 2.4);
+  const f = world.objects.find(o => o.fountain); if (f) add('Sakura Park', 'The fountain and the trees', '🌸', '#ff7aa4', f.x / T, f.y / T + 2.4);
   return out.sort((a, b) => a.m - b.m);
 }
 // turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
@@ -4345,6 +4375,7 @@ function mapPins() {
     else if (o.type === 'bell') out.push(['bell', ...tt(o), 'Town bell', 1]);
     else if (o.type === 'stall' && o.truck && FLOOR === 1) out.push(['food', ...tt(o), 'Food truck (buffs)', 2, '#ff8a5a']);
     else if (o.type === 'cache' && cacheOpen(o)) out.push(['chest', ...tt(o), 'Cache (found)', 0, '#9aa6bd']); }
+  { const g = gateAt(); if (g) out.push(['trial', g.x / T, g.y / T, raid ? 'Gate break!' : 'The Gate (Rift)', raid ? 5 : 3, '#c47cff']); }
   if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
   { const ts = TUNE.where(); if (ts) out.push(['tune', ts.x, ts.y, 'Tune Shop', 2, '#ff6ad5']); }
   { const v = HEIST.van, d = HEIST.drop; if (v && !v.down) out.push(['van', v.x, v.y, 'Armoured van', 3, HEIST_COL]); if (d) out.push(['drop', d.x, d.y, 'Drop-off', 3, '#5affc8']); }
@@ -4665,7 +4696,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   get burstCine() { return burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
@@ -4710,5 +4741,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

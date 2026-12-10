@@ -735,6 +735,33 @@ export async function createR3D(G) {
     const art = new T.Mesh(tagGeo.art, new T.MeshBasicMaterial({ map: tagTex(t.name, t.col, false), transparent: true, depthWrite: false, toneMapped: false })); art.position.set(0, 0.82, 0.158); g.add(art);
     const x = t.x, z = t.y; g.position.set(x, hRaw(x, z), z); g.rotation.y = Math.atan2(t.nx, t.ny); scene.add(g); return { g, ol, art };
   }
+
+  // the Gate: a tall swirling tear of blue and violet light out past the city's west kerb, where the Rift, raids and the Hollow come through
+  let gateFx = null;
+  function mkGate(v) {
+    const g = new T.Group(), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    const rg = x.createRadialGradient(128, 128, 0, 128, 128, 128); rg.addColorStop(0, 'rgba(235,240,255,1)'); rg.addColorStop(0.18, 'rgba(140,170,255,.95)'); rg.addColorStop(0.55, 'rgba(90,70,230,.75)'); rg.addColorStop(0.86, 'rgba(60,30,160,.5)'); rg.addColorStop(1, 'rgba(40,20,120,0)');
+    x.fillStyle = rg; x.fillRect(0, 0, 256, 256); x.translate(128, 128);
+    for (let arm = 0; arm < 5; arm++) { x.beginPath(); for (let k = 0; k <= 60; k++) { const f = k / 60, a = arm / 5 * Math.PI * 2 + f * 4.2, r = 10 + f * 112; k ? x.lineTo(Math.cos(a) * r, Math.sin(a) * r) : x.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      x.strokeStyle = arm % 2 ? 'rgba(190,220,255,.55)' : 'rgba(200,150,255,.5)'; x.lineWidth = 7; x.stroke(); }
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    const mk = (op, sc) => { const m = new T.Mesh(new T.CircleGeometry(2.1, 48), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); m.scale.set(sc, sc * 1.45, 1); return m; };
+    const a = mk(0.95, 1), b = mk(0.5, 1.12); const ring = new T.Mesh(new T.TorusGeometry(2.15, 0.09, 8, 72), new T.MeshBasicMaterial({ color: '#b9c8ff' })); ring.scale.set(1, 1.45, 1);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#7a6bff', transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending })); halo.scale.set(7, 9, 1);
+    const pool = new T.Mesh(new T.CircleGeometry(3.4, 40), new T.MeshBasicMaterial({ map: glowTex, color: '#6a5cff', transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending })); pool.rotation.x = -Math.PI / 2;
+    const face = new T.Group(); face.add(a, b, ring, halo); face.position.y = 2.5; g.add(face, pool);
+    const motes = []; for (let k = 0; k < 14; k++) { const m = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: k % 2 ? '#9fd0ff' : '#c49aff', transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.scale.setScalar(0.35); g.add(m); motes.push({ m, a: Math.random() * 6.28, r: 1.5 + Math.random() * 2.2, s: 0.4 + Math.random() * 0.8, h: Math.random() * 6 }); }
+    g.position.set(v.x, hRaw(v.x, v.y), v.y); scene.add(g); return { g, face, a, b, ring, halo, pool, motes };
+  }
+  function gateDraw(dt, t) {
+    const v = G.gate; if (!v) { if (gateFx) gateFx.g.visible = false; return; } const d = Math.hypot(v.x - tgt.x, v.y - tgt.z); if (d > 140 && !gateFx) return; if (!gateFx) gateFx = mkGate(v);
+    const F = gateFx; F.g.visible = d < 140 && (!chunks || chunks.visAt(v.x, v.y)); if (!F.g.visible) return; const hot = v.hot ? 1 : 0;
+    F.face.rotation.y = cam.yaw; F.a.rotation.z = -t * 0.9; F.b.rotation.z = t * 0.5; F.face.position.y = 2.5 + Math.sin(t * 1.3) * 0.1;
+    const pulse = 1 + Math.sin(t * 2.2) * 0.04 + hot * Math.sin(t * 9) * 0.05; F.face.scale.setScalar(0.72 * pulse * (1 + hot * 0.15)); F.halo.material.opacity = 0.45 + hot * 0.35 + Math.sin(t * 3) * 0.08; F.pool.material.opacity = 0.4 + hot * 0.3;
+    F.ring.material.color.set(hot ? '#ff9ad8' : '#b9c8ff');
+    for (const q of F.motes) { q.h += dt * q.s; if (q.h > 5) q.h = 0; q.a += dt * 0.6; q.m.position.set(Math.cos(q.a) * q.r, q.h, Math.sin(q.a) * q.r * 0.5); q.m.material.opacity = Math.sin(q.h / 5 * Math.PI) * 0.9; }
+    lightAt(v.x, hRaw(v.x, v.y) + 3, v.y, hot ? '#ff7ad0' : '#7a6bff', 3 + NIGHT.value * 3 + hot * 2, 9);
+  }
   function tagDraw(t) {
     const L = G.tags; if (!L) { for (const F of tagMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
     for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = tagMap.get(q.id); if (d > 80) { if (F) F.g.visible = false; continue; } if (!F) { F = mkTag(q); tagMap.set(q.id, F); }
@@ -1207,7 +1234,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
