@@ -366,14 +366,14 @@ export async function createR3D(G) {
   }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
-    W_HAIR = ['#2e3248', '#1b1b22', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'];
+    W_HAIR = ['#2e3248', '#1b1b22', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];
   const ringAt = (C, bx, by, s) => { const cx = C.si + bx * C.PITCH + 0.5, cz = C.sj + by * C.PITCH + 0.5, h = C.HB - 0.5; s = ((s % 44) + 44) % 44;
     return s < 11 ? [cx - h + s, cz - h] : s < 22 ? [cx + h, cz - h + (s - 11)] : s < 33 ? [cx + h - (s - 22), cz + h] : [cx - h, cz + h - (s - 33)]; };
   function makeWalkers() {
     walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = mobile ? 10 : 18;
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
       walkers.push({ bx: ((R() * 3) | 0) - 1, by: ((R() * 3) | 0) - 1, s: R() * 44, dir: R() < 0.5 ? 1 : -1, sp: 0.85 + R() * 0.5, x: 0, z: 0, cross: null, pause: 0,
-        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_COAT), legs: pick(W_LEGS), boots: R() < 0.5 ? '#f0f0f4' : '#2a2a30', eye: '#3b5a8a', sword: false, face: k % 5, skirt: R() < 0.3 } }); }
+        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#1e2028', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false } }); }
   }
   function tickWalkers(dt) {
     const C = world.town && world.town.city; if (!C) return;
@@ -597,8 +597,8 @@ export async function createR3D(G) {
   pg.setAttribute('position', new T.BufferAttribute(pPos, 3)); pg.setAttribute('pc', new T.BufferAttribute(pCol, 3)); pg.setAttribute('sz', new T.BufferAttribute(pSz, 1));
   const pU = { uScale: { value: 600 } };
   const pMat = new T.ShaderMaterial({ uniforms: pU, transparent: true, depthWrite: false,
-    vertexShader: 'attribute vec3 pc; attribute float sz; varying vec3 vC; uniform float uScale; void main(){ vC = pc; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.5, sz * uScale / -mv.z); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard; gl_FragColor = vec4(vC, 1.0 - smoothstep(0.12, 0.25, r) * 0.6);\n#include <colorspace_fragment>\n }' });
+    vertexShader: 'attribute vec3 pc; attribute float sz; varying vec3 vC; varying float vA; uniform float uScale; void main(){ vC = pc; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(sz * uScale / -mv.z, 1.5, 48.0); vA = smoothstep(0.5, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }', // flakes right at the lens fade rather than fill the screen
+    fragmentShader: 'varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25 || vA < 0.01) discard; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.12, 0.25, r) * 0.6) * vA);\n#include <colorspace_fragment>\n }' });
   const points = new T.Points(pg, pMat); points.frustumCulled = false; fx.add(points);
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
@@ -856,5 +856,5 @@ export async function createR3D(G) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
     x.putImageData(im, 0, 0); if (!av || avOk) pCache.set(key, c); return c;
   }
-  return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks });
+  return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks, walkers: () => walkers });
 }

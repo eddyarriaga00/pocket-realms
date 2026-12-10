@@ -6,7 +6,7 @@ import { GRAD, inkMaterial, patchAnime } from './character.js';
 import { SURF, surfPatch, cardQuad, LEAF_UV } from './surf.js';
 import { villageBody, propPiece } from './village.js';
 import { cityPiece } from './city.js';
-import { addSigns, lampPool } from './signs.js';
+import { addSigns, lampPool, glowMat, adTex, vendTex } from './signs.js';
 
 const C = new T.Color(), C2 = new T.Color();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -268,6 +268,21 @@ const modern = {
     const back = scr.clone(); back.rotation.y = Math.PI; back.position.z = -0.13;
     return grp(box(1.1, 0.12, 0.5, STEEL, 0, 0.06, 0), box(1.0, 2.2, 0.24, PANEL, 0, 1.22, 0), box(1.04, 0.06, 0.28, gm('#3de8ff'), 0, 2.34, 0), scr, back); },
 };
+// street furniture for the city's sidewalks (front faces the street, +z): sized to people 1.15 tall
+const FURN = {
+  bench() { const g = grp(); for (const sx of [-0.5, 0.5]) g.add(box(0.06, 0.3, 0.3, STEEL, sx, 0.15, 0)); for (let i = 0; i < 3; i++) g.add(box(1.2, 0.035, 0.085, '#b07a52', 0, 0.31, -0.1 + i * 0.1)); for (let i = 0; i < 2; i++) g.add(box(1.2, 0.07, 0.03, '#b07a52', 0, 0.45 + i * 0.1, -0.17)); g.add(box(1.24, 0.03, 0.03, STEEL, 0, 0.29, 0.14)); return g; },
+  vend(o) { const v = (o.n || 0) % 4, body = ['#e8eef8', '#d0405a', '#2a6ad0', '#1e2a3a'][v], f = new T.Mesh(new T.PlaneGeometry(0.6, 1.2), glowMat(vendTex(v))); f.position.set(0, 0.63, 0.251);
+    return grp(box(0.66, 1.26, 0.5, body, 0, 0.63, 0), box(0.7, 0.06, 0.54, STEEL, 0, 1.29, 0), f); },
+  bin() { return grp(cyl(0.15, 0.13, 0.42, STEEL, 0, 0.21, 0, 10), cyl(0.155, 0.155, 0.05, '#5affc8', 0, 0.32, 0, 10), cyl(0.16, 0.16, 0.04, STEEL_L, 0, 0.44, 0, 10)); },
+  hydrant() { const red = '#d0405a'; return grp(cyl(0.09, 0.1, 0.05, red, 0, 0.025, 0, 10), cyl(0.07, 0.075, 0.26, red, 0, 0.17, 0, 10), sph(0.075, red, 0, 0.31, 0, 10, 6), rot(cyl(0.035, 0.035, 0.24, STEEL_L, 0, 0.2, 0, 8), 0, 0, Math.PI / 2), rot(cyl(0.04, 0.04, 0.08, STEEL_L, 0, 0.18, 0.07, 8), Math.PI / 2)); },
+  bus() { const g = grp(box(2.4, 0.06, 0.95, PANEL, 0, 1.55, -0.05), box(2.3, 0.02, 0.85, gm('#e6eeff'), 0, 1.515, -0.05), box(2.3, 1.2, 0.03, gm('#bfe3f0', 0.35), 0, 0.85, -0.48));
+    for (const sx of [-1.15, 1.15]) g.add(box(0.06, 1.55, 0.06, STEEL, sx, 0.78, -0.48), box(0.06, 1.55, 0.06, STEEL, sx, 0.78, 0.38));
+    const ad = new T.Mesh(new T.BoxGeometry(0.05, 1.05, 0.8), [glowMat(adTex(1)), glowMat(adTex(1)), FRAME_M(), FRAME_M(), FRAME_M(), FRAME_M()]); ad.position.set(1.15, 0.8, -0.05); g.add(ad);
+    g.add(FURN.bench()); g.children[g.children.length - 1].position.set(-0.3, 0, -0.25);
+    const pole = grp(cyl(0.03, 0.03, 2.1, STEEL_L, 0, 1.05, 0, 6), cyl(0.2, 0.2, 0.04, '#2a6ad0', 0, 2.0, 0, 16)); pole.children[1].rotation.x = Math.PI / 2; pole.position.set(-1.45, 0, 0.35); g.add(pole); return g; },
+  bollards() { const g = grp(); for (const sx of [-0.7, 0, 0.7]) g.add(cyl(0.06, 0.07, 0.42, STEEL, sx, 0.21, 0, 8), cyl(0.065, 0.065, 0.04, '#ffffff', sx, 0.36, 0, 8)); return g; },
+};
+const FRAME_M = () => tm('#2a2e3a');
 function house(o, G) {
   if (o.model) return cityBuilding(o, G, o.kind);
   const face = o.face || 0, W = (face & 1) ? o.h : o.w, D = (face & 1) ? o.w : o.h, kind = o.kind, g = new T.Group(), wins = [];
@@ -317,6 +332,7 @@ export const STRUCT = {
   bldg(o, G) { return cityPiece(o.model, o.k) ? cityBuilding(o, G) : null; },
   car(o) { const g = cityPiece('car/' + o.model, 0.95, o.hue || 0); if (g) g.rotation.y = o.yaw || 0; return g; },
   tlight(o) { const g = cityPiece('roads/traffic-light', 5); if (g) g.rotation.y = ARM_ROT[o.face || 0]; return g; },
+  furn(o) { const f = FURN[o.kind]; if (!f) return null; const g = f(o); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
   lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
     const head = box(0.26, 0.3, 0.26, gm('#fff1c0'), 0, 2.05, 0), g = grp(cyl(0.12, 0.16, 0.2, tm(STONE_D), 0, 0.1, 0, 6), cyl(0.045, 0.06, 1.9, tm(IRON), 0, 1.05, 0, 6), box(0.36, 0.06, 0.36, tm(IRON), 0, 1.88, 0), head, cone(0.3, 0.22, tm(IRON), 0, 2.32, 0, 4)); let lit = null;
     g.userData.tick = () => { const n = G.clock && (G.clock.night || G.clock.t > 0.6); if (n !== lit) { lit = n; head.material = gm(n ? '#ffe9a0' : '#cfd6e6'); } }; g.userData.light = () => lit ? ['#ffcf7a', 3.4, 2.0, 8] : null; return g; },

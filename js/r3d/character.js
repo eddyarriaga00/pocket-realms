@@ -108,7 +108,7 @@ function bodyMaterial(look) {
   const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#f0c04a', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0'].map(c => c && C(c));
   pal[3] = pal[2].clone().multiplyScalar(0.74);
   const m = new T.MeshToonMaterial({ gradientMap: GRAD });
-  const flags = (look.sleeves === false ? 1 : 0) + (look.gloves === false ? 2 : 0) + (look.skirt ? 4 : 0);
+  const flags = (look.sleeves === false ? 1 : 0) + (look.gloves === false ? 2 : 0) + (look.skirt ? 4 : 0) + (look.modern ? 8 + (look.modern === 2 ? 16 : 0) + (look.modern === 3 ? 32 : 0) + (look.modern === 4 ? 64 : 0) : 0);
   m.onBeforeCompile = sh => {
     sh.uniforms.uPal = { value: pal }; sh.uniforms.uFlags = { value: flags }; m.userData.sh = sh;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 part;\nvarying vec3 vRest;\nflat varying vec2 vPart;')
@@ -132,8 +132,49 @@ vec3 torso(float y, float ax, float z) {
   if (ax > 0.128) coat *= 0.9;
   return y < 1.115 ? uPal[3] : coat;
 }
+// street clothes for the modern city. flags: 8 on; +16 an open jacket over a printed tee; +32 a tee with bare arms;
+// +64 a long coat. Palette: 2 the top, 10 the tee, 4 an accent, 5 the jeans or trousers, 6 the trainers
+vec3 street(float r, float tv, float ax, float y, float z) {
+  bool jacket = (uFlags & 16) != 0, tee = (uFlags & 32) != 0, coat = (uFlags & 64) != 0, hoodie = !jacket && !tee && !coat;
+  vec3 top = uPal[2], shirt = uPal[10], acc = uPal[4], jean = uPal[5], shoe = uPal[6];
+  float rib = 0.88 + 0.12 * step(0.5, fract(vRest.x * 140.0));
+  if (r > 4.5) { if (r < 5.5) { gHair = 1.0; return uPal[1] * (0.8 + 0.24 * smoothstep(1.85, 2.2, y)); } if (r < 6.5) return vec3(0.97, 0.97, 0.99); return vec3(0.16, 0.1, 0.12); }
+  if (r > 2.5) { if (y < 0.035) return vec3(0.94, 0.95, 0.97); if (y < 0.05) return acc; return shoe; } // trainers: white cupsole, a coloured welt
+  bool arm = ax > 0.2 && y > 1.2;
+  if (r < 0.5 && arm) {
+    if (ax > 0.735) { gSkin = 1.0; return uPal[0]; }
+    if (tee && ax > 0.36) { gSkin = 1.0; return uPal[0]; }
+    if (tee) return ax > 0.345 ? shirt * 0.85 : shirt;
+    if (ax > 0.69) return top * 0.8 * rib;                              // ribbed cuff
+    if (jacket && ax > 0.44 && ax < 0.47) return acc;                    // a stripe down the sleeve
+    return top * (ax < 0.34 ? 0.92 : 1.0);
+  }
+  float yLeg = coat ? 0.62 : 0.9;
+  if (y < yLeg && (r < 0.5 || r > 1.5)) { // legs: trainers, a white sock line, jeans with a hem, faded knees and a side seam
+    if (y < 0.035) return vec3(0.94, 0.95, 0.97); if (y < 0.05) return acc; if (y < 0.13) return z > 0.08 && y > 0.09 ? shoe * 1.12 : shoe;
+    if (y < 0.15) return vec3(0.92);
+    if (y < 0.175) return jean * 0.78;
+    float fade = 1.0 + 0.16 * exp(-pow((y - 0.5) * 9.0, 2.0)) * step(0.0, z);
+    if (abs(ax - 0.09) > 0.075 && abs(ax - 0.09) < 0.083) return jean * 0.72;
+    if (coat && y > 0.5) return top * 0.9;
+    return jean * fade;
+  }
+  if (y > 1.108 && y < 1.19) { if (hoodie) return top * 0.8 * rib; if (coat) return top * 0.86; if (ax < 0.04 && z > 0.0) { gMetal = 1.0; return vec3(0.75, 0.78, 0.85); } return vec3(0.12, 0.12, 0.15); }
+  if (y < 1.108) return coat ? top * 0.92 : jean;
+  if (y < 1.655 || (ax > 0.085 && y < 1.72) || r > 0.5) {
+    if (y > 1.6 && hoodie) return top * 0.84;                             // the hood bunched round the neck
+    if (hoodie) { if (z > 0.0 && y > 1.2 && y < 1.36 && ax < 0.11) return (ax > 0.1 || y > 1.35) ? top * 0.72 : top * 0.9; // the front pocket
+      if (z > 0.0 && abs(ax - 0.035) < 0.005 && y > 1.42 && y < 1.6) return vec3(0.95); return top; }
+    if (jacket || coat) { if (z > 0.0 && ax < 0.075) { vec2 pq = vec2(ax, y - 1.43); if (length(pq) < 0.045) return acc; if (length(pq) < 0.055) return vec3(0.95); return shirt; }
+      if (z > 0.0 && ax < 0.085) { gMetal = 1.0; return vec3(0.7, 0.74, 0.82); } if (y > 1.58) return top * 0.8; return top; }
+    if (z > 0.0) { vec2 pq = vec2(ax, y - 1.43); if (length(pq) < 0.05) return acc; if (abs(length(pq) - 0.065) < 0.006) return acc * 0.8; } // a printed tee
+    return y > 1.62 ? shirt * 0.85 : shirt;
+  }
+  gSkin = y > 1.74 ? 2.0 : 1.0; return uPal[0];
+}
 vec3 pocketColor() {
   float r = vPart.x, tv = vPart.y, ax = abs(vRest.x), y = vRest.y, z = vRest.z;
+  if ((uFlags & 8) != 0) return street(r, tv, ax, y, z);
   bool belt = y > 1.108 && y < 1.19;
   if (r < 0.5) {
     if (ax > 0.2 && y > 1.2) { // the arm: epaulette, upper band, a deep cuff with two gold lines, the glove
@@ -334,7 +375,15 @@ export function makeCharacter(look = {}) {
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
   }
   ch.eyes = makeEyes(ch, look); makeHair(ch, look, style);
-  { // jewellery and armour: the little asymmetric pieces that make an outfit read as designed
+  if (look.modern) { // street gear instead of armour: headphones, a backpack or a cross-body bag, sometimes a cap
+    const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest); const dark = toon('#23262f'), accM = toon(look.trim || '#3de8ff'), ink2 = inkMaterial(0.006, 0x1a1c26), g = look.gear || 0;
+    if (g === 1) { const band = new T.Mesh(new T.TorusGeometry(0.205, 0.016, 6, 18, Math.PI), dark); band.position.set(0, 1.95, -0.01); const cups = [-1, 1].map(sx => { const c = new T.Mesh(new T.CylinderGeometry(0.055, 0.055, 0.04, 12), accM); c.rotation.z = Math.PI / 2; c.position.set(sx * 0.205, 1.93, -0.01); return c; }); ch.face.add(band, ...cups); }
+    if (g === 2) { const pack = new T.Mesh(new T.BoxGeometry(0.26, 0.3, 0.12), toon(look.legs || '#2e3e5e')); pack.position.set(0, 1.42, -0.2); const pi = new T.Mesh(pack.geometry, ink2); pi.position.copy(pack.position); const fl = new T.Mesh(new T.BoxGeometry(0.2, 0.1, 0.02), accM); fl.position.set(0, 1.36, -0.265); rest.add(pack, pi, fl);
+      for (const sx of [-1, 1]) { const st = new T.Mesh(new T.BoxGeometry(0.035, 0.32, 0.02), dark); st.position.set(sx * 0.1, 1.48, 0.125); st.rotation.x = -0.12; rest.add(st); } }
+    if (g === 3) { const bag = new T.Mesh(new T.BoxGeometry(0.15, 0.11, 0.05), accM); bag.position.set(0.17, 1.14, 0.1); bag.rotation.y = 0.7; const bi = new T.Mesh(bag.geometry, ink2); bi.position.copy(bag.position); bi.rotation.copy(bag.rotation);
+      const strap = new T.Mesh(new T.BoxGeometry(0.03, 0.62, 0.015), dark); strap.position.set(0.02, 1.4, 0.128); strap.rotation.z = 0.62; rest.add(bag, bi, strap); }
+    if (look.cap) { const cap = new T.Mesh(new T.SphereGeometry(0.215, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), toon(look.cap)); cap.position.set(0, 2.0, -0.01); cap.scale.set(1.02, 0.72, 1.05); const brim = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.018, 14, 1, false, -Math.PI / 2, Math.PI), toon(look.cap)); brim.position.set(0, 2.02, 0.12); brim.scale.z = 1.3; ch.face.add(cap, brim); }
+  } else { // jewellery and armour: the little asymmetric pieces that make an outfit read as designed
     const acc = look.accent || look.eye || '#3a7be0', gold = toon('#f0c04a', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) }), ink2 = inkMaterial(0.006, 0x241a26);
     const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest);
     // a glowing gem in a gold ring at the hip, on a short chain
@@ -352,7 +401,7 @@ export function makeCharacter(look = {}) {
     if (style === 'twin') for (const s2 of [-1, 1]) { const bow = new T.Group(); for (const q of [-1, 1]) { const w = new T.Mesh(new T.ConeGeometry(0.04, 0.085, 4), toon(acc, { side: T.DoubleSide })); w.rotation.z = q * Math.PI / 2; w.position.x = q * 0.04; w.scale.z = 0.4; bow.add(w); } bow.add(new T.Mesh(new T.SphereGeometry(0.016, 6, 5), gold)); bow.position.set(s2 * 0.2, 2.1, -0.07); bow.rotation.y = s2 * 1.2; ch.face.add(bow); }
     else if (look.pin !== false) { const pin = new T.Mesh(new T.OctahedronGeometry(0.034, 0), gold); pin.scale.set(1, 1, 0.4); pin.position.set(0.16, 2.02, 0.13); pin.rotation.set(0, 0.9, 0.5); const pg = new T.Mesh(new T.OctahedronGeometry(0.014, 0), gemM); pg.position.copy(pin.position).add(new T.Vector3(0.008, 0, 0.012)); ch.face.add(pin, pg); }
   }
-  if (look.tails !== false) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
+  if (look.tails !== false && !look.modern) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
     const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#f0c04a'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
     for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : j === YS - 1 ? cg2 : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
     for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }

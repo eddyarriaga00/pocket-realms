@@ -20,7 +20,7 @@ function bladeTex(word, col) {
     for (let i = 0; i < n; i++) { const y = 30 + (h - 60) * (i + 0.5) / n; x.shadowBlur = 18; x.fillStyle = col; x.fillText(word[i], w / 2, y); x.shadowBlur = 4; x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText(word[i], w / 2, y); }
   }); TEX.set(k, t); return t;
 }
-function adTex(i) {
+export function adTex(i) {
   const k = 'ad' + i; if (TEX.has(k)) return TEX.get(k); const [name, sub, col, bg] = ADS[i];
   const t = canvas(512, 256, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, bg); g.addColorStop(1, '#05060c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -35,7 +35,7 @@ function adTex(i) {
 }
 // a screen that plays: scrolling bars and a sweep of light across the ad
 const MATS = new Map();
-function glowMat(tex, screen = false) {
+export function glowMat(tex, screen = false) {
   const k = tex.uuid + screen; if (MATS.has(k)) return MATS.get(k);
   const m = new T.MeshBasicMaterial({ map: tex });
   m.onBeforeCompile = s => { s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME;
@@ -90,3 +90,19 @@ export function carLights(g, len = 1.2, w = 0.42, y = 0.42) {
   const b = new T.Mesh(BEAM_G, BEAM); b.position.set(0, 0.05, len + 2.6); b.renderOrder = 2; g.add(b);
 }
 export function tickGlow(n) { POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
+
+// the front of a drinks machine: a lit header, three shelves of cans and bottles with price tags, the buttons and the slot
+export function vendTex(v = 0) {
+  const k = 'v' + v; if (TEX.has(k)) return TEX.get(k); const body = ['#e8eef8', '#d0405a', '#2a6ad0', '#1e2a3a'][v % 4], head = ['#3de8ff', '#ffffff', '#ff4fa3', '#5affc8'][v % 4];
+  const t = canvas(128, 256, (x, w, h) => {
+    x.fillStyle = body; x.fillRect(0, 0, w, h); x.fillStyle = '#0d1220'; x.fillRect(8, 8, w - 16, 150);
+    x.fillStyle = head; x.fillRect(8, 8, w - 16, 22); x.fillStyle = '#0d1220'; x.font = `900 15px ${FONT}`; x.textAlign = 'center'; x.fillText('DRINKS', w / 2, 25);
+    const can = ['#ff4fa3', '#3de8ff', '#ffffff', '#5affc8', '#a77bff', '#ff5a6e', '#7aa8ff', '#f0f4fa'];
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) { const cx = 16 + i * 17.5, cy = 40 + row * 40, c = can[(row * 3 + i * 5 + v) % can.length];
+      x.fillStyle = c; x.fillRect(cx, cy, 12, 24); x.fillStyle = 'rgba(255,255,255,0.55)'; x.fillRect(cx + 2, cy + 2, 3, 20); x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(cx, cy + 9, 12, 4);
+      x.fillStyle = '#5affc8'; x.fillRect(cx + 1, cy + 28, 10, 4); }
+    x.fillStyle = 'rgba(255,255,255,0.15)'; x.beginPath(); x.moveTo(8, 8); x.lineTo(60, 8); x.lineTo(8, 120); x.fill(); // glare on the glass
+    x.fillStyle = '#20252f'; x.fillRect(84, 170, 30, 40); x.fillStyle = '#5affc8'; x.fillRect(88, 176, 22, 8); x.fillStyle = '#9aa3b4'; x.fillRect(94, 192, 10, 12);
+    x.fillStyle = '#10141c'; x.fillRect(14, 214, 64, 30); x.fillStyle = '#2a3040'; x.fillRect(18, 218, 56, 22);
+  }); TEX.set(k, t); return t;
+}
