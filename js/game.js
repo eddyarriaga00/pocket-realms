@@ -326,9 +326,10 @@ function nearObjects(x, y, rad, fn) {
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) fn(o);
 }
+let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
 const LOW = new Set(['rock', 'bush', 'cache', 'fire', 'well', 'stall', 'qboard', 'bell']); // things you can hop over
 function blocked(x, y, r, hop) {
-  for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b))) return true; // bridges (and frost floes) carry you over water
+  for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
   let hit = false;
   nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.type === 'block' ? Math.abs(o.x - x) < 8 + r * 0.8 && Math.abs(o.y - y) < 8 + r * 0.6 : (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2)) hit = true; }); // building tiles are square, so walls are flat to slide along and leave no pockets
   return hit;
@@ -344,6 +345,9 @@ function unstick() { if (!blocked(P.x, P.y, 4)) return false; for (let r = 6; r 
 // the player's feet: walk, slide round what is tall, and hop over what is low
 function walk(dx, dy, dt) {
   if (P.pk && PK.walk(dx, dy, dt, 64)) return;
+  swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { walkIn(P.swim ? dx * 0.6 : dx, P.swim ? dy * 0.6 : dy, dt); } finally { swimPass = false; }
+}
+function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
     if (P.jT <= 0) { P.jz = 0; P.jT = 0; sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
@@ -764,6 +768,7 @@ function attack() {
   if (P.dead) return;
   if (buildOn) { paint(true); return; }
   if (PK.plunge()) return; // gliding: attack turns into a plunge
+  if (P.swim) return; // no swinging a blade while you swim
   if (P.atkCd > 0 || P.art) { P.buf = 0.28; return; } // buffered: a tap mid-swing (or mid-art) fires as soon as the swing allows
   doAttack();
 }
@@ -898,6 +903,19 @@ function fireTick(dt) {
   setMark({ x: +s.x.toFixed(2), y: +s.y.toFixed(2) }); sfx('slamWarn');
   const has = (P.party || []).some(id => ['hydro', 'cryo'].includes((PARTY.HEROES[id] || {}).el));
   toast(has ? '🔥 A fire broke out nearby! It is marked on your map. Put it out with a Hydro or Cryo hero.' : '🔥 A fire broke out nearby! Only Hydro or Cryo can put it out: add one to your party in the Heroes app.', 4200);
+}
+// swimming: step off the shore and you swim, slowly, low in the water. A stamina ring drains while you are in; run dry
+// and you are hauled back to the last dry ground you stood on, a little worse for it
+let swimSfx = 0, rippleT = 0;
+function swimTick(dt) {
+  if (P.stam === undefined) P.stam = 100;
+  const k = tkey(P.x, P.y), wet = SWIM_FLOORS.has(FLOOR) && !P.pk && !P.car && !P.dead && solidTile(world.tileAt(P.x, P.y)) && !bridgeSet.has(k) && !ice.has(k);
+  if (wet && !P.swim) { P.swim = true; sfx('splash'); burst(P.x, P.y, '#e8f6ff', 14, 60, 0.5, -40); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 22, col: '#e8f6ff' }); if (!P.stats.swamTip) { P.stats.swamTip = 1; toast('Swimming! Watch the stamina ring beside you; get back to dry land before it runs out.', 3400); } }
+  if (!wet) { if (P.swim) { P.swim = false; sfx('splash'); } if (!P.pk && !P.car && !P.dead && !solidTile(world.tileAt(P.x, P.y))) P.lastLand = { x: P.x, y: P.y }; P.stam = Math.min(100, P.stam + dt * 28); return; }
+  const mv = P.moving; P.stam -= dt * (mv ? 6.5 : 3); P.stats.swum = (P.stats.swum || 0) + dt;
+  if ((rippleT -= dt) <= 0) { rippleT = mv ? 0.3 : 0.8; rings.push({ x: P.x, y: P.y, life: 0.9, max: 0.9, r: mv ? 16 : 11, col: '#dff3ff' }); }
+  if (mv && (swimSfx -= dt) <= 0) { swimSfx = 0.62; sfx('stroke'); burst(P.x + Math.cos(P.angle) * 6, P.y + Math.sin(P.angle) * 6, '#eaf7ff', 4, 30, 0.3, -30); }
+  if (P.stam <= 0) { const L = P.lastLand || world.spawn; P.swim = false; P.stam = 35; P.x = L.x; P.y = L.y; P.hp = Math.max(1, P.hp - Math.round(P.maxHp * 0.15)); flash = 0.3; sfx('hurt'); unstick(); toast('Too tired to swim. You were hauled back to shore.', 2800); }
 }
 let stormT = 5; const strikes = [];
 function stormTick(dt) {
@@ -3310,7 +3328,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); SHARDS.tick(dt, time); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3336,7 +3354,7 @@ function update(dt) {
     else { const k = Math.min(1, dt * (ix * ix + iy * iy > (P.vx || 0) ** 2 + (P.vy || 0) ** 2 ? 16 : 22)); P.vx = (P.vx || 0) + (ix - (P.vx || 0)) * k; P.vy = (P.vy || 0) + (iy - (P.vy || 0)) * k; if (Math.hypot(P.vx, P.vy) < 0.015) P.vx = P.vy = 0; ix = P.vx; iy = P.vy; }
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
     if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt);
-    if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK); stepT -= dt; if (stepT <= 0) { stepT = 0.28 / (1 + 0.35 * P.sprintK); sfx('step'); if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0); } }
+    if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK); stepT -= dt; if (stepT <= 0 && !P.swim) { stepT = 0.28 / (1 + 0.35 * P.sprintK); sfx('step'); if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0); } }
     reloadTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
@@ -3556,7 +3574,10 @@ function draw() {
   if (started) for (const b of bots) if (inView(b.x, b.y)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { if (r3 && !inView(p.rx, p.ry)) continue; const [x, y, d] = toS(p.rx, p.ry, 22); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title && !(r3 && d > 9) ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10 * ls(d)); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y, 22); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#92f9e7', 10); // in 3D you are the one in the middle: no name tag needed
-    if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say); }
+    if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say);
+    if (P.stam !== undefined && P.stam < 99.5) { const [sx2, sy2] = toS(P.x, P.y, 4), R = 9 * DPR, cx = sx2 + 30 * DPR, cy = sy2 - 26 * DPR, k = Math.max(0, P.stam / 100); // the stamina ring, Genshin style
+      ux.lineWidth = 3.2 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.55)'; ux.beginPath(); ux.arc(cx, cy, R, 0, 7); ux.stroke();
+      ux.strokeStyle = k < 0.25 ? (Math.sin(time * 16) > 0 ? '#ff5a7a' : '#ff9aae') : '#5fe0c8'; ux.beginPath(); ux.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; } }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y, 24), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
   if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y, 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
@@ -4255,7 +4276,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
