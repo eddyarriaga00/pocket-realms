@@ -10,8 +10,8 @@ export function initPass(api) {
   const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
   const STAT = { kills: () => P.stats.kills || 0, comms: () => P.stats.comms || 0, clears: () => P.stats.dailyClears || 0, prism: () => P.stats.wbKills || 0, heists: () => P.stats.heists || 0,
     chests: () => (P.stats.chests || []).length, races: () => P.stats.races || 0, trials: () => P.stats.trials || 0, jumps: () => P.stats.jumps || 0, shards: () => (P.stats.shards || []).length,
-    reacts: () => sum(P.stats.reacts), shields: () => P.stats.shields || 0, bursts: () => P.stats.storms || 0, photos: () => P.stats.photos || 0, warps: () => P.stats.warps || 0 };
-  const EARN = { kills: 2, comms: 40, clears: 80, prism: 150, heists: 120, chests: 12, races: 40, trials: 40, jumps: 25, shards: 20 }; // pass XP for each one
+    reacts: () => sum(P.stats.reacts), shields: () => P.stats.shields || 0, bursts: () => P.stats.storms || 0, photos: () => P.stats.photos || 0, warps: () => P.stats.warps || 0, beats: () => P.stats.beats || 0, pdodges: () => P.stats.pdodges || 0 };
+  const EARN = { kills: 2, comms: 40, clears: 80, prism: 150, heists: 120, chests: 12, races: 40, trials: 40, jumps: 25, shards: 20, beats: 30, pdodges: 6 }; // pass XP for each one
   const WEEK = {
     foes: { t: 'Defeat 60 foes', n: 60, s: 'kills', ic: '⚔', col: '#ff6a8a' }, chests: { t: 'Open 6 chests', n: 6, s: 'chests', ic: '▣', col: '#ffb38a' },
     heist: { t: 'Pull off a heist', n: 1, s: 'heists', ic: '$', col: '#ff4f7b' }, prism: { t: 'Defeat the Aether Prism', n: 1, s: 'prism', ic: '◈', col: '#8ff6ff' },
@@ -19,6 +19,7 @@ export function initPass(api) {
     trial: { t: 'Clear 2 time trials', n: 2, s: 'trials', ic: '⏱', col: '#5fb8ff' }, jump: { t: 'Land 4 stunt jumps', n: 4, s: 'jumps', ic: '⤴', col: '#ff9a6b' },
     comms: { t: 'Complete 12 commissions', n: 12, s: 'comms', ic: '✓', col: '#5fe0c8' }, shields: { t: 'Break 8 elemental shields', n: 8, s: 'shields', ic: '⬡', col: '#4fb4ff' },
     burst: { t: 'Unleash 10 elemental bursts', n: 10, s: 'bursts', ic: '✺', col: '#ff7aa8' }, photo: { t: 'Take 3 photos', n: 3, s: 'photos', ic: '◉', col: '#c9b8ff' },
+    beat: { t: 'Play 3 songs in Neon Beat', n: 3, s: 'beats', ic: '♪', col: '#ff6ad5' }, pdodge: { t: 'Land 10 perfect dodges', n: 10, s: 'pdodges', ic: '⚡', col: '#a36bff' },
   };
   // the track: glass, cash and talent Essence on most tiers, Shine every third, a relic every fifth, big glass at 10 / 20 / 30, the paint at 40
   const reward = L => L === MAX ? { k: 'paint', n: 1, name: 'Aurora paint', sub: 'for the Kaze 600', ic: '✧', col: '#5fe0c8', big: true }
@@ -31,6 +32,7 @@ export function initPass(api) {
   function S() {
     let s = P.stats.pass; const n = seasonNo();
     if (!s || s.season !== n) { const base = {}; for (const k in STAT) base[k] = STAT[k](); s = P.stats.pass = { season: n, base, bonus: 0, claimed: [], week: -1, wk: [] }; }
+    for (const k in STAT) if (s.base[k] === undefined) s.base[k] = STAT[k](); // stats added since the season began count from now
     const w = weekNo(); if (s.week !== w) { // six missions for the week, seeded by its number so a reload keeps them
       const keys = Object.keys(WEEK), pick = []; let r = (w * 2654435761) >>> 0; for (let g = 0; pick.length < 6 && g < 300; g++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; const k = keys[(r >>> 16) % keys.length]; if (!pick.includes(k)) pick.push(k); }
       s.week = w; s.wk = pick.map(k => ({ k, base: STAT[WEEK[k].s](), done: false })); }

@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
+import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
@@ -900,6 +901,18 @@ export async function createR3D(G) {
     // the trail: glowing motes along the ground from your feet toward what matters most nearby, flowing away from you
     const TN = 44, tGeo = new T.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2), tMat = add({ map: glowTex }), trail = []; for (let i = 0; i < TN; i++) { const q = new T.Mesh(tGeo, tMat); q.visible = false; sightScene.add(q); trail.push(q); }
     return { ring, ring2, pool, veil, trail, tMat, TN }; };
+  // Flash Step afterimages: on a perfect dodge, three frozen violet copies of you peel off along the dash and fade out
+  const pdGhosts = []; let pdWas = 0, pdQ = 0, pdNext = 0;
+  function pdGhostDraw(dt, t) {
+    const pd = G.pd || 0; if (pd > 0 && pdWas <= 0) { pdQ = 3; pdNext = 0; } pdWas = pd;
+    const c = chars.get(G.P), src = c && (c.skin ? c.skin.root : c.ch.root);
+    if (pdQ > 0 && src && src.visible && (pdNext -= dt) <= 0) { pdQ--; pdNext = 0.06;
+      try { const g = skClone2(src), mat = new T.MeshBasicMaterial({ color: pdQ % 2 ? '#a36bff' : '#6f8dff', transparent: true, opacity: 0.55, depthWrite: false, fog: false, toneMapped: false });
+        g.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } if (o.isSprite || o.isLight) o.visible = false; });
+        g.position.copy(src.position); g.quaternion.copy(src.quaternion); g.scale.copy(src.scale); scene.add(g); pdGhosts.push({ g, mat, t: 0 }); } catch (e) { pdQ = 0; } }
+    for (let i = pdGhosts.length - 1; i >= 0; i--) { const q = pdGhosts[i]; q.t += dt; q.mat.opacity = 0.55 * Math.max(0, 1 - q.t / 0.7); q.g.scale.multiplyScalar(1 + dt * 0.06);
+      if (q.t > 0.7) { scene.remove(q.g); q.mat.dispose(); pdGhosts.splice(i, 1); } }
+  }
   function sightDraw(t) {
     const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
     const F = foc(), px = F.x / TS, pz = F.y / TS, y0 = gy(F.x, F.y), w = S.wave, rk = Math.max(0, 1 - w / 100) * k; sightFx.veil.material.uniforms.a.value = post && post.on ? 0 : 0.5 * k;
@@ -1159,7 +1172,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1456,6 +1469,7 @@ export async function createR3D(G) {
     paintCache.set(model, out); return out; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   api.postOn = () => { if (post) post.on = true; slowT = -1e9; };
+  api.pdGhosts = () => pdGhosts.length;
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.zoom = d => { cam.dist = cam.distT = d; };
