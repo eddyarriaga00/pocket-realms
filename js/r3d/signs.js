@@ -3,6 +3,8 @@
 // pass turns them into neon. No yellow anywhere: pinks, cyans, violets, reds, mint and white.
 import * as T from 'three';
 import { CITY, NIGHT, CTIME } from './city.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GRAD } from './character.js';
 
 const NEON = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#7aa8ff', '#ff8ad8', '#ffffff'];
 const BLADE = ['RAMEN', 'HOTEL', 'CAFE', 'KARAOKE', 'BAR', 'ARCADE', '24H', 'SUSHI', 'CLUB', 'NOODLE', 'BOOKS', 'GYM', 'PHONE', 'DINER', 'MANGA', 'TEA'];
@@ -51,6 +53,7 @@ const box = (w, h, d, mats) => new T.Mesh(new T.BoxGeometry(w, h, d), mats);
 export function addSigns(g, model, k, seed) {
   const p = CITY.parts[model.replace('/', '')]; if (!p) return; const bb = p.geo.boundingBox, sx = (bb.max.x - bb.min.x) * k, sz = (bb.max.z - bb.min.z) * k, H = bb.max.y * k, cx = (bb.max.x + bb.min.x) / 2 * k, fz = bb.max.z * k;
   const r = i => { const s = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return s - Math.floor(s); };
+  if (/commercial/.test(model)) roofKit(g, p.geo, k, bb, r);
   if (/suburban|industrial/.test(model)) return;
   // a neon blade sign sticking out from a front corner
   if (H > 4.4 && r(1) < 0.8) {
@@ -89,7 +92,7 @@ export function carLights(g, len = 1.2, w = 0.42, y = 0.42) {
   for (const s of [-1, 1]) { const h = new T.Mesh(LAMP_G, HEAD); h.position.set(s * w, y, len); g.add(h); const t = new T.Mesh(LAMP_G, TAIL); t.position.set(s * w, y + 0.05, -len); g.add(t); }
   const b = new T.Mesh(BEAM_G, BEAM); b.position.set(0, 0.05, len + 2.6); b.renderOrder = 2; g.add(b);
 }
-export function tickGlow(n) { POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
+export function tickGlow(n, t = 0) { BLINK.color.setRGB((Math.sin(t * 3.2) > 0.55 ? 1 : 0.18) * (1 + 2.5 * n), 0.06, 0.12); POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
 
 // the front of a drinks machine: a lit header, three shelves of cans and bottles with price tags, the buttons and the slot
 export function vendTex(v = 0) {
@@ -105,4 +108,28 @@ export function vendTex(v = 0) {
     x.fillStyle = '#20252f'; x.fillRect(84, 170, 30, 40); x.fillStyle = '#5affc8'; x.fillRect(88, 176, 22, 8); x.fillStyle = '#9aa3b4'; x.fillRect(94, 192, 10, 12);
     x.fillStyle = '#10141c'; x.fillRect(14, 214, 64, 30); x.fillStyle = '#2a3040'; x.fillRect(18, 218, 56, 22);
   }); TEX.set(k, t); return t;
+}
+
+// the roofline: air-con units, a water tank, vents and on the tall ones an antenna with a blinking red light. Each piece is
+// dropped onto the model's real roof (a ray straight down) and only kept where the roof is flat; one mesh per building
+const RC = new T.Raycaster(), DOWN = new T.Vector3(0, -1, 0), PROBE = new T.Mesh(undefined, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+export const BLINK = new T.MeshBasicMaterial({ color: '#ff2a48' });
+const ROOF_M = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD });
+function roofY(x, z) { RC.set(new T.Vector3(x, 500, z), DOWN); const h = RC.intersectObject(PROBE, false)[0]; return h ? h.point.y : -1; }
+function painted(geo, hex) { const c = new T.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new T.BufferAttribute(a, 3)); if (geo.index) geo = geo.toNonIndexed(); return geo; }
+function roofKit(g, geo, k, bb, r) {
+  PROBE.geometry = geo; PROBE.scale.setScalar(k); PROBE.updateMatrixWorld(true);
+  const x0 = bb.min.x * k, x1 = bb.max.x * k, z0 = bb.min.z * k, z1 = bb.max.z * k, H = bb.max.y * k, parts = [];
+  const put = (gg, x, y, z, ry = 0) => { gg.rotateY(ry); gg.translate(x, y, z); parts.push(gg); };
+  const flatAt = (x, z, w) => { const y = roofY(x, z); if (y < H * 0.45) return -1; for (const [a, b] of [[-w, -w], [w, -w], [-w, w], [w, w]]) if (Math.abs(roofY(x + a, z + b) - y) > 0.06) return -1; return y; };
+  let tries = 0, n = 0, want = 2 + ((r(20) * 4) | 0);
+  while (n < want && tries++ < 14) { const x = x0 + (x1 - x0) * (0.2 + 0.6 * r(30 + tries)), z = z0 + (z1 - z0) * (0.2 + 0.6 * r(50 + tries)), y = flatAt(x, z, 0.4); if (y < 0) continue; n++;
+    const q = r(70 + tries);
+    if (q < 0.55) { put(painted(new T.BoxGeometry(0.7, 0.45, 0.55), '#c9ced8'), x, y + 0.225, z, r(90 + tries) < 0.5 ? 0 : Math.PI / 2); put(painted(new T.CylinderGeometry(0.17, 0.17, 0.03, 12), '#3a4050'), x, y + 0.46, z); } // an air-con unit, fan on top
+    else if (q < 0.8) { put(painted(new T.CylinderGeometry(0.42, 0.42, 0.8, 12), '#8d97ab'), x, y + 0.75, z); put(painted(new T.ConeGeometry(0.46, 0.25, 12), '#5c667c'), x, y + 1.27, z); for (const [a, b] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) put(painted(new T.BoxGeometry(0.05, 0.35, 0.05), '#3b4252'), x + a, y + 0.175, z + b); } // a water tank on legs
+    else { put(painted(new T.BoxGeometry(0.4, 0.3, 0.4), '#9aa3b4'), x, y + 0.15, z); put(painted(new T.CylinderGeometry(0.1, 0.1, 0.35, 8), '#6a7386'), x, y + 0.45, z); } } // a vent
+  if (H > 9) { const x = (x0 + x1) / 2 + (x1 - x0) * 0.15 * (r(110) - 0.5), z = (z0 + z1) / 2 + (z1 - z0) * 0.15 * (r(111) - 0.5), y = roofY(x, z); if (y > H * 0.8) { const ah = 1.6 + r(112) * 1.4;
+    put(painted(new T.CylinderGeometry(0.04, 0.06, ah, 6), '#c9ced8'), x, y + ah / 2, z); put(painted(new T.BoxGeometry(0.5, 0.04, 0.04), '#c9ced8'), x, y + ah * 0.6, z);
+    const l = new T.Mesh(new T.SphereGeometry(0.09, 8, 6), BLINK); l.position.set(x, y + ah + 0.05, z); g.add(l); } }
+  if (!parts.length) return; const m = new T.Mesh(mergeGeometries(parts), ROOF_M); m.castShadow = m.receiveShadow = true; g.add(m);
 }

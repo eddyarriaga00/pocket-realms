@@ -825,7 +825,7 @@ export async function createR3D(G) {
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8; if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
-    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; tickGlow(nightK);
+    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.pet && G.pet.kind === 'wisp') lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);
