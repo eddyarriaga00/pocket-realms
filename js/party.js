@@ -44,9 +44,9 @@ export const sigil = el => `<svg viewBox="0 0 24 24" fill="none" stroke="current
 export const FR_MAX = 10;
 const frNeed = L => 60 + L * 45; // xp from level L to L + 1
 const STORY = {
-  1: [['A blade that doesn\u2019t speak', 'Shibu came to Aozora with a sword wrapped in newspaper and no forwarding address. The dojo on the hill took him in because he swept the floor without being asked, and kept him because nobody there could touch him in a spar.'],
-    ['Cold hands', 'He runs cold, always has. Vending-machine coffee goes lukewarm in his grip within a minute, so he buys two and drinks the second. The frost along his edge is not a trick he learned: it is just what happens when he stops holding back.'],
-    ['The letter', 'There is one letter he keeps in his jacket, never opened, from a sister in the north. He says he will read it when he has something worth writing back about. Lately he has started carrying a pen.']],
+  1: [['A blade that doesn\u2019t speak', 'Shibu came to Aozora with a sword wrapped in newspaper and no forwarding address. The dojo on the hill took her in because she swept the floor without being asked, and kept her because nobody there could touch her in a spar.'],
+    ['Cold hands', 'She runs cold, always has. Vending-machine coffee goes lukewarm in her grip within a minute, so she buys two and drinks the second. The frost along her edge is not a trick she learned: it is just what happens when she stops holding back.'],
+    ['The letter', 'There is one letter she keeps in her jacket, never opened, from a sister in the north. She says she will read it when she has something worth writing back about. Lately she has started carrying a pen.']],
   2: [['Field notes', 'Shino has filled forty-one notebooks on the rifts, the slimes in the storm drains and the way the bay glows on certain nights. The university says her theories are charming. She has stopped sending them chapters and started sending samples.'],
     ['The camp', 'She lives half the year in a tent by the river, because \u201cyou cannot study water from a library.\u201d The tent has a reading lamp, a kettle and a shelf of waterlogged paperbacks she refuses to throw away.'],
     ['Current', 'Water remembers, she says: every drop that ever touched the city is still in it somewhere. When she lets the Hydro go it feels less like a weapon and more like asking an old friend for a favour.']],
@@ -59,9 +59,9 @@ const STORY = {
   5: [['The steady one', 'Every group has one person who remembers where the car is parked. In Victoria\u2019s case it is also the person who carries the first aid kit, the spare charger and, somehow, snacks for everyone.'],
     ['Tailwind', 'She grew up on the ferry between the islands, where the wind decides your day. She learned to read it before she learned to read, and still checks the sky before she makes any promise.'],
     ['Home', 'Victoria does not chase glory. She stays because the people she cares about are here and somebody has to keep them breathing. On quiet nights she flies a paper kite off the pier, just to feel the wind say hello.']],
-  6: [['Night walker', 'Fumiriya keeps the hours of a city that never quite sleeps: up at dusk, home at dawn, with a pocketful of receipts from every all-night ramen bar in Aozora. She knows which alleys are safe and which only look it.'],
-    ['Embers', 'The flame she carries is quieter than Vivi\u2019s, a slow burn that lights the dark rather than filling it. She used it once to keep a whole street warm through a blackout. Nobody saw who did it.'],
-    ['Old debts', 'She owes favours all over the city and is owed more. She never collects. \u201cWhen the night needs a hand,\u201d she says, \u201cit remembers who held a lantern.\u201d']],
+  6: [['Night walker', 'Fumiriya keeps the hours of a city that never quite sleeps: up at dusk, home at dawn, with a pocketful of receipts from every all-night ramen bar in Aozora. He knows which alleys are safe and which only look it.'],
+    ['Embers', 'The flame he carries is quieter than Vivi\u2019s, a slow burn that lights the dark rather than filling it. He used it once to keep a whole street warm through a blackout. Nobody saw who did it.'],
+    ['Old debts', 'He owes favours all over the city and is owed more. He never collects. \u201cWhen the night needs a hand,\u201d he says, \u201cit remembers who held a lantern.\u201d']],
 };
 const VOICE = {
   1: ['Hello. \u2026That is all. Hello.', 'If you need me, I\u2019ll be where it\u2019s quiet.', 'You\u2019re not bad. With a blade. Or company.', 'I read the letter. I\u2019ll tell you about it sometime.'],
@@ -95,7 +95,13 @@ export function initParty(api) {
   const flv = id => { let x = fxp(id), L = 1; while (L < FR_MAX && x >= frNeed(L)) { x -= frNeed(L); L++; } return { L, x, need: L < FR_MAX ? frNeed(L) : 0 }; };
   function bond(n, id = cur()) { if (!HEROES[id] || !n) return; const L0 = flv(id).L; if (L0 >= FR_MAX) return; P.stats.friend[id] = fxp(id) + n; const L = flv(id).L;
     if (L > L0) { const h = HEROES[id]; let g = 0; for (let l = L0 + 1; l <= L; l++) g += l === FR_MAX ? 120 : 20; if (api.glass) api.glass(g); toast(`\u2764 ${h.name} \u00b7 Friendship Lv ${L}${FR_STORY_AT.some(a => a > L0 && a <= L) ? ' \u00b7 new story' : ''}`, 2800); sfx('quest'); api.save && api.save(); } }
-  let bondT = 0;
+  let bondT = 0, resoKey = null;
+  // elemental resonance: what the four in your party share. Two Pyro heroes stoke each other's fire; four different
+  // elements form a protective canopy. Shown on the roster, announced when it changes
+  const RESO = { fervent: ['Fervent Flames', 'Two Pyro heroes: +25% damage', '#ff6a2b'], canopy: ['Protective Canopy', 'Four different elements: take 15% less damage', '#9fe8ff'] };
+  function reso() { const els = list().map(i => (HEROES[i] || {}).el).filter(Boolean); if (els.filter(e => e === 'pyro').length >= 2) return 'fervent'; if (els.length >= 4 && new Set(els).size >= 4) return 'canopy'; return ''; }
+  const resoAtk = () => reso() === 'fervent' ? 1.25 : 1, resoDef = () => reso() === 'canopy' ? 0.85 : 1;
+  function resoCheck() { const r = reso(); if (r === resoKey) return; const was = resoKey; resoKey = r; if (r && was != null) toast(`\u2726 Resonance · ${RESO[r][0]} · ${RESO[r][1].split(': ')[1]}`, 2800); }
   const tal = id => { const T = P.stats.talents || (P.stats.talents = {}); return T[id] || (T[id] = { atk: 1, art: 1, burst: 1 }); };
   const talCap = () => Math.min(TALENT_MAX, 2 + Math.floor((P.lvl || 1) / 2));
   const talK = k => { const id = cur(); if (!HEROES[id]) return 1; return 1 + TAL_INFO[k][2] * (tal(id)[k] - 1); };
@@ -117,7 +123,7 @@ export function initParty(api) {
     P.stats.swaps = (P.stats.swaps || 0) + 1; onSwap(id); heroLine(P, 'swap'); key = ''; return true;
   }
   function cycle() { const L = list(), i = L.indexOf(cur()); swap(L[(i + 1) % L.length]); }
-  function setSlot(slot, id) { const L = list(); if (!HEROES[id]) return; const j = L.indexOf(id); if (j >= 0) L[j] = L[slot]; L[slot] = id; key = ''; }
+  function setSlot(slot, id) { const L = list(); if (!HEROES[id]) return; const j = L.indexOf(id); if (j >= 0) L[j] = L[slot]; L[slot] = id; key = ''; resoCheck(); }
 
   // the column on the HUD: a portrait per hero, the active one lifted and ringed, a sigil in its element's colour
   let retry = 0;
@@ -127,7 +133,7 @@ export function initParty(api) {
     if (!elm) return; if (cd > 0) cd -= dt; if ((retry -= dt) <= 0) { retry = 1.5; if (list().some(i => !shots[i])) key = ''; }
     const vis = !hide && (cur() > 0); elm.hidden = !vis; if (!vis) return;
     const L = list(), k = L.join(',') + '|' + cur() + '|' + Math.ceil(Math.max(0, cd) * 4) + '|' + L.map(i => shots[i] ? 1 : 0).join('');
-    if (k === key) return; key = k;
+    if (k === key) return; key = k; resoCheck();
     elm.innerHTML = L.map((id, i) => { const h = HEROES[id], c = EL_COL[h.el], on = id === cur(), src = shot(id);
       return `<button class="pty${on ? ' on' : ''}" data-hero="${id}" style="--c:${c}" aria-label="Swap to ${h.name}, ${EL_NAME[h.el]}"><i>${src ? `<img src="${src}" alt="">` : h.name[0]}</i><em>${i + 1}</em><b></b>${cd > 0 && !on ? '<s></s>' : ''}</button>`; }).join('');
   }
@@ -149,7 +155,8 @@ export function initParty(api) {
         <div class="hrow"><i class="ps">P</i><div><b>Passive · ${PASSIVE[h.el].split(':')[0]}</b><p>${PASSIVE[h.el].split(': ')[1].replace(/^./, m => m.toUpperCase())}.</p></div></div>
         <div class="hslots"><span>Party slot</span>${[0, 1, 2, 3].map(i => `<button data-hslot="${i}" class="${at === i ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
         <button class="hplay" data-hplay ${on ? 'disabled' : ''}>${on ? 'Playing now' : 'Play as ' + h.name}</button></div>`; }
-    return `<div class="heroes"><div class="hhead"><b>Roster · ${Object.keys(HEROES).length}</b><span>Numbers mark your party of four</span></div><div class="hgrid">` +
+    const rz = reso(), rs = rz ? `<div class="hreso" style="--c:${RESO[rz][2]}"><i>\u2726</i><div><b>${RESO[rz][0]}</b><small>${RESO[rz][1]}</small></div></div>` : `<div class="hreso off"><i>\u2726</i><div><b>No resonance</b><small>Two Pyro heroes, or four different elements, give the party a bonus</small></div></div>`;
+    return `<div class="heroes"><div class="hhead"><b>Roster · ${Object.keys(HEROES).length}</b><span>Numbers mark your party of four</span></div>${rs}<div class="hgrid">` +
       Object.entries(HEROES).map(([id, h]) => { id = +id; const c = EL_COL[h.el], at = L.indexOf(id), src = fullShot(id);
         return `<button class="hcard${id === cur() ? ' on' : ''}" data-hsel="${id}" style="--c:${c}">${src ? `<img src="${src}" alt="">` : '<span class="hload"></span>'}<i class="hsig">${sigil(h.el)}</i>${at >= 0 ? `<em>${at + 1}</em>` : ''}<b>${h.name}</b><small>${EL_NAME[h.el]}</small></button>`; }).join('') + '</div></div>';
   }
@@ -180,5 +187,5 @@ export function initParty(api) {
     if (t.closest('[data-hplay]')) { if (!list().includes(sel)) setSlot(list().indexOf(cur()), sel); swap(sel); return 'render'; }
     return null;
   }
-  return { bond, flv, tal, talK, talCap, list, swap, cycle, setSlot, el, hud, click, view, appClick, open: () => { sel = 0; }, get missing() { return missing; }, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };
+  return { reso, resoAtk, resoDef, RESO, bond, flv, tal, talK, talCap, list, swap, cycle, setSlot, el, hud, click, view, appClick, open: () => { sel = 0; }, get missing() { return missing; }, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };
 }

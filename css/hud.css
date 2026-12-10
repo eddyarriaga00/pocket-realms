@@ -863,3 +863,6 @@ body.r3d .quest.brief{padding-bottom:7px}
 .heroes .hst summary::-webkit-details-marker{display:none}.heroes .hst summary::after{content:'›';font-size:16px;opacity:.6;transition:transform .2s}.heroes .hst[open] summary::after{transform:rotate(90deg)}.heroes .hst summary em{font-style:normal;font-weight:600;font-size:11px;opacity:.65;margin-left:auto;margin-right:8px}
 .heroes .hsc{margin:7px 0 0;padding:8px 10px;border-radius:12px;background:#ffffff0c}.heroes .hsc b{font-size:12px;display:block;margin-bottom:3px;color:color-mix(in srgb,var(--c) 70%,#fff)}.heroes .hsc p{margin:0;font-size:11.5px;line-height:1.5;opacity:.85}
 .heroes .hsc.v p{font-style:italic}.heroes .hsc.lock{opacity:.45}.heroes .hsc.lock b{color:#cfd6ee}
+.heroes .hreso{display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:9px 11px;border-radius:14px;background:linear-gradient(110deg,color-mix(in srgb,var(--c) 22%,#1b1f33),#151a2c 85%);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.heroes .hreso i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;color:var(--c);background:color-mix(in srgb,var(--c) 22%,#0f1322);box-shadow:0 0 12px color-mix(in srgb,var(--c) 45%,transparent)}
+.heroes .hreso b{font-size:13px;display:block}.heroes .hreso small{font-size:11px;opacity:.75}.heroes .hreso.off{--c:#7a83a6;opacity:.75}
