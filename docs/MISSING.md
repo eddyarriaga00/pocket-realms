@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.35.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.36.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
 
 ## 1. Being online together
 
@@ -61,7 +61,9 @@ A checklist against what players expect from MMORPGs such as World of Warcraft, 
 - [x] Mounts. Frost elk from Pell (120 coins): 65% faster, R to ride, a hit or a swing throws you off. (v0.12.4)
 - [~] Fast travel: a homeward charm returns you to your bed or camp (v0.12.3). No flight paths or teleports between places.
 - [ ] Boats. (Bridges exist.)
-- [~] Companions: two pets that follow you. Name them, and they level to 10 from the creatures you slay together, with stronger perks (v0.12.17). No pet battles.
+- [~] Companions: five pets that follow you (hare, wisp, and from v0.36 a shiba, a snow cat and a sky whelp). Name them, and they level to 10 from the creatures you slay together, with stronger perks (v0.12.17). No pet battles.
+- [x] City life (v0.36): jobs with ranks (courier, taxi, ramen, patrol), turn-by-turn GPS, animals to pet, an Academy, Library, Hospital and Police with a bounty board.
+- [~] Guns (v0.36): pistol, SMG, shotgun and rifle with ammo and reloads. No wanted level or police response yet.
 - [ ] Hired followers or summons.
 
 ## 6. Interface and comfort
