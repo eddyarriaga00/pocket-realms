@@ -9,7 +9,7 @@ import { initSocial } from './social.js';
 import { initWork } from './work.js';
 import { initRace } from './race.js';
 import { initElements, EL } from './elements.js';
-import { initParty } from './party.js';
+import { initParty, heroLine } from './party.js';
 import { initShards, SHARD_COL } from './shards.js';
 import { initDaily } from './daily.js';
 import { initFauna } from './fauna.js';
@@ -958,7 +958,7 @@ function storm() {
   if (P.charge < 100) { toast('Storm charge ' + Math.floor(P.charge) + '%: hit things to fill it', 1600); sfx('deny'); return; }
   const hel = PARTY.el(); if (hel && hel !== 'electro') { P.charge = 0; P.stats.storms++; heroBurst(hel); checkFeats(); return; }
   P.charge = 0; P.stats.storms++; flash = 0.5; shake(0.75); stop(0.06); sfx('storm'); buzz(60);
-  if (hel) callout = { text: (PARTY.HEROES[P.look.avatar] || {}).name.toUpperCase() + ' · STORMCALL', col: EL.electro.col, life: 1.3, max: 1.3 };
+  if (hel) { callout = { text: (PARTY.HEROES[P.look.avatar] || {}).name.toUpperCase() + ' · STORMCALL', col: EL.electro.col, life: 1.3, max: 1.3 }; heroLine(P, 'burst'); }
   const sx = P.x + Math.cos(P.angle) * 10, sy = P.y - 8 + Math.sin(P.angle) * 6;
   bolt(sx + rand(-20, 20), cam.y - VH / 2 - 10, sx, sy, 10, 0.35);
   const targets = enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 115).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 5 + (P.blade >= 4 ? 2 : 0));
@@ -974,7 +974,7 @@ function storm() {
 const BURSTS = { pyro: 'Sunflare Nova', cryo: 'Glacier Bloom', hydro: 'Tidal Embrace', anemo: 'Skyward Vortex' };
 function heroBurst(el) {
   const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = 9 + P.blade * 2 + Math.floor(P.lvl / 2);
-  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 };
+  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; heroLine(P, 'burst');
   flash = 0.45; shake(0.7); stop(0.08); sfx('storm'); buzz(60); P.iT = Math.max(P.iT, 0.6);
   const foes = () => enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < R);
   const hitAll = (n, o = {}) => { for (const e of foes()) damage(e, n, Math.atan2(e.y - P.y, e.x - P.x), { el, col: c, fin: true, ...o }); if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 30) hitBoss(Math.round(n * 1.4)); };

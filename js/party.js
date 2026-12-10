@@ -5,6 +5,16 @@ export const HEROES = {
   1: { name: 'Shibu', el: 'cryo', role: 'Quiet blade' }, 2: { name: 'Shino', el: 'hydro', role: 'Camp scholar' }, 3: { name: 'Vivi', el: 'pyro', role: 'Bright spark' },
   4: { name: 'Vita', el: 'electro', role: 'Storm dancer' }, 5: { name: 'Victoria', el: 'anemo', role: 'Steady heart' }, 6: { name: 'Fumiriya', el: 'pyro', role: 'Night walker' },
 };
+// what each hero says as they swap in, and as they let their burst go
+export const LINES = {
+  1: { swap: ['Stay still. This won\u2019t take long.', 'Cold and clean.', 'I\u2019ll handle it.'], burst: ['Bloom, and be still.', 'Winter answers.'] },
+  2: { swap: ['I\u2019ve read about this. Mostly.', 'Let the current decide.', 'Notes later. Fight now!'], burst: ['Tide, take them!', 'Breathe in\u2026 and wash away.'] },
+  3: { swap: ['My turn! Finally!', 'Let\u2019s light this up!', 'Too slow, too slow!'], burst: ['Sunflare, go!', 'Feel the heat!'] },
+  4: { swap: ['Keep up with the rhythm.', 'Dance with me.', 'Thunder\u2019s on my side.'], burst: ['Stormcall!', 'Strike the beat!'] },
+  5: { swap: ['Breathe. I\u2019ve got you.', 'The wind is with us.', 'Steady now.'], burst: ['Skyward!', 'Let the wind carry them!'] },
+  6: { swap: ['Night\u2019s still young.', 'Don\u2019t blink.', 'Embers remember.'], burst: ['Burn bright, burn out.', 'Into the flare!'] },
+};
+export function heroLine(P, kind) { const L = LINES[P.look.avatar | 0]; if (!L) return; const a = L[kind]; P.say = a[(Math.random() * a.length) | 0]; P.sayT = 2.4; }
 const EL_COL = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff', anemo: '#5fe0c8' };
 const EL_NAME = { pyro: 'Pyro', hydro: 'Hydro', electro: 'Electro', cryo: 'Cryo', anemo: 'Anemo' };
 // each element also changes how the hero gets around: the world reacts to who you are playing
@@ -44,7 +54,7 @@ export function initParty(api) {
     if (cd > 0) { sfx('deny'); return false; }
     cd = 1; P.look = { ...P.look, avatar: id }; const h = HEROES[id], c = EL_COL[h.el];
     ring(P.x, P.y + 2, 34, c); burst(P.x, P.y - 12, c, 22, 90, 0.55, -20); float(P.x, P.y - 44, h.name, c, true); sfx('artRelease'); if (!((P.stats.passSeen || (P.stats.passSeen = {}))[h.el])) { P.stats.passSeen[h.el] = 1; toast(`${h.name} · ${PASSIVE[h.el]}`, 3200); }
-    P.stats.swaps = (P.stats.swaps || 0) + 1; onSwap(id); key = ''; return true;
+    P.stats.swaps = (P.stats.swaps || 0) + 1; onSwap(id); heroLine(P, 'swap'); key = ''; return true;
   }
   function cycle() { const L = list(), i = L.indexOf(cur()); swap(L[(i + 1) % L.length]); }
   function setSlot(slot, id) { const L = list(); if (!HEROES[id]) return; const j = L.indexOf(id); if (j >= 0) L[j] = L[slot]; L[slot] = id; key = ''; }
