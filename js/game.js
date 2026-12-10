@@ -911,7 +911,9 @@ function dash() {
 function storm() {
   if (P.dead) return;
   if (P.charge < 100) { toast('Storm charge ' + Math.floor(P.charge) + '%: hit things to fill it', 1600); sfx('deny'); return; }
+  const hel = PARTY.el(); if (hel && hel !== 'electro') { P.charge = 0; P.stats.storms++; heroBurst(hel); checkFeats(); return; }
   P.charge = 0; P.stats.storms++; flash = 0.5; shake(0.75); stop(0.06); sfx('storm'); buzz(60);
+  if (hel) callout = { text: (PARTY.HEROES[P.look.avatar] || {}).name.toUpperCase() + ' · STORMCALL', col: EL.electro.col, life: 1.3, max: 1.3 };
   const sx = P.x + Math.cos(P.angle) * 10, sy = P.y - 8 + Math.sin(P.angle) * 6;
   bolt(sx + rand(-20, 20), cam.y - VH / 2 - 10, sx, sy, 10, 0.35);
   const targets = enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 115).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 5 + (P.blade >= 4 ? 2 : 0));
@@ -923,6 +925,33 @@ function storm() {
   checkFeats();
 }
 
+// elemental bursts: the storm meter spent as the active hero's element
+const BURSTS = { pyro: 'Sunflare Nova', cryo: 'Glacier Bloom', hydro: 'Tidal Embrace', anemo: 'Skyward Vortex' };
+function heroBurst(el) {
+  const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = 9 + P.blade * 2 + Math.floor(P.lvl / 2);
+  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 };
+  flash = 0.45; shake(0.7); stop(0.08); sfx('storm'); buzz(60); P.iT = Math.max(P.iT, 0.6);
+  const foes = () => enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < R);
+  const hitAll = (n, o = {}) => { for (const e of foes()) damage(e, n, Math.atan2(e.y - P.y, e.x - P.x), { el, col: c, fin: true, ...o }); if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 30) hitBoss(Math.round(n * 1.4)); };
+  for (let k = 0; k < 3; k++) rings.push({ x: P.x, y: P.y + 2, life: 0.5 + k * 0.18, max: 0.5 + k * 0.18, r: R * (0.5 + k * 0.28), col: c });
+  burst(P.x, P.y - 10, c, 36, 150, 0.7, -10); burst(P.x, P.y - 10, '#ffffff', 12, 90, 0.5, -10);
+  if (el === 'pyro') { // a nova: the ground erupts in a ring of fire geysers, then everything inside burns
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; setTimeout(() => geyser(P.x + Math.cos(a) * 46, P.y + Math.sin(a) * 36, c), 60 + i * 40); }
+    setTimeout(() => { hitAll(Math.round(base * 2.2)); shake(0.5); }, 380);
+  } else if (el === 'cryo') { // ice blooms from the ground: two waves of shards, the second freezes the wet
+    hitAll(Math.round(base * 1.3));
+    for (let i = 0; i < 12; i++) { const a = rand(0, 7), d = rand(16, R); setTimeout(() => { const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d * 0.8; burst(x, y - 6, '#e8fbff', 8, 60, 0.45, -50); rings.push({ x, y, life: 0.3, max: 0.3, r: 10, col: c }); }, 40 + i * 35); }
+    setTimeout(() => { hitAll(Math.round(base * 1.3)); shake(0.4); sfx('crit'); }, 520);
+  } else if (el === 'hydro') { // a tide that washes out from you, soaks everything and mends you
+    hitAll(Math.round(base * 1.6)); const heal = Math.round(P.maxHp * 0.25); P.hp = Math.min(P.maxHp, P.hp + heal); float(P.x, P.y - 52, '+' + heal, '#7fe3ff', true);
+    for (let i = 0; i < 3; i++) setTimeout(() => rings.push({ x: P.x, y: P.y + 2, life: 0.7, max: 0.7, r: R + 10, col: '#bfe9ff' }), i * 160);
+  } else { // anemo: a vortex in front of you drags foes in, spins them and flings them out (swirling any element they carry)
+    const vx = P.x + Math.cos(P.angle) * 34, vy = P.y + Math.sin(P.angle) * 26;
+    for (const e of foes()) { const a = Math.atan2(vy - e.y, vx - e.x), d = Math.hypot(vx - e.x, vy - e.y); e.kx = Math.cos(a) * Math.min(260, d * 5); e.ky = Math.sin(a) * Math.min(260, d * 5); }
+    for (let i = 0; i < 5; i++) setTimeout(() => { rings.push({ x: vx, y: vy, life: 0.4, max: 0.4, r: 30 - i * 3, col: c }); burst(vx, vy - 10, c, 10, 70, 0.4, -40); }, i * 110);
+    setTimeout(() => { hitAll(Math.round(base * 1.8)); shake(0.5); }, 600);
+  }
+}
 /* ---------- sword arts ---------- */
 function artTarget() { // arts lock on to the nearest foe in a wide circle, not just the swing cone
   let best = null, bd = 90;
@@ -3592,7 +3621,7 @@ function hud(dt) {
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
-  const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
+  const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%'); { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
   // the quick slot: your best food and the red tonic, each with how many you carry
   hotbar();
   { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = $('#bTonic'), e = $('#bEat'), key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
