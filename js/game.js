@@ -10,6 +10,7 @@ import { initWork } from './work.js';
 import { initRace } from './race.js';
 import { initTune } from './tune.js';
 import { initWaypoints, WP_COL } from './waypoints.js';
+import { initWish } from './wish.js';
 import { initElements, EL } from './elements.js';
 import { initParty, heroLine } from './party.js';
 import { initShards, SHARD_COL } from './shards.js';
@@ -49,6 +50,7 @@ const ICO = {
   gate: '<path d="M5 21V9a7 7 0 0 1 14 0v12M3 21h18M12 17V9M9 12l3-3 3 3"/>', job: '<path d="M9 3.5h6v3H9zM7 5H5v16h14V5h-2M8.5 11.5h7M8.5 15.5h5"/>',
   store: '<path d="M5 8h14l-1.2 13H6.2zM9 8V6a3 3 0 0 1 6 0v2"/>', bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 11.5h.01"/>',
   agency: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M3 13h18M12 12v2"/>', box: '<path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5zM3.5 8 12 12.5 20.5 8M12 12.5V21"/>',
+  wish: '<path d="M14.5 3l1.5 3.3 3.6.4-2.7 2.4.8 3.5-3.2-1.8-3.2 1.8.8-3.5-2.7-2.4 3.6-.4z"/><path d="M3 21l6.5-6.5M7 21l3-3M3 17l3-3"/>',
   leaf: '<path d="M12 21v-8M12 13c0-4.5 3-8 8.5-8 0 5.5-3.5 8.5-8.5 8M12 15c0-3.5-2.5-6-7.5-6 0 4.5 3 6.5 7.5 6"/>', star: '<path d="M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z"/>',
   car: '<path d="M4.5 16.5V12l2-5.5h11l2 5.5v4.5zM3 12h18M7 16.5v2.5M17 16.5v2.5M7.5 13.5h.01M16.5 13.5h.01"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
@@ -631,7 +633,7 @@ function gainXP(n) {
   if (P.stats.restXP > 0) { const b = Math.min(P.stats.restXP, Math.ceil(n * 0.5)); P.stats.restXP -= b; n += b; } // well rested: half again as much, until the pool runs dry
   P.xp += n;
   while (P.xp >= needXP(P.lvl)) {
-    P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp;
+    P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp; setTimeout(() => earnGlass(80), 1200);
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
     sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
@@ -734,7 +736,7 @@ function shoot() {
   s.mag[id]--; P.atkCd = W.rate; P.buf = 0; P.aimT = 0.7; P.shotT = 0.06; P.stats.shots = (P.stats.shots || 0) + 1;
   if (!enemies.some(e => !e.dead && dist(e, P) < 230)) WANTED.crime(id === 'smg' ? 0.09 : 0.16, 'Shots fired in the street! The police are on their way.'); // firing at nothing in public
   const tgt = gunTarget(W.range); if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
-  const lvlK = (1 + P.lvl * 0.04 + bonus('dmg') * 0.08) * (perk('aim') ? 1.15 : 1), critP = 0.08 + bonus('crit') / 100, mx = P.x + Math.cos(P.angle) * 12, my = P.y - 12 + Math.sin(P.angle) * 12;
+  const lvlK = (1 + P.lvl * 0.04 + bonus('dmg') * 0.08) * (perk('aim') ? 1.15 : 1) * WISH.dmgK(), critP = 0.08 + bonus('crit') / 100, mx = P.x + Math.cos(P.angle) * 12, my = P.y - 12 + Math.sin(P.angle) * 12;
   sfx('shot_' + id); shake(id === 'shotgun' ? 0.16 : id === 'rifle' ? 0.08 : 0.05, P.angle + Math.PI, id === 'shotgun' ? 2 : 0.7); buzz(id === 'smg' ? 4 : 9);
   let hitAny = false;
   for (let k = 0; k < (W.pellets || 1); k++) {
@@ -805,7 +807,7 @@ function doAttack() {
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (wid !== 'fist') slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
-  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK(), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
@@ -3831,9 +3833,18 @@ const PARTY = initParty({ P, sfx, burst, float, toast, ring: (x, y, r, col) => r
   full: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
   portrait: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { bust: 1 }); },
   onSwap: () => { heroArt = avatar(P.look); save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
+// Wishes: Star Glass earned in the city, spent on the banner in the phone's Wishes app
+const wishArt = {};
+const WISH = initWish({ P, sfx, save, toast, gainXP, give, HEROES: PARTY.HEROES, EL_COL: PARTY.EL_COL,
+  wepsMissing: () => ['bat', 'pistol', 'smg', 'shotgun', 'rifle'].filter(k => !WS().own.includes(k)), wepName: k => WEP[k].name, wepHtml: k => wepArt(k),
+  ownWep: id => { const s = WS(); if (s.own.includes(id)) return; s.own.push(id); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); if (WEP[id].gun) { s.mag[id] = WEP[id].mag; s.res[id] = (s.res[id] || 0) + WEP[id].mag * 2; } hotbar(true); },
+  petsMissing: () => ['shiba', 'cat', 'whelp'].filter(k => !(P.stats.pets || []).includes(k)), petName: k => PETS[k][0], ownPet: k => { const own = (P.stats.pets ||= []); if (!own.includes(k)) own.push(k); if (!P.stats.pet) P.stats.pet = k; },
+  iconUrl: k => ICON_URL[k], pause: () => {}, done: () => { if (phView === 'wish') renderPhoneApp(); },
+  heroArt: id => { if (wishArt[id]) return wishArt[id]; if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); return c ? (wishArt[id] = c.toDataURL('image/png')) : null; } catch (e) { return null; } } });
+function earnGlass(n) { try { WISH.earn(n); } catch (e) { return; } float(P.x, P.y - 58, `+${n} Star Glass`, '#ff9ae6'); }
 $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagation(); });
 // daily commissions: four small tasks a day from the Daily app
-const DAILY = initDaily({ P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
+const DAILY = initDaily({ glass: n => earnGlass(n), P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true, hp: 100 }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
 // stepping into a wind current on foot: it sweeps you off the ground into a glide, and up
@@ -3929,9 +3940,9 @@ const WANTED = initWanted({ P, T, sfx, siren, toast, banner, burst, float, cash,
 const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', updraft: (x, y) => FLOOR === 1 ? SHARDS.draftAt(x, y) : 0, onPlunge: d => plungeHit(d), plungeCol: () => (EL[PARTY.el()] || { col: '#e8f3ff' }).col, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
   heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
-const SHARDS = initShards({ P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
+const SHARDS = initShards({ glass: n => earnGlass(n), P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
-const WP = initWaypoints({ P, T, N, sfx, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
+const WP = initWaypoints({ glass: n => earnGlass(n), P, T, N, sfx, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
 // warping to a waypoint: the screen washes out in light and you arrive on the step of the anchor
 let warpAt = 0;
 function warpTo(id) {
@@ -3975,11 +3986,11 @@ const APPS = {
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
-  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], heroes: ['Heroes', 'star', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-const HOME_APPS = ['daily', 'heroes', 'quest', 'chat', 'friends', 'work', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const HOME_APPS = ['daily', 'wish', 'heroes', 'quest', 'chat', 'friends', 'work', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
@@ -4008,7 +4019,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride') { if (k === 'daily') DAILY.open(); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'wish') { if (k === 'daily') DAILY.open(); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
@@ -4022,12 +4033,14 @@ function renderPhoneApp() {
   if (phView === 'ride') { $('#phTitle').textContent = 'Garage'; $('#phBody').innerHTML = garageView(); return; }
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
   if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
+  if (phView === 'wish') { $('#phTitle').textContent = 'Wishes'; $('#phBody').innerHTML = WISH.view(); if (!$('#phBody .wban img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'wish') renderPhoneApp(); }, 1200); } return; }
   if (phView !== 'friends') return; $('#phTitle').textContent = 'Social'; SOC.mount($('#phBody'));
 }
 $('#phone').addEventListener('click', e => {
   const t = e.target, a = t.closest('[data-app]'); if (a) { phoneLaunch(a.dataset.app); return; }
   if (t.closest('#phBack')) { phoneView(null); sfx('ui'); return; }
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
+  if (phView === 'wish' && t.closest('#phBody')) { if (WISH.appClick(e) === 'render') renderPhoneApp(); return; }
   if (phView === 'heroes' && t.closest('#phBody')) { if (PARTY.appClick(e) === 'render') renderPhoneApp(); return; }
   if (phView === 'race' && t.closest('#phBody')) { if (RACE.click(e) === 'close') closePhone(); return; }
   if (phView === 'ride' && t.closest('#phBody')) { const b = t.closest('[data-g]'); if (b) garageGo(b.dataset.g); return; }
@@ -4453,5 +4466,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { G3, WP, warpTo, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { G3, WP, warpTo, WISH, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

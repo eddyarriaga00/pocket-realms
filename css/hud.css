@@ -640,3 +640,66 @@ body.tuning #tune { display: block; animation: tuIn .28s cubic-bezier(.2, .9, .3
 #warp::after { content: ''; position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.22) 0 3deg, transparent 3deg 14deg); mix-blend-mode: screen; animation: warpSpin 1.4s linear infinite; }
 @keyframes warpSpin { to { transform: rotate(40deg) scale(1.1); } }
 #map .mcb.warp { background: linear-gradient(135deg, #6ff2ff, #4f9dff); color: #0d1a38; font-weight: 800; }
+/* ---------- Wishes: the banner page ---------- */
+.wish { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
+.wban { position: relative; height: 250px; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #1a1440, #2b1c5c 45%, color-mix(in srgb, var(--c) 55%, #1a1440)); box-shadow: 0 6px 18px rgba(20, 10, 60, .35); }
+.wban .wsky { position: absolute; inset: 0; background: radial-gradient(1.5px 1.5px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 30% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 72% 14%, #fff, transparent), radial-gradient(1px 1px at 88% 48%, #fff, transparent), radial-gradient(1px 1px at 50% 30%, #cfe, transparent), radial-gradient(120px 90px at 78% 70%, color-mix(in srgb, var(--c) 60%, transparent), transparent); }
+.wban img { position: absolute; right: -18px; bottom: -8px; height: 118%; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--c) 70%, transparent)); }
+.wban .hload { position: absolute; right: 40px; top: 90px; }
+.wbt { position: absolute; left: 14px; top: 14px; width: 58%; color: #fff; display: flex; flex-direction: column; gap: 4px; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.wbt small { font: 800 10px/1 system-ui; letter-spacing: .14em; color: #ffc4ef; }
+.wbt b { font: 900 23px/1.05 'Cinzel', Georgia, serif; letter-spacing: .01em; }
+.wbt span { font: 700 12px/1.2 system-ui; opacity: .9; } .wbt em { font-style: normal; color: var(--c); filter: brightness(1.4); }
+.wbt p { margin: 8px 0 0; font: 500 11px/1.35 system-ui; opacity: .8; }
+.wglass { display: flex; align-items: center; gap: 8px; background: #f2eefb; border-radius: 999px; padding: 8px 14px; align-self: flex-start; }
+.wglass i, .wbtns small i { width: 14px; height: 14px; transform: rotate(45deg); border-radius: 3px; background: linear-gradient(135deg, #ffd6f5, #ff6ad5 50%, #7a5cf0); box-shadow: 0 0 8px #ff6ad5; display: inline-block; }
+.wglass b { font: 900 17px system-ui; color: #2b1c5c; } .wglass span { font: 700 12px system-ui; color: #7a6c9a; }
+.wbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wbtns button { border: 0; border-radius: 16px; padding: 10px 0 8px; background: linear-gradient(180deg, #fff, #f1ecff); box-shadow: 0 3px 0 #d6cdee, 0 4px 14px rgba(90, 60, 170, .15); display: flex; flex-direction: column; align-items: center; gap: 4px; color: #2b1c5c; }
+.wbtns button:last-child { background: linear-gradient(135deg, #ff7ad9, #7a5cf0); color: #fff; box-shadow: 0 3px 0 #4d3a9c, 0 4px 16px rgba(160, 70, 220, .35); }
+.wbtns button b { font: 900 16px system-ui; } .wbtns small { display: flex; align-items: center; gap: 6px; font: 800 12px system-ui; opacity: .85; }
+.wbtns button:disabled { opacity: .45; filter: grayscale(.5); }
+.wpity { display: flex; gap: 6px; } .wpity span { flex: 1; background: #f4f6fb; border-radius: 10px; padding: 6px 8px; font: 600 11px system-ui; color: #6a7392; } .wpity b { color: #2b1c5c; }
+.wcons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .wcons span { display: flex; justify-content: space-between; border-radius: 10px; padding: 6px 9px; background: color-mix(in srgb, var(--c) 18%, #fff); border-left: 3px solid var(--c); font: 700 12px system-ui; color: #2b3150; } .wcons em { font-style: normal; color: #7a5cf0; font-weight: 900; }
+.wsec { font: 600 11px/1.4 system-ui; color: #7a819c; }
+.wlog { display: flex; flex-direction: column; gap: 3px; } .wlog span { font: 600 12px system-ui; color: #3a4260; display: flex; gap: 8px; } .wlog b { width: 58px; font-size: 10px; letter-spacing: -1px; }
+.wlog .s3 b { color: #5fb8ff; } .wlog .s4 b { color: #b77bff; } .wlog .s5 b { color: #ff6ad5; }
+
+/* ---------- Wishes: the meteor and the cards ---------- */
+#wishFx { position: fixed; inset: 0; z-index: 80; display: none; overflow: hidden; background: radial-gradient(120% 80% at 50% 110%, #3a2370 0%, #160f35 55%, #070818 100%); color: #fff; touch-action: manipulation; }
+#wishFx.on { display: block; animation: wfIn .35s ease-out; }
+@keyframes wfIn { from { opacity: 0; } }
+#wishFx .wstars { position: absolute; inset: -20%; background: radial-gradient(1.5px 1.5px at 10% 15%, #fff, transparent), radial-gradient(1px 1px at 25% 40%, #fff, transparent), radial-gradient(2px 2px at 40% 10%, #fff, transparent), radial-gradient(1px 1px at 60% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 80% 20%, #fff, transparent), radial-gradient(1px 1px at 90% 45%, #fff, transparent), radial-gradient(1px 1px at 15% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 65%, #fff, transparent), radial-gradient(1px 1px at 45% 55%, #fff, transparent); background-size: 50% 50%; animation: wfDrift 30s linear infinite; opacity: .8; }
+@keyframes wfDrift { to { transform: translate(-25%, 12%); } }
+#wishFx .meteor { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; }
+#wishFx.fall .meteor { display: block; animation: wfFall 1.9s cubic-bezier(.35, .05, .5, 1) forwards; }
+#wishFx .meteor i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #fff 0 32%, color-mix(in srgb, var(--mc) 60%, #fff) 50%, color-mix(in srgb, var(--mc) 0%, transparent) 70%); box-shadow: 0 0 40px 16px var(--mc), 0 0 120px 50px color-mix(in srgb, var(--mc) 55%, transparent); }
+#wishFx .meteor i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 520px; height: 14px; margin-top: -7px; transform-origin: 0 50%; transform: rotate(-66deg); border-radius: 14px; background: linear-gradient(90deg, #fff, color-mix(in srgb, var(--mc) 80%, #fff) 12%, color-mix(in srgb, var(--mc) 40%, transparent) 45%, transparent); filter: blur(1.5px); }
+#wishFx .meteor i::before { content: ''; position: absolute; left: 50%; top: 50%; width: 300px; height: 40px; margin-top: -20px; transform-origin: 0 50%; transform: rotate(-66deg); border-radius: 40px; background: linear-gradient(90deg, color-mix(in srgb, var(--mc) 55%, transparent), transparent); filter: blur(10px); }
+@keyframes wfFall { 0% { transform: translate(52vw, -60vh) scale(.5); opacity: 1; } 82% { transform: translate(0, 4vh) scale(1.2); opacity: 1; } 100% { transform: translate(0, 6vh) scale(2.2); opacity: 0; } }
+#wishFx .wflash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 56%, #fff 0, var(--mc) 35%, transparent 75%); opacity: 0; pointer-events: none; }
+#wishFx.flash .wflash { animation: wfFlash .9s ease-out forwards; }
+@keyframes wfFlash { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(2); } }
+#wishFx .wskip { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 14px; z-index: 3; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .1); color: #fff; font: 700 13px system-ui; padding: 7px 14px; border-radius: 999px; }
+#wishFx .wstage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.wcard { position: relative; width: 78vw; max-width: 330px; height: 62vh; max-height: 520px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; animation: wcIn .6s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes wcIn { from { transform: scale(.6) rotateY(80deg); opacity: 0; } }
+.wcard .wrays { position: absolute; left: 50%; top: 42%; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 45%, transparent) 0 6deg, transparent 6deg 20deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%); animation: wcSpin 14s linear infinite; }
+.wcard.s3 .wrays { opacity: .45; } .wcard.s5 .wrays { width: 720px; height: 720px; margin: -360px 0 0 -360px; }
+@keyframes wcSpin { to { transform: rotate(360deg); } }
+.wcard .wart { position: relative; flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; }
+.wcard .wart img { max-width: 70%; max-height: 80%; filter: drop-shadow(0 0 22px var(--rc)); } .wcard .wart img.hero { max-width: none; height: 108%; max-height: none; }
+.wcard .wart .ic, .wcard .wart svg { width: 46%; height: auto; color: #fff; filter: drop-shadow(0 0 16px var(--rc)); }
+.wart .glyph { font: 900 120px/1 'Cinzel', Georgia, serif; color: #fff; text-shadow: 0 0 30px var(--rc, #fff); }
+.wcard .wname { position: relative; text-align: center; display: flex; flex-direction: column; gap: 4px; padding: 0 10px; }
+.wcard .wname small { font: 800 11px system-ui; letter-spacing: .16em; text-transform: uppercase; opacity: .75; }
+.wcard .wname b { font: 900 30px/1.05 'Cinzel', Georgia, serif; text-shadow: 0 2px 14px var(--rc); }
+.wcard .wname em { font-style: normal; font-size: 22px; letter-spacing: 3px; color: var(--mc); text-shadow: 0 0 12px var(--mc); }
+.wcard .wname p { margin: 2px 0 0; font: 700 12px system-ui; color: #ffd0f2; }
+#wishFx .wtap { font: 600 12px system-ui; opacity: .6; letter-spacing: .1em; }
+.wsum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 94vw; max-width: 460px; }
+.wmini { height: 158px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 6px 2px; overflow: hidden; position: relative; animation: wcIn .5s both; background: linear-gradient(180deg, color-mix(in srgb, var(--k) 40%, #1a1440), #120d2c); border: 1px solid color-mix(in srgb, var(--k) 70%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--k) 45%, transparent); }
+.wmini.s3 { --k: #5fb8ff; } .wmini.s4 { --k: #b77bff; } .wmini.s5 { --k: #ff6ad5; }
+.wmini .wart { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; } .wmini .wart img { max-width: 80%; max-height: 90%; } .wmini .wart img.hero { max-width: none; height: 130%; } .wmini .wart svg { width: 70%; color: #fff; } .wmini .glyph { font-size: 40px; }
+.wmini b { font: 800 9.5px/1.1 system-ui; text-align: center; } .wmini em { font-style: normal; font-size: 9px; color: var(--k); letter-spacing: -1px; }
+.wmini:nth-child(2) { animation-delay: .05s; } .wmini:nth-child(3) { animation-delay: .1s; } .wmini:nth-child(4) { animation-delay: .15s; } .wmini:nth-child(5) { animation-delay: .2s; } .wmini:nth-child(6) { animation-delay: .25s; } .wmini:nth-child(7) { animation-delay: .3s; } .wmini:nth-child(8) { animation-delay: .35s; } .wmini:nth-child(9) { animation-delay: .4s; } .wmini:nth-child(10) { animation-delay: .45s; }

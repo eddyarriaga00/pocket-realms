@@ -53,6 +53,10 @@ const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, du
 const SFX = {
   boom: () => { noise({ dur: 1.8, vol: 0.5, f: 380, f2: 40, q: 0.5, type: 'lowpass', a: 0.003 }); tone({ type: 'sine', f: 90, f2: 28, dur: 1.2, vol: 0.4 }); noise({ dur: 0.3, vol: 0.25, f: 3000, f2: 800, q: 0.6, a: 0.002 }); for (let i = 0; i < 6; i++) noise({ dur: 0.08, vol: 0.06, f: 2500 + Math.random() * 2000, f2: 1500, q: 1, at: 0.15 + Math.random() * 0.8 }); },
   crack2: () => { noise({ dur: 0.06, vol: 0.05, f: vary(3200, 0.3), f2: 1800, q: 1.2 }); },
+  wishFall: () => { noise({ dur: 1.9, vol: 0.07, f: 600, f2: 5000, q: 0.8, a: 1.2 }); tone({ type: 'sine', f: 220, f2: 880, dur: 1.8, vol: 0.05, a: 1.2 }); for (let i = 0; i < 8; i++) bell(1568 + i * 220, 0.2 + i * 0.18, 0.015, 0.5); },
+  wish3: () => { noise({ dur: 0.5, vol: 0.08, f: 3000, f2: 800, q: 0.6, a: 0.01 }); bell(1047, 0, 0.05, 0.8); bell(1568, 0.08, 0.04, 0.8); },
+  wish4: () => { noise({ dur: 0.7, vol: 0.1, f: 3500, f2: 700, q: 0.6, a: 0.01 }); [784, 1175, 1568, 2349].forEach((f, i) => bell(f, i * 0.06, 0.05, 1.1)); tone({ type: 'sine', f: 196, dur: 0.9, vol: 0.08 }); },
+  wish5: () => { noise({ dur: 1.2, vol: 0.13, f: 4000, f2: 500, q: 0.5, a: 0.01 }); [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => bell(f, i * 0.07, 0.055, 1.6)); tone({ type: 'sine', f: 131, f2: 196, dur: 1.6, vol: 0.12, a: 0.02 }); tone({ type: 'triangle', f: 262, dur: 1.4, vol: 0.05, at: 0.3 }); },
   attune: () => { [523, 784, 1047, 1568, 2093].forEach((f, i) => bell(f, i * 0.07, 0.05, 1.4)); tone({ type: 'sine', f: 262, f2: 392, dur: 0.9, vol: 0.08, a: 0.05 }); noise({ dur: 0.9, vol: 0.05, f: 4000, f2: 1500, q: 0.5, a: 0.1 }); },
   warp: () => { tone({ type: 'sine', f: 180, f2: 1400, dur: 0.6, vol: 0.09, a: 0.12 }); noise({ dur: 0.9, vol: 0.08, f: 900, f2: 6000, q: 0.7, a: 0.3 }); [1568, 2093, 2637].forEach((f, i) => bell(f, 0.45 + i * 0.06, 0.04, 1.1)); },
   sight: () => { noise({ dur: 1.2, vol: 0.05, f: 2600, f2: 900, q: 0.6, a: 0.25 }); [2093, 1568, 1319, 1047].forEach((f, i) => bell(f, i * 0.09, 0.035, 0.9)); tone({ type: 'sine', f: 196, f2: 131, dur: 1.1, vol: 0.06, a: 0.2 }); },

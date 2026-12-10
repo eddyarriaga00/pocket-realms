@@ -45,7 +45,7 @@ export function initShards(api) {
   function take(q) {
     const G = got(); G.push(q.id); const n = G.length, tot = list.length;
     sfx('shard'); burst(q.x, q.y - 14, SHARD_COL, 26, 110, 0.7, -30); float(q.x, q.y - 40, `Sky Shard ${n}/${tot}`, SHARD_COL, true);
-    P.inv.coin = (P.inv.coin || 0) + 25; gainXP(20); P.stats.shardT = Date.now();
+    P.inv.coin = (P.inv.coin || 0) + 25; gainXP(20); api.glass && api.glass(40); P.stats.shardT = Date.now();
     if (n % BLESS === 0) { P.maxHp += 10; P.hp = P.maxHp; banner('SKY BLESSING', `${n} SHARDS FOUND`, '+10 max health · fully healed'); sfx('rank'); }
     else if (n === 1) toast('A Sky Shard. More glow across the city: rooftops, the sky, open water. The minimap shows the ones nearby.', 4200);
     if (n === tot) { banner('EVERY SHARD', 'AOZORA SKY', 'You found them all. The city remembers.'); give && give('essence', 10); }

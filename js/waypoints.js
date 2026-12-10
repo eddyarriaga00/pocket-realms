@@ -31,7 +31,7 @@ export function initWaypoints(api) {
     const L = ensure(); if (!L || P.dead) return; const G = got();
     for (const q of L) { if (G.includes(q.id)) continue; if (Math.hypot(q.x * T - P.x, q.y * T - P.y) > 2.2 * T) continue;
       G.push(q.id); sfx('attune'); burst(q.x * T, q.y * T - 20, WP_COL, 30, 120, 0.8, -40); float(q.x * T, q.y * T - 48, 'Waypoint attuned', WP_COL, true);
-      banner('WAYPOINT ATTUNED', q.name.toUpperCase(), G.length === 1 ? 'Open the map and tap it to warp here from anywhere' : `${G.length} of ${L.length} · warp here from the map`); gainXP(15); save(); }
+      banner('WAYPOINT ATTUNED', q.name.toUpperCase(), G.length === 1 ? 'Open the map and tap it to warp here from anywhere' : `${G.length} of ${L.length} · warp here from the map`); gainXP(15); api.glass && api.glass(20); save(); }
   }
   const byId = id => (ensure() || []).find(q => q.id === id);
   return {
