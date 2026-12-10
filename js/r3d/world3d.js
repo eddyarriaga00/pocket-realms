@@ -677,6 +677,7 @@ export async function createR3D(G) {
       for (let i = 0; i < 90; i++) { const w = wx[i]; w.y -= (0.4 + h2(i, 7) * 0.3) * dt; w.x += (0.55 + Math.sin(t * 0.7 + w.p) * 0.45) * dt; w.z += Math.cos(t * 1.3 + w.p * 2.0) * 0.3 * dt;
         const px = ((w.x % 20) + 30) % 20 - 10, pz = ((w.z % 20) + 30) % 20 - 10, py = ((w.y % 7) + 7) % 7; // a box of air round the view
         put(tgt.x + px + Math.sin(t * 2.3 + w.p) * 0.25, tgt.y - 1.2 + py, tgt.z + pz, pk[i % 3], -(0.16 + 0.06 * Math.abs(Math.sin(t * 3.1 + w.p)))); } }
+    wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
     pg.setDrawRange(0, n); pg.attributes.position.needsUpdate = pg.attributes.pc.needsUpdate = pg.attributes.sz.needsUpdate = true;
     pTele.begin(); pLane.begin();
     for (const tl of G.teles) { const u = 1 - tl.t / tl.max;
@@ -810,6 +811,21 @@ export async function createR3D(G) {
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(235,255,252,1)'); g.addColorStop(0.42, 'rgba(120,240,225,.8)'); g.addColorStop(1, 'rgba(80,220,205,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  // wet streets after dark: under each street lamp a long rippled streak of its light on the asphalt, always laid out
+  // towards the camera the way a reflection on a wet road is. Stronger in the rain.
+  const stkTex = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 256; const x = c.getContext('2d');
+    for (let y = 0; y < 256; y++) { const v = y / 256, a = Math.pow(1 - v, 1.6) * (0.55 + 0.45 * Math.abs(Math.sin(y * 0.31) * Math.sin(y * 0.077 + 1.3))); const g = x.createLinearGradient(0, 0, 32, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, y, 32, 1); }
+    const t = new T.CanvasTexture(c); return t; })();
+  const stkMat = new T.MeshBasicMaterial({ color: new T.Color(1.5, 1.6, 2.0), map: stkTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+  const stk = new T.InstancedMesh(new T.PlaneGeometry(0.55, 7.5).rotateX(-Math.PI / 2).translate(0, 0, 3.75), stkMat, 48); stk.frustumCulled = false; stk.count = 0; stk.renderOrder = 3; fx.add(stk);
+  const _m4 = new T.Matrix4(), _wp = new T.Vector3();
+  function wetStreaks(k) {
+    let n = 0; if (k > 0.03) for (const [o, m] of props) { if (n >= 48) break; if (!m || o.type !== 'lamppost' || !o.city || !m.visible) continue; m.getWorldPosition(_wp);
+      const dx = camera.position.x - _wp.x, dz = camera.position.z - _wp.z, d = Math.hypot(dx, dz); if (d > 42 || d < 1.5) continue;
+      _m4.makeRotationY(Math.atan2(dx, dz)); _m4.setPosition(_wp.x, _wp.y + 0.1, _wp.z); stk.setMatrixAt(n++, _m4); }
+    stk.count = n; stk.instanceMatrix.needsUpdate = true; stkMat.opacity = Math.min(1, k);
+  }
   const TRN = 28, trailM = new T.InstancedMesh(new T.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#c8fff6', map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }), TRN);
   trailM.frustumCulled = false; trailM.count = 0; trailM.renderOrder = 3; scene.add(trailM);
   const beamTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); return new T.CanvasTexture(c); })();
