@@ -8,6 +8,7 @@ import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
+import { buildKonbini } from './konbini3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
@@ -763,6 +764,35 @@ export async function createR3D(G) {
     lightAt(v.x, hRaw(v.x, v.y) + 3, v.y, hot ? '#ff7ad0' : '#7a6bff', 3 + NIGHT.value * 3 + hot * 2, 9);
   }
 
+  // the Aozora Mart interior: built the first time you walk in, shown only while you are inside
+  let konFx = null; const konMan = { name: 'Clerk Hana' }, konLook = look3({ hair: 'moss', style: 'long' }, { sword: false, face: 3, modern: 1, shirt: '#ffffff', coat: '#3a8fd8', trim: '#5fe0c8', legs: '#2a2f3c', boots: '#16181f', cap: null });
+  function konDraw(dt, t) {
+    const v = G.kon; if (!v) { if (konFx) konFx.g.visible = false; return; } if (!konFx) { konFx = buildKonbini(tm, glowTex); scene.add(konFx.g); }
+    const F = konFx; F.g.visible = true; F.g.position.set(v.x, WL + 0.04, v.y);
+    const hx = G.P.x / TS - v.x, hz = G.P.y / TS - v.y, open = Math.abs(hx - 6) < 1.8 && hz > 7.1 ? 1 : 0; F.dk = (F.dk || 0) + (open - (F.dk || 0)) * Math.min(1, dt * 6);
+    for (const q of F.doors) q.d.position.x = 6 + q.s * (0.5 + F.dk * 0.95);
+    const al = v.alarm > 0 && v.alarm < 25, blink = al && Math.sin(t * 14) > 0; F.alarm.material.opacity = al ? (blink ? 0.9 : 0.15) : 0; F.bulb.material.color.set(blink ? '#ff2f55' : '#5a1020');
+    for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(((t * 0.05 + q * 0.31) % 1), 0.7, 0.62);
+    const y = WL + 0.04 + 1.95; lightAt(v.x + 3.4, y, v.y + 3.8, al && blink ? '#ff5a7a' : '#fff6ee', 3.2, 9); lightAt(v.x + 9.2, y, v.y + 4.2, al ? '#ff2f55' : '#f2f8ff', 3.0, 8); lightAt(v.x + 4.5, y, v.y + 0.9, '#cfeaff', 2.4, 6);
+  }
+  function konClerk(dt) {
+    const v = G.kon; if (!v) return; const cx = (v.x + v.clerk[0]) * TS, cy = (v.y + v.clerk[1]) * TS, near = Math.hypot(G.P.x - cx, G.P.y - cy) < 5 * TS;
+    person(konMan, konLook, cx, cy, near ? Math.atan2(G.P.x - cx, G.P.y - cy) : -Math.PI / 2, dt, { idleYaw: -Math.PI / 2, talk: !!v.say, cast: v.hands, snap: 5, always: true });
+  }
+  // your own things: a book bag on your back, and an umbrella over you in the rain
+  const gearM = new Map(); let umb = null;
+  function gearDraw(me) {
+    const gr = G.gear || {}, root = me.ch.root; let b = gearM.get('bag');
+    if (gr.bag && (!b || b.userData.c !== gr.bag)) { if (b) root.remove(b); b = new T.Group(); b.userData.c = gr.bag; const m = tm(gr.bag), acc = tm(gr.bag === '#2a3150' ? '#ff6ad5' : '#2a3150');
+      const body = new T.Mesh(new T.BoxGeometry(0.34, 0.4, 0.15), m); body.castShadow = true; b.add(body); const lid = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.15, 14, 1, false, 0, Math.PI), m); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.y = 0.2; b.add(lid);
+      const pk = new T.Mesh(new T.BoxGeometry(0.24, 0.15, 0.06), acc); pk.position.set(0, -0.08, -0.1); b.add(pk); for (const sx of [-1, 1]) { const st = new T.Mesh(new T.BoxGeometry(0.045, 0.38, 0.03), acc); st.position.set(sx * 0.11, 0.02, 0.09); b.add(st); }
+      gearM.set('bag', b); }
+    if (b) { const on = !!gr.bag; if (on && b.parent !== root) root.add(b); if (!on && b.parent) b.parent.remove(b); b.position.set(0, 1.12, -0.2); }
+    if (gr.umbrella && !umb) { umb = new T.Group(); const can = new T.Mesh(new T.SphereGeometry(0.95, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), new T.MeshLambertMaterial({ color: '#e8f4ff', transparent: true, opacity: 0.38, side: T.DoubleSide, depthWrite: false })); can.position.y = 1.55; umb.add(can);
+      const sh = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 1.5, 6), tm('#c9d2e4')); sh.position.y = 0.95; umb.add(sh); const tip = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), tm('#ff6ad5')); tip.position.y = 2.42; umb.add(tip); }
+    if (umb) { if (gr.umbrella && umb.parent !== root) root.add(umb); if (!gr.umbrella && umb.parent) umb.parent.remove(umb); umb.position.set(0.18, 0.75, 0.12); }
+  }
+
   // metro entrances: a stairwell down through the sidewalk with railings on three sides and a lit M sign at the kerb
   const metroMap = new Map(); let metroTex = null;
   function mkMetro(q) {
@@ -1229,7 +1259,7 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
+    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
     if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 8 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 6 : 11));
@@ -1257,8 +1287,9 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
+    gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -1278,6 +1309,7 @@ export async function createR3D(G) {
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
+    konClerk(dt);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
@@ -1637,7 +1669,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, G.kon ? 8.5 : 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, G.kon ? 0.82 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
@@ -1666,6 +1698,7 @@ export async function createR3D(G) {
       for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f, z = tgt.z + (cz - tgt.z) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.12, (q - 1.5) / 24); break; } }
       camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) camera.position.lerpVectors(tgt, camera.position, camPull); } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
+    { const kv = G.kon; if (kv && !show) { camera.position.x = clamp(camera.position.x, kv.x + 0.4, kv.x + 11.6); camera.position.z = clamp(camera.position.z, kv.y + 0.5, kv.y + 8.7); } } // in the store, the lens stays over the room
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
     const air = !show && P.car && P.car.air; let look = tgt;
     if (air) { if (stCam.id !== air.id) { const fx = Math.sin(P.car.a), fz = Math.cos(P.car.a), R = Math.max(10, air.range || 14), r = air.r || {}, sx = r.cx || fz, sz = r.cy || -fx; // down the road at the landing, across the lanes, looking back

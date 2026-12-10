@@ -22,6 +22,8 @@ import { initStunts, RAMP } from './stunts.js';
 import { initTags } from './tags.js';
 import { initEats, DISHES } from './eats.js';
 import { initMetro } from './metro.js';
+import { initKonbini } from './konbini.js';
+import { initStocks } from './stocks.js';
 import { initStreet } from './street.js';
 import { initChests } from './chests.js';
 import { initTrials, TT_COL } from './trials.js';
@@ -65,6 +67,7 @@ const ICO = {
   store: '<path d="M5 8h14l-1.2 13H6.2zM9 8V6a3 3 0 0 1 6 0v2"/>', bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 11.5h.01"/>',
   agency: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M3 13h18M12 12v2"/>', box: '<path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5zM3.5 8 12 12.5 20.5 8M12 12.5V21"/>',
   heist: '<path d="M3 13.5h12.5V7H3zM15.5 9.5H19l2 3v1h-5.5"/><circle cx="7" cy="16.5" r="2"/><circle cx="17.5" cy="16.5" r="2"/><path d="M7.5 10.2h3.5"/>',
+  lap: '<rect x="4" y="5" width="16" height="11" rx="1.8"/><path d="M2 19.5h20"/><path d="M8 12.5l2.5-2.5 2 1.8L16 8"/>',
   beat: '<path d="M9 18V5.5l11-2.5v12.5"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/><path d="M9 9.5l11-2.5"/>',
   spire: '<path d="M12 2.5 15 8v13.5H9V8z"/><path d="M9 13h6M9 17h6M6 21.5h12M12 2.5v3"/>',
   pass: '<path d="M3.5 7.5a2 2 0 0 0 2-2h13a2 2 0 0 0 2 2v3a1.5 1.5 0 0 0 0 3v3a2 2 0 0 0-2 2h-13a2 2 0 0 0-2-2v-3a1.5 1.5 0 0 0 0-3z"/><path d="M12 8.5l1.1 2.3 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z"/>',
@@ -352,6 +355,7 @@ function nearObjects(x, y, rad, fn) {
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
 const LOW = new Set(['rock', 'bush', 'cache', 'fire', 'well', 'stall', 'qboard', 'bell']); // things you can hop over
 function blocked(x, y, r, hop) {
+  if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; } // inside the konbini: its walls and shelves
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
   let hit = false;
   nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.type === 'block' ? Math.abs(o.x - x) < 8 + r * 0.8 && Math.abs(o.y - y) < 8 + r * 0.6 : (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2)) hit = true; }); // building tiles are square, so walls are flat to slide along and leave no pockets
@@ -506,12 +510,12 @@ function jump() {
   P.jx0 = P.x; P.jy0 = P.y; P.jx1 = P.x + Math.cos(a) * d; P.jy1 = P.y + Math.sin(a) * d; P.jD = P.jT = 0.44; P.jH = 1.1; P.stuck = 0; sfx('jump'); buzz(8);
 }
 // eat the best food you carry (the quick slot); the action button still eats when there is nothing else to do
-function eatBest() { if (P.dead || P.art) return; if (!EAT_ORDER.some(eatItem)) { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); } renderInv(); }
+function eatBest() { if (P.dead || P.art) return; if (KON.eatSnack()) { renderInv(); return; } if (!EAT_ORDER.some(eatItem)) { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); } renderInv(); }
 // floating joystick on the move side (left, or right in the left-handed layout): it appears under your thumb, uses the same
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#eats.open, #metro.open, #metroRide.on');
+const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#eats.open, #metro.open, #metroRide.on, #kon.open');
 const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 function stickSize() { R = Math.round(50 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
@@ -529,7 +533,7 @@ addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && !moveSide(t.clientX) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
-    if (stick.id !== null || !moveSide(t.clientX) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#eats,#metro,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
+    if (stick.id !== null || !moveSide(t.clientX) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0;
     placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
@@ -941,6 +945,7 @@ function fireTick(dt) {
 // and you are hauled back to the last dry ground you stood on, a little worse for it
 let swimSfx = 0, rippleT = 0;
 function swimTick(dt) {
+  if (KON.inside) { P.swim = false; return; }
   if (P.stam === undefined) P.stam = 100;
   const k = tkey(P.x, P.y), wet = SWIM_FLOORS.has(FLOOR) && !P.pk && !P.car && !P.dead && solidTile(world.tileAt(P.x, P.y)) && !bridgeSet.has(k) && !ice.has(k);
   if (wet && !P.swim) { P.swim = true; sfx('splash'); burst(P.x, P.y, '#e8f6ff', 14, 60, 0.5, -40); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 22, col: '#e8f6ff' }); if (!P.stats.swamTip) { P.stats.swamTip = 1; toast('Swimming! Watch the stamina ring beside you; get back to dry land before it runs out.', 3400); } }
@@ -1446,6 +1451,7 @@ function updateSurvival(dt) {
   else if (clock.night) dw = FLOOR === 2 ? -0.45 : (cold ? -1.5 : -0.85) * (clock.blizzard ? 1.5 : 1);
   else dw = cold ? -0.6 : 1.4;
   if (dw < 0 && P.cloak) dw *= 0.5;
+  if (dw < 0 && clock.rain && !indoor) dw *= KON.own().umbrella ? 0.7 : 1.15; // rain soaks you through, unless you have an umbrella
   if (dw < 0 && P.rested) dw *= 0.6;
   if (dw < 0) dw *= 1 - bonus('warm') / 100;
   if (dw < 0 && PARTY.el() === 'pyro') dw *= 0.35; // Hearth
@@ -1541,6 +1547,7 @@ function enterFloor(f) {
 /* ---------- use: ring, cook, feed, eat ---------- */
 function nearest(type, x, y, r) { let best = null, bd = r; nearObjects(x, y, r, o => { if (o.type === type && !o.gone) { const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; best = o; } } }); return best; }
 function useAction() {
+  if (KON.inside) return KON.action() || { k: 'Eat' };
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; return { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; }
   const bell = nearest('bell', P.x, P.y, 26);
@@ -1585,6 +1592,7 @@ function useAction() {
 function use() {
   if (P.dead) return;
   const a = useAction();
+  if (KON.inside && KON.use(a)) return;
   if (a.k === 'Ring') { sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
   if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
   if (a.k === 'Fish') { castLine(a.w); return; }
@@ -1611,6 +1619,7 @@ function use() {
   if (a.k === 'Academy' || a.k === 'Library' || a.k === 'Hospital' || a.k === 'Police') { CIVIC.open ? CIVIC.close() : CIVIC.show(a.hs.kind); return; }
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
+  if (a.k === 'Shop' && cityFloor() && !boss) { if (WANTED.stars) { sfx('deny'); toast('The clerk sees the sirens and locks the doors. Lose the police first.'); return; } KON.enter(); return; }
   if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn); shopOn = true; talkKey = ''; renderTalk(); return; }
   if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A room and a hot meal cost $${c}.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
     P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; flash = 0.25; sfx('rest'); banner('THE HOTEL', 'WELL RESTED', `−$${c} · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the hotel.'); renderInv(); save(); return; }
@@ -1656,7 +1665,7 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
 }
 function perk(k) { return !!((P.stats.civic || {}).perks || {})[k]; } // classes passed at the Academy (js/civic.js)
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
-const USE_ICON = { Drink: '🥤', Sit: '🪑', Stand: '🧍', Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
+const USE_ICON = { Leave: '🚪', Browse: '🛒', Checkout: '🏪', Rob: '🔫', Robbing: '💰', Drink: '🥤', Sit: '🪑', Stand: '🧍', Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
   const [food0, hp0, col, warm] = FOOD[k], kk = k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1, food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
@@ -1820,7 +1829,7 @@ function raidSpawn(list) {
 }
 function startRaid() {
   if (raid || boss || trial || clock.hollowAt || !started) return;
-  raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'CAMP UNDER ATTACK', 'Get back to camp and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
+  raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'CAMP UNDER ATTACK', 'Get back to camp and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
   chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A pack is coming for the camp!', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the camp!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
 function endRaid(won) {
@@ -2183,7 +2192,7 @@ const path = () => P.lvl >= 3 ? (P.stats.path || '') : '';
 const pathDmg = () => ({ warden: 0.85, reaver: 1.25, mender: 0.85 })[path()] || 1;
 function setPath(k) { if (P.lvl < 3) return; if (path() === 'warden') { P.maxHp -= 25; P.hp = Math.min(P.hp, P.maxHp); } P.stats.path = k; if (k === 'warden') P.maxHp += 25; sfx('craft'); if (k) { toast(`You walk the path of the ${PATHS[k][0]}.`); burst(P.x, P.y - 14, '#48f5d6', 14, 50, 0.6, -20); } save(); }
 const worn = () => (P.stats.trinkets || [])[P.stats.wornI ?? -1] || null;
-const bonus = s2 => { const w = worn(), dd = P.dish && DISHES[P.dish.id]; return (dd && dd.stat === s2 ? dd.v : 0) + (w && w.s === s2 ? w.v : 0) + (s2 === 'dmg' ? P.stats.hone || 0 : 0) + (s2 !== 'hp' && ATTRS[s2] ? ((P.stats.attr || {})[s2] || 0) * ATTRS[s2][1] : 0); };
+const bonus = s2 => { const w = worn(), dd = P.dish && DISHES[P.dish.id]; return (dd && dd.stat === s2 ? dd.v : 0) + (w && w.s === s2 ? w.v : 0) + (s2 === 'dmg' ? P.stats.hone || 0 : 0) + (s2 === 'crit' && P.stats.kon && P.stats.kon.own && P.stats.kon.own.charm ? 3 : 0) + (s2 !== 'hp' && ATTRS[s2] ? ((P.stats.attr || {})[s2] || 0) * ATTRS[s2][1] : 0); };
 /* ---------- attributes: one point per level past the first, ten at most in each; free to reset at any time ---------- */
 const ATTRS = { dmg: ['Might', 0.4, '⚔', v => `+${Math.round(v * 10) / 10} damage`], hp: ['Vigor', 5, '♥', v => `+${v} max HP`], crit: ['Focus', 1, '✦', v => `+${v}% crit chance`], speed: ['Swiftness', 1, '➹', v => `+${v}% speed`] };
 const attrSpent = () => Object.values(P.stats.attr || {}).reduce((t, v) => t + v, 0);
@@ -3192,7 +3201,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.61.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.62.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3256,7 +3265,7 @@ function mkE(kind, x, y, hp, fromBoss) {
   return { kind, x, y, hp, max: hp, t: rand(0, 2), hit: 0, kx: 0, ky: 0, fade: kind === 'shade' ? 0 : 1, hop: 0, air: 0, state: 'stalk', st: rand(1.5, 3), face: 1, fromBoss, h: 7, sh: rand(1.5, 3), walk: 0 };
 }
 function spawnEnemies(dt) {
-  spawnT -= dt; if (spawnT > 0) return; if (trial || SPIRE.active) { spawnT = 1; return; }
+  spawnT -= dt; if (spawnT > 0) return; if (trial || SPIRE.active || KON.inside) { spawnT = 1; return; }
   // how many can be near you at once, and how fast they come: busier at night and on deeper floors, quick to refill an empty field, never inside the town
   const hostile = enemies.filter(e => e.kind !== 'hare' && dist(e, P) < 340).length, cap = (clock.night ? 9 : 6) + Math.min(3, FLOOR - 1), safeR = world.town ? world.town.r + 24 : 100; let made = 0;
   spawnT = hostile < cap / 3 ? 0.9 : clock.night ? 1.4 : 2.2; if (Math.hypot(P.x - world.spawn.x, P.y - world.spawn.y) < safeR - 60) spawnT = 3;
@@ -3497,7 +3506,7 @@ function updateClock(dt) {
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.35) { clock.blizzard = true; toast('A blizzard rolls in. The cold bites twice as hard.', 3200); chat('', 'A blizzard rolls in.', 'sys'); }
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
   }
-  if (clock.hollowAt && time > clock.hollowAt && !boss) { if (cityFloor() && inCityPx(P.x, P.y, 2)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
+  if (clock.hollowAt && time > clock.hollowAt && !boss) { if (cityFloor() && (inCityPx(P.x, P.y, 2) || KON.inside)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
   if (boss && cityFloor() && inCityPx(P.x, P.y, -1) && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The Hollow will not follow you into the city. It sinks back to wait past the kerb.', 3200); }
   clock.night = night;
   if (!boss) music(clock.night ? 'night' : 'day');
@@ -3902,7 +3911,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); sitTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); sitTick(dt); KON.tick(dt); STK.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3965,8 +3974,8 @@ const USE_LABEL = { Drink: ['Buy', 'Drink · $2', 'hand'], Sit: ['Sit', 'Bench',
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
   Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
-  Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'], Tune: ['Tune', 'Tune Shop', 'car'] };
-function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
+  Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'], Tune: ['Tune', 'Tune Shop', 'car'], Leave: ['Leave', 'Aozora Mart', 'store'], Browse: ['Browse', 'Shelf', 'store'], Checkout: ['Checkout', 'Till', 'store'], Rob: ['Rob', 'Register', 'atk'], Robbing: ['Hold-up', 'Stay put', 'atk'] };
+function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
 /* ---------- the social layer (js/social.js): friends, messages, crews, mail ---------- */
@@ -4125,7 +4134,7 @@ function carTick(dt) {
 function carBoom() {
   const c = P.car; if (!c) return; if (c.bike) { c.thrown = 260; bikeThrow(); sfx('boom'); burst(P.x, P.y, '#ff6a3a', 20, 100, 0.8, -40); burst(P.x, P.y, 'smoke', 10, 40, 1.4, -30); P.stats.bikeHp = 100; return; } const x = P.x, y = P.y, o = { type: 'wreck', model: c.model, x, y, yaw: c.a, hue: c.hue, r: 0, solid: false };
   P.car = null; engine(false); radio(null); TUNE.leave(false); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: x + Math.sin(c.a) * s2 * T, y: y + Math.cos(c.a) * s2 * T, r: 9.5, solid: true, car: true });
-  wrecks.push({ x, y, t: 45 }); if (c.mine) { delete P.stats.myCar; toast('Your car is gone. The Tune Shop can make you another.', 2600); }
+  wrecks.push({ x, y, t: 45 }); if (Math.random() < 0.3) STK.shock('KAZE', 0.05, 'Another wreck downtown. Kaze Motors sells a replacement.'); if (c.mine) { delete P.stats.myCar; toast('Your car is gone. The Tune Shop can make you another.', 2600); }
   for (const side of [1, -1]) { const ex = x + Math.cos(c.a) * side * 26, ey = y - Math.sin(c.a) * side * 26; if (!blocked(ex, ey, 5)) { P.x = ex; P.y = ey; break; } } unstick();
   hurt(26, x, y); shake(1); sfx('boom'); flash = 0.35; burst(x, y, '#ff6a3a', 24, 120, 0.8, -40); burst(x, y, '#ff3a5a', 14, 90, 0.7, -20); burst(x, y, 'smoke', 14, 40, 1.6, -30);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 56) damage(e, 45, Math.atan2(e.y - y, e.x - x), { fin: true });
@@ -4209,6 +4218,10 @@ const STREET = initStreet({ P, T, sfx, toast, burst, float, give, glass: n => ea
 const METRO = initMetro({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, onOpen: () => { closePhone(); closeTalk(); EATS.close(); },
   busy: () => !!(boss || trial || duel || raid || rift || SPIRE.active || HEIST.run || WANTED.stars || WORK.cur || P.dead || P.car),
   travel: (x, y) => { P.riding = false; P.pk = null; P.jz = 0; P.x = x; P.y = y; camRecentre(); } });
+const KON = initKonbini({ P, T, sfx, toast, float, burst, save, banner, gainXP, crime: (n, w) => WANTED.crime(n, w), armed: () => !!(curW() && curW().gun), day: () => clock.day,
+  door: () => { const h = world.town && world.town.houses.find(o => o.kind === 'store'); return h && h.door; }, onOpen: () => { closePhone(); closeTalk(); EATS.close(); }, recentre: () => camRecentre(),
+  busy: () => !!(P.dead || boss || FLOOR !== 1 || raid || rift), onRob: () => STK.shock('MART', -0.14, 'Aozora Mart held up at gunpoint downtown. Mart Holdings slides.') });
+const STK = initStocks({ P, sfx, toast, save, laptop: () => KON.own().laptop || 0, rerender: () => { if (phView === 'lap' && phoneOpen()) renderPhoneApp(); } });
 const EATS = initEats({ P, sfx, toast, float, burst, save, onOpen: () => { closePhone(); closeTalk(); } });
 const TAGS = initTags({ P, T, N, world: () => world, floor: () => FLOOR, solid: solidTile, sfx, toast, burst, float, give, glass: n => earnGlass(n), save, feats: () => checkFeats() });
 const STUNT = initStunts({ clear: (r, fx, fy) => { for (let d = -6; d <= 24; d += 2) nearObjects((r.x + fx * d) * T, (r.y + fy * d) * T, 2.4 * T, o => { if (o.type === 'car' && !o.mine && !o.gone) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }); },
@@ -4265,11 +4278,11 @@ const APPS = {
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
-  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], lap: ['Laptop', 'lap', '#5fe0c8,#2a3f8c', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], heroes: ['Heroes', 'star', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-const HOME_APPS = ['daily', 'pass', 'spire', 'beat', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const HOME_APPS = ['daily', 'pass', 'spire', 'beat', 'lap', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
@@ -4298,7 +4311,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; BEAT.halt(); $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire') { if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap') { if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
@@ -4312,6 +4325,7 @@ function renderPhoneApp() {
   if (phView === 'ride') { $('#phTitle').textContent = 'Garage'; $('#phBody').innerHTML = garageView(); return; }
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
   if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
+  if (phView === 'lap') { $('#phTitle').textContent = 'Laptop'; $('#phBody').innerHTML = STK.view(); return; }
   if (phView === 'heist') { $('#phTitle').textContent = 'Heists'; $('#phBody').innerHTML = HEIST.view(); return; }
   if (phView === 'spire') { $('#phTitle').textContent = 'Hollow Spire'; $('#phBody').innerHTML = SPIRE.view(); return; }
   if (phView === 'beat') { $('#phTitle').textContent = 'Neon Beat'; $('#phBody').innerHTML = BEAT.view(); BEAT.mount($('#phBody')); return; }
@@ -4555,7 +4569,7 @@ function restoreFloor(d) {
 function save() {
   if (!started) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 2, name: P.name, scarf: P.scarf, look: P.look, x: P.x, y: P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 2, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : P.x, y: KON.inside ? KON.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
   } catch {}
@@ -4722,11 +4736,11 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   get burstCine() { return burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get metro() { return METRO.all(); }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get gear() { const o = KON.own(); return { bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
-  get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
+  get trial() { return trial; }, get indoor() { return indoor || KON.inside; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
@@ -4767,5 +4781,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
