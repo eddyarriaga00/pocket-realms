@@ -835,7 +835,7 @@ export async function createR3D(G) {
     const TN = 44, tGeo = new T.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2), tMat = add({ map: glowTex }), trail = []; for (let i = 0; i < TN; i++) { const q = new T.Mesh(tGeo, tMat); q.visible = false; sightScene.add(q); trail.push(q); }
     return { ring, ring2, pool, veil, trail, tMat, TN }; };
   function sightDraw(t) {
-    const S = G.sight, k = S ? S.k : 0; if (post) post.U.sat.value = k; sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
+    const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
     const F = foc(), px = F.x / TS, pz = F.y / TS, y0 = gy(F.x, F.y), w = S.wave, rk = Math.max(0, 1 - w / 100) * k; sightFx.veil.material.uniforms.a.value = post && post.on ? 0 : 0.5 * k;
     for (const [r, s2] of [[sightFx.ring, 1], [sightFx.ring2, 0.97]]) { r.position.set(px, y0 + 0.08, pz); r.scale.setScalar(Math.max(0.01, w * s2)); r.material.opacity = (r === sightFx.ring ? 0.9 : 0.3) * rk; }
     let n = 0; for (const q of S.list) { if (n >= sightFx.pool.length) break; const d = Math.hypot(q.x - px, q.y - pz), rev = clamp((w - d) / 5) * clamp((d - 2) / 3) * clamp((Math.hypot(q.x - camera.position.x, q.y - camera.position.z) - 2.5) / 4); if (rev <= 0) continue; // not what you stand on, nor what is at the lens
@@ -1389,7 +1389,8 @@ export async function createR3D(G) {
       out.push('#' + col.map(v => srgb(Math.min(1, Math.max(0, v))).toString(16).padStart(2, '0')).join('')); }
     paintCache.set(model, out); return out; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
-  api.rainDbg = () => ({ vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
+  api.postOn = () => { if (post) post.on = true; slowT = -1e9; };
+  api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height

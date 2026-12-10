@@ -77,6 +77,7 @@ const SFX = {
   ttGo: () => { tone({ type: 'square', f: 1320, dur: 0.25, vol: 0.06 }); tone({ type: 'sine', f: 660, dur: 0.3, vol: 0.05 }); },
   ttOrb: () => { bell(1568 + Math.random() * 400, 0, 0.05, 0.45); bell(2349, 0.05, 0.03, 0.4); },
   attune: () => { [523, 784, 1047, 1568, 2093].forEach((f, i) => bell(f, i * 0.07, 0.05, 1.4)); tone({ type: 'sine', f: 262, f2: 392, dur: 0.9, vol: 0.08, a: 0.05 }); noise({ dur: 0.9, vol: 0.05, f: 4000, f2: 1500, q: 0.5, a: 0.1 }); },
+  pdodge: () => { noise({ dur: 0.5, vol: 0.12, f: 5000, f2: 300, q: 0.7, a: 0.005 }); tone({ type: 'sine', f: 1200, f2: 180, dur: 0.7, vol: 0.08 }); [1568, 1175, 784].forEach((f, i) => bell(f, 0.04 + i * 0.06, 0.04, 0.9)); },
   warp: () => { tone({ type: 'sine', f: 180, f2: 1400, dur: 0.6, vol: 0.09, a: 0.12 }); noise({ dur: 0.9, vol: 0.08, f: 900, f2: 6000, q: 0.7, a: 0.3 }); [1568, 2093, 2637].forEach((f, i) => bell(f, 0.45 + i * 0.06, 0.04, 1.1)); },
   sight: () => { noise({ dur: 1.2, vol: 0.05, f: 2600, f2: 900, q: 0.6, a: 0.25 }); [2093, 1568, 1319, 1047].forEach((f, i) => bell(f, i * 0.09, 0.035, 0.9)); tone({ type: 'sine', f: 196, f2: 131, dur: 1.1, vol: 0.06, a: 0.2 }); },
   spray: () => { noise({ dur: 0.55, vol: 0.09, f: 6500, f2: 5200, q: 0.7, a: 0.03 }); noise({ dur: 0.08, vol: 0.05, f: 1800, f2: 1200, q: 2 }); },

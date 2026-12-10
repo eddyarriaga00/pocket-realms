@@ -846,3 +846,6 @@ body.bursting #hud > :not(#toast):not(#banner), body.bursting #ui, body.bursting
 .heroes .htp{display:flex;gap:3px}.heroes .htp s{flex:1;height:5px;border-radius:3px;background:#ffffff1f;text-decoration:none}.heroes .htp s.f{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 50%,#fff));box-shadow:0 0 6px color-mix(in srgb,var(--c) 60%,transparent)}.heroes .htp s.x{background:#ffffff08;height:3px;margin-top:1px}
 .heroes .htu{flex:none;width:60px;min-height:46px;border:0;border-radius:12px;font:800 11px/1.25 system-ui,sans-serif;color:#cfd6ee;background:#252a44;padding:4px 2px}.heroes .htu small{display:block;font-size:9.5px;opacity:.75;font-weight:700;margin-bottom:1px}
 .heroes .htu.ok{color:#0d1020;background:linear-gradient(135deg,#ff6ad5,#b57aff);box-shadow:0 4px 14px #ff6ad555}.heroes .htu:disabled{background:color-mix(in srgb,var(--c) 30%,#1b1f33);color:#fff}
+/* perfect dodge: violet closes in at the edges (the 3D grade does the rest when bloom is on) */
+#pdv{display:none}body.pdodge #pdv{display:block;position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 75% 60% at 50% 50%,transparent 55%,rgba(120,70,220,.32) 100%);animation:pdIn .18s ease-out}
+@keyframes pdIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
