@@ -8,7 +8,7 @@ import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
-import { buildKonbini } from './konbini3d.js';
+import { buildKonbini, buildAtm } from './konbini3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
@@ -793,6 +793,30 @@ export async function createR3D(G) {
     if (umb) { if (gr.umbrella && umb.parent !== root) root.add(umb); if (!gr.umbrella && umb.parent) umb.parent.remove(umb); umb.position.set(0.18, 0.75, 0.12); }
   }
 
+  // ATMs on the sidewalks, and cash lying in the street
+  const atmMap = new Map();
+  function atmDraw(t) {
+    const L = G.atms; if (!L || !L.length) { for (const F of atmMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = atmMap.get(q.id); if (d > 70) { if (F) F.g.visible = false; continue; } if (!F) { F = buildAtm(tm); F.g.position.set(q.x, hRaw(q.x, q.y), q.y); F.g.rotation.y = Math.atan2(q.fx, q.fy); scene.add(F.g); atmMap.set(q.id, F); }
+      F.g.visible = !chunks || chunks.visAt(q.x, q.y); F.scr.material.color.setHSL(0.46, 0.65, 0.55 + Math.sin(t * 2 + d) * 0.06); if (nk > 0.3 && d < 22 && F.g.visible) lightAt(q.x + q.fx * 0.6, hRaw(q.x, q.y) + 1.4, q.y + q.fy * 0.6, '#5fe0c8', 1.3 * nk, 3.5); }
+  }
+  const cashFx = []; let billGeo = null;
+  function cashDraw(dt, t) {
+    const L = G.cash || []; if (!billGeo && L.length) billGeo = new T.BoxGeometry(0.42, 0.014, 0.21);
+    for (let i = 0; i < Math.max(L.length, cashFx.length); i++) { const q = L[i]; let F = cashFx[i];
+      if (!q) { if (F) F.g.visible = false; continue; }
+      if (!F) { const g = new T.Group(), m = tm('#7ad08a'), m2 = tm('#5fb874'); const notes = []; for (let k = 0; k < 3; k++) { const b = new T.Mesh(billGeo, k % 2 ? m2 : m); b.position.set((k - 1) * 0.05, 0.02 + k * 0.014, (k % 2) * 0.04); b.rotation.y = k * 0.5; g.add(b); notes.push(b); }
+        const wal = new T.Mesh(new T.BoxGeometry(0.3, 0.07, 0.2), tm('#6a3f2a')); wal.position.y = 0.04; g.add(wal);
+        const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#7affc0', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.6 })); glow.scale.setScalar(0.9); glow.position.y = 0.25; g.add(glow);
+        const spark = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, depthWrite: false, blending: T.AdditiveBlending })); spark.scale.setScalar(0.25); g.add(spark);
+        if (!cashFx.tex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#7ad08a'; x.beginPath(); x.arc(32, 32, 29, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke(); x.fillStyle = '#fff'; x.font = '900 38px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', 32, 34); cashFx.tex = new T.CanvasTexture(c); cashFx.tex.colorSpace = T.SRGBColorSpace; }
+        const tag = new T.Sprite(new T.SpriteMaterial({ map: cashFx.tex, transparent: true, depthWrite: false, toneMapped: false })); tag.scale.setScalar(0.34); tag.position.y = 0.75; g.add(tag);
+        scene.add(g); F = cashFx[i] = { g, notes, wal, glow, spark, tag }; }
+      const x = q.x / TS, z = q.y / TS; F.g.visible = true; F.g.position.set(x, gy(q.x, q.y) + 0.02, z); F.g.rotation.y = t * 0.6 + i;
+      for (const b of F.notes) b.visible = !q.wal; F.wal.visible = !!q.wal; F.glow.material.opacity = 0.35 + Math.sin(t * 4 + i) * 0.2; F.tag.position.y = 0.72 + Math.sin(t * 3 + i) * 0.06;
+      const ph = (t * 1.3 + i * 0.37) % 1; F.spark.position.set(0.1, 0.12 + ph * 0.25, 0); F.spark.material.opacity = Math.sin(ph * Math.PI) * 0.9; }
+  }
+
   // metro entrances: a stairwell down through the sidewalk with railings on three sides and a lit M sign at the kerb
   const metroMap = new Map(); let metroTex = null;
   function mkMetro(q) {
@@ -1287,7 +1311,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); atmDraw(t); cashDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);

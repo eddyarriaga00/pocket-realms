@@ -1008,3 +1008,11 @@ body.r3d .buff.dish{color:#fff;border-color:color-mix(in srgb,var(--c) 60%,trans
 .stkRow.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}.stkRow i{font-style:normal;font-size:18px}
 .stkRow b{font:900 13px system-ui;display:grid}.stkRow b small{font:500 10px system-ui;opacity:.65}.stkRow span{font:800 13px system-ui}.stkRow em{font-style:normal;font:800 11px system-ui;text-align:right}
 .stkFoot{font-size:10.5px;opacity:.6;text-align:center}
+/* ---------- Aozora Bank ATMs (v0.63) ---------- */
+#atm{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(8,10,24,.3)}
+#atm.open{display:flex;animation:eatsIn .22s ease-out}
+.atmScreen{display:grid;gap:3px;padding:14px 16px;border-radius:16px;background:linear-gradient(140deg,#0f3a44,#12234a);border:1px solid rgba(95,224,200,.4);box-shadow:inset 0 0 30px rgba(95,224,200,.15)}
+.atmScreen small{font-size:11px;opacity:.7}.atmScreen b{font:900 30px system-ui;color:#5fe0c8;letter-spacing:.01em}.atmScreen span{font-size:12px;opacity:.85}.atmScreen em{font-style:normal;font:800 12px system-ui;color:#ffb3d8}
+.atmRow{display:grid;grid-template-columns:72px 1fr 1fr 1fr;gap:7px;align-items:center;margin-top:9px}.atmRow span{font:800 12px system-ui;opacity:.8}
+.atmRow button{height:42px;border:0;border-radius:13px;background:rgba(95,224,200,.18);color:#fff;font:800 13px system-ui}.atmRow button:disabled{opacity:.35}.atmRow button:active{transform:scale(.97)}
+.atmNote{margin-top:10px;font-size:10.5px;opacity:.6;line-height:1.35}

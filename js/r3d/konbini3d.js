@@ -79,8 +79,22 @@ export function buildKonbini(tm, glowTex) {
     packs.forEach(([x, y, z, w, h, d], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(PACK[(i * 7 + (i >> 3)) % PACK.length])); }); im.castShadow = false; im.receiveShadow = true; g.add(im); }
   if (bottles.length) { const im = new T.InstancedMesh(new T.CylinderGeometry(0.06, 0.066, 1, 8), new T.MeshBasicMaterial({ toneMapped: false }), bottles.length), m4 = new T.Matrix4(), c = new T.Color();
     bottles.forEach(([x, y, z, h], i) => { m4.makeScale(1, h, 1); m4.setPosition(x, y + h / 2, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(PACK[(i * 5 + (i >> 2)) % PACK.length]).multiplyScalar(0.92)); }); g.add(im); }
+  { const atm = buildAtm(tm); atm.g.position.set(11.55, 0, 8.35); atm.g.rotation.y = -Math.PI / 2; g.add(atm.g); }
   // the alarm: a red beacon over the till that spins when the store is robbed
   const alarm = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff2f55', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); alarm.position.set(10.3, 2.0, 4.2); alarm.scale.setScalar(3); g.add(alarm);
   const bulb = box(0.16, 0.12, 0.16, 10.3, 2.12, 1.86, basic('#5a1020'));
   return { g, doors, screens, alarm, bulb, W, H, WH };
+}
+// an Aozora Bank ATM: a slim grey kiosk, a teal screen, a keypad, a card slot and a lit header. Its screen faces +z.
+export function buildAtm(tm) {
+  const g = new T.Group(), add = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+  add(new T.BoxGeometry(0.62, 1.42, 0.46), tm('#c9d2e4'), 0, 0.71, 0); add(new T.BoxGeometry(0.66, 0.08, 0.5), tm('#3a4152'), 0, 0.04, 0);
+  add(new T.BoxGeometry(0.56, 0.5, 0.12), tm('#3a4152'), 0, 1.02, 0.25).rotation.x = -0.2;
+  const scr = new T.Mesh(new T.PlaneGeometry(0.42, 0.28), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false })); scr.position.set(0, 1.05, 0.315); scr.rotation.x = -0.2; g.add(scr);
+  add(new T.BoxGeometry(0.4, 0.05, 0.22), tm('#2a2f3c'), 0, 0.72, 0.32); for (let q = 0; q < 9; q++) add(new T.BoxGeometry(0.06, 0.015, 0.05), tm('#e8eef8'), -0.08 + (q % 3) * 0.08, 0.755, 0.27 + ((q / 3) | 0) * 0.06);
+  add(new T.BoxGeometry(0.16, 0.02, 0.02), new T.MeshBasicMaterial({ color: '#ff6ad5', toneMapped: false }), 0.16, 0.85, 0.24);
+  const head = new T.Mesh(new T.BoxGeometry(0.64, 0.18, 0.48), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false })); head.position.y = 1.5; g.add(head);
+  const c = document.createElement('canvas'); c.width = 128; c.height = 36; const x = c.getContext('2d'); x.fillStyle = '#5fe0c8'; x.fillRect(0, 0, 128, 36); x.fillStyle = '#0c1426'; x.font = '900 26px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ATM', 64, 19);
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; const lab = new T.Mesh(new T.PlaneGeometry(0.62, 0.17), new T.MeshBasicMaterial({ map: tx, toneMapped: false })); lab.position.set(0, 1.5, 0.245); g.add(lab);
+  return { g, scr };
 }

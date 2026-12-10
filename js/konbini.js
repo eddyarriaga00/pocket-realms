@@ -11,7 +11,7 @@ export const KW = 12, KH = 9; // the room, in tiles
 // solid furniture, in tiles from the room's north-west corner: [x0, y0, x1, y1, section]
 export const KRECTS = [
   [0, 0, 8.2, 0.95, 'fridge'], [9.2, 0, 12, 0.9, 'hot'], [1.6, 2.6, 6.4, 3.3, 'snack'], [1.6, 4.8, 6.4, 5.5, 'goods'], [0, 1.6, 0.55, 6.2, 'mag'],
-  [1.2, 7.0, 3.6, 7.8, 'tech'], [8.4, 2.0, 9.2, 6.4, 'till'], [9.2, 1.7, 11.4, 2.0, ''], [9.2, 6.1, 11.4, 6.4, ''], [11.4, 1.8, 12, 6.8, 'back'],
+  [1.2, 7.0, 3.6, 7.8, 'tech'], [8.4, 2.0, 9.2, 6.4, 'till'], [9.2, 1.7, 11.4, 2.0, ''], [9.2, 6.1, 11.4, 6.4, ''], [11.4, 1.8, 12, 6.8, 'back'], [11.0, 7.75, 12, 9, 'atm'],
 ];
 export const KSPOT = { clerk: [10.3, 4.2], pay: [7.7, 4.2], door: [6, 8.6] };
 // what is on each shelf: [id, name, emoji, price, effect, line]
@@ -75,6 +75,7 @@ export function initKonbini(api) {
   }
   function action() {
     const s = spot(); if (!s) return null;
+    if (s.k === 'atm') return { k: 'ATM', sub: 'Aozora Bank', atm: { name: 'Aozora Mart', x: OX / T + 11.5, y: OY / T + 8.4 } };
     if (s.k === 'door') return { k: 'Leave', sub: basket.length ? '⚠ basket not paid for' : 'Back to the street' };
     if (s.k === 'till') { if (rob) return { k: 'Robbing', sub: 'The clerk is filling the bag' }; if (armed() && K().robDay !== day()) return { k: 'Rob', sub: 'Hold up the register' }; return { k: 'Checkout', sub: basket.length ? `${basket.length} item${basket.length > 1 ? 's' : ''} · $${total()}` : 'Your basket is empty' }; }
     const S = SECTIONS[s.k]; return { k: 'Browse', sub: S.name, sec: s.k };
