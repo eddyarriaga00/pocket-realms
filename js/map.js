@@ -129,6 +129,8 @@ const ICONS = {}, GLYPH = {
   shrine(x) { x.beginPath(); x.moveTo(0, -6); x.lineTo(4, 0); x.lineTo(0, 6); x.lineTo(-4, 0); x.closePath(); x.fill(); },
   gate(x) { x.beginPath(); x.moveTo(-5, 6); x.lineTo(-5, -1); x.arc(0, -1, 5, Math.PI, 0); x.lineTo(5, 6); x.lineTo(2.5, 6); x.lineTo(2.5, -1); x.arc(0, -1, 2.5, 0, Math.PI, true); x.lineTo(-2.5, 6); x.closePath(); x.fill(); },
   trial(x) { star(x, 6, 2.6); },
+  food(x) { x.beginPath(); x.moveTo(-6, -1); x.lineTo(6, -1); x.quadraticCurveTo(5.5, 6, 0, 6); x.quadraticCurveTo(-5.5, 6, -6, -1); x.fill(); x.fillRect(-1, -7, 1.2, 5.5); x.fillRect(1.8, -7, 1.2, 5.5); },
+  spray(x) { x.fillRect(-3, -2, 6, 8); x.fillRect(-1.5, -5, 3, 3); x.beginPath(); x.arc(4, -6, 1, 0, 7); x.arc(6, -3.5, 0.9, 0, 7); x.arc(6.5, -7, 0.8, 0, 7); x.fill(); },
   quest(x) { x.fillRect(-1.5, -6, 3, 8); x.fillRect(-1.5, 4, 3, 3); },
   turnin(x) { x.beginPath(); x.moveTo(-5, 0); x.lineTo(-1.5, 4); x.lineTo(5, -4); x.lineWidth = 2.6; x.strokeStyle = '#fff'; x.stroke(); },
   goal(x) { x.lineWidth = 2; x.strokeStyle = '#fff'; x.beginPath(); x.arc(0, 0, 5, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, 1.8, 0, 7); x.fill(); },
