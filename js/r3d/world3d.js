@@ -682,7 +682,7 @@ export async function createR3D(G) {
     pTele.begin(); pLane.begin();
     for (const tl of G.teles) { const u = 1 - tl.t / tl.max;
       if (tl.lane) { const L = tl.len * Math.min(1, u * 1.8) / TS, m = pLane.get(); m.position.set(tl.x / TS + Math.cos(tl.a) * L / 2, gy(tl.x, tl.y) + 0.12, tl.y / TS + Math.sin(tl.a) * L / 2); m.rotation.y = -tl.a; m.scale.set(L || 0.01, 1, 1.15); m.material.opacity = 0.2 + u * 0.4; continue; }
-      const g = pTele.get(), r = tl.r / TS; g.position.set(tl.x / TS, gy(tl.x, tl.y) + 0.14, tl.y / TS); g.userData.a.scale.set(r, 1, r * 0.625); g.userData.b.scale.set(r * u + 0.001, 1, r * 0.625 * u + 0.001); g.userData.a.material.opacity = 0.6 + u * 0.4; g.userData.b.material.opacity = 0.18 + u * 0.3; }
+      const g = pTele.get(), r = tl.r / TS, tc = tl.rift ? '#c47cff' : '#7be08f'; g.userData.a.material.color.set(tc); g.userData.b.material.color.set(tc); g.position.set(tl.x / TS, gy(tl.x, tl.y) + 0.14, tl.y / TS); g.userData.a.scale.set(r, 1, r * 0.625); g.userData.b.scale.set(r * u + 0.001, 1, r * 0.625 * u + 0.001); g.userData.a.material.opacity = 0.6 + u * 0.4; g.userData.b.material.opacity = 0.18 + u * 0.3; }
     pTele.end(); pLane.end();
     pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + 0.75, (o.y + 10) / TS); g.userData.a.material.color.set(o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
     pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * 0.35; g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
@@ -710,7 +710,7 @@ export async function createR3D(G) {
   function lightAt(x, y, z, col, k, r) { wantL.push([x, y, z, col, k, r, (x - tgt.x) ** 2 + (z - tgt.z) ** 2]); }
 
   /* ---------- camera ---------- */
-  const startEl = document.getElementById("start"); let showK = 0;
+  const startEl = document.getElementById("start"); let showK = 0; let cineK = 0, cineN = null, cineYaw = 0;
   // The title shot is not taken where you stand (the plaza is all walls and pillars) but at a vista found on the island:
   // open ground you could stand on, nothing between camera and hero, and a long clear view behind them over lower land or sea.
   let stage = null, stageW = null; const FOCP = { x: 0, y: 0 };
@@ -867,6 +867,12 @@ export async function createR3D(G) {
       const gk = 1 - showK; dist = ((wide ? 3.3 : 3.5) + gk * 1.25) * PS; pitch = 0.07 - gk * 0.1; yaw = stageAt().yaw + Math.sin(t * 0.12) * (0.1 + showK * 0.25); tgt.set(px, gy(F.x, F.y) + (0.98 + gk * 0.62) * PS, pz);
       if (showing !== md) { showing = md; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.06, w, h); } }
     else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
+    // story scenes: the camera drops to a low two-shot of you and whoever is speaking, from the side you were already looking from
+    if (!show) { const cn = G.cine; if (cn) { if (cineN !== cn) { const a = Math.atan2(cn.y - P.y, cn.x - P.x), y1 = -a + 0.38, y2 = Math.PI - a - 0.38, d1 = Math.abs(Math.atan2(Math.sin(y1 - cam.yaw), Math.cos(y1 - cam.yaw))), d2 = Math.abs(Math.atan2(Math.sin(y2 - cam.yaw), Math.cos(y2 - cam.yaw))); cineYaw = d1 < d2 ? y1 : y2; cineN = cn; } }
+      cineK += ((cn ? 1 : 0) - cineK) * Math.min(1, dt * (cn ? 2.6 : 4)); if (!cn && cineK < 0.002) cineN = null;
+      if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.45 + n.x * 0.55) / TS, mz = (P.y * 0.45 + n.y * 0.55) / TS, sep = Math.hypot(n.x - P.x, n.y - P.y) / TS;
+        tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.12 * PS - tgt.y) * e; dist += ((2.6 + sep * 0.75) * PS - dist) * e; pitch += (0.1 - pitch) * e;
+        yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
       if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }

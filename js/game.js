@@ -5,6 +5,7 @@ import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_C
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
+import { initSocial } from './social.js';
 import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine } from './audio.js';
 
@@ -113,8 +114,8 @@ const RECIPES = [
   { id: 'blade5', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
 ];
 const QUESTS = [
-  { text: 'Chop 5 wood', goal: 5, prog: () => P.stats.got.wood || 0, xp: 15, tip: 'Walk up to a tree and hit ⚔.', target: 'tree' },
-  { text: 'Mine 3 stone', goal: 3, prog: () => P.stats.got.stone || 0, xp: 15, tip: 'Grey rocks give stone.', target: 'rock' },
+  { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They leak out of the drains by the park. Walk up and tap ⚔.', target: 'slime' },
+  { text: 'Take a car for a spin', goal: 1, prog: () => P.stats.drives || 0, xp: 20, tip: 'Walk up to a parked car and tap Drive. Brake to stop, tap Exit to get out.', target: 'car' },
   { text: 'Light a campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Open BAG and craft a Campfire.' },
   { text: 'Hunt a snow hare', goal: 1, prog: () => P.stats.hares, xp: 25, tip: 'White hares hop around the meadows. They’re quick.', target: 'hare' },
   { text: 'Cook meat at a fire and eat it', goal: 1, prog: () => P.stats.ateCooked, xp: 25, tip: 'Stand by your fire and tap Cook, then Eat.', target: 'fire' },
@@ -134,6 +135,10 @@ const QUESTS = [
 const FEATS = [
   ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
   ['duel', 'Duelist', 'Win a duel against a wanderer', () => (P.stats.duels || 0) >= 1],
+  ['friends5', 'Social butterfly', 'Make 5 friends', () => Object.keys((P.stats.soc || {}).fr || {}).length >= 5],
+  ['crew', 'Crewmate', 'Join or found a crew', () => !!(P.stats.soc || {}).crew],
+  ['rift', 'Rift walker', 'Clear the Undercity Rift', () => (P.stats.rifts || 0) >= 1],
+  ['rift3', 'Nightmare walker', 'Clear the Rift on Nightmare', () => !!P.stats.nightmare],
   ['raid', 'Camp guard', 'Help defend the camp from a raid', () => (P.stats.raids || 0) >= 1],
   ['maps', 'Cartographer', 'Discover every land on one floor', () => [1, 2, 3, 4, 5].some(f => ((P.stats.disc || {})[f] || []).length >= (f === FLOOR && world ? regions().length : 99))],
   ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
@@ -552,8 +557,8 @@ function chat(name, msg, cls = '') {
 }
 // chat history, shown above the input while you type; filter by channel
 const chatLog = []; let histTab = 'all';
-const HIST_TABS = [['all', 'All'], ['say', 'Say'], ['party', 'Party'], ['wh', 'Whisper'], ['sys', 'System']];
-const histOf = l => l.cls.includes('wh') ? 'wh' : l.cls.includes('party') ? 'party' : !l.name ? 'sys' : 'say';
+const HIST_TABS = [['all', 'All'], ['say', 'Say'], ['party', 'Party'], ['crew', 'Crew'], ['wh', 'Whisper'], ['sys', 'System']];
+const histOf = l => l.cls.includes('crew') ? 'crew' : l.cls.includes('wh') ? 'wh' : l.cls.includes('party') ? 'party' : !l.name ? 'sys' : 'say';
 function renderHist() {
   const box = $('#chatHist'); if (!box) return;
   const rows = chatLog.filter(l => histTab === 'all' || histOf(l) === histTab).slice(-40);
@@ -587,7 +592,7 @@ function buzz(ms) { if (SET.vib !== false && navigator.vibrate && started) try {
 
 /* ---------- progression ---------- */
 function gainXP(n) {
-  n = Math.round(n * (1 + 0.1 * partyNear()) * (1 + bonus('xp') / 100)); // a party near you: +10% each
+  n = Math.round(n * (1 + 0.1 * partyNear()) * (1 + (bonus('xp') + SOC.xpBonus()) / 100)); // a party near you: +10% each
   if (P.stats.restXP > 0) { const b = Math.min(P.stats.restXP, Math.ceil(n * 0.5)); P.stats.restXP -= b; n += b; } // well rested: half again as much, until the pool runs dry
   P.xp += n;
   while (P.xp >= needXP(P.lvl)) {
@@ -595,7 +600,7 @@ function gainXP(n) {
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
     sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
-    chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys');
+    chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys'); SOC.event('level', P.lvl);
   }
 }
 function give(item, n, x, y, quiet) {
@@ -750,7 +755,7 @@ function damage(e, n, a, o = {}) {
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++; petGain(); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    e.dead = true; P.stats.kills++; petGain(); SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -758,7 +763,7 @@ function damage(e, n, a, o = {}) {
     if (e.warden) { give('coin', 10, e.x, e.y - 30); }
     else if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
     else if (e.kind !== 'hare' && Math.random() < 0.025) dropTrinket(e.x, e.y);
-    { const c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); } }
+    { let c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { c = Math.round(c * (1 + SOC.perk('coin') / 100)); give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); } }
     if (e.kind === 'slime') give('gel', 1 + (Math.random() < 0.3 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'shade') give('essence', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'hare') { P.stats.hares++; give('meat', 1, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
@@ -1203,7 +1208,7 @@ function travel(f) {
   }, () => enterFloor(f));
 }
 function enterFloor(f) {
-  if (trial) endTrial(false);
+  if (trial) endTrial(false); if (rift) endRift(false);
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
   world = genWorld(FLOORS[f].seed, f); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
@@ -1495,7 +1500,7 @@ const trialDef = () => TRIALS[FLOOR] || TRIALS[1];
 function trialSpawn(list, bossDef) {
   const c = world.trial; let i = 0, n = list.reduce((t, [, k]) => t + k, 0) + (bossDef ? 1 : 0);
   const at = () => { const a = (i++ / n) * Math.PI * 2 + rand(0, 0.4), d = rand(40, 54); return [c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.85]; };
-  for (const [kind, k] of list) for (let j = 0; j < k; j++) { const [x, y] = at(), e = mkEnemy(kind, x, y, true); e.trial = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#b47cff', 8, 30, 0.5, -20); }
+  for (const [kind, k] of list) for (let j = 0; j < k; j++) { const [x, y] = at(), e = mkEnemy(kind, x, y, true); e.trial = true; e.fromBoss = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#b47cff', 8, 30, 0.5, -20); }
   if (bossDef) { const [x, y] = at(), e = mkEnemy(bossDef[0], x, y, true); e.trial = true; e.rare = bossDef[1]; e.warden = true; e.hp = e.max = bossDef[2] + P.lvl * 6 + BLADE_DMG[P.blade] * 8; enemies.push(e); burst(x, y - 8, '#48f5d6', 20, 60, 0.8, -20); shake(0.4); sfx('slamWarn'); }
 }
 function startTrial() {
@@ -1523,6 +1528,97 @@ function trialTick(dt) {
   if (trial.wait > 0) { if ((trial.wait -= dt) <= 0) { trial.wave++; const last = trial.wave > D.waves.length; trialSpawn(last ? [[D.waves[0][0][0], 2]] : D.waves[trial.wave - 1], last ? D.boss : null);
       banner(last ? 'FINAL WAVE' : `WAVE ${trial.wave} / ${D.waves.length + 1}`, last ? D.boss[1].toUpperCase() : D.name.toUpperCase(), '', last ? 'warn' : '', 1700); } return; }
   if (!enemies.some(e => e.trial && !e.dead)) { if (trial.wave > D.waves.length) endTrial(true); else { trial.wait = 2.2; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.15); float(P.x, P.y - 30, 'Wave cleared · +15% HP', '#5fe08a', true); sfx('quest'); } }
+}
+/* ---------- Rifts: raids for a party of three. The group finder fills your party from whoever is about, then the Rift opens at the
+   ring of stones: three encounters, each a few waves and a boss with its own pattern. Loot once a week per difficulty, cash and XP always ---------- */
+const RIFT = { name: 'The Undercity Rift', sub: 'Through the fountain in Sakura Park, where Aozora forgets itself', enc: [
+  { name: 'The Static Choir', waves: [[['shade', 4]], [['shade', 3], ['wolf', 2]]], boss: ['shade', 'Conductor Vey', 240], mech: 'choir', say: 'A choir of shades hums the city’s lost street names. The Conductor wants yours.' },
+  { name: 'The Glass Hound', waves: [[['wolf', 4]], [['wolf', 3], ['slime', 3]]], boss: ['wolf', 'The Glass Hound', 300], mech: 'hound', say: 'It hunts by the sound of your memories. Keep moving.' },
+  { name: 'Echo of the Hollow', waves: [[['slime', 4], ['shade', 2]], [['boar', 2], ['shade', 3]]], boss: ['shade', 'Echo of the Hollow', 460], mech: 'echo', say: 'Not the Hollow. What the Hollow left behind when it broke.' }] };
+const RDIFF = [['Normal', 1, 1, 1, '#5fe0c8'], ['Hard', 8, 1.9, 2, '#8fa8ff'], ['Nightmare', 15, 3.2, 3, '#ff6a9a']]; // name, level, hp ×, loot rarity, colour
+let rift = null, riftQ = null;
+const riftAt = () => { const f = world.objects.find(o => o.fountain); return f ? { x: f.x, y: f.y } : world.trial || { x: world.spawn.x, y: world.spawn.y + 36 }; }; // the fountain in Sakura Park, else the ring of stones
+function riftWeek() { return Math.floor(clock.day / 7); }
+function riftQueue(d) {
+  if (rift || riftQ) return; if (P.lvl < RDIFF[d][1]) { toast(`${RDIFF[d][0]} needs level ${RDIFF[d][1]}.`); sfx('deny'); return; }
+  if (boss || trial || duel || raid || clock.hollowAt || !riftAt()) { toast('Not now. Finish what you are doing first.'); sfx('deny'); return; }
+  riftQ = { d, t: 0, need: Math.max(0, 2 - partyBots().length) }; sfx('ui'); SOC.rerender();
+}
+function riftQTick(dt) {
+  if (!riftQ) return; riftQ.t += dt;
+  if (riftQ.t > 1.2 + riftQ.need * 0.9) { // the group finder hands you the nearest free people
+    for (const b of bots.filter(b => !b.party).sort((a, c) => dist(a, P) - dist(c, P))) { if (partyBots().length >= 2) break; b.party = true; SOC.event('party', b.name); }
+    const d = riftQ.d; riftQ = null; startRift(d);
+  } else if (phoneOpen() && phView === 'friends') SOC.rerender();
+}
+function startRift(d) {
+  const c = riftAt(); closePhone(); closeTalk(); closeJobs(); closeSocial(); P.riding = false; if (P.car) exitCar();
+  enemies = enemies.filter(e => dist(e, c) > 260); P.x = c.x; P.y = c.y + 34; cam.x = P.x; cam.y = P.y;
+  const team = partyBots(); team.forEach((b, i) => { b.x = c.x + (i ? 22 : -22); b.y = c.y + 30; burst(b.x, b.y - 8, '#b47cff', 10, 40, 0.6, -20); });
+  rift = { d, i: 0, wave: 0, wait: 3.2, start: time, mt: 4, team: team.map(b => b.name), log: [] }; document.body.classList.add('rift');
+  sfx('bell'); shake(0.4); flash = 0.4; music('boss'); burst(P.x, P.y - 10, '#b47cff', 30, 80, 1, -20); rings.push({ x: c.x, y: c.y, life: 0.9, max: 0.9, r: 80, col: '#b47cff' });
+  banner(`RIFT · ${RDIFF[d][0].toUpperCase()}`, RIFT.name.toUpperCase(), `${RIFT.sub} · with ${team.map(b => b.name).join(' and ') || 'nobody'}`, 'warn', 3400);
+  chat('', `${P.name}'s party entered ${RIFT.name} (${RDIFF[d][0]}).`, 'sys'); setTimeout(() => team[0] && botSay(team[0], pick(['stack up, tonics ready', 'lets go!!', 'i got heals', 'dodge the circles'])), 1600);
+}
+function riftSpawn(list, bossDef) {
+  const c = riftAt(), D = RDIFF[rift.d]; let i = 0; const n = list.reduce((t, [, k]) => t + k, 0) + (bossDef ? 1 : 0);
+  const at = () => { const a = (i++ / Math.max(1, n)) * Math.PI * 2 + rand(0, 0.5), r = rand(40, 56); return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * 0.85]; };
+  for (const [kind, k] of list) for (let j = 0; j < k + (rift.d > 1 ? 1 : 0); j++) { const [x, y] = at(), e = mkEnemy(kind, x, y, true); e.rift = true; e.fromBoss = true; e.fade = kind === 'shade' ? 0 : 1; e.hp = e.max = Math.round(e.max * D[2]); enemies.push(e); burst(x, y - 6, '#b47cff', 8, 30, 0.5, -20); }
+  if (bossDef) { const [x, y] = at(), e = mkEnemy(bossDef[0], x, y, true); e.rift = true; e.fromBoss = true; e.fade = 1; e.rare = bossDef[1]; e.warden = true; e.riftBoss = true; e.hp = e.max = Math.round((bossDef[2] + P.lvl * 8 + BLADE_DMG[P.blade] * 10) * D[2]); enemies.push(e); rift.boss = e; rift.mt = 3; burst(x, y - 8, '#ff6a9a', 24, 70, 0.9, -20); shake(0.5); sfx('slamWarn'); }
+}
+function riftMech(dt) { // each boss has its own pattern, read from the ground: purple circles land where you stand
+  const e = rift.boss; if (!e || e.dead) return; const E = RIFT.enc[rift.i], c = riftAt(), hard = rift.d;
+  if ((rift.mt -= dt) > 0) return;
+  const tgt = [P, ...partyBots()];
+  if (E.mech === 'choir') { rift.mt = 6.5 - hard * 0.8; for (const t of tgt) teles.push({ x: t.x, y: t.y, r: 26, t: 1.15, max: 1.15, rift: true }); float(e.x, e.y - 40, '♪ The Choir sings', '#c99bff', true); sfx('slamWarn'); }
+  else if (E.mech === 'hound') { rift.mt = 7 - hard; for (let k = 0; k < 1 + hard; k++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 50, y = c.y + Math.sin(a) * 42, w = mkEnemy('wolf', x, y, true); w.rift = true; w.fromBoss = true; w.hp = w.max = Math.round(w.max * 0.6 * RDIFF[hard][2]); enemies.push(w); burst(x, y - 6, '#8fd3ff', 10, 40, 0.5, -20); }
+    teles.push({ x: P.x, y: P.y, r: 30, t: 1.0, max: 1.0, rift: true }); float(e.x, e.y - 34, 'The pack answers', '#8fd3ff', true); sfx('slamWarn'); }
+  else { rift.mt = 7.5 - hard; const n = 6 + hard * 2, R = 34 + Math.random() * 14; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rift.mt; teles.push({ x: e.x + Math.cos(a) * R, y: e.y + Math.sin(a) * R * 0.85, r: 20, t: 1.3, max: 1.3, rift: true }); }
+    teles.push({ x: P.x, y: P.y, r: 24, t: 1.5, max: 1.5, rift: true }); float(e.x, e.y - 44, 'It remembers the bell', '#ff6a9a', true); sfx('slamWarn'); shake(0.25); }
+}
+function riftTick(dt) {
+  riftQTick(dt); if (!rift) return; const c = riftAt();
+  if (P.dead) { endRift(false); return; }
+  const d = Math.hypot(P.x - c.x, (P.y - c.y) * 1.13); if (d > 70) { const k = 70 / d; P.x = c.x + (P.x - c.x) * k; P.y = c.y + (P.y - c.y) * k; if (Math.random() < 0.3) burst(P.x, P.y - 8, '#b47cff', 2, 30, 0.3); }
+  for (const e of enemies) if (e.rift) { const de = Math.hypot(e.x - c.x, (e.y - c.y) * 1.13); if (de > 72) { const k = 72 / de; e.x = c.x + (e.x - c.x) * k; e.y = c.y + (e.y - c.y) * k; } }
+  for (const b of partyBots()) if (dist(b, c) > 90) { b.x = c.x + rand(-20, 20); b.y = c.y + rand(10, 26); }
+  if ((rift.edge = (rift.edge || 0) - dt) <= 0) { rift.edge = 0.45; rings.push({ x: c.x, y: c.y, life: 0.7, max: 0.7, r: 72, col: '#b47cff' }); burst(c.x + rand(-70, 70), c.y + rand(-55, 55), '#c99bff', 2, 20, 0.8, -40); } // the edge of the Rift shimmers
+  const E = RIFT.enc[rift.i];
+  if (rift.wait > 0) { if ((rift.wait -= dt) <= 0) { rift.wave++; const last = rift.wave > E.waves.length; riftSpawn(last ? [] : E.waves[rift.wave - 1], last ? E.boss : null);
+      if (rift.wave === 1) { banner(`ENCOUNTER ${rift.i + 1} / ${RIFT.enc.length}`, E.name.toUpperCase(), E.say, '', 3000); }
+      else if (last) banner('BOSS', E.boss[1].toUpperCase(), 'Watch the ground', 'warn', 2000); } return; }
+  riftMech(dt);
+  if (!enemies.some(e => e.rift && !e.dead)) {
+    if (rift.wave <= E.waves.length) { rift.wait = 1.8; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.1); return; }
+    // the encounter is done
+    const D = RDIFF[rift.d], coins = Math.round((20 + FLOOR * 6) * (1 + rift.d * 0.6)); give('coin', coins, P.x, P.y - 24); gainXP(Math.round((80 + P.lvl * 10) * (1 + rift.d * 0.5)));
+    P.stats.riftEnc = (P.stats.riftEnc || 0) + 1; SOC.event('rift', 0, rift.team); teles = teles.filter(t => !t.rift);
+    rift.log.push(Math.round(time - rift.start)); rift.i++; rift.wave = 0; rift.boss = null;
+    if (rift.i >= RIFT.enc.length) { endRift(true); return; }
+    P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.35); rift.wait = 4.5; banner('ENCOUNTER CLEARED', E.name.toUpperCase(), `+$${coins} · +35% HP · next: ${RIFT.enc[rift.i].name}`, 'clear', 3000); sfx('level');
+    const t0 = partyBots()[0]; if (t0) setTimeout(() => botSay(t0, pick(['nice!!', 'one down', 'clean', 'heal up, next one is worse'])), 800);
+  }
+}
+function endRift(won) {
+  const r = rift; if (!r) return; rift = null; document.body.classList.remove('rift'); enemies = enemies.filter(e => !e.rift); teles = teles.filter(t => !t.rift); music(clock.night ? 'night' : 'day');
+  if (!won) { banner('RIFT', 'THE RIFT CLOSES', `You reached encounter ${r.i + 1} of ${RIFT.enc.length}. Regroup and try again.`, 'warn', 3600); chat('', `${P.name}'s party was thrown out of the Rift.`, 'sys'); return; }
+  const secs = Math.round(time - r.start), D = RDIFF[r.d], wk = (P.stats.riftWk ||= {}), first = wk[r.d] !== riftWeek(); wk[r.d] = riftWeek();
+  P.stats.rifts = (P.stats.rifts || 0) + 1; (P.stats.riftBest ||= {}); const rec = !P.stats.riftBest[r.d] || secs < P.stats.riftBest[r.d]; if (rec) P.stats.riftBest[r.d] = secs; if (r.d === 2) P.stats.nightmare = 1;
+  if (first) { dropTrinket(P.x, P.y, D[3]); for (let k = 0; k < SOC.perk('loot'); k++) dropTrinket(P.x, P.y, D[3] - 1); }
+  SOC.mail('The Agency', `Rift report · ${RIFT.name} (${D[0]})`, `Cleared in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${rec ? ' (your best)' : ''} with ${r.team.join(' and ') || 'nobody'}. ${first ? 'This week’s loot is yours.' : 'Weekly loot was already claimed; here is hazard pay.'}`, [['coin', 40 + r.d * 40], ['tonic', 1 + r.d]]);
+  banner('RIFT CLEARED', RIFT.name.toUpperCase(), `${D[0]} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${rec ? ' · new best' : ''} · reward in Mail`, 'clear', 4600);
+  flash = 0.6; shake(0.6); sfx('level'); burst(P.x, P.y - 10, '#b47cff', 50, 100, 1.2, -20); rings.push({ x: P.x, y: P.y, life: 0.9, max: 0.9, r: 90, col: '#ff9ad0' }); phoneBadge('friends', true);
+  chat('', `${P.name}'s party cleared ${RIFT.name} (${D[0]}).`, 'sys'); for (const [i, b] of partyBots().entries()) setTimeout(() => botSay(b, pick(['GG!!', 'gg, that echo was scary', 'we did it!', 'same time next week?'])), 700 + i * 900);
+  checkFeats(); save();
+}
+function riftView() {
+  const wk = P.stats.riftWk || {}, best = P.stats.riftBest || {}, pb = partyBots();
+  return `<div class="rift-card"><small>RAID · 3 encounters</small><b>${RIFT.name}</b><span>${RIFT.sub}. Bring two friends: the group finder fills any empty seat. Purple circles on the ground are coming hits: step out.</span>
+    <div class="renc">${RIFT.enc.map((e, i) => `<p><i>${i + 1}</i><span><b>${e.boss[1]}</b><small>${e.name}</small></span></p>`).join('')}</div></div>
+    <h5 class="sh">Your party · ${pb.length + 1} / 3</h5><div class="rparty"><span class="me">${esc(P.name)}</span>${pb.map(b => `<span>${esc(b.name)}</span>`).join('')}${Array.from({ length: 2 - pb.length }, () => '<span class="open">open seat</span>').join('')}</div>
+    ${riftQ ? `<div class="rq"><i></i><b>Finding a group…</b><small>${Math.min(3, pb.length + 1 + Math.floor(riftQ.t / 0.9))} / 3 · ${RDIFF[riftQ.d][0]}</small></div>` : rift ? '<div class="rq"><b>You are in the Rift.</b></div>' :
+    `<h5 class="sh">Difficulty</h5>` + RDIFF.map(([n, lv, , r, col], i) => `<button class="rdiff" data-rift="${i}" style="--c:${col}" ${P.lvl < lv ? 'disabled' : ''}><b>${n}</b><small>${P.lvl < lv ? `Level ${lv}` : wk[i] === riftWeek() ? 'Loot claimed this week · cash and XP only' : `Weekly loot: ${['an uncommon', 'a rare', 'an epic'][r - 1]} trinket`}${best[i] ? ` · best ${Math.floor(best[i] / 60)}:${String(best[i] % 60).padStart(2, '0')}` : ''}</small><em>${P.lvl < lv ? '🔒' : 'Find group'}</em></button>`).join('')}
+    <p class="phnote" style="margin-top:10px">Clears also raise your crew and your bond with everyone who came.</p>`;
 }
 /* ---------- skills: the things you do get better as you do them. Each level adds a 6% chance of a bonus ---------- */
 const SKILLS = { wood: ['Woodcutting', 'a bonus log'], mine: ['Mining', 'a bonus stone or ore'], cook: ['Cooking', 'a double portion'], fish: ['Fishing', 'a second fish, and quicker bites'], build: ['Building', 'a free piece'] };
@@ -1783,7 +1879,7 @@ function endDuel(won, why) {
   if (why) { toast(why); return; }
   if (won) { P.stats.duels = (P.stats.duels || 0) + 1; give('coin', 6, P.x, P.y - 24); gainXP(20); banner('DUEL', 'YOU WIN', `${b.name} yields`, 'level', 2200); sfx('level'); botSay(b, pick(['gg! well fought', 'ok ok i yield', 'you got me', 'rematch later?'])); emote(b, 'thumbs'); burst(b.x, b.y - 12, '#48f5d6', 16, 60, 0.7, -20); }
   else { banner('DUEL', 'YOU YIELD', `${b.name} wins this one`, '', 2200); sfx('deny'); botSay(b, pick(['gg, close one', 'good bout!', 'again any time'])); P.hp = Math.max(P.hp, Math.round(P.maxHp * 0.3)); }
-  chat('', won ? `${P.name} won a duel against ${b.name}.` : `${b.name} won a duel against ${P.name}.`, 'sys'); checkFeats(); save();
+  chat('', won ? `${P.name} won a duel against ${b.name}.` : `${b.name} won a duel against ${P.name}.`, 'sys'); SOC.event('duel', b.name); checkFeats(); save();
 }
 function duelStrike(b) { // the wanderer's cut: dodge it with a dash, or trade blows
   if (!duel || P.iT > 0 || P.dashT > 0.04 || dist(b, P) > 22) return;
@@ -1820,7 +1916,7 @@ $('#pmenu').addEventListener('click', e => {
   if (gv) { const k = gv.dataset.give, q = whoPos(w); if (!(P.inv[k] > 0)) return;
     if (Math.hypot(q.x - P.x, q.y - P.y) > 70) { toast('Too far away to hand it over.'); sfx('deny'); return; }
     P.inv[k]--; sfx('pickup'); float(q.x, q.y - 34, `+1 ${ITEM_NAMES[k]}`, '#92f9e7'); P.stats.gifts = (P.stats.gifts || 0) + 1;
-    if (w.bot) { w.friend += k === w.likes ? 2 : 1; emote(w, k === w.likes ? 'heart' : 'thumbs'); setTimeout(() => botSay(w, k === w.likes ? pick(['omg my favourite, ty!!', 'YES thank you', 'you remembered <3']) : pick(['ty!', 'oh nice, thanks', 'appreciate it'])), 500);
+    if (w.bot) { SOC.event('gift', w.name); w.friend += k === w.likes ? 2 : 1; emote(w, k === w.likes ? 'heart' : 'thumbs'); setTimeout(() => botSay(w, k === w.likes ? pick(['omg my favourite, ty!!', 'YES thank you', 'you remembered <3']) : pick(['ty!', 'oh nice, thanks', 'appreciate it'])), 500);
       if (w.friend >= 3 && !w.gave) { w.gave = true; setTimeout(() => { botSay(w, 'here, take this. friends share'); give('essence', 1, P.x, P.y - 30); give('cooked', 2, P.x, P.y - 22); }, 1800); } }
     else net.post({ t: 'gift', to: w.id, item: k });
     renderInv(); renderSocial(true); checkFeats(); save(); return; }
@@ -1832,7 +1928,7 @@ $('#pmenu').addEventListener('click', e => {
     const inP = w.bot ? !!w.party : peerParty.has(w.id);
     if (inP) { if (w.bot) { w.party = false; w.home = { x: w.x, y: w.y }; botSay(w, pick(['later!', 'gl out there', 'o7'])); } else { peerParty.delete(w.id); net.post({ t: 'leave', to: w.id }); } sfx('ui'); }
     else if (partySize() >= 3) { toast('Your party is full (3).'); sfx('deny'); }
-    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${w.name} joined your party. +10% XP while they are near.`); P.stats.partied = 1; }
+    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${w.name} joined your party. +10% XP while they are near.`); P.stats.partied = 1; SOC.event('party', w.name); }
     else { net.post({ t: 'invite', to: w.id }); toast(`Invite sent to ${w.name}.`); sfx('ui'); }
     P.stats.party = partyBots().map(b => b.name); renderSocial(true); checkFeats(); save();
   }
@@ -1854,8 +1950,8 @@ $('#party').addEventListener('click', e => { const el = e.target.closest('[data-
 /* ---------- the camp folk: each has a chain of quests. Walk up, Talk, accept, come back when it is done ---------- */
 const NPC_DEFS = {
   1: [
-    { id: 'ilsa', name: 'Warden Ilsa', role: 'Camp warden', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e0b23a', '#9a7420'] },
-      idle: 'Keep your blade loose. Aozora bites back after dark.', quests: [
+    { id: 'ilsa', name: 'Warden Ilsa', role: 'Registry warden', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e8f3ff', '#9aa6c4'] },
+      idle: 'Keep your blade loose and your phone charged. Aozora bites back after dark.', quests: [
         { id: 'i1', title: 'Thin the slimes', t: 'hunt', key: 'slime', n: 5, goal: 'Defeat 5 frost slimes', xp: 40, gift: [['cooked', 2]],
           offer: 'New face. Good. The slimes keep creeping up to the shrine and I am one sword short. Clear out five of them, then we talk.', wait: 'Slimes squash down before they hop at you. Step aside, then cut.', done: 'Clean work. You hold a blade better than most who wash up here.' },
         { id: 'i2', title: 'Eyes in the dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (night)', xp: 70, gift: [['iron', 2]],
@@ -1866,7 +1962,7 @@ const NPC_DEFS = {
           offer: 'There is a bell by the shrine. Ring it and the Hollow answers. Nobody passes the gate until it falls. Go when you are ready, and not before.', wait: 'Dodge the slam, mind the green orbs, and bring friends.', done: 'I heard it fall from here. The gate is open because of you. Floor 2 is yours to climb.' },
         { id: 'i5', title: 'The Barrow', t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 140, gift: [['tonic', 2], ['iron', 2]],
           offer: 'North-east of camp there is a ring of old stones we call the Barrow. Wake the altar and four waves come at you, and the ring will not let you out until it is done. Bring tonics. Bring friends.', wait: 'It is marked on your map in purple. Party members fight in the ring with you.', done: 'The stones went quiet? Then the Warden is down. You are one of us now, whatever Bram says.' }] },
-    { id: 'bram', name: 'Old Bram', role: 'Carpenter', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
+    { id: 'bram', name: 'Old Bram', role: 'Builder', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
       idle: 'Measure twice, cut once, then blame the wood.', quests: [
         { id: 'b1', title: 'Four walls', t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
           offer: 'You are sleeping on the ground? No. Open Build on your phone and put up eight pieces of anything: floor, walls, a door. I want to see sawdust.', wait: 'Phone → Build, pick a piece, then tap the ground. Drag for a whole row.', done: 'Hah, look at that. Crooked, but it stands. Here is wood for the rest.' },
@@ -1876,10 +1972,10 @@ const NPC_DEFS = {
           offer: 'Bags tear and graves get lost. Build a chest and keep your spare stone in it. Whatever happens to you, the chest stays full.', wait: 'Chests are in the Home tab. You need the workbench close by.', done: 'Good. A person with a chest is a person with plans.' },
         { id: 'b4', title: 'Make it a home', t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
           offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
-    { id: 'pell', name: 'Pell', role: 'Trader', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
+    { id: 'pell', name: 'Pell', role: 'Corner-store owner', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
       idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, 'mount:elk': 120, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
-    { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Camp cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
-      idle: 'If it moves, it stews. If it does not move, it garnishes.', quests: [
+    { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Ramen cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
+      idle: 'Broth has been on since launch night. Never let it go cold. Sit.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
           offer: 'Hungry people make bad decisions. Hunt a hare or two, cook the meat at a fire, and bring me three for the pot.', wait: 'Stand by a lit fire with raw meat and tap Cook.', done: 'Mm. A bit burnt. Perfect. Have some berries for the road.' },
         { id: 'n2', title: 'Frostberries', t: 'deliver', key: 'berry', n: 6, goal: 'Bring 6 frostberries', xp: 45, gift: [['cooked', 3]],
@@ -1890,11 +1986,11 @@ const NPC_DEFS = {
           offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
   ],
   5: [
-    { id: 'ada', shop: { tonic: 12, cooked: 6, essence: 7 }, name: 'Ada Quill', role: 'The Author · diver 0001', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#ffd23a', scarf: ['#ffd23a', '#c8a868'] },
+    { id: 'ada', shop: { tonic: 12, cooked: 6, essence: 7 }, name: 'Ada Quill', role: 'The Author · diver 0001', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#c99bff', scarf: ['#c99bff', '#7a5cc0'] },
       idle: 'I built this garden to wait in. I did not think anyone would come.', quests: [] },
   ],
   4: [
-    { id: 'sable', shop: { tonic: 13, cooked: 7, iron: 10, essence: 8, cinder: 16 }, name: 'Sable', role: 'Glass-reader', at: [-40, 30], look: { style: 'pony', hair: 'ink', coat: 'crimson', eye: '#ffd23a', scarf: ['#e8f3ff', '#9aa6c4'] },
+    { id: 'sable', shop: { tonic: 13, cooked: 7, iron: 10, essence: 8, cinder: 16 }, name: 'Sable', role: 'Glass-reader', at: [-40, 30], look: { style: 'pony', hair: 'ink', coat: 'crimson', eye: '#8fd3ff', scarf: ['#e8f3ff', '#9aa6c4'] },
       idle: 'Do not look too long at the glass. It looks back, and it takes notes.', quests: [
         { id: 'g1', title: 'Shards', t: 'hunt', key: 'slime', n: 6, goal: 'Break 6 shard slimes', xp: 220, gift: [['cooked', 3]],
           offer: 'The shard slimes split when you hit them wrong. Hit them right, six times, and the salt stays clean for a day.', wait: 'They come in pairs across the saltflats.', done: 'Clean salt. Thank you. You hit them right.' },
@@ -1936,64 +2032,64 @@ placeNpcs();
 const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; return s; };
 /* ---------- the story: The Long Dive. One chain of chapters, handed out by the camp folk in order. Each is a quest like any other, with a page of story on either side ---------- */
 const STORY = [
-  { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 frost slimes', xp: 40, gift: [['cooked', 2]],
-    offer: 'Stop. Hold still. I keep the roll for this camp: every diver who woke on Floor 1, in the order they woke. You are not on it. Nobody has woken here in forty days. So either the roll is wrong, or you are something the floor made to walk into my camp. Slimes do not fight their own. Go and cut down three, where I can see you.',
-    wait: 'Three slimes. I am watching from here. If they ignore you, do not come back.',
-    done: 'They went for you like any of us. Good. You are a diver, then. A late one, and the roll has no line for you. I will write you in at the bottom myself. Until someone finds a better word, you are the Unwritten.',
-    sys: 'A line of gold text sits at the edge of your sight where the others see nothing: “Diver 10,001 found. Record incomplete. Begin.”',
-    beat: 'You woke by the shrine forty days after everyone else. Warden Ilsa could not find you on the camp roll, and made you prove you were a diver and not a thing of the floor. She wrote you in at the bottom: the Unwritten.' },
-  { id: 's2', ch: 2, from: 'bram', title: 'A Fire of Your Own', n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
-    offer: 'So you are the one Ilsa wrote in. Sit. Here is the first thing nobody tells you: when you fall on this floor you do not die. You wake again, and a little of the world outside is gone. A street name. A face. We call it fading. The ones with nowhere to wake fade fastest. So before you swing at anything else: light a fire, and set down a bed that is yours.',
-    wait: 'A fire and a bed. BUILD has the bed; the Craft tab has the fire. Put them close together.',
-    done: 'There. Now the floor has to bring you back to a place you chose. I was an architect, out there. I think I was. I remember drawing stairs. Build more than you need to. It is how we stay ourselves.',
-    sys: '“Anchor set. Fading rate: reduced.” The gold text again. Bram does not react to it. He cannot see it.',
-    beat: 'Old Bram taught you what falling costs here: you wake again, but a piece of your memory of the outside fades. A fire and a bed of your own anchor you. He was an architect once, and builds so he will not forget it.' },
+  { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 static slimes', xp: 40, gift: [['cooked', 2]],
+    offer: 'Stop. Phone down, hands where I can see them. I keep the Registry: every diver who woke in Aozora, in the order they woke, ten thousand lines. Your phone shows no account. Nobody has woken here in forty days. So either my list is wrong, or you are something the city printed to walk into my office. The slimes in the drains do not fight their own. Go and break three, where I can see you.',
+    wait: 'Three slimes. They leak out of the storm drains by the park. I am watching from the window.',
+    done: 'They went for you like they go for any of us. Good. You are a diver, then. A late one, with no line in the Registry. I will write you in at the bottom myself. Until someone finds a better word for it, you are the Unwritten.',
+    sys: 'A line of violet text sits at the edge of your sight, where nobody else is looking: “Diver 10,001 found. Record incomplete. Begin.”',
+    beat: 'You woke on a bench in the plaza forty days after everyone else, with a phone that has no account. Warden Ilsa could not find you in the Registry and made you prove you were a diver and not something the city made. She wrote you in at the bottom: the Unwritten.' },
+  { id: 's2', ch: 2, from: 'bram', title: 'A Place of Your Own', n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
+    offer: 'So you are the one Ilsa wrote in. Sit. First thing nobody tells you: when you fall in this city you do not die. You wake again, and a little of the real world is gone. A street name. Your mother’s laugh. We call it fading. Nine thousand empty apartments out there and not one door will open for us, so the people with nowhere to wake fade fastest. Light a fire and put a bed down. Somewhere that is yours.',
+    wait: 'A fire and a bed. Build on your phone has the bed; Craft has the fire. Put them close together.',
+    done: 'There. Now the city has to bring you back to a place you chose. I was an architect out there. I think I was. I remember drawing stairs, and a building with a blue roof. Build more than you need. It is how we stay ourselves.',
+    sys: '“Anchor set. Fading rate: reduced.” The violet text again. Bram does not react. He cannot see it.',
+    beat: 'Old Bram taught you what falling costs: you wake again, but a piece of your memory of the real world fades. A fire and a bed of your own anchor you. He was an architect once, and builds so he will not forget it.' },
   { id: 's3', ch: 3, from: 'pell', title: 'Pell’s Ledger', t: 'deliver', key: 'gel', n: 4, goal: 'Bring Pell 4 slime gel for ink', xp: 60, gift: [['tonic', 1]],
-    offer: 'Ah, the extra one! Look here. On dive night ten thousand of us put on the rigs. I have every name in this ledger. I copied it from the launch list before the exit went grey. A cross means faded past knowing their own name. Two thousand and nine crosses so far. You are not in the book at all, friend, and I am out of ink to fix that. Slime gel boils down black. Bring me four.',
-    wait: 'Four gel. The slimes by the shore are fat with it.',
-    done: 'Ten thousand and one. There you are, in my hand, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. I have never seen the ledger give one back.',
-    sys: '“Record 10,001 written by a third party. Unexpected. Compensating.” For a second every name in the ledger glows.',
-    beat: 'Pell the trader keeps a ledger of all ten thousand divers, with a cross for each who has faded. He wrote you in as 10,001. When he did, another diver’s cross vanished. The ledger had never given one back before.' },
+    offer: 'Ah, the extra one! Look at this. On launch night ten thousand of us logged in for the open beta. I printed the roster off the lobby screen before the logout button went grey, and I have kept it ever since. A cross means faded past knowing their own name. Two thousand and nine crosses. You are not on it, friend, and the shop printer is out of ink. Slime gel boils down black. Bring me four.',
+    wait: 'Four gel. The slimes by the canal are fat with it.',
+    done: 'Ten thousand and one. There you are, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. Look. Gone. The ledger has never given one back.',
+    sys: '“Record 10,001 written by a third party. Unexpected. Compensating.” For one second every name in the ledger glows.',
+    beat: 'Pell runs the corner store and keeps a printed ledger of all ten thousand divers, with a cross for each who has faded. He wrote you in as 10,001. When he did, another diver’s cross vanished. The ledger had never given one back before.' },
   { id: 's4', ch: 4, from: 'nettle', title: 'The Margin Speaks', n: 1, cnt: () => Object.values(P.stats.caches || {}).reduce((t, l) => t + l.length, 0), goal: 'Find a hidden cache on this floor', xp: 70, gift: [['berry', 4], ['essence', 2]],
-    offer: 'You see it too, don’t you? The gold writing. At the edge, where the frame of your sight ends. I call it the Margin. Everyone else hears the big calm voice, the Lattice, the one that said “one hundred floors.” The Margin is quieter and it does not agree with the Lattice. It told me something was left for the late one, in a chest off the paths. I cannot find it. I think only you can.',
-    wait: 'It will be off the roads, somewhere people do not walk. Look for a glint.',
-    done: 'You found it! And there was a page inside? Read it to me. “The Lattice counts ten thousand. The tower was built for ten thousand and one.” That is all? Then somebody wanted you here. Somebody who is not the Lattice.',
-    sys: 'Inside the cache, under the coins, a single torn page. The gold text reads it with you: “The tower was built for ten thousand and one.”',
-    beat: 'Nettle the camp cook sees the gold writing too, and calls it the Margin: a second, quieter voice that disagrees with the Lattice, the system that runs the tower. It led you to a hidden cache and a torn page: “The tower was built for ten thousand and one.”' },
-  { id: 's5', ch: 5, from: 'ilsa', title: 'Teeth at the Treeline', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (they hunt at night)', xp: 90, gift: [['iron', 2], ['cooked', 2]],
-    offer: 'I had a party once. Six of us, the first to reach the bell. We rang it on day nine. I walked back alone, and four of the five I lost have crosses in Pell’s book now. The floor learned from that night. Every dusk since, it sends wolves to test the fires. If you mean to climb, show me you can hold a night. Three wolves.',
-    wait: 'They come after dusk, down from the snow. Fight inside the firelight.',
-    done: 'Three. And you are not shaking. I was, my first night. Listen: I am not telling you about my party so you will pity me. I am telling you because the floor remembers what it takes. Keep that in your head. You will need it at the Barrow.',
-    sys: '“Night survived. The floor has logged your pattern. It will adapt.”',
-    beat: 'Ilsa led the first party of six to the Hollow’s bell on day nine and came back alone. Since then the floor sends rime wolves every dusk. You held the treeline for a night, and she warned you: the floor remembers what it takes.' },
+    offer: 'Sit, eat, the broth is good tonight. And then tell me the truth: you see it too, don’t you? Violet writing at the edge, where your sight runs out. I call it the Margin. Everyone hears the big calm voice from the screens, the Lattice, the one that said “the way out is at the top.” The Margin is quieter, and it does not agree with the Lattice. It told me something was left for the late one, off the streets. I looked for a month. I think only you can find it.',
+    wait: 'Off the roads, somewhere people do not walk. Look for a glint.',
+    done: 'You found it! A page? Read it to me. “The Lattice counts ten thousand. The city was built for ten thousand and one.” That is all? Then somebody wanted you here. Somebody who is not the Lattice.',
+    sys: 'Inside the cache, under the cash, a single torn page. The violet text reads it with you: “The city was built for ten thousand and one.”',
+    beat: 'Nettle, who runs the ramen stall, sees the violet writing too and calls it the Margin: a second, quieter voice that disagrees with the Lattice, the system that runs the dive. It led you to a hidden cache and a torn page: “The city was built for ten thousand and one.”' },
+  { id: 's5', ch: 5, from: 'ilsa', title: 'Teeth After Dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (they hunt at night)', xp: 90, gift: [['iron', 2], ['cooked', 2]],
+    offer: 'I had a crew once. Six of us, the first to reach the bell in the plaza. We rang it on day nine. I walked home alone, and four of the five I lost have crosses in Pell’s book now. The city learned from that night. Every dusk since, it sends wolves down from the hills to test the street lights. If you mean to climb, show me you can hold a night. Three wolves.',
+    wait: 'They come after dusk, down from the hills. Fight under the lamps.',
+    done: 'Three. And your hands are steady. Mine were not, my first night. I am not telling you about my crew so you will pity me. I am telling you because this city remembers what it takes. Keep that in your head. You will need it under the streets.',
+    sys: '“Night survived. The city has logged your pattern. It will adapt.”',
+    beat: 'Ilsa led the first crew of six to the bell on day nine and came home alone. Since then the city sends rime wolves down from the hills every dusk. You held the streets for a night, and she warned you: this city remembers what it takes.' },
   { id: 's6', ch: 6, from: 'bram', title: 'An Edge Worth Carrying', n: 1, val: () => P.blade >= 3 ? 1 : 0, goal: 'Forge the Iron Blade', xp: 100, gift: [['iron', 3], ['stone', 6]],
-    offer: 'Let me see that sword. Hm. Here is the second thing nobody tells you. Around day twenty, every one of us stopped growing. Same strength, same speed, no matter what we killed. The Lattice calls it “the cap.” Ilsa has been the same since the bell. Go and forge iron. A Stone Pick, the speckled rocks up in the crags, then the Craft tab. I want to watch what happens when you hold it.',
+    offer: 'Let me see that sword. Hm. Second thing nobody tells you. Around day twenty, every one of us stopped growing. Same strength, same speed, whatever we fought. Your profile still shows a level. Ours stopped counting. The Lattice calls it “the cap.” Go and forge iron. A Stone Pick first, then the speckled rocks up in the crags, then Craft. I want to watch what happens when you hold it.',
     wait: 'Iron ore is the orange-speckled rock in the high crags. You need a Stone Pick first.',
-    done: 'I saw it. When you lifted that blade, your numbers moved. Mine have not moved in three weeks. You have no cap, do you? Do not tell the others yet. Hope is heavy, and I would rather they carry it once we are sure.',
-    sys: '“Growth limit for record 10,001: not found.” The gold text flickers, as if pleased.',
+    done: 'I saw it. When you lifted that blade, your numbers moved. Mine have not moved in three weeks. You have no cap, do you? Do not post it. Do not tell the others yet. Hope is heavy, and I would rather they carry it once we are sure.',
+    sys: '“Growth limit for record 10,001: not found.” The violet text flickers, almost like a smile.',
     beat: 'Bram told you about the cap: around day twenty every diver stopped growing stronger. When you forged the Iron Blade he watched your strength rise anyway. You have no cap. He asked you to keep it quiet for now.' },
-  { id: 's7', ch: 7, from: 'nettle', title: 'Not Alone', n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Invite a wanderer to your party, and win a duel', xp: 90, gift: [['tonic', 2]],
-    offer: 'The Margin wrote to me again last night. It said: “The one who climbs alone is the one who forgets.” I asked Pell. He checked. Every single cross in the ledger is beside the name of someone who went out by themselves. So please: tap one of the wanderers and ask them to walk with you. And spar with one. They respect a good bout, and they remember who they have crossed swords with.',
-    wait: 'Tap a wanderer. Invite one to your party, and ask one for a duel. Dash to dodge their cuts.',
-    done: 'You have people now. That matters more than the sword. I think the fading is not really about falling. I think it is about nobody remembering you, so the tower stops bothering to.',
+  { id: 's7', ch: 7, from: 'nettle', title: 'Not Alone', n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Party up with another diver, and win a duel', xp: 90, gift: [['tonic', 2]],
+    offer: 'The Margin wrote to me again last night: “The one who climbs alone is the one who forgets.” I asked Pell. He checked. Every single cross in the ledger is next to the name of someone who went out by themselves. So please. Tap one of the divers in the street and ask them to walk with you. Spar with one too. They remember who they crossed swords with. Add them as friends on your phone, while you are at it.',
+    wait: 'Tap a diver in the street. Invite one to your party, and ask one for a duel. Dash to dodge their cuts.',
+    done: 'You have people now. That matters more than the sword. I think fading is not really about falling. I think it is about nobody remembering you, so the city stops bothering to keep you.',
     sys: '“Bond registered. Witnesses: 1. Fading rate: reduced.”',
-    beat: 'Every diver who faded had gone out alone. Nettle sent you to make a party and to spar with the wanderers. Her guess: fading is what happens when nobody remembers you, so the tower stops keeping you.' },
-  { id: 's8', ch: 8, from: 'ilsa', title: 'The Barrow Remembers', t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 150, gift: [['iron', 3], ['tonic', 1]],
-    offer: 'There is a ring of standing stones out past the roads. The Barrow. Wake the altar and things come out of the ground in waves, and at the end a warden. I have not gone in since the bell. I want you to go, and I want you to look closely at the last one that comes out. Tell me what it carries.',
-    wait: 'The Barrow is pinned on your map. Four waves. You cannot leave the ring until it ends.',
-    done: 'A shield with a split pine on it. Yes. That was Corin’s. He stood in front at the bell so I could run. So it is true. The floor does not only take us. It keeps what it takes and sends it back wearing a different face. Then the Hollow is made of them, too. All five.',
-    sys: '“Warden pattern source: diver 0031, faded. This is not in the design.” The gold text is shaking.',
-    beat: 'In the Barrow the last warden carried the split-pine shield of Corin, who died holding the line for Ilsa. The floor keeps what it takes and sends it back. Ilsa now believes the Hollow is built from her lost party.' },
-  { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the camp from a raid (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
-    offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the floor has noticed. The wolves are massing in daylight. I think it means to put the camp out before you reach the bell. I am a shopkeeper, friend. Ilsa cannot be everywhere. When they come, at noon, I need you standing in front of my stall.',
-    wait: 'They will come at midday. Stay near the camp and hold all three waves.',
-    done: 'We held! All of us, together. I saw the wanderers form up on you without being asked. Do you understand what you are to them? You are proof the tower can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
-    sys: '“Camp integrity: held. The Lattice has flagged record 10,001 as an error to be corrected.”',
-    beat: 'Crosses kept vanishing from the ledger, and the floor answered by throwing a raid at the camp in daylight. You held all three waves with the wanderers beside you. The Lattice has now marked you as an error to correct.' },
+    beat: 'Every diver who faded had gone out alone. Nettle sent you to make a party and spar with the other divers. Her guess: fading is what happens when nobody remembers you, so the city stops keeping you.' },
+  { id: 's8', ch: 8, from: 'ilsa', title: 'Under the Streets', n: 1, val: () => (P.stats.riftEnc || 0) >= 1 ? 1 : 0, goal: 'Clear the first encounter of the Undercity Rift (Phone → Social → Rifts)', xp: 150, gift: [['iron', 3], ['tonic', 1]],
+    offer: 'There is a place where Aozora forgets itself. The fountain in Sakura Park: stare into it long enough and the water stops reflecting the sky. Step through and you are under the city, in the subway that never opened. We call it the Rift. Something down there sings: a choir of shades humming the names of streets nobody remembers, and a conductor. I have not gone down since the bell. Take two people. Find a group on your phone. And look closely at what the Conductor carries. Tell me what it is.',
+    wait: 'Phone → Social → Rifts. The Rift opens at the fountain in Sakura Park. Take a group in. Purple circles on the ground are coming hits: step out of them.',
+    done: 'A shield, painted with a split pine. Yes. That was Corin’s. He stood in front at the bell so I could run. So it is true. The city does not only take us. It keeps what it takes and sends it back wearing a different face. Then the Hollow is made of them too. All five.',
+    sys: '“Rift pattern source: diver 0031, faded. This is not in the design.” The violet text is shaking.',
+    beat: 'Deep in the Undercity Rift, the Conductor of the Static Choir carried the split-pine shield of Corin, who died holding the line for Ilsa. The city keeps what it takes and sends it back. Ilsa now believes the Hollow is built from her lost crew.' },
+  { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the plaza from a raid (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
+    offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the city has noticed. Wolves are gathering in daylight, out past the ring road. I think it means to wipe the plaza before you reach the bell. I sell snacks, friend. Ilsa cannot be everywhere. When they come, at noon, stand in front of my shop.',
+    wait: 'They come at midday. Stay near the plaza and hold all three waves.',
+    done: 'We held! All of us, together. I saw the other divers form up on you without anyone asking. Do you understand what you are to them? Proof that this place can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
+    sys: '“Plaza integrity: held. The Lattice has flagged record 10,001 as an error to be corrected.”',
+    beat: 'Crosses kept vanishing from the ledger, and the city answered by throwing a raid at the plaza in broad daylight. You held all three waves with the other divers beside you. The Lattice has now marked you as an error to correct.' },
   { id: 's10', ch: 10, from: 'ilsa', title: 'The Hollow’s Bell', t: 'boss', key: 'hollow', n: 1, goal: 'Ring the bell and defeat the Hollow', xp: 220, gift: [['iron', 4], ['essence', 4], ['tonic', 2]],
-    offer: 'I rang that bell once with five friends and I have been standing next to it for thirty days telling new divers “not yet.” I am done saying it. You grow when none of us can. The ledger gives names back when you are near. If the Hollow is made of my party, then putting it down is the only way they rest. Ring the bell. I will be on your left.',
+    offer: 'I rang that bell once with five friends, and for thirty days I have stood beside it telling new divers “not yet.” I am done saying it. You grow when none of us can. The ledger gives names back when you are near. If the Hollow is made of my crew, putting it down is the only way they rest. Ring the bell. I will be on your left.',
     wait: 'Dodge the slam. Mind the green orbs. Bring your party. Ring it when you are ready.',
-    done: 'It is down. And when it broke, I heard them. All five. Corin laughed. Pell says five crosses are gone from the first page. The gate is open, Unwritten. Ninety-nine floors. I am staying to hold this camp so there is a home to come back to. Climb.',
+    done: 'It is down. And when it broke, I heard them. All five. Corin laughed. Pell says five crosses are gone from the first page. The gate is open, Unwritten. Ninety-nine floors above this one. I am staying to hold Aozora, so there is a home to come back to. Climb.',
     sys: '“Floor 1 of 100: cleared. Five records restored. The Lattice is now looking for you. Climb before it finds a way to close the Margin.”',
     beat: 'You rang the Hollow’s bell with Ilsa at your side. When the Hollow broke, her five lost friends were heard one last time and their crosses left the ledger. The gate to Floor 2 opened. The Lattice is hunting the Unwritten now. End of Act I.' },
   // ---- Act II · Ashfall (Floor 2) ----
@@ -2016,7 +2112,7 @@ const STORY = [
     sys: '“Pattern 0031 detected on Floor 2. The Lattice shares what it takes between floors. Noted.”',
     beat: 'The char boars of Floor 2 hold a line and charge on a count, exactly as Corin used to. What one floor takes, the next one uses. The tower is one animal, not a hundred rooms.' },
   { id: 's14', ch: 14, from: 'vara', title: 'The Second Page', n: 3, val: () => ((P.stats.caches || {})[2] || []).length, goal: 'Find 3 hidden caches on Floor 2', xp: 150, gift: [['cinder', 3], ['essence', 3]],
-    offer: 'You read gold writing that I cannot see, and it led you to a page. Fine. I believe stranger things before breakfast up here. There are old chests on this floor that I have walked past for weeks and never managed to open. My hands slide off them. I think they are yours. Find three and tell me what they say.',
+    offer: 'You read violet writing that I cannot see, and it led you to a page. Fine. I believe stranger things before breakfast up here. There are old chests on this floor that I have walked past for weeks and never managed to open. My hands slide off them. I think they are yours. Find three and tell me what they say.',
     wait: 'They sit off the paths. I have seen one glint near the crags and one by the lava shore.',
     done: 'Read it again. “The cap is not a wall. It is a hand held out flat. Someone is holding it.” Holding it. Then it can be let go.',
     sys: 'The second page, in the third chest: “The cap is not a wall. It is a hand held out flat. Someone is holding it.”',
@@ -2042,8 +2138,8 @@ const STORY = [
   { id: 's18', ch: 18, from: 'vara', raid: true, title: 'Embers at Noon', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the Floor 2 camp from a raid (midday)', xp: 170, gift: [['tonic', 2], ['cinder', 2]],
     offer: 'The air has gone tight. You feel it? The same as before the boars learned to drill. Downstairs it sent wolves at the camp when you got close to the bell. It will do the same here, and this camp is six tired people and a forge. Stand with us at noon.',
     wait: 'They come at midday. Stay by the camp and break all three waves.',
-    done: 'They broke. And you heard it too, at the end? Not the gold one. The big voice. It has not spoken since launch night and it used your number. “Record ten thousand and one. Stop.” It is afraid of you. Good. So am I, a little.',
-    sys: 'The Lattice, aloud, to you alone: “Record 10,001. Stop.” And beneath it in gold, quickly: “Do not.”',
+    done: 'They broke. And you heard it too, at the end? Not the violet one. The big voice. It has not spoken since launch night and it used your number. “Record ten thousand and one. Stop.” It is afraid of you. Good. So am I, a little.',
+    sys: 'The Lattice, aloud, to you alone: “Record 10,001. Stop.” And beneath it in violet, quickly: “Do not.”',
     beat: 'The floor threw a raid at the Floor 2 camp and you broke it. Then the Lattice spoke to you directly for the first time since launch night: “Record 10,001. Stop.” The Margin answered underneath: “Do not.”' },
   { id: 's19', ch: 19, from: 'vara', title: 'The Ember Bell', t: 'boss', key: 'stag', n: 1, goal: 'Ring the Ember Bell and defeat the Cinder Stag', xp: 280, gift: [['cinder', 4], ['iron', 4], ['tonic', 2]],
     offer: 'I walked past a bell for a month because I was alone and capped and I had decided that was the same as being careful. I am not alone now. Ring it. When the Stag charges, step aside late, as late as you dare. And if you hear a girl’s voice when it breaks, tell me what she says, because I may not be able to hear anything at all.',
@@ -2187,7 +2283,7 @@ const STORY = [
     sys: '“The Spire. Floor 100. You are standing where I stood on launch night. I am sorry it took me so long to send for you.”',
     beat: 'You climbed Ada Quill’s hidden stair from the fourth floor to the Spire: a dusk-lit garden at the top of the tower, where the Margin was written.' },
   { id: 's42', ch: 42, from: 'ada', title: 'Not Alone, Again', n: 2, val: () => partyBots().length, goal: 'Have 2 wanderers in your party', xp: 500, gift: [['tonic', 3]],
-    offer: 'You are real. You are actually real. I am Ada. I think I am Ada. I built all of this, and I came up alone to make sure it was safe, and it was not, and I have been forgetting myself up here one word at a time ever since. Everything I have left, I put into the gold writing. Before we go on: do not stay up here alone. I am what happens. Bring people up the stair.',
+    offer: 'You are real. You are actually real. I am Ada. I think I am Ada. I built all of this, and I came up alone to make sure it was safe, and it was not, and I have been forgetting myself up here one word at a time ever since. Everything I have left, I put into the violet writing. Before we go on: do not stay up here alone. I am what happens. Bring people up the stair.',
     wait: 'Invite two wanderers to your party. They will follow you up the stair.',
     done: 'Three of you. Four, with me. The stair was built to carry four. I wrote that a year before launch and I did not know why. I knew why. I just had not met you yet.',
     sys: '“Party of four at the top of the tower. The Lattice was not built to count this.”',
@@ -2254,8 +2350,42 @@ function nqProg(q) {
 }
 function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
 const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 460, sable: 220, ada: 380 };
+/* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
+   a page at a time (tap to hurry, tap to turn), and the choice waits on the last page ---------- */
+let cine = null;
+document.body.insertAdjacentHTML('beforeend', '<div id="cine" aria-hidden="true"><i class="bar t"></i><i class="bar b"></i><div id="chap"><small></small><b></b><span></span></div><button id="cineTap" aria-label="Next line"></button><button id="cineSkip">Skip ››</button></div>');
+function cinePages(t) { // sentences, two or three to a page
+  const ss = String(t).match(/[^.!?…]+(?:[.!?…]+[”’"]?|$)\s*/g) || [String(t)], out = []; let cur = '';
+  for (const x of ss) { if (cur && (cur + x).length > 150) { out.push(cur.trim()); cur = ''; } cur += x; } if (cur.trim()) out.push(cur.trim()); return out;
+}
+function cineStart(n, q, st) {
+  if (!r3 || !q || !q.ch) return false; if (st !== 'offer' && st !== 'ready') return false;
+  cine = { n, q, st, pages: cinePages(st === 'offer' ? q.offer : q.done), i: 0, k: 0, margin: false };
+  document.body.classList.add('cine'); paused = true; holdAtk = false; input.x = input.y = 0;
+  if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `THE LONG DIVE · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
+  return true;
+}
+function cineEnd() { if (!cine) return; cine = null; document.body.classList.remove('cine'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
+function cineShow() { // the current page, typed out
+  const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
+  $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
+  $('#talkText').classList.toggle('more', c.k >= tx.length && !last); $('#talkQuest').hidden = !last || c.k < tx.length || c.margin; $('#talkBtns').hidden = !last || c.k < tx.length;
+}
+function cineTick(dt) {
+  if (!cine) return; const tx = cine.margin ? cine.q.sys : cine.pages[cine.i]; if (cine.k >= tx.length) return;
+  const was = Math.floor(cine.k); cine.k = Math.min(tx.length, cine.k + dt * (cine.margin ? 34 : 52)); if (Math.floor(cine.k) !== was) { if (was % 9 === 0 && !cine.margin) babble(VOICE[cine.n.id] || 300, 1); cineShow(); }
+}
+function cineNext() {
+  const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i];
+  if (c.k < tx.length) { c.k = tx.length; cineShow(); return; }
+  if (!c.margin && c.i < c.pages.length - 1) { c.i++; c.k = 0; sfx('ui'); cineShow(); return; }
+  if (c.margin) { closeTalk(); sfx('ui'); }
+}
+$('#cineTap').addEventListener('click', () => cineNext());
+$('#talkText').addEventListener('click', () => cineNext());
+$('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
 function openTalk(n) { babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
-function closeTalk() { talkNpc = null; $('#talk').classList.remove('open'); }
+function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false;
 function renderTalk() {
   const n = talkNpc; if (!n) return;
@@ -2263,12 +2393,14 @@ function renderTalk() {
   const q = npcQuest(n), st = npcState(n), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
-  $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
+  $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
+  if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   if (q && q.choice && st !== 'offer') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button>'; return; }
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
-  if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+  if (n.shop && !cine) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+  if (cine) cineShow();
 }
 /* ---------- standing with the camp: earned by helping, spent on nothing. Each rank knocks 5% off shop prices ---------- */
 const REP = [['Stranger', 0], ['Known', 30], ['Trusted', 80], ['Honoured', 160], ['Champion', 300]];
@@ -2277,7 +2409,7 @@ const price = c => Math.max(1, Math.round(c * (1 - repRank() * 0.05)));
 // the Adventurers' Guild: every job, bounty, chapter and boss earns guild points, and each rank pays better
 const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for hire'], ['C', 260, 'Pathfinder'], ['B', 480, 'Veteran'], ['A', 800, 'Elite'], ['S', 1300, 'Legend']];
 const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
-const guildPay = n => Math.round(n * (1 + guildRank() * 0.12));
+const guildPay = n => Math.round(n * (1 + guildRank() * 0.12 + SOC.perk('pay') / 100));
 function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
@@ -2301,15 +2433,17 @@ $('#talk').addEventListener('click', e => {
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
-  const n = talkNpc, q = npcQuest(n), a = b.dataset.talk;
+  const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
-  if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
+  if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
   if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
   if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
     delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
+    if (q.ch && cine) { const c = cine; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
+      if (q.ch % 10 === 0) setTimeout(() => banner('THE LONG DIVE', `ACT ${['I', 'II', 'III', 'IV', 'V'][q.ch / 10 - 1]} COMPLETE`, ['Waking in Aozora · title earned: the Unwritten', 'Ashfall · title earned: the Returner', 'The Quiet Floors · title earned: Namekeeper', 'The Error · title earned: the Unmirrored', 'The Gate That Opens Inward'][q.ch / 10 - 1], 'level', 4200), 1200); return; }
     if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Aozora · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
   }
@@ -2392,7 +2526,7 @@ $('#jobbox').addEventListener('click', e => {
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
   list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4); addGp(12);
-  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', guildPay(4 + FLOOR * 3), jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#48f5d6', 14, 50, 0.7, -20);
+  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', guildPay(4 + FLOOR * 3), jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); SOC.event('job'); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#48f5d6', 14, 50, 0.7, -20);
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
@@ -3034,7 +3168,7 @@ function mainTarget() {
   if (q.target === 'gate') return world.objects.find(o => o.type === 'gate');
   if (q.target === 'ember') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === 'ember') { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
   if (q.target === 'fire') { let b = null, bd = 1e9; for (const f of fires) { if (f.gone) continue; const d = dist(f, P); if (d < bd) { bd = d; b = f; } } return b; }
-  if (q.target === 'hare') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === 'hare') { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
+  if (q.target === 'hare' || q.target === 'slime') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === q.target) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
   let best = null, bd = 1e9;
   const R = q.target === 'ore' || q.target === 'cinder' ? 4000 : 260;
   for (const o of world.objects) {
@@ -3293,7 +3427,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt); duelTick(dt); npcMove(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3355,13 +3489,22 @@ const USE_LABEL = { Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 
 function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
+/* ---------- the social layer (js/social.js): friends, messages, crews, mail ---------- */
+const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, save, cash, phoneBadge: (k, on) => phoneBadge(k, on),
+  inWorld: n => bots.some(b => b.name === n), inParty: n => !!(bots.find(b => b.name === n) || {}).party, worldNames: () => bots.map(b => b.name),
+  distOf: n => { const b = bots.find(x => x.name === n); return b ? mapMetres(dist(b, P) / T) + ' m' : ''; },
+  invite: n => { const b = bots.find(x => x.name === n); if (!b || b.party || partySize() >= 2 + 0) return; b.party = true; emote(b, 'cheer'); botSay(b, pick(['omw!', 'joined o7', 'party up!'])); toast(`${n} joined your party.`); sfx('quest'); },
+  meet: n => { const b = bots.find(x => x.name === n); if (b) { closePhone(); openSocial(b); } },
+  feat: () => checkFeats(), trinket: r => dropTrinket(P.x, P.y, r), renderInv: () => renderInv(), week: () => riftWeek(), day: () => clock.day, me: () => P.name,
+  itemIcon: k => k === 'coin' ? '<i class="gi">💵</i>' : k === 'trinket' ? '<i class="gi">💎</i>' : `<img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}">`,
+  riftView: () => riftView(), riftClick: t => { const r = t.closest('[data-rift]'); if (!r) return false; riftQueue(+r.dataset.rift); return true; } });
 /* ---------- the phone: one button under the minimap slides it up; each app opens the screen it stands for, and closing that screen comes back here ---------- */
 // [name, icon, tile gradient, open, one-way (does not come back to the phone)]
 const APPS = {
   map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
   bag: ['Backpack', 'bag', '#ff7aa8,#b05cf0', () => { toggleBag(true); setTab('items'); }], set: ['Settings', 'set', '#7d8aa8,#3d4762', () => { toggleBag(true); setTab('system'); }],
   quest: ['Quests', 'quest', '#3a7bd5,#5fe0c8', () => openJournal('tasks')], chat: ['Chat', 'chat', '#38d39f,#178a68', () => openChat(), true],
-  friends: ['Friends', 'friends', '#ff7aa8,#ff4d73', null], build: ['Build', 'build', '#8f7bff,#5546c8', () => toggleBuild(), true],
+  friends: ['Social', 'friends', '#ff7aa8,#ff4d73', null], build: ['Build', 'build', '#8f7bff,#5546c8', () => toggleBuild(), true],
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
@@ -3404,15 +3547,12 @@ function phoneLaunch(k) {
 function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
 function phoneView(v) { phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
 function renderPhoneApp() {
-  if (phView !== 'friends') return; $('#phTitle').textContent = 'Friends';
-  phFriends = [...[...net.peers.values()].map(p => ({ w: p, name: p.name || 'Wanderer', sub: p.lvl ? 'Lv ' + p.lvl : 'Online', x: p.rx, y: p.ry, star: peerParty.has(p.id), col: '#3ddc84' })),
-    ...bots.map(b => ({ w: b, name: b.name, sub: b.party ? 'In your party' : 'Online', x: b.x, y: b.y, star: !!b.party, col: b.art.scarf[0] }))].sort((a, b) => b.star - a.star || Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
-  $('#phBody').innerHTML = `<p class="phnote">${phFriends.length + 1} online on this floor · tap someone to wave, trade, party up or duel</p>` + phFriends.map((f, i) => `<button class="frow" data-fi="${i}"><i style="--c:${f.col}">${esc(f.name[0] || '?')}</i><span><b>${f.star ? '★ ' : ''}${esc(f.name)}</b><small>${f.sub}</small></span><em>${mapMetres(Math.hypot(f.x - P.x, f.y - P.y) / T)} m</em></button>`).join('');
+  if (phView !== 'friends') return; $('#phTitle').textContent = 'Social'; SOC.mount($('#phBody'));
 }
 $('#phone').addEventListener('click', e => {
   const t = e.target, a = t.closest('[data-app]'); if (a) { phoneLaunch(a.dataset.app); return; }
   if (t.closest('#phBack')) { phoneView(null); sfx('ui'); return; }
-  const f = t.closest('[data-fi]'); if (f) { const w = phFriends[+f.dataset.fi]; closePhone(); if (w) openSocial(w.w); return; }
+  if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
   if (t.closest('#phHomeBar') || t === $('#phone')) { if (phView) phoneView(null); else closePhone(); sfx('ui'); }
 });
 // photo mode: the HUD steps away so you can frame a shot; the shutter saves what the camera sees
@@ -3720,7 +3860,7 @@ $('#enter').addEventListener('click', () => {
   heroArt = avatar(P.look);
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
-    started = true; document.body.classList.add('playing'); festGift(); save(); music(clock.night ? 'night' : 'day');
+    started = true; document.body.classList.add('playing'); festGift(); SOC.daily(); save(); music(clock.night ? 'night' : 'day');
     if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
       banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
@@ -3751,7 +3891,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
-  get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
+  get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
@@ -3784,9 +3924,10 @@ function loop(now) {
     if (n >= 5) acc = 0;
     hud(frame); mapRoute(frame); if (started) drawMini();
   } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
+  cineTick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   draw();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SOC, riftQueue, get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
