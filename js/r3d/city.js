@@ -45,7 +45,7 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${car ? '{ vec3 c = diffuseColor.rgb; cWin = step(0.4, c.r) * step(0.0, c.g - c.r) * step(0.035, c.b - c.r) * step(0.85, c.b); }' : ''}
         ${hb ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * cos(${a}) + cross(K, c) * sin(${a}) + K * dot(K, c) * (1.0 - cos(${a})); }` : ''}
-        ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.3 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); }' : ''}
+        ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.3 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); else if (c.g > c.b * 1.8 + 0.05 && c.r > c.b * 1.4 + 0.03 && c.g >= c.r) diffuseColor.rgb = vec3(c.b, c.g * 0.9, c.r); }' : ''} // no yellows, and no limes either: they turn blue and mint
         {
           // glass and gloss: what the sky would put on a pane or a polished car body, strongest at grazing angles
           vec3 N = normalize(vCN), V = normalize(vCW - cameraPosition), Rf = reflect(V, N); float fr = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);

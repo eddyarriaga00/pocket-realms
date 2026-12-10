@@ -332,6 +332,8 @@ export const STRUCT = {
   house, block: () => null,
   bldg(o, G) { return cityPiece(o.model, o.k) ? cityBuilding(o, G) : null; },
   car(o) { const g = cityPiece('car/' + o.model, 0.95, o.hue || 0); if (g) { g.rotation.y = o.yaw || 0; if (o.mods) carMods(g, o.mods); } return g; },
+  // a car that blew up: the same body, charred to near black, sat a little low on burst tyres
+  wreck(o) { const g = cityPiece('car/' + o.model, 0.95, 0); if (!g) return null; g.rotation.y = o.yaw || 0; const m = g.children.find(q => q.isMesh); if (m) { m.material = wreckMat(m.material.map); m.position.y -= 0.06; m.rotation.z = 0.04; } return g; },
   tlight(o) { const g = cityPiece('roads/traffic-light', 5); if (g) g.rotation.y = ARM_ROT[o.face || 0]; return g; },
   furn(o) { const f = FURN[o.kind]; if (!f) return null; const g = f(o); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
   lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
@@ -626,3 +628,6 @@ export function carMods(g, mods) {
       box(W * 1.0, H * 0.035, L * 0.12, cx, rearY + H * 0.23, z0 + L * 0.07, -0.12); } }
   g.add(grp); g.userData.mods = grp;
 }
+
+let WRECK = null; // charred paint over the kit's own texture, so panels and windows still read
+function wreckMat(map) { if (WRECK) return WRECK; WRECK = new T.MeshToonMaterial({ map, color: '#2b2a2e', gradientMap: GRAD }); WRECK.map = null; WRECK.color.set('#2e2c31'); WRECK.onBeforeCompile = patchAnime; WRECK.customProgramCacheKey = () => 'wreck'; return WRECK; }

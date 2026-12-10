@@ -1931,7 +1931,7 @@ const CAR_MAX = { 'sedan-sports': 330, 'hatchback-sports': 310, 'suv-luxury': 29
 function enterCar(o) {
   if (P.dead || P.art || P.jT > 0) return; if (P.riding) ride(false);
   o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
-  P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0 }; TUNE.fit(P.car, o);
+  P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0, hp: o.hp ?? 100 }; TUNE.fit(P.car, o);
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
   toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, Sprint to boost.`);
   radioOn();
@@ -1947,7 +1947,7 @@ function tuneRadio(st, quiet) {
 function nextStation() { const i = ST_ORDER.indexOf(P.stats.radio === undefined ? 'lofi' : P.stats.radio); tuneRadio(ST_ORDER[(i + 1) % ST_ORDER.length]); }
 function exitCar() {
   const c = P.car; if (!c) return; if (Math.abs(c.v) > 90) { toast('Slow down first.'); sfx('deny'); return; }
-  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false }; TUNE.park(c, o); TUNE.leave(false);
+  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false);
   P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
   unstick(); sfx('door');
@@ -1965,10 +1965,10 @@ function drive(dt) {
   const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
   if (!r3hit) move(P, dx, dy, 9);
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
-  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
+  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
   P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
   engine(true, c.v, Math.min(1, Math.abs(target) / c.max));
-  if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); }
+  if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); carHurt(c, 1.5); }
 }
 /* ---------- the elk run: eight glowing gates in a loop round the camp, ridden in order against the clock ---------- */
 let run = null;
@@ -3335,7 +3335,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); sightTick(dt); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); sightTick(dt); carTick(dt); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3754,11 +3754,11 @@ function hud(dt) {
       b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;
       e.classList.toggle('empty', !f); e.querySelector('img').src = ICON_URL[f || 'berry']; e.querySelector('em').textContent = f ? P.inv[f] : 0; e.setAttribute('aria-label', f ? 'Eat: ' + ITEM_NAMES[f] : 'Nothing to eat'); } }
   // the speedometer: a lit arc and the speed in km/h, only while you drive
-  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo'; sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small>'; document.body.appendChild(sp);
+  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo'; sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small><i class="chp"><em></em></i>'; document.body.appendChild(sp);
       const rb = document.createElement('button'); rb.id = 'bRadio'; rb.setAttribute('aria-label', 'Car radio: next station (R)'); rb.innerHTML = svgI('radio'); rb.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); nextStation(); }); document.body.appendChild(rb);
       const rc = document.createElement('div'); rc.id = 'radioCard'; document.body.appendChild(rc); }
     { const rb = $('#bRadio'); if (!P.car && radioNow()) radio(null); rb.classList.toggle('on', !!P.car); rb.classList.toggle('off', !!P.car && !P.stats.radio && P.stats.radio !== undefined); }
-    const c = P.car; sp.classList.toggle('on', !!c); if (c) { const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
+    const c = P.car; sp.classList.toggle('on', !!c); if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(), idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
@@ -3834,7 +3834,7 @@ $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagat
 // daily commissions: four small tasks a day from the Daily app
 const DAILY = initDaily({ P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
-function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
+function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true, hp: 100 }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
 /* ---------- Elemental Sight: hold to sense the world. Colour drains out, a pulse rolls across the ground, and what is hidden
    lights up through walls as the pulse reaches it: Sky Shards, sealed caches, quest goals, people with work for you, elite foes ---------- */
 const SIGHT = { held: false, on: false, k: 0, wave: 0, list: [], t: 0, swallow: false };
@@ -3857,10 +3857,30 @@ function sightTick(dt) {
   if (SIGHT.on) { SIGHT.wave = Math.min(SIGHT_R + 10, SIGHT.wave + dt * (30 + SIGHT.wave * 0.9)); SIGHT.t += dt; if (SIGHT.t > 0.5) { SIGHT.t = 0; SIGHT.list = sightTargets(); } }
   for (const q of SIGHT.list) if (q.e) { q.x = q.e.x / T; q.y = q.e.y / T; }
 }
+/* ---------- car damage: every hard knock dents the engine. Under half it smokes white, under a quarter black, and under a tenth it
+   catches fire and burns down: get out, or ride it to the bang. The Tune Shop fixes it for nothing ---------- */
+const wrecks = [];
+function carHurt(c, n) { if (!c || c.loan || n <= 0) return; const was = c.hp ?? 100; c.hp = Math.max(0, was - n);
+  if (was >= 55 && c.hp < 55) toast('The engine is smoking. The Tune Shop on the east avenue fixes it free.', 2400);
+  if (was >= 10 && c.hp < 10) { c.burn = 0; toast('Engine fire! Get out before it blows!', 2600); sfx('steam'); } }
+function carTick(dt) {
+  for (const w of wrecks) if (w.t > 0) w.t -= dt;
+  const c = P.car; if (!c || c.loan) return;
+  if (c.hp < 10) { c.burn = (c.burn || 0) + dt; c.hp -= dt * 2.2; if (Math.random() < dt * 3) sfx('crack2'); if (c.hp <= 0) carBoom(); }
+}
+function carBoom() {
+  const c = P.car; if (!c) return; const x = P.x, y = P.y, o = { type: 'wreck', model: c.model, x, y, yaw: c.a, hue: c.hue, r: 0, solid: false };
+  P.car = null; engine(false); radio(null); TUNE.leave(false); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: x + Math.sin(c.a) * s2 * T, y: y + Math.cos(c.a) * s2 * T, r: 9.5, solid: true, car: true });
+  wrecks.push({ x, y, t: 45 }); if (c.mine) { delete P.stats.myCar; toast('Your car is gone. The Tune Shop can make you another.', 2600); }
+  for (const side of [1, -1]) { const ex = x + Math.cos(c.a) * side * 26, ey = y - Math.sin(c.a) * side * 26; if (!blocked(ex, ey, 5)) { P.x = ex; P.y = ey; break; } } unstick();
+  hurt(26, x, y); shake(1); sfx('boom'); flash = 0.35; burst(x, y, '#ff6a3a', 24, 120, 0.8, -40); burst(x, y, '#ff3a5a', 14, 90, 0.7, -20); burst(x, y, 'smoke', 14, 40, 1.6, -30);
+  for (const e of enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 56) damage(e, 45, Math.atan2(e.y - y, e.x - x), { fin: true });
+  P.stats.booms = (P.stats.booms || 0) + 1; banner('WRECKED', CAR_NAME[c.model] ? CAR_NAME[c.model].toUpperCase() : 'CAR', 'Find another set of wheels'); save();
+}
 // the Tune Shop (js/tune.js): paint, underglow, spoiler and engine for the car you drive under its arch; tuned cars are yours
 const TUNE = initTune({ P, T, N, sfx, toast, banner, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, setMark,
   near: roadSpot, blockCar: o => { const fx = Math.sin(o.yaw), fy = Math.cos(o.yaw); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true }); },
-  nearBlocks: o => nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }), onOpen: on => { if (on) closeTalk(); }, paint: m => r3 && r3.carPaint ? r3.carPaint(m) : null,
+  nearBlocks: o => nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }), onOpen: on => { if (on) { closeTalk(); if (P.car && P.car.hp < 100) { P.car.hp = 100; P.car.burn = 0; P.car.warned = 0; toast('Dents out, smoke gone: the repair is on the house.', 2200); } } }, paint: m => r3 && r3.carPaint ? r3.carPaint(m) : null,
   clear: sp => nearObjects(sp.x * T, sp.y * T, 4 * T, o => { if (o.type === 'car' && !o.mine && Math.abs(o.y - sp.y * T) < 3.6 * T) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }) });
 // a free stretch of street (not pavement) lo..hi tiles from you, with the way the lane runs
 function roadSpot(lo, hi) {
@@ -4367,7 +4387,8 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get carSmoke() { const out = []; const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+    for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
@@ -4410,5 +4431,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { G3, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { G3, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

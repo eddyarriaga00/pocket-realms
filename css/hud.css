@@ -271,6 +271,11 @@ body.photo #hud > :not(#toast), body.photo #ui, body.photo #combo, body.photo #b
 #speedo.hot .fl{stroke:#ff7aa8;filter:drop-shadow(0 0 5px rgba(255,122,168,.8))}
 #speedo b{font:800 26px/1 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;margin-top:4px}
 #speedo small{font:700 9px/1.4 system-ui,-apple-system,sans-serif;letter-spacing:.14em;opacity:.65}
+#speedo .chp{position:absolute;left:26%;right:26%;bottom:13%;height:4px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+#speedo .chp em{display:block;height:100%;width:var(--hp,100%);border-radius:3px;background:#5affc8;box-shadow:0 0 6px rgba(90,255,200,.7);transition:width .3s}
+#speedo.dmg .chp em{background:#ff8ae0;box-shadow:0 0 6px rgba(255,138,224,.7)}
+#speedo.crit .chp em{background:#ff4a5a;box-shadow:0 0 8px rgba(255,74,90,.9);animation:chpBlink .5s steps(2) infinite}
+@keyframes chpBlink{50%{opacity:.35}}
 
 /* ---------- the Social app: friends, crew, rifts, mail (v0.35) ---------- */
 .line.crew, .line.crew b { color: #b9a6ff !important; }

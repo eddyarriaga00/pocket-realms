@@ -452,6 +452,25 @@ export async function createR3D(G) {
     u.bay.material.opacity = 0.35 + k * 0.5; u.bay.scale.setScalar(1 + k * 0.06); u.pool.material.opacity = 0.18 + NIGHT.value * 0.35;
     if (NIGHT.value > 0.2) { lightAt(s.x - 2.8, tuneG.position.y + 3, s.y, '#ff4fa3', 5 * NIGHT.value, 7); lightAt(s.x + 2.8, tuneG.position.y + 3, s.y, '#3de8ff', 5 * NIGHT.value, 7); }
   }
+  // a damaged car's smoke (white, then black) rolling off the bonnet, flames once it is burning, and a wreck smouldering on
+  let smokeFx = null; const mkSmoke = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    const puffs = []; for (let i = 0; i < 56; i++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, color: '#ffffff' })); sp.visible = false; scene.add(sp); puffs.push({ sp, life: 0 }); }
+    const fl = []; for (let i = 0; i < 5; i++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, color: i ? '#ff4a2a' : '#ff8a5a', toneMapped: false })); sp.visible = false; scene.add(sp); fl.push(sp); }
+    return { puffs, fl, acc: 0, next: 0 }; };
+  const _sc = new T.Color();
+  function smokeDraw(dt, t) {
+    const L = G.carSmoke; if (!smokeFx) { if (!L || !L.length) return; smokeFx = mkSmoke(); }
+    smokeFx.acc += dt; let fi = 0;
+    for (const e of L || []) { const base = gy(e.x * TS, e.y * TS) + (e.wreck ? 0.5 : 0.6), rate = e.wreck ? 6 * e.wreck : 5 + e.k * 14;
+      if (Math.random() < dt * rate) { const p = smokeFx.puffs[smokeFx.next++ % smokeFx.puffs.length]; p.life = p.max = 1.6 + Math.random() * 1.2 + e.k; p.x = e.x + (Math.random() - 0.5) * 0.3; p.z = e.y + (Math.random() - 0.5) * 0.3; p.y = base; p.k = e.k; p.vx = 0.25 + Math.random() * 0.2; p.vz = (Math.random() - 0.5) * 0.3; p.sp.visible = true; }
+      if (e.fire) for (let i = 0; i < 5 && fi < smokeFx.fl.length; i++) { const f = smokeFx.fl[fi++], fk = 0.7 + Math.sin(t * 17 + i * 2.1) * 0.2 + Math.random() * 0.15; f.visible = true; f.position.set(e.x + Math.sin(i * 2.4) * 0.3, base - 0.1 + i * 0.2 * fk, e.y + Math.cos(i * 2.4) * 0.3); f.scale.setScalar((e.wreck ? 2.4 : 1.8) * fk * (1 - i * 0.15));
+        if (i === 0) lightAt(e.x, base + 0.6, e.y, '#ff6a3a', 6 * fk, 7); } }
+    for (; fi < smokeFx.fl.length; fi++) smokeFx.fl[fi].visible = false;
+    for (const p of smokeFx.puffs) { if (p.life <= 0) { p.sp.visible = false; continue; } p.life -= dt; const a = 1 - p.life / p.max; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * (0.9 + p.k * 0.4);
+      p.sp.position.set(p.x, p.y, p.z); p.sp.scale.setScalar(0.45 + a * (1.4 + p.k)); _sc.set('#e2e6ee').lerp(_sc2.set('#141317'), p.k); p.sp.material.color.copy(_sc); p.sp.material.opacity = Math.sin(Math.min(1, a * 1.4) * Math.PI) * (0.55 + p.k * 0.4); }
+  }
+  const _sc2 = new T.Color();
   // Elemental Sight: a scene drawn after the post pass, over everything. A pulse ring rolls out across the ground; each target
   // it reaches rises as a beam of its colour with a bright diamond at the top, and a soft column of light into the sky
   const sightScene = new T.Scene(); sightScene.visible = false;
@@ -727,7 +746,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); sightDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); sightDraw(t); smokeDraw(dt, t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
