@@ -206,3 +206,13 @@ export function engine(on, speed = 0, throttle = 0) {
   ENG.a.frequency.setTargetAtTime(f, t, 0.06); ENG.b.frequency.setTargetAtTime(f * 1.5, t, 0.06); ENG.nf.frequency.setTargetAtTime(120 + f * 2, t, 0.08);
   ENG.lp.frequency.setTargetAtTime(260 + throttle * 900 + s * 700, t, 0.08); ENG.g.gain.setTargetAtTime(on ? 0.16 + throttle * 0.08 + s * 0.06 : 0, t, on ? 0.1 : 0.25);
 }
+
+// a police siren in the distance: a wailing two-oscillator tone, louder as the nearest car closes in (0..1)
+let SIR = null;
+export function siren(level = 0) {
+  if (!ctx) return; const t = ctx.currentTime;
+  if (!SIR && level > 0) { const g = ctx.createGain(); g.gain.value = 0; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.8; bp.connect(g); g.connect(sfxBus);
+    const a = ctx.createOscillator(); a.type = 'triangle'; const b = ctx.createOscillator(); b.type = 'square'; const gb = ctx.createGain(); gb.gain.value = 0.12; a.connect(bp); b.connect(gb); gb.connect(bp);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.45; const lg = ctx.createGain(); lg.gain.value = 260; lfo.connect(lg); lg.connect(a.frequency); lg.connect(b.frequency); a.frequency.value = b.frequency.value = 880; a.start(); b.start(); lfo.start(); SIR = { g }; }
+  if (SIR) SIR.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.07, t, 0.3);
+}

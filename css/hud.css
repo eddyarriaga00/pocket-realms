@@ -477,3 +477,15 @@ body:not(.playing) #gps,body.menu-open #gps,body.scene #gps,body.phone-on #gps{d
 .cv-page{padding:12px 14px;border-radius:16px;background:#f4efe6;color:#2a2438;font-family:Georgia,'Times New Roman',serif;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
 .cv-page b{display:block;font-size:15px}.cv-page small{display:block;font-style:italic;opacity:.7;margin-bottom:6px}.cv-page p{margin:0;font-size:13px;line-height:1.5}
 body.civic-on #hud{opacity:.25;pointer-events:none}
+
+/* ---------- wanted stars: white with a pink glow; they blink while you are slipping away ---------- */
+#wanted{display:flex;gap:2px;padding:4px 6px;border-radius:12px;background:rgba(10,14,28,.62);border:1px solid rgba(255,255,255,.14);pointer-events:none}
+#wanted[hidden]{display:none}
+#wanted i{width:15px;height:15px;display:block}
+#wanted svg{width:100%;height:100%;fill:rgba(255,255,255,.16)}
+#wanted i.on svg{fill:#fff;filter:drop-shadow(0 0 4px #ff4fa3) drop-shadow(0 0 2px #ff4fa3)}
+#wanted.evade i.on svg{animation:wBlink .5s steps(2) infinite}
+#wanted.up{animation:wPop .4s ease-out 3}
+@keyframes wBlink{50%{fill:rgba(255,255,255,.25);filter:none}}
+@keyframes wPop{50%{transform:scale(1.18);box-shadow:0 0 18px #ff4fa3}}
+body:not(.playing) #wanted{display:none}
