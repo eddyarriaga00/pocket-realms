@@ -860,7 +860,19 @@ const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 
 let biomeNow = 0, biomeT = 0, biomeCd = 0;
 function biomeTick(dt) { const b = world.biomeAt(P.x, P.y); biomeCd -= dt; if (b === biomeNow || b < 2) { biomeT = 0; return; } if ((biomeT += dt) > 1.6) { biomeNow = b; biomeT = 0; if (biomeCd <= 0 && started && !P.dead) { toast(`◈ ${BIOME_NAMES[b]}`, 1900); biomeCd = 14; } } }
 const kName = e => eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'Static Slime' : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
+// elemental shields: a bubble on some pack leaders that soaks every hit. Its counter element cracks it three times as fast,
+// its own element barely scratches it, and plain steel does half. Breaking it stuns the foe and pays a little extra
+const SHIELD_WEAK = { pyro: 'hydro', hydro: 'cryo', cryo: 'pyro', electro: 'cryo' }, SHIELD_TIP = { pyro: 'Hydro', hydro: 'Cryo', cryo: 'Pyro', electro: 'Cryo' };
+function giveShield(e) { const el = ['pyro', 'hydro', 'cryo', 'electro'][(Math.random() * 4) | 0], hp = Math.round(e.max * 1.2 + 6); e.shield = { el, hp, max: hp }; e.elite = true; }
+function shieldHit(e, n, a, o) {
+  const S = e.shield, k = o.el === SHIELD_WEAK[S.el] ? 3 : o.el === S.el ? 0.2 : o.el ? 1 : 0.5, d = Math.max(1, Math.round(n * k)), col = EL[S.el].col; S.hp -= d; e.hit = 0.08; S.flash = 0.25;
+  if (o.by !== 'bot') { float(e.x + rand(-6, 6), e.y - 22, k >= 3 ? 'WEAK ' + d : String(d), k >= 3 ? '#ffffff' : col, k >= 3); if (!o.quiet) { sfx(k >= 3 ? 'crit' : 'block'); stop(0.04); } buzz(6); }
+  if (!S.tip && o.by !== 'bot') { S.tip = 1; if (!(P.stats.shieldTip > 2)) { P.stats.shieldTip = (P.stats.shieldTip || 0) + 1; toast(`${EL[S.el].name} shield: ${SHIELD_TIP[S.el]} breaks it fastest. Swap heroes!`, 3000); } }
+  if (S.hp <= 0) { e.shield = null; e.stun = 2.2; e.kx = Math.cos(a) * 160; e.ky = Math.sin(a) * 160; burst(e.x, e.y - 10, col, 30, 130, 0.6, -10); rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, r: 40, col });
+    callout = { text: 'SHIELD BROKEN', col, life: 1, max: 1 }; sfx('shatter'); shake(0.3, a, 2); stop(0.1); P.stats.shields = (P.stats.shields || 0) + 1; P.charge = Math.min(100, P.charge + 12); }
+}
 function damage(e, n, a, o = {}) {
+  if (e.shield && !e.dead) { shieldHit(e, n, a, o); return; }
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
   if (!o.noEl) n = ELEM.apply(e, n, o.el || null, a); else if (e.shred > 0) n = Math.round(n * 1.4); // elements and their reactions
   e.hp -= n; e.hit = 0.12; const kb = e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
@@ -874,7 +886,7 @@ function damage(e, n, a, o = {}) {
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++; petGain(); SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    e.dead = true; P.stats.kills++; petGain(); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -3023,7 +3035,7 @@ function spawnEnemies(dt) {
       if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
       const far = Math.hypot(x - world.spawn.x, y - world.spawn.y) / T, tier = kind === 'hare' ? 0 : far > 58 ? 2 : far > 34 ? 1 : 0; // the wilds get harder the further you walk from town
-      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
+      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && P.lvl >= 2 && Math.random() < 0.15) giveShield(e); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
       if (kind === 'wolf') { sfx('howl'); chat('', 'Wolves are howling nearby.', 'sys'); }
       return;
     }
@@ -3067,7 +3079,9 @@ function updateEnemies(dt) {
   for (const e of enemies) {
     e.t += dt; e.hit = Math.max(0, e.hit - dt);
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
+    if (e.shield && e.shield.flash > 0) e.shield.flash -= dt;
     if (e.frozen > 0) { e.frozen -= dt; continue; } // locked in ice
+    if (e.stun > 0) { e.stun -= dt; continue; } // reeling from a broken shield
     let tgt = P.dead ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
@@ -3505,9 +3519,10 @@ function draw() {
     ux.fillStyle = 'rgba(5,10,24,.85)'; ux.fillRect(x - w / 2 - DPR, y - h - DPR, w + 2 * DPR, h + 2 * DPR);
     ux.fillStyle = r > 0.5 ? '#5fe08a' : r > 0.25 ? '#48f5d6' : '#ff5a5a'; ux.fillRect(x - w / 2, y - h, w * r, h);
     ux.fillStyle = 'rgba(255,255,255,.35)'; ux.fillRect(x - w / 2, y - h, w * r, DPR);
+    if (e.shield) { const k = Math.max(0, e.shield.hp / e.shield.max), sy = y + 2 * DPR; ux.fillStyle = 'rgba(5,10,24,.85)'; ux.fillRect(x - w / 2 - DPR, sy - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = EL[e.shield.el].col; ux.fillRect(x - w / 2, sy, w * k, h); } // the shield's own meter under the health bar
     if (e.rare && e !== tg) label(x, y - h - 2 * DPR, '★ ' + e.rare, '#48f5d6', 10);
     if (e === tg) {
-      label(x, y - h - 2 * DPR, e.rare ? '★ ' + e.rare + ' · Lv ' + eLvl(e) : 'Lv ' + eLvl(e) + ' ' + kName(e), e.rare ? '#48f5d6' : e.kind === 'hare' ? '#92f9e7' : '#ffb0b8', e.rare ? 10 : 9);
+      label(x, y - h - 2 * DPR, e.rare ? '★ ' + e.rare + ' · Lv ' + eLvl(e) : 'Lv ' + eLvl(e) + ' ' + (e.shield ? EL[e.shield.el].name + '-shielded ' : '') + kName(e), e.rare ? '#48f5d6' : e.kind === 'hare' ? '#92f9e7' : '#ffb0b8', e.rare ? 10 : 9);
       const cy = y - h - 17 * DPR + Math.sin(time * 5) * 2 * DPR, s2 = 5 * DPR;
       ux.beginPath(); ux.moveTo(x - s2, cy - s2); ux.lineTo(x + s2, cy - s2); ux.lineTo(x, cy + s2 * 0.7); ux.closePath();
       ux.lineWidth = 2 * DPR; ux.strokeStyle = '#0b1020'; ux.stroke(); ux.fillStyle = e.kind === 'hare' ? '#48f5d6' : '#ff4a5a'; ux.fill();
@@ -4188,7 +4203,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
@@ -4230,5 +4245,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { SHARDS, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SHARDS, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

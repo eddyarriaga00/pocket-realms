@@ -690,16 +690,20 @@ export async function createR3D(G) {
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
   const sigils = [], ices = []; let sigN = 0, iceN = 0;
   const iceGeo = new T.IcosahedronGeometry(0.62, 0), iceMat = new T.MeshBasicMaterial({ color: '#c9f6ff', transparent: true, opacity: 0.42, depthWrite: false, fog: false });
+  const shields = [], shGeo = new T.IcosahedronGeometry(1, 2), EL_SH = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff' }; let shN = 0;
   function elMark(e, s, lift) {
     const el = G.auraOf && G.auraOf(e), x = e.x / TS, z = e.y / TS, y = gy(e.x, e.y) + (lift || 0);
     if (el) { let m = sigils[sigN]; if (!m) { m = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false })); m.renderOrder = 5; scene.add(m); sigils.push(m); } sigN++;
       if (m.material.map !== sigil(el)) { m.material.map = sigil(el); m.material.needsUpdate = true; } m.visible = true; m.position.set(x, y + s * 1.15 + 0.55, z); m.scale.setScalar(0.42); }
+    const sh = G.shieldOf && G.shieldOf(e); if (sh) { let m = shields[shN]; if (!m) { m = new T.Mesh(shGeo, new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.4, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 3; scene.add(m); shields.push(m); }
+      shN++; const c = EL_SH[sh.el]; m.material.color.set(c); m.material.emissive.set(c); m.material.opacity = 0.2 + sh.k * 0.18 + sh.f * 0.8; m.material.emissiveIntensity = 0.35 + sh.f * 2; m.visible = true;
+      const r = s * (0.95 + Math.sin(e.t * 3) * 0.03); m.position.set(x, y + s * 0.5, z); m.scale.setScalar(r); m.rotation.y = e.t * 0.6; }
     if (e.frozen > 0) { let m = ices[iceN]; if (!m) { m = new T.Mesh(iceGeo, iceMat); scene.add(m); ices.push(m); } iceN++; m.visible = true; m.position.set(x, y + s * 0.45, z); m.scale.set(s * 1.1, s * 0.95, s * 1.1); m.rotation.y = e.x * 0.1; }
   }
   function creatures(dt, t) {
-    const tint = TINT[FL] || {}; sigN = iceN = 0;
+    const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
     for (const e of G.enemies) { if (e.dead) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
-    for (let i = sigN; i < sigils.length; i++) sigils[i].visible = false; for (let i = iceN; i < ices.length; i++) ices[i].visible = false;
+    for (let i = sigN; i < sigils.length; i++) sigils[i].visible = false; for (let i = iceN; i < ices.length; i++) ices[i].visible = false; for (let i = shN; i < shields.length; i++) shields[i].visible = false;
     const b = G.boss;
     if (b) { const P = G.P, fd = b.phase === 'fade' ? clamp(1 - b.t / 1.4) : 1, yaw = Math.atan2(P.x - b.x, P.y - b.y);
       if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: 1.85 * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
