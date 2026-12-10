@@ -1245,3 +1245,14 @@ body.cut #cutSkip { opacity: .85; pointer-events: auto; }
 .gyDone>b{font:900 20px system-ui;color:#fff}.gyDone>small{font:700 12px system-ui;color:#bfeee4}
 .gyGrade{font:900 italic 64px/1 system-ui;color:#5fe0c8;text-shadow:0 0 22px currentColor}
 .gyGrade.gS{color:#ff6ad5}.gyGrade.gA{color:#c99aff}.gyGrade.gB{color:#8fd3ff}.gyGrade.gC{color:#9aa4b8}
+
+/* ---------- v0.79 the skateboard ---------- */
+#hotbar #bBoard{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,106,213,.45);background:rgba(10,12,26,.55)}
+#hotbar #bBoard i{font-style:normal;font-size:21px;line-height:1}
+#hotbar #bBoard.on{border-color:#ff6ad5;background:linear-gradient(135deg,rgba(255,106,213,.55),rgba(122,60,240,.55));box-shadow:0 0 14px rgba(255,106,213,.6)}
+#skateBox{position:fixed;left:50%;top:calc(var(--st,0px) + 24vh);transform:translateX(-50%);z-index:30;display:none;justify-items:center;pointer-events:none;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#skateBox.on{display:grid}
+#skateBox b{font:900 italic 34px/1 system-ui;color:#fff;-webkit-text-stroke:1px rgba(255,106,213,.9);text-shadow:0 0 16px #ff6ad5}
+#skateBox small{font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:#ffd6f2}
+#skateBox.pop b{animation:stylePop .22s cubic-bezier(.2,1.8,.4,1)}
+body.cut #skateBox,body.scene #skateBox{opacity:0}
