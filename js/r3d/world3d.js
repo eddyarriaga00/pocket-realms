@@ -707,6 +707,41 @@ export async function createR3D(G) {
       if (F.g.visible && Math.hypot(x - tgt.x, z - tgt.z) < 30) lightAt(x, hRaw(x, z) + 1.4, z, red ? '#ff2f55' : '#2f6bff', 2 + nk * 3, 6); }
     for (const [id, F] of crz) if (!seen.has(id)) { scene.remove(F.g); crz.delete(id); }
   }
+  // Neon Tags: a concrete wall with a chalk outline of the unfinished piece; spraying fills it in, and at night it glows
+  const tagMap = new Map(), tagTexC = new Map(), _tgc = new T.Color();
+  function tagTex(name, cols, outline) {
+    const key = name + cols.join() + outline; if (tagTexC.has(key)) return tagTexC.get(key);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'), fs = name.length > 5 ? 112 : 136;
+    x.translate(256, 132); x.transform(1, 0, -0.18, 1, 0, 0); x.rotate(-0.06); x.font = `900 ${fs}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    if (outline) { x.setLineDash([10, 9]); x.lineWidth = 5; x.strokeStyle = 'rgba(255,255,255,.55)'; x.strokeText(name, 0, 0); x.setLineDash([]); x.font = '700 20px system-ui'; x.fillStyle = 'rgba(255,255,255,.45)'; x.fillText('?  ?  ?', 0, 86); }
+    else {
+      // a soft spray halo, then a thick dark outline, the two-colour fill, a highlight and paint drips
+      x.shadowColor = cols[0]; x.shadowBlur = 40; x.lineWidth = 30; x.strokeStyle = 'rgba(20,16,40,.9)'; x.strokeText(name, 0, 0); x.shadowBlur = 0;
+      x.lineWidth = 12; x.strokeStyle = cols[1]; x.strokeText(name, 0, 0);
+      const g = x.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.28, cols[0]); g.addColorStop(1, cols[1]); x.fillStyle = g; x.fillText(name, 0, 0);
+      x.globalAlpha = 0.5; x.fillStyle = '#fff'; x.save(); x.beginPath(); x.rect(-260, -fs / 2, 520, fs * 0.22); x.clip(); x.fillText(name, 0, 0); x.restore(); x.globalAlpha = 1;
+      let sd = name.length * 7; const r = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+      for (let k = 0; k < 9; k++) { const dx = (r() - 0.5) * x.measureText(name).width * 0.9, len = 14 + r() * 40; x.fillStyle = cols[r() < 0.5 ? 0 : 1]; x.fillRect(dx - 3, fs * 0.36, 6, len); x.beginPath(); x.arc(dx, fs * 0.36 + len, 4.5, 0, 7); x.fill(); }
+      for (let k = 0; k < 4; k++) { const sx = (r() - 0.5) * 420, sy = (r() - 0.5) * 170; x.fillStyle = '#fff'; x.beginPath(); for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283, rr = q % 2 ? 4 : 12; x.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } x.fill(); }
+      x.font = '800 22px system-ui'; x.fillStyle = cols[1]; x.fillText('AOZORA CREW', 150, 92);
+    }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; tagTexC.set(key, t); return t;
+  }
+  const tagWallMat = new T.MeshLambertMaterial({ color: '#a7a9b4' }), tagCapMat = new T.MeshLambertMaterial({ color: '#7c7f8c' }), tagGeo = { wall: new T.BoxGeometry(2.8, 1.55, 0.3), cap: new T.BoxGeometry(2.95, 0.1, 0.4), base: new T.BoxGeometry(2.9, 0.16, 0.38), art: new T.PlaneGeometry(2.6, 1.3) };
+  function mkTag(t) {
+    const g = new T.Group(), w = new T.Mesh(tagGeo.wall, tagWallMat); w.position.y = 0.775; w.castShadow = w.receiveShadow = true; g.add(w);
+    const cap = new T.Mesh(tagGeo.cap, tagCapMat); cap.position.y = 1.58; g.add(cap); const base = new T.Mesh(tagGeo.base, tagCapMat); base.position.y = 0.08; g.add(base);
+    const ol = new T.Mesh(tagGeo.art, new T.MeshBasicMaterial({ map: tagTex(t.name, t.col, true), transparent: true, depthWrite: false })); ol.position.set(0, 0.82, 0.156); g.add(ol);
+    const art = new T.Mesh(tagGeo.art, new T.MeshBasicMaterial({ map: tagTex(t.name, t.col, false), transparent: true, depthWrite: false, toneMapped: false })); art.position.set(0, 0.82, 0.158); g.add(art);
+    const x = t.x, z = t.y; g.position.set(x, hRaw(x, z), z); g.rotation.y = Math.atan2(t.nx, t.ny); scene.add(g); return { g, ol, art };
+  }
+  function tagDraw(t) {
+    const L = G.tags; if (!L) { for (const F of tagMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = tagMap.get(q.id); if (d > 80) { if (F) F.g.visible = false; continue; } if (!F) { F = mkTag(q); tagMap.set(q.id, F); }
+      F.g.visible = !chunks || chunks.visAt(q.x, q.y); F.ol.visible = q.p < 1; F.ol.material.opacity = 0.6 + 0.4 * Math.sin(t * 3) * (q.done ? 0 : 1);
+      F.art.visible = q.p > 0; F.art.material.opacity = Math.min(1, q.p * 1.15); F.art.material.color.setScalar(0.92 + nk * 0.9);
+      if (q.done && nk > 0.25 && d < 26 && F.g.visible) lightAt(q.x + q.nx * 1.2, hRaw(q.x, q.y) + 1, q.y + q.ny * 1.2, q.col[0], 2.4 * nk, 4.5); }
+  }
   function wbDraw(dt, t) {
     const v = G.wboss; if (!v) { if (wbFx) wbFx.g.visible = false; return; } const d = Math.hypot(v.x - tgt.x, v.y - tgt.z); if (d > 110 && !wbFx) return; if (!wbFx) wbFx = mkWb(v);
     const F = wbFx; F.g.visible = d < 110; if (!F.g.visible) { for (const q of F.tel) q.d.visible = false; for (const m of F.spk) m.visible = false; for (const q of F.pyl) q.p.visible = q.link.visible = false; return; }
@@ -1172,7 +1207,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;

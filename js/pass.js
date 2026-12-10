@@ -10,8 +10,8 @@ export function initPass(api) {
   const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
   const STAT = { kills: () => P.stats.kills || 0, comms: () => P.stats.comms || 0, clears: () => P.stats.dailyClears || 0, prism: () => P.stats.wbKills || 0, heists: () => P.stats.heists || 0,
     chests: () => (P.stats.chests || []).length, races: () => P.stats.races || 0, trials: () => P.stats.trials || 0, jumps: () => P.stats.jumps || 0, shards: () => (P.stats.shards || []).length,
-    reacts: () => sum(P.stats.reacts), shields: () => P.stats.shields || 0, bursts: () => P.stats.storms || 0, photos: () => P.stats.photos || 0, warps: () => P.stats.warps || 0, beats: () => P.stats.beats || 0, pdodges: () => P.stats.pdodges || 0, spire: () => P.stats.spireClears || 0 };
-  const EARN = { kills: 2, comms: 40, clears: 80, prism: 150, heists: 120, chests: 12, races: 40, trials: 40, jumps: 25, shards: 20, beats: 30, pdodges: 6, spire: 60 }; // pass XP for each one
+    reacts: () => sum(P.stats.reacts), shields: () => P.stats.shields || 0, bursts: () => P.stats.storms || 0, photos: () => P.stats.photos || 0, warps: () => P.stats.warps || 0, beats: () => P.stats.beats || 0, pdodges: () => P.stats.pdodges || 0, spire: () => P.stats.spireClears || 0, tags: () => (P.stats.tags || []).length };
+  const EARN = { kills: 2, comms: 40, clears: 80, prism: 150, heists: 120, chests: 12, races: 40, trials: 40, jumps: 25, shards: 20, beats: 30, pdodges: 6, spire: 60, tags: 30 }; // pass XP for each one
   const WEEK = {
     foes: { t: 'Defeat 60 foes', n: 60, s: 'kills', ic: '⚔', col: '#ff6a8a' }, chests: { t: 'Open 6 chests', n: 6, s: 'chests', ic: '▣', col: '#ffb38a' },
     heist: { t: 'Pull off a heist', n: 1, s: 'heists', ic: '$', col: '#ff4f7b' }, prism: { t: 'Defeat the Aether Prism', n: 1, s: 'prism', ic: '◈', col: '#8ff6ff' },
