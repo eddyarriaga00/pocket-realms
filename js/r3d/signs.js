@@ -63,6 +63,11 @@ export function addSigns(g, model, k, seed) {
   }
   // a lit fascia over the ground floor
   if (r(5) < 0.55 && sx > 3) { const col = NEON[(r(6) * NEON.length) | 0], word = BLADE[(r(7) * BLADE.length) | 0], t = fasciaTex(word, col), f = box(Math.min(sx * 0.6, 4.2), 0.55, 0.08, [FRAME, FRAME, FRAME, FRAME, glowMat(t), FRAME]); f.position.set(cx, 1.85, fz + 0.06); g.add(f); }
+  // a striped awning over the shopfront: a sloped canvas with a scalloped valance, in one of a few pastel stripes
+  if (r(13) < 0.62 && sx > 3) { const w = Math.min(sx * 0.62, 4.6), m = awningMat((r(14) * AWN.length) | 0), a = new T.Mesh(new T.BoxGeometry(w, 0.04, 1.05), m);
+    a.rotation.x = 0.42; a.position.set(cx, 2.62, fz + 0.48); const v = new T.Mesh(new T.BoxGeometry(w, 0.2, 0.03), m); v.position.set(cx, 2.33, fz + 0.97);
+    for (const o of [a, v]) { o.castShadow = o.receiveShadow = true; g.add(o); }
+    for (const sgn of [-1, 1]) { const arm = box(0.03, 0.03, 0.95, FRAME); arm.position.set(cx + sgn * (w / 2 - 0.05), 2.5, fz + 0.47); arm.rotation.x = 0.42; g.add(arm); } }
   // a billboard on a low roof, or a big screen down the side of a tower
   if (H < 10 && r(8) < 0.6 && sx > 3) {
     const w = Math.min(sx * 0.85, 5.5), h = w / 2, b = box(w, h, 0.14, [FRAME, FRAME, FRAME, FRAME, glowMat(adTex((r(9) * ADS.length) | 0)), FRAME]); b.position.set(cx, H + 0.5 + h / 2, (bb.max.z + bb.min.z) / 2 * k + sz * 0.2); g.add(b);
@@ -71,6 +76,12 @@ export function addSigns(g, model, k, seed) {
     const w = sz * 0.6, h = Math.min(w / 2, H * 0.3), side = r(11) < 0.5 ? -1 : 1, scr = box(0.14, h, w, [glowMat(adTex((r(12) * ADS.length) | 0), true), glowMat(adTex((r(12) * ADS.length) | 0), true), FRAME, FRAME, FRAME, FRAME]);
     scr.position.set(cx + side * (sx / 2 + 0.08), H * 0.62, (bb.max.z + bb.min.z) / 2 * k); g.add(scr);
   }
+}
+const AWN = [['#ff8fb0', '#fff4f8'], ['#5fd6c4', '#f2fffc'], ['#7a8cff', '#f4f6ff'], ['#c79bff', '#fbf6ff'], ['#ff7a6e', '#fff6f4'], ['#34406a', '#eef1f8']];
+function awningMat(i) {
+  const k = 'awn' + i; if (MATS.has(k)) return MATS.get(k); const [a, b] = AWN[i];
+  const t = canvas(128, 16, (x, w, h) => { for (let j = 0; j < 10; j++) { x.fillStyle = j % 2 ? b : a; x.fillRect(j * w / 10, 0, w / 10 + 1, h); } x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(0, h - 3, w, 3); });
+  const m = new T.MeshToonMaterial({ map: t, gradientMap: GRAD }); MATS.set(k, m); return m;
 }
 function fasciaTex(word, col) {
   const k = 'f' + word + col; if (TEX.has(k)) return TEX.get(k);
