@@ -34,9 +34,22 @@ export function initParkour(api) {
       P.x += (k.gx || 0) * g; P.y += (k.gy || 0) * g; k.alt -= (1.7 + k.alt * 0.07) * dt; if (k.v > 1) k.v = Math.max(1, k.v - dt * 0.4);
       for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = heightOf(b); if (k.alt <= h && k.alt > h - 1.2) { land(b, h); return true; } if (k.alt < h - 1.2) { k.alt = 0; break; } } // a roof below you catches you; a wall stops you
       if (k.alt <= 0) land(null); return true; }
+    if (k.mode === 'fly') { // on the dragon: the stick steers, Jump flaps you higher, and you sink slowly between flaps
+      const m = Math.hypot(dx, dy), g = sp * 2.7 * (k.v || 1) * dt; if (m > 0.01) { k.gx = dx / m; k.gy = dy / m; k.cruise = Math.min(1, (k.cruise || 0) + dt * 2); } else k.cruise = Math.max(0, (k.cruise || 0) - dt * 1.5);
+      const nx = Math.max(40, Math.min(api.size - 40, P.x + (k.gx || 0) * g * k.cruise)), ny = Math.max(40, Math.min(api.size - 40, P.y + (k.gy || 0) * g * k.cruise)); if (k.v > 1) k.v = Math.max(1, k.v - dt * 0.5);
+      if (roofUnder(nx, ny) > k.alt - 0.1) { k.cruise = 0; if (!(k.hintT > 0)) { k.hintT = 3; toast('Too tall: flap higher (Jump)', 1400); } } else { P.x = nx; P.y = ny; } if (k.hintT > 0) k.hintT -= dt; // a tower in the way: climb over it
+      const floor = roofUnder(P.x, P.y); k.alt = Math.max(floor + 0.2, k.alt - 0.55 * dt); k.low = k.alt - floor < 0.6; return true; }
     return false;
   }
+  function roofUnder(x, y) { let h = 0; for (const b of buildings()) if (inside(b, x, y, 6)) h = Math.max(h, heightOf(b)); return h; }
+  // the sky dragon: up you go, and down again where you choose
+  function fly(on) {
+    if (on) { if (P.car || P.riding) return false; const base = P.pk ? P.pk.alt : 0; P.pk = { mode: 'fly', alt: Math.max(base, 0) + 2.5, v: 1, cruise: 0 }; sfx('roar'); burst(P.x, P.y, '#bffff0', 18, 70); return true; }
+    if (!P.pk || P.pk.mode !== 'fly') return false; const h = roofUnder(P.x, P.y), b = h > 0 && buildings().find(b => inside(b, P.x, P.y, -2) && heightOf(b) === h);
+    if (b) { P.pk = { mode: 'roof', b, h, alt: h }; sfx('step'); return true; } if (P.pk.alt - h > 3) { P.pk.mode = 'glide'; P.pk.v = 1; toast('Gliding down', 1200); return true; } land(null); return true;
+  }
+  function flap() { if (!P.pk || P.pk.mode !== 'fly') return false; P.pk.alt = Math.min(40, P.pk.alt + 2.6); sfx('dash'); return true; }
   // walking into a wall for a moment starts a climb (as long as you mean it)
   function stuckInto(ang, stuck) { if (P.pk || P.car || P.riding || stuck < 0.35) return false; const b = wallAhead(ang, 10); return b ? start(b) : false; }
-  return { walk, start, launch, wallAhead, stuckInto, get on() { return !!P.pk; } };
+  return { walk, start, launch, wallAhead, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); } };
 }

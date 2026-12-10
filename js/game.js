@@ -417,7 +417,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
   if (e.code === 'KeyZ' && started) equip('fist', true);
   if (e.code === 'KeyY' && started) reload();
-  if (e.code === 'KeyR' && !buildOn) { ride(); return; }
+  if (e.code === 'KeyR' && !buildOn) { if (PK.flying || ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car && !P.riding)) skyDragon(); else ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -462,7 +462,7 @@ function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSpr
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
   if (P.car) return;
-  if (P.pk) { if (P.pk.mode === 'roof') PK.launch(true); return; } // off the roof with a leap: the glider opens
+  if (P.pk) { if (P.pk.mode === 'roof') PK.launch(true); else if (P.pk.mode === 'fly') PK.flap(); return; } // off the roof with a leap: the glider opens; on the dragon, a wingbeat
   if (P.dead || P.art || P.riding || buildOn || P.jT > 0 || P.dashT > 0 || traveling) return;
   const [ix, iy] = moveIn(), m = Math.hypot(ix, iy), a = m > 0.1 ? Math.atan2(iy, ix) : P.angle, want = m > 0.1 ? 22 + 14 * (P.sprintK || 0) : 0;
   let d = 0; for (let k = want; k >= 4; k -= 2) { const lx = P.x + Math.cos(a) * k, ly = P.y + Math.sin(a) * k; if (blocked(lx, ly, 4)) continue; let ok = true; for (let q = 2; q < k && ok; q += 2) if (blocked(P.x + Math.cos(a) * q, P.y + Math.sin(a) * q, 3, true)) ok = false; if (ok) { d = k; break; } }
@@ -895,7 +895,7 @@ function hurt(n, fx, fy) {
 }
 function dash() {
   if (P.car) return;
-  if (P.pk) { if (P.pk.mode === 'glide') P.pk.v = 1.6; return; } // a burst of speed in the air
+  if (P.pk) { if (P.pk.mode === 'glide' || P.pk.mode === 'fly') { P.pk.v = 1.7; sfx('dash'); } return; } // a burst of speed in the air
   if (P.dead) return;
   if (P.dashCd > 0 || P.art) { P.dashBuf = 0.22; return; } // buffered like the sword
   P.dashBuf = 0;
@@ -1342,7 +1342,7 @@ function useAction() {
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   if (P.car) return { k: 'Exit' };
-  if (P.pk) return { k: P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : 'Climbing' };
+  if (P.pk) return { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : 'Climbing' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
   { const an = !boss && FAUNA.pettable(); if (an) return { k: 'Pet', an }; }
   { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) return { k: 'Drive', cr }; }
@@ -1380,6 +1380,7 @@ function use() {
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Pet') { FAUNA.pet(a.an); return; }
+  if (a.k === 'Land') { PK.fly(false); return; }
   if (a.k === 'Leap') { PK.launch(true); return; } if (a.k === 'Gliding' || a.k === 'Climbing') return;
   if (a.k === 'Climb') { PK.start(a.b); return; }
   if (a.k === 'Academy' || a.k === 'Library' || a.k === 'Hospital' || a.k === 'Police') { CIVIC.open ? CIVIC.close() : CIVIC.show(a.hs.kind); return; }
@@ -1773,6 +1774,7 @@ function drawElk(c, x, y, dir, t, moving) { // side view, feet at (x, y)
   R('#e8dcc0', 10, -28 - bob, 1, 5); R('#e8dcc0', 8, -29 - bob, 2, 1); R('#e8dcc0', 11, -27 - bob, 2, 1); R('#e8dcc0', 13, -28 - bob, 1, 4); R('#e8dcc0', 14, -30 - bob, 1, 2); R('#cfeaff', 10, -29 - bob, 1, 1);
   R('#d8403a', -2, -16 - bob, 7, 2); R('#b0302a', -2, -15 - bob, 7, 1); // saddle blanket
 }
+function skyDragon() { if (PK.flying) { PK.fly(false); return; } if (boss || trial || duel || raid || P.dead) { toast('Not now. The dragon will not land near a fight.'); sfx('deny'); return; } P.riding = false; if (PK.fly(true)) { P.stats.flights = (P.stats.flights || 0) + 1; float(P.x, P.y - 40, 'Up!', '#bffff0'); } }
 function ride(on = !P.riding) {
   if (!(P.stats.mounts || []).includes('elk')) return;
   if (on && (boss || trial || duel || P.dead)) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
@@ -1848,7 +1850,7 @@ function updateRun() {
     }
   }
 }
-{ const k = document.createElement('canvas'); k.width = k.height = 34; drawElk(k.getContext('2d'), 15, 33, 1, 0, false); ICON_URL['mount:elk'] = k.toDataURL(); ITEM_NAMES['mount:elk'] = 'Mount: frost elk'; }
+{ const k = document.createElement('canvas'); k.width = k.height = 34; drawElk(k.getContext('2d'), 15, 33, 1, 0, false); ICON_URL['mount:elk'] = k.toDataURL(); ITEM_NAMES['mount:elk'] = 'Mount: frost elk'; ITEM_NAMES['mount:dragon'] = 'Mount: sky dragon'; ICON_URL['mount:dragon'] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34"><text x="12" y="18" font-size="17" text-anchor="middle">🐉</text></svg>'); }
 function petTick(dt) {
   const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
   if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
@@ -2105,7 +2107,7 @@ const NPC_DEFS = {
       shop: { 'wep:bat': 60, 'wep:pistol': 180, 'ammo:pistol': 20, 'wep:smg': 450, 'ammo:smg': 30, 'wep:shotgun': 600, 'ammo:shotgun': 30, 'wep:rifle': 1100, 'ammo:rifle': 45, tonic: 15 } },
     { id: 'mei', name: 'Mei', role: 'Paws & Claws · pet shop', at: [216, 300], look: { style: 'twin', hair: 'rose', coat: 'snow', eye: '#5fd6c4', scarf: ['#ff8ad8', '#b0456c'] },
       idle: 'Every one of them is microchipped, vaccinated and spoiled rotten. The whelp came out of an egg somebody found in the Rift. Do not ask me how.', quests: [],
-      shop: { 'pet:shiba': 220, 'pet:cat': 180, 'pet:whelp': 1500, 'pet:hare': 45, cooked: 6 } },
+      shop: { 'pet:shiba': 220, 'pet:cat': 180, 'pet:whelp': 1500, 'mount:dragon': 2400, 'pet:hare': 45, cooked: 6 } },
     { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Ramen cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'Broth has been on since launch night. Never let it go cold. Sit.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
@@ -2560,7 +2562,9 @@ $('#talk').addEventListener('click', e => {
   if (back) { const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
-    if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
+    if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push(mk); sfx('quest');
+      if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', 'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
+      toast('The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('wep:')) { const w = k.slice(4); if (WS().own.includes(w)) { toast(`You already own the ${WEP[w].name}.`); sfx('deny'); return; } P.inv.coin -= c; giveWep(w); sfx('quest'); toast(`${WEP[w].name} bought. It is in your hotbar, bottom of the screen. ${WEP[w].note}`, 4200); P.stats.guns = (P.stats.guns || 0) + 1; renderInv(); renderTalk(); checkFeats(); save(); return; }
     if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -3619,7 +3623,7 @@ const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#
 // the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
 const USE_LABEL = { Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
-  Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
+  Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
   Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'] };
 function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
@@ -3660,7 +3664,7 @@ const WANTED = initWanted({ P, T, sfx, siren, toast, banner, burst, float, cash,
   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
   teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; } });
-const PK = initParkour({ P, T, sfx, burst, toast, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
+const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
   heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 function gpsPlaces() {
@@ -3694,7 +3698,7 @@ const APPS = {
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
-  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', () => { if ((P.stats.mounts || []).length) ride(); else { toast('Nothing in your garage yet. Rides are sold in town.'); sfx('deny'); } }, true],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', () => { if ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car) { skyDragon(); return; } if ((P.stats.mounts || []).length) ride(); else { toast('Nothing in your garage yet. Rides are sold in town.'); sfx('deny'); } }, true],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null],
 };
@@ -4126,5 +4130,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { SOC, WORK, FAUNA, CIVIC, WANTED, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

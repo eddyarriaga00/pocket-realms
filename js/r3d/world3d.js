@@ -591,17 +591,19 @@ export async function createR3D(G) {
   }
   function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
-  let glider = null;
+  let glider = null; const skyMount = { kind: 'skymount', fast: 0 };
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt);
-    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt : 0, ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink || !!P.car });
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : 0, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
+    // your sky dragon, under you while you fly
+    if (P.pk && P.pk.mode === 'fly') beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
     // the glider: a wide sail over your head while you fall from a roof
     { const gl = P.pk && P.pk.mode === 'glide'; if (gl && !glider) { const sh = new T.Shape(); sh.moveTo(0, 0.55); sh.quadraticCurveTo(0.9, 0.2, 1.25, -0.25); sh.lineTo(0.4, -0.05); sh.lineTo(0, -0.2); sh.lineTo(-0.4, -0.05); sh.lineTo(-1.25, -0.25); sh.quadraticCurveTo(-0.9, 0.2, 0, 0.55);
         const g = new T.ShapeGeometry(sh, 8); g.rotateX(-Math.PI / 2); const m = new T.MeshToonMaterial({ color: '#5fd6c4', gradientMap: GRAD, side: T.DoubleSide }); glider = new T.Group(); const w = new T.Mesh(g, m); w.castShadow = true; glider.add(w);
@@ -889,7 +891,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? 1.45 + Math.min(0.35, Math.abs(P.car.v) / 900) : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? 1.45 + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
       const gk = 1 - showK; dist = ((wide ? 3.3 : 3.5) + gk * 1.25) * PS; pitch = 0.07 - gk * 0.1; yaw = stageAt().yaw + Math.sin(t * 0.12) * (0.1 + showK * 0.25); tgt.set(px, gy(F.x, F.y) + (0.98 + gk * 0.62) * PS, pz);
