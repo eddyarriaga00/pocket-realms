@@ -10,10 +10,11 @@ import { createPost } from './post.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
+import { Chunks, CH } from './chunks.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
-const TS = 16, HK = 0.064, WL = -0.22, FAR = 46;
+const TS = 16, HK = 0.064, WL = -0.22;
 const PS = 0.64; // people stand 1.15 units tall in a world of 1-unit tiles, so houses, trees and hills are properly bigger than they are
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const DIRS = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -67,7 +68,7 @@ export async function createR3D(G) {
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
   const api = {}, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
-  let terrain = null, water = null, waterU = null, tileCol = null;
+  let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   const gy = (px, py) => Math.max(hRaw(px / TS, py / TS), WL + 0.04); // where feet stand: the ground, or just over the water on a bridge
@@ -211,7 +212,7 @@ export async function createR3D(G) {
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
-    terrain = new T.Mesh(tg, tmat); terrain.receiveShadow = true; land.add(terrain);
+    chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
     for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
@@ -305,10 +306,10 @@ export async function createR3D(G) {
   const D = new T.Object3D(), CC = new T.Color(), CC2 = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
   function fillNature() {
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; A.gn = 0; }
-    const P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
+    const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue;
+      const cell = world.grid[j * N + i]; if (!cell.length || (chunks && !chunks.flag(i, j)) || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
         if (o.gone) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2); } }
@@ -333,7 +334,7 @@ export async function createR3D(G) {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
-      const t = tiles[j * N + i];
+      if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
         if (rdT !== 2 && !(world.lot && world.lot[j * N + i] === 2) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.62 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
@@ -405,7 +406,7 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS;
+    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
     if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26);
@@ -441,7 +442,8 @@ export async function createR3D(G) {
   function beast(e, mk, x, y, dt, t, o = {}) {
     let c = beasts.get(e);
     if (!c) { const cr = mk(), outer = new T.Group(); for (const m of cr.mats) m.userData.o = m.opacity; cr.root.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) m.castShadow = true; }); outer.add(cr.root); scene.add(outer); c = { cr, outer, px: x, py: y, sp: 0, yaw: 0 }; beasts.set(e, c); }
-    c.seen = frame; const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
+    c.seen = frame; if (chunks && e !== G.boss && !chunks.visAt(x / TS, y / TS)) { c.px = x; c.py = y; c.outer.visible = false; return c; } // out of sight: not drawn, not animated
+    const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
     const P = G.P, want = o.yaw !== undefined ? o.yaw : v > 0.5 ? Math.atan2(dx, dy) : Math.hypot(P.x - x, P.y - y) < 160 ? Math.atan2(P.x - x, P.y - y) : c.yaw; c.yaw = lerpAng(c.yaw, want, Math.min(1, dt * 8));
     const r = c.outer, s = o.scale || 1; r.position.set(x / TS, gy(x, y) + (o.lift || 0), y / TS); r.rotation.y = c.yaw; r.scale.setScalar(s);
     c.cr.tick(e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
@@ -558,6 +560,18 @@ export async function createR3D(G) {
           sc += h < y0 + 0.3 + d * 0.03 ? 1 : -2.2 * Math.min(1, (h - y0) / 3) * (d < 12 ? 2 : 1); if (tt <= WATER && d > 8) sc += 0.35; }
         if (sc > best) { best = sc; stage = { x, z, yaw }; } } }
     if (!stage) stage = { x: sx, z: sz + 3, yaw: 0 }; return stage; }
+  const viewD = () => (G.viewDist ? G.viewDist() : 46);
+  // ?chunks: a little map of the island's squares. Bright: drawn now. Dim: in range but behind you. Dark: not loaded
+  const chunkDbg = /[?&]chunks\b/.test(location.search) ? (() => { const c = document.createElement('canvas'); c.width = c.height = 176; c.style.cssText = 'position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 64px);width:132px;height:132px;z-index:50;border-radius:10px;pointer-events:none;box-shadow:0 2px 10px #0008'; document.body.appendChild(c); return c; })() : null;
+  function drawChunks() {
+    if (!chunks) return; const x = chunkDbg.getContext('2d'), W = 176, k = W / N, cs = CH * k; x.fillStyle = '#0b1018'; x.fillRect(0, 0, W, W);
+    for (const c of chunks.list) { x.fillStyle = c.vis ? 'rgba(95,224,170,0.85)' : c.near ? 'rgba(70,110,160,0.55)' : 'rgba(30,38,52,1)'; x.fillRect(c.i0 * k + 1, c.j0 * k + 1, cs - 2, cs - 2); }
+    const F = foc(); x.fillStyle = '#fff'; x.beginPath(); x.arc(F.x / TS * k, F.y / TS * k, 4, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 2; x.beginPath(); x.arc(F.x / TS * k, F.y / TS * k, viewD() * k, 0, 7); x.stroke();
+    const yaw = Math.atan2(tgt.x - camera.position.x, tgt.z - camera.position.z), h = camera.fov * Math.PI / 360 * camera.aspect * 1.1, L = 40; x.strokeStyle = '#ff9ac0'; x.beginPath();
+    x.moveTo(camera.position.x * k + Math.sin(yaw - h) * L, camera.position.z * k + Math.cos(yaw - h) * L); x.lineTo(camera.position.x * k, camera.position.z * k); x.lineTo(camera.position.x * k + Math.sin(yaw + h) * L, camera.position.z * k + Math.cos(yaw + h) * L); x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold 15px system-ui'; x.fillText(chunks.seen + ' / ' + chunks.list.length + ' squares', 6, W - 8);
+  }
   function foc() { if (G.started || !world) { FOCP.x = G.P.x; FOCP.y = G.P.y; } else { const s = stageAt(); FOCP.x = s.x * TS; FOCP.y = s.z * TS; } return FOCP; }
   api.loadP = () => { const id = G.P.look && G.P.look.avatar; return !id ? 1 : skinReady(id) ? 1 : LOADP[id] || 0; };
   api.heroReady = () => { const c = chars.get(G.P); return !!c && (!G.P.look.avatar || !!c.skin); };
@@ -680,15 +694,19 @@ export async function createR3D(G) {
     cTop.multiply(cA).lerp(colOf('#0a1030'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#1a2450'), nk * 0.35); if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
+    { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudMat.color.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudMat.color).lerp(scene.fog.color, 0.45);
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 250) c.position.x = -120; }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
-    if (frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass();
-    for (const [o, m] of props) { if (!m) continue; const ud = m.userData, d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
+    // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
+    const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
+    if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
+    for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8; if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
+      const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     people(dt, t); creatures(dt, t);
-    for (const [e, c] of beasts) if (c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
+    for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.pet && G.pet.kind === 'wisp') lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
@@ -730,5 +748,5 @@ export async function createR3D(G) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
     x.putImageData(im, 0, 0); if (!av || avOk) pCache.set(key, c); return c;
   }
-  return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }) });
+  return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks });
 }

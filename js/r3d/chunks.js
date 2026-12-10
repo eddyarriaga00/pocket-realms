@@ -1,0 +1,53 @@
+// Chunks, as in a block game: the island is cut into 16 x 16 tile squares. Each frame the renderer asks which squares
+// the camera can see (inside the view pyramid and the view distance); only those get trees, bushes, rocks, grass and
+// flowers filled in, and only those squares of ground are drawn. Things in squares out of sight are hidden and not animated.
+import * as T from 'three';
+
+export const CH = 16;
+const FR = new T.Frustum(), PM = new T.Matrix4(), BX = new T.Box3(), SP = new T.Sphere();
+
+export class Chunks {
+  constructor(N, H, n1) { // H: the height field ((N+1) x (N+1)), to give each square its true top and bottom
+    this.N = N; this.n = Math.ceil(N / CH); this.list = []; this.sig = ''; this.seen = 0; this.nearN = 0;
+    for (let cj = 0; cj < this.n; cj++) for (let ci = 0; ci < this.n; ci++) {
+      const i0 = ci * CH, j0 = cj * CH, i1 = Math.min(N, i0 + CH), j1 = Math.min(N, j0 + CH); let lo = 1e9, hi = -1e9;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = H[j * n1 + i]; if (h < lo) lo = h; if (h > hi) hi = h; }
+      this.list.push({ ci, cj, i0, j0, i1, j1, lo, hi, vis: true, near: true, d: 0 });
+    }
+    this.flags = new Uint8Array(this.list.length).fill(1); this.view = 1e9;
+  }
+  // view: how far (tiles) you can see; margin: how much wider than the screen to fill, so shadows and quick turns don't pop
+  // ground: how far the ground itself is drawn (out to the fog); the renderer's own culling drops squares of ground off screen
+  update(camera, fx, fz, view, ground = 1e9, margin = 4, always = 9) {
+    PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
+    let sig = '', seen = 0, near = 0;
+    for (let k = 0; k < this.list.length; k++) { const c = this.list[k];
+      const dx = Math.max(c.i0 - fx, 0, fx - c.i1), dz = Math.max(c.j0 - fz, 0, fz - c.j1); c.d = Math.hypot(dx, dz);
+      c.near = c.d < view; // the nearest point of the square is within the view distance
+      BX.min.set(c.i0 - margin, c.lo - 1 - margin, c.j0 - margin); BX.max.set(c.i1 + margin, c.hi + 8 + margin, c.j1 + margin);
+      c.vis = c.near && (c.d < always || FR.intersectsBox(BX)); // squares right round you always count: their shadows fall in view
+      this.flags[k] = c.vis ? 1 : 0; sig += c.vis ? '1' : '0'; if (c.vis) seen++; if (c.near) near++;
+    }
+    if (this.ground) for (const g of this.ground) g.m.visible = g.parts.some(c => c.d < ground);
+    const changed = sig !== this.sig; this.sig = sig; this.seen = seen; this.nearN = near; this.view = view; return changed;
+  }
+  at(x, z) { const ci = Math.min(this.n - 1, Math.max(0, (x / CH) | 0)), cj = Math.min(this.n - 1, Math.max(0, (z / CH) | 0)); return this.list[cj * this.n + ci]; }
+  visAt(x, z) { return this.at(x, z).vis; }
+  nearAt(x, z) { return this.at(x, z).near; }
+  flag(i, j) { return this.flags[(j / CH | 0) * this.n + (i / CH | 0)]; } // tile i, j (inside the island)
+  // the ground, cut into one mesh per 2 x 2 squares (32 x 32 tiles: fewer draw calls than one per square, and still culled):
+  // they share the full vertex buffers and differ only in which triangles they draw
+  terrain(geo, mat, N, n1, K = 2) {
+    const group = new T.Group(); this.ground = [];
+    for (let gj = 0; gj < this.n; gj += K) for (let gi = 0; gi < this.n; gi += K) {
+      const i0 = gi * CH, j0 = gj * CH, i1 = Math.min(N, i0 + CH * K), j1 = Math.min(N, j0 + CH * K), tris = []; let lo = 1e9, hi = -1e9;
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1;
+        if ((i + j) & 1) tris.push(a, d, b, b, d, e); else tris.push(a, d, e, a, e, b); }
+      const parts = this.list.filter(c => c.i0 >= i0 && c.i0 < i1 && c.j0 >= j0 && c.j0 < j1); for (const c of parts) { lo = Math.min(lo, c.lo); hi = Math.max(hi, c.hi); }
+      const g = new T.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(tris);
+      BX.min.set(i0, lo - 0.5, j0); BX.max.set(i1, hi + 0.5, j1); g.boundingBox = BX.clone(); g.boundingSphere = BX.getBoundingSphere(SP).clone();
+      const m = new T.Mesh(g, mat); m.receiveShadow = true; group.add(m); this.ground.push({ m, parts });
+    }
+    return group;
+  }
+}
