@@ -441,16 +441,16 @@ export async function createR3D(G) {
     const chev = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.clearRect(0, 0, 128, 256); x.lineWidth = 16; x.lineJoin = 'round'; x.strokeStyle = '#fff';
       for (let i = 0; i < 4; i++) { const y = 218 - i * 58; x.globalAlpha = 0.45 + i * 0.18; x.beginPath(); x.moveTo(22, y + 26); x.lineTo(64, y - 6); x.lineTo(106, y + 26); x.stroke(); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
     const face = new T.PlaneGeometry(W * 0.86, Math.hypot(L, H) * 0.94).rotateX(-Math.PI / 2).rotateX(-Math.atan2(H, L)).translate(0, H / 2 + 0.012, -L / 2);
-    return { body, face, chev, steel: tm('#353b55'), rail: tm('#c9d4ec'), lipG: new T.BoxGeometry(W, 0.06, 0.08).translate(0, H, -0.02), legG: new T.BoxGeometry(0.12, 1, 0.12), W, L, H }; };
+    return { body, face, chev, steel: tm('#353b55'), rail: tm('#c9d4ec'), lipG: new T.BoxGeometry(W, 0.06, 0.08).translate(0, H, -0.02), W, L, H, rails: mergeGeo([-1, 1].map(sx => new T.BoxGeometry(0.06, 0.06, Math.hypot(L, H)).rotateX(-Math.atan2(H, L)).translate(sx * (W / 2 - 0.03), H / 2 + 0.03, -L / 2))) }; };
   function mkRamp(r) { if (!rampFx) rampFx = mkRampFx(); const f = rampFx, g = new T.Group(), b = new T.Mesh(f.body, f.steel); b.castShadow = b.receiveShadow = true; g.add(b);
     const cm = new T.MeshBasicMaterial({ map: f.chev, color: '#ff6ad5', transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }), face = new T.Mesh(f.face, cm); g.add(face);
     const lm = new T.MeshBasicMaterial({ color: '#ff6ad5', toneMapped: false }), lip = new T.Mesh(f.lipG, lm); g.add(lip);
-    for (const sx of [-1, 1]) { const rl = new T.Mesh(new T.BoxGeometry(0.06, 0.06, Math.hypot(f.L, f.H)).rotateX(-Math.atan2(f.H, f.L)).translate(sx * (f.W / 2 - 0.03), f.H / 2 + 0.03, -f.L / 2), f.rail); g.add(rl); }
+    g.add(new T.Mesh(f.rails, f.rail));
     g.userData = { cm, lm }; g.rotation.y = r.a; g.position.set(r.x, hRaw(r.x, r.y), r.y); scene.add(g); return g; }
   const _rc = new T.Color();
   function rampDraw(t) {
     const L = G.ramps; if (!L || !L.length) { for (const g of rampMap.values()) g.visible = false; return; }
-    for (const r of L) { const d = Math.hypot(r.x - tgt.x, r.y - tgt.z); let g = rampMap.get(r.id); if (d > 100) { if (g) g.visible = false; continue; } if (!g) { g = mkRamp(r); rampMap.set(r.id, g); }
+    for (const r of L) { const d = Math.hypot(r.x - tgt.x, r.y - tgt.z); let g = rampMap.get(r.id); if (d > 70) { if (g) g.visible = false; continue; } if (!g) { g = mkRamp(r); rampMap.set(r.id, g); }
       g.visible = true; const u = g.userData, k = 0.6 + 0.4 * Math.sin(t * 4 - d * 0.2); _rc.set(r.done ? '#5affc8' : '#ff6ad5'); u.cm.color.copy(_rc).multiplyScalar(k + NIGHT.value * 0.4); u.lm.color.copy(_rc);
       if (NIGHT.value > 0.3 && d < 30) lightAt(r.x, g.position.y + 1.2, r.y, r.done ? '#5affc8' : '#ff6ad5', 3 * NIGHT.value, 5); }
   }
@@ -464,10 +464,11 @@ export async function createR3D(G) {
       col: new T.CylinderGeometry(0.14, 0.22, 1.7, 6).translate(0, 1.23, 0), cap: new T.ConeGeometry(0.3, 0.26, 6).rotateX(Math.PI).translate(0, 2.2, 0), seam: new T.BoxGeometry(0.03, 1.45, 0.03).translate(0, 1.15, 0),
       gem: new T.OctahedronGeometry(0.3, 0).scale(0.7, 1.35, 0.7), ring: new T.TorusGeometry(0.55, 0.018, 6, 48), dec: new T.RingGeometry(1.25, 1.45, 6, 1).rotateX(-Math.PI / 2), beam: new T.CylinderGeometry(0.07, 0.07, 1, 8, 1, true).translate(0, 0.5, 0),
       glow: new T.PlaneGeometry(1, 1) };
+    G1.dk = mergeGeo([G1.s2, G1.col]); G1.tr = mergeGeo([G1.lip, G1.cap]); G1.seams = mergeGeo([0, 1, 2].map(i => { const a = i * 2.094 + 0.52; return G1.seam.clone().rotateY(-a).translate(Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17); }));
     return { add, fade, stone, dark, trim, G1 }; };
   function mkWp(q) { if (!wpFx) wpFx = mkWpFx(); const { add, fade, stone, dark, trim, G1 } = wpFx, g = new T.Group(), m = (geo, mat) => { const o = new T.Mesh(geo, mat); g.add(o); return o; };
-    const s1 = m(G1.s1, stone), s2 = m(G1.s2, dark); s1.receiveShadow = s2.receiveShadow = true; m(G1.lip, trim); const col = m(G1.col, dark); col.castShadow = true; m(G1.cap, trim);
-    const lit = add({ color: '#6ff2ff' }), seams = []; for (let i = 0; i < 3; i++) { const o = m(G1.seam, lit), a = i * 2.094 + 0.52; o.position.set(Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17); o.rotation.y = -a; seams.push(o); }
+    const s1 = m(G1.s1, stone), s2 = m(G1.dk, dark); s1.receiveShadow = s2.receiveShadow = true; s2.castShadow = true; m(G1.tr, trim);
+    const lit = add({ color: '#6ff2ff' }); m(G1.seams, lit);
     const gemM = new T.MeshBasicMaterial({ color: '#6ff2ff', toneMapped: false }), gem = m(G1.gem, gemM), rm = add({ color: '#bff9ff' }), r1 = m(G1.ring, rm), r2 = m(G1.ring, rm); r2.scale.setScalar(0.78);
     const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#6ff2ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); halo.scale.setScalar(1.8); g.add(halo);
     const dec = m(G1.dec, add({ color: '#6ff2ff', opacity: 0.5 })); dec.position.y = 0.03; const beam = m(G1.beam, add({ color: '#8ff6ff', map: fade, opacity: 0.35 })); beam.position.y = 2.5; beam.scale.set(1, 26, 1);
@@ -475,14 +476,14 @@ export async function createR3D(G) {
   const _wc = new T.Color(), _wl = new T.Color('#55617f'), _wo = new T.Color('#6ff2ff');
   function wpDraw(dt, t) {
     const L = G.waypoints; if (!L || !L.length) { for (const g of wpMap.values()) g.visible = false; return; }
-    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let g = wpMap.get(q.id); if (d > 110) { if (g) g.visible = false; continue; } if (!g) { g = mkWp(q); wpMap.set(q.id, g); g.position.set(q.x, gy(q.x * TS, q.y * TS) - 0.04, q.y); }
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let g = wpMap.get(q.id); if (d > 75) { if (g) g.visible = false; continue; } if (!g) { g = mkWp(q); wpMap.set(q.id, g); g.position.set(q.x, gy(q.x * TS, q.y * TS) - 0.04, q.y); }
       g.visible = true; const u = g.userData; if (u.on === false && q.on) u.flash = 1.6; u.on = q.on; u.flash = Math.max(0, u.flash - dt);
       const on = q.on ? 1 : 0, fl = u.flash / 1.6, bob = Math.sin(t * 1.8 + q.x) * 0.08;
       u.gem.position.y = 2.75 + bob; u.gem.rotation.y = t * (on ? 1.4 : 0.3); u.r1.position.y = u.r2.position.y = u.halo.position.y = 2.75 + bob;
       u.r1.rotation.set(1.2 + Math.sin(t * 0.7) * 0.2, t * 0.9, 0); u.r2.rotation.set(-0.9, -t * 1.3, 0.5); u.r1.visible = u.r2.visible = on || fl > 0;
       _wc.copy(_wl).lerp(_wo, on); u.gemM.color.copy(_wc).multiplyScalar(1 + fl * 2); u.lit.color.copy(_wc); u.lit.opacity = on ? 0.75 + Math.sin(t * 2.4) * 0.2 : 0.25;
       u.halo.material.opacity = on ? 0.55 + NIGHT.value * 0.3 + fl : 0.12; u.halo.scale.setScalar(1.8 + fl * 4); u.rm.opacity = on ? 0.7 : fl;
-      u.dec.material.opacity = on ? 0.35 + Math.sin(t * 2) * 0.12 : 0.1; u.dec.scale.setScalar(1 + fl * 1.5); u.beam.visible = !!on; u.beam.material.opacity = (0.22 + NIGHT.value * 0.25) * clamp((d - 4) / 10) + fl;
+      u.halo.visible = u.dec.visible = !!on || fl > 0; u.dec.material.opacity = on ? 0.35 + Math.sin(t * 2) * 0.12 : 0.1; u.dec.scale.setScalar(1 + fl * 1.5); u.beam.visible = !!on; u.beam.material.opacity = (0.22 + NIGHT.value * 0.25) * clamp((d - 4) / 10) + fl;
       if (on && NIGHT.value > 0.25 && d < 40) lightAt(q.x, g.position.y + 2.7, q.y, '#6ff2ff', 4 * NIGHT.value, 6); }
   }
   function tuneDraw(t) {
