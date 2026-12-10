@@ -11,7 +11,8 @@ import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH } from './chunks.js';
-import { CITY, cityLoad, cityPiece, NIGHT } from './city.js';
+import { CITY, cityLoad, cityPiece, NIGHT, CTIME } from './city.js';
+import { carLights, tickGlow } from './signs.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
@@ -280,7 +281,7 @@ export async function createR3D(G) {
     nat('stump', stumpGeo(pal), 200); nat('ore', rockGeo(pal, 'ore', 3), 200);
   }
   // the small things: loose stones, ferns, reeds, mushrooms, and (from the kit) flowers and broad-leaved plants
-  let blooms = null, blooms2 = null, plants = null, clover = null;
+  let cityK = 0, blooms = null, blooms2 = null, plants = null, clover = null;
   function makeDeco() {
     for (const m of [stones, ferns, reeds, shrooms, blooms, blooms2, plants, clover]) dropSet(m);
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
@@ -316,6 +317,9 @@ export async function createR3D(G) {
       else if (rd === 4) { x.fillStyle = '#c4c9d3'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
       else if (rd === 2) { x.fillStyle = (a + b) % 2 ? '#d9dce3' : '#cfd3dc'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.12)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); }
       else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
+    // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
+    x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';
+    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) if (lt(ox + a, oz + b) === 2) x.fillRect(a * PX, b * PX, PX, PX); x.restore();
     // kerbs: a pale edge where asphalt meets the sidewalk, with a soft shadow on the road side
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (at(i, j) !== 3) continue; const X = a * PX, Y = b * PX, k = Math.max(2, PX / 10);
       for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = '#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
@@ -331,7 +335,25 @@ export async function createR3D(G) {
     x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
     const y = hRaw(C.si + 0.5, C.sj + 0.5) + 0.03, g = new T.PlaneGeometry(L, L); g.rotateX(-Math.PI / 2); g.translate(ox + L / 2, y, oz + L / 2);
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m;
+    const gm = new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // close-up detail drawn per pixel in world space: grain and patches in the asphalt, paving slabs with grout lines and a
+    // little colour from slab to slab on the sidewalks, bigger stones on the plaza, worn paint; it fades out with distance
+    gm.onBeforeCompile = sh => { sh.uniforms.uNight = NIGHT;
+      sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vGW; uniform float uNight;\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + 1.0), f.x), f.y); }\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); vec2 p = vGW.xz; float fw = length(fwidth(p)), near = 1.0 - smoothstep(0.03, 0.12, fw);
+          float asp = 1.0 - smoothstep(0.07, 0.14, l), paint = smoothstep(0.72, 0.8, l), pave = smoothstep(0.25, 0.35, l) * (1.0 - paint);
+          float big = gN(p * 0.6) * 0.6 + gN(p * 2.3) * 0.4;
+          c *= mix(1.0, 0.86 + 0.26 * big, asp);                                           // patched, sun-faded asphalt
+          c *= mix(1.0, 0.8 + 0.4 * gH(floor(p * 40.0)), asp * near * 0.7);                 // its grain
+          float sz = l > 0.6 ? 1.0 : 0.5; vec2 q = p / sz; q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5 * step(0.6, l); // running bond on the plaza
+          vec2 fq = fract(q); float e = min(min(fq.x, 1.0 - fq.x), min(fq.y, 1.0 - fq.y));
+          c *= mix(1.0, (0.93 + 0.12 * gH(floor(q))) * (1.0 - 0.28 * (1.0 - smoothstep(0.015, 0.05, e))), pave * near);
+          c *= mix(1.0, 0.92 + 0.12 * gN(p * 9.0), paint);                                  // worn road paint
+          diffuseColor.rgb = c; }`);
+    };
+    const m = new T.Mesh(g, gm); m.receiveShadow = true; return m;
   }
   // traffic: cars that drive the city's lanes on the right, turn at the junctions, and stop for you and for each other
   const traffic = [], CARM = ['sedan', 'sedan-sports', 'suv', 'van', 'hatchback-sports', 'taxi', 'police', 'truck', 'suv-luxury', 'ambulance'];
@@ -339,7 +361,7 @@ export async function createR3D(G) {
     for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
     const R = rnd(world.seed + 9), n = mobile ? 9 : 16, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
     for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
-      const m = cityPiece('car/' + CARM[(R() * CARM.length) | 0], 0.95, R() < 0.4 ? 0 : R() * 6.283); if (!m) return; scene.add(m);
+      const m = cityPiece('car/' + CARM[(R() * CARM.length) | 0], 0.95, R() < 0.4 ? 0 : R() * 6.283); if (!m) return; carLights(m); scene.add(m);
       traffic.push({ m, vert, dir, line, pos: span[0] + R() * (span[1] - span[0]), v: 0, yaw: 0, top: 3.6 + R() * 1.6 }); }
   }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
@@ -775,6 +797,7 @@ export async function createR3D(G) {
     const sxz = Math.round(tgt.x), szz = Math.round(tgt.z); sun.target.position.set(sxz, 0, szz); sun.position.set(sxz + sunDir.x * 60, sunDir.y * 60, szz + sunDir.z * 60);
     if (day) sC(sun.color, 0.55 + ar * 0.45, 0.5 + ag * 0.48, 0.45 + ab * 0.5); else sun.color.set('#8fa8ff'); sun.intensity = day ? 0.5 + 1.9 * lum * lum : 0.75;
     sC(hemi.color, ar * 0.85 + 0.15, ag * 0.85 + 0.15, ab * 0.85 + 0.15); sC(hemi.groundColor, ar * 0.55, ag * 0.6, ab * 0.62); hemi.intensity = 1.3 + nightK * 1.5;
+    { const Cc = world.town && world.town.city; cityK = Cc ? clamp((Cc.EXT * 1.5 - Math.hypot(px - Cc.si, pz - Cc.sj)) / (Cc.EXT * 0.5)) : 0; hemi.intensity *= 1 - 0.4 * nightK * cityK; } // the city at night is darker, so its own lights carry it
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
     cTop.multiply(cA).lerp(colOf('#0a1030'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#1a2450'), nk * 0.35); if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
@@ -790,7 +813,7 @@ export async function createR3D(G) {
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8; if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
-    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK;
+    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; tickGlow(nightK);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.pet && G.pet.kind === 'wisp') lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);

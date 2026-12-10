@@ -6,6 +6,7 @@ import { GRAD, inkMaterial, patchAnime } from './character.js';
 import { SURF, surfPatch, cardQuad, LEAF_UV } from './surf.js';
 import { villageBody, propPiece } from './village.js';
 import { cityPiece } from './city.js';
+import { addSigns, lampPool } from './signs.js';
 
 const C = new T.Color(), C2 = new T.Color();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -226,12 +227,47 @@ const nightOf = G => !!(G.clock && (G.clock.night || G.clock.t > 0.6));
 // a city building from the kit; until the kit has loaded, a plain block the same size
 function cityBuilding(o, G, kind) {
   const p = cityPiece(o.model, o.k), g = new T.Group();
-  if (p) { g.add(p); g.userData.city = true; }
+  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11); }
   else { const w = (o.face & 1 ? o.h : o.w) - 0.6, d = (o.face & 1 ? o.w : o.h) - 0.6, hgt = /skyscraper/.test(o.model) ? 14 : 5; g.add(box(w, hgt, d, tm('#c9cfdb'), 0, hgt / 2, 0)); }
   g.rotation.y = FACE_ROT[o.face || 0];
   if (kind === 'guild' || kind === 'inn' || kind === 'store') { let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#dfe8ff', 3.0, 1.5, 9] : null; }
   return g;
 }
+// the plaza in the modern city: the same jobs (heal and respawn, the rift gate, the alarm, the job board) in steel and light
+const STEEL = '#3b4252', STEEL_L = '#8d97ab', PANEL = '#20242f';
+const screenTex = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = 256; c.height = 384; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 384); g.addColorStop(0, '#0f2a44'); g.addColorStop(1, '#0a1020'); x.fillStyle = g; x.fillRect(0, 0, 256, 384);
+  x.fillStyle = '#3de8ff'; x.font = '900 34px system-ui, sans-serif'; x.fillText('JOBS', 22, 50); x.fillStyle = 'rgba(255,255,255,0.6)'; x.font = '600 16px system-ui, sans-serif'; x.fillText('city board · live', 24, 74);
+  const cards = [['#ff4fa3', 'Delivery run', '$40'], ['#5affc8', 'Clear the rift', '$120'], ['#a77bff', 'Find the cat', '$15'], ['#7aa8ff', 'Taxi shift', '$60']];
+  cards.forEach(([cl, a, b], i) => { const y = 96 + i * 70; x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(16, y, 224, 58); x.fillStyle = cl; x.fillRect(16, y, 6, 58); x.fillStyle = '#fff'; x.font = '700 20px system-ui, sans-serif'; x.fillText(a, 34, y + 26); x.fillStyle = cl; x.font = '800 18px system-ui, sans-serif'; x.fillText(b, 34, y + 48); });
+  t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }; })();
+const modern = {
+  beacon(G) { // a rift beacon: dark steel plinth, light strips, a hologram crystal turning inside a ring
+    const col = '#3de8ff', ring = mesh(new T.TorusGeometry(0.62, 0.035, 6, 40), gm(col), 0, 1.75, 0), ring2 = mesh(new T.TorusGeometry(0.8, 0.02, 6, 48), gm('#a77bff'), 0, 1.75, 0);
+    const cry = mesh(new T.OctahedronGeometry(0.3, 0), gm(col, 0.85), 0, 1.75, 0); cry.scale.y = 1.6; const halo = mesh(new T.OctahedronGeometry(0.44, 0), gm(col, 0.18, true), 0, 1.75, 0); halo.scale.y = 1.6;
+    const floor = mesh(new T.RingGeometry(1.25, 1.45, 48), gm(col, 0.55, true), 0, 0.05, 0); floor.rotation.x = -Math.PI / 2;
+    const g = grp(cyl(1.2, 1.3, 0.16, STEEL, 0, 0.08, 0, 8), cyl(0.95, 1.05, 0.12, STEEL_L, 0, 0.22, 0, 8), cyl(0.32, 0.46, 0.9, PANEL, 0, 0.73, 0, 8), cyl(0.47, 0.47, 0.04, gm(col), 0, 0.3, 0, 8), cyl(0.33, 0.33, 0.04, gm(col), 0, 1.16, 0, 8), cry, halo, ring, ring2, floor);
+    for (let k = 0; k < 4; k++) { const a = k * 1.5708 + 0.785; g.add(box(0.12, 1.1, 0.12, STEEL, Math.cos(a) * 0.98, 0.7, Math.sin(a) * 0.98)); g.add(box(0.04, 0.8, 0.13, gm(col), Math.cos(a) * 0.98, 0.72, Math.sin(a) * 0.98)); }
+    g.userData.tick = t => { cry.rotation.y = halo.rotation.y = t * 0.8; cry.position.y = halo.position.y = 1.75 + Math.sin(t * 1.6) * 0.08; ring.rotation.set(1.2 + Math.sin(t) * 0.2, t * 0.7, 0); ring2.rotation.set(Math.PI / 2 + Math.cos(t * 0.8) * 0.3, 0, t * 0.5); floor.material.opacity = 0.4 + Math.sin(t * 2) * 0.15; };
+    g.userData.light = () => [col, 5, 1.6, 9]; return g; },
+  gate(G) { // a steel rift gate: two angular pylons with light strips, a lit header, the portal between them
+    const col = '#a77bff', g = grp();
+    for (const s of [-1, 1]) { g.add(box(0.46, 3.0, 0.6, STEEL, s * 1.1, 1.5, 0), box(0.6, 0.18, 0.74, STEEL_L, s * 1.1, 0.09, 0), box(0.06, 2.4, 0.62, gm(col), s * 0.86, 1.5, 0), box(0.06, 2.4, 0.62, gm('#3de8ff'), s * 1.34, 1.5, 0)); }
+    g.add(box(2.9, 0.36, 0.64, PANEL, 0, 3.12, 0), box(2.0, 0.08, 0.66, gm(col), 0, 3.12, 0));
+    const disc = mesh(new T.CircleGeometry(0.95, 32), gm(col, 0.5, true), 0, 1.45, 0); disc.scale.y = 1.35; disc.material.side = T.DoubleSide;
+    const sw = mesh(new T.RingGeometry(0.3, 0.8, 24, 1, 0, 4.4), gm('#ffffff', 0.5, true), 0, 1.45, 0.02); sw.material.side = T.DoubleSide; g.add(disc, sw);
+    g.userData.tick = t => { const on = G.gateOpen(); disc.visible = sw.visible = on; sw.rotation.z = -t * 2; disc.material.opacity = 0.4 + Math.sin(t * 3) * 0.12; };
+    g.userData.light = () => G.gateOpen() ? [col, 5, 1.4, 8] : null; return g; },
+  siren() { // the alarm: a slim mast with horn speakers and a red beacon that spins when it rings
+    const bea = grp(cyl(0.14, 0.14, 0.18, gm('#ff2a48'), 0, 0, 0, 10), box(0.3, 0.05, 0.06, gm('#ffffff'), 0.1, 0, 0)); bea.position.y = 2.62;
+    const g = grp(cyl(0.18, 0.22, 0.14, STEEL, 0, 0.07, 0, 8), cyl(0.05, 0.06, 2.5, STEEL_L, 0, 1.3, 0, 8), bea);
+    for (const a of [0, 2.1, 4.2]) { const h = cone(0.14, 0.32, STEEL, Math.sin(a) * 0.16, 2.2, Math.cos(a) * 0.16, 10); h.rotation.set(Math.PI / 2, 0, 0); h.rotation.y = a; const p = grp(h); g.add(p); }
+    g.userData.tick = (t, ob) => { bea.rotation.y = ob.ring > 0 ? t * 12 : t * 0.6; }; return g; },
+  kiosk() { // the job board: a lit city totem with live job cards on its screen
+    const scr = new T.Mesh(new T.PlaneGeometry(0.86, 1.3), new T.MeshBasicMaterial({ map: screenTex() })); scr.position.set(0, 1.35, 0.13);
+    const back = scr.clone(); back.rotation.y = Math.PI; back.position.z = -0.13;
+    return grp(box(1.1, 0.12, 0.5, STEEL, 0, 0.06, 0), box(1.0, 2.2, 0.24, PANEL, 0, 1.22, 0), box(1.04, 0.06, 0.28, gm('#3de8ff'), 0, 2.34, 0), scr, back); },
+};
 function house(o, G) {
   if (o.model) return cityBuilding(o, G, o.kind);
   const face = o.face || 0, W = (face & 1) ? o.h : o.w, D = (face & 1) ? o.w : o.h, kind = o.kind, g = new T.Group(), wins = [];
@@ -281,7 +317,7 @@ export const STRUCT = {
   bldg(o, G) { return cityPiece(o.model, o.k) ? cityBuilding(o, G) : null; },
   car(o) { const g = cityPiece('car/' + o.model, 0.95, o.hue || 0); if (g) g.rotation.y = o.yaw || 0; return g; },
   tlight(o) { const g = cityPiece('roads/traffic-light', 5); if (g) g.rotation.y = ARM_ROT[o.face || 0]; return g; },
-  lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
+  lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
     const head = box(0.26, 0.3, 0.26, gm('#fff1c0'), 0, 2.05, 0), g = grp(cyl(0.12, 0.16, 0.2, tm(STONE_D), 0, 0.1, 0, 6), cyl(0.045, 0.06, 1.9, tm(IRON), 0, 1.05, 0, 6), box(0.36, 0.06, 0.36, tm(IRON), 0, 1.88, 0), head, cone(0.3, 0.22, tm(IRON), 0, 2.32, 0, 4)); let lit = null;
     g.userData.tick = () => { const n = G.clock && (G.clock.night || G.clock.t > 0.6); if (n !== lit) { lit = n; head.material = gm(n ? '#ffe9a0' : '#cfd6e6'); } }; g.userData.light = () => lit ? ['#ffcf7a', 3.4, 2.0, 8] : null; return g; },
   stall(o) { if (o.truck) { const g = cityPiece('car/delivery', 0.95, o.v ? 2.2 : 4.4); if (g) { const aw = cityPiece('commercial/detail-awning-wide', 3); if (aw) { aw.position.set(0.72, 0.55, 0); aw.rotation.y = Math.PI / 2; g.add(aw); } g.rotation.y = o.v ? 0.4 : -0.3; return g; } }
@@ -293,6 +329,7 @@ export const STRUCT = {
     const jet = g.children[g.children.length - 1]; g.userData.tick = t => { jet.scale.y = 1 + Math.sin(t * 7) * 0.25; }; return g; }
     const g = grp(cyl(0.62, 0.66, 0.6, STONE_C, 0, 0.3, 0, 10), cyl(0.5, 0.5, 0.05, gm('#5fb7e8'), 0, 0.55, 0, 10), cone(0.85, 0.5, tm('#3f8fe0'), 0, 2.05, 0, 4)); for (const sx of [-1, 1]) g.add(box(0.09, 1.5, 0.09, WOOD_D, sx * 0.55, 1.05, 0)); g.add(cyl(0.05, 0.05, 1.2, WOOD, 0, 1.6, 0, 6)); g.children[g.children.length - 1].rotation.z = Math.PI / 2; g.add(box(0.2, 0.22, 0.2, WOOD, 0, 1.15, 0)); return g; },
   shrine(o, G) {
+    if ((G.FLOOR || 1) === 1) return modern.beacon(G);
     const col = G.FLOOR === 2 ? '#ffb347' : G.FLOOR === 5 ? '#ffd88a' : '#7be08f';
     const cry = mesh(new T.OctahedronGeometry(0.34, 0), gm(col, 0.92), 0, 1.75, 0); cry.scale.y = 1.7;
     const halo = mesh(new T.OctahedronGeometry(0.5, 0), gm(col, 0.22, true), 0, 1.75, 0); halo.scale.y = 1.7;
@@ -302,6 +339,7 @@ export const STRUCT = {
     g.userData.light = () => [col, 5, 1.6, 9]; return g;
   },
   gate(o, G) {
+    if ((G.FLOOR || 1) === 1) return modern.gate(G);
     const g = grp(), col = G.FLOOR === 2 ? '#ffb347' : '#b9a0ff';
     for (const s of [-1, 1]) { g.add(box(0.5, 2.5, 0.55, STONE_C, s * 1.0, 1.25, 0)); g.add(box(0.62, 0.22, 0.66, STONE_L, s * 1.0, 0.11, 0)); g.add(box(0.6, 0.18, 0.64, STONE_L, s * 1.0, 2.5, 0)); g.add(box(0.1, 0.6, 0.02, gm(col), s * 1.0, 1.5, 0.29)); }
     g.add(box(2.9, 0.42, 0.6, STONE_D, 0, 2.82, 0)); g.add(box(1.2, 0.3, 0.5, STONE_C, 0, 3.15, 0)); g.add(rot(box(0.3, 0.3, 0.06, gm(col), 0, 2.82, 0.31), 0, 0, 0.785));
@@ -310,12 +348,14 @@ export const STRUCT = {
     g.userData.tick = t => { const on = G.gateOpen(); disc.visible = sw.visible = on; sw.rotation.z = -t * 2; disc.material.opacity = 0.4 + Math.sin(t * 3) * 0.12; };
     g.userData.light = () => G.gateOpen() ? [col, 5, 1.4, 8] : null; return g;
   },
-  bell() {
+  bell(o, G) {
+    if (G && (G.FLOOR || 1) === 1) return modern.siren();
     const bell = grp(mesh(new T.LatheGeometry([[0, 0.42], [0.1, 0.4], [0.16, 0.3], [0.2, 0.12], [0.3, 0], [0.26, 0]].map(([x, y]) => new T.Vector2(x, y)), 12), tm(GOLD, { side: T.DoubleSide })), sph(0.06, IRON, 0, 0, 0, 8, 6)); bell.position.y = 1.15;
     const g = grp(box(0.14, 1.8, 0.14, WOOD_D, -0.5, 0.9, 0), box(0.14, 1.8, 0.14, WOOD_D, 0.5, 0.9, 0), box(1.3, 0.14, 0.18, WOOD, 0, 1.78, 0), box(0.3, 0.1, 0.3, STONE_C, -0.5, 0.05, 0), box(0.3, 0.1, 0.3, STONE_C, 0.5, 0.05, 0), cyl(0.015, 0.015, 0.25, IRON, 0, 1.65, 0, 4), bell);
     g.userData.tick = (t, ob) => { bell.rotation.z = ob.ring > 0 ? Math.sin(t * 14) * 0.35 : Math.sin(t * 1.2) * 0.03; }; return g;
   },
-  qboard() {
+  qboard(o, G) {
+    if (G && (G.FLOOR || 1) === 1) return modern.kiosk();
     const g = grp(box(0.12, 1.7, 0.12, WOOD_D, -0.62, 0.85, 0), box(0.12, 1.7, 0.12, WOOD_D, 0.62, 0.85, 0), box(1.4, 0.95, 0.08, WOOD, 0, 1.15, 0), box(1.6, 0.1, 0.3, WOOD_D, 0, 1.72, 0), rot(box(1.6, 0.05, 0.4, '#8a3a34', 0, 1.8, 0.08), 0.35));
     for (const [x, y, c, a] of [[-0.4, 1.3, '#f2ecdc', 0.1], [0.05, 1.2, '#ffe9a8', -0.08], [0.42, 1.32, '#f2ecdc', 0.05], [-0.2, 0.95, '#d8eaff', -0.12], [0.3, 0.95, '#f2ecdc', 0.1]]) g.add(rot(box(0.3, 0.34, 0.01, c, x, y, 0.05), 0, 0, a));
     return g;

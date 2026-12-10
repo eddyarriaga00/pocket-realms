@@ -10,11 +10,21 @@ import { plain } from './kit.js';
 
 export const CITY = { ready: false, parts: {}, size: {}, tex: {} };
 export const NIGHT = { value: 0 }; // 0 by day, 1 at night: windows glow
+export const CTIME = { value: 0 };  // seconds, for the windows that flicker with a TV
+// every separate little piece of a model (a window pane, a door, a sign) gets its own random number, so each window can
+// be lit or dark, curtained or bare, on its own
+function islands(geo) {
+  const ix = geo.index.array, n = geo.attributes.position.count, P = new Int32Array(n); for (let i = 0; i < n; i++) P[i] = i;
+  const f = a => { while (P[a] !== a) { P[a] = P[P[a]]; a = P[a]; } return a; }, u = (a, b) => { a = f(a); b = f(b); if (a !== b) P[a] = b; };
+  for (let t = 0; t < ix.length; t += 3) { u(ix[t], ix[t + 1]); u(ix[t], ix[t + 2]); }
+  const r = new Float32Array(n); for (let i = 0; i < n; i++) { const k = f(i); r[i] = ((Math.sin(k * 12.9898 + n * 0.731) * 43758.5453) % 1 + 1) % 1; }
+  geo.setAttribute('rnd', new T.BufferAttribute(r, 1));
+}
 export const cityLoad = new Promise(res => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(new URL('../../models/city.glb', import.meta.url).href, g => {
   g.scene.updateMatrixWorld(true);
   for (const m of g.scene.children) { if (!m.isMesh) continue; const src = m.geometry, geo = new T.BufferGeometry();
     geo.setAttribute('position', plain(src.attributes.position)); geo.setAttribute('normal', plain(src.attributes.normal)); geo.setAttribute('uv', plain(src.attributes.uv));
-    geo.setIndex(Array.from(src.index.array)); geo.applyMatrix4(m.matrixWorld); geo.computeBoundingBox(); geo.computeBoundingSphere();
+    geo.setIndex(Array.from(src.index.array)); geo.applyMatrix4(m.matrixWorld); islands(geo); geo.computeBoundingBox(); geo.computeBoundingSphere();
     const map = m.material.map; if (map) { map.magFilter = T.NearestFilter; map.minFilter = T.LinearFilter; map.generateMipmaps = false; CITY.tex[m.material.name] = map; }
     CITY.parts[m.name] = { geo, kit: m.material.name }; CITY.size[m.name] = geo.boundingBox.getSize(new T.Vector3()); }
   CITY.ready = true; res(CITY);
@@ -23,19 +33,42 @@ export const cityLoad = new Promise(res => new GLTFLoader().setMeshoptDecoder(Me
 const MATS = new Map();
 // kit: which palette; hue: turn the paint round the colour wheel (cars: eight shades, baked into the shader so materials that
 // share a program never share a stale value); glow: windows light up at night
-export function cityMat(kit, hue = 0, glow = !/car/.test(kit)) {
+export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
+  const road = /roads/.test(kit);
   const hb = Math.round(((hue % 6.283) + 6.283) % 6.283 / 6.283 * 8) % 8, k = kit + '|' + hb + glow; let m = MATS.get(k); if (m) return m;
   const a = (hb / 8 * 6.2832).toFixed(4), car = /car/.test(kit);
   m = new T.MeshToonMaterial({ gradientMap: GRAD, map: CITY.tex[kit] || null });
-  m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uNight = NIGHT;
-    s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader
+  m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME;
+    s.vertexShader = 'attribute float rnd;\nvarying float vRnd;\nvarying vec3 vCW, vCN;\nvarying float vCH;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vRnd = rnd; vCW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal); vCH = vCW.y - modelMatrix[3][1];`);
+    s.fragmentShader = 'uniform float uNight, uCT;\nvarying float vRnd;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${hb ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * cos(${a}) + cross(K, c) * sin(${a}) + K * dot(K, c) * (1.0 - cos(${a})); }` : ''}
-        ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.3 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); }' : ''}`)
+        ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.3 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); }' : ''}
+        {
+          // glass and gloss: what the sky would put on a pane or a polished car body, strongest at grazing angles
+          vec3 N = normalize(vCN), V = normalize(vCW - cameraPosition), Rf = reflect(V, N); float fr = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);
+          vec3 sky = mix(vec3(0.82, 0.9, 0.98), vec3(0.36, 0.58, 0.92), smoothstep(0.0, 0.7, Rf.y));
+          sky = mix(vec3(0.22, 0.25, 0.31), sky, smoothstep(-0.06, 0.03, Rf.y));            // the street and the buildings opposite, below the horizon
+          sky += vec3(0.25) * smoothstep(0.985, 0.995, sin(Rf.y * 11.0 + Rf.x * 3.0 + Rf.z * 2.0)); // a long bright streak
+          sky = mix(sky, vec3(0.04, 0.06, 0.13) + vec3(0.1, 0.06, 0.16) * smoothstep(-0.1, 0.4, Rf.y), uNight);
+          ${glow ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.42, c.b) * smoothstep(0.08, 0.2, c.b - c.r);
+            float h = vRnd, curtain = step(0.72, fract(h * 13.7));
+            cGlass = sky * (0.35 + 0.65 * fr) * (0.8 + 0.4 * fract(h * 5.3));
+            diffuseColor.rgb = mix(c, mix(c * vec3(0.32, 0.38, 0.5), vec3(0.85, 0.82, 0.8), curtain * 0.6), cWin);
+            // ground contact: walls darken a little toward the pavement, and catch a touch more sky up top
+            diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vCH)) * mix(1.0, 1.06, smoothstep(4.0, 14.0, vCH)); }`
+          : road ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.85, min(c.r, min(c.g, c.b))); float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); cGlass = c * step(0.55, (mx - mn) / max(mx, 0.01)) * step(0.3, mx) * 0.9; }`
+          : `diffuseColor.rgb = mix(diffuseColor.rgb, sky, 0.12 + 0.5 * fr); cGlass = sky * fr * 0.25;`}
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${glow ? '{ vec3 c = diffuseColor.rgb; float win = step(0.42, c.b) * smoothstep(0.08, 0.2, c.b - c.r); totalEmissiveRadiance += win * uNight * vec3(0.95, 0.86, 0.8); }' : ''}`);
+        ${glow ? `{ float h = vRnd, lit = step(0.38, h) * uNight, tv = step(0.9, h);
+          vec3 room = fract(h * 7.31) < 0.55 ? vec3(1.0, 0.86, 0.74) : fract(h * 7.31) < 0.85 ? vec3(0.78, 0.9, 1.0) : vec3(0.9, 0.72, 1.0);
+          room *= 0.9 + 0.7 * fract(h * 3.7); if (tv > 0.5) room = vec3(0.55, 0.75, 1.1) * (0.7 + 0.3 * sin(uCT * 9.0 + h * 40.0) * sin(uCT * 3.1));
+          totalEmissiveRadiance += cWin * (cGlass * (1.0 - lit) + room * lit * 1.35); }`
+        : road ? 'totalEmissiveRadiance += cWin * uNight * vec3(2.2, 2.3, 2.6) + cGlass;' : 'totalEmissiveRadiance += cGlass;'}`);
   };
-  m.customProgramCacheKey = () => 'city' + hb + glow + car; MATS.set(k, m); return m;
+  m.customProgramCacheKey = () => 'city' + hb + glow + car + road; MATS.set(k, m); return m;
 }
 // a model as a game piece: k scales the kit's units to tiles
 export function cityPiece(name, k = 1, hue = 0) {
