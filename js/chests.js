@@ -10,12 +10,13 @@ export const TIER = {
 };
 export function initChests(api) {
   const { P, T, N, sfx, banner, burst, float, gainXP, save, give, world, floor, blocked, solid, buildings, heightOf } = api;
-  let list = null, seelies = [], forW = null;
+  let list = null, seelies = [], puzzles = [], forW = null;
   const got = () => P.stats.chests || (P.stats.chests = []);
   const home = () => P.stats.seelies || (P.stats.seelies = []);
+  const solved = () => P.stats.puzzles || (P.stats.puzzles = []);
   const open = (x, y) => { const W = world(), i = (x / T) | 0, j = (y / T) | 0; if (i < 4 || j < 4 || i > N - 5 || j > N - 5 || solid(W.tiles[j * N + i])) return false; return !blocked(x, y, 8) && !blocked(x + 10, y, 4) && !blocked(x - 10, y, 4) && !blocked(x, y + 10, 4) && !blocked(x, y - 10, 4); };
   function gen() {
-    const W = world(); forW = W; list = []; seelies = []; const C = W.town && W.town.city; if (!C) { list = null; return; }
+    const W = world(); forW = W; list = []; seelies = []; puzzles = []; const C = W.town && W.town.city; if (!C) { list = null; return; }
     let s = (W.seed | 0) ^ 0xc4e57; const r = () => ((s = (Math.imul(s, 1103515245) + 12345) | 0) >>> 0) / 4294967296;
     const far = (x, y, d) => list.every(q => Math.hypot(q.x - x, q.y - y) > d) && seelies.every(q => Math.hypot(q.cx - x, q.cy - y) > d);
     const put = (tier, x, y, extra = {}) => { list.push({ id: 'c' + list.length, tier, x, y, alt: 0, yaw: r() * 6.283, ...extra }); };
@@ -37,10 +38,15 @@ export function initChests(api) {
     for (let k = 0, n = 0; k < 4000 && n < 3; k++) { const a = r() * 6.283, d = 30 + r() * 50, x = C.si + Math.cos(a) * d, y = C.sj + Math.sin(a) * d; if (!open(x * T, y * T) || !far(x, y, 14)) continue;
       let court = null; for (let t = 0; t < 16 && !court; t++) { const b2 = a + (r() - 0.5) * 2.4, dd = 14 + r() * 8, cx = x + Math.cos(b2) * dd, cy = y + Math.sin(b2) * dd; if (open(cx * T, cy * T) && far(cx, cy, 12)) court = [cx, cy]; }
       if (!court) continue; const id = 's' + n++; seelies.push({ id, sx: x, sy: y, cx: court[0], cy: court[1], x, y, t: 0, state: 'wait' }); put('precious', court[0], court[1], { seelie: id }); }
+    // elemental puzzles: a ring of torches to light all at once, or of seals that each answer to one element; the chest in
+    // the middle stays sealed until it is solved
+    for (let k = 0, n = 0; k < 4000 && n < 4; k++) { const a = r() * 6.283, d = 22 + r() * 58, x = C.si + Math.cos(a) * d, y = C.sj + Math.sin(a) * d; if (!open(x * T, y * T) || !far(x, y, 14) || puzzles.some(q => Math.hypot(q.x - x, q.y - y) < 20)) continue;
+      const kind = n % 2 ? 'seal' : 'torch', m = kind === 'torch' ? 4 : 3, tot = [], a0 = r() * 6.283; for (let i = 0; i < m; i++) { const b = a0 + i / m * 6.283, tx = x + Math.cos(b) * 3.1, ty = y + Math.sin(b) * 3.1; if (!open(tx * T, ty * T)) break; tot.push({ x: tx, y: ty }); }
+      if (tot.length < m) continue; const id = 'p' + n++; puzzles.push({ id, kind, x, y, tot }); put(kind === 'torch' ? 'exquisite' : 'precious', x, y, { puzzle: id }); }
   }
   function ensure() { if (floor() !== 1) return null; const W = world(); if (!list || forW !== W) gen(); for (const q of seelies) if (home().includes(q.id) && q.state !== 'home') { q.state = 'home'; q.x = q.cx; q.y = q.cy; } return list; }
   const altOf = q => q.b ? heightOf(q.b) : 0;
-  const sealed = q => q.seelie && !home().includes(q.seelie);
+  const sealed = q => (q.seelie && !home().includes(q.seelie)) || (q.puzzle && !solved().includes(q.puzzle));
   // the Seelies: drift along toward the court, waiting for you when you fall behind
   function tick(dt) {
     if (!ensure() || P.dead) return; const px = P.x / T, py = P.y / T;
@@ -72,6 +78,7 @@ export function initChests(api) {
     // for the renderer: every chest near a point (opened ones stay, lid up), and the Seelies
     all: (cx, cy, rad) => (ensure() || []).filter(q => Math.abs(q.x - cx) < rad && Math.abs(q.y - cy) < rad && !sealed(q)).map(q => ({ id: q.id, tier: q.tier, x: q.x, y: q.y, alt: altOf(q), yaw: q.yaw, open: got().includes(q.id) })),
     seelies: () => { ensure(); return seelies.map(q => ({ id: q.id, x: q.x, y: q.y, cx: q.cx, cy: q.cy, state: q.state })); },
+    puzzles: () => (ensure() ? puzzles : []), solved,
     hidden: () => (ensure() || []).filter(q => !got().includes(q.id) && !sealed(q)).map(q => ({ x: q.x, y: q.y, alt: altOf(q), tier: q.tier })),
   };
 }

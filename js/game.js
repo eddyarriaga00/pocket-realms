@@ -13,6 +13,7 @@ import { initWaypoints, WP_COL } from './waypoints.js';
 import { initWish } from './wish.js';
 import { initRelics } from './relics.js';
 import { initHeist, HEIST_COL } from './heist.js';
+import { initPuzzles } from './puzzles.js';
 import { initStunts, RAMP } from './stunts.js';
 import { initChests } from './chests.js';
 import { initTrials, TT_COL } from './trials.js';
@@ -753,7 +754,7 @@ function shoot() {
     let vanHit = false; { const V = HEIST.run && HEIST.run.phase === 'chase' && HEIST.run.van; if (V) { const dx = V.x - P.x, dy = V.y - 8 - P.y, along = dx * ca + dy * sa; if (along > 0 && along < hd && Math.abs(dx * sa - dy * ca) < 18) { vanHit = true; bossHit = false; hit = null; hd = along; } } }
     let botHit = false; if (duel && duel.t <= 0) { const b = duel.bot, dx = b.x - P.x, dy = b.y - 8 - P.y, along = dx * ca + dy * sa; if (along > 0 && along < hd && Math.abs(dx * sa - dy * ca) < 10) { botHit = true; bossHit = false; hit = null; hd = along; } }
     const ex = P.x + ca * hd, ey = P.y - 8 + sa * hd, crit = Math.random() < critP, n = Math.max(1, Math.round(W.dmg * lvlK * (crit ? 2 + RELIC.cdK() : 1) * (W.pellets ? 1 - hd / W.range * 0.5 : 1)));
-    tracers.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.07, max: 0.07 });
+    tracers.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.07, max: 0.07 }); if (FLOOR === 1) PUZ.strike(ex, ey + 8, 10, PARTY.el());
     if (hit) { damage(hit, n, a, { crit, col: crit ? null : '#ffd2c2' }); hitAny = true; }
     else if (bossHit) { hitBoss(n, false, crit); hitAny = true; }
     else if (vanHit) { HEIST.shot(ex, ey + 8, n); hitAny = true; }
@@ -814,6 +815,7 @@ function doAttack() {
   { const step = (fin ? 4 : 2) + lunge; P.lungeT = 0.07; P.lvx = Math.cos(P.angle) * step / 0.07; P.lvy = Math.sin(P.angle) * step / 0.07; }
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
+  if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   if (wid !== 'fist') slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
   const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
@@ -1036,7 +1038,7 @@ function storm() {
   if (hel && !P.car && !P.pk && r3) burstStart(hel, go); else go();
 }
 function stormFire(hel) {
-  flash = 0.5; shake(0.75); stop(0.06); sfx('storm'); buzz(60);
+  flash = 0.5; if (FLOOR === 1) PUZ.strike(P.x, P.y, 115, 'electro'); shake(0.75); stop(0.06); sfx('storm'); buzz(60);
   if (hel) callout = { text: (PARTY.HEROES[P.look.avatar] || {}).name.toUpperCase() + ' · STORMCALL', col: EL.electro.col, life: 1.3, max: 1.3 };
   const sx = P.x + Math.cos(P.angle) * 10, sy = P.y - 8 + Math.sin(P.angle) * 6;
   bolt(sx + rand(-20, 20), cam.y - VH / 2 - 10, sx, sy, 10, 0.35);
@@ -1053,7 +1055,7 @@ function stormFire(hel) {
 const BURSTS = { pyro: 'Sunflare Nova', cryo: 'Glacier Bloom', hydro: 'Tidal Embrace', anemo: 'Skyward Vortex' };
 function heroBurst(el, cined) {
   const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = 9 + P.blade * 2 + Math.floor(P.lvl / 2);
-  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; if (!cined) heroLine(P, 'burst'); envHit(P.x, P.y, R, el);
+  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; if (!cined) heroLine(P, 'burst'); if (FLOOR === 1) PUZ.strike(P.x, P.y, R, el); envHit(P.x, P.y, R, el);
   flash = 0.45; shake(0.7); stop(0.08); sfx('storm'); buzz(60); P.iT = Math.max(P.iT, 0.6);
   const foes = () => enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < R);
   const hitAll = (n, o = {}) => { for (const e of foes()) damage(e, n, Math.atan2(e.y - P.y, e.x - P.x), { el, col: c, fin: true, ...o }); if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 30) hitBoss(Math.round(n * 1.4)); };
@@ -1096,7 +1098,7 @@ function useArt(id) {
   sfx('artCharge'); buzz(10);
 }
 function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y); `once` remembers who was already hit
-  let any = false;
+  let any = false; if (FLOOR === 1) PUZ.strike(x, y, r, A.el || PARTY.el());
   const crit = () => Math.random() < 0.15 + bonus('crit') / 100;
   for (const e of enemies) {
     if (e.dead || (once && once.has(e)) || Math.hypot(e.x - x, (e.y - 4 - y) * 1.2) > r) continue;
@@ -3400,7 +3402,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); TTR.tick(); HEIST.tick(dt); ttHud(); TUNE.tick(); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); ttHud(); TUNE.tick(); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -4013,6 +4015,8 @@ const SHARDS = initShards({ glass: n => earnGlass(n), P, T, N, sfx, toast, banne
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 const CHESTS = initChests({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, T, N, sfx, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
+const PUZ = initPuzzles({ P, T, sfx, banner, burst, float, toast, save, sites: () => CHESTS.puzzles(), solved: () => CHESTS.solved(), els: () => [...new Set(PARTY.list().map(id => PARTY.HEROES[id] && PARTY.HEROES[id].el).filter(Boolean))],
+  elName: e => PARTY.EL_NAME[e] || e, elCol: e => (EL[e] || { col: '#ffffff' }).col, onSolve: () => { gainXP(25); checkFeats(); } });
 const STUNT = initStunts({ clear: (r, fx, fy) => { for (let d = -6; d <= 24; d += 2) nearObjects((r.x + fx * d) * T, (r.y + fy * d) * T, 2.4 * T, o => { if (o.type === 'car' && !o.mine && !o.gone) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }); },
   P, T, N, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
 const TTR = initTrials({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, T, N, sfx, toast, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t), now: () => time,
@@ -4149,7 +4153,7 @@ function photoMode(on) {
 function photoUi() {
   const cv = r3 && r3.canvas, f = photoOn ? phF : 'none'; if (cv) cv.style.filter = PH_FILTERS[f][1]; const v = $('#photo'); v.style.setProperty('--vig', photoOn ? PH_VIG[f] : 0);
   $('#phTools').innerHTML = `<div class="phrow">${Object.entries(PH_FILTERS).map(([k, [n]]) => `<button data-f="${k}" class="${k === phF ? 'on' : ''}"><i class="fx-${k}"></i>${n}</button>`).join('')}</div>
-    <div class="phrow small">${[['', 'Still'], ['talk', 'Chat'], ['dance', 'Dance']].map(([k, n]) => `<button data-p="${k}" class="${k === phPose ? 'on' : ''}">${n}</button>`).join('')}<button id="phFlip" class="${phSelf ? 'on' : ''}">⇆ Selfie</button></div>`;
+    <div class="phrow small">${[['', 'Still'], ['talk', 'Chat'], ['dance', 'Dance'], ['cast', 'Cast']].map(([k, n]) => `<button data-p="${k}" class="${k === phPose ? 'on' : ''}">${n}</button>`).join('')}<button id="phFlip" class="${phSelf ? 'on' : ''}">⇆ Selfie</button></div>`;
 }
 $('#phExit').addEventListener('click', () => { photoMode(false); sfx('ui'); });
 $('#phShot').addEventListener('click', () => {
@@ -4511,6 +4515,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get burstCine() { return burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
+  get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
   get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
@@ -4557,5 +4562,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

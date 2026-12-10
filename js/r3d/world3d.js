@@ -531,6 +531,35 @@ export async function createR3D(G) {
     F.bags.forEach((g, i) => { const b = B && B[i]; g.visible = !!b; if (b) { g.position.set(b.x, gy(b.x * TS, b.y * TS), b.y); g.rotation.y = i * 1.3 + Math.sin(t * 2 + i) * 0.1; g.children[2].material.opacity = 0.45 + Math.sin(t * 4 + i) * 0.2; } });
     F.beam.visible = F.ring.visible = !!D; if (D) { const y = gy(D.x * TS, D.y * TS); F.beam.position.set(D.x, y, D.y); F.ring.position.set(D.x, y + 0.05, D.y); const k = (t * 0.7) % 1; F.ring.scale.setScalar(0.8 + k * 0.5); F.ring.material.opacity = 0.7 * (1 - k); F.beam.material.opacity = 0.14 + Math.sin(t * 3) * 0.05; if (NIGHT.value > 0.3) lightAt(D.x, y + 1.5, D.y, '#5affc8', 3 * NIGHT.value, 6); }
   }
+  // elemental puzzles: weathered stone pillars round a rune circle that holds the chest down. Torches carry a bowl that
+  // takes a flame when struck and dims as it burns down; seals carry a ring in their element's colour that wakes when hit
+  const puzMap = new Map(); let puzFx = null;
+  const mkPuzFx = () => ({ pillar: mergeGeo([new T.CylinderGeometry(0.15, 0.2, 0.95, 8).translate(0, 0.475, 0), new T.CylinderGeometry(0.24, 0.26, 0.1, 8).translate(0, 0.05, 0), new T.BoxGeometry(0.3, 0.08, 0.3).translate(0, 0.98, 0), new T.CylinderGeometry(0.19, 0.19, 0.05, 8).translate(0, 0.3, 0), new T.CylinderGeometry(0.17, 0.17, 0.05, 8).translate(0, 0.72, 0)]),
+    bowl: new T.CylinderGeometry(0.2, 0.11, 0.14, 10, 1, true).translate(0, 1.09, 0), ring: new T.TorusGeometry(0.27, 0.03, 8, 36), gem: new T.OctahedronGeometry(0.08, 0),
+    rune: new T.RingGeometry(0.9, 1.05, 48).rotateX(-Math.PI / 2), rune2: new T.RingGeometry(0.55, 0.6, 6).rotateX(-Math.PI / 2), stone: tm('#8d93a8'), dark: tm('#3a3a48') });
+  function mkPuz(q) { if (!puzFx) puzFx = mkPuzFx(); const F = puzFx, g = new T.Group(), y0 = gy(q.x * TS, q.y * TS); g.position.set(q.x, y0, q.y); scene.add(g);
+    const parts = []; const pg = mergeGeo(q.tot.map(o => F.pillar.clone().translate(o.x - q.x, gy(o.x * TS, o.y * TS) - y0, o.y - q.y))); const pm = new T.Mesh(pg, F.stone); pm.castShadow = pm.receiveShadow = true; g.add(pm);
+    const add = (c, o = {}) => new T.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide, ...o });
+    for (const o of q.tot) { const t = new T.Group(); t.position.set(o.x - q.x, gy(o.x * TS, o.y * TS) - y0, o.y - q.y); g.add(t); const it = { t };
+      if (q.kind === 'torch') { const b = new T.Mesh(F.bowl, F.dark); t.add(b); it.fl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff7a3a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); it.fl.position.y = 1.45; t.add(it.fl);
+        it.core = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ffd9c2', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); it.core.position.y = 1.24; t.add(it.core); }
+      else { it.rm = add('#ffffff'); it.ring = new T.Mesh(F.ring, it.rm); it.ring.position.y = 1.35; t.add(it.ring); it.gm = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }); it.gem = new T.Mesh(F.gem, it.gm); it.gem.position.y = 1.35; t.add(it.gem); it.halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); it.halo.position.y = 1.35; t.add(it.halo); }
+      parts.push(it); }
+    const rm = add('#8ff6ff', { opacity: 0.5 }), rune = new T.Mesh(F.rune, rm); rune.position.y = 0.04; g.add(rune); const rune2 = new T.Mesh(F.rune2, rm); rune2.position.y = 0.05; g.add(rune2);
+    const lock = new T.Mesh(new T.OctahedronGeometry(0.22, 0).scale(1, 1.4, 1), new T.MeshBasicMaterial({ color: '#bff8ff', toneMapped: false })); lock.position.y = 0.9; g.add(lock);
+    g.userData = { parts, rune, rune2, rm, lock }; return g; }
+  const _pc = new T.Color();
+  function puzzleDraw(t) {
+    const L = G.puzzles; if (!L) { for (const g of puzMap.values()) g.visible = false; return; }
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let g = puzMap.get(q.id); if (d > 60) { if (g) g.visible = false; continue; } if (!g) { g = mkPuz(q); puzMap.set(q.id, g); }
+      g.visible = true; const u = g.userData; u.rune.visible = u.rune2.visible = u.lock.visible = !q.done; if (!q.done) { u.rune.rotation.y = t * 0.3; u.rune2.rotation.y = -t * 0.5; u.rm.opacity = 0.35 + Math.sin(t * 2) * 0.12; u.lock.rotation.y = t * 1.2; u.lock.position.y = 0.9 + Math.sin(t * 1.8) * 0.06; }
+      q.tot.forEach((o, i) => { const it = u.parts[i]; if (!it) return; const k = o.lit;
+        if (q.kind === 'torch') { const on = k > 0, fl = on ? (0.9 + Math.sin(t * 17 + i) * 0.08 + Math.sin(t * 7.3 + i * 2) * 0.06) * (k < 0.25 ? 0.6 + 0.4 * Math.abs(Math.sin(t * 12)) : 1) : 0;
+          it.fl.visible = it.core.visible = on; if (on) { it.fl.scale.set(0.95 * fl, 1.35 * fl, 1); it.core.scale.setScalar(0.42 * fl); if (d < 30) lightAt(o.x, g.position.y + 1.4, o.y, '#ff7a3a', 2.4 * fl, 4); } }
+        else { _pc.set(o.el ? ({ pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#c99bff', cryo: '#8fd3ff', anemo: '#5fe0c8' })[o.el] : '#ffffff'); const on = k > 0;
+          it.rm.color.copy(_pc).multiplyScalar(on ? 1.4 : 0.35); it.gm.color.copy(_pc).multiplyScalar(on ? 1.2 : 0.4); it.ring.rotation.set(Math.PI / 2 + Math.sin(t + i) * 0.2, t * (on ? 2.4 : 0.6), 0); it.gem.rotation.y = -t * 2; it.gem.position.y = 1.35 + Math.sin(t * 2 + i) * 0.04; it.halo.material.color.copy(_pc); it.halo.material.opacity = on ? 0.9 : 0.25; it.halo.scale.setScalar(on ? 1.1 + Math.sin(t * 4 + i) * 0.1 : 0.6);
+          if (on && d < 30) lightAt(o.x, g.position.y + 1.4, o.y, '#' + _pc.getHexString(), 1.8, 3.5); } }); }
+  }
   // burst aura: motes of the element spiral up round the hero while the cinematic plays, over a ring on the ground
   let bAura = null;
   function burstDraw(t) {
@@ -930,8 +959,8 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); burstDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine });
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
