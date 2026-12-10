@@ -1470,6 +1470,17 @@ export async function createR3D(G) {
     }
   }
 
+  /* ---------- fight marks: a pink "!" over a foe winding up a hit (counter it), dizzy stars over a staggered one ---------- */
+  const markTex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d')); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return tx; };
+  const warnT = markTex(x => { const g = x.createRadialGradient(32, 32, 10, 32, 32, 31); g.addColorStop(0, '#ff6ad5'); g.addColorStop(1, '#ff2f9a'); x.fillStyle = g; x.beginPath(); x.arc(32, 32, 27, 0, 7); x.fill(); x.strokeStyle = '#ffffff'; x.lineWidth = 5; x.stroke(); x.fillStyle = '#fff'; x.font = '900 40px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('!', 32, 35); });
+  const starT = markTex(x => { x.translate(32, 32); x.fillStyle = '#ffffff'; x.shadowColor = '#ff6ad5'; x.shadowBlur = 10; x.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 9 : 26, a = i * Math.PI / 4; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); });
+  const markPool = []; const markSp = (tex) => { const m = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false })); m.renderOrder = 20; scene.add(m); return m; };
+  function fightMarks(t) { let n = 0; const take = tex => { let m = markPool[n]; if (!m) { m = markSp(tex); markPool.push(m); } if (m.material.map !== tex) { m.material.map = tex; m.material.needsUpdate = true; } m.visible = true; n++; return m; };
+    for (const q of G.fightMarks || []) { const y0 = gy(q.x, q.y) + (q.k === 'warn' ? (q.big ? 1.68 : 1.42) : q.big ? 1.5 : q.gang ? 1.26 : 1.15), x0 = q.x / TS, z0 = q.y / TS;
+      if (q.k === 'warn') { const m = take(warnT), s = 0.42 + Math.abs(Math.sin(t * 14)) * 0.1; m.position.set(x0, y0 + 0.1, z0); m.scale.set(s, s, 1); m.material.opacity = 1; }
+      else for (let i = 0; i < 3; i++) { const m = take(starT), a = t * 4 + i * Math.PI * 2 / 3; m.position.set(x0 + Math.cos(a) * 0.3, y0 + Math.sin(t * 6 + i) * 0.04, z0 + Math.sin(a) * 0.3); m.scale.set(0.23, 0.23, 1); m.material.opacity = 0.95; } }
+    for (let i = n; i < markPool.length; i++) markPool[i].visible = false; }
+
   /* ---------- people ---------- */
   const chars = new Map(); let frame = 0;
   function person(e, look, x, y, yaw, dt, st = {}) {
@@ -1530,6 +1541,9 @@ export async function createR3D(G) {
     for (const w of walkers) person(w, w.look, w.x * TS, w.z * TS, null, dt, {});
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
+    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14 }); // the Crimson Fang: dark jackets, pink trim
+      if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0; }
+    fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
@@ -1576,7 +1590,7 @@ export async function createR3D(G) {
   }
   function creatures(dt, t) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
-    for (const e of G.enemies) { if (e.dead || e.wb || e.wbPart) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
+    for (const e of G.enemies) { if (e.dead || e.wb || e.wbPart || e.kind === 'thug') continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
         const sx = e.x / TS, sz = e.y / TS, sy = gy(e.x, e.y) + (1 + e.h * 0.064) * 0.95 - 0.02, tx = e.ax / TS, tz = e.ay / TS, ty = gy(e.ax, e.ay) + 0.7; _hv.set(tx - sx, ty - sy, tz - sz); const L = _hv.length(); _hv.normalize();
         m.position.set(sx, sy, sz); m.quaternion.setFromUnitVectors(_hu, _hv); m.scale.set(1, L, 1); m.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 30)); m.visible = true; }

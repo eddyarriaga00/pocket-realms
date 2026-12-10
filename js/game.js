@@ -23,6 +23,7 @@ import { initStunts, RAMP } from './stunts.js';
 import { initTags } from './tags.js';
 import { initEats, DISHES } from './eats.js';
 import { initLife } from './life.js';
+import { initBrawl } from './brawl.js';
 import { initMetro } from './metro.js';
 import { initKonbini } from './konbini.js';
 import { initStocks } from './stocks.js';
@@ -835,6 +836,7 @@ function attack() {
   if (buildOn) { paint(true); return; }
   if (PK.plunge()) return; // gliding: attack turns into a plunge
   if (P.swim) return; // no swinging a blade while you swim
+  if (!P.car && !curW().gun && (BRAWL.counter() || BRAWL.finisher())) { P.buf = 0; return; } // a pink "!" means counter; a reeling foe means finish it
   if (P.atkCd > 0 || P.art) { P.buf = 0.28; return; } // buffered: a tap mid-swing (or mid-art) fires as soon as the swing allows
   doAttack();
 }
@@ -918,10 +920,10 @@ const KIND = {
   slime: { col: '#5fd6c4', xp: 4, die: 'slime', name: 'Frost Slime', top: 15 }, shade: { col: '#4f88bd', xp: 8, die: 'shadeDie', name: 'Shade', top: 30 },
   wolf: { col: '#8e9ab0', xp: 10, die: 'hit', name: 'Rime Wolf', top: 19 }, hare: { col: '#eef5fc', xp: 3, die: 'pickup', name: 'Snow Hare', top: 15 },
   ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 28 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 18 },
-  drone: { col: '#ff3a6a', xp: 9, die: 'shatter', name: 'Rogue Drone', top: 36 },
+  drone: { col: '#ff3a6a', xp: 9, die: 'shatter', name: 'Rogue Drone', top: 36 }, thug: { col: '#ff4f7b', xp: 12, die: 'hit', name: 'Crimson Fang', top: 34 },
   prism: { col: '#8ff6ff', xp: 0, die: 'shatter', name: 'Aether Prism', top: 60 }, pylon: { col: '#8ff6ff', xp: 12, die: 'shatter', name: 'Prism Pylon', top: 34 },
 };
-const ELVL = { drone: 6, hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7, boar: 9, prism: 20, pylon: 18 };
+const ELVL = { thug: 4, drone: 6, hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7, boar: 9, prism: 20, pylon: 18 };
 const eLvl = e => ELVL[e.kind] + (e.tier || 0) * 2 + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : FLOOR === 5 ? 26 : 0);
 const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light', drone: 'Rogue Drone' };
 const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint', drone: 'Rogue Drone' };
@@ -945,7 +947,7 @@ function breed(e) { const b = world.biomeAt(e.x, e.y), v = (VARIANT[b] || {})[e.
 const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 6: ['ember', 2, 3], 7: ['slime', 4, 1], 9: ['wolf', 2, 4], 10: ['boar', 1, 5], 11: ['wolf', 2, 4] };
 let biomeNow = 0, biomeT = 0, biomeCd = 0;
 function biomeTick(dt) { const b = world.biomeAt(P.x, P.y); biomeCd -= dt; if (b === biomeNow || b < 2) { biomeT = 0; return; } if ((biomeT += dt) > 1.6) { biomeNow = b; biomeT = 0; if (biomeCd <= 0 && started && !P.dead) { toast(`◈ ${BIOME_NAMES[b]}`, 1900); biomeCd = 14; } } }
-const kName = e => e.wb || e.wbPart ? KIND[e.kind].name : eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'Static Slime' : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
+const kName = e => e.gname ? e.gname : e.wb || e.wbPart ? KIND[e.kind].name : eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'Static Slime' : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
 // elemental shields: a bubble on some pack leaders that soaks every hit. Its counter element cracks it three times as fast,
 // its own element barely scratches it, and plain steel does half. Breaking it stuns the foe and pays a little extra
 // thunderstorms: every few seconds a purple ring marks where lightning is about to fall; it strikes hard, charges foes
@@ -1018,7 +1020,8 @@ function damage(e, n, a, o = {}) {
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
   if (e.wb) { n = WB.absorb(e, n); if (!n) { if (o.by !== 'bot' && Math.random() < 0.3) float(e.x + rand(-8, 8), e.y - 50, 'IMMUNE', '#c9d6ff'); return; } }
   if (!o.noEl) n = ELEM.apply(e, n, o.el || null, a); else if (e.shred > 0) n = Math.round(n * 1.4); // elements and their reactions
-  e.hp -= n; e.hit = 0.12; const kb = e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
+  n = Math.max(1, Math.round(n * BRAWL.onHit(e, n, o))); // poise, guard and stagger
+  e.hp -= n; e.hit = 0.12; const kb = e.kind === 'thug' ? (e.state === 'down' ? 0 : o.fin ? 170 : 70) : e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
   if (e.kind === 'wolf' && e.state === 'crouch') { e.state = 'recover'; e.st = 0.5; } // a hit interrupts the lunge
   if (o.by !== 'bot') {
     chain.n++; chain.t = 2.6; chain.pop = 1;
@@ -1028,6 +1031,7 @@ function damage(e, n, a, o = {}) {
     buzz(o.crit ? 15 : 8);
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
+  if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
     e.dead = true; P.stats.kills++; petGain(); if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
@@ -3279,7 +3283,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.75.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.76.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3404,6 +3408,8 @@ function updateEnemies(dt) {
     if (e.shield && e.shield.flash > 0) e.shield.flash -= dt;
     if (e.frozen > 0) { e.frozen -= dt; continue; } // locked in ice
     if (e.stun > 0) { e.stun -= dt; continue; } // reeling from a broken shield
+    if (e.stag > 0) { e.stag -= dt; continue; } // staggered: poise broken, wide open
+    if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
     let tgt = P.dead ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
@@ -3593,7 +3599,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); LIFE.tick(dt, { fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); LIFE.tick(dt, { fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3625,6 +3631,7 @@ function update(dt) {
     if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
       const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
       if (trailQ && Math.hypot(P.x - trailQ.tx * T - 8, P.y - trailQ.ty * T - 12) > 12.5) { trailTile = { tx: trailQ.tx, ty: trailQ.ty, x: trailQ.tx * T + 8, y: trailQ.ty * T + 12 }; if (buildOk()) buildPlace(); trailTile = trailQ = null; } }
+    else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, !curW().gun && !P.riding)) P.buf = 0; // holding: a charged attack builds
     else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
@@ -3994,6 +4001,9 @@ function hud(dt) {
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
   $('#pframe').classList.toggle('low', hr < 0.25);
+  { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
+    ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); ba.style.setProperty('--chg', BRAWL.charge.toFixed(3)); ba.classList.toggle('chg', BRAWL.charge > 0);
+    const st = BRAWL.style(), sb = $('#styleBox'); sb.classList.toggle('on', !!st && st.n >= 3); if (st && st.n >= 3) { const k = st.n + '|' + st.r[1]; if (sb.dataset.k !== k) { sb.dataset.k = k; sb.querySelector('b').textContent = st.n; const i = sb.querySelector('i'); i.textContent = st.r[1]; i.style.setProperty('--c', st.r[2]); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); } } }
   $('#foodBar').style.width = P.food + '%'; $('#warmBar').style.width = P.warm + '%'; { const mc = $('#moodChip'), h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
   $('#foodBar').closest('.bar').classList.toggle('low', P.food < 20);
   $('#warmBar').closest('.bar').classList.toggle('low', P.warm < 20);
@@ -4005,7 +4015,7 @@ function hud(dt) {
     const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b.querySelector('em'); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
   });
   $('#xpBar').style.width = P.xp / needXP(P.lvl) * 100 + '%'; $('#plv').style.setProperty('--xp', (P.xp / needXP(P.lvl) * 100).toFixed(1) + '%');
-  { const c = $('#combo'), show = chain.n >= 3; c.classList.toggle('on', show);
+  { const c = $('#combo'), show = chain.n >= 3 && !$('#styleBox').classList.contains('on'); c.classList.toggle('on', show);
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
@@ -4151,7 +4161,7 @@ function sitTick(dt) { // on a bench: still, slowly healing, up again the moment
 }
 function cityGuard(dt) { // wild things that chase you to the kerb stop at the edge and fall back; deep inside, they melt away
   if (!cityFloor()) return;
-  for (const e of enemies) { if (e.dead || e.trial || e.spire || e.rift || e.raid || !inCityPx(e.x, e.y, 0.5)) continue;
+  for (const e of enemies) { if (e.dead || e.gang || e.trial || e.spire || e.rift || e.raid || !inCityPx(e.x, e.y, 0.5)) continue;
     const C = world.town.city, dx = e.x / T - C.si - 0.5, dy = e.y / T - C.sj - 0.5;
     if (!inCityPx(e.x, e.y, -4)) { if (Math.abs(dx) > Math.abs(dy)) e.x += Math.sign(dx) * 110 * dt; else e.y += Math.sign(dy) * 110 * dt; if (Math.random() < 0.06) burst(e.x, e.y - 8, '#8fd3ff', 3, 24, 0.4, -10); }
     else { e.dead = true; e.gone = true; burst(e.x, e.y - 8, '#8fd3ff', 12, 40, 0.6, -20); } }
@@ -4379,6 +4389,14 @@ const HOME = initHome({ P, T, sfx, toast, float, save, banner, life: () => LIFE,
 LIFE = initLife({ P, sfx, toast, float, burst, save, DISHES, renderInv, chairs: () => HOME.chair(), shower: () => HOME.showerAt(),
   onOpen: () => { closePhone(); closeTalk(); HOME.close(); EATS.close(); KON.close(); }, onCooked: (id, q) => { if (q === 2) FEED.event('cook', id); } });
 $('#moodChip').addEventListener('click', e => { e.stopPropagation(); if (!started) return; LIFE.openNeeds(); });
+const BRAWL = initBrawl({ P, T, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt, damage, move, dist, rings: () => rings, slashes: () => slashes, enemies: () => enemies,
+  city: () => FLOOR === 1 && world.town && world.town.city, floor: () => FLOOR, lvl: () => P.lvl, night: () => !!clock.night, inCity: (x, y) => inCityPx(x, y, -2),
+  busy: () => !!(P.dead || boss || raid || trial || duel || rift || KON.inside || SUB.inside || HOME.inside || ROOM.inside || HEIST.run || WANTED.stars >= 2 || !started),
+  stam: () => P.stam ?? 100, power: () => { const W = curW(); return ((W.dmg && !W.gun ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * pathDmg() * WISH.dmgK() * RELIC.atkK(); },
+  feed: k => FEED.event(k),
+  fx: { face: a => faceAngle(a), slow: s => { slow = Math.max(slow, s); }, flash: f => { flash = Math.max(flash, f); }, callout: (text, col) => { callout = { text, col, life: 1.1, max: 1.1 }; }, useStam: n => { P.stam = Math.max(0, (P.stam ?? 100) - n); },
+    bossHit: (R, n) => { if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 24) hitBoss(n); } } });
+document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div>');
 // every other building downtown: the named houses (bar the store and the homes) and the five side-street buildings
 let roomB = null, roomW = null; const roomBuildings = () => { if (roomW !== world) { roomW = world; roomB = world.objects.filter(o => o.rect && ((o.type === 'house' && o.kind !== 'store' && o.kind !== 'home') || o.type === 'bldg')); } return roomB; };
 const ROOM = initRooms({ P, T, sfx, toast, float, save, gainXP, recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
@@ -4604,6 +4622,7 @@ function mapPins() {
   { const H = FLOOR === 1 && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; H.forEach((h, i) => out.push(['home', h.door.x / T, h.door.y / T, HOME.owned === i ? 'Your place' : `House for sale · $${[900, 1100, 1300, 1600][i % 4]}`, HOME.owned === i ? 3 : 1, HOME.owned === i ? '#ff6ad5' : '#8fd3ff'])); }
   for (const q of BUS.stops) out.push(['bus', q.x, q.z, `Bus stop: ${q.name}`, 1, '#5fe0c8']);
   for (const a of MONEY.list(() => METRO.all())) out.push(['atm', a.x, a.y, 'ATM (Aozora Bank)', 1, '#5fe0c8']);
+  { const g = BRAWL.poi(); if (g && FLOOR === 1) out.push(['boss', g[0], g[1], 'Crimson Fang turf (street gang)', 2, '#ff4f7b']); }
   for (const o of world.objects) if (o.type === 'stall' && o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, 'Food truck (buffs)', 2, '#ff8a5a']);
   for (const t of TAGS.all()) out.push(['spray', t.x, t.y, t.done ? `Neon tag: ${t.name} ✓` : 'Bare wall (spray a neon tag)', t.done ? 1 : 2, t.done ? '#9aa6bd' : '#ff6ad5']);
   for (const r of STUNT.all()) out.push(['jump', r.x, r.y, r.done ? 'Stunt jump (done)' : 'Stunt jump', r.done ? 1 : 2, r.done ? '#9aa6bd' : '#ff6ad5']);
@@ -4925,7 +4944,7 @@ const G3 = { redLight, route: () => (markOf() ? { mark: markOf(), pts: MAP.route
   get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.h, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.h, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
-  eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  eVar, get thugs() { return BRAWL.view(); }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
@@ -4967,5 +4986,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
