@@ -776,7 +776,7 @@ export async function createR3D(G) {
     const hx = G.P.x / TS - v.x, hz = G.P.y / TS - v.y, open = Math.abs(hx - 6) < 1.8 && hz > 7.1 ? 1 : 0; F.dk = (F.dk || 0) + (open - (F.dk || 0)) * Math.min(1, dt * 6);
     for (const q of F.doors) q.d.position.x = 6 + q.s * (0.5 + F.dk * 0.95);
     const al = v.alarm > 0 && v.alarm < 25, blink = al && Math.sin(t * 14) > 0; F.alarm.material.opacity = al ? (blink ? 0.9 : 0.15) : 0; F.bulb.material.color.set(blink ? '#ff2f55' : '#5a1020');
-    for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(((t * 0.05 + q * 0.31) % 1), 0.7, 0.62);
+    for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.05 + q * 0.31) % 1) * 0.47, 0.7, 0.62);
     const y = WL + 0.04 + 1.95; lightAt(v.x + 3.4, y, v.y + 3.8, al && blink ? '#ff5a7a' : '#fff6ee', 3.2, 9); lightAt(v.x + 9.2, y, v.y + 4.2, al ? '#ff2f55' : '#f2f8ff', 3.0, 8); lightAt(v.x + 4.5, y, v.y + 0.9, '#cfeaff', 2.4, 6);
   }
   function konClerk(dt) {
@@ -829,14 +829,17 @@ export async function createR3D(G) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
     if (roomKey !== v.key) { if (roomFx) { scene.remove(roomFx.g); roomFx.g.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { if (m.map) m.map.dispose(); m.dispose(); } }); } roomFx = buildRoom(v.L, tm, glowTex); roomKey = v.key; scene.add(roomFx.g); }
     const F = roomFx, y0 = WL + 0.04, L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
-    for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(((t * 0.04 + q * 0.27) % 1), 0.55, L.dark ? 0.6 : 0.7);
+    for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
     for (const [x, y, z, c] of F.glows.slice(0, 2)) lightAt(v.x + x, y0 + y, v.y + z, c, 1.8, 5);
+    for (const m of F.spin) m.rotation.y += dt * 2.2; // the club: the disco ball and the decks turn, the floor tiles pulse to the beat, coloured beams sweep
+    if (F.floorT.length) { const beat = Math.floor(t * 2.2); for (const [tl, i, j] of F.floorT) tl.material.color.setHSL(0.47 + ((i * 0.13 + j * 0.21 + beat * 0.17) % 1) * 0.47, 0.85, ((i + j + beat) % 3 === 0) ? 0.62 : 0.32);
+      for (let q = 0; q < 2; q++) { const a = t * 1.3 + q * Math.PI; lightAt(v.x + 7 + Math.cos(a) * 2.4, y0 + 2.0, v.y + 5.2 + Math.sin(a) * 1.6, q ? '#ff6ad5' : '#5fe0c8', 3.2, 6); } }
   }
   function roomFolk(dt) {
     const v = G.room; if (!v) return; const P = G.P;
-    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i; let e = roomMen.get(id); if (!e) { e = { name: n, look: look3(l, { sword: false, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...o }) }; roomMen.set(id, e); }
-      const px = (v.x + x) * TS, py = (v.y + y) * TS, near = Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw, dt, { idleYaw: yaw, talk: v.say === n + x, snap: 5, always: true }); });
+    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
+      const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true }); });
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
   const gearM = new Map(); let umb = null;
@@ -1386,6 +1389,7 @@ export async function createR3D(G) {
   }
   function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
+  let grap = null; const _gv = new T.Vector3();
   let glider = null; const skyMount = { kind: 'skymount', fast: 0 };
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
@@ -1393,11 +1397,16 @@ export async function createR3D(G) {
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
+    // the grapple line: a ring on the rooftop lip you would hit, and while you reel in, a bright line from your hand to it
+    { const gp = G.grapple; if (gp && !grap) { grap = { line: new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 1, 5, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#bff6ff', toneMapped: false, transparent: true, opacity: 0.95 })), ring: new T.Mesh(new T.RingGeometry(0.32, 0.44, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false, transparent: true, opacity: 0.85, depthTest: false, side: T.DoubleSide })), dot: new T.Mesh(new T.SphereGeometry(0.08, 10, 8), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, depthTest: false })) }; grap.ring.renderOrder = grap.dot.renderOrder = 5; scene.add(grap.line, grap.ring, grap.dot); }
+      if (grap) { const on = !!gp; grap.ring.visible = grap.dot.visible = on; grap.line.visible = on && gp.on;
+        if (on) { const gy0 = gy(F.x, F.y), ay = gy0 + gp.h * 1 + 0.06; grap.ring.position.set(gp.x, ay, gp.y); grap.dot.position.set(gp.x, ay, gp.y); const pul = gp.on ? 0.7 : 1 + Math.sin(t * 7) * 0.15; grap.ring.scale.setScalar(pul); grap.ring.material.color.set(gp.on ? '#ffffff' : '#5fe0c8');
+          if (gp.on) { const hx = F.x / TS, hy = me.ch.root.position.y + 1.45 * PS, hz = F.y / TS; _gv.set(gp.x - hx, ay - hy, gp.y - hz); const L = _gv.length(); grap.line.position.set(hx, hy, hz); grap.line.quaternion.setFromUnitVectors(_hu, _gv.normalize()); grap.line.scale.set(1, L, 1); } } } }
     // your sky dragon, under you while you fly
     if (P.pk && P.pk.mode === 'fly') beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
     // the glider: a wide sail over your head while you fall from a roof

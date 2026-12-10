@@ -7,7 +7,7 @@ const ACCT = {
   news: ['Aozora News', '@aozora_news', '📰', '#5fe0c8'], metro: ['Sakura Line', '@sakura_line', '🚇', '#ff6ad5'], eats: ['Neon Row Eats', '@neonrow_eats', '🍜', '#ff8a5a'],
   hunt: ['Hunter Assoc.', '@gatewatch', '🌀', '#b57aff'], traffic: ['AozoraTraffic', '@aozora_traffic', '🚦', '#8fd3ff'], mart: ['Aozora Mart', '@aozoramart', '🏪', '#5fe0c8'],
   police: ['Aozora PD', '@aozora_pd', '🚓', '#7aa8ff'], exch: ['Aozora Exchange', '@aoz_exchange', '📈', '#5fe0c8'], hana: ['Hana (Mart clerk)', '@hana_nightshift', '🌱', '#7ad08a'],
-  cab: ['Aozora Cabs', '@aozoracabs', '🌸', '#ff6ad5'], busk: ['Kai plays guitar', '@kai_underground', '🎸', '#b57aff'], weather: ['Sky Watch', '@aozora_sky', '☁', '#cfe8ff'], bus: ['Sakura Loop', '@route8', '🚌', '#5fe0c8'],
+  cab: ['Aozora Cabs', '@aozoracabs', '🌸', '#ff6ad5'], busk: ['Kai plays guitar', '@kai_underground', '🎸', '#b57aff'], club: ['Neon Club', '@neonclub_aozora', '🪩', '#ff6ad5'], weather: ['Sky Watch', '@aozora_sky', '☁', '#cfe8ff'], bus: ['Sakura Loop', '@route8', '🚌', '#5fe0c8'],
 };
 const CHATTER = [
   ['news', 'City council approves two more Sakura Line trains for rush hour. #SakuraLine'], ['metro', 'All Sakura Line services running on time. Mind the gap 🌸'],
@@ -46,6 +46,7 @@ export function initFeed(api) {
     else if (k === 'cabrun') post('cab', `To the passenger who ran off without paying the fare: we have your face on the dashcam, ${m}. #AozoraCabs`, { mention: true, likes: 410 });
     else if (k === 'buy') post('mart', d === 'laptop' ? `Another Aozora Air laptop sold today. Welcome to the Exchange, ${m} 💻` : `${m} picked up a new book bag. Looks good on you 🎒`, { mention: true, likes: 40 });
     else if (k === 'fare') post('metro', `Fare evasion is a crime. We saw that vault at the gates, ${m}. $4 is cheaper than a fine 🌸 #SakuraLine`, { mention: true, likes: 180 });
+    else if (k === 'club') post('club', `${m} owned the dance floor tonight 🪩 DJ Kira on the decks till 4. #NeonClub`, { mention: true, likes: 120 + ((Math.random() * 160) | 0) });
     else if (k === 'busk') post('busk', `shoutout to ${m} for the tip today 🎸 playing ${d || 'underground'} all week. #SakuraLine`, { mention: true, likes: 25 + ((Math.random() * 40) | 0) });
     else if (k === 'stock') post('exch', d, { likes: 70 });
     else if (k === 'news') post('news', d, { likes: 120 });

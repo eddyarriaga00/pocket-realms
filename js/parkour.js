@@ -27,6 +27,9 @@ export function initParkour(api) {
       const rate = 5.2 + k.h * 0.22; k.alt = Math.min(k.h, k.alt + rate * dt); // tall towers go quicker const u = Math.min(1, k.t / 0.25); P.x = k.sx + (k.tx - k.sx) * u * 0.6; P.y = k.sy + (k.ty - k.sy) * u * 0.6;
       if (k.alt >= k.h) { P.x = k.tx; P.y = k.ty; k.mode = 'roof'; k.alt = k.h; sfx('step'); burst(P.x, P.y, '#e8e2d0', 6, 30); }
       return true; }
+    if (k.mode === 'zip') { // reeling in: fast, rising, a little swing out and over the lip
+      const u = Math.min(1, k.t / k.dur), e = 1 - (1 - u) * (1 - u); P.x = k.sx + (k.tx - k.sx) * e; P.y = k.sy + (k.ty - k.sy) * e; k.alt = k.a0 + (k.h - k.a0) * e + Math.sin(Math.PI * u) * (0.8 + k.d * 0.09);
+      if (u >= 1) { P.pk = { mode: 'roof', b: k.b, h: k.h, alt: k.h }; sfx('step'); burst(P.x, P.y, '#e8e2d0', 8, 36); api.onZip && api.onZip(); } return true; }
     if (k.mode === 'roof') { // free running inside the roof's edges; past an edge, the glider opens
       P.x += dx; P.y += dy; if (!inside(k.b, P.x, P.y, -2)) { launch(false); toast('Gliding', 900); } return true; }
     if (k.mode === 'plunge') { // a plunging attack: drop like a stone, a streak behind you, and a shockwave where you land
@@ -46,6 +49,22 @@ export function initParkour(api) {
       const floor = roofUnder(P.x, P.y); k.alt = Math.max(floor + 0.2, k.alt - 0.55 * dt); k.low = k.alt - floor < 0.6; return true; }
     return false;
   }
+  // the grapple line: pick the rooftop ahead of you (up to 14 tiles off, within a wide cone of where you face), fire a line
+  // at its lip, and it reels you in along a rising arc and over the edge. Chain it: leap off, glide, fire again mid-air.
+  function grappleTarget(ang) {
+    const k = P.pk, alt = k ? k.alt : 0, cur = k && k.b; let best = null, bs = 1e9;
+    for (const b of buildings()) { if (b === cur) continue; const h = heightOf(b); if (!(h > 1.5) || h - alt > 16 || inside(b, P.x, P.y)) continue;
+      const x0 = b.rect[0] * T + 5, x1 = (b.rect[0] + b.rect[2]) * T - 5, y0 = b.rect[1] * T + 5, y1 = (b.rect[1] + b.rect[3]) * T - 5;
+      const cx = Math.min(x1, Math.max(x0, P.x)), cy = Math.min(y1, Math.max(y0, P.y)), dx = cx - P.x, dy = cy - P.y, d = Math.hypot(dx, dy) / T; if (d < 1.2 || d > (alt > 1 ? 24 : 15)) continue;
+      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - ang), Math.cos(Math.atan2(dy, dx) - ang))); if (da > 0.95) continue;
+      const sc = d + da * 7 + Math.abs(h - alt) * 0.12; if (sc < bs) { const ux = dx / (d * T), uy = dy / (d * T); bs = sc; best = { b, h, ax: cx, ay: cy, tx: Math.min(x1, Math.max(x0, cx + ux * 14)), ty: Math.min(y1, Math.max(y0, cy + uy * 14)), d }; } }
+    return best;
+  }
+  function grapple(g) {
+    if (!g || P.car || P.riding) return false; const a0 = P.pk ? P.pk.alt : 0;
+    P.pk = { mode: 'zip', b: g.b, h: g.h, a0, sx: P.x, sy: P.y, tx: g.tx, ty: g.ty, ax: g.ax, ay: g.ay, d: g.d, t: 0, dur: 0.32 + g.d * 0.04 + Math.max(0, g.h - a0) * 0.012 };
+    P.vx = P.vy = 0; P.angle = Math.atan2(g.ty - P.y, g.tx - P.x); sfx('dash'); burst(P.x, P.y - 20, '#bff6ff', 8, 50); return true;
+  }
   function roofUnder(x, y) { let h = 0; for (const b of buildings()) if (inside(b, x, y, 6)) h = Math.max(h, heightOf(b)); return h; }
   // the sky dragon: up you go, and down again where you choose
   function fly(on) {
@@ -57,5 +76,5 @@ export function initParkour(api) {
   // walking into a wall for a moment starts a climb (as long as you mean it)
   function stuckInto(ang, stuck) { if (P.pk || P.car || P.riding || stuck < 0.35) return false; const b = wallAhead(ang, 10); return b ? start(b) : false; }
   function plunge() { const k = P.pk; if (!k || k.mode !== 'glide' || k.alt < 1.2) return false; k.mode = 'plunge'; k.h0 = k.alt; k.t = 0; sfx('dash'); return true; }
-  return { walk, start, launch, plunge, wallAhead, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); } };
+  return { walk, start, launch, plunge, wallAhead, grappleTarget, grapple, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); } };
 }

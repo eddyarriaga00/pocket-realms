@@ -99,6 +99,18 @@ const L = {
     ...[[3, 6.6], [7, 6.6], [11, 6.6]].map(([x, y]) => ['table', x, y, 1.6, 1.0, { chairs: 2, act: { k: 'Order', sub: 'Table service', do: 'menu:ramen' } }]),
     ['noren', 7, 9.6, 2.4, 0.1, { walk: 1 }], ['lantern', 1.2, 0.12, 0.6, 0.2, { wall: 1 }], ['lantern', 12.8, 0.12, 0.6, 0.2, { wall: 1 }], ['menuboard', 7, 0.12, 4, 0.2, { wall: 1, text: 'RAMEN KAZE · 風' }]],
     people: [['Chef Kaze', 7, 1.4, 0, { hair: 'silver', style: 'spiky' }, { shirt: '#ffffff', coat: '#ffffff', trim: '#ff8a5a', cap: '#ffffff' }, ['Irasshai! Shoyu or spicy miso?']], ['Diner', 4.5, 3.5, 0, { hair: 'chestnut', style: 'spiky' }, { coat: '#3a4f7a' }, ['*slurp*']], ['Diner', 11, 7.2, Math.PI, { hair: 'azure', style: 'long' }, { coat: '#c99aff' }, ['Best gyoza in Aozora.']]] },
+  club: { name: 'Neon Club', sub: 'After dark: DJ, dance floor, bar', floor: 'dark', wall: '#16182a', acc: '#b57aff', dark: 1, pieces: [
+    ['dfloor', 7, 5.2, 6, 4, { walk: 1, act: { k: 'Dance', sub: 'Hit the floor', do: 'dance' } }], ['discoball', 7, 5.2, 0.5, 0.5, { walk: 1 }],
+    ['dj', 7, 1.4, 4, 1.0, { act: { k: 'Request', sub: 'Ask DJ Kira for a track', do: 'dj' } }], ['speaker', 4.2, 1.1, 1, 1, {}], ['speaker', 9.8, 1.1, 1, 1, {}],
+    ['counter', 12.4, 5.4, 1.0, 4.4, { col: '#2a1f4e', act: { k: 'Bar', sub: 'Drinks & late bites', do: 'menu:club' } }], ['stool', 11.4, 4.2, 0.5, 0.5, {}], ['stool', 11.4, 5.4, 0.5, 0.5, {}], ['stool', 11.4, 6.6, 0.5, 0.5, {}],
+    ['sofa', 1.5, 3.4, 1.0, 2.6, { col: '#5a3ad8', rot: 0, side: 1, act: { k: 'Sit', sub: 'VIP booth', do: 'sit' } }], ['table', 2.6, 3.4, 0.8, 0.8, { low: 1, round: 1 }],
+    ['sofa', 1.5, 7.4, 1.0, 2.6, { col: '#5a3ad8', side: 1, act: { k: 'Sit', sub: 'VIP booth', do: 'sit' } }], ['table', 2.6, 7.4, 0.8, 0.8, { low: 1, round: 1 }],
+    ['speaker', 0.7, 9.2, 0.9, 0.9, {}], ['speaker', 13.3, 9.2, 0.9, 0.9, {}], ['logo', 7, 0.12, 3.4, 0.2, { wall: 1, text: 'NEON CLUB' }]],
+    people: [['DJ Kira', 7, 0.75, 0, { hair: 'rose', style: 'twin' }, { shirt: '#16181f', coat: '#16181f', trim: '#b57aff', dance: 1 }, ['This next one is for the hunters! 🎧', 'Request something, I take requests.']],
+      ['Bartender Sora', 13.2, 5.4, -Math.PI / 2, { hair: 'ink', style: 'spiky' }, { shirt: '#ffffff', coat: '#16181f', trim: '#ff6ad5' }, ['Neon Fizz? It glows. Mostly safe.']],
+      ['Dancer', 5.6, 4.6, 0.6, { hair: 'azure', style: 'long' }, { coat: '#ff6ad5', dance: 1 }, ['Woooo!']], ['Dancer', 8.4, 4.4, -0.6, { hair: 'silver', style: 'spiky' }, { coat: '#3a2a6e', dance: 1 }, ['This DJ goes HARD.']],
+      ['Dancer', 6.6, 6.4, 2.6, { hair: 'moss', style: 'ponytail' }, { coat: '#5fe0c8', dance: 1 }, ['Dance with us!']], ['Dancer', 8.6, 6.2, -2.4, { hair: 'chestnut', style: 'bob' }, { coat: '#c99aff', dance: 1 }, ['♪ ♪ ♪']],
+      ['Clubber', 2.6, 4.3, Math.PI, { hair: 'ink', style: 'wild' }, { coat: '#2a3150' }, ['VIP life.']]] },
 };
 export const LAYOUTS = L;
 const SHOPS = ['cafe', 'boutique', 'arcade', 'gym', 'ramen'];
@@ -106,19 +118,20 @@ const MENUS = {
   cafe: ['Café Hoshi', [['latte', 'Latte', '☕', 3, { s: 1, w: 20 }, 'Full stamina, warm'], ['matcha', 'Matcha Latte', '🍵', 3, { h: 15, w: 20 }, 'Heal 15, warm'], ['cake', 'Strawberry Shortcake', '🍰', 4, { f: 25, h: 10 }, 'Food 25, heal 10'], ['donut', 'Sakura Donut', '🍩', 3, { f: 30 }, 'Food 30']]],
   bar: ['Hotel Lounge', [['tea', 'Hot Tea', '🫖', 2, { w: 40 }, 'Warms you right up'], ['float', 'Melon Float', '🥤', 3, { h: 20 }, 'Heal 20'], ['club', 'Club Sandwich', '🥪', 6, { f: 50, h: 15 }, 'Food 50, heal 15']]],
   ramen: ['Ramen Kaze', [['shoyu', 'Shoyu Ramen', '🍜', 6, { f: 55, w: 50 }, 'Food 55, warm'], ['miso', 'Spicy Miso Ramen', '🌶️', 7, { f: 60, w: 60, h: 10 }, 'Food 60, heal 10, warm'], ['gyoza', 'Gyoza ×6', '🥟', 4, { f: 25 }, 'Food 25'], ['icetea', 'Iced Tea', '🧊', 1, { h: 8 }, 'Heal 8']]],
+  club: ['Neon Club Bar', [['fizz', 'Neon Fizz', '🫧', 3, { h: 25, s: 1 }, 'Heal 25, stamina'], ['sakura', 'Sakura Soda', '🌸', 2, { h: 15 }, 'Heal 15'], ['skewer', 'Yakitori Skewers', '🍢', 4, { f: 35 }, 'Food 35'], ['midnight', 'Midnight Ramen', '🍜', 6, { f: 55, w: 40 }, 'Food 55, warm']]],
   vend: ['Vending Machine', [['ramune', 'Ramune', '🫧', 2, { h: 22 }, 'Heal 22'], ['water', 'Ion Water', '💧', 2, { h: 14, s: 1 }, 'Heal 14, stamina']]],
 };
 const TIPS = ['Flash Step right before a hit lands and the world slows.', 'Relic sets of four beat four strong odd pieces.', 'The Sakura Line goes under all four districts.', 'Gates open in the west clearing. Nothing comes through into town.',
   'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift raids take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
 export function initRooms(api) {
-  const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy } = api;
+  const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance } = api;
   const OX = 160 * T, OY = 8 * T;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
-  let inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
+  let dancing = false, danceT = 0, inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
-  function kindOf(o, list) { if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o); return i >= 0 ? SHOPS[i % SHOPS.length] : null; }
+  function kindOf(o, list) { if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
   function near(objs) { // the building door you are standing at, if any
     const shops = objs.filter(o => o.type === 'bldg');
@@ -133,11 +146,11 @@ export function initRooms(api) {
   }
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
-    b = room.o; key = room.kind; cur = L[key]; const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
+    dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key]; const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
     sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; toast(`🚪 ${cur.name} · ${cur.sub}`, 1800);
   }
-  function leave() { if (!inside) return; close(); inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
+  function leave() { if (!inside) return; close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   function action() {
     if (!inside) return null; const [lx, ly] = Lc(P.x, P.y);
@@ -158,6 +171,8 @@ export function initRooms(api) {
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast('Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is $20.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
     if (d === 'beat') { beat(); return true; }
+    if (d === 'dance') { dancing = !dancing; danceT = 0; if (dancing) { sfx('quest'); float(P.x, P.y - 28, '🪩 Dancing · move to stop', '#ff9be3'); } return true; }
+    if (d === 'dj') { const tr = ['Neon Rain (Kira edit)', 'Sakura Drive', 'Gate Break Anthem', 'Midnight Line', 'Hunter Rank S'][(Math.random() * 5) | 0]; dj && dj(); sfx('ui'); toast(`🎧 DJ Kira: "${tr}, coming up!"`, 2400); return true; }
     if (d === 'claw') { if ((P.inv.coin || 0) < 1) { toast('A go is $1.'); sfx('deny'); return true; } P.inv.coin -= 1; sfx('tick');
       setTimeout(() => { if (Math.random() < 0.28) { st.plush++; sfx('quest'); float(P.x, P.y - 28, `🧸 Got one! (${st.plush})`, '#ff9be3'); save(); } else { sfx('deny'); float(P.x, P.y - 28, 'So close…', '#cfe8ff'); } }, 900); return true; }
     if (d === 'prizes') { toast(st.plush ? `🧸 You have ${st.plush} plush${st.plush > 1 ? 'ies' : 'y'}. Jin: "A collector!"` : 'Jin: "Win something at the claw machine first."', 2400); sfx('ui'); return true; }
@@ -182,12 +197,13 @@ export function initRooms(api) {
   const isOpen = () => !!(el && el.classList.contains('open'));
   function tick(dt) {
     if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
+    if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
     if (ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
     // staff and regulars say something when you come near
     if (sayT > 0) sayT -= dt; else say = null;
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
   }
-  function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say } : null; }
-  return { near, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get out() { return out; }, kindOf, doorOf };
+  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing } : null; }
+  return { near, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get dancing() { return inside && dancing; }, get out() { return out; }, kindOf, doorOf };
 }
