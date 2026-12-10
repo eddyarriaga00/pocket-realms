@@ -60,6 +60,7 @@ export function initChests(api) {
     P.inv.coin = (P.inv.coin || 0) + t.cash; api.glass && api.glass(t.glass); gainXP(t.xp);
     const extra = q.tier === 'luxurious' ? [['essence', 5], ['tonic', 2]] : q.tier === 'precious' ? [['essence', 2], ['iron', 3]] : q.tier === 'exquisite' ? [['iron', 2], ['cooked', 1]] : [['berry', 2]];
     for (const [k, n] of extra) give(k, n, null, null, true);
+    if (api.relic) { const rt = q.tier === 'luxurious' ? 3 : q.tier === 'precious' ? 2 : q.tier === 'exquisite' ? (Math.random() < 0.45 ? 1 : -1) : (Math.random() < 0.12 ? 1 : -1); if (rt >= 0) setTimeout(() => api.relic(rt, `${t.name}`), 900); }
     sfx(q.tier === 'luxurious' || q.tier === 'precious' ? 'chestBig' : 'chest'); burst(q.x * T, q.y * T - 14, t.col, q.tier === 'common' ? 14 : 30, 100, 0.8, -40);
     float(q.x * T, q.y * T - 40, `${t.name} · +$${t.cash}`, t.col, true);
     const [n, tot] = count(); if (q.tier === 'luxurious' || q.tier === 'precious') banner(t.name.toUpperCase(), `+$${t.cash} · +${t.glass} STAR GLASS`, `${n} of ${tot} chests opened in Aozora`, 'level', 2800);

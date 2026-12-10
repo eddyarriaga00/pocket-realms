@@ -52,7 +52,7 @@ export function initTrials(api) {
     const q = run.q, sec = (api.now() - run.t0); run = null;
     if (!win) { banner('TIME TRIAL', 'FAILED', why || 'Try again from the monolith', 'warn', 2400); sfx('deny'); return; }
     const first = !got().includes(q.id); if (first) got().push(q.id); const best = (P.stats.ttBest ||= {}); if (!best[q.id] || sec < best[q.id]) best[q.id] = +sec.toFixed(1);
-    const cash = first ? 120 : 30; P.inv.coin = (P.inv.coin || 0) + cash; if (first) api.glass && api.glass(20); gainXP(first ? 60 : 15);
+    const cash = first ? 120 : 30; P.inv.coin = (P.inv.coin || 0) + cash; if (first) { api.glass && api.glass(20); api.relic && setTimeout(() => api.relic(2, 'Time trial reward'), 1800); } gainXP(first ? 60 : 15);
     banner('TIME TRIAL', 'CLEAR', `${sec.toFixed(1)} s${best[q.id] === +sec.toFixed(1) ? ' · new best' : ''} · +$${cash}${first ? ' · +20 Star Glass' : ''}`, 'level', 3000); sfx('quest'); save();
   }
   return {
