@@ -762,6 +762,29 @@ export async function createR3D(G) {
     for (const q of F.motes) { q.h += dt * q.s; if (q.h > 5) q.h = 0; q.a += dt * 0.6; q.m.position.set(Math.cos(q.a) * q.r, q.h, Math.sin(q.a) * q.r * 0.5); q.m.material.opacity = Math.sin(q.h / 5 * Math.PI) * 0.9; }
     lightAt(v.x, hRaw(v.x, v.y) + 3, v.y, hot ? '#ff7ad0' : '#7a6bff', 3 + NIGHT.value * 3 + hot * 2, 9);
   }
+
+  // metro entrances: a stairwell down through the sidewalk with railings on three sides and a lit M sign at the kerb
+  const metroMap = new Map(); let metroTex = null;
+  function mkMetro(q) {
+    if (!metroTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#ff6ad5'; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.fill(); x.fillStyle = '#ff3fbf'; x.font = '900 72px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('M', 64, 68); metroTex = new T.CanvasTexture(c); metroTex.colorSpace = T.SRGBColorSpace; }
+    const g = new T.Group(), L = 2.3, W = 1.25, rail = tm('#c9d2e4'), dark = new T.MeshBasicMaterial({ color: '#0c0f1c' }), step = tm('#7d8598');
+    const pit = new T.Mesh(new T.PlaneGeometry(W, L).rotateX(-Math.PI / 2), dark); pit.position.y = 0.03; g.add(pit);
+    for (let k = 0; k < 6; k++) { const s = new T.Mesh(new T.BoxGeometry(W * 0.9, 0.02, 0.06), step); s.position.set(0, 0.035, -L / 2 + 0.25 + k * 0.17); s.material.transparent = true; g.add(s); }
+    const add = (w, h, d, x, y, z, m = rail) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
+    for (const sx of [-1, 1]) { add(0.05, 0.05, L, sx * W / 2, 0.62, 0); for (let k = 0; k < 4; k++) add(0.04, 0.62, 0.04, sx * W / 2, 0.31, -L / 2 + 0.05 + k * (L - 0.1) / 3); add(0.06, 0.4, L, sx * (W / 2 + 0.03), 0.2, 0, tm('#3a4152')); }
+    add(W, 0.05, 0.05, 0, 0.62, L / 2); add(W + 0.12, 0.4, 0.06, 0, 0.2, L / 2 + 0.03, tm('#3a4152'));
+    const pole = add(0.07, 1.9, 0.07, W / 2 + 0.28, 0.95, -L / 2 + 0.2, tm('#2a2f3c'));
+    const sign = new T.Mesh(new T.CircleGeometry(0.34, 32), new T.MeshBasicMaterial({ map: metroTex, toneMapped: false, side: T.DoubleSide })); sign.position.set(W / 2 + 0.28, 2.0, -L / 2 + 0.2); g.add(sign);
+    const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff6ad5', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })); glow.position.copy(sign.position); glow.scale.setScalar(1.6); g.add(glow);
+    // the stairs run along the sidewalk (kerb across them), the open end towards the plaza side of the block
+    g.position.set(q.x, hRaw(q.x, q.y), q.y); g.rotation.y = q.kx ? 0 : Math.PI / 2; if (q.kx > 0 || q.ky > 0) g.rotation.y += Math.PI; scene.add(g); return { g, sign, glow };
+  }
+  function metroDraw(t) {
+    const L = G.metro; if (!L || !L.length) { for (const F of metroMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = metroMap.get(q.id); if (d > 90) { if (F) F.g.visible = false; continue; } if (!F) { F = mkMetro(q); metroMap.set(q.id, F); }
+      F.g.visible = !chunks || chunks.visAt(q.x, q.y); F.sign.rotation.y = cam.yaw - F.g.rotation.y; F.glow.material.opacity = 0.25 + nk * 0.6;
+      if (nk > 0.25 && d < 30 && F.g.visible) lightAt(q.x, hRaw(q.x, q.y) + 2, q.y, '#ff6ad5', 1.6 * nk, 4); }
+  }
   function tagDraw(t) {
     const L = G.tags; if (!L) { for (const F of tagMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
     for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = tagMap.get(q.id); if (d > 80) { if (F) F.g.visible = false; continue; } if (!F) { F = mkTag(q); tagMap.set(q.id, F); }
@@ -1234,7 +1257,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : (P.jz || 0), crouch: bikeOn, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn), dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
