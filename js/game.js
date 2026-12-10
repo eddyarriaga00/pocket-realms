@@ -3982,7 +3982,7 @@ const CHESTS = initChests({ glass: n => earnGlass(n), P, T, N, sfx, banner, burs
 const STUNT = initStunts({ clear: (r, fx, fy) => { for (let d = -6; d <= 24; d += 2) nearObjects((r.x + fx * d) * T, (r.y + fy * d) * T, 2.4 * T, o => { if (o.type === 'car' && !o.mine && !o.gone) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }); },
   P, T, N, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
 const TTR = initTrials({ glass: n => earnGlass(n), P, T, N, sfx, toast, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t), now: () => time,
-  drafts: () => SHARDS.drafts(), busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : WANTED.stars > 0 ? 'Lose the police first.' : null,
+  ready: () => !!(r3 && r3.bldgH && world.objects.some(o => o.model && o.rect && r3.bldgH(o))), drafts: () => SHARDS.drafts(), busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : WANTED.stars > 0 ? 'Lose the police first.' : null,
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 // the time-trial clock along the top of the screen
 let ttEl = null, ttKey = '';

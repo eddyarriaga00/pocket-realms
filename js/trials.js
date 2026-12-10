@@ -19,9 +19,9 @@ export function initTrials(api) {
       if (open(sx - dx * 1.5, sy + ny * 2.4)) list.push({ id: 'st' + k, kind: 'Street sprint', x: sx - dx * 1.5, y: sy + ny * 2.4, time: 0, pts }); }
     // rooftop runs: a chain of near neighbours, an orb on every roof
     const B = buildings().filter(b => heightOf(b) < 9);
-    for (let k = 0, n = 0; k < 40 && n < 2 && B.length > 8; k++) { const b0 = B[(r() * B.length) | 0], chain = [b0], c = b => [b.rect[0] + b.rect[2] / 2, b.rect[1] + b.rect[3] / 2];
-      while (chain.length < 6) { const [lx, ly] = c(chain[chain.length - 1]); let best = null, bd = 9; for (const b of B) { if (chain.includes(b)) continue; const [x, y] = c(b), d = Math.hypot(x - lx, y - ly); if (d > 1.5 && d < bd) { bd = d; best = b; } } if (!best) break; chain.push(best); }
-      if (chain.length < 5) continue; const [fx, fy] = c(b0), base = [[fx, fy + b0.rect[3] / 2 + 1.6], [fx, fy - b0.rect[3] / 2 - 1.6], [fx + b0.rect[2] / 2 + 1.6, fy], [fx - b0.rect[2] / 2 - 1.6, fy]].find(p => open(p[0], p[1]) && !list.some(q => Math.hypot(q.x - p[0], q.y - p[1]) < 10)); if (!base) continue;
+    for (let k = 0, n = 0; k < 60 && n < 2 && B.length > 5; k++) { const b0 = B[(r() * B.length) | 0], chain = [b0], c = b => [b.rect[0] + b.rect[2] / 2, b.rect[1] + b.rect[3] / 2];
+      while (chain.length < 6) { const [lx, ly] = c(chain[chain.length - 1]); let best = null, bd = 11; for (const b of B) { if (chain.includes(b)) continue; const [x, y] = c(b), d = Math.hypot(x - lx, y - ly); if (d > 1.5 && d < bd && Math.abs(heightOf(b) - heightOf(chain[chain.length - 1])) < 3.2) { bd = d; best = b; } } if (!best) break; chain.push(best); }
+      if (chain.length < 4 || list.some(q => q.roofs && q.roofs.some(b => chain.includes(b)))) continue; const [fx, fy] = c(b0), base = [[fx, fy + b0.rect[3] / 2 + 1.6], [fx, fy - b0.rect[3] / 2 - 1.6], [fx + b0.rect[2] / 2 + 1.6, fy], [fx - b0.rect[2] / 2 - 1.6, fy]].find(p => open(p[0], p[1]) && !list.some(q => Math.hypot(q.x - p[0], q.y - p[1]) < 10)); if (!base) continue;
       list.push({ id: 'rf' + n, kind: 'Rooftop run', x: base[0], y: base[1], time: 75, pts: chain.map(b => [...c(b), heightOf(b) + 0.6]), roofs: chain }); n++; }
     // sky rings: up a wind current and out over the street in a falling arc
     const D = drafts().filter(d => d.top > 10).slice(0, 2);
@@ -30,7 +30,7 @@ export function initTrials(api) {
       for (let t = 0; t < 12; t++) { const a = t * 0.52, x = d.x + Math.cos(a) * 3.2, y = d.y + Math.sin(a) * 3.2; if (open(x, y)) { list.push({ id: 'sk' + k, kind: 'Sky ring', x, y, time: 45, pts }); break; } } });
   }
   const pathLen = q => q.pts.reduce((d, p, i) => d + Math.hypot(p[0] - (i ? q.pts[i - 1][0] : q.x), p[1] - (i ? q.pts[i - 1][1] : q.y)), 0);
-  function ensure() { if (floor() !== 1) return null; const W = world(); if (!list || forW !== W) { gen(); for (const q of list || []) q.time = Math.round(pathLen(q) / (q.kind === 'Street sprint' ? 5.5 : 3.2) + (q.kind === 'Rooftop run' ? 30 : q.kind === 'Sky ring' ? 18 : 6)); } return list; }
+  function ensure() { if (floor() !== 1 || (api.ready && !api.ready())) return null; const W = world(); if (!list || forW !== W) { gen(); for (const q of list || []) q.time = Math.round(pathLen(q) / (q.kind === 'Street sprint' ? 5.5 : 3.2) + (q.kind === 'Rooftop run' ? 30 : q.kind === 'Sky ring' ? 18 : 6)); } return list; }
   const me = () => P.pk ? P.pk.alt : (P.jz || 0) / T;
   function near() { const L = ensure(); if (!L || run) return null; for (const q of L) if (Math.hypot(q.x * T - P.x, q.y * T - P.y) < 1.8 * T) return q; return null; }
   function start(q) {
@@ -57,7 +57,7 @@ export function initTrials(api) {
   }
   return {
     near, start, tick, get run() { return run; },
-    all: () => (ensure() || []).map(q => ({ id: q.id, x: q.x, y: q.y, kind: q.kind, done: got().includes(q.id) })),
+    all: () => (ensure() || []).map(q => ({ id: q.id, x: q.x, y: q.y, kind: q.kind, done: got().includes(q.id) })), sites: () => ensure() || [],
     // the live trail for the renderer: every orb (and which are taken), the next one marked
     orbs: () => run && api.now() >= run.t0 ? run.q.pts.map((p, i) => ({ x: p[0], y: p[1], alt: p[2], got: run.got.includes(i) })) : [],
     hud: () => run ? (api.now() < run.t0 ? { count: Math.ceil(run.t0 - api.now()) } : { left: Math.max(0, run.left), n: run.got.length, of: run.q.pts.length, kind: run.q.kind }) : null,
