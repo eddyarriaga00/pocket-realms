@@ -1,7 +1,7 @@
 # What PocketRealms is missing
 
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
-`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.32.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
+`[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.33.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
 
 ## 1. Being online together
 

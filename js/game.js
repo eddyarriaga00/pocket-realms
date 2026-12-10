@@ -9,6 +9,34 @@ import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } f
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience } from './audio.js';
 
 const $ = s => document.querySelector(s);
+ITEM_NAMES.coin = 'Cash'; // shown as $; the save key stays 'coin'
+const cash = n => '$' + n;
+// line icons for the HUD and the phone (24 px grid, drawn in currentColor)
+const ICO = {
+  atk: '<path d="M20 4v3.5L10.5 17 7 13.5 16.5 4z"/><path d="M5 12.5l6.5 6.5M7.5 16.5 4 20"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  dash: '<path d="M3 8h6M2 12h7M3 16h6M12 6l6 6-6 6M16 6l6 6-6 6"/>', jump: '<path d="M12 17V5M7 10l5-5 5 5M5 20h14"/>', sprint: '<path d="M4 6l6 6-6 6M12 6l6 6-6 6"/>',
+  burst: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>', phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
+  map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/>', msg: '<path d="M4 5.5h16v11H10l-5 4v-4H4z"/><path d="M8 10h8M8 13h5"/>',
+  bag: '<path d="M6 9a6 6 0 0 1 12 0v11.5H6z"/><path d="M9.5 9V6.5a2.5 2.5 0 0 1 5 0V9M9 14h6"/>', set: '<path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  quest: '<path d="M10 6.5h10M10 12h10M10 17.5h10M3.5 6.5l1.5 1.5 2.5-2.5M3.5 12l1.5 1.5 2.5-2.5M3.5 17.5 5 19l2.5-2.5"/>', chat: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.3a8 8 0 1 1 15.2-4.2z"/>',
+  friends: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5a3.5 3.5 0 0 1 0 7M17.5 14.5A6 6 0 0 1 21 20"/>', build: '<path d="M3 21h18M5 21v-9.5L12 5l7 6.5V21M10 21v-5.5h4V21"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', skill: '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.2L12 21l-2.2-6.8L3.5 12l6.3-2.7z"/>',
+  craft: '<path d="M14.5 3.5a5 5 0 0 0-4.4 7.1L3.5 17.2l3.3 3.3 6.6-6.6a5 5 0 0 0 7.1-4.4l-3 1.5-2.5-2.5z"/>', cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8 20.5h8"/>',
+  cam: '<path d="M4 8h3.5l2-3h5l2 3H20v11.5H4z"/><circle cx="12" cy="13.5" r="3.5"/>', snd: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 10l4 4M20 10l-4 4"/>', talk: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.3a8 8 0 1 1 15.2-4.2z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
+  door: '<path d="M5 21V4.5L14 3v18M14 5h5v16M3 21h18M11 12.5v.01"/>', key: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/>',
+  hand: '<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15a1.6 1.6 0 0 1 2.6-1.8L8 15.5"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', hook: '<path d="M12 3v11a4 4 0 0 1-8 0v-2l3 2M12 3h4"/>', moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  flame: '<path d="M12 21.5a6.5 6.5 0 0 0 6.5-6.5c0-4.5-3.5-6.5-4.5-11-2.5 2-3.5 4.5-3.5 6.5-1-.8-2-2-2.3-3.5C6.5 9.5 5.5 12 5.5 15a6.5 6.5 0 0 0 6.5 6.5z"/>',
+  pen: '<path d="M4 20h4L19.5 8.5l-4-4L4 16zM13.5 6.5l4 4"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  gate: '<path d="M5 21V9a7 7 0 0 1 14 0v12M3 21h18M12 17V9M9 12l3-3 3 3"/>', job: '<path d="M9 3.5h6v3H9zM7 5H5v16h14V5h-2M8.5 11.5h7M8.5 15.5h5"/>',
+  store: '<path d="M5 8h14l-1.2 13H6.2zM9 8V6a3 3 0 0 1 6 0v2"/>', bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 11.5h.01"/>',
+  agency: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M3 13h18M12 12v2"/>', box: '<path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5zM3.5 8 12 12.5 20.5 8M12 12.5V21"/>',
+  leaf: '<path d="M12 21v-8M12 13c0-4.5 3-8 8.5-8 0 5.5-3.5 8.5-8.5 8M12 15c0-3.5-2.5-6-7.5-6 0 4.5 3 6.5 7.5 6"/>', star: '<path d="M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z"/>',
+  car: '<path d="M4.5 16.5V12l2-5.5h11l2 5.5v4.5zM3 12h18M7 16.5v2.5M17 16.5v2.5M7.5 13.5h.01M16.5 13.5h.01"/>',
+  ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+};
+const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -114,7 +142,7 @@ const FEATS = [
   ['skill', 'Practised hand', 'Reach level 5 in any skill', () => Object.keys(SKILLS).some(k => skillLvl(k) >= 5)],
   ['rare', 'Trophy hunter', 'Defeat a rare creature', () => (P.stats.rares || 0) >= 1],
   ['angler', 'Angler', 'Catch 10 fish', () => (P.stats.fish || 0) >= 10],
-  ['merchant', 'Haggler', 'Earn 50 coins by selling', () => (P.stats.sold || 0) >= 50],
+  ['merchant', 'Haggler', 'Earn $50 by selling', () => (P.stats.sold || 0) >= 50],
   ['party', 'Better together', 'Invite someone to your party', () => !!P.stats.partied],
   ['gift', 'Generous', 'Give 5 gifts to other players', () => (P.stats.gifts || 0) >= 5],
   ['folk', 'Friend of the camp', 'Finish 8 quests for the camp folk', () => (P.stats.npcDone || 0) >= 8],
@@ -319,7 +347,7 @@ const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' &
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
 const BINDS = [['up', 'Move up', 'KeyW'], ['down', 'Move down', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['attack', 'Attack', 'Space'], ['dash', 'Dash', 'ShiftLeft'],
-  ['use', 'Use / talk', 'KeyE'], ['storm', 'Storm strike', 'KeyQ'], ['tonic', 'Red tonic', 'KeyH'], ['ride', 'Ride', 'KeyR'], ['menu', 'Menu', 'KeyB'], ['map', 'Map', 'KeyM'], ['recentre', 'Camera behind', 'KeyV']];
+  ['use', 'Action / talk', 'KeyE'], ['storm', 'Burst', 'KeyQ'], ['jump', 'Jump', 'KeyX'], ['tonic', 'Red tonic', 'KeyH'], ['ride', 'Ride', 'KeyR'], ['menu', 'Backpack', 'KeyB'], ['map', 'Map', 'KeyM'], ['phone', 'Phone', 'KeyP'], ['recentre', 'Camera behind', 'KeyV']];
 let bindWait = null;
 const keyName = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Arrow', '↑ ').replace('Space', 'Space');
 function bindMap() { const m = {}; for (const [k, , d] of BINDS) { const c = (SET.binds || {})[k]; if (c && c !== d) m[c] = d; } return m; }
@@ -333,22 +361,26 @@ addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true; unlock();
   if (!started || P.dead) return;
+  if (photoOn) { if (e.code === 'Escape' || e.code === 'KeyP') photoMode(false); return; }
+  if (phoneOpen()) { if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab') { closePhone(); e.preventDefault(); } else if (e.code === 'KeyM') phoneLaunch('map'); else if (e.code === 'KeyB') phoneLaunch('bag'); return; }
   if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
     const i = TABS.indexOf(menuTab);
     if (e.code === 'ArrowRight' || e.code === 'KeyE') setTab(TABS[(i + 1) % TABS.length]);
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') setTab(TABS[(i + TABS.length - 1) % TABS.length]);
     else if (/^Digit[1-6]$/.test(e.code)) setTab(TABS[+e.code.slice(5) - 1]);
-    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab') { toggleBag(false); e.preventDefault(); }
+    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab') { toggleBag(false); e.preventDefault(); if (e.code === 'Escape') backToPhone(); else phoneBack = false; }
     else if (e.code === 'KeyM') { toggleBag(false); toggleMap(true); }
     return;
   }
-  if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') toggleMap(false); else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
+  if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') { toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
   if (buildOn && aimC && /^(Key[WASD]|Arrow)/.test(e.code) && performance.now() - aimAt > 1500) aimC = null; // walking with the keys: go back to the tile you face
   if (buildOn && e.code === 'KeyQ') { const t = buildTile(), w = pieceAt(t.tx, t.ty), k = w && (w.piece || 'wall'); if (k && groupOf(k)) { buildGroup = groupOf(k); setPiece(k); } return; } // pick the piece you point at
   if (buildOn && /^Digit[1-9]$/.test(e.code)) { const k = GROUPS.find(g => g[0] === buildGroup)[2][+e.code.slice(5) - 1]; if (k) setPiece(k); return; }
   if (buildOn && e.code === 'KeyR') { setGroup(GROUPS[(GROUPS.findIndex(g => g[0] === buildGroup) + 1) % GROUPS.length][0]); return; }
   if (buildOn && e.code === 'KeyX') { setPiece('remove'); return; }
+  if (e.code === 'KeyX') jump();
+  if (e.code === 'KeyP') { openPhone(); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
   if (e.code === 'KeyL' || e.code === 'KeyQ') storm();
@@ -361,9 +393,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) closeJournal(); else openJournal(); }
+  if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
-  if (e.code === 'Escape') { closeJournal(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
+  if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyR' && !buildOn) { ride(); return; }
@@ -403,13 +435,26 @@ let sprintHold = 0;
 function sprintWant(dt, mag) {
   const tilt = Math.max(stick.tilt, padTilt);
   sprintHold = SET.sprint !== false && tilt > 0.97 ? sprintHold + dt : 0;
-  return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35);
+  if (sprintLock) { sprintIdle = mag > 0.1 ? 0 : sprintIdle + dt; if (sprintIdle > 1.2) setSprint(false); } // the Sprint button stays on while you keep moving
+  return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35 || sprintLock);
 }
+let sprintLock = false, sprintIdle = 0;
+function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
+// jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
+function jump() {
+  if (P.car) return;
+  if (P.dead || P.art || P.riding || buildOn || P.jT > 0 || P.dashT > 0 || traveling) return;
+  const [ix, iy] = moveIn(), m = Math.hypot(ix, iy), a = m > 0.1 ? Math.atan2(iy, ix) : P.angle, want = m > 0.1 ? 22 + 14 * (P.sprintK || 0) : 0;
+  let d = 0; for (let k = want; k >= 4; k -= 2) { const lx = P.x + Math.cos(a) * k, ly = P.y + Math.sin(a) * k; if (blocked(lx, ly, 4)) continue; let ok = true; for (let q = 2; q < k && ok; q += 2) if (blocked(P.x + Math.cos(a) * q, P.y + Math.sin(a) * q, 3, true)) ok = false; if (ok) { d = k; break; } }
+  P.jx0 = P.x; P.jy0 = P.y; P.jx1 = P.x + Math.cos(a) * d; P.jy1 = P.y + Math.sin(a) * d; P.jD = P.jT = 0.44; P.jH = 1.1; P.stuck = 0; sfx('jump'); buzz(8);
+}
+// eat the best food you carry (the quick slot); the action button still eats when there is nothing else to do
+function eatBest() { if (P.dead || P.art) return; if (!EAT_ORDER.some(eatItem)) { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); } renderInv(); }
 // floating joystick on the move side (left, or right in the left-handed layout): it appears under your thumb, uses the same
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open');
+const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open');
 const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 function stickSize() { R = Math.round(50 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
@@ -451,14 +496,15 @@ const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
+for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
+$('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('phone'); $('#phShot').innerHTML = '<i></i>';
 tap('#bTonic', () => quaff()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
+tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
-$('#bBag').addEventListener('click', () => { sfx('ui'); toggleBag(); }); $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); });
+$('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
-$('#mini').addEventListener('click', () => toggleMap()); $('#mapClose').addEventListener('click', () => toggleMap(false));
+$('#mini').addEventListener('click', () => toggleMap()); $('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
 $('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
-$('#mute').addEventListener('click', () => { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; });
-$('#mute').textContent = isMuted() ? '♪ off' : '♪ on';
 // tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
 let holdAtk = false, mouseAtk = false;
 $('#bAtk').addEventListener('touchstart', () => holdAtk = true, { passive: true });
@@ -547,14 +593,14 @@ function gainXP(n) {
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp;
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
-    sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New sword art: ${art.name}${art.key > 3 ? ' · set it in MENU' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (MENU → Status)', 'level', 2800);
+    sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
     chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys');
   }
 }
 function give(item, n, x, y, quiet) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
-  if (!quiet) float(x + rand(-3, 3), y, `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
+  if (!quiet) float(x + rand(-3, 3), y, item === 'coin' ? `+$${n}` : `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
   sfx(item === 'coin' ? 'coin' : 'pickup'); if (!quiet) buzz(5); renderInv();
 }
 function checkQuest() {
@@ -599,6 +645,7 @@ function attack() {
   doAttack();
 }
 function doAttack() {
+  if (P.car) return;
   if (P.riding) ride(false);
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
@@ -711,7 +758,7 @@ function damage(e, n, a, o = {}) {
     if (e.warden) { give('coin', 10, e.x, e.y - 30); }
     else if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
     else if (e.kind !== 'hare' && Math.random() < 0.025) dropTrinket(e.x, e.y);
-    { const c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+' + c + ' coin' + (c > 1 ? 's' : ''), '#48f5d6'); } }
+    { const c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); } }
     if (e.kind === 'slime') give('gel', 1 + (Math.random() < 0.3 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'shade') give('essence', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'hare') { P.stats.hares++; give('meat', 1, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
@@ -732,6 +779,7 @@ function hurt(n, fx, fy) {
   if (P.hp <= 0) die();
 }
 function dash() {
+  if (P.car) return;
   if (P.dead) return;
   if (P.dashCd > 0 || P.art) { P.dashBuf = 0.22; return; } // buffered like the sword
   P.dashBuf = 0;
@@ -762,7 +810,7 @@ function artTarget() { // arts lock on to the nearest foe in a wide circle, not 
   return best;
 }
 function useArt(id) {
-  const A = ARTS[id]; if (!A || P.dead || !started || paused) return;
+  const A = ARTS[id]; if (!A || P.dead || !started || paused || P.car) return;
   if (P.art) { if (artOpen(A) && !(P.cd[id] > 0)) { P.artBuf = id; P.artBufT = 0.4; } return; } // pressed while another art plays: it follows straight after
   if (!artOpen(A)) { toast(`${A.name}: ${artNeed(A)}.`, 1600); sfx('deny'); return; }
   if (P.cd[id] > 0) { float(P.x, P.y - 34, `${Math.ceil(P.cd[id])}s`, '#9fb0c8'); sfx('deny'); return; }
@@ -917,19 +965,19 @@ function updateBoss(dt) {
       } else if (FLOOR === 5) {
         P.stats.lattice = (P.stats.lattice || 0) + 1; dropTrinket(P.x, P.y, 3);
         shatter(b.x, b.y - 36, ['#ffd23a', '#ffffff', '#c8a868', '#7a62c4', '#efe6f4', '#ffe08a'], 120, true); flash = 0.9; shake(0.6);
-        banner('FLOOR BOSS DEFEATED', 'THE LATTICE FALLS', `+600 XP · 150 coins${first ? ' · the grey door is open' : ''}`, 'clear', 4800);
+        banner('FLOOR BOSS DEFEATED', 'THE LATTICE FALLS', `+600 XP · $150${first ? ' · the grey door is open' : ''}`, 'clear', 4800);
         give('essence', 30, b.x, b.y - 40); give('coin', 150, b.x, b.y - 52); gainXP(600);
         chat('', 'The Lattice lost count.', 'sys');
       } else if (FLOOR === 4) {
         P.stats.mirrors = (P.stats.mirrors || 0) + 1; dropTrinket(P.x, P.y, 3);
         shatter(b.x, b.y - 36, ['#ffffff', '#c4ccec', '#ffd23a', '#9aa6c4', '#e8f3ff', '#5484c4'], 100, true); flash = 0.7; shake(0.5);
-        banner('FLOOR BOSS DEFEATED', 'VICTORY', `+420 XP · 90 coins${first ? ' · Floor 4 is cleared' : ''}`, 'clear', 4200);
+        banner('FLOOR BOSS DEFEATED', 'VICTORY', `+420 XP · $90${first ? ' · Floor 4 is cleared' : ''}`, 'clear', 4200);
         give('essence', 24, b.x, b.y - 40); give('coin', 90, b.x, b.y - 52); give('iron', 10, b.x, b.y - 30); gainXP(420);
         chat('', 'The Mirror cracked from edge to edge.', 'sys');
       } else if (FLOOR === 3) {
         P.stats.tides = (P.stats.tides || 0) + 1; dropTrinket(P.x, P.y, 3);
         shatter(b.x, b.y - 36, ['#1f6c68', '#3fa094', '#b9b4cc', '#bfe6ff', '#ffffff', '#123f46'], 90, true); flash = 0.6; shake(0.5);
-        banner('FLOOR BOSS DEFEATED', 'VICTORY', `+320 XP · 60 coins${first ? ' · Floor 3 is cleared' : ''}`, 'clear', 4200);
+        banner('FLOOR BOSS DEFEATED', 'VICTORY', `+320 XP · $60${first ? ' · Floor 3 is cleared' : ''}`, 'clear', 4200);
         give('essence', 20, b.x, b.y - 40); give('coin', 60, b.x, b.y - 52); give('iron', 8, b.x, b.y - 30); gainXP(320);
         chat('', 'The Tide Warden sank back into the water.', 'sys');
       } else {
@@ -1150,7 +1198,7 @@ function travel(f) {
     banner('FLOOR ' + f, FLOORS[f].name.toUpperCase(), FLOORS[f].sub, '', 3400); jlog(`Came to Floor ${f}, ${FLOORS[f].name}.`);
     const fresh = Object.values(ARTS).filter(a => a.floor === f && artOpen(a) && !P.feats['art_' + a.key]);
     for (const a of fresh) P.feats['art_' + a.key] = true;
-    if (fresh.length) banner('NEW SWORD ARTS', fresh.map(a => a.name).join(' · '), 'Set them in MENU → Sword arts, or press 4 and 5', 'level', 3200);
+    if (fresh.length) banner('NEW SKILLS', fresh.map(a => a.name).join(' · '), 'Set them in Phone → Skills, or press 4 and 5', 'level', 3200);
     chat('', `${P.name} reached Floor ${f}, ${FLOORS[f].name}.`, 'sys');
   }, () => enterFloor(f));
 }
@@ -1177,7 +1225,9 @@ function useAction() {
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
+  if (P.car) return { k: 'Exit' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
+  { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) return { k: 'Drive', cr }; }
   { const hs = !boss && world.town && world.town.houses.find(h => h.kind !== 'home' && h.kind !== 'tower' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) return { k: { guild: 'Guild', inn: 'Rest', smith: 'Forge', store: 'Shop' }[hs.kind], hs }; }
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
   const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) return { k: 'Open', ca };
@@ -1205,14 +1255,16 @@ function use() {
   if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
   if (a.k === 'Fish') { castLine(a.w); return; }
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
+  if (a.k === 'Drive') { enterCar(a.cr); return; }
+  if (a.k === 'Exit') { exitCar(); return; }
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
   if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn); shopOn = true; talkKey = ''; renderTalk(); return; }
-  if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A bed and a hot meal cost ${c} coins.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
-    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; flash = 0.25; sfx('rest'); banner('THE INN', 'WELL RESTED', `−${c} coins · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the inn.'); renderInv(); save(); return; }
+  if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A room and a hot meal cost $${c}.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
+    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; flash = 0.25; sfx('rest'); banner('THE HOTEL', 'WELL RESTED', `−$${c} · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the hotel.'); renderInv(); save(); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
   if (a.k === 'Sleep') {
@@ -1304,6 +1356,7 @@ function craft(id) {
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
 const ITEM_TIER = { iron: 2, cooked: 2, fish: 2, cfish: 2, pepper: 2, hide: 2, essence: 3, ember: 3, tonic: 3, rod: 3, coin: 3, cinder: 4, antler: 5, lantern: 5 }; // 1 grey, 2 green, 3 blue, 4 purple, 5 gold
 const ICON_URL = {}; for (const k of ITEMS) ICON_URL[k] = icon(k).toDataURL();
+ICON_URL.coin = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2.5' y='8' width='27' height='16' rx='3.5' fill='#23a58e' stroke='#c9fff3' stroke-width='1.6'/><circle cx='16' cy='16' r='5.2' fill='#137462'/><path d='M18 13.6c-.5-.7-1.3-1-2.1-1-1.2 0-2 .6-2 1.5 0 2 4.3 1.1 4.3 3.3 0 .9-.9 1.6-2.2 1.6-1 0-1.8-.4-2.3-1.1M16 11.5v9' stroke='#eafff9' stroke-width='1.3' fill='none' stroke-linecap='round'/></svg>"); // cash: a teal note, not a gold coin
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
   $('#inv').innerHTML = have.map(k => `<span class="slot ${k === 'lantern' ? 'gold' : ''}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></span>`).join('');
@@ -1376,7 +1429,7 @@ function buildPlace() {
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
-function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bBuild').classList.toggle('on', on); $('#bAtk').textContent = on ? '✚' : '⚔'; sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: walk freely. The piece floats in front of you. Press ✚ to place, hold it and walk to lay a row, or tap the ground.' : 'Build mode: walk freely. Space places in front of you, or click the ground. Hold to lay a row. Right-drag turns the view.', 4200); }
+function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bAtk').setAttribute('aria-label', on ? 'Place piece' : 'Attack'); renderPhone(); sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: walk freely. The piece floats in front of you. Press ✚ to place, hold it and walk to lay a row, or tap the ground.' : 'Build mode: walk freely. Space places in front of you, or click the ground. Hold to lay a row. Right-drag turns the view.', 4200); }
 function renderBuild() { // three groups of pieces, with Remove always at the end
   const btn = (p, i) => { const locked = p.need && !p.need(), ok = !locked && Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
     return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
@@ -1385,7 +1438,6 @@ function renderBuild() { // three groups of pieces, with Remove always at the en
 }
 function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][0]); }
 $('#buildbar').addEventListener('click', e => { if (e.target.closest('[data-done]')) { toggleBuild(false); return; } const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
-$('#bBuild').addEventListener('click', () => toggleBuild());
 /* chests: tap a stack to move it between your bag and the chest */
 let chestOpen = null, sleeping = false;
 function closeChest() { chestOpen = null; $('#chestbox').classList.remove('open'); }
@@ -1427,7 +1479,7 @@ function endRaid(won) {
   chat('', 'The camp is safe.', 'sys');
   if (!here) { toast('The camp held without you.'); return; }
   const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; addRep(15); give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
-  banner('WORLD EVENT', 'CAMP DEFENDED', `+${coins} coins · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
+  banner('WORLD EVENT', 'CAMP DEFENDED', `+$${coins} · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
   setTimeout(() => botSay(pick(bots), pick(['we held!', 'gg all', 'that was close', 'nice work everyone'])), 900);
 }
 function raidTick(dt) {
@@ -1508,6 +1560,42 @@ function ride(on = !P.riding) {
   if (on && (boss || trial || duel || P.dead)) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
   P.riding = on; sfx(on ? 'pickup' : 'ui'); burst(P.x, P.y - 4, '#eef5fc', 8, 30, 0.4); if (on) { P.stats.rides = (P.stats.rides || 0) + 1; float(P.x, P.y - 40, 'Mounted', '#cfeaff'); }
 }
+/* ---------- cars: any parked car in the city can be driven. The stick says where you want to go (from the camera, like
+   walking): the car speeds up toward it and turns as fast as its speed allows; pull the stick back to brake, hold it back
+   to reverse. Sprint is a boost. Walls and other cars stop you hard; foes in the road get knocked flying ---------- */
+const CAR_NAME = { sedan: 'Sedan', 'sedan-sports': 'Sports coupe', suv: 'SUV', 'suv-luxury': 'Luxury SUV', van: 'Van', 'hatchback-sports': 'Hot hatch', taxi: 'Taxi', truck: 'Pickup', police: 'Police cruiser' };
+const CAR_MAX = { 'sedan-sports': 330, 'hatchback-sports': 310, 'suv-luxury': 290, police: 320, van: 230, truck: 250 };
+function enterCar(o) {
+  if (P.dead || P.art || P.jT > 0) return; if (P.riding) ride(false);
+  o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
+  P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0 };
+  P.x = o.x; P.y = o.y; P.vx = P.vy = 0; closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
+  toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, Sprint to boost.`);
+}
+function exitCar() {
+  const c = P.car; if (!c) return; if (Math.abs(c.v) > 90) { toast('Slow down first.'); sfx('deny'); return; }
+  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false };
+  P.car = null; world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
+  for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
+  unstick(); sfx('door');
+}
+function drive(dt) {
+  const c = P.car; let [ix, iy] = moveIn(); const mag = Math.min(1, Math.hypot(ix, iy)), boost = sprintWant(dt, mag) ? 1.3 : 1;
+  let target = 0, turn = 0;
+  if (mag > 0.12) { const want = Math.atan2(ix, iy), d = Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a));
+    if (Math.abs(d) < 2.0 || c.v > 60) { target = Math.abs(d) > 1.7 ? 0 : c.max * boost * mag * (1 - Math.min(0.6, Math.abs(d) * 0.35)); turn = d; } // ahead or to the side: drive and steer; straight back while moving: brake
+    else { const b = Math.atan2(Math.sin(want - c.a - Math.PI), Math.cos(want - c.a - Math.PI)); target = -c.max * 0.38 * mag; turn = b; } } // back while stopped: reverse
+  const brake = target * c.v < 0 || Math.abs(target) < Math.abs(c.v); c.v += clamp(target - c.v, -(brake ? 420 : 170) * dt, (brake ? 420 : 170 * boost) * dt);
+  const grip = Math.min(1, Math.abs(c.v) / 70) * (2.4 - Math.min(1, Math.abs(c.v) / c.max) * 0.9), dA = clamp(turn, -grip * dt, grip * dt) * Math.sign(c.v || 1);
+  c.a += c.v >= 0 ? dA : -dA; c.steer += (clamp(turn * 1.5, -1, 1) - c.steer) * Math.min(1, dt * 8);
+  const fx = Math.sin(c.a), fy = Math.cos(c.a), dx = fx * c.v * dt, dy = fy * c.v * dt, x0 = P.x, y0 = P.y; c.crashT -= dt;
+  const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1);
+  if (!r3hit) move(P, dx, dy, 9);
+  const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
+  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
+  P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
+  if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); }
+}
 /* ---------- the elk run: eight glowing gates in a loop round the camp, ridden in order against the clock ---------- */
 let run = null;
 function startRun() {
@@ -1536,7 +1624,7 @@ function updateRun() {
       const secs = Math.round(t * 10) / 10, best = P.stats.runBest, first = !best;
       if (!best || secs < best) P.stats.runBest = secs;
       const xp = 30 + FLOOR * 10; gainXP(xp); if (first) P.inv.coin = (P.inv.coin || 0) + 20;
-      banner('ELK RUN · DONE', secs + ' SECONDS', !best ? `First run! +${xp} XP · +20 coins` : secs < best ? `New best, ${(best - secs).toFixed(1)}s faster · +${xp} XP` : `Best ${best}s · +${xp} XP`, '', 3000);
+      banner('ELK RUN · DONE', secs + ' SECONDS', !best ? `First run! +${xp} XP · +$20` : secs < best ? `New best, ${(best - secs).toFixed(1)}s faster · +${xp} XP` : `Best ${best}s · +${xp} XP`, '', 3000);
       sfx('level'); chat('', `${P.name} rode the elk run in ${secs}s.`, 'sys'); run = null; renderInv(); checkFeats(); save();
     }
   }
@@ -1578,10 +1666,10 @@ function mkTrinket(minR = 0) {
 }
 function dropTrinket(x, y, minR = 0) {
   const t = mkTrinket(minR), list = (P.stats.trinkets ||= []);
-  if (list.length >= 12) { const c = 5 * (t.r + 1); give('coin', c, x, y - 20); toast(`Trinket pouch full: ${t.n} became ${c} coins.`); return; }
+  if (list.length >= 12) { const c = 5 * (t.r + 1); give('coin', c, x, y - 20); toast(`Trinket pouch full: ${t.n} became $${c}.`); return; }
   list.push(t); if (P.stats.wornI == null) P.stats.wornI = -1;
   float(x, y - 26, t.n, RARITY[t.r][1], true); sfx('quest'); burst(x, y - 10, RARITY[t.r][1], 14, 50, 0.8, -20); rings.push({ x, y, life: 0.5, max: 0.5, r: 22, col: RARITY[t.r][1] });
-  toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from MENU → Items.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys'); save();
+  toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from Phone → Backpack.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys'); save();
 }
 function wearTrinket(i) { // one at a time; max HP moves with it
   const old = worn(); if (old && old.s === 'hp') { P.maxHp -= old.v; P.hp = Math.min(P.hp, P.maxHp); }
@@ -1597,7 +1685,7 @@ function festGift() {
   if (!FEST) return; const today = new Date().toDateString(); if (P.stats.festDay === today) return;
   P.stats.festDay = today; P.stats.fest = (P.stats.fest || 0) + 1;
   P.inv.coin = (P.inv.coin || 0) + 15; P.inv.cooked = (P.inv.cooked || 0) + 2; P.inv.tonic = (P.inv.tonic || 0) + 1;
-  setTimeout(() => { banner('FROSTFEST', 'A GIFT AT THE SHRINE', '+15 coins · 2 cooked meals · a red tonic. Come back tomorrow for another.', 'level', 3600); sfx('quest'); chat('', 'Frostfest: the camp has strung lights round the shrine.', 'sys'); renderInv(); save(); }, 2400);
+  setTimeout(() => { banner('FROSTFEST', 'A GIFT AT THE SHRINE', '+$15 · 2 cooked meals · a red tonic. Come back tomorrow for another.', 'level', 3600); sfx('quest'); chat('', 'Frostfest: the camp has strung lights round the shrine.', 'sys'); renderInv(); save(); }, 2400);
 }
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
@@ -1761,7 +1849,6 @@ function closeChat() { $('#chatbar').classList.remove('open'); $('#chatIn').blur
 $('#chatbar').addEventListener('submit', e => { e.preventDefault(); say($('#chatIn').value); closeChat(); });
 $('#chatbar').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if (b) { doEmote(b.dataset.emo); closeChat(); } else if (e.target.closest('#chatX')) closeChat(); });
 $('#chatIn').addEventListener('keydown', e => { if (e.code === 'Escape') closeChat(); e.stopPropagation(); });
-$('#bChat').addEventListener('click', () => $('#chatbar').classList.contains('open') ? closeChat() : openChat());
 $('#party').addEventListener('click', e => { const el = e.target.closest('[data-who]'); if (!el) return; const w = bots.find(b => b.name === el.dataset.who) || [...net.peers.values()].find(p => p.id === el.dataset.who); if (w) openSocial(w); });
 /* ---------- the camp folk: each has a chain of quests. Walk up, Talk, accept, come back when it is done ---------- */
 const NPC_DEFS = {
@@ -1781,7 +1868,7 @@ const NPC_DEFS = {
     { id: 'bram', name: 'Old Bram', role: 'Carpenter', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
       idle: 'Measure twice, cut once, then blame the wood.', quests: [
         { id: 'b1', title: 'Four walls', t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
-          offer: 'You are sleeping on the ground? No. Open BUILD and put up eight pieces of anything: floor, walls, a door. I want to see sawdust.', wait: 'Tap BUILD, pick a piece, then tap the ground. Drag for a whole row.', done: 'Hah, look at that. Crooked, but it stands. Here is wood for the rest.' },
+          offer: 'You are sleeping on the ground? No. Open Build on your phone and put up eight pieces of anything: floor, walls, a door. I want to see sawdust.', wait: 'Phone → Build, pick a piece, then tap the ground. Drag for a whole row.', done: 'Hah, look at that. Crooked, but it stands. Here is wood for the rest.' },
         { id: 'b2', title: 'A real bed', t: 'own', key: ['hbed'], n: 1, goal: 'Build a bed (needs a workbench)', xp: 60, gift: [['stone', 6]],
           offer: 'A bedroll is not a bed. Build a workbench first, then a bed beside it. You wake where your bed is, and a night in it sharpens you for the next day.', wait: 'The workbench is in the Yard tab. The bed is in Home and wants hides.', done: 'Now that is a bed. Sleep in it at night and you learn faster come morning.' },
         { id: 'b3', title: 'A place for things', t: 'own', key: ['chest'], n: 1, goal: 'Build a chest', xp: 50, gift: [['wood', 8]],
@@ -1797,7 +1884,7 @@ const NPC_DEFS = {
         { id: 'n2', title: 'Frostberries', t: 'deliver', key: 'berry', n: 6, goal: 'Bring 6 frostberries', xp: 45, gift: [['cooked', 3]],
           offer: 'The blue berries on the bushes: bring me six. They keep all winter and they stop the stew tasting only of hare.', wait: 'Hit a berry bush to pick it. They grow back.', done: 'Lovely. Sharp as a slap. Here, a proper meal.' },
         { id: 'n3', title: 'Grow your own', t: 'own', key: ['plot'], n: 2, goal: 'Plant 2 garden plots', xp: 60, gift: [['berry', 6]],
-          offer: 'Picking bushes is for visitors. Plant two garden plots by your house. A plot costs one wood and one berry and gives three berries back, again and again.', wait: 'Plots are in the Yard tab of BUILD.', done: 'A gardener! We will make a cook of you yet.' },
+          offer: 'Picking bushes is for visitors. Plant two garden plots by your house. A plot costs one wood and one berry and gives three berries back, again and again.', wait: 'Plots are in the Yard tab of Build (on your phone).', done: 'A gardener! We will make a cook of you yet.' },
         { id: 'n4', title: 'Through the night', t: 'survive', n: 1, goal: 'Survive until dawn', xp: 80, gift: [['cooked', 4]],
           offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
   ],
@@ -1826,7 +1913,7 @@ const NPC_DEFS = {
       ] },
   ],
   2: [
-    { id: 'vara', shop: { 'pet:wisp': 70, tonic: 15, cooked: 8, iron: 14, ember: 9, cinder: 20 }, name: 'Vara', role: 'Cinder-smith', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
+    { id: 'vara', shop: { 'pet:wisp': 70, tonic: 15, cooked: 8, iron: 14, ember: 9, cinder: 20 }, name: 'Vara', role: 'Workshop owner', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
       idle: 'Everything here is either on fire or about to be.', quests: [
         { id: 'v1', title: 'Sparks', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 80, gift: [['ember', 3]],
           offer: 'You climbed. Good. The ember sprites keep drifting into my forge and lighting things I did not want lit. Put out four.', wait: 'They spit fire in a line. Keep moving sideways.', done: 'Quieter already. Keep these embers, they burn hot.' },
@@ -2176,7 +2263,7 @@ function renderTalk() {
   face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done;
-  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · <img src="${ICON_URL.coin}" alt="">${Math.round(q.xp / 5)} coins${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   if (q && q.choice && st !== 'offer') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button>'; return; }
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
@@ -2190,14 +2277,14 @@ const price = c => Math.max(1, Math.round(c * (1 - repRank() * 0.05)));
 const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for hire'], ['C', 260, 'Pathfinder'], ['B', 480, 'Veteran'], ['A', 800, 'Elite'], ['S', 1300, 'Legend']];
 const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
 const guildPay = n => Math.round(n * (1 + guildRank() * 0.12));
-function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} guild points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('ADVENTURERS’ GUILD', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +${prize} coins`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} in the Adventurers’ Guild.`, 'sys'); jlog(`The guild raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
+function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
-  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have <img src="${ICON_URL.coin}" alt="coins"> ${P.inv.coin || 0}</small>`;
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have $${P.inv.coin || 0}</small>`;
   $('#talkText').textContent = '';
-  const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em><img src="${ICON_URL.coin}" alt="coins">${price}</em></button>`;
+  const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em>$${price}</em></button>`;
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
   $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, price(v), 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>${buyback.length ? `<small>Buy back · your last sales, at the price you got</small><div class="sgrid">${[...new Set(buyback)].map(k => row(k, SELL[k], 'back', buyback.filter(b => b === k).length)).join('')}</div>` : ''}`;
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
@@ -2208,7 +2295,7 @@ $('#talk').addEventListener('click', e => {
   if (back) { const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
-    if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or MENU → Status, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
+    if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -2277,7 +2364,7 @@ function jobsNow() {
   for (let i = 0; i < 3; i++) if (!list[i]) list[i] = rollJob(list);
   return list;
 }
-function openJobs(o) { $('#jobbox header b').textContent = o && o.guild ? '🛡 Adventurers’ Guild' : '📋 Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
+function openJobs(o) { $('#jobbox header b').textContent = o && o.guild ? 'Agency · jobs' : 'Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
 function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
 // the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
 const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed camp fires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
@@ -2292,14 +2379,14 @@ function renderJobs() {
   if (!jobsOpen) return;
   const bo = bounty(), bok = bo.p >= bo.B[2];
   const gr = guildRank(), gp = P.stats.gp || 0, gtop = gr === GUILD.length - 1;
-  $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} guild points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · <img src="${ICON_URL.coin}" alt="">60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
-    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · <img src="${ICON_URL.coin}" alt="">${guildPay(4 + FLOOR * 3)} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+  $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} agency points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · $60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · $${guildPay(4 + FLOOR * 3)} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
   $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
 }
 $('#jobbox').addEventListener('click', e => {
   if (e.target.closest('#jobClose')) { closeJobs(); sfx('ui'); return; }
   if (e.target.closest('[data-bounty]') && jobsOpen) { const bo = bounty(); if (bo.st.claimed || bo.p < bo.B[2]) return; bo.st.claimed = true; P.stats.bounties = (P.stats.bounties || 0) + 1; addRep(10); addGp(40);
-    give('coin', 60, jobsOpen.x, jobsOpen.y - 32); dropTrinket(jobsOpen.x, jobsOpen.y, 2); gainXP(150); sfx('level'); banner('WEEKLY BOUNTY', 'CLAIMED', `${bo.B[1]} · +150 XP · 60 coins · a rare trinket`, 'level', 3000); chat('', `${P.name} claimed the weekly bounty.`, 'sys'); renderJobs(); renderInv(); checkFeats(); save(); return; }
+    give('coin', 60, jobsOpen.x, jobsOpen.y - 32); dropTrinket(jobsOpen.x, jobsOpen.y, 2); gainXP(150); sfx('level'); banner('WEEKLY BOUNTY', 'CLAIMED', `${bo.B[1]} · +150 XP · $60 · a rare trinket`, 'level', 3000); chat('', `${P.name} claimed the weekly bounty.`, 'sys'); renderJobs(); renderInv(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-job]'); if (!b || !jobsOpen) return;
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
@@ -2340,7 +2427,7 @@ function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.po
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
 const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), fgate: ART.fgate.toDataURL(), bridge: ART.bridge.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), ...Object.fromEntries([...DECOR].map(k => [k, ART[k].toDataURL()])), remove: icon('pick').toDataURL() };
-const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Character', items: 'Inventory', arts: 'Sword Arts', craft: 'Crafting', feats: 'Achievements', system: 'Settings' };
+const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Profile', items: 'Backpack', arts: 'Skills', craft: 'Crafting', feats: 'Trophies', system: 'Settings' };
 let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
 let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
 for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) ICON_URL[k] = icon(k).toDataURL();
@@ -2380,7 +2467,7 @@ function setTab(t) {
 }
 document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderBag() {
-  $('#bBag').classList.toggle('has', gearReady() > 0);
+  phoneBadge('bag', gearReady() > 0);
   if (!$('#bag').classList.contains('open')) return;
   $('#mName').textContent = P.name || 'You';
   $('#mSub').textContent = `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
@@ -2416,7 +2503,7 @@ const MENU = {
     </div><div>
       <div class="sec">Quest</div>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${Math.round(x.xp / 5)} coins</small><div class="titles qbtns"><button class="chip ${P.track === n.id ? 'on' : ''}" data-track="${n.id}">${P.track === n.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
+      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.track === n.id ? 'on' : ''}" data-track="${n.id}">${P.track === n.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
@@ -2439,7 +2526,7 @@ const MENU = {
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>Eat</button>` : ''}</div>`;
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
-    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for coins">${5 * (t.r + 1)}c</button></div>`).join('');
+    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
     return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? petName(k) : 'None'}</button>`).join('')}</div>${P.stats.pet ? (() => { const k = P.stats.pet, l = petLvl(k), nx = l < 10 ? 4 * l * l : 0; return `<div class="qcard box pet-card"><b>${petName(k)} <em>Lv ${l} ${PETS[k][0] !== petName(k) ? '· ' + PETS[k][0] : ''}</em></b><small>${PETS[k][1]}${k === 'hare' ? ` · digs ${Math.round((l - 1) * 12)}% faster` : ` · light +${(l - 1) * 5}`}</small>${l < 10 ? `<div class="qbar"><i style="width:${pct(petXp(k) - 4 * (l - 1) ** 2, nx - 4 * (l - 1) ** 2)}"></i></div><small>${petXp(k)} / ${nx} slain together</small>` : '<small>Max level</small>'}<div class="titles qbtns"><button class="chip" data-petname="${k}">✎ Rename</button></div></div>`; })() : ''}` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (gold ★) and bosses always drop one.</div>'}`;
   },
   arts() {
@@ -2487,7 +2574,7 @@ const MENU = {
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Journal opens itself', 'Your journal pops up when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
+      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Controls <em>touch · mouse · controller</em></div>
@@ -2507,22 +2594,22 @@ const MENU = {
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
-      <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr><tr><td>Sprint</td><td>stick to the rim · hold Shift · hold B</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>⚔ tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>DASH (goes where the stick points) · Shift · right-click · B</td></tr>
-        <tr><td>Sword arts</td><td>round buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Storm strike</td><td>⚡ · Q · Y</td></tr><tr><td>Use / talk / eat</td><td>the button that names it · E · X</td></tr>
-        <tr><td>Red tonic</td><td>🧪 · H · RT</td></tr><tr><td>Ride the elk</td><td>Status · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
-        <tr><td>Build mode</td><td>⚒ BUILD · F</td></tr><tr><td>Chat</td><td>💬 · Enter</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M · Start · Back</td></tr></table>
+      <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr><tr><td>Sprint</td><td>stick to the rim · hold Shift · hold B</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>big round button, tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>Dash button (goes where the stick points) · Shift · right-click · B</td></tr><tr><td>Jump</td><td>Jump button · X</td></tr><tr><td>Sprint</td><td>Sprint button (on until you stop) · hold Shift</td></tr>
+        <tr><td>Skills</td><td>the arc of three · 1 2 3 · LB RB LT</td></tr><tr><td>Burst</td><td>the pink ring, when full · Q · Y</td></tr><tr><td>Talk / open / enter</td><td>the action button that pops up · E · X</td></tr><tr><td>Eat</td><td>quick slot · E with nothing near</td></tr>
+        <tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
+        <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr></table>
       <div class="sec">Key bindings <em>tap one, then press a key</em></div>
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
         <details><summary>🔥 Staying alive</summary><p>Food and Warmth drain all the time. Eat with the gold button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If you fall, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
-        <details><summary>⚒ Building</summary><p>Press BUILD (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your camp. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
+        <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your camp. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
-        <details><summary>📜 Quests and the story</summary><p>Camp folk with a gold ! have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the gold arrow lead you to it. The job board by the shrine refills with small tasks for coins and camp standing.</p></details>
+        <details><summary>📜 Quests and the story</summary><p>Camp folk with a gold ! have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the gold arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
-        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Sword arts unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
+        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.32.0. Character models: CC0 VRoid samples by pixiv. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.33.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -2555,7 +2642,7 @@ $('#tabbody').addEventListener('click', e => {
   const us = t.closest('[data-ui]'); if (us) { SET.ui = +us.dataset.ui; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const cs = t.closest('[data-cset]'); if (cs) { SET[cs.dataset.cset] = +cs.dataset.v; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
-    if (st.dataset.set === 'sound') { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }
+    if (st.dataset.set === 'sound') { setMuted(!isMuted()); renderPhone(); }
     else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
     sfx('ui'); renderBag(); return;
   }
@@ -2824,6 +2911,7 @@ function update(dt) {
   if (P.dead) P.art = null;
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
   if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
+  else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
     let [ix, iy] = moveIn(); const mag = Math.hypot(ix, iy);
@@ -3134,8 +3222,8 @@ let questHtml = '';
 const ACT_NAMES = ['', 'Act I · Waking in Frostmere', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward'];
 let jTab = 'story', jNoteOpen = null, jNew = null;
 const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
-function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); $('#bJournal').classList.add('has'); }
-function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); $('#bJournal').classList.remove('has'); sfx(fresh ? 'page' : 'book'); renderJournal(); }
+function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); phoneBadge('msg', true); }
+function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
 function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const J_PAGES = {
@@ -3164,7 +3252,7 @@ const J_PAGES = {
     const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && !x.ch && nq().on[x.id]), offers = npcs.filter(n => { const x = npcQuest(n); return x && !x.ch && !nq().on[x.id]; });
     h += `<h4 class="jsec">Requests <em>${on.length} taken</em></h4>` + (on.map(([n, x]) => row('◆', x.title, (nqProg(x) >= x.n ? 'Return to ' : 'For ') + n.name + ' · ' + x.goal, nqProg(x), x.n, tr(x.id))).join('') + offers.map(n => row('!', `${n.name} has a request`, 'Look for the gold ! at the camp', 0, 1, '', 'offer')).join('') || '<p class="jempty">Nobody needs anything right now.</p>');
     h += `<h4 class="jsec">Job board <em>${P.stats.jobsDone || 0} done</em></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
-    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · 60 coins · a rare trinket', bo.p, bo.B[2]);
+    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · $60 · a rare trinket', bo.p, bo.B[2]);
     return h;
   },
   notes() {
@@ -3176,27 +3264,34 @@ const J_PAGES = {
 };
 function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
 $('#journal').addEventListener('click', e => { const t = e.target;
-  if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); return; }
+  if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) { jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal(); $('#jBody').scrollTop = 0; return; }
   const tk = t.closest('[data-jtrack]'); if (tk) { P.track = P.track === tk.dataset.jtrack ? null : tk.dataset.jtrack; qtT = 0; questHtml = ''; sfx('ui'); renderJournal(); save(); return; }
   const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
   if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
-  if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); $('#bJournal').classList.remove('has'); sfx('page'); renderJournal(); save(); } return; }
+  if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
 });
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
-$('#bJournal').addEventListener('click', () => openJournal());
 $('#quest').addEventListener('click', () => openJournal('tasks'));
-function renderQuest() { // the main quest, then up to three quests from the camp folk
+$('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
+function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
-  let h = q ? `<b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b><small>${q.tip}</small>` : on.length ? '' : `<b>★ Free roam</b><small>${npcs.some(n => npcState(n) === 'offer') ? 'The camp folk have work for you. Look for the gold !' : 'All quests done. Chase feats and jobs.'}</small>`;
-  h += on.slice(0, 3).map(x => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em></div>`; }).join('');
+  const gps = '<span class="gps" hidden><i></i><b></b></span>';
+  let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
+    : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
+  h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
   if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
+  // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
+  const g = $('#quest .gps'); if (!g) return; const t = qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) ? qtCache : null; g.hidden = !t; if (!t) return;
+  const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
+  let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
   socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); raidTick(dt); duelTick(dt); npcMove(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
-  hb.style.width = hr * 100 + '%'; hb.style.background = hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a';
+  hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
   $('#pframe').classList.toggle('low', hr < 0.25);
   $('#foodBar').style.width = P.food + '%'; $('#warmBar').style.width = P.warm + '%';
@@ -3204,40 +3299,129 @@ function hud(dt) {
   $('#warmBar').closest('.bar').classList.toggle('low', P.warm < 20);
   artBtns.forEach((b, i) => {
     const id = P.slots[i], A = ARTS[id], locked = !artOpen(A), cd = P.cd[id];
-    if (b.dataset.art !== id) { b.dataset.art = id; b.querySelector('span').textContent = ART_ICON[id]; b.style.setProperty('--ac', A.col); b.setAttribute('aria-label', 'Sword art: ' + A.name); }
+    if (b.dataset.art !== id) { b.dataset.art = id; b.querySelector('span').textContent = ART_ICON[id]; b.style.setProperty('--ac', UI_AC[id] || A.col); b.setAttribute('aria-label', `Skill ${i + 1}: ${A.name}`); }
     b.classList.toggle('locked', locked); b.classList.toggle('ready', !locked && cd <= 0);
     b.style.setProperty('--cd', locked ? '0%' : (cd / A.cd * 100).toFixed(1) + '%');
     const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b.querySelector('em'); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
   });
-  $('#xpBar').style.width = P.xp / needXP(P.lvl) * 100 + '%';
+  $('#xpBar').style.width = P.xp / needXP(P.lvl) * 100 + '%'; $('#plv').style.setProperty('--xp', (P.xp / needXP(P.lvl) * 100).toFixed(1) + '%');
   { const c = $('#combo'), show = chain.n >= 3; c.classList.toggle('on', show);
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
-  { const n = P.inv.tonic || 0, b = $('#bTonic'), key = n + ':' + (P.cd.tonic > 0); if (b.dataset.k !== key) { b.dataset.k = key; b.classList.toggle('on', n > 0); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n; } }
+  // the quick slot: your best food and the red tonic, each with how many you carry
+  { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = $('#bTonic'), e = $('#bEat'), key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
+    if (b.dataset.k !== key) { b.dataset.k = key; if (!b.querySelector('img').getAttribute('src')) b.querySelector('img').src = ICON_URL.tonic;
+      b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;
+      e.classList.toggle('empty', !f); e.querySelector('img').src = ICON_URL[f || 'berry']; e.querySelector('em').textContent = f ? P.inv[f] : 0; e.setAttribute('aria-label', f ? 'Eat: ' + ITEM_NAMES[f] : 'Nothing to eat'); } }
+  // the speedometer: a lit arc and the speed in km/h, only while you drive
+  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo'; sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small>'; document.body.appendChild(sp); }
+    const c = P.car; sp.classList.toggle('on', !!c); if (c) { const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
-  { const ua = useAction().k, idle = ua === 'Eat' && !EAT_ORDER.some(k => P.inv[k] > 0), key = ua + idle; if (key !== lastUse) { const b = $('#bUse'), was = b.classList.contains('hot'); lastUse = key; b.innerHTML = `<i>${USE_ICON[ua] || '✋'}</i><span></span>`; b.querySelector('span').textContent = ua; b.classList.toggle('hot', ua !== 'Eat'); b.classList.toggle('idle', idle); b.setAttribute('aria-label', ua + ' (E)'); if (!was && ua !== 'Eat') { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
+  // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
+  { const a = useAction(), idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
+    b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
+    b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
   padTick();
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
     const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9) * inside, (FLOOR === 2 ? 0.25 : 0.45 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
-  $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `F${FLOOR} · <b>${clock.night ? '☾' : '☀'}</b> Day ${clock.day} · ${String(hrs).padStart(2, '0')}:00`;
-  $('#lvl').textContent = 'Lv ' + P.lvl; $('#pname').textContent = P.name || 'You';
-  { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe08a' : hp > 0.25 ? '#48f5d6' : '#ff5a5a'}"></i></div></div>`;
+  $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>F${FLOOR}</span>`;
+  $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
+  { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
       ...bots.slice().sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
     if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
-  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">🏠 Home</span>` : '') + (partyNear() ? `<span class="buff rest">🤝 Party +${partyNear() * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">☕ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄ Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">🔥 Warm</span>` : '');
+  $('#buffs').innerHTML = (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (partyNear() ? `<span class="buff rest">◆ Party +${partyNear() * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : '');
   $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
-  $('#bBag').classList.toggle('has', gearReady() > 0);
+  phoneBadge('bag', gearReady() > 0);
   renderQuest();
 }
+// skill buttons take a cool or pink accent in the HUD (the world effects keep their own colours)
+const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#ff8a7a', cross: '#ff7aa8' };
+// the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
+const USE_LABEL = { Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
+  Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
+  Shop: ['Enter', 'Store', 'store'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
+  Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
+  Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'] };
+function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
+function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
+
+/* ---------- the phone: one button under the minimap slides it up; each app opens the screen it stands for, and closing that screen comes back here ---------- */
+// [name, icon, tile gradient, open, one-way (does not come back to the phone)]
+const APPS = {
+  map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
+  bag: ['Backpack', 'bag', '#ff7aa8,#b05cf0', () => { toggleBag(true); setTab('items'); }], set: ['Settings', 'set', '#7d8aa8,#3d4762', () => { toggleBag(true); setTab('system'); }],
+  quest: ['Quests', 'quest', '#3a7bd5,#5fe0c8', () => openJournal('tasks')], chat: ['Chat', 'chat', '#38d39f,#178a68', () => openChat(), true],
+  friends: ['Friends', 'friends', '#ff7aa8,#ff4d73', null], build: ['Build', 'build', '#8f7bff,#5546c8', () => toggleBuild(), true],
+  me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
+  craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
+  notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', () => { if ((P.stats.mounts || []).length) ride(); else { toast('Nothing in your garage yet. Rides are sold in town.'); sfx('deny'); } }, true],
+  snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
+};
+const HOME_APPS = ['quest', 'chat', 'friends', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+let phoneBack = false, photoOn = false, phView = null, phFriends = [];
+const phoneOpen = () => $('#phone').classList.contains('open');
+{ const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
+  $('#phApps').innerHTML = HOME_APPS.map(tile).join(''); $('#phDock').innerHTML = DOCK_APPS.map(tile).join('');
+  $('#phone .sic').innerHTML = '<svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><i class="bat"><u></u></i>';
+  $('#phShot').innerHTML = '<i></i>'; }
+function phoneBadge(k, on) { // a dot on an app (and on the phone button) when something there is new
+  const s = (phoneBadge.s ||= {}); s[k] = !!on; const t = document.querySelector(`#phone [data-app="${k}"] .badge`); if (t) t.classList.toggle('on', !!on);
+  $('#bPhone').classList.toggle('has', Object.values(s).some(Boolean));
+}
+function renderPhone() {
+  if (!$('#phone')) return; const t = gameTime(); $('#phClock').textContent = t;
+  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.rain ? ['☂', 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'], here = 1 + bots.length + net.peers.size;
+  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span><div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}</span><span>Lv ${P.lvl}</span><span>● ${here} online</span></div>`;
+  const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
+  const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
+  $('#phone [data-app="build"]').classList.toggle('on', buildOn);
+  const nc = RECIPES.filter(canCraft).length, cb = $('#phone [data-app="craft"] .badge'); cb.textContent = nc || ''; cb.classList.toggle('on', nc > 0); cb.classList.toggle('n', nc > 0);
+  for (const [k, on] of Object.entries(phoneBadge.s || {})) { const b = document.querySelector(`#phone [data-app="${k}"] .badge`); if (b) b.classList.toggle('on', on); }
+}
+function openPhone() {
+  if (!started || P.dead || traveling || phoneOpen()) return;
+  closeTalk(); closeJobs(); closeSocial(); closeChat(); closeChest(); toggleBag(false); toggleMap(false); closeJournal(); if (photoOn) photoMode(false);
+  holdAtk = false; input.x = input.y = 0; phoneView(null); renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
+}
+function closePhone() { if (!phoneOpen()) return; $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
+function phoneLaunch(k) {
+  const A = APPS[k]; if (!A) return; sfx('ui');
+  if (k === 'friends') { phoneView('friends'); return; }
+  if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
+  closePhone(); phoneBack = !A[4]; A[3]();
+}
+function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
+function phoneView(v) { phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
+function renderPhoneApp() {
+  if (phView !== 'friends') return; $('#phTitle').textContent = 'Friends';
+  phFriends = [...[...net.peers.values()].map(p => ({ w: p, name: p.name || 'Wanderer', sub: p.lvl ? 'Lv ' + p.lvl : 'Online', x: p.rx, y: p.ry, star: peerParty.has(p.id), col: '#3ddc84' })),
+    ...bots.map(b => ({ w: b, name: b.name, sub: b.party ? 'In your party' : 'Online', x: b.x, y: b.y, star: !!b.party, col: b.art.scarf[0] }))].sort((a, b) => b.star - a.star || Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
+  $('#phBody').innerHTML = `<p class="phnote">${phFriends.length + 1} online on this floor · tap someone to wave, trade, party up or duel</p>` + phFriends.map((f, i) => `<button class="frow" data-fi="${i}"><i style="--c:${f.col}">${esc(f.name[0] || '?')}</i><span><b>${f.star ? '★ ' : ''}${esc(f.name)}</b><small>${f.sub}</small></span><em>${mapMetres(Math.hypot(f.x - P.x, f.y - P.y) / T)} m</em></button>`).join('');
+}
+$('#phone').addEventListener('click', e => {
+  const t = e.target, a = t.closest('[data-app]'); if (a) { phoneLaunch(a.dataset.app); return; }
+  if (t.closest('#phBack')) { phoneView(null); sfx('ui'); return; }
+  const f = t.closest('[data-fi]'); if (f) { const w = phFriends[+f.dataset.fi]; closePhone(); if (w) openSocial(w.w); return; }
+  if (t.closest('#phHomeBar') || t === $('#phone')) { if (phView) phoneView(null); else closePhone(); sfx('ui'); }
+});
+// photo mode: the HUD steps away so you can frame a shot; the shutter saves what the camera sees
+function photoMode(on) { photoOn = on; document.body.classList.toggle('photo', on); }
+$('#phExit').addEventListener('click', () => { photoMode(false); sfx('ui'); });
+$('#phShot').addEventListener('click', () => {
+  sfx('ui'); const fx = $('#photo'); fx.classList.remove('snap'); void fx.offsetWidth; fx.classList.add('snap');
+  requestAnimationFrame(() => { try { const a = document.createElement('a'); a.href = r3.canvas.toDataURL('image/jpeg', 0.92); a.download = `pocketrealms-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`; a.click(); } catch (err) { console.warn(err); } });
+});
+
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null };
-const HOUSE_NAME = { guild: 'Guild hall', inn: 'Inn', smith: 'Smithy', store: 'Store' };
+const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; save(); }
 function mapBase() {
@@ -3305,8 +3489,7 @@ function drawMini() {
   for (const p of pins) { let [X, Y] = toC(p[1], p[2]); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 9 * D; const edge = dd > R; if (edge) { if (p[4] < 3) continue; X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
     const s = Math.round((p[4] >= 3 ? 17 : 13) * D), im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
   x.globalAlpha = 1; playerMark(x, W / 2, W / 2, D * 0.8);
-  x.restore(); x.lineWidth = 2 * D; x.strokeStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - D, 0, 7); x.stroke();
-  x.fillStyle = '#fff'; x.font = `800 ${9 * D}px ui-rounded, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('N', W / 2, 7 * D);
+  x.restore(); x.lineWidth = 1.5 * D; x.strokeStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - D, 0, 7); x.stroke(); // the ring and the north tick are drawn in CSS round the canvas
 }
 
 /* the big map: full screen, drag to move, pinch or wheel to zoom, tap to place a marker */
@@ -3399,7 +3582,7 @@ function restoreFloor(d) {
 function save() {
   if (!started) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, name: P.name, scarf: P.scarf, look: P.look, x: P.x, y: P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 2, name: P.name, scarf: P.scarf, look: P.look, x: P.x, y: P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
   } catch {}
@@ -3418,6 +3601,7 @@ function load() {
     P.hp = Math.max(30, Math.min(P.maxHp, s.hp)); Object.assign(P.stats, s.stats || {}); P.stats.got = { ...(s.stats && s.stats.got) };
     clock.t = s.t; clock.day = s.day;
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
+    if (s.wv !== 2) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; }
     return true;
@@ -3485,7 +3669,7 @@ $('#saves').addEventListener('click', e => { const t = e.target, go = t.closest(
   if (t.closest('[data-save-load]')) { try { const v = $('#saveCode').value.trim(); if (!v.startsWith('PR1:')) throw 0; const raw = decodeURIComponent(escape(atob(v.slice(4)))), d = JSON.parse(raw); if (!d || typeof d !== 'object' || !d.inv) throw 0; localStorage.setItem(SAVE_KEY, raw); location.href = location.pathname + location.search; } catch { toastStart('That code doesn’t look right.'); } }
 });
 function toastStart(m) { const k = $('#kick'); k.dataset.t ||= k.textContent; k.textContent = m; clearTimeout(toastStart.t); toastStart.t = setTimeout(() => { k.textContent = k.dataset.t; }, 2600); }
-$('#bSnd').addEventListener('click', () => { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on';
+$('#bSnd').addEventListener('click', () => { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; }); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on';
 const contAv = $('#contAv').getContext('2d');
 const pv = $('#preview'), pvx = pv.getContext('2d');
 let pvT = 0;

@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/hud.css">
 <style>
 #boot { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; color: #fff; font-family: ui-rounded, 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif; overflow: hidden;
   background: radial-gradient(120% 70% at 50% 110%, #3f7fa8 0, rgba(63, 127, 168, 0) 60%), linear-gradient(180deg, #0c1230 0, #18245a 48%, #23407a 100%); transition: opacity .7s ease, visibility 0s .7s; }
@@ -54,45 +55,67 @@
 <div id="hud">
   <div class="tl">
     <div class="pframe" id="pframe">
-      <div class="ptop"><b id="lvl">Lv 1</b><span id="pname">You</span><em id="hpNum">100/100</em></div>
-      <div class="hpbar"><i id="hpBar"></i></div>
-      <div class="subbars">
-        <div class="bar food"><span>FOOD</span><div><i id="foodBar"></i></div></div>
-        <div class="bar warm"><span>WARM</span><div><i id="warmBar"></i></div></div>
+      <div class="plv" id="plv"><b id="lvl">1</b></div>
+      <div class="pmain">
+        <div class="ptop"><span id="pname">You</span><em id="pcash" aria-label="Cash">$0</em></div>
+        <div class="hpbar"><i id="hpBar"></i><span id="hpNum">100/100</span></div>
+        <div class="subbars">
+          <div class="bar food"><span>FOOD</span><div><i id="foodBar"></i></div></div>
+          <div class="bar warm"><span>WARM</span><div><i id="warmBar"></i></div></div>
+        </div>
+        <div class="xp"><i id="xpBar"></i></div>
       </div>
-      <div class="xp"><i id="xpBar"></i></div>
     </div>
     <div id="party"></div>
     <div id="clock"></div>
     <div id="buffs"></div>
-    <div id="quest" class="quest"></div>
+    <div id="quest" class="quest" role="button" aria-label="Objective: open Quests"></div>
     <div id="chat" aria-live="polite"></div>
   </div>
   <div class="tr">
-    <canvas id="mini" width="172" height="172" aria-label="Map"></canvas>
-    <button id="who">● 1 here</button>
-    <div class="trrow"><button id="bBag" aria-label="Menu: bag, crafting and feats"><i>☰</i><span> MENU</span></button><button id="bJournal" aria-label="Journal: story, tasks and notes"><i>📖</i><span> JOURNAL</span></button><button id="bBuild" aria-label="Build mode"><i>⚒</i><span> BUILD</span></button><button id="bChat" aria-label="Chat and emotes"><i>💬</i><span> CHAT</span></button><button id="mute" aria-label="Sound on or off">♪ on</button></div>
+    <div class="miniwrap"><canvas id="mini" width="172" height="172" aria-label="Map"></canvas><i class="ntick" aria-hidden="true">N</i></div>
+    <button id="bPhone" aria-label="Phone (P): map, messages, backpack, build, settings"><span class="pic"></span><em class="dot" aria-hidden="true"></em></button>
+    <button id="who" hidden>● 1 here</button>
   </div>
   <div id="bossbar"><b>THE HOLLOW</b><small>FLOOR BOSS</small><div><i id="bossHp"></i></div></div>
   <div id="toast"></div>
   <div id="inv"></div>
   <div id="pad"><div id="knob"></div></div>
   <div id="btns">
-    <button id="bUse" aria-label="Eat (E)"><i>🍖</i><span>Eat</span></button>
-    <button id="bTonic" aria-label="Drink a red tonic (H)"><span>🧪</span><em>0</em></button>
-    <button id="bDash">DASH</button>
-    <button id="bStorm" aria-label="Storm strike"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M13.5 2 5 13.5h5.2L9 22l9-12.2h-5.4z" fill="#dff7ff" stroke="#8fe9dc" stroke-width="1" stroke-linejoin="round"/></svg></button>
-    <button id="bA1" class="art" data-art="comet" aria-label="Sword art: Comet Thrust"><span>➹</span><em>1</em></button>
-    <button id="bA2" class="art" data-art="whirl" aria-label="Sword art: Gale Whirl"><span>✺</span><em>2</em></button>
-    <button id="bA3" class="art" data-art="flurry" aria-label="Sword art: Sixfold Rush"><span>✦</span><em>3</em></button>
-    <button id="bAtk" aria-label="Attack">⚔</button>
+    <button id="bUse" class="idle" aria-label="Action (E)"><i class="ci"></i><span class="cv"><b>Talk</b><small></small></span><kbd>E</kbd></button>
+    <div id="quick" aria-label="Quick items">
+      <button id="bEat" aria-label="Eat your best food"><img alt=""><em>0</em></button>
+      <button id="bTonic" aria-label="Drink a red tonic (H)"><img alt=""><em>0</em></button>
+    </div>
+    <button id="bSprint" aria-label="Sprint on or off"></button>
+    <button id="bJump" aria-label="Jump (X)"></button>
+    <button id="bStorm" aria-label="Burst: storm strike (Q)"><i class="fill"></i></button>
+    <button id="bA1" class="art" data-art="comet" aria-label="Skill: Comet Thrust"><span>➹</span><em>1</em></button>
+    <button id="bA2" class="art" data-art="whirl" aria-label="Skill: Gale Whirl"><span>✺</span><em>2</em></button>
+    <button id="bA3" class="art" data-art="flurry" aria-label="Skill: Sixfold Rush"><span>✦</span><em>3</em></button>
+    <button id="bDash" aria-label="Dash (Shift)"></button>
+    <button id="bAtk" aria-label="Attack"></button>
   </div>
 </div>
+<div id="phone" role="dialog" aria-modal="true" aria-label="Phone">
+  <div class="dev">
+    <div class="island" aria-hidden="true"></div>
+    <div class="sbar"><b id="phClock">07:00</b><span class="sic" aria-hidden="true"></span></div>
+    <div class="scr home" id="phHome">
+      <div class="wid" id="phWid"></div>
+      <div class="apps" id="phApps"></div>
+      <div class="dock" id="phDock"></div>
+    </div>
+    <div class="scr view" id="phApp" hidden><header><button id="phBack" aria-label="Back">‹</button><b id="phTitle"></b></header><div id="phBody"></div></div>
+    <button class="homebar" id="phHomeBar" aria-label="Close phone"></button>
+  </div>
+</div>
+<div id="photo" aria-label="Photo mode"><button id="phShot" aria-label="Take a photo"></button><button id="phExit" aria-label="Leave photo mode">✕</button><small>Photo mode · walk and drag to frame your shot</small></div>
 <div id="buildbar" aria-label="Build pieces"></div>
 <div id="talk" aria-label="Conversation"><div class="thead"><canvas id="talkFace" width="24" height="31"></canvas><div id="talkName"></div></div><p id="talkText"></p><div id="talkQuest"></div><div id="talkBtns"></div></div>
 <div id="pmenu" aria-label="Player"><div class="thead"><canvas id="pFace" width="24" height="31"></canvas><div id="pName"></div><button id="pClose" aria-label="Close">✕</button></div><div id="pBody"></div></div>
 <form id="chatbar" autocomplete="off"><div id="chatHist"></div><div class="crow"><input id="chatIn" maxlength="80" placeholder="Say… or /w name, /p, /wave" enterkeyhint="send" aria-label="Chat message"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></div><div class="cemo"><button type="button" data-emo="wave">👋</button><button type="button" data-emo="cheer">🎉</button><button type="button" data-emo="heart">❤️</button><button type="button" data-emo="laugh">😂</button><button type="button" data-emo="thumbs">👍</button><button type="button" data-emo="dance">💃</button></div></form>
-<div id="jobbox" aria-label="Job board"><header><b>📋 Job board</b><button id="jobClose" aria-label="Close job board">✕</button></header><div id="jobList"></div><small id="jobDone"></small></div>
+<div id="jobbox" aria-label="Job board"><header><b>Job board</b><button id="jobClose" aria-label="Close job board">✕</button></header><div id="jobList"></div><small id="jobDone"></small></div>
 <div id="chestbox" aria-label="Chest"><header><b>Chest</b><button id="chestClose" aria-label="Close chest">✕</button></header><small>In the chest · tap to take</small><div id="chestIn" class="cgrid"></div><small>Your bag · tap to store</small><div id="chestBag" class="cgrid"></div></div>
 <div id="hurtfx"></div>
 <div id="sleepfx"></div>
@@ -110,19 +133,19 @@
       <button id="bagClose" class="x" aria-label="Close menu">✕</button>
     </header>
     <nav class="tabs" role="tablist" aria-label="Menu sections">
-      <button role="tab" data-tab="status"><i>◈</i><span>Status</span></button>
-      <button role="tab" data-tab="items"><i>▣</i><span>Items</span></button>
-      <button role="tab" data-tab="arts"><i>✦</i><span>Arts</span></button>
+      <button role="tab" data-tab="status"><i>◈</i><span>Profile</span></button>
+      <button role="tab" data-tab="items"><i>▣</i><span>Backpack</span></button>
+      <button role="tab" data-tab="arts"><i>✦</i><span>Skills</span></button>
       <button role="tab" data-tab="craft"><i>⚒</i><span>Craft</span><em class="badge" id="craftBadge"></em></button>
-      <button role="tab" data-tab="feats"><i>★</i><span>Feats</span></button>
-      <button role="tab" data-tab="system"><i>⚙</i><span>System</span></button>
+      <button role="tab" data-tab="feats"><i>★</i><span>Trophies</span></button>
+      <button role="tab" data-tab="system"><i>⚙</i><span>Settings</span></button>
     </nav>
     <div id="tabbody" role="tabpanel"></div>
     <footer class="mfoot" id="mfoot"></footer>
   </div>
 </div>
 
-<div id="journal" role="dialog" aria-modal="true" aria-label="Journal">
+<div id="journal" role="dialog" aria-modal="true" aria-label="Messages">
   <div class="jbook">
     <header><h2 id="jTitle">Story</h2><button id="jClose" aria-label="Close journal">✕</button></header>
     <div id="jBody"></div>
@@ -150,7 +173,7 @@
     <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
     <button id="tapGo" class="tap" type="button"><i aria-hidden="true"></i><span id="tapTxt">Tap to begin</span></button>
     <button id="editLook" class="link" type="button">Change hero or name</button>
-    <p class="kick" id="kick">PocketRealms · v0.32</p>
+    <p class="kick" id="kick">PocketRealms · v0.33</p>
   </div>
   <div class="sheet" id="pickSheet">
     <div class="shead"><button id="pickBack" type="button" aria-label="Back">‹</button><b>Choose your hero</b><button id="shuffle" type="button" aria-label="Random hero">⟳</button></div>
@@ -169,16 +192,16 @@
   <div id="helpPop" class="spop" hidden>
     <b class="sph">How to play</b>
     <table>
-      <tr><td>Move</td><td>drag on the left side; push to the rim to sprint</td></tr>
+      <tr><td>Move</td><td>drag on the left side; push to the rim, or tap Sprint, to run</td></tr>
       <tr><td>Look</td><td>drag on the right side, pinch to zoom, double-tap to look ahead</td></tr>
-      <tr><td>Attack</td><td>tap or hold the big sword button</td></tr>
-      <tr><td>Dash</td><td>DASH, toward where you steer</td></tr>
-      <tr><td>Sword arts</td><td>the 3 round buttons</td></tr>
-      <tr><td>Use, talk, eat</td><td>the button that names it</td></tr>
-      <tr><td>Menu, map</td><td>☰ and the round map</td></tr>
+      <tr><td>Attack</td><td>tap or hold the big round button</td></tr>
+      <tr><td>Skills</td><td>the three buttons in the arc; Burst when its ring is full</td></tr>
+      <tr><td>Dash, jump</td><td>the buttons beside Attack</td></tr>
+      <tr><td>Talk, open, enter</td><td>the action button that pops up near things</td></tr>
+      <tr><td>Phone</td><td>under the minimap: map, messages, backpack, build, settings</td></tr>
     </table>
-    <p>Follow the arrow. Light a fire, survive the night, level up to learn sword arts, and beat the floor boss to open the Ascent Gate.</p>
-    <p class="kb">Keyboard: WASD, Space, Shift (tap to dash, hold to sprint), 1 to 5, Q, E, V, B, M. Click the world for mouse look. Left-handed layout, camera speed and more: Menu, System.</p>
+    <p>Follow the objective chip. Make camp, get through the night, level up to learn new skills, and beat the district boss to open the next gate.</p>
+    <p class="kb">Keyboard: WASD, Space attack, Shift (tap to dash, hold to sprint), X jump, 1 to 5 skills, Q burst, E action, P phone, B backpack, M map. Click the world for mouse look. Left-handed layout, camera speed and more: Phone, Settings.</p>
     <a href="./" class="back">About the game</a>
   </div>
   <canvas id="contAv" width="24" height="31" hidden></canvas><canvas id="preview" width="24" height="31" hidden></canvas>

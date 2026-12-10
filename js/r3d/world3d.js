@@ -369,6 +369,15 @@ export async function createR3D(G) {
     W_HAIR = ['#2e3248', '#1b1b22', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];
   const ringAt = (C, bx, by, s) => { const cx = C.si + bx * C.PITCH + 0.5, cz = C.sj + by * C.PITCH + 0.5, h = C.HB - 0.5; s = ((s % 44) + 44) % 44;
     return s < 11 ? [cx - h + s, cz - h] : s < 22 ? [cx + h, cz - h + (s - 11)] : s < 33 ? [cx + h - (s - 22), cz + h] : [cx - h, cz + h - (s - 33)]; };
+  // the car you are driving: the city kit's model at your position, leaning into turns and squatting under braking
+  let drv = null;
+  function driveMesh(P, dt) {
+    const c = P.car; if (!c) { if (drv) { scene.remove(drv.m); drv = null; } return; }
+    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0 }; }
+    const x = P.x / TS, z = P.y / TS, acc = (c.v - drv.lv) / Math.max(dt, 1e-3); drv.lv = c.v; drv.pitch += (clamp(-acc / 2400, -0.05, 0.05) - drv.pitch) * Math.min(1, dt * 6);
+    drv.m.position.set(x, hRaw(x, z) + 0.02, z); drv.m.rotation.set(drv.pitch, c.a, -c.steer * Math.min(1, Math.abs(c.v) / 250) * 0.06, 'YXZ');
+  }
+  api.trafficNear = (x, z, r) => traffic.some(c => c.m.visible !== false && Math.hypot(c.m.position.x - x, c.m.position.z - z) < r);
   function makeWalkers() {
     walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = mobile ? 10 : 18;
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
@@ -534,7 +543,8 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink });
+    driveMesh(P, dt);
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink || !!P.car });
     if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     for (const b of G.bots) { const c = person(b, look3(b.look || {}, { face: (b.name.length) % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
@@ -738,6 +748,8 @@ export async function createR3D(G) {
       else if (m <= 0.2) cam.follow = Math.max(0, cam.follow - dt * 3); }
     if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
     if (cam.pitchTo != null) { cam.pitch += (cam.pitchTo - cam.pitch) * Math.min(1, dt * 7); if (Math.abs(cam.pitchTo - cam.pitch) < 0.01) cam.pitchTo = null; }
+    // behind the wheel: the camera swings round behind the car as it picks up speed (unless you are looking round yourself)
+    { const car = G.P.car; if (car && G.started && !cam.drag && now - cam.manualAt > 1500) { const k = Math.min(1, Math.abs(car.v) / 120); cam.yaw = lerpAng(cam.yaw, car.a + (car.v < -20 ? 0 : Math.PI), Math.min(1, dt * 2.6 * k)); } }
     cam.dist += (cam.distT - cam.dist) * Math.min(1, dt * 10);
   }
 
@@ -781,7 +793,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? 1.45 + Math.min(0.35, Math.abs(P.car.v) / 900) : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
       const gk = 1 - showK; dist = ((wide ? 3.3 : 3.5) + gk * 1.25) * PS; pitch = 0.07 - gk * 0.1; yaw = stageAt().yaw + Math.sin(t * 0.12) * (0.1 + showK * 0.25); tgt.set(px, gy(F.x, F.y) + (0.98 + gk * 0.62) * PS, pz);

@@ -60,6 +60,8 @@ The world, names and art are all its own and fictional.
 
 Character models in `models/avatars/` are CC0 VRoid sample avatars by pixiv (via OpenGameArt), slimmed with `tools/vrm_slim.py`. Loaded with [three-vrm](https://github.com/pixiv/three-vrm) (MIT).
 
+City buildings, street lights, traffic lights and cars in `models/city.glb` are CC0, from Kenney's [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial), [City Kit (Suburban)](https://kenney.nl/assets/city-kit-suburban), [City Kit (Industrial)](https://kenney.nl/assets/city-kit-industrial), [City Kit (Roads)](https://kenney.nl/assets/city-kit-roads) and [Car Kit](https://kenney.nl/assets/car-kit), packed by `tools/build_city.mjs`.
+
 Recorded sounds in `sounds/` are CC0, trimmed and converted to mono MP3: [RPG Sound Pack](https://opengameart.org/content/50-rpg-sound-effects) and [Interface Sounds](https://opengameart.org/content/interface-sounds) by Kenney, [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx), [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) and [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) by rubberduck, and the [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) by artisticdude, all on OpenGameArt.
 
 Surface textures in `textures/` are repainted greyscale detail maps made from CC0 [Poly Haven](https://polyhaven.com) textures: clay plaster, brown planks 05, castle wall slates, roof tiles, cliff side and bark brown 02. The leaf atlas is drawn in code (`js/r3d/surf.js`).
