@@ -29,6 +29,10 @@ export function initParkour(api) {
       return true; }
     if (k.mode === 'roof') { // free running inside the roof's edges; past an edge, the glider opens
       P.x += dx; P.y += dy; if (!inside(k.b, P.x, P.y, -2)) { launch(false); toast('Gliding', 900); } return true; }
+    if (k.mode === 'plunge') { // a plunging attack: drop like a stone, a streak behind you, and a shockwave where you land
+      k.alt -= (16 + k.t * 40) * dt; if ((k.sp = (k.sp || 0) - dt) <= 0) { k.sp = 0.03; burst(P.x, P.y - 18, api.plungeCol ? api.plungeCol() : '#e8f3ff', 2, 20, 0.25, -60); }
+      for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = heightOf(b); if (k.alt <= h && k.alt > h - 2.5) { const d = k.h0 - h; land(b, h); api.onPlunge && api.onPlunge(d); return true; } }
+      if (k.alt <= 0) { const d = k.h0; land(null); api.onPlunge && api.onPlunge(d); } return true; }
     if (k.mode === 'glide') { // a long gentle fall: steer, and keep a little of your speed when you let go
       const m = Math.hypot(dx, dy); if (m > 0.01) { k.gx = dx / m; k.gy = dy / m; } const tw = api.tailwind && api.tailwind() ? 1 : 0, g = (sp * 1.45 * (k.v || 1) * (1 + tw * 0.3)) * dt * (m > 0.01 ? 1 : 0.45);
       P.x += (k.gx || 0) * g; P.y += (k.gy || 0) * g; k.alt -= (1.7 + k.alt * 0.07) * dt * (tw ? 0.6 : 1); if (k.v > 1) k.v = Math.max(1, k.v - dt * 0.4);
@@ -51,5 +55,6 @@ export function initParkour(api) {
   function flap() { if (!P.pk || P.pk.mode !== 'fly') return false; P.pk.alt = Math.min(40, P.pk.alt + 2.6); sfx('dash'); return true; }
   // walking into a wall for a moment starts a climb (as long as you mean it)
   function stuckInto(ang, stuck) { if (P.pk || P.car || P.riding || stuck < 0.35) return false; const b = wallAhead(ang, 10); return b ? start(b) : false; }
-  return { walk, start, launch, wallAhead, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); } };
+  function plunge() { const k = P.pk; if (!k || k.mode !== 'glide' || k.alt < 1.2) return false; k.mode = 'plunge'; k.h0 = k.alt; k.t = 0; sfx('dash'); return true; }
+  return { walk, start, launch, plunge, wallAhead, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); } };
 }

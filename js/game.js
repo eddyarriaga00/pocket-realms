@@ -763,8 +763,18 @@ function hotbar(force = false) {
 function attack() {
   if (P.dead) return;
   if (buildOn) { paint(true); return; }
+  if (PK.plunge()) return; // gliding: attack turns into a plunge
   if (P.atkCd > 0 || P.art) { P.buf = 0.28; return; } // buffered: a tap mid-swing (or mid-art) fires as soon as the swing allows
   doAttack();
+}
+// the plunge lands: a shockwave whose reach and bite grow with the height you fell from, in your hero's element
+function plungeHit(drop) {
+  const el = PARTY.el(), c = (EL[el] || { col: '#e8f3ff' }).col, R = 34 + Math.min(40, drop * 4), n = Math.round((6 + P.blade * 2 + Math.floor(P.lvl / 2)) * (1 + Math.min(2, drop * 0.18)));
+  shake(0.5 + Math.min(0.5, drop * 0.05)); stop(0.07); sfx('slam'); buzz(40); flash = 0.15; rings.push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: R, col: c }); rings.push({ x: P.x, y: P.y, life: 0.35, max: 0.35, r: R * 0.6, col: '#ffffff' });
+  burst(P.x, P.y, c, 30, 140, 0.6, -20); burst(P.x, P.y, '#e8e2d0', 14, 80, 0.4, 0); P.iT = Math.max(P.iT, 0.4); P.stats.plunges = (P.stats.plunges || 0) + 1;
+  let hit = 0; for (const e of enemies) if (!e.dead && e.kind !== 'hare' && Math.hypot(e.x - P.x, e.y - P.y) < R) { damage(e, n, Math.atan2(e.y - P.y, e.x - P.x), { el, col: c, fin: true }); hit++; }
+  if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 20) { hitBoss(n); hit++; }
+  if (hit) callout = { text: 'PLUNGE', col: c, life: 0.9, max: 0.9 }; else if (!(P.stats.plungeTip)) { P.stats.plungeTip = 1; toast('Plunge! Attack while gliding to dive onto foes below.', 2600); }
 }
 function doAttack() {
   if (P.car) return;
@@ -1408,7 +1418,7 @@ function useAction() {
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   if (P.car) return { k: 'Exit' };
-  if (P.pk) return { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : 'Climbing' };
+  if (P.pk) return { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : 'Climbing' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
   { const an = !boss && FAUNA.pettable(); if (an) return { k: 'Pet', an }; }
   { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) return { k: 'Drive', cr }; }
@@ -3766,7 +3776,7 @@ const WANTED = initWanted({ P, T, sfx, siren, toast, banner, burst, float, cash,
   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
   teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; } });
-const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
+const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', onPlunge: d => plungeHit(d), plungeCol: () => (EL[PARTY.el()] || { col: '#e8f3ff' }).col, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
   buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
   heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 const SHARDS = initShards({ P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
