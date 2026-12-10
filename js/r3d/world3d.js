@@ -434,6 +434,46 @@ export async function createR3D(G) {
   // the Tune Shop: a neon arch over the avenue, a sign on the beam both ways, and a pulsing bay painted on the road
   const GLOW_COL = [null, '#3de8ff', '#ff4fa3', '#a77bff', '#5affc8', '#ff5a6e', '#ffffff'];
   let tuneG = null, tuneAt = null;
+  // treasure chests: a box and a rounded lid on a hinge, banded in the tier's trim, a soft glow while it is shut; opening throws
+  // the lid back and a column of light up. Seelies are wisps with a short trail; their courts are a ring of little stones
+  const CH_COL = { common: ['#7a5638', '#aab4c8', '#9fc8ff'], exquisite: ['#5e3d2a', '#bfe8ff', '#7ae0ff'], precious: ['#3a2a5c', '#e2d4ff', '#c98bff'], luxurious: ['#f2ecf6', '#ff8ad8', '#ff8ad8'] };
+  const chMap = new Map(); let chFx = null;
+  const mkChFx = () => { const W = 0.62, H = 0.34, D = 0.42; return { base: new T.BoxGeometry(W, H, D).translate(0, H / 2, 0), lid: new T.CylinderGeometry(D / 2, D / 2, W, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, 0, D / 2),
+    band: mergeGeo([-1, 1].map(sx => new T.BoxGeometry(0.05, H + 0.01, D + 0.02).translate(sx * W * 0.32, H / 2, 0))), lband: mergeGeo([-1, 1].map(sx => new T.CylinderGeometry(D / 2 + 0.008, D / 2 + 0.008, 0.05, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(sx * W * 0.32, 0, D / 2))),
+    lock: new T.BoxGeometry(0.1, 0.12, 0.03).translate(0, H - 0.02, D / 2 + 0.012), W, H, D, mats: {} }; };
+  const chMat = c => chFx.mats[c] || (chFx.mats[c] = tm(c));
+  function mkChest(q) { if (!chFx) chFx = mkChFx(); const f = chFx, [body, trim, glow] = CH_COL[q.tier], g = new T.Group(), b = new T.Mesh(f.base, chMat(body)); b.castShadow = true; g.add(b, new T.Mesh(f.band, chMat(trim)), new T.Mesh(f.lock, chMat(trim)));
+    const hinge = new T.Group(); hinge.position.set(0, f.H, -f.D / 2); const lid = new T.Mesh(f.lid, chMat(body)); lid.castShadow = true; hinge.add(lid, new T.Mesh(f.lband, chMat(trim))); g.add(hinge);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); halo.position.y = 0.3; g.add(halo);
+    const beam = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, 1, 12, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide, fog: false })); beam.position.y = 0.3; beam.visible = false; g.add(beam);
+    const inner = new T.Mesh(new T.PlaneGeometry(f.W * 0.9, f.D * 0.86).rotateX(-Math.PI / 2).translate(0, f.H + 0.004, 0), new T.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); inner.visible = false; g.add(inner);
+    const k = q.tier === 'luxurious' ? 1.35 : q.tier === 'precious' ? 1.18 : q.tier === 'exquisite' ? 1.08 : 1; g.scale.setScalar(k); g.rotation.y = q.yaw;
+    g.userData = { hinge, halo, beam, inner, open: q.open, t0: q.open ? -9 : null, glow }; scene.add(g); return g; }
+  let seeFx = null; const courts = new Map();
+  function chestDraw(dt, t) {
+    const L = G.chests, now = performance.now(), op = G.chestOpen, seen = new Set();
+    for (const q of L || []) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); if (d > 60) continue; let g = chMap.get(q.id); if (!g) { g = mkChest(q); chMap.set(q.id, g); } seen.add(q.id);
+      const u = g.userData; g.visible = true; g.position.set(q.x, gy(q.x * TS, q.y * TS) + (q.alt || 0), q.y);
+      if (q.open && !u.open) { u.open = true; u.t0 = op && op.id === q.id ? now : -9; }
+      const a = u.open ? clamp((now - u.t0) / 600) : 0, e = 1 - (1 - a) ** 3; u.hinge.rotation.x = -e * 1.7; u.inner.visible = a > 0; u.inner.material.opacity = 0.9 * e;
+      const pulse = 0.55 + 0.25 * Math.sin(t * 2.6 + q.x); u.halo.material.opacity = u.open ? Math.max(0, 0.9 - (now - u.t0) / 1500) : pulse * (q.tier === 'common' ? 0.5 : 0.85); u.halo.scale.setScalar(u.open ? 1.2 + e : q.tier === 'luxurious' ? 2.2 : q.tier === 'precious' ? 1.7 : 1.2);
+      const bk = u.open ? clamp(1 - (now - u.t0 - 400) / 1800) : 0; u.beam.visible = bk > 0.01; if (bk > 0.01) { u.beam.material.opacity = bk * 0.6; u.beam.scale.set(1, 1 + (1 - bk) * 10, 1); if (d < 30) lightAt(q.x, g.position.y + 1, q.y, u.glow, 5 * bk, 6); }
+      if (!u.open && NIGHT.value > 0.3 && q.tier !== 'common' && d < 25) lightAt(q.x, g.position.y + 0.6, q.y, u.glow, 1.6 * NIGHT.value, 3.5); }
+    for (const [id, g] of chMap) if (!seen.has(id)) g.visible = false;
+    // the Seelies and their courts
+    const S = G.seelies; if (!S || !S.length) return;
+    if (!seeFx) { const sp = (c, s2) => { const m = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); m.scale.setScalar(s2); scene.add(m); return m; };
+      seeFx = S.map(() => ({ core: sp('#ffffff', 0.42), aura: sp('#8ff6ff', 1.1), tail: Array.from({ length: 7 }, (_, i) => sp('#8ff6ff', 0.34 - i * 0.035)), hist: [] })); }
+    S.forEach((q, i) => { const f = seeFx[i]; if (!f) return; const d = Math.hypot(q.x - tgt.x, q.y - tgt.z), vis = d < 60; f.core.visible = f.aura.visible = vis; for (const s2 of f.tail) s2.visible = vis && q.state !== 'home';
+      let c = courts.get(q.id); if (!c && Math.hypot(q.cx - tgt.x, q.cy - tgt.z) < 60) { c = mkCourt(q); courts.set(q.id, c); } if (c) { c.visible = Math.hypot(q.cx - tgt.x, q.cy - tgt.z) < 60; c.userData.ring.material.opacity = q.state === 'home' ? 0.55 + 0.2 * Math.sin(t * 2) : 0.12; }
+      if (!vis) return; const bob = Math.sin(t * 3.1 + i) * 0.12, y = gy(q.x * TS, q.y * TS) + (q.state === 'home' ? 1.25 : 0.85) + bob, x = q.x + (q.state === 'home' ? Math.cos(t * 1.4 + i) * 0.4 : 0), z = q.y + (q.state === 'home' ? Math.sin(t * 1.4 + i) * 0.4 : 0);
+      f.core.position.set(x, y, z); f.aura.position.set(x, y, z); f.aura.material.opacity = 0.45 + 0.2 * Math.sin(t * 5 + i);
+      f.hist.unshift([x, y, z]); if (f.hist.length > 22) f.hist.length = 22; f.tail.forEach((s2, k) => { const h = f.hist[Math.min(f.hist.length - 1, (k + 1) * 3)]; if (h) s2.position.set(h[0], h[1], h[2]); s2.material.opacity = 0.6 * (1 - k / 7); });
+      if (NIGHT.value > 0.3 && d < 30) lightAt(x, y, z, '#8ff6ff', 2.2 * NIGHT.value, 4); });
+  }
+  function mkCourt(q) { const g = new T.Group(), st = tm('#8f98b0'); g.add(new T.Mesh(mergeGeo([0, 1, 2, 3, 4].map(k => { const a = k / 5 * 6.283; return new T.CylinderGeometry(0.09, 0.12, 0.42, 6).translate(Math.cos(a) * 1.05, 0.21, Math.sin(a) * 1.05); })), st));
+    const ring = new T.Mesh(new T.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#8ff6ff', transparent: true, opacity: 0.12, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); ring.position.y = 0.04; g.add(ring);
+    g.userData = { ring }; g.position.set(q.cx, gy(q.cx * TS, q.cy * TS), q.cy); scene.add(g); return g; }
   // stunt ramps: a steel kicker on two legs, glowing chevrons up its face (pink until you clear it, teal after) and a lit lip
   const rampMap = new Map(); let rampFx = null;
   const mkRampFx = () => { const W = 2 * 0.78, L = 2.6, H = 0.95, sh = new T.Shape(); sh.moveTo(-L, 0); sh.lineTo(0, H); sh.lineTo(0, 0); sh.lineTo(-L, 0);
@@ -821,7 +861,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
