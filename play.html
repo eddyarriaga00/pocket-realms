@@ -80,14 +80,15 @@
   <div id="bossbar"><b>THE HOLLOW</b><small>FLOOR BOSS</small><div><i id="bossHp"></i></div></div>
   <div id="toast"></div>
   <div id="inv"></div>
-  <div id="wbar" aria-label="Weapons"></div>
+  <div id="hotbar" aria-label="Hotbar: tap a weapon to hold it, tap it again to put it away">
+    <div id="hbName" aria-live="polite"></div>
+    <div id="hbW"></div><i class="hbsep" aria-hidden="true"></i>
+    <button id="bEat" class="hbi" aria-label="Eat your best food"><img alt=""><em>0</em></button>
+    <button id="bTonic" class="hbi" aria-label="Drink a red tonic (H)"><img alt=""><em>0</em></button>
+  </div>
   <div id="pad"><div id="knob"></div></div>
   <div id="btns">
     <button id="bUse" class="idle" aria-label="Action (E)"><i class="ci"></i><span class="cv"><b>Talk</b><small></small></span><kbd>E</kbd></button>
-    <div id="quick" aria-label="Hotbar">
-      <button id="bEat" aria-label="Eat your best food"><img alt=""><em>0</em></button>
-      <button id="bTonic" aria-label="Drink a red tonic (H)"><img alt=""><em>0</em></button>
-    </div>
     <button id="bSprint" aria-label="Sprint on or off"></button>
     <button id="bJump" aria-label="Jump (X)"></button>
     <button id="bStorm" aria-label="Burst: storm strike (Q)"><i class="fill"></i></button>
@@ -96,7 +97,6 @@
     <button id="bA3" class="art" data-art="flurry" aria-label="Skill: Sixfold Rush"><span>✦</span><em>3</em></button>
     <button id="bDash" aria-label="Dash (Shift)"></button>
     <button id="bAtk" aria-label="Attack"></button>
-    <button id="bWep" aria-label="Weapons: tap to choose, or put yours away"></button>
   </div>
 </div>
 <div id="phone" role="dialog" aria-modal="true" aria-label="Phone">

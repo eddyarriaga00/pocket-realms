@@ -404,7 +404,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
-  if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); float(P.x, P.y - 40, wepId() === 'fist' ? 'Hands free' : wepName(wepId()), '#e8f3ff'); }
+  if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
   if (e.code === 'KeyZ' && started) equip('fist', true);
   if (e.code === 'KeyY' && started) reload();
   if (e.code === 'KeyR' && !buildOn) { ride(); return; }
@@ -481,7 +481,7 @@ addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && !moveSide(t.clientX) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
-    if (stick.id !== null || !moveSide(t.clientX) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox')) continue;
+    if (stick.id !== null || !moveSide(t.clientX) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0;
     placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
@@ -507,10 +507,8 @@ addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('phone'); $('#phShot').innerHTML = '<i></i>';
-tap('#bWep', () => { hbOpen = !hbOpen; sfx('ui'); hotbar(true); });
-{ const wb = $('#wbar'), pick = e => { const w = e.target.closest('[data-wep]'), r = e.target.closest('[data-reload]'); if (!w && !r) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w) equip(w.dataset.wep); else reload(); hbOpen = false; hotbar(true); };
-  wb.addEventListener('touchstart', pick, { passive: false }); wb.addEventListener('click', pick);
-  const shut = e => { if (hbOpen && !e.target.closest('#wbar, #bWep')) { hbOpen = false; hotbar(true); } }; addEventListener('touchstart', shut, { passive: true, capture: true }); addEventListener('mousedown', shut, true); }
+{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
+  hb.addEventListener('touchstart', pick, { passive: false }); hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
 tap('#bTonic', () => quaff()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
@@ -663,7 +661,7 @@ const WEP = {
 };
 const WEP_SVG = {
   fist: '<path d="M7 11V7.5a1.5 1.5 0 0 1 3 0V10M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7.5a1.5 1.5 0 0 1 3 0V11M16 10.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-1.5A2.5 2.5 0 0 1 8.5 10H11"/>',
-  bat: '<path d="M4.5 19.5l1.8-1.8M6.3 17.7 17 7a2.6 2.6 0 0 1 3.7 3.7L10 21.4" stroke-width="2.4"/>',
+  bat: '<path class="f" d="M3.6 19 16.2 4.2a2.6 2.6 0 0 1 3.6 3.6L5 20.4z"/><circle class="f" cx="3.9" cy="20.1" r="1.7"/><path d="M6.8 16.2l1.2 1.2" stroke="#121828" stroke-width="1.2"/>',
   pistol: '<path class="f" d="M3 7.5h16.5l.8-1h1.7v3.6h-2.4l-.6.9h-6.3l-.9.9v1.4l-1.1 5.2H5.9l1.2-5.4-.5-.6H3z"/><path d="M11.3 11.3c0 1.6.8 2.4 2.2 2.4"/>',
   smg: '<path class="f" d="M1.5 9h17.2V7.8h2.8v1.2H23v2.2h-4.3v1.6h-5.2l-.8.9v4.8H9.9v-4.8H7.6l-1.2 5.6H3.3l1.3-5.6H1.5z"/>',
   shotgun: '<path class="f" d="M.8 9.6h22.4v2H12.6v1.1H9.4l-3.6 5.6H2.6l3-5.6H.8z"/><path class="f" d="M13.6 12.4h6v1.9h-6z"/>',
@@ -678,7 +676,7 @@ function equip(id, quiet = false) {
   const s = WS(); if (!WEP[id] || !s.own.includes(id)) return;
   if (id === s.cur && id !== 'fist' && !quiet) id = 'fist'; // tap the slot you hold to put it away
   if (id === s.cur) return; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
-  if (!quiet) { sfx(WEP[id].gun ? 'gunDraw' : 'ui'); float(P.x, P.y - 40, id === 'fist' ? 'Hands free' : wepName(id), '#e8f3ff'); }
+  if (!quiet) sfx(WEP[id].gun ? 'gunDraw' : 'ui');
   hotbar(true); save();
 }
 function giveWep(id) { const s = WS(); if (!s.own.includes(id)) s.own.push(id); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); if (WEP[id].gun) { s.mag[id] = WEP[id].mag; s.res[id] = (s.res[id] || 0) + WEP[id].mag; } equip(id, true); P.wep = id; hotbar(true); }
@@ -725,14 +723,17 @@ function shoot() {
   if (!s.mag[id]) reload(true);
   hotbar();
 }
-// the hotbar: what you hold (tap for every weapon you own), then food and a tonic
-let hbOpen = false, hbKey = '';
+// the hotbar, always on screen: every weapon you own (tap one to hold it, tap it again to put it away, double-tap a gun to reload),
+// then food and a tonic. The name of what you hold rises above it for a moment when you change.
+let hbKey = '', hbNameT = 0;
 function hotbar(force = false) {
-  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; const key = [id, s.own.join(), s.mag[id], s.res[id], P.reloadT > 0, hbOpen, P.blade].join('|'); if (!force && key === hbKey) return; hbKey = key;
-  { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); }
-  const b = $('#bWep'); if (!b) return; b.innerHTML = `${wepSvg(id)}${W.gun ? `<em>${s.mag[id] || 0}<small>/${s.res[id] || 0}</small></em>` : ''}${P.reloadT > 0 ? '<i class="rl"></i>' : ''}`; b.classList.toggle('on', hbOpen); b.classList.toggle('gun', !!W.gun); $('#bAtk').classList.toggle('gun', !!W.gun); b.classList.toggle('dry', !!W.gun && !(s.mag[id] > 0) && !(s.res[id] > 0));
-  const bar = $('#wbar'); bar.classList.toggle('open', hbOpen);
-  bar.innerHTML = s.own.map(k => `<button data-wep="${k}" class="${k === id ? 'cur' : ''}">${wepSvg(k)}<b>${k === 'fist' ? 'Hands' : k === 'blade' ? 'Sword' : wepName(k)}</b>${WEP[k].gun ? `<em>${s.mag[k] || 0}/${s.res[k] || 0}</em>` : ''}</button>`).join('') + (W.gun ? `<button data-reload="1" class="rel">${svgI('craft')}<b>Reload</b></button>` : '');
+  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; const key = [id, s.own.join(), JSON.stringify(s.mag), JSON.stringify(s.res), P.reloadT > 0, P.blade].join('|'); if (!force && key === hbKey) return;
+  const changed = hbKey && hbKey.split('|')[0] !== id; hbKey = key;
+  { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); } $('#bAtk').classList.toggle('gun', !!W.gun);
+  const box = $('#hbW'); if (!box) return;
+  box.innerHTML = s.own.filter(k => k !== 'fist').map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0);
+    return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''}" aria-label="${wepName(k)}">${wepSvg(k)}${g ? `<em>${s.mag[k] || 0}<small>/${s.res[k] || 0}</small></em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
+  if (changed) { const n = $('#hbName'); n.textContent = id === 'fist' ? 'Hands free' : wepName(id) + (W.gun ? ` · ${s.mag[id] || 0}/${s.res[id] || 0}` : ''); n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1400); }
 }
 function attack() {
   if (P.dead) return;
@@ -1505,7 +1506,7 @@ function paint(first) { // place on the aimed tile; while dragging, once per new
   const t = buildTile(), key = t.tx + ',' + t.ty + buildPiece; if (key === lastPaint && !first) return; lastPaint = key;
   if (buildOk()) buildPlace(); else if (first) sfx('deny');
 }
-const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('button,#buildbar,#mini,#chestbox,#jobbox,#quest,#chat,input');
+const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('button,#buildbar,#mini,#chestbox,#jobbox,#quest,#chat,input,#hotbar');
 addEventListener('mousemove', e => { if (!buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
 addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
 addEventListener('mouseup', () => { painting = false; });
