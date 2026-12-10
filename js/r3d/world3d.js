@@ -498,6 +498,39 @@ export async function createR3D(G) {
       it.g.position.set(o.x, y, o.y); it.rg.rotation.set(t * 1.3 + i, t * 0.9, 0); it.sp.material.opacity = nx ? 1 : 0.5; it.g.scale.setScalar(nx ? 1.25 + Math.sin(t * 6) * 0.08 : 0.85); });
     const n = next >= 0 && O[next]; ttFx.beam.visible = !!n; if (n) ttFx.beam.position.set(n.x, gy(n.x * TS, n.y * TS) + n.alt, n.y);
   }
+  // the heist: the armoured van (a dark van with a pink target diamond over it), cash bags glowing out of its back
+  // once it is down, and a teal beacon at the drop-off
+  let hvFx = null;
+  const mkHvFx = () => { const add = c => new T.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide });
+    // an armoured van built from boxes: gunmetal body, a cab with tinted glass, wheels, a pink light bar and a teal stripe
+    const van = (() => { const g = new T.Group(), B = (w, h, l, x, y, z) => new T.BoxGeometry(w, h, l).translate(x, y, z);
+      const body = new T.Mesh(mergeGeo([B(1.06, 0.98, 1.62, 0, 0.82, -0.36), B(1.0, 0.72, 0.78, 0, 0.68, 0.84), B(1.08, 0.14, 2.5, 0, 0.3, 0.05)]), tm('#d5dcea')); body.castShadow = body.receiveShadow = true; g.add(body);
+      const dark = new T.Mesh(mergeGeo([B(1.1, 0.16, 0.12, 0, 0.32, 1.28), B(1.1, 0.16, 0.12, 0, 0.32, -1.2), B(0.02, 0.8, 0.02, 0, 0.8, -1.175), B(0.9, 0.06, 0.4, 0, 1.33, -0.36), B(0.9, 0.06, 0.4, 0, 1.33, 0.2)]), tm('#4a5068')); g.add(dark);
+      const glass = new T.Mesh(mergeGeo([B(0.88, 0.32, 0.02, 0, 0.88, 1.235), B(0.02, 0.28, 0.48, 0.51, 0.88, 0.86), B(0.02, 0.28, 0.48, -0.51, 0.88, 0.86)]), new T.MeshBasicMaterial({ color: '#1b2440' })); g.add(glass);
+      const wheel = new T.CylinderGeometry(0.22, 0.22, 0.16, 14).rotateZ(Math.PI / 2), wm = tm('#16181f'); for (const [x, z] of [[0.5, 0.78], [-0.5, 0.78], [0.5, -0.72], [-0.5, -0.72]]) { const w = new T.Mesh(wheel, wm); w.position.set(x, 0.22, z); g.add(w); }
+      const lm = new T.MeshBasicMaterial({ color: '#ff4f7b', toneMapped: false }), bar = new T.Mesh(B(0.6, 0.08, 0.14, 0, 1.08, 0.86), lm); g.add(bar);
+      const stripe = new T.Mesh(mergeGeo([B(0.012, 0.2, 1.5, 0.535, 0.66, -0.36), B(0.012, 0.2, 1.5, -0.535, 0.66, -0.36), B(1.07, 0.2, 0.012, 0, 0.66, -1.175), B(0.012, 0.12, 0.7, 0.505, 0.5, 0.84), B(0.012, 0.12, 0.7, -0.505, 0.5, 0.84)]), new T.MeshBasicMaterial({ color: '#ff4f7b', toneMapped: false })); g.add(stripe);
+      const hl = new T.Mesh(mergeGeo([B(0.2, 0.1, 0.02, 0.32, 0.52, 1.245), B(0.2, 0.1, 0.02, -0.32, 0.52, 1.245)]), new T.MeshBasicMaterial({ color: '#f4f6ff', toneMapped: false })); g.add(hl);
+      g.userData = { lm }; g.visible = false; scene.add(g); return g; })();
+    const dia = new T.Mesh(new T.OctahedronGeometry(0.28, 0).scale(0.75, 1.15, 0.75), new T.MeshBasicMaterial({ color: '#ff4f7b', toneMapped: false })); scene.add(dia); dia.visible = false;
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff4f7b', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); halo.scale.setScalar(1.6); dia.add(halo);
+    const sack = mergeGeo([new T.SphereGeometry(0.26, 12, 9).scale(1, 0.85, 1).translate(0, 0.22, 0), new T.CylinderGeometry(0.06, 0.1, 0.12, 8).translate(0, 0.46, 0), new T.TorusGeometry(0.07, 0.025, 6, 12).rotateX(Math.PI / 2).translate(0, 0.52, 0)]);
+    const sm = tm('#2f8f74'), bags = [0, 1, 2].map(() => { const g = new T.Group(), m = new T.Mesh(sack, sm); m.castShadow = true; g.add(m);
+      const lab = new T.Mesh(new T.CircleGeometry(0.1, 16), new T.MeshBasicMaterial({ color: '#e8fff6', toneMapped: false })); lab.position.set(0, 0.24, 0.255); g.add(lab);
+      const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5affc8', transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); gl.scale.setScalar(1.3); gl.position.y = 0.3; g.add(gl);
+      g.visible = false; scene.add(g); return g; });
+    const beam = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 1, 24, 1, true).translate(0, 0.5, 0), add('#5affc8')); beam.scale.y = 26; beam.material.opacity = 0.18; scene.add(beam); beam.visible = false;
+    const ring = new T.Mesh(new T.RingGeometry(1.3, 1.55, 48).rotateX(-Math.PI / 2), add('#5affc8')); scene.add(ring); ring.visible = false;
+    return { van, dia, bags, beam, ring }; };
+  function heistDraw(dt, t) {
+    const V = G.heistVan, B = G.heistBags, D = G.heistDrop; if (!hvFx) { if (!V && !D) return; hvFx = mkHvFx(); }
+    const F = hvFx; if (F.van) F.van.visible = !!V; F.dia.visible = !!V && !V.down;
+    if (V && F.van) { const y = hRaw(V.x, V.y); F.van.position.set(V.x, y + 0.02, V.y); F.van.rotation.set(V.down ? 0.04 : 0, V.a, V.down ? 0.05 : -(V.steer || 0) * Math.min(1, V.v / 200) * 0.06, 'YXZ');
+      F.van.userData.lm.color.set(V.down ? '#55303c' : (t * 4) % 1 < 0.5 ? '#ff4f7b' : '#5fb8ff');
+      if (!V.down) { F.dia.position.set(V.x, y + 2.6 + Math.sin(t * 3) * 0.12, V.y); F.dia.rotation.y = t * 2; } }
+    F.bags.forEach((g, i) => { const b = B && B[i]; g.visible = !!b; if (b) { g.position.set(b.x, gy(b.x * TS, b.y * TS), b.y); g.rotation.y = i * 1.3 + Math.sin(t * 2 + i) * 0.1; g.children[2].material.opacity = 0.45 + Math.sin(t * 4 + i) * 0.2; } });
+    F.beam.visible = F.ring.visible = !!D; if (D) { const y = gy(D.x * TS, D.y * TS); F.beam.position.set(D.x, y, D.y); F.ring.position.set(D.x, y + 0.05, D.y); const k = (t * 0.7) % 1; F.ring.scale.setScalar(0.8 + k * 0.5); F.ring.material.opacity = 0.7 * (1 - k); F.beam.material.opacity = 0.14 + Math.sin(t * 3) * 0.05; if (NIGHT.value > 0.3) lightAt(D.x, y + 1.5, D.y, '#5affc8', 3 * NIGHT.value, 6); }
+  }
   // stunt ramps: a steel kicker on two legs, glowing chevrons up its face (pink until you clear it, teal after) and a lit lip
   const rampMap = new Map(); let rampFx = null;
   const mkRampFx = () => { const W = 2 * 0.78, L = 2.6, H = 0.95, sh = new T.Shape(); sh.moveTo(-L, 0); sh.lineTo(0, H); sh.lineTo(0, 0); sh.lineTo(-L, 0);
@@ -885,7 +918,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
