@@ -13,6 +13,10 @@ export function initDaily(api) {
     shift: { t: 'Complete a work shift', n: 1, ic: '💼', col: '#ff9a6b', v: () => sum((P.stats.work || {}).done) },
     pet: { t: 'Pet 2 of the city\'s animals', n: 2, ic: '🐾', col: '#9fefff', v: () => P.stats.petted || 0 },
     drive: { t: 'Take a car for a spin', n: 1, ic: '🚗', col: '#7ab8ff', v: () => P.stats.drives || 0 },
+    shard: { t: 'Find a Sky Shard', n: 1, ic: '◆', col: '#8fdcff', v: () => (P.stats.shards || []).length },
+    shield: { t: 'Break 2 elemental shields', n: 2, ic: '⬡', col: '#4fb4ff', v: () => P.stats.shields || 0 },
+    plunge: { t: 'Land 2 plunging attacks', n: 2, ic: '⤓', col: '#c9b8ff', v: () => P.stats.plunges || 0 },
+    fire: { t: 'Put out a street fire', n: 1, ic: '🔥', col: '#ff6a2b', v: () => P.stats.firesOut || 0 },
   };
   const PAY = 45, XP = 35, BONUS = 160;
   const today = () => new Date().toDateString();
