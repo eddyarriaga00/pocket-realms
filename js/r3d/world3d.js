@@ -786,7 +786,7 @@ export async function createR3D(G) {
   }
 
   let last = performance.now(), first = true;
-  const sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
+  const _sv = new T.Vector3(), sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(235,255,252,1)'); g.addColorStop(0.42, 'rgba(120,240,225,.8)'); g.addColorStop(1, 'rgba(80,220,205,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
@@ -862,6 +862,9 @@ export async function createR3D(G) {
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45);
     skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75); skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cTop.clone().multiplyScalar(0.7), nk * 0.85); // by night: dark banks with moonlit edges skyU.uCov.value = cl.blizzard ? 1 : FL === 2 ? 0.25 : FL === 5 ? 0.35 : 0.5;
+    if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
+      const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;
+      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * (cl.blizzard || cl.rain ? 0.3 : 1)); }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late

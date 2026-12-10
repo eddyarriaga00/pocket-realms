@@ -12,7 +12,7 @@ export function createPost(R, mobile) {
   tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const mat = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
-  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, tint: { value: new T.Color(1, 1, 1) } };
+  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, tint: { value: new T.Color(1, 1, 1) }, sp: { value: new T.Vector3() }, asp: { value: 1 } };
   const mBright = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
     vec3 pre(vec2 o){ vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)), s = clamp(l - thr + 0.25, 0.0, 0.5); s = s * s / 0.5; return c * max(s, l - thr) / max(l, 1e-4); }
     void main(){ gl_FragColor = vec4((pre(vec2(-1.0)) + pre(vec2(1.0, -1.0)) + pre(vec2(-1.0, 1.0)) + pre(vec2(1.0))) * 0.25, 1.0); }`, U);
@@ -21,9 +21,22 @@ export function createPost(R, mobile) {
   const mUp = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform vec2 px;
     void main(){ vec3 c = texture2D(t, vUv + vec2(px.x * 2.0, 0.0)).rgb + texture2D(t, vUv - vec2(px.x * 2.0, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y * 2.0)).rgb + texture2D(t, vUv - vec2(0.0, px.y * 2.0)).rgb;
       c += (texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv - vec2(px.x, -px.y)).rgb) * 2.0; gl_FragColor = vec4(c / 12.0 + texture2D(b, vUv).rgb, 1.0); }`, U);
-  const mFinal = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform float k, vig; uniform vec3 tint;
+  // sun glare: when the sun's disc is on screen and not hidden (the HDR picture is still blazing there), a soft halo round it
+  // and a few tinted lens ghosts strung along the line through the middle of the screen, like a camera looking into the sun
+  const mFinal = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform float k, vig, asp; uniform vec3 tint, sp;
+    float sunVis(){ float v = 0.0; for (int i = 0; i < 5; i++) { vec2 o = vec2(float(i - 2) * 0.006, float((i * 3) % 5 - 2) * 0.004); vec3 s = texture2D(t, sp.xy + o).rgb; v += smoothstep(1.2, 2.2, max(s.r, max(s.g, s.b))); } return v / 5.0; }
+    vec3 glare(){ if (sp.z < 0.001) return vec3(0.0); float vis = sunVis(); if (vis < 0.01) return vec3(0.0);
+      vec2 d = (vUv - sp.xy) * vec2(asp, 1.0); float r = length(d); vec3 g = vec3(1.0, 0.95, 0.9) * (exp(-r * 10.0) * 0.32 + exp(-r * 2.6) * 0.07);
+      g += vec3(1.0, 0.97, 0.94) * pow(max(0.0, 1.0 - abs(d.y) * 60.0), 2.0) * exp(-abs(d.x) * 3.5) * 0.2;        // a thin horizontal streak
+      vec2 ax = vec2(0.5) - sp.xy;
+      vec2 p1 = sp.xy + ax * 0.7, p2 = sp.xy + ax * 1.3, p3 = sp.xy + ax * 1.75, p4 = sp.xy + ax * 2.3;
+      g += vec3(0.45, 0.95, 0.9) * smoothstep(0.06, 0.045, length((vUv - p1) * vec2(asp, 1.0))) * 0.12;
+      g += vec3(0.75, 0.6, 1.0) * smoothstep(0.035, 0.022, length((vUv - p2) * vec2(asp, 1.0))) * 0.15;
+      g += vec3(1.0, 0.6, 0.8) * (smoothstep(0.13, 0.1, length((vUv - p3) * vec2(asp, 1.0))) - smoothstep(0.1, 0.07, length((vUv - p3) * vec2(asp, 1.0)))) * 0.1;
+      g += vec3(0.55, 0.8, 1.0) * smoothstep(0.05, 0.03, length((vUv - p4) * vec2(asp, 1.0))) * 0.1;
+      return g * vis * sp.z; }
     vec3 shoulder(vec3 x){ const float K = 0.72; vec3 e = exp(-2.0 * max(x - K, 0.0) / (1.0 - K)); return mix(x, K + (1.0 - K) * (1.0 - e) / (1.0 + e), step(K, x)); }
-    void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb; c += g * k; c *= tint;
+    void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb; c += g * k + glare(); c *= tint;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= 1.05; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, 1.2 + 0.28 * (1.0 - clamp((mx - mn) / max(mx, 1e-3), 0.0, 1.0))); // brighter, with the dull colours lifted most
       c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 * step(0.0, 1.0 - l));                                // a gentle S-curve below white
       c *= mix(vec3(0.96, 0.98, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
@@ -35,7 +48,7 @@ export function createPost(R, mobile) {
   const pass = (m, src, dst, extra) => { quad.material = m; U.t.value = src.texture; U.px.value.set(1 / src.width, 1 / src.height); if (extra) U.b.value = extra.texture; R.setRenderTarget(dst); R.render(quad, cam); };
   let W = 0, Hh = 0;
   return { U, main, on: true,
-    setSize(w, h) { if (w === W && h === Hh) return; W = w; Hh = h; main.setSize(w, h); let a = w, b = h; for (let i = 0; i < LV; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); up[i].setSize(a, b); } },
+    setSize(w, h) { if (w === W && h === Hh) return; W = w; Hh = h; U.asp.value = w / h; main.setSize(w, h); let a = w, b = h; for (let i = 0; i < LV; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); up[i].setSize(a, b); } },
     render(scene, camera) {
       R.setRenderTarget(main); R.render(scene, camera);
       const sa = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
