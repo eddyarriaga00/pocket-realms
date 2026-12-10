@@ -6,6 +6,7 @@ import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_C
 import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { initSocial } from './social.js';
+import { initWork } from './work.js';
 import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine } from './audio.js';
 
@@ -23,6 +24,7 @@ const ICO = {
   friends: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5a3.5 3.5 0 0 1 0 7M17.5 14.5A6 6 0 0 1 21 20"/>', build: '<path d="M3 21h18M5 21v-9.5L12 5l7 6.5V21M10 21v-5.5h4V21"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', skill: '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.2L12 21l-2.2-6.8L3.5 12l6.3-2.7z"/>',
   craft: '<path d="M14.5 3.5a5 5 0 0 0-4.4 7.1L3.5 17.2l3.3 3.3 6.6-6.6a5 5 0 0 0 7.1-4.4l-3 1.5-2.5-2.5z"/>', cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8 20.5h8"/>',
+  gps: '<path d="M12 2.5 19.5 20 12 16l-7.5 4z"/>', work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
   cam: '<path d="M4 8h3.5l2-3h5l2 3H20v11.5H4z"/><circle cx="12" cy="13.5" r="3.5"/>', snd: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 10l4 4M20 10l-4 4"/>', talk: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.3a8 8 0 1 1 15.2-4.2z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
   door: '<path d="M5 21V4.5L14 3v18M14 5h5v16M3 21h18M11 12.5v.01"/>', key: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/>',
@@ -1788,7 +1790,7 @@ function drive(dt) {
   const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1);
   if (!r3hit) move(P, dx, dy, 9);
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
-  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
+  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; if (Math.abs(c.v) > 200) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); } c.v *= -0.25; }
   P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
   engine(true, c.v, Math.min(1, Math.abs(target) / c.max));
   if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); }
@@ -3535,7 +3537,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt);
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); gpsTick(dt);
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3609,6 +3611,43 @@ const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&
   riftView: () => riftView(), riftClick: t => { const r = t.closest('[data-rift]'); if (!r) return false; riftQueue(+r.dataset.rift); return true; } });
 /* ---------- the phone: one button under the minimap slides it up; each app opens the screen it stands for, and closing that screen comes back here ---------- */
 // [name, icon, tile gradient, open, one-way (does not come back to the phone)]
+// work and the GPS (js/work.js): shifts from the phone, stops marked on the map, directions along the streets
+const WORK = initWork({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, gainXP, addGp, save, cash, T, SOC, phoneBadge: (k, on) => phoneBadge(k, on),
+  city: () => FLOOR === 1 && world.town && world.town.city || null,
+  spot: (lo, hi, from) => { // a random stretch of pavement in the city, between lo and hi tiles from you (or from a point)
+    const C = world.town && world.town.city, fx = from ? from.x : P.x / T, fy = from ? from.y : P.y / T; let best = null;
+    for (let k = 0; k < 400; k++) { const i = C.si + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT, j = C.sj + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT; if (i < 0 || j < 0 || i >= N || j >= N || world.road[j * N + i] !== 4 || blocked((i + 0.5) * T, (j + 0.5) * T, 5)) continue;
+      const d = Math.hypot(i + 0.5 - fx, j + 0.5 - fy); if (d >= lo && d <= hi) return { x: i + 0.5, y: j + 0.5 }; if (!best || Math.abs(d - (lo + hi) / 2) < best[1]) best = [{ x: i + 0.5, y: j + 0.5 }, Math.abs(d - (lo + hi) / 2)]; }
+    return best ? best[0] : { x: fx + 6, y: fy }; },
+  setMark: m => setMark(m), markOf: () => markOf(), routeInfo: () => MAP.route ? { m: mapMetres(routeLen(MAP.route)) } : null,
+  inCar: () => !!P.car, carSpeed: () => P.car ? Math.abs(P.car.v) : 0, crashes: () => P.stats.crashes || 0,
+  spawnPest: (x, y, n) => { const out = []; for (let k = 0; k < n; k++) { const a = k / n * 6.28 + Math.random(), e = mkEnemy('slime', x + Math.cos(a) * 34, y + Math.sin(a) * 26, true); e.fromBoss = true; enemies.push(e); out.push(e); burst(e.x, e.y, '#7ff5c8', 8, 40); } return out; },
+  pestsLeft: arr => (arr || []).filter(e => !e.dead && enemies.includes(e)).length, npcAt: id => npcs.find(n => n.id === id) });
+function gpsPlaces() {
+  const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'] };
+  for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);
+  for (const n of npcs) if (n.id === 'kaji') add('Aozora Arms', 'Guns, ammo and the bat', '🎯', '#ff7aa4', n.x / T, n.y / T + 1); else if (n.id === 'nettle') add('Nettle’s Ramen', 'Hot bowls, cheap', '🍜', '#ff9a6b', n.x / T, n.y / T + 1);
+  for (const c of civics()) add(c.name, c.sub, c.ic, c.col, c.door.x / T, c.door.y / T);
+  const f = world.objects.find(o => o.fountain); if (f) add('Sakura Park', 'The fountain, the Rift', '🌸', '#ff7aa4', f.x / T, f.y / T + 2.4);
+  return out.sort((a, b) => a.m - b.m);
+}
+const civics = () => (world.town && world.town.civic) || [];
+// turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
+let gpsT = 0, gpsKey = '';
+function gpsTick(dt) {
+  if ((gpsT -= dt) > 0) return; gpsT = 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = WORK.status();
+  if (!m || !R || R.length < 2 || !started) { if (!el.hidden) { el.hidden = true; gpsKey = ''; } return; }
+  let acc = 0, turn = null; const px = P.x / T, py = P.y / T; let prev = [px, py];
+  for (let i = 1; i < R.length; i++) { const a = R[i], d = Math.hypot(a[0] - prev[0], a[1] - prev[1]); acc += d;
+    if (i < R.length - 1) { const b = R[i + 1], h1 = Math.atan2(a[1] - prev[1], a[0] - prev[0]), h2 = Math.atan2(b[1] - a[1], b[0] - a[0]), dh = Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1));
+      if (Math.abs(dh) > 0.6 && acc > 0.6) { turn = { dir: dh > 0 ? 'right' : 'left', d: acc, sharp: Math.abs(dh) > 2.2, onto: WORK.street(a[0] + Math.cos(h2) * 3, a[1] + Math.sin(h2) * 3) }; break; } }
+    prev = a; }
+  const left = routeLen(R), dm = mapMetres(turn ? turn.d : left), arrive = !turn && left < 10, icon = arrive ? 'arrive' : turn ? (turn.sharp ? 'u' : turn.dir) : 'up';
+  const txt = arrive ? 'Arriving' : turn ? (turn.sharp ? 'Turn back' : `Turn ${turn.dir}`) : 'Continue', sub = turn && turn.onto ? `onto ${turn.onto}` : m.label || WORK.street(m.x, m.y);
+  const key = [icon, dm, txt, sub, st && st.text, st && st.time, st && st.step].join('|'); if (key === gpsKey) return; gpsKey = key; el.hidden = false;
+  const ARW = { up: 'M12 20V5M6 11l6-6 6 6', left: 'M17 20v-7a4 4 0 0 0-4-4H5M10 4 5 9l5 5', right: 'M7 20v-7a4 4 0 0 1 4-4h8M14 4l5 5-5 5', u: 'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4', arrive: 'M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' };
+  el.innerHTML = `<div class="gtop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARW[icon]}"/></svg><div><b>${arrive ? '' : dm + ' m'}</b><span>${esc(txt)}</span></div></div><small>${esc(sub)}</small>${st ? `<div class="gjob" style="--c:${st.col}"><i>${st.ic}</i><span>${esc(st.text)}</span><em>${st.step}</em>${st.time != null ? `<u class="${st.time < 10 || st.late ? 'hot' : ''}">${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}</u>` : ''}</div>` : ''}`;
+}
 const APPS = {
   map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
   bag: ['Backpack', 'bag', '#ff7aa8,#b05cf0', () => { toggleBag(true); setTab('items'); }], set: ['Settings', 'set', '#7d8aa8,#3d4762', () => { toggleBag(true); setTab('system'); }],
@@ -3619,8 +3658,9 @@ const APPS = {
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
   ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', () => { if ((P.stats.mounts || []).length) ride(); else { toast('Nothing in your garage yet. Rides are sold in town.'); sfx('deny'); } }, true],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
+  gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null],
 };
-const HOME_APPS = ['quest', 'chat', 'friends', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const HOME_APPS = ['quest', 'chat', 'friends', 'work', 'gps', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
@@ -3649,19 +3689,23 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends') { phoneView('friends'); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work') { phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
 function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
 function phoneView(v) { phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
+let gpsList = [];
 function renderPhoneApp() {
+  if (phView === 'gps') { $('#phTitle').textContent = 'GPS'; gpsList = gpsPlaces(); $('#phBody').innerHTML = WORK.viewGps(gpsList); return; }
+  if (phView === 'work') { $('#phTitle').textContent = 'Work'; $('#phBody').innerHTML = WORK.viewWork(); return; }
   if (phView !== 'friends') return; $('#phTitle').textContent = 'Social'; SOC.mount($('#phBody'));
 }
 $('#phone').addEventListener('click', e => {
   const t = e.target, a = t.closest('[data-app]'); if (a) { phoneLaunch(a.dataset.app); return; }
   if (t.closest('#phBack')) { phoneView(null); sfx('ui'); return; }
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
+  if ((phView === 'gps' || phView === 'work') && t.closest('#phBody')) { const r = WORK.click(e, gpsList); if (r === 'close') closePhone(); else if (r === 'render') renderPhoneApp(); return; }
   if (t.closest('#phHomeBar') || t === $('#phone')) { if (phView) phoneView(null); else closePhone(); sfx('ui'); }
 });
 // photo mode: the HUD steps away so you can frame a shot; the shutter saves what the camera sees
@@ -3717,11 +3761,14 @@ function mapPins() {
 // the route to your marker, kept fresh as you walk; arriving clears the marker
 function mapRoute(dt) {
   const m = markOf(); if (!m) { MAP.route = null; return; }
-  const px = P.x / T, py = P.y / T; if (Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast('Marker reached'); sfx('quest'); return; }
+  if (m.job && !WORK.cur) { setMark(null); return; } // a stop from a shift that ended (or a reload)
+  const px = P.x / T, py = P.y / T; if (!m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
+  if (MAP.carOn !== !!P.car) { MAP.carOn = !!P.car; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
   if ((MAP.routeT -= dt) > 0) return; MAP.routeT = 0.6;
   if (MAP.route && MAP.routeAt && Math.hypot(px - MAP.routeAt[0], py - MAP.routeAt[1]) < 1.2) return;
-  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; }
-  const r = findRoute(MAP.cost, px | 0, py | 0, m.x | 0, m.y | 0); MAP.routeAt = [px, py];
+  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = null; }
+  if (P.car && !MAP.costCar && world.road) { const c = MAP.cost.slice(); for (let k = 0; k < c.length; k++) if (c[k] > 0) c[k] = world.road[k] === 3 ? 0.3 : world.road[k] === 4 ? 1.6 : world.road[k] ? 1 : 3.5; MAP.costCar = c; } // driving: keep to the asphalt
+  const r = findRoute(P.car && MAP.costCar ? MAP.costCar : MAP.cost, px | 0, py | 0, m.x | 0, m.y | 0); MAP.routeAt = [px, py];
   if (r) { r[0] = [px, py]; r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
 }
 const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
@@ -3999,7 +4046,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
@@ -4039,5 +4086,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { SOC, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SOC, WORK, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
