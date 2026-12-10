@@ -980,7 +980,7 @@ function damage(e, n, a, o = {}) {
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++; petGain(); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    e.dead = true; P.stats.kills++; petGain(); if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -1057,7 +1057,7 @@ function storm() {
 }
 function stormFire(hel) {
   flash = 0.5; if (FLOOR === 1) PUZ.strike(P.x, P.y, 115, 'electro'); shake(0.75); stop(0.06); sfx('storm'); buzz(60);
-  if (hel) callout = { text: (PARTY.HEROES[P.look.avatar] || {}).name.toUpperCase() + ' · STORMCALL', col: EL.electro.col, life: 1.3, max: 1.3 };
+  if (hel) PARTY.bond(4); if (hel) callout = { text: (PARTY.HEROES[P.look.avatar] || {}).name.toUpperCase() + ' · STORMCALL', col: EL.electro.col, life: 1.3, max: 1.3 };
   const sx = P.x + Math.cos(P.angle) * 10, sy = P.y - 8 + Math.sin(P.angle) * 6;
   bolt(sx + rand(-20, 20), cam.y - VH / 2 - 10, sx, sy, 10, 0.35);
   const targets = enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 115).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 5 + (P.blade >= 4 ? 2 : 0));
@@ -1073,7 +1073,7 @@ function stormFire(hel) {
 const BURSTS = { pyro: 'Sunflare Nova', cryo: 'Glacier Bloom', hydro: 'Tidal Embrace', anemo: 'Skyward Vortex' };
 function heroBurst(el, cined) {
   const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = (9 + P.blade * 2 + Math.floor(P.lvl / 2)) * PARTY.talK('burst');
-  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; if (!cined) heroLine(P, 'burst'); if (FLOOR === 1) PUZ.strike(P.x, P.y, R, el); envHit(P.x, P.y, R, el);
+  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; PARTY.bond(4); if (!cined) heroLine(P, 'burst'); if (FLOOR === 1) PUZ.strike(P.x, P.y, R, el); envHit(P.x, P.y, R, el);
   flash = 0.45; shake(0.7); stop(0.08); sfx('storm'); buzz(60); P.iT = Math.max(P.iT, 0.6);
   const foes = () => enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < R);
   const hitAll = (n, o = {}) => { for (const e of foes()) damage(e, n, Math.atan2(e.y - P.y, e.x - P.x), { el, col: c, fin: true, ...o }); if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 30) hitBoss(Math.round(n * 1.4)); };
@@ -2184,7 +2184,7 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 }
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
-const TITLES = [['', () => true], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
+const TITLES = [['', () => true], ['Kindred Spirit', () => Object.keys(P.stats.friend || {}).some(id => PARTY.flv(+id).L >= 10)], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
   ['Hollow-slayer', () => P.bossKills >= 1], ['Merrymaker', () => (P.stats.fest || 0) >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
 /* ---------- Frostfest: in December the camp strings coloured lights round the shrine, and the shrine leaves a gift each day ---------- */
 const FEST = new Date().getMonth() === 11 || /[?&]fest/.test(location.search);
@@ -3166,7 +3166,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.47.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.48.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3962,7 +3962,7 @@ const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.'
   superconduct: 'Superconduct! Cryo and Electro: foes nearby take 40% more damage for a while.', charged: 'Electro-Charged! Shocks over time, and arcs to every wet foe close by.',
   swirl: 'Swirl! Gale Whirl spreads the element it touches to everyone around.', shatter: 'Shatter! A frozen foe breaks for bonus damage.' };
 // the party: four heroes to swap between, each infusing their combo finisher with an element
-const PARTY = initParty({ P, sfx, save: () => save(), burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
+const PARTY = initParty({ P, sfx, save: () => save(), glass: n => earnGlass(n), burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
   full: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
   portrait: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { bust: 1 }); },
   onSwap: () => { heroArt = avatar(P.look); save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });

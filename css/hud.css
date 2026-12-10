@@ -854,3 +854,12 @@ body.r3d .quest small{transition:opacity .4s}
 body.r3d .quest.brief small{display:none}
 body.r3d .quest.brief{padding-bottom:7px}
 @media (max-width:520px){body.r3d #chat .line:nth-last-child(n+3){display:none}}
+/* hero friendship, stories and voice */
+.heroes .hfr{margin:0 0 9px;padding:10px 11px;border-radius:16px;background:linear-gradient(160deg,#2a1d33,#151a2c);border:1px solid #ff6ad540}
+.heroes .hfrh{display:flex;justify-content:space-between;align-items:baseline}.heroes .hfrh b{font-size:13.5px;color:#ff9ae6}.heroes .hfrh b em{font-style:normal;color:#fff;margin-left:4px}.heroes .hfrh span{font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
+.heroes .hfrbar{height:6px;margin:6px 0 6px;border-radius:4px;background:#ffffff18;overflow:hidden}.heroes .hfrbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ff6ad5,#b57aff);box-shadow:0 0 8px #ff6ad580}
+.heroes .hfr>small{display:block;font-size:10.5px;opacity:.7;line-height:1.35;margin-bottom:4px}
+.heroes .hst{margin-top:6px;border-top:1px solid #ffffff14;padding-top:6px}.heroes .hst summary{cursor:pointer;font:700 12.5px system-ui,sans-serif;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.heroes .hst summary::-webkit-details-marker{display:none}.heroes .hst summary::after{content:'›';font-size:16px;opacity:.6;transition:transform .2s}.heroes .hst[open] summary::after{transform:rotate(90deg)}.heroes .hst summary em{font-style:normal;font-weight:600;font-size:11px;opacity:.65;margin-left:auto;margin-right:8px}
+.heroes .hsc{margin:7px 0 0;padding:8px 10px;border-radius:12px;background:#ffffff0c}.heroes .hsc b{font-size:12px;display:block;margin-bottom:3px;color:color-mix(in srgb,var(--c) 70%,#fff)}.heroes .hsc p{margin:0;font-size:11.5px;line-height:1.5;opacity:.85}
+.heroes .hsc.v p{font-style:italic}.heroes .hsc.lock{opacity:.45}.heroes .hsc.lock b{color:#cfd6ee}
