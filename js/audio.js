@@ -51,6 +51,7 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  steam: () => { noise({ dur: 0.7, vol: 0.12, f: 5000, f2: 1800, q: 0.5, a: 0.01 }); noise({ dur: 0.4, vol: 0.06, f: 900, f2: 400, q: 0.8, at: 0.05 }); },
   fwLaunch: () => { tone({ type: 'sine', f: vary(700, 0.1), f2: 2400, dur: 1.0, vol: 0.018 }); noise({ dur: 0.5, vol: 0.025, f: 3000, f2: 6000, q: 0.8 }); },
   fwBoom: () => { noise({ dur: 1.4, vol: 0.3, f: 420, f2: 50, q: 0.5, type: 'lowpass', a: 0.004 }); for (let i = 0; i < 9; i++) noise({ dur: 0.05, vol: 0.05 + Math.random() * 0.04, f: 4000 + Math.random() * 3000, q: 1.2, at: 0.35 + Math.random() * 1.1 }); },
   fwFar: () => { noise({ dur: 1.6, vol: 0.16, f: 220, f2: 45, q: 0.5, type: 'lowpass', a: 0.02 }); },

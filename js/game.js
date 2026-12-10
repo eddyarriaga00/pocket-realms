@@ -769,6 +769,7 @@ function attack() {
 }
 // the plunge lands: a shockwave whose reach and bite grow with the height you fell from, in your hero's element
 function plungeHit(drop) {
+  envHit(P.x, P.y, 34 + Math.min(40, drop * 4), PARTY.el());
   const el = PARTY.el(), c = (EL[el] || { col: '#e8f3ff' }).col, R = 34 + Math.min(40, drop * 4), n = Math.round((6 + P.blade * 2 + Math.floor(P.lvl / 2)) * (1 + Math.min(2, drop * 0.18)));
   shake(0.5 + Math.min(0.5, drop * 0.05)); stop(0.07); sfx('slam'); buzz(40); flash = 0.15; rings.push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: R, col: c }); rings.push({ x: P.x, y: P.y, life: 0.35, max: 0.35, r: R * 0.6, col: '#ffffff' });
   burst(P.x, P.y, c, 30, 140, 0.6, -20); burst(P.x, P.y, '#e8e2d0', 14, 80, 0.4, 0); P.iT = Math.max(P.iT, 0.4); P.stats.plunges = (P.stats.plunges || 0) + 1;
@@ -778,6 +779,7 @@ function plungeHit(drop) {
 }
 function doAttack() {
   if (P.car) return;
+  envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
   if (P.riding) ride(false);
   const W = curW(), wid = wepId(); if (W.gun) { shoot(); return; }
   P.buf = 0;
@@ -874,6 +876,29 @@ const kName = e => eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'St
 // its own element barely scratches it, and plain steel does half. Breaking it stuns the foe and pays a little extra
 // thunderstorms: every few seconds a purple ring marks where lightning is about to fall; it strikes hard, charges foes
 // standing in it (rain has already soaked them, so they go Electro-charged) and hurts you if you are still inside
+// street fires: every few minutes in the city something catches fire nearby. Hydro or Cryo puts each flame out (any hit,
+// burst or plunge in that element reaches it); Pyro makes it flare. Put the whole fire out before it burns down for a reward
+let fireEvt = null, fireT = 150;
+function envHit(x, y, r, el) { // your hero's element touching the world around a hit
+  if (!el || !fireEvt) return; let out = 0;
+  for (const f of flames) if (f.evt && f.life > 0 && Math.hypot(f.x - x, f.y - y) < r) {
+    if (el === 'hydro' || el === 'cryo') { f.life = 0; out++; burst(f.x, f.y - 6, el === 'hydro' ? '#cfe8ff' : '#e8fbff', 10, 50, 0.6, -40); }
+    else if (el === 'pyro') { f.big = Math.min(2.2, (f.big || 1.4) + 0.3); } else if (el === 'anemo' && Math.random() < 0.35) { f.life = 0; out++; burst(f.x, f.y - 6, '#bff5e8', 8, 60, 0.4, -20); } }
+  if (out) { sfx('steam'); float(x, y - 30, out > 1 ? `${out} flames out` : 'Flame out', el === 'hydro' ? EL.hydro.col : el === 'cryo' ? EL.cryo.col : EL.anemo.col, true); }
+}
+function fireTick(dt) {
+  if (fireEvt) { const left = flames.filter(f => f.evt === fireEvt && f.life > 0).length; fireEvt.t -= dt;
+    if (!left) { const n = fireEvt.n; fireEvt = null; banner('FIRE PUT OUT', 'AOZORA THANKS YOU', `+$${60 + n * 6} · +40 XP`); P.inv.coin = (P.inv.coin || 0) + 60 + n * 6; gainXP(40); sfx('quest'); P.stats.firesOut = (P.stats.firesOut || 0) + 1; setMark(null); save(); return; }
+    if (fireEvt.t <= 0) { for (const f of flames) if (f.evt === fireEvt) f.life = 0; fireEvt = null; toast('The fire brigade got there first.', 2600); setMark(null); return; }
+    if (Math.random() < dt * 2) { const f = pick(flames.filter(f => f.evt === fireEvt && f.life > 0)); if (f) parts.push({ x: f.x + rand(-4, 4), y: f.y - 10, vx: rand(-4, 4), vy: -rand(14, 26), life: 1.6, max: 1.6, col: '#5a5f70', grav: 0, sz: 2.2 }); } // smoke
+    return; }
+  if (FLOOR !== 1 || indoor || P.dead || raid || boss || !started || (fireT -= dt) > 0) return; fireT = rand(170, 300);
+  if (clock.rain) return; const s = citySpot(12, 26); if (!s) return; const n = 5 + ((Math.random() * 4) | 0), cx = s.x * T, cy = s.y * T;
+  fireEvt = { x: cx, y: cy, n, t: 150 }; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rand(-0.3, 0.3), d = i ? rand(16, 34) : 0; flames.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, life: 1e4, max: 1e4, evt: fireEvt, big: rand(1.3, 1.9) }); }
+  setMark({ x: +s.x.toFixed(2), y: +s.y.toFixed(2) }); sfx('slamWarn');
+  const has = (P.party || []).some(id => ['hydro', 'cryo'].includes((PARTY.HEROES[id] || {}).el));
+  toast(has ? '🔥 A fire broke out nearby! It is marked on your map. Put it out with a Hydro or Cryo hero.' : '🔥 A fire broke out nearby! Only Hydro or Cryo can put it out: add one to your party in the Heroes app.', 4200);
+}
 let stormT = 5; const strikes = [];
 function stormTick(dt) {
   for (let i = strikes.length - 1; i >= 0; i--) { const s = strikes[i]; if ((s.t -= dt) > 0) continue; strikes.splice(i, 1);
@@ -974,7 +999,7 @@ function storm() {
 const BURSTS = { pyro: 'Sunflare Nova', cryo: 'Glacier Bloom', hydro: 'Tidal Embrace', anemo: 'Skyward Vortex' };
 function heroBurst(el) {
   const c = EL[el].col, h = PARTY.HEROES[P.look.avatar] || { name: 'Hero' }, R = el === 'anemo' ? 100 : 95, base = 9 + P.blade * 2 + Math.floor(P.lvl / 2);
-  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; heroLine(P, 'burst');
+  callout = { text: h.name.toUpperCase() + ' · ' + BURSTS[el].toUpperCase(), col: c, life: 1.4, max: 1.4 }; heroLine(P, 'burst'); envHit(P.x, P.y, R, el);
   flash = 0.45; shake(0.7); stop(0.08); sfx('storm'); buzz(60); P.iT = Math.max(P.iT, 0.6);
   const foes = () => enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < R);
   const hitAll = (n, o = {}) => { for (const e of foes()) damage(e, n, Math.atan2(e.y - P.y, e.x - P.x), { el, col: c, fin: true, ...o }); if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 30) hitBoss(Math.round(n * 1.4)); };
@@ -3285,7 +3310,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); SHARDS.tick(dt, time); stormTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); SHARDS.tick(dt, time); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3350,7 +3375,7 @@ function update(dt) {
     for (const b of bots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
   }
   waves = waves.filter(w => w.life > 0);
-  for (const f of flames) { f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) hurt(6, f.x, f.y); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
+  for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) hurt(6, f.x, f.y); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
   flames = flames.filter(f => f.life > 0);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
@@ -4273,5 +4298,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { G3, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { G3, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

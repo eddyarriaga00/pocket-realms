@@ -764,7 +764,7 @@ export async function createR3D(G) {
   const pEcho = pool(() => new T.Mesh(G_ECHO, new T.MeshBasicMaterial({ color: '#7fe7ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })));
   const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, bm('#cfe8ff', true)), b = new T.Mesh(G_ARC2, bm('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
   const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
-  const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff6a2b', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ffd23a', true))); return g; });
+  const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff4422', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ff7a4a', true))); return g; });
   const pTracer = pool(() => new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1).translate(0, 0, 0.5), bm('#fff0e6', true))), _ta = new T.Vector3(), _tb = new T.Vector3();
   const pBolt = pool(() => { const g = new T.Group(); for (let i = 0; i < 6; i++) g.add(new T.Mesh(new T.BoxGeometry(0.12, 5.2, 0.12).translate(0, 2.6, 0), bm('#e6f4ff', true))); return g; });
   const ghostMat = new T.MeshBasicMaterial({ color: '#c8ffe0', transparent: true, opacity: 0.6, depthWrite: false }), ghosts = {}; let ghostCur = null;
@@ -817,7 +817,7 @@ export async function createR3D(G) {
     for (const r of G.rings) { const m = pRing.get(), u = 1 - r.life / r.max, s = Math.max(0.05, r.r / TS * (0.3 + u * 0.7)); m.position.set(r.x / TS, gy(r.x, r.y) + 0.2, r.y / TS); m.scale.set(s, 1, s); m.material.color.set(r.col || '#ffffff'); m.material.opacity = (1 - u) * 0.9; }
     for (const w of G.waves) { const m = pRing.get(), s = Math.max(0.05, w.r / TS); m.position.set(w.x / TS, gy(w.x, w.y) + 0.25, w.y / TS); m.scale.set(s, 1, s * 0.67); m.material.color.set('#ffb347'); m.material.opacity = Math.min(1, w.life * 2); }
     pRing.end();
-    pFlame.begin(); for (const f of G.flames) { const g = pFlame.get(), k = Math.min(1, f.life / 0.8); g.position.set(f.x / TS, gy(f.x, f.y), f.y / TS); g.scale.set(k, k * (1 + Math.sin(t * 18 + f.x) * 0.3), k); } pFlame.end();
+    pFlame.begin(); for (const f of G.flames) { const g = pFlame.get(), k = Math.min(1, f.life / 0.8) * (f.big || 1); if (f.big) lightAt(f.x / TS, gy(f.x, f.y) + 0.8, f.y / TS, '#ff7a3a', 8, 7); g.position.set(f.x / TS, gy(f.x, f.y), f.y / TS); g.scale.set(k, k * (1 + Math.sin(t * 18 + f.x) * 0.3), k); } pFlame.end();
     pTracer.begin(); { const pc = chars.get(G.P), mz = pc && pc.ch.muzzle; for (const tr of G.tracers || []) { const m = pTracer.get(), k = tr.life / tr.max;
       if (mz) mz.getWorldPosition(_ta); else _ta.set(tr.x0 / TS, gy(tr.x0, tr.y0) + 1.1 * PS, tr.y0 / TS); _tb.set(tr.x1 / TS, gy(tr.x1, tr.y1) + 0.75 * PS, tr.y1 / TS);
       const L = _ta.distanceTo(_tb), u = 1 - k; m.position.copy(_ta).lerp(_tb, u * 0.6); m.lookAt(_tb); m.scale.set(1, 1, Math.max(0.05, L * (1 - u * 0.6))); m.material.opacity = 0.35 + k * 0.6; } } pTracer.end();
