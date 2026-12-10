@@ -8,6 +8,7 @@ import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
 import { initRace } from './race.js';
+import { initElements, EL } from './elements.js';
 import { initFauna } from './fauna.js';
 import { initCivic } from './civic.js';
 import { initWanted } from './wanted.js';
@@ -191,11 +192,11 @@ const FEATS = [
 const needXP = l => 30 + 25 * l;
 // sword arts: a wind-up (pre), the strike (act) and a recovery (post). Movement is locked for all three, so timing them matters.
 const ARTS = {
-  comet: { name: 'Comet Thrust', lvl: 1, cd: 5, col: '#8fd3ff', rgb: '143,211,255', pre: 0.2, act: 0.18, post: 0.2, key: 1, desc: 'A lunging thrust that pierces everything in a line.' },
-  whirl: { name: 'Gale Whirl', lvl: 3, cd: 7, col: '#ffb347', rgb: '255,179,71', pre: 0.18, act: 0.4, post: 0.2, key: 2, desc: 'Two full spins that hit everything around you three times.' },
-  flurry: { name: 'Sixfold Rush', lvl: 5, cd: 11, col: '#c99bff', rgb: '201,155,255', pre: 0.22, act: 0.78, post: 0.26, key: 3, desc: 'Six fast cuts at one target; the sixth hits hardest.' },
-  flare: { name: 'Flare Rise', lvl: 6, floor: 2, cd: 6, col: '#ff6a2b', rgb: '255,106,43', pre: 0.18, act: 0.42, post: 0.22, key: 4, desc: 'An upswing that sends three fire geysers out along the ground.' },
-  cross: { name: 'Cross Ember', lvl: 8, floor: 2, cd: 9, col: '#ffd23a', rgb: '255,210,58', pre: 0.2, act: 0.52, post: 0.24, key: 5, desc: 'Two cuts in an X that burns, then bursts.' },
+  comet: { name: 'Comet Thrust', el: 'cryo', lvl: 1, cd: 5, col: '#8fd3ff', rgb: '143,211,255', pre: 0.2, act: 0.18, post: 0.2, key: 1, desc: 'Cryo. A lunging thrust that pierces everything in a line.' },
+  whirl: { name: 'Gale Whirl', el: 'anemo', lvl: 3, cd: 7, col: '#5fe0c8', rgb: '95,224,200', pre: 0.18, act: 0.4, post: 0.2, key: 2, desc: 'Anemo. Two full spins that hit everything around you three times, and swirl any element they touch.' },
+  flurry: { name: 'Sixfold Rush', el: 'electro', lvl: 5, cd: 11, col: '#c99bff', rgb: '201,155,255', pre: 0.22, act: 0.78, post: 0.26, key: 3, desc: 'Electro. Six fast cuts at one target; the sixth hits hardest.' },
+  flare: { name: 'Flare Rise', el: 'pyro', lvl: 6, floor: 2, cd: 6, col: '#ff6a2b', rgb: '255,106,43', pre: 0.18, act: 0.42, post: 0.22, key: 4, desc: 'Pyro. An upswing that sends three fire geysers out along the ground.' },
+  cross: { name: 'Cross Ember', el: 'pyro', lvl: 8, floor: 2, cd: 9, col: '#ff5a7a', rgb: '255,90,122', pre: 0.2, act: 0.52, post: 0.24, key: 5, desc: 'Pyro. Two cuts in an X that burns, then bursts.' },
 };
 const ART_ICON = { comet: '➹', whirl: '✺', flurry: '✦', flare: '✹', cross: '✕' };
 const artOpen = A => P.lvl >= A.lvl && (!A.floor || P.maxFloor >= A.floor);
@@ -852,16 +853,17 @@ function breed(e) { const b = world.biomeAt(e.x, e.y), v = (VARIANT[b] || {})[e.
 const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 6: ['ember', 2, 3], 7: ['slime', 4, 1], 9: ['wolf', 2, 4], 10: ['boar', 1, 5], 11: ['wolf', 2, 4] };
 let biomeNow = 0, biomeT = 0, biomeCd = 0;
 function biomeTick(dt) { const b = world.biomeAt(P.x, P.y); biomeCd -= dt; if (b === biomeNow || b < 2) { biomeT = 0; return; } if ((biomeT += dt) > 1.6) { biomeNow = b; biomeT = 0; if (biomeCd <= 0 && started && !P.dead) { toast(`◈ ${BIOME_NAMES[b]}`, 1900); biomeCd = 14; } } }
-const kName = e => eVar(e) ? eVar(e).n : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
+const kName = e => eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'Static Slime' : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
 function damage(e, n, a, o = {}) {
   if (e.kind === 'boar' && e.state === 'daze') n *= 2; // a dazed boar is wide open
+  if (!o.noEl) n = ELEM.apply(e, n, o.el || null, a); else if (e.shred > 0) n = Math.round(n * 1.4); // elements and their reactions
   e.hp -= n; e.hit = 0.12; const kb = e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
   if (e.kind === 'wolf' && e.state === 'crouch') { e.state = 'recover'; e.st = 0.5; } // a hit interrupts the lunge
   if (o.by !== 'bot') {
     chain.n++; chain.t = 2.6; chain.pop = 1;
     if (chain.n % 10 === 0) { P.charge = Math.min(100, P.charge + 8); float(P.x, P.y - 40, chain.n + ' HIT CHAIN', '#8fd3ff', true); }
     float(e.x + rand(-7, 7), e.y - 14 - rand(0, 5), o.crit ? 'CRIT ' + n : String(n), o.col || (o.crit ? '#48f5d6' : o.fin ? '#ffffff' : '#92f9e7'), o.crit || o.fin || !!o.col);
-    sfx(o.crit ? 'crit' : 'hit'); stop(o.crit ? 0.09 : o.fin ? 0.1 : 0.045); shake(o.crit || o.fin ? 0.25 : 0.12, a, o.fin ? 3 : 1.5);
+    if (!o.quiet) { sfx(o.crit ? 'crit' : 'hit'); stop(o.crit ? 0.09 : o.fin ? 0.1 : 0.045); shake(o.crit || o.fin ? 0.25 : 0.12, a, o.fin ? 3 : 1.5); }
     buzz(o.crit ? 15 : 8);
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
@@ -912,7 +914,7 @@ function storm() {
   bolt(sx + rand(-20, 20), cam.y - VH / 2 - 10, sx, sy, 10, 0.35);
   const targets = enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 115).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 5 + (P.blade >= 4 ? 2 : 0));
   let from = { x: sx, y: sy };
-  targets.forEach((e, i) => setTimeout(() => { if (e.dead) return; bolt(from.x, from.y, e.x, e.y - 5, 7, 0.3); sfx('zap'); damage(e, 7 + P.blade, Math.atan2(e.y - P.y, e.x - P.x), { by: 'storm' }); from = { x: e.x, y: e.y - 5 }; }, i * 70));
+  targets.forEach((e, i) => setTimeout(() => { if (e.dead) return; bolt(from.x, from.y, e.x, e.y - 5, 7, 0.3); sfx('zap'); damage(e, 7 + P.blade, Math.atan2(e.y - P.y, e.x - P.x), { by: 'storm', el: 'electro' }); from = { x: e.x, y: e.y - 5 }; }, i * 70));
   if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < 150) setTimeout(() => { if (!boss) return; bolt(sx, sy, boss.x, boss.y - 30, 9, 0.35); hitBoss(14 + P.blade * 2); }, targets.length * 70);
   if (!targets.length && !boss) for (let i = 0; i < 3; i++) { const a = P.angle + rand(-0.6, 0.6); bolt(sx, sy, sx + Math.cos(a) * 60, sy + Math.sin(a) * 60, 8, 0.3); }
   burst(sx, sy, '#bfe6ff', 20, 90, 0.5, 0);
@@ -943,7 +945,7 @@ function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y)
   const crit = () => Math.random() < 0.15 + bonus('crit') / 100;
   for (const e of enemies) {
     if (e.dead || (once && once.has(e)) || Math.hypot(e.x - x, (e.y - 4 - y) * 1.2) > r) continue;
-    const c = crit(); damage(e, Math.round(n * (c ? 1.5 : 1)), a, { fin: true, crit: c, col: c ? '#48f5d6' : A.col }); once && once.add(e); any = true;
+    const c = crit(); damage(e, Math.round(n * (c ? 1.5 : 1)), a, { fin: true, crit: c, col: c ? '#48f5d6' : A.col, el: A.el }); once && once.add(e); any = true;
     P.charge = Math.min(100, P.charge + 6);
   }
   if (boss && boss.phase === 'fight' && !(once && once.has(boss)) && bossDist(x, y) < r + 10) {
@@ -1859,7 +1861,7 @@ function petTick(dt) {
   pet.t += dt; pet.moving = d > 7;
   if (d > 220) { pet.x = tx; pet.y = ty; burst(pet.x, pet.y - 6, '#ffffff', 8, 30); }
   else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
-  if (kind === 'whelp' && (pet.zap = (pet.zap || 0) - dt) <= 0) { let best = null, bd = 90; for (const e of enemies) if (!e.dead && !e.fade) { const d = dist(e, pet); if (d < bd) { bd = d; best = e; } } if (best) { pet.zap = 2.4; damage(best, 2 + P.lvl * 0.4, Math.atan2(best.y - pet.y, best.x - pet.x)); burst(best.x, best.y - 8, '#d08aff', 10, 50); sfx('zap'); } else pet.zap = 0.5; }
+  if (kind === 'whelp' && (pet.zap = (pet.zap || 0) - dt) <= 0) { let best = null, bd = 90; for (const e of enemies) if (!e.dead && !e.fade) { const d = dist(e, pet); if (d < bd) { bd = d; best = e; } } if (best) { pet.zap = 2.4; damage(best, Math.round(2 + P.lvl * 0.4), Math.atan2(best.y - pet.y, best.x - pet.x), { el: 'pyro', col: '#ff6a2b' }); burst(best.x, best.y - 8, '#d08aff', 10, 50); sfx('zap'); } else pet.zap = 0.5; }
   if (kind === 'shiba' && (pet.bark = (pet.bark || 0) - dt) <= 0) { pet.bark = 1; if (enemies.some(e => !e.dead && dist(e, P) < 120)) { pet.bark = 9; float(pet.x, pet.y - 22, 'woof!', '#ffd0a0'); sfx('howl'); } }
   if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90) / (1 + (petLvl('hare') - 1) * 0.12); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#92f9e7'); }
 }
@@ -3004,6 +3006,7 @@ function updateEnemies(dt) {
   for (const e of enemies) {
     e.t += dt; e.hit = Math.max(0, e.hit - dt);
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
+    if (e.frozen > 0) { e.frozen -= dt; continue; } // locked in ice
     let tgt = P.dead ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
@@ -3567,7 +3570,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  socialTick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -3656,6 +3659,13 @@ function citySpot(lo, hi, from) { // a random stretch of pavement in the city, b
   return best ? best[0] : { x: fx + 6, y: fy };
 }
 // the city's animals (js/fauna.js) and its civic block (js/civic.js)
+// elements: arts and the storm carry one, foes keep it as an aura, and two different ones react
+const ELEM = initElements({ enemies: () => enemies, damage, float, burst, bolt, sfx, shake, floor: () => FLOOR, rain: () => !!clock.rain && !indoor,
+  ring: (x, y, r, col) => rings.push({ x, y, life: 0.45, max: 0.45, r, col }), onReact: k => { const s = (P.stats.reacts ||= {}); s[k] = (s[k] || 0) + 1; if (s[k] === 1 && RX_TIP[k]) toast(RX_TIP[k], 4200); } });
+const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.', vaporize: 'Vaporize! Pyro and Hydro: a far bigger hit. Rain soaks foes in Hydro.',
+  overload: 'Overloaded! Pyro meets Electro and blows everything back.', frozen: 'Frozen! Cryo on a wet foe locks it in ice. Strike it to shatter.',
+  superconduct: 'Superconduct! Cryo and Electro: foes nearby take 40% more damage for a while.', charged: 'Electro-Charged! Shocks over time, and arcs to every wet foe close by.',
+  swirl: 'Swirl! Gale Whirl spreads the element it touches to everyone around.', shatter: 'Shatter! A frozen foe breaks for bonus damage.' };
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; P.vx = P.vy = 0; sfx('door'); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
 const RACE = initRace({ P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
@@ -4099,7 +4109,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, auraOf: e => ELEM.aura(e), get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
@@ -4141,5 +4151,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { RACE, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

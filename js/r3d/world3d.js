@@ -652,9 +652,29 @@ export async function createR3D(G) {
     for (const m of c.cr.mats) { m.emissive.setScalar(hit ? 0.75 : 0); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
     r.visible = fade > 0.02 && G.started; return c;
   }
+  // elemental auras: a small glowing sigil over a foe that carries one, and a shell of ice round a frozen foe
+  const EL_COL = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff', anemo: '#5fe0c8' };
+  const elTex = {}; const sigil = el => elTex[el] ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), col = EL_COL[el];
+    const g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, col); g.addColorStop(0.55, col + 'aa'); g.addColorStop(1, col + '00'); x.fillStyle = g; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill();
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#ffffff'; x.lineWidth = 3.2; x.lineCap = x.lineJoin = 'round'; x.beginPath();
+    if (el === 'pyro') { x.moveTo(32, 14); x.bezierCurveTo(46, 28, 44, 50, 32, 50); x.bezierCurveTo(20, 50, 18, 36, 26, 28); x.bezierCurveTo(28, 36, 32, 36, 32, 30); x.closePath(); x.fill(); }
+    else if (el === 'hydro') { x.moveTo(32, 13); x.bezierCurveTo(44, 30, 46, 36, 46, 39); x.arc(32, 39, 14, 0, Math.PI); x.bezierCurveTo(18, 36, 20, 30, 32, 13); x.fill(); }
+    else if (el === 'electro') { x.moveTo(36, 12); x.lineTo(22, 35); x.lineTo(31, 35); x.lineTo(27, 52); x.lineTo(43, 28); x.lineTo(34, 28); x.closePath(); x.fill(); }
+    else if (el === 'cryo') { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; x.moveTo(32 + Math.cos(a) * 17, 32 + Math.sin(a) * 17); x.lineTo(32 - Math.cos(a) * 17, 32 - Math.sin(a) * 17); } x.stroke(); }
+    else { x.arc(32, 32, 13, 0.3, 5.2); x.stroke(); x.beginPath(); x.arc(32, 32, 6, 2.2, 7.6); x.stroke(); }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+  const sigils = [], ices = []; let sigN = 0, iceN = 0;
+  const iceGeo = new T.IcosahedronGeometry(0.62, 0), iceMat = new T.MeshBasicMaterial({ color: '#c9f6ff', transparent: true, opacity: 0.42, depthWrite: false, fog: false });
+  function elMark(e, s, lift) {
+    const el = G.auraOf && G.auraOf(e), x = e.x / TS, z = e.y / TS, y = gy(e.x, e.y) + (lift || 0);
+    if (el) { let m = sigils[sigN]; if (!m) { m = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false })); m.renderOrder = 5; scene.add(m); sigils.push(m); } sigN++;
+      if (m.material.map !== sigil(el)) { m.material.map = sigil(el); m.material.needsUpdate = true; } m.visible = true; m.position.set(x, y + s * 1.15 + 0.55, z); m.scale.setScalar(0.42); }
+    if (e.frozen > 0) { let m = ices[iceN]; if (!m) { m = new T.Mesh(iceGeo, iceMat); scene.add(m); ices.push(m); } iceN++; m.visible = true; m.position.set(x, y + s * 0.45, z); m.scale.set(s * 1.1, s * 0.95, s * 1.1); m.rotation.y = e.x * 0.1; }
+  }
   function creatures(dt, t) {
-    const tint = TINT[FL] || {};
-    for (const e of G.enemies) { if (e.dead) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); }
+    const tint = TINT[FL] || {}; sigN = iceN = 0;
+    for (const e of G.enemies) { if (e.dead) continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
+    for (let i = sigN; i < sigils.length; i++) sigils[i].visible = false; for (let i = iceN; i < ices.length; i++) ices[i].visible = false;
     const b = G.boss;
     if (b) { const P = G.P, fd = b.phase === 'fade' ? clamp(1 - b.t / 1.4) : 1, yaw = Math.atan2(P.x - b.x, P.y - b.y);
       if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: 1.85 * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
