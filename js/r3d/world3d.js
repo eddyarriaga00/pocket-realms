@@ -423,6 +423,22 @@ export async function createR3D(G) {
     const x = P.x / TS, z = P.y / TS, acc = (c.v - drv.lv) / Math.max(dt, 1e-3); drv.lv = c.v; drv.pitch += (clamp(-acc / 2400, -0.05, 0.05) - drv.pitch) * Math.min(1, dt * 6);
     drv.m.position.set(x, hRaw(x, z) + 0.02, z); drv.m.rotation.set(drv.pitch, c.a, -c.steer * Math.min(1, Math.abs(c.v) / 250) * 0.06, 'YXZ');
   }
+  // street races: the next ring (bright) and the one after (faint), a pillar of light over the next, and the rival cars
+  const raceFx = (() => { const g = new T.Group(), mat = (o, add = true) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: false, toneMapped: false, side: T.DoubleSide });
+    const tor = new T.TorusGeometry(2.3, 0.17, 10, 56), a = new T.Mesh(tor, mat(0.92, false)), a2 = new T.Mesh(new T.TorusGeometry(2.62, 0.05, 6, 56), mat(0.7)), b = new T.Mesh(tor, mat(0.35, false));
+    const pil = new T.Mesh(new T.CylinderGeometry(0.55, 1.1, 34, 20, 1, true).translate(0, 17, 0), mat(0.16)); g.add(a, a2, b, pil); g.visible = false; scene.add(g); return { g, a, a2, b, pil }; })();
+  const rivalM = new Map();
+  function raceDraw(P, dt, t) {
+    const R = G.race; if (!R) { if (raceFx.g.visible) { raceFx.g.visible = false; for (const [, m] of rivalM) scene.remove(m); rivalM.clear(); } return; }
+    const F = raceFx; F.g.visible = true; const col = R.last ? '#ffffff' : R.col; for (const m of [F.a, F.a2, F.pil]) m.material.color.set(col); F.b.material.color.set(R.col);
+    const put = (m, q, from) => { const x = q.x / TS, z = q.y / TS; m.position.set(x, hRaw(x, z) + 2.0, z); m.rotation.set(0, Math.atan2(q.x - from.x, q.y - from.y), 0); };
+    F.a.visible = F.a2.visible = F.pil.visible = !!R.next; F.b.visible = !!R.after;
+    if (R.next) { put(F.a, R.next, P); put(F.a2, R.next, P); const k = 1 + Math.sin(t * 5) * 0.04; F.a.scale.setScalar(k); F.a2.scale.setScalar(1 + ((t * 0.8) % 1) * 0.25); F.a2.material.opacity = 0.55 * (1 - ((t * 0.8) % 1));
+      F.pil.position.set(R.next.x / TS, hRaw(R.next.x / TS, R.next.y / TS), R.next.y / TS); }
+    if (R.after) put(F.b, R.after, R.next || P);
+    for (const r of R.rivals) { let m = rivalM.get(r); if (!m) { m = cityPiece('car/' + r.model, 0.95, r.hue); if (!m) continue; carLights(m); scene.add(m); rivalM.set(r, m); }
+      const x = r.x / TS, z = r.y / TS; m.position.set(x, hRaw(x, z) + 0.02, z); m.rotation.set(0, r.a, -(r.steer || 0) * Math.min(1, r.v / 250) * 0.06, 'YXZ'); m.visible = !chunks || chunks.visAt(x, z); }
+  }
   api.trafficNear = (x, z, r) => traffic.some(c => c.m.visible !== false && Math.hypot(c.m.position.x - x, c.m.position.z - z) < r);
   function makeWalkers() {
     walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = mobile ? 10 : 18;
@@ -597,7 +613,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt);
+    driveMesh(P, dt); raceDraw(P, dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : 0, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
