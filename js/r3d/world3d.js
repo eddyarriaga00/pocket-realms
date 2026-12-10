@@ -805,6 +805,16 @@ export async function createR3D(G) {
       for (const q of F.leaves) q.d.position.z = 2.0 + q.s * (0.21 + b.door * 0.36);
       F.win.emissiveIntensity = 0.12 + nk * 0.55; F.beam.material.opacity = nk * 0.5; }
   }
+  // your Aozora Cab: the city kit's taxi, its yellow turned sakura pink, a lit sign on the roof
+  let cabFx = null;
+  function cabDraw(dt, t) {
+    const v = G.cab; if (!v) { if (cabFx) cabFx.g.visible = false; return; }
+    if (!cabFx) { const m = cityPiece('car/taxi', 0.95, 4.712); if (!m) return; carLights(m); const g = new T.Group(); g.add(m);
+      const sign = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff6ad5', transparent: true, depthWrite: false, blending: T.AdditiveBlending })); sign.position.y = 1.25; sign.scale.setScalar(0.9); g.add(sign);
+      scene.add(g); cabFx = { g, sign, yaw: v.yaw }; }
+    const F = cabFx; F.g.visible = true; F.yaw = lerpAng(F.yaw, v.yaw, Math.min(1, dt * 6)); F.g.position.set(v.x, hRaw(v.x, v.z) + 0.02, v.z); F.g.rotation.y = F.yaw;
+    F.sign.material.opacity = v.phase === 'ride' ? 0.25 : 0.6 + Math.sin(t * 5) * 0.25; if (v.phase === 'wait' || NIGHT.value > 0.3) lightAt(v.x, hRaw(v.x, v.z) + 1.4, v.z, '#ff6ad5', 1.2 + NIGHT.value, 3.5);
+  }
   // ATMs on the sidewalks, and cash lying in the street
   const atmMap = new Map();
   function atmDraw(t) {
@@ -1324,7 +1334,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);

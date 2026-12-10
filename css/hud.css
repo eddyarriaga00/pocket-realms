@@ -1021,3 +1021,16 @@ body.r3d .buff.dish{color:#fff;border-color:color-mix(in srgb,var(--c) 60%,trans
 #busCard.on{display:flex;animation:eatsIn .25s ease-out}
 #busCard>i{font-style:normal;font-size:24px}#busCard>div{flex:1;display:grid;line-height:1.15}#busCard small{font-size:10px;opacity:.7}#busCard b{font:900 14px system-ui}
 #busCard button{height:36px;min-width:40px;padding:0 12px;border:0;border-radius:12px;background:rgba(95,224,200,.22);color:#fff;font:800 12px system-ui}#busCard button.on{background:#ff6ad5;color:#10142a}
+/* ---------- Aozora Cabs (v0.65) ---------- */
+#cabCard{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 150px);transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:9px;padding:8px 8px 8px 12px;border-radius:18px;background:linear-gradient(140deg,rgba(70,22,64,.93),rgba(18,24,52,.93));border:1px solid rgba(255,106,213,.5);box-shadow:0 10px 28px rgba(0,0,0,.35);color:#eef2ff;font-family:system-ui;min-width:262px}
+#cabCard.on{display:flex;animation:eatsIn .25s ease-out}
+#cabCard>i{font-style:normal;font-size:24px}#cabCard>div{flex:1;display:grid;line-height:1.15;min-width:0}#cabCard small{font-size:10px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cabCard b{font:900 14px system-ui}
+#cabCard b.meter{font:900 20px ui-monospace,Menlo,monospace;color:#ff9ae0;letter-spacing:.02em}
+#cabCard button{height:36px;padding:0 11px;border:0;border-radius:12px;background:rgba(255,106,213,.22);color:#fff;font:800 12px system-ui;white-space:nowrap}
+.cabApp{display:grid;gap:8px}
+.cabHero{display:flex;gap:10px;align-items:center;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(255,106,213,.25),rgba(122,58,216,.25))}.cabHero i{font-style:normal;font-size:34px}.cabHero b{font:900 17px system-ui;display:block}.cabHero small{font-size:11px;opacity:.8;line-height:1.3}
+.cabNote{padding:8px 11px;border-radius:12px;background:rgba(95,224,200,.15);font-size:12px}
+.cabTo{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:rgba(255,255,255,.05);color:#fff;text-align:left}
+.cabTo i{font-style:normal;font-size:20px}.cabTo b{font:800 13px system-ui;display:grid}.cabTo b small{font:500 10.5px system-ui;opacity:.65}.cabTo em{font-style:normal;font:900 13px system-ui;color:#ff9ae0}.cabTo:active{transform:scale(.98)}
+.cabIc{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(140deg,#ff6ad5,#7a3ad8);color:#fff;font-style:normal}.cabIc svg{width:24px;height:24px}
+#cabCard .cabIc{width:34px;height:34px}.cabHero .cabIc{width:46px;height:46px}.cabHero .cabIc svg{width:30px;height:30px}
