@@ -364,12 +364,25 @@ function nearObjects(x, y, rad, fn) {
 }
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
 const LOW = new Set(['rock', 'bush', 'cache', 'fire', 'well', 'stall', 'qboard', 'bell']); // things you can hop over
+// the utility poles on the block corners downtown (the renderer draws them from the same street plan) are solid too
+let polesW = null, poles = []; function cityPoles() { if (polesW !== world) { polesW = world; poles = []; const C = world.town && world.town.city; if (C) { const E = C.HB - 0.5; for (let by = -1; by <= 1; by++) for (let bx = -1; bx <= 1; bx++) for (const [a, b] of [[-E, -E], [E, -E], [E, E], [-E, E]]) poles.push([(C.si + bx * C.PITCH + 0.5 + a) * T, (C.sj + by * C.PITCH + 0.5 + b) * T]); } } return poles; }
+// you (only you) bump into the people, animals and moving traffic of the city instead of walking through them
+let pMove = false; function bodyAt(x, y, r) {
+  if (r3 && r3.solidAt && FLOOR === 1 && r3.solidAt(x / T, y / T, P.x / T, P.y / T, r / T)) return true;
+  const hit = (o, rr) => { const dn = Math.hypot(o.x - x, o.y - y) - rr - r; return dn < 0 && dn < Math.hypot(o.x - P.x, o.y - P.y) - rr - r; };
+  for (const n of npcs) if (!n.hide && hit(n, 5)) return true;
+  for (const b of bots) if (b.x !== undefined && !b.away && hit(b, 5)) return true;
+  for (const a of FAUNA.list || []) if (a && (a.kind === 'dog' || a.kind === 'cat') && hit(a, 4)) return true;
+  return false;
+}
 function blocked(x, y, r, hop) {
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
   if (HOME.inside) { const hb = HOME.blocked(x, y, r); if (hb !== null) return hb; } // at home
   if (ROOM.inside) { const rb = ROOM.blocked(x, y, r); if (rb !== null) return rb; } // inside a building downtown
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
+  if (FLOOR === 1) for (const [px, py] of cityPoles()) if (Math.abs(px - x) < 8 && Math.abs(py - y) < 8 && Math.hypot(px - x, py - y) < 2.2 + r) return true;
+  if (pMove && !P.car && bodyAt(x, y, r)) return true;
   let hit = false;
   nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.type === 'block' ? Math.abs(o.x - x) < 8 + r * 0.8 && Math.abs(o.y - y) < 8 + r * 0.6 : (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2)) hit = true; }); // building tiles are square, so walls are flat to slide along and leave no pockets
   return hit;
@@ -394,7 +407,7 @@ function walkIn(dx, dy, dt) {
     if (P.jT <= 0) { P.jz = 0; P.jT = 0; sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
   P.jz = 0; const len = Math.hypot(dx, dy); if (len < 1e-4) { P.stuck = 0; return; }
   if (unstick()) return;
-  const x0 = P.x, y0 = P.y; move(P, dx, dy);
+  const x0 = P.x, y0 = P.y; pMove = true; try { move(P, dx, dy); } finally { pMove = false; }
   if (Math.hypot(P.x - x0, P.y - y0) > len * 0.55) { P.stuck = 0; return; }
   const ux = dx / len, uy = dy / len; P.stuck = (P.stuck || 0) + dt;
   // slide: step sideways round whatever is in the way, on the side you are already leaning to
@@ -3256,7 +3269,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.71.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.72.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };

@@ -7,8 +7,8 @@ export const T = 16, N = 192;
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
 export const TILE_NAMES = ['Deep water', 'Water', 'Shore', 'Meadow', 'Pinewood', 'Frostfield', 'Crag'];
 export const TILE_COLORS = [
-  ['#27497d', '#2c5188'], ['#33619b', '#3a6ba6'], ['#c9cfb4', '#bcc4a6'], ['#4e9a6c', '#56a473'],
-  ['#3d805c', '#367653'], ['#dce8f4', '#d0deee'], ['#848fa3', '#7a8599'],
+  ['#27497d', '#2c5188'], ['#33619b', '#3a6ba6'], ['#c8b4a6', '#bba697'], ['#4e9a6c', '#56a473'],
+  ['#3d805c', '#367653'], ['#d2deec', '#c6d4e6'], ['#848fa3', '#7a8599'],
 ];
 export const solidTile = t => t <= WATER;
 export const FLOORS = {
@@ -212,7 +212,7 @@ export function genWorld(seed, floor = 1) {
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 // three tones per ground type (dark, mid, light), blended with an ordered dither
 const TONES = [
-  ['#203b68', '#25467a', '#2a4e86'], ['#2f5b94', '#33619b', '#3a6ba6'], ['#bdc4a5', '#c9cfb4', '#d7dcc3'], ['#438a60', '#4e9a6c', '#5ca978'],
+  ['#203b68', '#25467a', '#2a4e86'], ['#2f5b94', '#33619b', '#3a6ba6'], ['#b5a194', '#c8b4a6', '#d6c4b7'], ['#438a60', '#4e9a6c', '#5ca978'],
   ['#2e684a', '#367653', '#3e825d'], ['#c8d8eb', '#d6e3f1', '#e6eff9'], ['#6c778c', '#7a8599', '#8a93a7'],
 ].map(p => p.map(hex));
 const SHALLOW = ['#4c86c4', '#3f76b4', '#3769a6'].map(hex); // water near land, by distance band

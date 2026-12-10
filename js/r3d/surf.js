@@ -8,7 +8,7 @@ import * as T from 'three';
 export const SURF = { none: 0, rock: 1, bark: 2, card: 3, leaf: 4, plaster: 5, wood: 6, masonry: 7, roof: 8 };
 const url = f => new URL('../../textures/' + f, import.meta.url).href;
 function detailTex(f) {
-  const t = new T.TextureLoader().load(url(f)); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; return t;
+  const t = new T.TextureLoader().load(url(f)); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.NoColorSpace; t.anisotropy = 8; return t;
 }
 export const DETAIL = { A: { value: detailTex('detailA.jpg') }, B: { value: detailTex('detailB.jpg') } };
 

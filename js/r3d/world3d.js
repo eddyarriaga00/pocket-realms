@@ -44,6 +44,7 @@ export async function createR3D(G) {
   document.body.insertBefore(cv, document.getElementById('ui'));
   const mobile = matchMedia('(pointer: coarse)').matches;
   const R = new T.WebGLRenderer({ canvas: cv, antialias: !mobile, powerPreference: 'high-performance' }); // phones: the post pass already smooths edges with its own MSAA
+  const maxTex = R.capabilities.maxTextureSize || 4096; // the street texture is sized to what this GPU can hold
   R.shadowMap.enabled = true; R.shadowMap.type = mobile ? T.PCFShadowMap : T.PCFSoftShadowMap;
   const scene = new T.Scene(); scene.fog = new T.Fog(0xc4e4f6, 26, 62);
   const camera = new T.PerspectiveCamera(48, 1, 0.3, 600);
@@ -51,9 +52,9 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0, showing = 0;
+  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0;
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
-  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 2 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -182,7 +183,7 @@ export async function createR3D(G) {
         gr = mix(gr, gr * vec3(1.06, 1.1, 1.0) + vec3(0.0, 0.025, 0.012), smoothstep(0.5, 0.6, t3)); gr = mix(gr, gr * vec3(0.8, 0.88, 0.94), smoothstep(0.47, 0.36, t3));
         // snow: blue hollows and a glitter of ice
         float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
-        vec3 snc = diffuseColor.rgb * (0.93 + t1 * 0.1) * mix(vec3(0.86, 0.91, 1.0), vec3(1.0), smoothstep(0.42, 0.58, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
+        vec3 snc = diffuseColor.rgb * (0.86 + t1 * 0.14 + (t4 - 0.5) * 0.12 + sin((vWp.x * 0.8 - vWp.z) * 3.2 + t2 * 7.0) * 0.035) * mix(vec3(0.76, 0.84, 1.0), vec3(1.0), smoothstep(0.4, 0.62, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
         gr = mix(gr, snc, sn);
         // dirt road: packed earth, darker at its ragged edge, scattered with pebbles
         float wr = vW.x + edge * 0.55, rd = smoothstep(0.4, 0.5, wr);
@@ -197,7 +198,7 @@ export async function createR3D(G) {
           pc = mix(joint, pc, smoothstep(0.015, 0.07, cb.x)); pc = mix(pc, pc * vec3(0.85, 0.92, 0.86), step(0.9, sid) * 0.5); gr = mix(gr, pc, pz); }
         // sand: wind ripples, a dark wet band at the water, and the sea's colour below it
         float ws = vW.y + edge * 0.5, sd = smoothstep(0.4, 0.52, ws);
-        if (sd > 0.0) { vec3 sc = uSand * (0.9 + t1 * 0.14 + sin((vWp.x + vWp.z * 0.55) * 5.5 + t2 * 9.0) * 0.035 + step(0.93, hsh(floor(vWp.xz * 16.0))) * smoothstep(0.4, 0.2, length(fract(vWp.xz * 16.0) - 0.5)) * 0.1);
+        if (sd > 0.0) { vec3 sc = uSand * (0.86 + t1 * 0.16 + (t4 - 0.5) * 0.14 + sin((vWp.x + vWp.z * 0.55) * 5.5 + t2 * 9.0) * 0.07 + (hsh(floor(vWp.xz * 52.0)) - 0.5) * 0.09 + step(0.93, hsh(floor(vWp.xz * 16.0))) * smoothstep(0.4, 0.2, length(fract(vWp.xz * 16.0) - 0.5)) * 0.1);
           sc *= mix(0.74, 1.0, smoothstep(${(WL + 0.02).toFixed(2)}, ${(WL + 0.2).toFixed(2)}, vWp.y)); sc = mix(mix(uSea, sc, 0.35), sc, smoothstep(${(WL - 0.5).toFixed(2)}, ${(WL - 0.02).toFixed(2)}, vWp.y)); gr = mix(gr, sc, sd); }
         if (steep > 0.01) { vec3 an = abs(vNw); // painted cliff rock, from the side the cliff faces most; only where rock shows
           float cr = texture2D(uDB, an.x > an.z ? vWp.zy * vec2(0.28, 0.42) : vWp.xy * vec2(0.28, 0.42)).g; rk *= mix(1.0, cr * 1.18, 0.8); }
@@ -340,7 +341,7 @@ export async function createR3D(G) {
   // the city's streets, painted once onto one big texture laid over the flat ground: asphalt with a dashed centre line,
   // zebra crossings at every junction, kerbs, paved sidewalks and the plaza. Grass (the park) is left see-through.
   function cityGround(C) {
-    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = mobile ? 20 : 28, W = L * PX, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
+    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
     const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
       if (rd === 3) { x.fillStyle = '#3d4350'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
@@ -358,11 +359,11 @@ export async function createR3D(G) {
       for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = '#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
     const S = C.streets, near = (d, q) => Math.abs(d - q) < 3.4, toX = v => (v - ox) * PX, toZ = v => (v - oz) * PX, mark = (X, Y, w, h) => { x.fillStyle = 'rgba(244,246,250,0.92)'; x.fillRect(X, Y, w, h); };
     for (const sc of S) for (let d = -C.EXT; d < C.EXT + 1; d += 1) { if (S.some(q => near(d + 0.5, q))) continue; // dashed centre lines, broken at the junctions
-      mark(toX(C.si + sc) - 1.5, toZ(C.sj + d + 0.15), 3, PX * 0.6); mark(toX(C.si + d + 0.15), toZ(C.sj + sc) - 1.5, PX * 0.6, 3); }
+      mark(toX(C.si + sc) - 1.5 * sp, toZ(C.sj + d + 0.15), 3 * sp, PX * 0.6); mark(toX(C.si + d + 0.15), toZ(C.sj + sc) - 1.5 * sp, PX * 0.6, 3 * sp); }
     for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { const at0 = cc + sg * 3.9; // zebra crossings on every side of every junction
       for (let k = -2.6; k <= 2.4; k += 0.62) { mark(toX(C.si + sc + k), toZ(C.sj + at0 - 0.55), PX * 0.34, PX * 1.1); mark(toX(C.si + at0 - 0.55), toZ(C.sj + sc + k), PX * 1.1, PX * 0.34); } }
     for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { // stop lines
-      mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2, PX * 2.8, 4); mark(toX(C.si + cc + sg * 3.15) - 2, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4, PX * 2.8); }
+      mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2 * sp, PX * 2.8, 4 * sp); mark(toX(C.si + cc + sg * 3.15) - 2 * sp, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4 * sp, PX * 2.8); }
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (!at(i, j) && !lt(i, j)) x.clearRect(a * PX, b * PX, PX, PX); } // paint only where there is pavement
     // the plaza: a ring of darker stone round the shrine
     x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
@@ -1229,6 +1230,14 @@ export async function createR3D(G) {
       const x = r.x / TS, z = r.y / TS; m.position.set(x, hRaw(x, z) + 0.02, z); m.rotation.set(0, r.a, -(r.steer || 0) * Math.min(1, r.v / 250) * 0.06, 'YXZ'); m.visible = !chunks || chunks.visAt(x, z); }
   }
   api.trafficNear = (x, z, r) => traffic.some(c => c.m.visible !== false && !c.gone && Math.hypot(c.m.position.x - x, c.m.position.z - z) < r);
+  // bodies on the move that only the renderer knows about (cars and buses in traffic, people on the sidewalks): is a step
+  // from (ox, oz) to (nx, nz) walking into one? Only stepping in counts, so if one ends up against you, you can always step away
+  const inBox = (x, z, cx, cz, yaw, hw, hl) => { const dx = x - cx, dz = z - cz, s = Math.sin(yaw), c = Math.cos(yaw), f = dx * s + dz * c, l = dx * c - dz * s; return Math.max(Math.abs(l) - hw, Math.abs(f) - hl); };
+  api.solidAt = (nx, nz, ox, oz, r) => {
+    for (const c of traffic) { if (c.gone || c.m.visible === false) continue; const p = c.m.position; if (Math.abs(p.x - nx) > 3 || Math.abs(p.z - nz) > 3) continue; const dn = inBox(nx, nz, p.x, p.z, c.yaw, 0.55, 1.05) - r; if (dn < 0 && dn < inBox(ox, oz, p.x, p.z, c.yaw, 0.55, 1.05) - r) return true; }
+    for (const b of G.buses || []) { if (Math.abs(b.x - nx) > 4 || Math.abs(b.z - nz) > 4) continue; const dn = inBox(nx, nz, b.x, b.z, b.yaw, 0.72, 2.3) - r; if (dn < 0 && dn < inBox(ox, oz, b.x, b.z, b.yaw, 0.72, 2.3) - r) return true; }
+    for (const w of walkers) { if (w.hide) continue; const dn = Math.hypot(w.x - nx, w.z - nz) - 0.28 - r; if (dn < 0 && dn < Math.hypot(w.x - ox, w.z - oz) - 0.28 - r) return true; }
+    return false; };
   // carjacking: the traffic car nearest you (to pull the driver out of), and taking it off the road while you drive it away
   api.trafficCar = (x, z, r) => { let best = null, bd = r; traffic.forEach((c, i) => { if (c.gone || c.m.visible === false || c.model === 'ambulance') return; const d = Math.hypot(c.m.position.x - x, c.m.position.z - z); if (d < bd) { bd = d; best = { i, model: c.model, hue: c.hue, x: c.m.position.x, z: c.m.position.z, yaw: c.yaw, v: c.v }; } }); return best; };
   api.trafficTake = i => { const c = traffic[i]; if (!c) return; c.gone = 25; c.m.visible = false; };
@@ -1304,7 +1313,7 @@ export async function createR3D(G) {
       else { A.s.count = A.n; A.s.instanceMatrix.needsUpdate = true; }
       if (A.g) { A.g.count = A.gn; A.g.instanceMatrix.needsUpdate = true; if (A.kit) A.g.instanceColor.needsUpdate = true; } }
   }
-  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ffe27a', '#ff9ac0', '#a8c8ff', '#ffb070'];
+  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#e6b8ff', '#ff9ac0', '#a8c8ff', '#ffb070'];
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
@@ -1787,7 +1796,13 @@ export async function createR3D(G) {
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
-    if (raw > 0.03) { slowT += raw; fastT = 0; } else if (raw < 0.0175) { fastT += raw; slowT = Math.max(0, slowT - raw); } if (slowT > 1.5 && prK > 0.55) { prK = Math.max(0.55, prK - 0.15); slowT = 0; resize(); } else if (slowT > 3 && post && post.on && G.started) { post.on = false; slowT = 0; } // still slow at the lowest resolution: drop the bloom pass else if (fastT > 6 && prK < 1) { prK = Math.min(1, prK + 0.15); fastT = 0; resize(); }
+    // adaptive resolution: a long run of slow frames steps the resolution down a notch (never below 0.8), a long run of
+    // fast ones steps it back up. One-off hitches (loading, a garbage collection) do not count, nor the first seconds
+    if (G.started && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
+      if (raw > 0.034) { slowT += raw; fastT = 0; } else if (raw < 0.02) { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); }
+      if (slowT > 2.5 && prK > 0.8) { prK = Math.max(0.8, prK - 0.1); slowT = 0; resize(); }
+      else if (slowT > 4 && post && post.on) { post.on = false; slowT = 0; } // still slow at the lowest resolution: drop the bloom pass
+      else if (fastT > 4 && prK < 1) { prK = Math.min(1, prK + 0.1); fastT = 0; resize(); } }
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit

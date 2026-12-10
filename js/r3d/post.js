@@ -39,7 +39,7 @@ export function createPost(R, mobile) {
     void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb; c += g * k + glare(); c *= tint;
       if (sat > 0.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, vec3(sl) * vec3(0.74, 0.86, 1.12), sat * 0.82) * (1.0 - sat * 0.22); } // Elemental Sight: the world greys and cools
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= 1.05; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, 1.2 + 0.28 * (1.0 - clamp((mx - mn) / max(mx, 1e-3), 0.0, 1.0))); // brighter, with the dull colours lifted most
-      c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 * step(0.0, 1.0 - l));                                // a gentle S-curve below white
+      { vec3 cs = clamp(c, 0.0, 1.0); c += (cs * cs * (3.0 - 2.0 * cs) - cs) * 0.16 * step(0.0, 1.0 - l); } // the curve on clamped values: a bright blue channel over 1.5 must not fold negative (that turned blue glows lime)                                // a gentle S-curve below white
       c *= mix(vec3(0.96, 0.98, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
       if (pd > 0.0) { vec2 dq = vUv - 0.5; float ed = smoothstep(0.08, 0.45, dot(dq, dq) * 2.0), gl = dot(c, vec3(0.2126, 0.7152, 0.0722)); // perfect dodge: a cold grey world, violet at the edges
         c = mix(c, vec3(gl) * vec3(0.78, 0.94, 1.1), pd * 0.72) * (1.0 - pd * 0.12); c = mix(c, c * vec3(0.75, 0.6, 1.25) + vec3(0.05, 0.02, 0.09), pd * ed); }
