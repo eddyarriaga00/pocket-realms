@@ -5,6 +5,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptSimplifier as MS } from '../vendor/meshopt_simplifier.module.js';
 
 const bk = n => n.replace(/[.\[\]:/]/g, '');
 let TPL = null, loading = null;
@@ -70,7 +71,7 @@ export function animeMat(color, o = {}, kind = 0) {
 export function sourceRest() { const m = {}; TPL.scene.updateMatrixWorld(true); TPL.scene.traverse(o => { if (o.isBone) m[bk(o.name)] = o.getWorldQuaternion(new T.Quaternion()); }); return m; }
 export function loadCharacters(base = 'models/') {
   if (TPL) return Promise.resolve(TPL);
-  if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'body.glb'), new GLTFLoader().loadAsync(base + 'player.glb')]).then(([gb, gp]) => (TPL = template(gb, gp)));
+  if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'body.glb'), new GLTFLoader().loadAsync(base + 'player.glb'), MS.ready.catch(() => null)]).then(([gb, gp]) => (TPL = template(gb, gp)));
   return loading;
 }
 
@@ -227,6 +228,23 @@ function geoFor(want) {
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.1, 0), 1.6); geo.boundingBox = new T.Box3(new T.Vector3(-1, 0, -1), new T.Vector3(1, 2.4, 1));
   return (TPL.sets[key] = geo);
 }
+// any indexed mesh at a fraction of its triangles (cached)
+const LOG = new WeakMap();
+function loGeo(g, k = 0.3) {
+  if (LOG.has(g)) return LOG.get(g); let lo = null;
+  try { const P = g.attributes.position; if (g.index && P.array instanceof Float32Array && !P.isInterleavedBufferAttribute) { const [ix] = MS.simplify(new Uint32Array(g.index.array), P.array, 3, Math.floor(g.index.count * k / 3) * 3, 0.02, []); if (ix.length > 30) { lo = g.clone(); lo.setIndex(new T.BufferAttribute(ix, 1)); } } } catch (e) { lo = null; }
+  LOG.set(g, lo); return lo;
+}
+// the same body with about a fifth of the triangles, for anyone a few steps from the camera (phones draw a crowd of these)
+function geoLo(want) {
+  const key = want.join(',') + '|lo'; if (TPL.sets[key] !== undefined) return TPL.sets[key];
+  const hi = geoFor(want); let lo = null;
+  try { const P = hi.attributes.position, pos = P.array instanceof Float32Array && !P.isInterleavedBufferAttribute ? P.array : Float32Array.from({ length: P.count * 3 }, (_, i) => P.getComponent(i / 3 | 0, i % 3));
+    const pa = hi.attributes.part.array, at = new Float32Array(P.count); for (let i = 0; i < P.count; i++) at[i] = pa[i * 2] * 0.25; // keep the edges between skin, cloth and hair
+    const [ix, err] = MS.simplifyWithAttributes(new Uint32Array(hi.index.array), pos, 3, at, 1, [1], null, Math.floor(hi.index.count * 0.2 / 3) * 3, 0.012, []);
+    if (ix.length > 300) { lo = hi.clone(); lo.setIndex(new T.BufferAttribute(ix, 1)); lo.boundingSphere = hi.boundingSphere; lo.boundingBox = hi.boundingBox; } } catch (e) { lo = null; }
+  return (TPL.sets[key] = lo);
+}
 // The face is drawn, not modelled: each eye is a little painting (lash, shaded white, an iris that runs dark to bright,
 // pupil, two catchlights, a brow in the hair's colour) on a card that rides the head bone, with a second painting for the blink.
 const FACE = { tex: {}, mats: {}, geo: new T.PlaneGeometry(1, 1) };
@@ -336,7 +354,7 @@ function hairMat(color, tip) { // locks run darker at the root and melt into a s
 }
 function makeHair(ch, look, style) {
   const hc = look.hair || '#e8e8f0', tip = look.tip || hex(C(hc).lerp(C(look.accent || look.eye || '#8fd3ff'), 0.42).lerp(C('#ffffff'), 0.22));
-  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; ch.face.add(m, new T.Mesh(g, lockInk)); ch.gear.hair = m;
+  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; const ink = new T.Mesh(g, lockInk); ch.face.add(m, ink); ch.gear.hair = m; ch.gear.hairInk = ink;
 }
 
 const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
@@ -346,7 +364,7 @@ export function makeCharacter(look = {}) {
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const style = HAIR[look.style] ? look.style : STYLE_MAP[look.style] || 'spiky', fN = (look.face | 0) % 5;
   const want = [PROC_HAIR[style] ? HAIR.short : HAIR[style], look.band ? 24 : 0].filter(Boolean);
-  const geo = geoFor(want);
+  const geo = geoFor(want), lo = MS.supported ? geoLo(want) : null;
   mesh.geometry = geo; mesh.material = bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
   const ink = new T.SkinnedMesh(geo, inkMat); ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);
   const bones = {}; mesh.skeleton.bones.forEach(b => { bones[bk(b.name)] = b; });
@@ -419,6 +437,8 @@ export function makeCharacter(look = {}) {
     const hold = new T.Group(); hold.applyMatrix4(TPL.hipsInv); hold.add(tails, new T.Mesh(g, hairInk)); bones['DEF-hips'].add(hold); ch.gear.tails = tails;
   }
   ch.setEyes = shutNow => { for (const e of ch.eyes) e.material = shutNow ? e.userData.shut : e.userData.open; };
+  ch.lodLo = false; const hair = ch.gear.hair, hairHi = hair && hair.geometry, hairLo = hair && MS.supported ? loGeo(hairHi) : null;
+  ch.lod = far => { if (far === ch.lodLo) return; ch.lodLo = far; if (lo) mesh.geometry = ink.geometry = far ? lo : geo; if (hairLo) hair.geometry = far ? hairLo : hairHi; if (ch.gear.hairInk) ch.gear.hairInk.visible = !far; };
   return ch;
 }
 

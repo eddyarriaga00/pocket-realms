@@ -16,6 +16,7 @@ const FINGERS = ['Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Proximal', 
 const TPL = new Map(), LOADING = new Map(); let loader = null, srcRest = null;
 export function setSourceRest(map) { srcRest = map; } // the game rig's rest pose: bone key -> world quaternion
 export const skinReady = id => TPL.has(id);
+export const skinBusy = () => LOADING.size > TPL.size; // a model still downloading
 export const LOADP = {}; // download progress of each model, 0 to 1
 export function loadSkin(id, base = 'models/avatars/') {
   if (TPL.has(id)) return Promise.resolve(TPL.get(id)); if (LOADING.has(id)) return LOADING.get(id);

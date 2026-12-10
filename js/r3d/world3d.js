@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime, sourceRest } from './character.js';
-import { loadSkin, makeSkin, skinReady, setSourceRest, LOADP } from './vrmskin.js';
+import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
@@ -37,8 +37,8 @@ export async function createR3D(G) {
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
   const mobile = matchMedia('(pointer: coarse)').matches;
-  const R = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const R = new T.WebGLRenderer({ canvas: cv, antialias: !mobile, powerPreference: 'high-performance' }); // phones: the post pass already smooths edges with its own MSAA
+  R.shadowMap.enabled = true; R.shadowMap.type = mobile ? T.PCFShadowMap : T.PCFSoftShadowMap;
   const scene = new T.Scene(); scene.fog = new T.Fog(0xc4e4f6, 26, 62);
   const camera = new T.PerspectiveCamera(48, 1, 0.3, 600);
   const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 1.4); scene.add(hemi);
@@ -569,16 +569,20 @@ export async function createR3D(G) {
     c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
     if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !(showing && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 12 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26);
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 8 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 6 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0; const WORN_MAX = mobile ? 5 : 10;
+  let worn = 0; const WORN_MAX = mobile ? 3 : 10;
   function wear(c, id, prime) {
-    if (!prime && worn >= WORN_MAX) return; if (!skinReady(id)) { loadSkin(id); return; } const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
+    if (!prime && worn >= WORN_MAX) return;
+    if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
+      if (!prime && (!G.started || !skinReady(G.P.look && G.P.look.avatar) || skinBusy())) return; loadSkin(id); return; }
+    const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
+    if (mobile && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); // on phones only the hero's model casts a shadow
     const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
     if (sw && sk.hand) { c.swHome = sw.parent; const hold = new T.Group(); hold.quaternion.copy(sk.handK); hold.scale.setScalar(c.ch.body.scale.x * 0.86 / sk.scale); sk.hand.add(hold); hold.add(sw); c.swHold = hold; sw.traverse(o => { if (o.isMesh) o.visible = true; }); }
   }
