@@ -452,6 +452,42 @@ export async function createR3D(G) {
     u.bay.material.opacity = 0.35 + k * 0.5; u.bay.scale.setScalar(1 + k * 0.06); u.pool.material.opacity = 0.18 + NIGHT.value * 0.35;
     if (NIGHT.value > 0.2) { lightAt(s.x - 2.8, tuneG.position.y + 3, s.y, '#ff4fa3', 5 * NIGHT.value, 7); lightAt(s.x + 2.8, tuneG.position.y + 3, s.y, '#3de8ff', 5 * NIGHT.value, 7); }
   }
+  // Elemental Sight: a scene drawn after the post pass, over everything. A pulse ring rolls out across the ground; each target
+  // it reaches rises as a beam of its colour with a bright diamond at the top, and a soft column of light into the sky
+  const sightScene = new T.Scene(); sightScene.visible = false;
+  let sightFx = null; const mkSight = () => { const add = (o = {}) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, toneMapped: false, fog: false, side: T.DoubleSide, ...o });
+    const fade = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+    const ring = new T.Mesh(new T.RingGeometry(0.97, 1, 128).rotateX(-Math.PI / 2), add({ color: '#9ff7ea' })), ring2 = new T.Mesh(new T.RingGeometry(0.8, 1, 128).rotateX(-Math.PI / 2), add({ color: '#5fb8ff', opacity: 0.25 })); sightScene.add(ring, ring2);
+    const beamG = new T.CylinderGeometry(0.16, 0.16, 1, 12, 1, true).translate(0, 0.5, 0), colG = new T.CylinderGeometry(0.55, 0.55, 1, 16, 1, true).translate(0, 0.5, 0), gemG = new T.OctahedronGeometry(0.28, 0).scale(0.8, 1.25, 0.8), discG = new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+    const pool = []; for (let i = 0; i < 48; i++) { const col = new T.Color(), mats = [add({ map: fade }), add({ map: fade, opacity: 0.12 }), add(), add({ map: glowTex })];
+      const g = new T.Group(), beam = new T.Mesh(beamG, mats[0]), sky = new T.Mesh(colG, mats[1]), gem = new T.Mesh(gemG, mats[2]), disc = new T.Mesh(discG, mats[3]); g.add(beam, sky, gem, disc); g.visible = false; sightScene.add(g); pool.push({ g, beam, sky, gem, disc, mats, col }); }
+    // where the bloom pass is off (slow phones), a cool grey veil under the beams stands in for the post pass's desaturation
+    const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform float a; void main(){ gl_FragColor = vec4(0.27, 0.32, 0.44, a); }', transparent: true, depthTest: false, depthWrite: false }));
+    veil.frustumCulled = false; veil.renderOrder = -10; sightScene.add(veil);
+    // the trail: glowing motes along the ground from your feet toward what matters most nearby, flowing away from you
+    const TN = 44, tGeo = new T.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2), tMat = add({ map: glowTex }), trail = []; for (let i = 0; i < TN; i++) { const q = new T.Mesh(tGeo, tMat); q.visible = false; sightScene.add(q); trail.push(q); }
+    return { ring, ring2, pool, veil, trail, tMat, TN }; };
+  function sightDraw(t) {
+    const S = G.sight, k = S ? S.k : 0; if (post) post.U.sat.value = k; sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
+    const F = foc(), px = F.x / TS, pz = F.y / TS, y0 = gy(F.x, F.y), w = S.wave, rk = Math.max(0, 1 - w / 100) * k; sightFx.veil.material.uniforms.a.value = post && post.on ? 0 : 0.5 * k;
+    for (const [r, s2] of [[sightFx.ring, 1], [sightFx.ring2, 0.97]]) { r.position.set(px, y0 + 0.08, pz); r.scale.setScalar(Math.max(0.01, w * s2)); r.material.opacity = (r === sightFx.ring ? 0.9 : 0.3) * rk; }
+    let n = 0; for (const q of S.list) { if (n >= sightFx.pool.length) break; const d = Math.hypot(q.x - px, q.y - pz), rev = clamp((w - d) / 5) * clamp((d - 2) / 3) * clamp((Math.hypot(q.x - camera.position.x, q.y - camera.position.z) - 2.5) / 4); if (rev <= 0) continue; // not what you stand on, nor what is at the lens
+      const it = sightFx.pool[n++], alt = q.alt || 0, base = gy(q.x * TS, q.y * TS), far = clamp(d / 60), hb = (alt + 2.2 + far * 3.5) * (0.4 + 0.6 * rev), pulse = 0.75 + 0.25 * Math.sin(t * 4 + d);
+      it.g.visible = true; it.g.position.set(q.x, base, q.y); it.col.set(q.col); for (const m of it.mats) m.color.copy(it.col); // the beam always stands on the ground, up past anything floating
+      it.beam.scale.set(1 + far * 1.5, hb, 1 + far * 1.5); it.mats[0].opacity = 0.85 * k * rev; it.sky.scale.set(1 + far * 3, 60, 1 + far * 3); it.mats[1].opacity = (0.08 + far * 0.2) * k * rev;
+      it.gem.position.y = hb + 0.35 + Math.sin(t * 2.2 + d) * 0.12; it.gem.rotation.y = t * 1.6; it.gem.scale.setScalar((1 + far * 2.2) * (0.6 + 0.4 * rev)); it.mats[2].opacity = k * rev * pulse;
+      it.disc.scale.setScalar((0.9 + far) * (1 + (1 - rev) * 2)); it.mats[3].opacity = 0.7 * k * rev; }
+    for (let i = n; i < sightFx.pool.length; i++) sightFx.pool[i].g.visible = false;
+    // the trail goes to the most pressing target the pulse has reached: a quest goal, else the nearest shard, cache or person
+    const RANK = { goal: 0, shard: 1, cache: 2, npc: 3, foe: 4 }; let best = null, bs = 1e9;
+    for (const q of S.list) { const d = Math.hypot(q.x - px, q.y - pz); if (d > w || d < 2.5) continue; const sc = RANK[q.kind] * 1000 + d; if (sc < bs) { bs = sc; best = q; } }
+    const tr = sightFx.trail; let m = 0;
+    if (best) { const dx = best.x - px, dz = best.y - pz, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, len = Math.min(L - 1, 26), step = 0.75, flow = (t * 2.4) % step; sightFx.tMat.color.set(best.col); sightFx.tMat.opacity = 0.95 * k;
+      for (let s = 0.9 + flow; s < len && m < sightFx.TN; s += step) { const x = px + ux * s, z = pz + uz * s, f = 1 - s / len, wob = Math.sin(s * 0.9 - t * 3) * 0.12, q = tr[m++];
+        q.visible = true; q.position.set(x - uz * wob, gy(x * TS, z * TS) + 0.07, z + ux * wob); q.scale.setScalar((0.6 + 0.5 * f) * (s < 1.6 ? (s - 0.9) / 0.7 : 1)); } }
+    for (let i = m; i < tr.length; i++) tr[i].visible = false;
+  }
   // frost path: hexagonal ice floes on the water, rising as they form and sinking as they thaw, with a frosted rim
   const iceFx = (() => { const N = 170, geo = new T.CylinderGeometry(0.6, 0.5, 0.1, 6), rim = new T.RingGeometry(0.5, 0.64, 6).rotateX(-Math.PI / 2);
     const m1 = new T.MeshStandardMaterial({ color: '#b4e4f4', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.82, emissive: '#3a9cc8', emissiveIntensity: 0.14 });
@@ -691,7 +727,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); sightDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1092,6 +1128,7 @@ export async function createR3D(G) {
     wantL.sort((a, b) => a[6] - b[6]);
     for (let i = 0; i < LN; i++) { const l = lamps[i], w = wantL[i]; if (!w) { l.intensity = 0; continue; } l.position.set(w[0], w[1], w[2]); l.color.set(w[3]); l.intensity = w[4]; l.distance = w[5]; }
     if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
+    if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
   }
 
   /* ---------- what the game asks of the renderer ---------- */

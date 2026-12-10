@@ -346,7 +346,7 @@ function unstick() { if (!blocked(P.x, P.y, 4)) return false; for (let r = 6; r 
 // the player's feet: walk, slide round what is tall, and hop over what is low
 function walk(dx, dy, dt) {
   if (P.pk && PK.walk(dx, dy, dt, 64)) return;
-  swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { walkIn(P.swim ? dx * 0.6 : dx, P.swim ? dy * 0.6 : dy, dt); } finally { swimPass = false; }
+  swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { const sk = P.swim ? 0.6 : SIGHT.on ? 0.55 : 1; walkIn(dx * sk, dy * sk, dt); } finally { swimPass = false; }
 }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
@@ -429,11 +429,12 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ' && started) equip('fist', true);
   if (e.code === 'Backquote' && started && !buildOn) PARTY.cycle();
   if (e.code === 'KeyY' && started) reload();
+  if (e.code === 'KeyV' && started) SIGHT.held = true;
   if (e.code === 'KeyR' && !buildOn && P.car) { nextStation(); return; }
   if (e.code === 'KeyR' && !buildOn) { if (PK.flying || ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car && !P.riding)) skyDragon(); else ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyV') SIGHT.held = false; });
 // controllers (standard mapping): left stick or d-pad moves (push it to the rim to sprint), right stick looks, A attack, B dash (hold to sprint),
 // X use, Y storm, LB/RB/LT the three art slots, RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
 const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -538,7 +539,10 @@ tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); });
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
-$('#mini').addEventListener('click', () => toggleMap()); $('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
+$('#mini').addEventListener('click', e => { if (SIGHT.swallow) { SIGHT.swallow = false; e.stopImmediatePropagation(); return; } toggleMap(); });
+// press and hold the minimap for Elemental Sight (V on a keyboard); a plain tap still opens the map
+{ const m = $('#mini'); let tm = 0; m.addEventListener('pointerdown', () => { clearTimeout(tm); tm = setTimeout(() => { SIGHT.held = true; SIGHT.swallow = true; if (navigator.vibrate) navigator.vibrate(12); }, 260); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) m.addEventListener(ev, () => { clearTimeout(tm); SIGHT.held = false; }); m.addEventListener('contextmenu', e => e.preventDefault()); } $('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
 $('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
 // tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
 let holdAtk = false, mouseAtk = false;
@@ -3019,7 +3023,7 @@ const MENU = {
       <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr><tr><td>Sprint</td><td>stick to the rim · hold Shift · hold B</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>big round button, tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>Dash button (goes where the stick points) · Shift · right-click · B</td></tr><tr><td>Jump</td><td>Jump button · X</td></tr><tr><td>Sprint</td><td>Sprint button (on until you stop) · hold Shift</td></tr>
         <tr><td>Skills</td><td>the arc of three · 1 2 3 · LB RB LT</td></tr><tr><td>Burst</td><td>the pink ring, when full · Q · Y</td></tr><tr><td>Talk / open / enter</td><td>the action button that pops up · E · X</td></tr><tr><td>Eat</td><td>quick slot · E with nothing near</td></tr>
         <tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
-        <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr></table>
+        <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Elemental Sight</td><td>press and hold the minimap · hold V</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr></table>
       <div class="sec">Key bindings <em>tap one, then press a key</em></div>
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
@@ -3331,7 +3335,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); sightTick(dt); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3831,6 +3835,28 @@ $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagat
 const DAILY = initDaily({ P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
+/* ---------- Elemental Sight: hold to sense the world. Colour drains out, a pulse rolls across the ground, and what is hidden
+   lights up through walls as the pulse reaches it: Sky Shards, sealed caches, quest goals, people with work for you, elite foes ---------- */
+const SIGHT = { held: false, on: false, k: 0, wave: 0, list: [], t: 0, swallow: false };
+const SIGHT_R = 90; // tiles
+function sightTargets() {
+  const out = [], px = P.x / T, py = P.y / T, near = (x, y) => Math.hypot(x - px, y - py) < SIGHT_R;
+  for (const q of SHARDS.visible(P.x, P.y, SIGHT_R * T)) if (near(q.x / T, q.y / T)) out.push({ x: q.x / T, y: q.y / T, alt: q.alt || 0, col: '#8fdcff', kind: 'shard' }); // shards keep pixels; alt is in tiles
+  for (const o of world.objects) if (o.type === 'cache' && !o.gone && !cacheOpen(o) && near(o.x / T, o.y / T)) out.push({ x: o.x / T, y: o.y / T, alt: 0, col: '#c9a8ff', kind: 'cache' });
+  if (qtCache && !(qtCache.dead || qtCache.gone || qtCache.down)) out.push({ x: qtCache.x / T, y: qtCache.y / T, alt: 0, col: '#8fe9dc', kind: 'goal' });
+  for (const n of npcs) { const st = npcState(n); if ((st === 'offer' || st === 'ready') && near(n.x / T, n.y / T)) out.push({ x: n.x / T, y: n.y / T, alt: 0, col: '#5affc8', kind: 'npc' }); }
+  for (const e of enemies) if (!e.dead && (e.rare || e.shield) && near(e.x / T, e.y / T)) out.push({ x: e.x / T, y: e.y / T, alt: 0, col: '#ff5a6e', kind: 'foe', e });
+  return out;
+}
+function sightTick(dt) {
+  const want = SIGHT.held && started && !P.dead && !P.car && !photoOn && !overlayOpen();
+  if (want && !SIGHT.on) { SIGHT.on = true; SIGHT.wave = 0; SIGHT.t = 0; SIGHT.list = sightTargets(); sfx('sight'); P.stats.sights = (P.stats.sights || 0) + 1;
+    const n = SIGHT.list.filter(q => q.kind === 'shard').length; if (P.stats.sights === 1) toast(n ? `Elemental Sight: ${n} Sky Shard${n > 1 ? 's' : ''} close by. Follow the light.` : 'Elemental Sight: anything hidden nearby lights up while you hold.', 2600); }
+  if (!want && SIGHT.on) SIGHT.on = false;
+  SIGHT.k += ((SIGHT.on ? 1 : 0) - SIGHT.k) * Math.min(1, dt * (SIGHT.on ? 4 : 3));
+  if (SIGHT.on) { SIGHT.wave = Math.min(SIGHT_R + 10, SIGHT.wave + dt * (30 + SIGHT.wave * 0.9)); SIGHT.t += dt; if (SIGHT.t > 0.5) { SIGHT.t = 0; SIGHT.list = sightTargets(); } }
+  for (const q of SIGHT.list) if (q.e) { q.x = q.e.x / T; q.y = q.e.y / T; }
+}
 // the Tune Shop (js/tune.js): paint, underglow, spoiler and engine for the car you drive under its arch; tuned cars are yours
 const TUNE = initTune({ P, T, N, sfx, toast, banner, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, setMark,
   near: roadSpot, blockCar: o => { const fx = Math.sin(o.yaw), fy = Math.cos(o.yaw); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true }); },
@@ -4341,7 +4367,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
