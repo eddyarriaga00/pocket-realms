@@ -39,9 +39,9 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
   const a = (hb / 8 * 6.2832).toFixed(4), car = /car/.test(kit);
   m = new T.MeshToonMaterial({ gradientMap: GRAD, map: CITY.tex[kit] || null });
   m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME;
-    s.vertexShader = 'attribute float rnd;\nvarying float vRnd;\nvarying vec3 vCW, vCN;\nvarying float vCH;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      vRnd = rnd; vCW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal); vCH = vCW.y - modelMatrix[3][1];`);
-    s.fragmentShader = 'uniform float uNight, uCT;\nvarying float vRnd;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
+    s.vertexShader = 'attribute float rnd;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vRnd = rnd; vBld = fract(sin(dot(floor(modelMatrix[3].xz * 0.5), vec2(12.9898, 78.233))) * 43758.5453); vCW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal); vCH = vCW.y - modelMatrix[3][1];`);
+    s.fragmentShader = 'uniform float uNight, uCT;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${car ? '{ vec3 c = diffuseColor.rgb; cWin = step(0.4, c.r) * step(0.0, c.g - c.r) * step(0.035, c.b - c.r) * step(0.85, c.b); }' : ''}
         ${hb ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * cos(${a}) + cross(K, c) * sin(${a}) + K * dot(K, c) * (1.0 - cos(${a})); }` : ''}
@@ -56,6 +56,10 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
           ${glow ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.42, c.b) * smoothstep(0.08, 0.2, c.b - c.r);
             float h = vRnd, curtain = step(0.72, fract(h * 13.7));
             cGlass = sky * (0.35 + 0.65 * fr) * (0.8 + 0.4 * fract(h * 5.3));
+            // each building's pale walls take one of a few pastel paints, so a street reads as many buildings, not one
+            { float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.01); float pw = (1.0 - cWin) * step(0.42, mx) * (1.0 - smoothstep(0.08, 0.18, sat));
+              float b = vBld * 6.0; vec3 tint = b < 1.0 ? vec3(1.0, 0.92, 0.84) : b < 2.0 ? vec3(1.0, 0.86, 0.82) : b < 3.0 ? vec3(0.86, 0.97, 0.92) : b < 4.0 ? vec3(0.86, 0.92, 1.0) : b < 5.0 ? vec3(0.93, 0.88, 1.0) : vec3(1.0);
+              c = mix(c, c * tint, pw); }
             diffuseColor.rgb = mix(c, mix(c * vec3(0.32, 0.38, 0.5), vec3(0.85, 0.82, 0.8), curtain * 0.6), cWin);
             // ground contact: walls darken a little toward the pavement, and catch a touch more sky up top
             diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vCH)) * mix(1.0, 1.06, smoothstep(4.0, 14.0, vCH));
@@ -65,7 +69,8 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
               float band = 1.0 - smoothstep(0.0, 0.035, abs(fract(v / 1.15) - 0.02)), seam = 1.0 - smoothstep(0.0, 0.02, abs(fract(u / 2.3) - 0.5));
               float hs = fract(sin(floor(u * 3.0) * 91.7) * 4375.85), streak = smoothstep(0.62, 1.0, hs) * smoothstep(0.0, 1.0, fract(-v / 1.15)) * 0.08;
               diffuseColor.rgb *= 1.0 - wall * near * (band * 0.1 + seam * 0.07 + streak); } }`
-          : road ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.85, min(c.r, min(c.g, c.b))); float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); cGlass = c * step(0.55, (mx - mn) / max(mx, 0.01)) * step(0.3, mx) * 0.9; }`
+          : road ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.85, min(c.r, min(c.g, c.b))); float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); cGlass = c * step(0.55, (mx - mn) / max(mx, 0.01)) * step(0.3, mx) * 0.9;
+              if (c.r > 0.9 && c.g > 0.26 && c.g < 0.5 && c.b < 0.1) { diffuseColor.rgb = vec3(0.07, 0.075, 0.09); cGlass = vec3(0.0); } }` // traffic-light housings in charcoal, not yellow
           : `diffuseColor.rgb = mix(diffuseColor.rgb, sky, 0.12 + 0.5 * fr); cGlass = sky * fr * 0.25; if (cWin > 0.5) { // tinted glass: dark inside, the sky laid over it, stronger at a slant, with a diagonal glint across the pane
             float gl = smoothstep(0.86, 1.0, sin(dot(vCW, vec3(2.1, 3.4, 1.7)) * 2.2)) * (1.0 - uNight);
             diffuseColor.rgb = vec3(0.035, 0.045, 0.07); cGlass = sky * (0.22 + 0.7 * fr) * 0.62 + vec3(0.55, 0.6, 0.7) * gl * 0.5; }`}
