@@ -281,7 +281,7 @@ export async function createR3D(G) {
     nat('stump', stumpGeo(pal), 200); nat('ore', rockGeo(pal, 'ore', 3), 200);
   }
   // the small things: loose stones, ferns, reeds, mushrooms, and (from the kit) flowers and broad-leaved plants
-  let cityK = 0, blooms = null, blooms2 = null, plants = null, clover = null;
+  let cityK = 0, bH = null, bHw = null, camPull = 1, blooms = null, blooms2 = null, plants = null, clover = null;
   function makeDeco() {
     for (const m of [stones, ferns, reeds, shrooms, blooms, blooms2, plants, clover]) dropSet(m);
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
@@ -787,6 +787,11 @@ export async function createR3D(G) {
     // keep the hero in sight: if a slope stands between the camera and them, rise over it
     if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + 0.55, ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
       need = Math.min(need, dist * 1.4); camLift += (need - camLift) * Math.min(1, dt * (need > camLift ? 9 : 2.5)); camera.position.y += camLift; } else camLift = 0;
+    // and in the city, never inside a building: pull in to just short of the first wall between the hero and the lens
+    if (!show && !ind && CITY.ready && world.town && world.town.city) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) { if (!o.model) continue; const z = CITY.size[o.model.replace('/', '')]; if (!z) continue; const H = z.y * (o.k || 1) + 0.5, i0 = Math.floor(o.x / TS - o.w / 2), j0 = Math.floor(o.y / TS - o.h / 2); for (let j = j0; j < j0 + o.h; j++) for (let i = i0; i < i0 + o.w; i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
+      let fk = 1; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, gy0 = hRaw(tgt.x, tgt.z);
+      for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f, z = tgt.z + (cz - tgt.z) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.12, (q - 1.5) / 24); break; } }
+      camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) camera.position.lerpVectors(tgt, camera.position, camPull); } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     UP.value.set(px, 0, pz);
