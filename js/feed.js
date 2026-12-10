@@ -46,6 +46,8 @@ export function initFeed(api) {
     else if (k === 'cabrun') post('cab', `To the passenger who ran off without paying the fare: we have your face on the dashcam, ${m}. #AozoraCabs`, { mention: true, likes: 410 });
     else if (k === 'buy') post('mart', d === 'laptop' ? `Another Aozora Air laptop sold today. Welcome to the Exchange, ${m} 💻` : `${m} picked up a new book bag. Looks good on you 🎒`, { mention: true, likes: 40 });
     else if (k === 'fare') post('metro', `Fare evasion is a crime. We saw that vault at the gates, ${m}. $4 is cheaper than a fine 🌸 #SakuraLine`, { mention: true, likes: 180 });
+    else if (k === 'jack') post('traffic', `Carjacking on a downtown street: a ${(d || 'car').toLowerCase()} was taken at the lights. Witnesses name ${m}. 🚓 #AozoraTraffic`, { hot: true, mention: true, likes: 300 + ((Math.random() * 400) | 0) });
+    else if (k === 'rescue') post('news', `Local hero ${m} grappled up a downtown rooftop to rescue ${d || 'a cat'} the cat 🐱 The kid says thank you. #AozoraHeroes`, { mention: true, likes: 600 + ((Math.random() * 600) | 0) });
     else if (k === 'club') post('club', `${m} owned the dance floor tonight 🪩 DJ Kira on the decks till 4. #NeonClub`, { mention: true, likes: 120 + ((Math.random() * 160) | 0) });
     else if (k === 'busk') post('busk', `shoutout to ${m} for the tip today 🎸 playing ${d || 'underground'} all week. #SakuraLine`, { mention: true, likes: 25 + ((Math.random() * 40) | 0) });
     else if (k === 'stock') post('exch', d, { likes: 70 });

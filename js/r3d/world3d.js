@@ -414,8 +414,8 @@ export async function createR3D(G) {
     for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
     const R = rnd(world.seed + 9), n = mobile ? 9 : 16, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
     for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
-      const m = cityPiece('car/' + CARM[(R() * CARM.length) | 0], 0.95, R() < 0.4 ? 0 : R() * 6.283); if (!m) return; carLights(m); scene.add(m);
-      traffic.push({ m, vert, dir, line, pos: span[0] + R() * (span[1] - span[0]), v: 0, yaw: 0, top: 3.6 + R() * 1.6 }); }
+      const model = CARM[(R() * CARM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); scene.add(m);
+      traffic.push({ m, model, hue, vert, dir, line, pos: span[0] + R() * (span[1] - span[0]), v: 0, yaw: 0, top: 3.6 + R() * 1.6 }); }
   }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
@@ -836,6 +836,14 @@ export async function createR3D(G) {
     if (F.floorT.length) { const beat = Math.floor(t * 2.2); for (const [tl, i, j] of F.floorT) tl.material.color.setHSL(0.47 + ((i * 0.13 + j * 0.21 + beat * 0.17) % 1) * 0.47, 0.85, ((i + j + beat) % 3 === 0) ? 0.62 : 0.32);
       for (let q = 0; q < 2; q++) { const a = t * 1.3 + q * Math.PI; lightAt(v.x + 7 + Math.cos(a) * 2.4, y0 + 2.0, v.y + 5.2 + Math.sin(a) * 1.6, q ? '#ff6ad5' : '#5fe0c8', 3.2, 6); } }
   }
+  // a rooftop rescue: the cat up on the roof (or in your arms), and the kid waiting on the street
+  function rescueDraw(dt, t) {
+    const v = G.rescue; if (!v) return; const P = G.P, mk = () => FAUNA.cat(v.col[0], v.col[1], v.col[2]);
+    if (!v.kidE.look) v.kidE.look = look3(v.look, { sword: false, face: 2, modern: 1, shirt: '#ffffff', boots: '#f0f0f4' });
+    person(v.kidE, v.kidE.look, v.kid.x, v.kid.y, Math.atan2(P.x - v.kid.x, P.y - v.kid.y), dt, { always: true, talk: !v.carry, snap: 5 });
+    if (!v.carry) beast(v.catE, mk, v.cat.x, v.cat.y, dt, t, { scale: 0.5, lift: v.h, sky: true });
+    else { const a = P.angle + Math.PI / 2, fx = P.x + Math.cos(a) * 3.2, fy = P.y + Math.sin(a) * 3.2; beast(v.catE, mk, fx, fy, dt, t, { scale: 0.36, lift: (P.pk ? P.pk.alt : 0) + 0.98, sky: true, yaw: Math.PI / 2 - P.angle }); } // riding on your shoulder
+  }
   function roomFolk(dt) {
     const v = G.room; if (!v) return; const P = G.P;
     v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
@@ -1220,7 +1228,10 @@ export async function createR3D(G) {
     for (const r of R.rivals) { let m = rivalM.get(r); if (!m) { m = cityPiece('car/' + r.model, 0.95, r.hue); if (!m) continue; carLights(m); scene.add(m); rivalM.set(r, m); }
       const x = r.x / TS, z = r.y / TS; m.position.set(x, hRaw(x, z) + 0.02, z); m.rotation.set(0, r.a, -(r.steer || 0) * Math.min(1, r.v / 250) * 0.06, 'YXZ'); m.visible = !chunks || chunks.visAt(x, z); }
   }
-  api.trafficNear = (x, z, r) => traffic.some(c => c.m.visible !== false && Math.hypot(c.m.position.x - x, c.m.position.z - z) < r);
+  api.trafficNear = (x, z, r) => traffic.some(c => c.m.visible !== false && !c.gone && Math.hypot(c.m.position.x - x, c.m.position.z - z) < r);
+  // carjacking: the traffic car nearest you (to pull the driver out of), and taking it off the road while you drive it away
+  api.trafficCar = (x, z, r) => { let best = null, bd = r; traffic.forEach((c, i) => { if (c.gone || c.m.visible === false || c.model === 'ambulance') return; const d = Math.hypot(c.m.position.x - x, c.m.position.z - z); if (d < bd) { bd = d; best = { i, model: c.model, hue: c.hue, x: c.m.position.x, z: c.m.position.z, yaw: c.yaw, v: c.v }; } }); return best; };
+  api.trafficTake = i => { const c = traffic[i]; if (!c) return; c.gone = 25; c.m.visible = false; };
   function makeWalkers() {
     walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = mobile ? 10 : 18;
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
@@ -1251,6 +1262,9 @@ export async function createR3D(G) {
     // the lanes a car moving along one axis crosses: the other axis' lane lines, each with the way it runs
     const crossV = V.flatMap(x => [[x - 1, 1], [x + 1, -1]]), crossH = Hs.flatMap(z => [[z + 1, 1], [z - 1, -1]]);
     for (const c of traffic) {
+      if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) continue; c.gone = 0; // a new car joins the road at the far end of a street from you
+        const md = CARM[(Math.random() * CARM.length) | 0], hue = Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { carLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; }
+        const ends = c.vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1], me = c.vert ? pz : px; c.pos = Math.abs(ends[0] - me) > Math.abs(ends[1] - me) ? ends[0] : ends[1]; c.dir = c.pos === ends[0] ? 1 : -1; c.v = c.top; continue; }
       const fx = c.vert ? 0 : c.dir, fz = c.vert ? c.dir : 0, cx = c.vert ? c.line : c.pos, cz = c.vert ? c.pos : c.line; let want = c.top;
       { const ax = px - cx, az = pz - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.2 && side < 1.4 && !P.dead) want = 0; } // someone in the road
       for (const w of walkers) { if (!w.cross && !w.pause) continue; const ax = w.x - cx, az = w.z - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.5 && side < 1.6) want = 0; } // someone on the crossing
@@ -1423,7 +1437,7 @@ export async function createR3D(G) {
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
-    konClerk(dt); subFolk(dt); roomFolk(dt);
+    konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
