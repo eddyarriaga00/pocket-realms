@@ -40,17 +40,22 @@ export function initMetro(api) {
     el.classList.add('open'); sfx('ui');
   }
   function close() { if (el) el.classList.remove('open'); }
+  function check() { if (busy()) { toast('Not now. Finish what you are doing first.'); sfx('deny'); return false; } return true; }
   function go(id) {
     const to = all().find(q => q.id === id); if (!to || !from || to === from) return;
     if (P.inv.coin < FARE) { toast(`The fare is $${FARE}.`); sfx('deny'); return; }
     P.inv.coin -= FARE; close(); P.stats.metro = (P.stats.metro || 0) + 1; save();
     // the ride: a dark carriage, strip lights flicking past, the board ticking to the stop
+    rideTo(from, to, () => travel((to.x + (to.ky ? 1.8 : 0)) * T - to.kx * 6, (to.y + (to.kx ? 1.8 : 0)) * T - to.ky * 6), true); // up the stairs and out beside the railing
+  }
+  // the carriage ride over the screen; `arrive` runs under cover of it, halfway through
+  function rideTo(from, to, arrive, say) {
     let rd = document.getElementById('metroRide'); if (!rd) { rd = document.createElement('div'); rd.id = 'metroRide'; document.body.appendChild(rd); }
     rd.innerHTML = `<div class="mTun"></div><div class="mBoard"><small>SAKURA LINE · NEXT STOP</small><b>${to.name}</b><em>${from.name} → ${to.name}</em></div>`;
     rd.classList.remove('out'); rd.classList.add('on'); sfx('train'); ride = { to, t: 0 };
-    setTimeout(() => { travel((to.x + (to.ky ? 1.8 : 0)) * T - to.kx * 6, (to.y + (to.kx ? 1.8 : 0)) * T - to.ky * 6); }, 1500); // up the stairs and out beside the railing
-    setTimeout(() => { rd.classList.add('out'); toast(`🚇 ${to.name}`, 1600); }, 2300);
+    setTimeout(arrive, 1500);
+    setTimeout(() => { rd.classList.add('out'); if (say) toast(`🚇 ${to.name}`, 1600); }, 2300);
     setTimeout(() => { rd.classList.remove('on', 'out'); ride = null; }, 3000);
   }
-  return { all, near, open, close, get isOpen() { return !!(el && el.classList.contains('open')); }, get riding() { return !!ride; } };
+  return { all, near, open, close, rideTo, check, get isOpen() { return !!(el && el.classList.contains('open')); }, get riding() { return !!ride; } };
 }

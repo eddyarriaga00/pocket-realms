@@ -9,6 +9,7 @@ import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from '.
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
+import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
@@ -780,6 +781,35 @@ export async function createR3D(G) {
     const v = G.kon; if (!v) return; const cx = (v.x + v.clerk[0]) * TS, cy = (v.y + v.clerk[1]) * TS, near = Math.hypot(G.P.x - cx, G.P.y - cy) < 5 * TS;
     person(konMan, konLook, cx, cy, near ? Math.atan2(G.P.x - cx, G.P.y - cy) : -Math.PI / 2, dt, { idleYaw: -Math.PI / 2, talk: !!v.say, cast: v.hands, snap: 5, always: true });
   }
+  // a Sakura Line station: built the first time you go down, its signs repainted for each stop; the train, the people
+  let subFx = null, subName = '', subB1 = '', subB2 = ''; const SUB_TEE = ['#ffffff', '#2a3150', '#ff9ab8', '#8fd3ff', '#c99aff', '#3a4152', '#5fe0c8'];
+  const busker = { name: 'Busker' }, buskLook = look3({ hair: 'rose', style: 'spiky' }, { sword: false, face: 1, modern: 2, shirt: '#2a2f3c', coat: '#5a3ad8', trim: '#ff6ad5', legs: '#2a2f3c', boots: '#f0f0f4', cap: '#1c2030' });
+  function subDraw(dt, t) {
+    const v = G.sub; if (!v) { if (subFx) { subFx.g.visible = false; subFx.tr.g.visible = false; } return; }
+    if (!subFx) { subFx = buildStation(tm, glowTex); subFx.tr = buildTrain(tm, glowTex); scene.add(subFx.g); scene.add(subFx.tr.g); }
+    const F = subFx, y0 = WL + 0.04; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
+    if (subName !== v.name) { subName = v.name; const tx = nameTex(v.name); for (const m of F.names) { if (m.map) m.map.dispose(); m.map = tx; m.needsUpdate = true; } }
+    // the boards: where the next train goes, and when
+    const when = v.ph === 'stop' ? 'BOARDING' : v.ph === 'out' ? 'DEPARTED' : v.next <= 5 ? 'ARRIVING' : `${v.next}s`;
+    const b1 = `${v.dest}|${when}`; if (b1 !== subB1) { subB1 = b1; paintBoard(F.brd, 'SAKURA LINE', `→ ${v.dest}  ·  3 cars`, when); }
+    const b2 = `${v.name}|${when}|${v.paid}`; if (b2 !== subB2) { subB2 = b2; paintBoard(F.brd2, v.name.toUpperCase(), v.paid ? 'GATES OPEN · WALK THROUGH' : 'TAP IN · $4 ANY STOP', when); }
+    // the gate flaps fold back for a paid fare; the lane lights go teal
+    F.fk = (F.fk || 0) + ((v.paid ? 1 : 0) - (F.fk || 0)) * Math.min(1, dt * 8); for (const f of F.flaps) f.rotation.y = f.userData.s * F.fk * 1.45; for (const l of F.leds) l.material.color.set(v.paid ? '#5fe0c8' : '#ff6ad5');
+    // the train
+    const TR = F.tr; TR.g.visible = v.ph !== 'away'; TR.g.position.set(v.x + v.tx, y0, v.y + 1.15);
+    for (const d of TR.doors) d.lf.position.x = d.x + d.s * v.dk * 0.56;
+    const run = v.ph === 'in' || v.ph === 'out'; for (const sp of TR.glow) sp.material.opacity = run ? 0.85 : 0.35;
+    const hx = v.x + v.tx + (v.ph === 'out' ? -12 : 12); if (run && hx > v.x - 2 && hx < v.x + 26) lightAt(hx, y0 + 0.6, v.y + 1.2, '#dff2ff', 4, 9);
+    lightAt(v.x + 6, y0 + 2.6, v.y + 4.6, '#f2f8ff', 3.0, 11); lightAt(v.x + 18, y0 + 2.6, v.y + 4.6, '#f2f8ff', 3.0, 11); lightAt(v.x + 12, y0 + 2.6, v.y + 9.2, '#fff0f8', 2.6, 9);
+  }
+  function subFolk(dt) {
+    const v = G.sub; if (!v) return; const P = G.P;
+    for (const c of v.folk) { const k = c.name.length + (c.look.hair || '').length; person(c, look3(c.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: SUB_TEE[k % SUB_TEE.length], boots: '#f0f0f4' }), c.x, c.y, c.mode === 'wait' ? Math.PI : null, dt, { always: true, talk: c.mode === 'wait' && c.phone, snap: 4 }); }
+    const b = v.busk, bx = b.x * TS, by = b.y * TS, near = Math.hypot(P.x - bx, P.y - by) < 4 * TS;
+    const c = person(busker, buskLook, bx, by, near ? Math.atan2(P.x - bx, P.y - by) : Math.PI * 0.85, dt, { always: true, talk: true, dance: b.tip, snap: 4 });
+    if (c && !c.guitar) { const gt = new T.Group(), wood = tm('#c98a5a'), dk = tm('#2a1f2e'); const bd = new T.Mesh(new T.SphereGeometry(0.2, 14, 10), wood); bd.scale.set(1, 1.25, 0.35); gt.add(bd); const bd2 = new T.Mesh(new T.SphereGeometry(0.15, 12, 8), wood); bd2.scale.set(1, 1, 0.35); bd2.position.y = 0.24; gt.add(bd2);
+      const hole = new T.Mesh(new T.CircleGeometry(0.06, 12), dk); hole.position.set(0, 0.1, 0.075); gt.add(hole); const nk = new T.Mesh(new T.BoxGeometry(0.06, 0.62, 0.04), dk); nk.position.y = 0.66; gt.add(nk); gt.position.set(0.05, 1.0, 0.24); gt.rotation.z = -1.0; c.ch.root.add(gt); c.guitar = gt; }
+  }
   // your own things: a book bag on your back, and an umbrella over you in the rain
   const gearM = new Map(); let umb = null;
   function gearDraw(me) {
@@ -1334,7 +1364,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
@@ -1356,7 +1386,7 @@ export async function createR3D(G) {
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
-    konClerk(dt);
+    konClerk(dt); subFolk(dt);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
@@ -1716,7 +1746,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, G.kon ? 8.5 : 6.5) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon ? 0.82 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist, 9, 13) : Math.min(cam.dist, G.kon ? 8.5 : 6.5)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon ? 0.82 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
@@ -1745,7 +1775,8 @@ export async function createR3D(G) {
       for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f, z = tgt.z + (cz - tgt.z) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.12, (q - 1.5) / 24); break; } }
       camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) camera.position.lerpVectors(tgt, camera.position, camPull); } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
-    { const kv = G.kon; if (kv && !show) { camera.position.x = clamp(camera.position.x, kv.x + 0.4, kv.x + 11.6); camera.position.z = clamp(camera.position.z, kv.y + 0.5, kv.y + 8.7); } } // in the store, the lens stays over the room
+    { const kv = G.kon; if (kv && !show) { camera.position.x = clamp(camera.position.x, kv.x + 0.4, kv.x + 11.6); camera.position.z = clamp(camera.position.z, kv.y + 0.5, kv.y + 8.7); } }
+    { const sv = G.sub; if (sv && !show) { camera.position.x = clamp(camera.position.x, sv.x + 0.4, sv.x + 23.6); camera.position.z = clamp(camera.position.z, sv.y + 1.0, sv.y + 14.5); } } // down in the station, the lens stays in the hall // in the store, the lens stays over the room
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
     const air = !show && P.car && P.car.air; let look = tgt;
     if (air) { if (stCam.id !== air.id) { const fx = Math.sin(P.car.a), fz = Math.cos(P.car.a), R = Math.max(10, air.range || 14), r = air.r || {}, sx = r.cx || fz, sz = r.cy || -fx; // down the road at the landing, across the lanes, looking back

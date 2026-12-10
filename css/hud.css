@@ -911,8 +911,8 @@ body.r3d .quest.brief{padding-bottom:7px}
 @keyframes spLow{to{transform:scale(1.08)}}
 body.spire #quest{visibility:hidden}
 /* street food sheet */
-#eats,#metro{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(8,10,24,.35)}
-#eats.open,#metro.open{display:flex;animation:eatsIn .22s ease-out}
+#eats,#metro,#subSheet{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(8,10,24,.35)}
+#eats.open,#metro.open,#subSheet.open{display:flex;animation:eatsIn .22s ease-out}
 @keyframes eatsIn{from{opacity:0}}
 .eatsCard{width:min(100%,460px);margin:0 8px calc(env(safe-area-inset-bottom) + 10px);padding:14px 14px 12px;border-radius:22px;background:linear-gradient(160deg,rgba(34,26,64,.96),rgba(16,20,44,.97));border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.5);color:#eef2ff;font-family:system-ui}
 .eatsTop{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;margin-bottom:10px}
