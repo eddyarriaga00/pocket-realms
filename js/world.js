@@ -197,7 +197,7 @@ export function genWorld(seed, floor = 1) {
   // the trial ground: a ring of standing stones on open land a walk from the shrine. Found by a fixed scan (no random numbers, so the rest of the world stays where it was)
   let trial = null;
   const open = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t !== GRASS && t !== FOREST && t !== SNOW && t !== STONE) return false; if (lot[j * N + i] || road[j * N + i]) return false; } return true; };
-  for (let d = 230; d < 520 && !trial; d += 24) for (let k = 0; k < 24 && !trial; k++) { const an = k / 24 * Math.PI * 2 + d * 0.01, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.8); if (open(x, y)) trial = { x, y }; }
+  for (let d = 230; d < 1400 && !trial; d += 24) for (let k = 0; k < 24 && !trial; k++) { /* past the city edge, where the city fills the near ring */ const an = k / 24 * Math.PI * 2 + d * 0.01, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.8); if (open(x, y)) trial = { x, y }; }
   if (trial) {
     for (const o of objects) if (Math.hypot(o.x - trial.x, o.y - trial.y) < 86) { o.gone = true; o.solid = false; o.cleared = true; }
     add({ type: 'trial', x: trial.x, y: trial.y, r: 6, solid: true });

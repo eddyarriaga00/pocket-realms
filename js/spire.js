@@ -89,7 +89,7 @@ export function initSpire(api) {
         <div class="sps"><em>${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></em>${ok ? `<button data-sp="${i}">${st ? 'Retry' : 'Enter'}</button>` : ''}</div></div>`; }).join('');
     return `<div class="spire"><div class="sphero"><div><small>HOLLOW SPIRE · RESETS IN ${daysLeft()} DAY${daysLeft() > 1 ? 'S' : ''}</small><b>${tot} / ${max} ★</b><span>${fmt(LIMIT)} per floor · 3★ with ${fmt(STAR_AT[0])} left, 2★ with ${fmt(STAR_AT[1])}</span></div><div class="spbar"><s style="width:${(tot / max * 100).toFixed(1)}%"></s></div></div>
       ${run ? `<button class="spleave" data-sp="leave">Leave the Spire</button>` : ''}
-      <div class="spnote">Every new star this cycle: <b>+20 Star Glass</b>. Three stars on a warden floor: <b>a relic</b>. Fought in an open meadow beyond the city.</div>${rows}</div>`;
+      <div class="spnote">Every new star this cycle: <b>+20 Star Glass</b>. Three stars on a warden floor: <b>a relic</b>. Fought at the ring of stones beyond the city.</div>${rows}</div>`;
   }
   function appClick(e) { const b = e.target.closest('[data-sp]'); if (!b) return false; const v = b.dataset.sp; if (v === 'leave') { leave(); return true; } if (start(+v)) { api.close(); return false; } return true; }
   return { tick, view, appClick, leave, start, get on() { return !!(run && run.on); }, get active() { return !!run; }, ley, total, S };
