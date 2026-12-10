@@ -419,11 +419,13 @@ export async function createR3D(G) {
   let drv = null;
   function driveMesh(P, dt) {
     const c = P.car; if (!c) { if (drv) { scene.remove(drv.m); drv = null; } return; }
-    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0, mk: '' }; }
+    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0, air: 0, mk: '' }; }
     const mk = c.mods ? c.mods.glow + '|' + c.mods.wing : ''; if (drv.mk !== mk) { drv.mk = mk; carMods(drv.m, c.mods); }
     if (c.mods && c.mods.glow && NIGHT.value > 0.2) lightAt(P.x / TS, hRaw(P.x / TS, P.y / TS) + 0.15, P.y / TS, GLOW_COL[c.mods.glow], 3 * NIGHT.value, 4.5);
     const x = P.x / TS, z = P.y / TS, acc = (c.v - drv.lv) / Math.max(dt, 1e-3); drv.lv = c.v; drv.pitch += (clamp(-acc / 2400, -0.05, 0.05) - drv.pitch) * Math.min(1, dt * 6);
-    drv.m.position.set(x, hRaw(x, z) + 0.02, z); drv.m.rotation.set(drv.pitch, c.a, -c.steer * Math.min(1, Math.abs(c.v) / 250) * 0.06, 'YXZ');
+    let y = hRaw(x, z) + 0.02, pt = drv.pitch; const rr = G.rampRise ? G.rampRise(P.x, P.y) : 0;
+    if (c.air) { y = c.air.y + 0.02; pt = clamp(-Math.atan2(c.air.vz, Math.abs(c.v) / TS) * 0.8, -0.5, 0.45); } else if (rr > 0) { y += rr; pt = -0.34; } // nose up the ramp; in the air it follows the arc
+    drv.air += ((c.air ? pt : drv.pitch + (rr > 0 ? -0.34 : 0)) - drv.air) * Math.min(1, dt * (c.air ? 8 : 14)); drv.m.position.set(x, y, z); drv.m.rotation.set(drv.air, c.a, -c.steer * Math.min(1, Math.abs(c.v) / 250) * 0.06, 'YXZ');
   }
   // street races: the next ring (bright) and the one after (faint), a pillar of light over the next, and the rival cars
   const raceFx = (() => { const g = new T.Group(), mat = (o, add = true) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: false, toneMapped: false, side: T.DoubleSide });
@@ -432,6 +434,26 @@ export async function createR3D(G) {
   // the Tune Shop: a neon arch over the avenue, a sign on the beam both ways, and a pulsing bay painted on the road
   const GLOW_COL = [null, '#3de8ff', '#ff4fa3', '#a77bff', '#5affc8', '#ff5a6e', '#ffffff'];
   let tuneG = null, tuneAt = null;
+  // stunt ramps: a steel kicker on two legs, glowing chevrons up its face (pink until you clear it, teal after) and a lit lip
+  const rampMap = new Map(); let rampFx = null;
+  const mkRampFx = () => { const W = 2 * 0.78, L = 2.6, H = 0.95, sh = new T.Shape(); sh.moveTo(-L, 0); sh.lineTo(0, H); sh.lineTo(0, 0); sh.lineTo(-L, 0);
+    const body = new T.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }).translate(0, 0, -W / 2).rotateY(-Math.PI / 2); // along +z, up the slope toward the lip at z=0
+    const chev = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.clearRect(0, 0, 128, 256); x.lineWidth = 16; x.lineJoin = 'round'; x.strokeStyle = '#fff';
+      for (let i = 0; i < 4; i++) { const y = 218 - i * 58; x.globalAlpha = 0.45 + i * 0.18; x.beginPath(); x.moveTo(22, y + 26); x.lineTo(64, y - 6); x.lineTo(106, y + 26); x.stroke(); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+    const face = new T.PlaneGeometry(W * 0.86, Math.hypot(L, H) * 0.94).rotateX(-Math.PI / 2).rotateX(-Math.atan2(H, L)).translate(0, H / 2 + 0.012, -L / 2);
+    return { body, face, chev, steel: tm('#353b55'), rail: tm('#c9d4ec'), lipG: new T.BoxGeometry(W, 0.06, 0.08).translate(0, H, -0.02), legG: new T.BoxGeometry(0.12, 1, 0.12), W, L, H }; };
+  function mkRamp(r) { if (!rampFx) rampFx = mkRampFx(); const f = rampFx, g = new T.Group(), b = new T.Mesh(f.body, f.steel); b.castShadow = b.receiveShadow = true; g.add(b);
+    const cm = new T.MeshBasicMaterial({ map: f.chev, color: '#ff6ad5', transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }), face = new T.Mesh(f.face, cm); g.add(face);
+    const lm = new T.MeshBasicMaterial({ color: '#ff6ad5', toneMapped: false }), lip = new T.Mesh(f.lipG, lm); g.add(lip);
+    for (const sx of [-1, 1]) { const rl = new T.Mesh(new T.BoxGeometry(0.06, 0.06, Math.hypot(f.L, f.H)).rotateX(-Math.atan2(f.H, f.L)).translate(sx * (f.W / 2 - 0.03), f.H / 2 + 0.03, -f.L / 2), f.rail); g.add(rl); }
+    g.userData = { cm, lm }; g.rotation.y = r.a; g.position.set(r.x, hRaw(r.x, r.y), r.y); scene.add(g); return g; }
+  const _rc = new T.Color();
+  function rampDraw(t) {
+    const L = G.ramps; if (!L || !L.length) { for (const g of rampMap.values()) g.visible = false; return; }
+    for (const r of L) { const d = Math.hypot(r.x - tgt.x, r.y - tgt.z); let g = rampMap.get(r.id); if (d > 100) { if (g) g.visible = false; continue; } if (!g) { g = mkRamp(r); rampMap.set(r.id, g); }
+      g.visible = true; const u = g.userData, k = 0.6 + 0.4 * Math.sin(t * 4 - d * 0.2); _rc.set(r.done ? '#5affc8' : '#ff6ad5'); u.cm.color.copy(_rc).multiplyScalar(k + NIGHT.value * 0.4); u.lm.color.copy(_rc);
+      if (NIGHT.value > 0.3 && d < 30) lightAt(r.x, g.position.y + 1.2, r.y, r.done ? '#5affc8' : '#ff6ad5', 3 * NIGHT.value, 5); }
+  }
   // waypoints: a stepped stone plinth, a slim column with light in its seams and a crystal turning in two rings above it. Dark
   // and still until you attune it; then it burns teal, with a thin beacon into the sky so you can find it across the city
   let wpFx = null; const wpMap = new Map();
@@ -798,7 +820,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1118,6 +1140,7 @@ export async function createR3D(G) {
       walked += L; if (walked > maxD) break; }
     trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
   }
+  const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3();
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
@@ -1159,7 +1182,12 @@ export async function createR3D(G) {
       for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f, z = tgt.z + (cz - tgt.z) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.12, (q - 1.5) / 24); break; } }
       camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) camera.position.lerpVectors(tgt, camera.position, camPull); } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
-    camera.lookAt(tgt); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
+    const air = !show && P.car && P.car.air; let look = tgt;
+    if (air) { if (stCam.id !== air.id) { const fx = Math.sin(P.car.a), fz = Math.cos(P.car.a), R = Math.max(10, air.range || 14), r = air.r || {}, sx = r.cx || fz, sz = r.cy || -fx; // down the road at the landing, across the lanes, looking back
+        const cx = air.x0 + fx * R * 1.05 + sx * 4.6, cz = air.y0 + fz * R * 1.05 + sz * 4.6; stCam.id = air.id; stCam.pos.set(cx, hRaw(cx, cz) + 1.3, cz); }
+      camera.position.copy(stCam.pos); stLook.set(P.x / TS, air.y + 0.45, P.y / TS); look = stLook; }
+    camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
