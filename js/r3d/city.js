@@ -43,6 +43,7 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
       vRnd = rnd; vCW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal); vCH = vCW.y - modelMatrix[3][1];`);
     s.fragmentShader = 'uniform float uNight, uCT;\nvarying float vRnd;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
+        ${car ? '{ vec3 c = diffuseColor.rgb; cWin = step(0.4, c.r) * step(0.0, c.g - c.r) * step(0.035, c.b - c.r) * step(0.85, c.b); }' : ''}
         ${hb ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * cos(${a}) + cross(K, c) * sin(${a}) + K * dot(K, c) * (1.0 - cos(${a})); }` : ''}
         ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.3 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); }' : ''}
         {
@@ -65,7 +66,9 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
               float hs = fract(sin(floor(u * 3.0) * 91.7) * 4375.85), streak = smoothstep(0.62, 1.0, hs) * smoothstep(0.0, 1.0, fract(-v / 1.15)) * 0.08;
               diffuseColor.rgb *= 1.0 - wall * near * (band * 0.1 + seam * 0.07 + streak); } }`
           : road ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.85, min(c.r, min(c.g, c.b))); float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); cGlass = c * step(0.55, (mx - mn) / max(mx, 0.01)) * step(0.3, mx) * 0.9; }`
-          : `diffuseColor.rgb = mix(diffuseColor.rgb, sky, 0.12 + 0.5 * fr); cGlass = sky * fr * 0.25;`}
+          : `diffuseColor.rgb = mix(diffuseColor.rgb, sky, 0.12 + 0.5 * fr); cGlass = sky * fr * 0.25; if (cWin > 0.5) { // tinted glass: dark inside, the sky laid over it, stronger at a slant, with a diagonal glint across the pane
+            float gl = smoothstep(0.86, 1.0, sin(dot(vCW, vec3(2.1, 3.4, 1.7)) * 2.2)) * (1.0 - uNight);
+            diffuseColor.rgb = vec3(0.035, 0.045, 0.07); cGlass = sky * (0.22 + 0.7 * fr) * 0.62 + vec3(0.55, 0.6, 0.7) * gl * 0.5; }`}
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${glow ? `{ float h = vRnd, lit = step(0.38, h) * uNight, tv = step(0.9, h);
