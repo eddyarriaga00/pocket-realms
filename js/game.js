@@ -281,10 +281,10 @@ const BOTS = [
   ['Duun', { style: 'spiky', hair: 'moss', coat: 'snow', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] }],
 ];
 const LINES = {
-  idle: ['anyone got spare stone?', 'frostberries by the lake btw', 'iron is up in the crags', 'storm blade is so good', 'brb chopping',
-    'meet at the shrine later', 'slime got me lol', 'the north is so cold', 'get a bedroll before night 3', 'hares are so fast',
-    'feed your fire before dark', 'lf group for the Hollow', 'cooked meat > berries'],
-  dusk: ['night soon, feed your fire', 'shades are coming out', 'wolves howling up north', 'stay in the light'],
+  idle: ['anyone want to race round the block?', 'the ramen place on Neon Row is goated', 'who parked the taxi on the crossing lol', 'storm blade is so good',
+    'meet at the beacon later', 'slime got me lol', 'sakura park is so pretty rn', 'the agency has new jobs up', 'this hoodie was a good call, it is cold out',
+    'iron is up in the crags', 'lf group for the Hollow', 'the vending machines glow so nice at night', 'took the SUV out, it handles like a boat'],
+  dusk: ['city lights are coming on', 'shades come out after dark, stay near the lamps', 'neon row at night hits different', 'grab food before the shops close'],
   boss: ['HOLLOW!!', 'who rang the bell??', 'everyone to the boss', 'watch the green orbs', 'dodge the slam!'],
   win: ['gg!!', 'GG', 'we did it', 'that charm drop tho', 'ez (it was not ez)'],
   idle2: ['cinderite is up on the black crags', 'emberberries are spicy lol', 'boars are SO dumb, just sidestep', 'stand by a vent if you get cold',
