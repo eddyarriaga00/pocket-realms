@@ -9,6 +9,7 @@ import { initSocial } from './social.js';
 import { initWork } from './work.js';
 import { initRace } from './race.js';
 import { initElements, EL } from './elements.js';
+import { initParty } from './party.js';
 import { initFauna } from './fauna.js';
 import { initCivic } from './civic.js';
 import { initWanted } from './wanted.js';
@@ -418,6 +419,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
   if (e.code === 'KeyZ' && started) equip('fist', true);
+  if (e.code === 'Backquote' && started && !buildOn) PARTY.cycle();
   if (e.code === 'KeyY' && started) reload();
   if (e.code === 'KeyR' && !buildOn) { if (PK.flying || ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car && !P.riding)) skyDragon(); else ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
@@ -779,7 +781,7 @@ function doAttack() {
   const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach) {
     const crit = Math.random() < critP;
-    damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit }); hitSomething = true;
+    damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
     P.charge = Math.min(100, P.charge + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
   if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
@@ -3666,6 +3668,11 @@ const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.'
   overload: 'Overloaded! Pyro meets Electro and blows everything back.', frozen: 'Frozen! Cryo on a wet foe locks it in ice. Strike it to shatter.',
   superconduct: 'Superconduct! Cryo and Electro: foes nearby take 40% more damage for a while.', charged: 'Electro-Charged! Shocks over time, and arcs to every wet foe close by.',
   swirl: 'Swirl! Gale Whirl spreads the element it touches to everyone around.', shatter: 'Shatter! A frozen foe breaks for bonus damage.' };
+// the party: four heroes to swap between, each infusing their combo finisher with an element
+const PARTY = initParty({ P, sfx, burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
+  portrait: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { bust: 1 }); },
+  onSwap: () => { heroArt = avatar(P.look); save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
+$('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagation(); });
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; P.vx = P.vy = 0; sfx('door'); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
 const RACE = initRace({ P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
@@ -3999,7 +4006,7 @@ if (had) {
   $('#start').classList.add('returning'); $('#contName').textContent = P.name || 'Wanderer';
   $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
 }
-const HERO_SUB = ['Your own colours', 'Quiet blade', 'Camp scholar', 'Bright spark', 'Storm dancer', 'Steady heart', 'Night walker'];
+const HERO_SUB = ['Your own colours', 'Quiet blade · Cryo', 'Camp scholar · Hydro', 'Bright spark · Pyro', 'Storm dancer · Electro', 'Steady heart · Anemo', 'Night walker · Pyro'];
 function heroCards() { // each hero's portrait on their card; models arrive a moment after the page, so this is called again until all are drawn
   if (!r3) return; [...$('#optAvatar').children].forEach((b, i) => { let c = b.querySelector('canvas'); if (!c) { b.innerHTML = `<canvas width="192" height="248"></canvas><b>${b.textContent}</b><small>${HERO_SUB[i]}</small>`; c = b.querySelector('canvas'); } face(c, { ...P.look, avatar: i }, { bust: 1 }); });
 }
@@ -4142,7 +4149,7 @@ function loop(now) {
       acc -= STEP; n++;
     }
     if (n >= 5) acc = 0;
-    hud(frame); mapRoute(frame); if (started) drawMini();
+    hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); if (started) drawMini();
   } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
   cineTick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   draw();
@@ -4151,5 +4158,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
