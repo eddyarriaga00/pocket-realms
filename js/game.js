@@ -139,6 +139,7 @@ const FEATS = [
   ['crew', 'Crewmate', 'Join or found a crew', () => !!(P.stats.soc || {}).crew],
   ['rift', 'Rift walker', 'Clear the Undercity Rift', () => (P.stats.rifts || 0) >= 1],
   ['rift3', 'Nightmare walker', 'Clear the Rift on Nightmare', () => !!P.stats.nightmare],
+  ['armed', 'Lock and load', 'Buy a gun at Aozora Arms', () => (P.stats.guns || 0) >= 1], ['marks', 'Steady hands', 'Fire 500 rounds', () => (P.stats.shots || 0) >= 500],
   ['raid', 'Camp guard', 'Help defend the camp from a raid', () => (P.stats.raids || 0) >= 1],
   ['maps', 'Cartographer', 'Discover every land on one floor', () => [1, 2, 3, 4, 5].some(f => ((P.stats.disc || {})[f] || []).length >= (f === FLOOR && world ? regions().length : 99))],
   ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
@@ -403,6 +404,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
+  if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); float(P.x, P.y - 40, wepId() === 'fist' ? 'Hands free' : wepName(wepId()), '#e8f3ff'); }
+  if (e.code === 'KeyZ' && started) equip('fist', true);
+  if (e.code === 'KeyY' && started) reload();
   if (e.code === 'KeyR' && !buildOn) { ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
@@ -503,6 +507,10 @@ addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('phone'); $('#phShot').innerHTML = '<i></i>';
+tap('#bWep', () => { hbOpen = !hbOpen; sfx('ui'); hotbar(true); });
+{ const wb = $('#wbar'), pick = e => { const w = e.target.closest('[data-wep]'), r = e.target.closest('[data-reload]'); if (!w && !r) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w) equip(w.dataset.wep); else reload(); hbOpen = false; hotbar(true); };
+  wb.addEventListener('touchstart', pick, { passive: false }); wb.addEventListener('click', pick);
+  const shut = e => { if (hbOpen && !e.target.closest('#wbar, #bWep')) { hbOpen = false; hotbar(true); } }; addEventListener('touchstart', shut, { passive: true, capture: true }); addEventListener('mousedown', shut, true); }
 tap('#bTonic', () => quaff()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
@@ -643,6 +651,89 @@ function aimTarget() {
   }
   return best;
 }
+/* ---------- weapons and the hotbar: fists, blades, a bat and guns; tap a slot to hold it, tap it again to put it away ---------- */
+const WEP = {
+  fist: { name: 'Fists', melee: 1, dmg: 2, reach: 13, cd: [0.2, 0.22, 0.34], note: 'Hands free. Quick jabs.' },
+  blade: { name: 'Blade', melee: 1, note: 'Your sword, and the only thing that can use arts.' },
+  bat: { name: 'Bat', melee: 1, dmg: 5, reach: 19, cd: [0.34, 0.38, 0.52], kb: 1.7, cost: 60, note: 'Heavy swings that knock foes flat.' },
+  pistol: { name: 'Pistol', gun: 1, dmg: 7, rate: 0.28, mag: 12, range: 210, spread: 0.05, reload: 1.1, cost: 180, box: [24, 20], note: 'Steady and quick to reload.' },
+  smg: { name: 'SMG', gun: 1, dmg: 3.5, rate: 0.085, mag: 30, range: 170, spread: 0.13, reload: 1.5, cost: 450, box: [60, 30], note: 'Hold to spray. Burns through ammo.' },
+  shotgun: { name: 'Shotgun', gun: 1, pellets: 6, dmg: 3.2, rate: 0.72, mag: 6, range: 120, spread: 0.26, reload: 1.9, cost: 600, box: [12, 30], note: 'Six pellets. Devastating up close.' },
+  rifle: { name: 'Rifle', gun: 1, dmg: 8, rate: 0.14, mag: 24, range: 270, spread: 0.035, reload: 1.8, cost: 1100, box: [48, 45], note: 'Long reach, hard hits, full auto.' },
+};
+const WEP_SVG = {
+  fist: '<path d="M7 11V7.5a1.5 1.5 0 0 1 3 0V10M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7.5a1.5 1.5 0 0 1 3 0V11M16 10.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-1.5A2.5 2.5 0 0 1 8.5 10H11"/>',
+  bat: '<path d="M4.5 19.5l1.8-1.8M6.3 17.7 17 7a2.6 2.6 0 0 1 3.7 3.7L10 21.4" stroke-width="2.4"/>',
+  pistol: '<path class="f" d="M3 7.5h16.5l.8-1h1.7v3.6h-2.4l-.6.9h-6.3l-.9.9v1.4l-1.1 5.2H5.9l1.2-5.4-.5-.6H3z"/><path d="M11.3 11.3c0 1.6.8 2.4 2.2 2.4"/>',
+  smg: '<path class="f" d="M1.5 9h17.2V7.8h2.8v1.2H23v2.2h-4.3v1.6h-5.2l-.8.9v4.8H9.9v-4.8H7.6l-1.2 5.6H3.3l1.3-5.6H1.5z"/>',
+  shotgun: '<path class="f" d="M.8 9.6h22.4v2H12.6v1.1H9.4l-3.6 5.6H2.6l3-5.6H.8z"/><path class="f" d="M13.6 12.4h6v1.9h-6z"/>',
+  rifle: '<path class="f" d="M.8 10.2h5L7 8.2h11.4v.9h4.8v2.1h-4.8v1.3h-4l-.9 1v3.6h-2.1l-.5-3.4H9.2l-2.4 5H3.7l1.9-5H.8z"/>',
+};
+const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WEP_SVG[k]}</svg>`;
+const WEP_ORDER = ['fist', 'blade', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
+const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
+const wepId = () => WS().cur, curW = () => WEP[wepId()];
+const wepName = id => id === 'blade' ? (BLADES[P.blade] || 'Blade') : WEP[id].name;
+function equip(id, quiet = false) {
+  const s = WS(); if (!WEP[id] || !s.own.includes(id)) return;
+  if (id === s.cur && id !== 'fist' && !quiet) id = 'fist'; // tap the slot you hold to put it away
+  if (id === s.cur) return; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
+  if (!quiet) { sfx(WEP[id].gun ? 'gunDraw' : 'ui'); float(P.x, P.y - 40, id === 'fist' ? 'Hands free' : wepName(id), '#e8f3ff'); }
+  hotbar(true); save();
+}
+function giveWep(id) { const s = WS(); if (!s.own.includes(id)) s.own.push(id); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); if (WEP[id].gun) { s.mag[id] = WEP[id].mag; s.res[id] = (s.res[id] || 0) + WEP[id].mag; } equip(id, true); P.wep = id; hotbar(true); }
+function reload(auto = false) {
+  const id = wepId(), W = WEP[id], s = WS(); if (!W.gun || P.reloadT > 0) return;
+  if ((s.mag[id] || 0) >= W.mag) return; if (!(s.res[id] > 0)) { if (!auto) { float(P.x, P.y - 40, 'No ammo · gun shop', '#ff9aa8'); sfx('deny'); } return; }
+  P.reloadT = W.reload; P.reloadMax = W.reload; sfx('gunReload'); hotbar(true);
+}
+function reloadTick(dt) {
+  if (!(P.reloadT > 0)) return; P.reloadT -= dt; if (P.reloadT > 0) return;
+  const id = wepId(), W = WEP[id], s = WS(); if (!W.gun) return; const n = Math.min(W.mag - (s.mag[id] || 0), s.res[id] || 0); s.mag[id] = (s.mag[id] || 0) + n; s.res[id] -= n; sfx('gunReady'); hotbar(true);
+}
+// the foe a gun turns to: the nearest within range, ahead of you while you move
+function gunTarget(range) {
+  if (SET.aim === false) return null; let best = null, bd = 1e9; const moving = Math.hypot(input.x, input.y) > 0.2 || keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD;
+  const cands = enemies.filter(e => !e.dead && e.kind !== 'hare'); const bp = bossPoint(); if (bp) cands.push(bp); if (duel && duel.t <= 0) cands.push({ x: duel.bot.x, y: duel.bot.y - 4, bot: true });
+  for (const e of cands) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d > range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - P.y, e.x - P.x) - P.angle), Math.cos(Math.atan2(e.y - P.y, e.x - P.x) - P.angle)));
+    if (moving && off > 0.75) continue; const sc = d + off * 40; if (sc < bd) { bd = sc; best = e; } }
+  return best;
+}
+let tracers = [];
+function shoot() {
+  const id = wepId(), W = WEP[id], s = WS();
+  if (!W.gun || P.reloadT > 0) return;
+  if (!((s.mag[id] || 0) > 0)) { if (s.res[id] > 0) reload(true); else { sfx('gunEmpty'); float(P.x, P.y - 40, 'Empty · buy ammo at Aozora Arms', '#ff9aa8'); P.atkCd = 0.4; } return; }
+  s.mag[id]--; P.atkCd = W.rate; P.buf = 0; P.aimT = 0.7; P.shotT = 0.06; P.stats.shots = (P.stats.shots || 0) + 1;
+  const tgt = gunTarget(W.range); if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
+  const lvlK = 1 + P.lvl * 0.04 + bonus('dmg') * 0.08, critP = 0.08 + bonus('crit') / 100, mx = P.x + Math.cos(P.angle) * 12, my = P.y - 12 + Math.sin(P.angle) * 12;
+  sfx('shot_' + id); shake(id === 'shotgun' ? 0.16 : id === 'rifle' ? 0.08 : 0.05, P.angle + Math.PI, id === 'shotgun' ? 2 : 0.7); buzz(id === 'smg' ? 4 : 9);
+  let hitAny = false;
+  for (let k = 0; k < (W.pellets || 1); k++) {
+    const a = P.angle + (Math.random() - 0.5) * 2 * W.spread * (P.moving ? 1.3 : 1), ca = Math.cos(a), sa = Math.sin(a); let hit = null, hd = W.range;
+    for (const e of enemies) { if (e.dead || e.kind === 'hare') continue; const dx = e.x - P.x, dy = e.y - 6 - P.y, along = dx * ca + dy * sa; if (along < 0 || along > hd) continue; if (Math.abs(dx * sa - dy * ca) < (e.big ? 16 : 10)) { hit = e; hd = along; } }
+    let bossHit = false; if (boss && boss.phase === 'fight') { const dx = boss.x - P.x, dy = boss.y - 20 - P.y, along = dx * ca + dy * sa; if (along > 0 && along < hd && Math.abs(dx * sa - dy * ca) < 24) { bossHit = true; hit = null; hd = along; } }
+    let botHit = false; if (duel && duel.t <= 0) { const b = duel.bot, dx = b.x - P.x, dy = b.y - 8 - P.y, along = dx * ca + dy * sa; if (along > 0 && along < hd && Math.abs(dx * sa - dy * ca) < 10) { botHit = true; bossHit = false; hit = null; hd = along; } }
+    const ex = P.x + ca * hd, ey = P.y - 8 + sa * hd, crit = Math.random() < critP, n = Math.max(1, Math.round(W.dmg * lvlK * (crit ? 2 : 1) * (W.pellets ? 1 - hd / W.range * 0.5 : 1)));
+    tracers.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.07, max: 0.07 });
+    if (hit) { damage(hit, n, a, { crit, col: crit ? null : '#ffd2c2' }); hitAny = true; }
+    else if (bossHit) { hitBoss(n, false, crit); hitAny = true; }
+    else if (botHit) { const b = duel.bot; duel.hp -= n; b.iT = 0.2; float(b.x, b.y - 30, String(n), '#ffd2c2'); sfx('hit'); hitAny = true; if (duel.hp <= 0) endDuel(true); }
+    else impacts.push({ x: ex, y: ey, life: 0.08, max: 0.08 });
+  }
+  if (hitAny) P.charge = Math.min(100, P.charge + (W.pellets ? 6 : id === 'smg' ? 2 : 4));
+  if (!s.mag[id]) reload(true);
+  hotbar();
+}
+// the hotbar: what you hold (tap for every weapon you own), then food and a tonic
+let hbOpen = false, hbKey = '';
+function hotbar(force = false) {
+  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; const key = [id, s.own.join(), s.mag[id], s.res[id], P.reloadT > 0, hbOpen, P.blade].join('|'); if (!force && key === hbKey) return; hbKey = key;
+  { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); }
+  const b = $('#bWep'); if (!b) return; b.innerHTML = `${wepSvg(id)}${W.gun ? `<em>${s.mag[id] || 0}<small>/${s.res[id] || 0}</small></em>` : ''}${P.reloadT > 0 ? '<i class="rl"></i>' : ''}`; b.classList.toggle('on', hbOpen); b.classList.toggle('gun', !!W.gun); $('#bAtk').classList.toggle('gun', !!W.gun); b.classList.toggle('dry', !!W.gun && !(s.mag[id] > 0) && !(s.res[id] > 0));
+  const bar = $('#wbar'); bar.classList.toggle('open', hbOpen);
+  bar.innerHTML = s.own.map(k => `<button data-wep="${k}" class="${k === id ? 'cur' : ''}">${wepSvg(k)}<b>${k === 'fist' ? 'Hands' : k === 'blade' ? 'Sword' : wepName(k)}</b>${WEP[k].gun ? `<em>${s.mag[k] || 0}/${s.res[k] || 0}</em>` : ''}</button>`).join('') + (W.gun ? `<button data-reload="1" class="rel">${svgI('craft')}<b>Reload</b></button>` : '');
+}
 function attack() {
   if (P.dead) return;
   if (buildOn) { paint(true); return; }
@@ -652,22 +743,23 @@ function attack() {
 function doAttack() {
   if (P.car) return;
   if (P.riding) ride(false);
+  const W = curW(), wid = wepId(); if (W.gun) { shoot(); return; }
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
   const tgt = aimTarget(); P.target = tgt && !tgt.boss ? tgt : null;
   let lunge = 0; // with a target just out of reach, the swing steps in to meet it (glides over a few frames, the blade lands at the end)
   if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); lunge = clamp(dist(tgt, P) - (tgt.boss ? 30 : 15), 0, 10); }
-  P.atkT = fin ? 0.26 : 0.2; P.atkCd = [0.25, 0.3, 0.45][P.combo]; P.comboT = P.atkCd + 0.45;
+  P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
   { const step = (fin ? 4 : 2) + lunge; P.lungeT = 0.07; P.lvx = Math.cos(P.angle) * step / 0.07; P.lvy = Math.sin(P.angle) * step / 0.07; }
-  sfx(fin ? 'swing3' : 'swing'); shake(0.06);
-  const reach = fin ? 20 : 16, hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
-  slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin });
+  sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
+  const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
+  if (wid !== 'fist') slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat' });
   let hitSomething = false;
-  const base = (BLADE_DMG[P.blade] + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg(), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg(), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach) {
     const crit = Math.random() < critP;
-    damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin, crit }); hitSomething = true;
+    damage(e, Math.round(base * (crit ? 2 : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit }); hitSomething = true;
     P.charge = Math.min(100, P.charge + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
   if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
@@ -815,7 +907,7 @@ function artTarget() { // arts lock on to the nearest foe in a wide circle, not 
   return best;
 }
 function useArt(id) {
-  const A = ARTS[id]; if (!A || P.dead || !started || paused || P.car) return;
+  const A = ARTS[id]; if (!A || P.dead || !started || paused || P.car) return; if (wepId() !== 'blade') { equip('blade', true); hotbar(true); } // arts are sword arts: the blade comes out for them
   if (P.art) { if (artOpen(A) && !(P.cd[id] > 0)) { P.artBuf = id; P.artBufT = 0.4; } return; } // pressed while another art plays: it follows straight after
   if (!artOpen(A)) { toast(`${A.name}: ${artNeed(A)}.`, 1600); sfx('deny'); return; }
   if (P.cd[id] > 0) { float(P.x, P.y - 34, `${Math.ceil(P.cd[id])}s`, '#9fb0c8'); sfx('deny'); return; }
@@ -1628,6 +1720,8 @@ function skillUp(k, n = 1) { const sk = (P.stats.sk ||= {}), was = skillLvl(k); 
 const skillLuck = k => Math.random() < (skillLvl(k) - 1) * 0.06;
 /* ---------- companions: a pet follows you. The hare digs up berries, the wisp lights the dark ---------- */
 const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: ['Ember wisp', 'Lights the dark around you'] };
+{ const svgUrl = (k, ammo) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#e8f3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><style>.f{fill:#e8f3ff;stroke:none}</style>${ammo ? '<rect x="5" y="9" width="14" height="10" rx="1.5" fill="#3a4256"/><path d="M8 9V5.5a1 1 0 0 1 2 0V9M11 9V5.5a1 1 0 0 1 2 0V9M14 9V5.5a1 1 0 0 1 2 0V9" stroke="#d9b6ff"/>' : WEP_SVG[k]}</svg>`);
+  for (const k of ['bat', 'pistol', 'smg', 'shotgun', 'rifle']) { ICON_URL['wep:' + k] = svgUrl(k); ITEM_NAMES['wep:' + k] = WEP[k].name; if (WEP[k].gun) { ICON_URL['ammo:' + k] = svgUrl(k, 1); ITEM_NAMES['ammo:' + k] = `${WEP[k].name} ammo ×${WEP[k].box[0]}`; } } }
 ITEM_NAMES['pet:hare'] = 'Pet: snow hare'; ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp'; ICON_URL['pet:hare'] = ART.hare.toDataURL(); ICON_URL['pet:wisp'] = ART.ember.toDataURL();
 let pet = null;
 // companions grow: every creature you slay with them out is one point; level = 1 + √(points / 4), ten at most
@@ -1976,6 +2070,9 @@ const NPC_DEFS = {
           offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
     { id: 'pell', name: 'Pell', role: 'Corner-store owner', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
       idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, 'mount:elk': 120, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
+    { id: 'kaji', name: 'Kaji', role: 'Aozora Arms · gun shop', at: [-216, -296], look: { style: 'short', hair: 'ink', coat: 'night', eye: '#8fd3ff', scarf: ['#3a4256', '#20263a'] },
+      idle: 'Licensed, registered, and none of my business what you point it at, as long as it is not people. The slimes in the drains do not count.', quests: [],
+      shop: { 'wep:bat': 60, 'wep:pistol': 180, 'ammo:pistol': 20, 'wep:smg': 450, 'ammo:smg': 30, 'wep:shotgun': 600, 'ammo:shotgun': 30, 'wep:rifle': 1100, 'ammo:rifle': 45, tonic: 15 } },
     { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Ramen cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'Broth has been on since launch night. Never let it go cold. Sit.', quests: [
         { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
@@ -2431,6 +2528,8 @@ $('#talk').addEventListener('click', e => {
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('mount:')) { const own = (P.stats.mounts ||= []); if (own.includes('elk')) { toast('The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push('elk'); sfx('quest'); toast('The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
+    if (k.startsWith('wep:')) { const w = k.slice(4); if (WS().own.includes(w)) { toast(`You already own the ${WEP[w].name}.`); sfx('deny'); return; } P.inv.coin -= c; giveWep(w); sfx('quest'); toast(`${WEP[w].name} bought. It is in your hotbar, bottom of the screen. ${WEP[w].note}`, 4200); P.stats.guns = (P.stats.guns || 0) + 1; renderInv(); renderTalk(); checkFeats(); save(); return; }
+    if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -3070,6 +3169,7 @@ function update(dt) {
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
     if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt);
     if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK); stepT -= dt; if (stepT <= 0) { stepT = 0.28 / (1 + 0.35 * P.sprintK); sfx('step'); if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0); } }
+    reloadTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
       const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
@@ -3451,6 +3551,7 @@ function hud(dt) {
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
   // the quick slot: your best food and the red tonic, each with how many you carry
+  hotbar();
   { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = $('#bTonic'), e = $('#bEat'), key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
     if (b.dataset.k !== key) { b.dataset.k = key; if (!b.querySelector('img').getAttribute('src')) b.querySelector('img').src = ICON_URL.tonic;
       b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;
@@ -3892,7 +3993,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
@@ -3932,5 +4033,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { SOC, riftQueue, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SOC, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

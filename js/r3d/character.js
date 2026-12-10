@@ -357,8 +357,26 @@ function makeHair(ch, look, style) {
   const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; const ink = new T.Mesh(g, lockInk); ch.face.add(m, ink); ch.gear.hair = m; ch.gear.hairInk = ink;
 }
 
-const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion();
+const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion(), _q3 = new T.Quaternion();
 // look: { skin, hair, style, coat, trim, legs, boots, eye, face (0-7), scarf, cape, sword, height }
+// guns and a bat, in the sword's frame: the grip in the fist, the barrel along +y (down the arm when aiming), the grip down -z
+const _gm = {}; let GUNS = null; const GR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('gr') || '0,3.1416,1.5708').split(',').map(Number); // the VRM hand's frame: barrel down the arm, grip down
+function gunModels() {
+  if (!GUNS) { const metal = animeMat('#2c313d', {}, 2), dark = animeMat('#1b1f28'), acc = animeMat('#6b7690', {}, 2), wood = animeMat('#8a5a3c'), vio = animeMat('#9a7cff', {}, 2), alu = animeMat('#c9d2e2', {}, 2), tape = animeMat('#2a2f40');
+    const B = (w, h, d) => new T.BoxGeometry(w, h, d), C = (r1, r2, h, n = 8) => new T.CylinderGeometry(r1, r2, h, n);
+    GUNS = { metal, dark, acc, wood, vio, alu, tape, B, C, flashMat: new T.MeshBasicMaterial({ color: 0xfff1e8, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }) }; }
+  const { metal, dark, acc, wood, vio, alu, tape, B, C, flashMat } = GUNS, out = {};
+  const part = (g, geo, m, x, y, z, rx = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
+  const flash = (g, y) => { const f = new T.Group(); for (let i = 0; i < 3; i++) { const p = new T.Mesh(_gm.fp ||= new T.PlaneGeometry(0.09, 0.2).translate(0, 0.1, 0), flashMat); p.rotation.y = i * Math.PI / 3; f.add(p); } f.position.y = y; f.visible = false; g.add(f); g.userData.muzzle = f; };
+  { const g = new T.Group(); part(g, _gm.bat ||= C(0.036, 0.017, 0.68, 10).translate(0, 0.34, 0), alu, 0, 0.0, 0); part(g, _gm.batT ||= C(0.019, 0.019, 0.2, 8), tape, 0, 0, 0); part(g, _gm.batK ||= C(0.026, 0.026, 0.02, 10), tape, 0, -0.1, 0); part(g, _gm.batE ||= C(0.0362, 0.0362, 0.04, 10), vio, 0, 0.62, 0); out.bat = g; }
+  { const g = new T.Group(); part(g, _gm.pS ||= B(0.032, 0.21, 0.042), metal, 0, 0.07, 0.034); part(g, _gm.pG ||= B(0.03, 0.05, 0.11), dark, 0, -0.012, -0.02, -0.25); part(g, _gm.pT ||= B(0.008, 0.04, 0.03), acc, 0, 0.03, -0.005); part(g, _gm.pM ||= B(0.034, 0.03, 0.01), vio, 0, 0.155, 0.056); flash(g, 0.18); out.pistol = g; }
+  { const g = new T.Group(); part(g, _gm.sB ||= B(0.04, 0.3, 0.07), metal, 0, 0.09, 0.04); part(g, _gm.sBr ||= C(0.012, 0.012, 0.1, 6), dark, 0, 0.28, 0.05); part(g, _gm.sG ||= B(0.03, 0.05, 0.1), dark, 0, -0.01, -0.03, -0.2); part(g, _gm.sMag ||= B(0.026, 0.05, 0.16), acc, 0, 0.1, -0.06, 0.1); part(g, _gm.sSt ||= B(0.02, 0.16, 0.03), dark, 0, -0.12, 0.05); part(g, _gm.sR ||= B(0.042, 0.06, 0.012), vio, 0, 0.18, 0.08); flash(g, 0.33); out.smg = g; }
+  { const g = new T.Group(); part(g, _gm.gBr ||= C(0.016, 0.016, 0.62, 8).translate(0, 0.31, 0), metal, 0, 0.0, 0.05); part(g, _gm.gTu ||= C(0.014, 0.014, 0.44, 8).translate(0, 0.22, 0), dark, 0, 0.0, 0.02); part(g, _gm.gPu ||= B(0.04, 0.14, 0.045), wood, 0, 0.26, 0.02); part(g, _gm.gRc ||= B(0.045, 0.16, 0.07), metal, 0, -0.02, 0.04); part(g, _gm.gSt ||= B(0.04, 0.3, 0.07), wood, 0, -0.22, 0.0, 0.18); flash(g, 0.64); out.shotgun = g; }
+  { const g = new T.Group(); part(g, _gm.rRc ||= B(0.042, 0.34, 0.075), metal, 0, 0.06, 0.04); part(g, _gm.rBr ||= C(0.011, 0.011, 0.36, 6).translate(0, 0.18, 0), dark, 0, 0.23, 0.05); part(g, _gm.rHg ||= B(0.046, 0.2, 0.06), acc, 0, 0.3, 0.04); part(g, _gm.rMag ||= B(0.028, 0.06, 0.14), dark, 0, 0.09, -0.05, 0.25);
+    part(g, _gm.rG ||= B(0.03, 0.05, 0.1), dark, 0, -0.04, -0.03, -0.2); part(g, _gm.rSt ||= B(0.04, 0.22, 0.08), metal, 0, -0.22, 0.03); part(g, _gm.rSc ||= C(0.016, 0.016, 0.12, 8), vio, 0, 0.08, 0.1); flash(g, 0.6); out.rifle = g; }
+  for (const g of Object.values(out)) { g.rotation.order = 'ZYX'; g.rotation.set(GR[0], GR[1], GR[2]); g.traverse(o => { if (o.isMesh && o.material !== flashMat) o.castShadow = true; }); }
+  return out;
+}
 export function makeCharacter(look = {}) {
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
@@ -390,13 +408,16 @@ export function makeCharacter(look = {}) {
     const cape = new T.Mesh(cg, m); cape.position.set(0, 0.16, -0.13); cape.rotation.x = 0.16; hang('DEF-spine003', cape); ch.gear.cape = cape; cape.castShadow = true;
   }
   if (look.sword !== false) { // a blade for the right hand
-    const sw = new T.Group(), steel = toon(look.blade || '#dfe9f5', {}, 2), dark = toon('#2a3148'), gold = toon('#e0b23a', {}, 2);
-    const blade = new T.Mesh(new T.BoxGeometry(0.045, 0.82, 0.012), steel); blade.position.y = 0.5; sw.add(blade);
-    const tip = new T.Mesh(new T.ConeGeometry(0.0225, 0.09, 4), steel); tip.position.y = 0.955; tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4; sw.add(tip);
-    const guard = new T.Mesh(new T.BoxGeometry(0.2, 0.03, 0.04), gold); guard.position.y = 0.085; sw.add(guard);
-    const grip = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 0.16, 6), dark); sw.add(grip);
-    const pom = new T.Mesh(new T.SphereGeometry(0.024, 6, 5), gold); pom.position.y = -0.09; sw.add(pom);
-    const edge = new T.Mesh(new T.BoxGeometry(0.058, 0.84, 0.02), inkMaterial(0, 0x161a2a)); edge.position.y = 0.5; sw.add(edge);
+    const sw = new T.Group(), bladeG = new T.Group(), steel = toon(look.blade || '#dfe9f5', {}, 2), dark = toon('#2a3148'), gold = toon('#e0b23a', {}, 2); sw.add(bladeG);
+    const blade = new T.Mesh(new T.BoxGeometry(0.045, 0.82, 0.012), steel); blade.position.y = 0.5; bladeG.add(blade);
+    const tip = new T.Mesh(new T.ConeGeometry(0.0225, 0.09, 4), steel); tip.position.y = 0.955; tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4; bladeG.add(tip);
+    const guard = new T.Mesh(new T.BoxGeometry(0.2, 0.03, 0.04), gold); guard.position.y = 0.085; bladeG.add(guard);
+    const grip = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 0.16, 6), dark); bladeG.add(grip);
+    const pom = new T.Mesh(new T.SphereGeometry(0.024, 6, 5), gold); pom.position.y = -0.09; bladeG.add(pom);
+    const edge = new T.Mesh(new T.BoxGeometry(0.058, 0.84, 0.02), inkMaterial(0, 0x161a2a)); edge.position.y = 0.5; bladeG.add(edge);
+    // the rest of the hotbar, built only for the hero (look.arms): each hangs in the same hand and shows when held
+    const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
+    ch.wep = 'blade'; ch.setWep = id => { if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
     sw.userData.rest = () => { sw.position.set(0, 0.09, 0.02); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
@@ -452,7 +473,8 @@ export function animate(ch, dt, st = {}) {
   else if (sp < 5.2) { const k = Math.min(1, (sp - 2.2) / 2); want.Walk_Loop = 1 - k; want.Jog_Fwd_Loop = k; }
   else { const k = Math.min(1, (sp - 5.2) / 2); want.Jog_Fwd_Loop = 1 - k; want.Sprint_Loop = k; }
   const r = Math.min(1, dt * 9);
-  for (const n of ['Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Dance_Loop']) { const a = ch.acts[n]; if (!a) continue; const w = (ch.w[n] || 0) + ((want[n] || 0) - (ch.w[n] || 0)) * r; ch.w[n] = w; a.setEffectiveWeight(w); }
+  const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
+  for (const n of ['Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Dance_Loop']) { const a = ch.acts[n]; if (!a) continue; const w = (ch.w[n] || 0) + ((want[n] || 0) - (ch.w[n] || 0)) * r; ch.w[n] = w; a.setEffectiveWeight(w * (1 - pw)); }
   // keep the legs in step with the ground covered
   if (ch.acts.Walk_Loop) ch.acts.Walk_Loop.timeScale = Math.max(0.6, Math.min(1.6, sp / 1.5));
   if (ch.acts.Jog_Fwd_Loop) ch.acts.Jog_Fwd_Loop.timeScale = Math.max(0.7, Math.min(1.5, sp / 3.8));
@@ -471,6 +493,13 @@ export function animate(ch, dt, st = {}) {
     B['DEF-spine002'].quaternion.multiply(_q2.setFromAxisAngle(_up, s * (e - 0.4) * 0.7 * w));
     if (sw) { sw.userData.rest(); sw.quaternion.slerp(_q2.identity(), w); }
   } else if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
+  // a gun held up: the right arm points straight ahead, two-handed guns bring the left hand to the barrel, and a shot kicks both up a touch
+  const aimW = ch.aimW = (ch.aimW || 0) + ((st.aim ? 1 : 0) - (ch.aimW || 0)) * Math.min(1, dt * 14);
+  if (aimW > 0.01 && !(ch.swingT > 0)) { const B = ch.bones; ch.root.updateWorldMatrix(true, false); const rq = ch.root.getWorldQuaternion(_q3);
+    const aimArm = (sd, x, y, w) => { const arm = B['DEF-upper_arm' + sd]; if (!arm) return; arm.parent.updateWorldMatrix(true, false); _d.set(x, y, 1).normalize().applyQuaternion(rq); _q2.setFromUnitVectors(_up, _d); arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2); arm.quaternion.slerp(_q1, w); B['DEF-forearm' + sd].quaternion.slerp(_q2.identity(), w * 0.9); if (B['DEF-hand' + sd]) B['DEF-hand' + sd].quaternion.slerp(_q2.identity(), w); };
+    const kick = st.recoil ? 0.16 : 0; aimArm('R', AIM[0], AIM[1] + kick, aimW); if (st.aim === 2) aimArm('L', AIM[2], AIM[3] + kick, aimW * 0.9);
+    if (sw) { sw.userData.rest(); sw.quaternion.slerp(_q2.identity(), aimW); } }
+  
   if (ch.gear.cape) { const pa = ch.gear.cape.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const y = -pa.getY(i); pa.setZ(i, -y * (0.12 + Math.min(0.6, sp * 0.1)) + Math.sin(ch.t * 3 + y * 5 + pa.getX(i) * 3) * 0.035 * y * (1 + sp * 0.3)); } pa.needsUpdate = true; ch.gear.cape.geometry.computeVertexNormals(); }
   if (ch.gear.tails && (sp > 0.05 || ch.tailsMoved || (ch.tailF = (ch.tailF | 0) + 1) % 3 === 0)) { const g = ch.gear.tails.geometry, pa = g.attributes.position.array, b = ch.gear.tails.userData.base, back = Math.min(0.22, sp * 0.034);
     for (let i = 0; i < pa.length; i += 3) { const d = (1.125 - b[i + 1]) * 2, w = Math.sin(ch.t * (2.2 + sp * 0.8) + b[i] * 9 + b[i + 2] * 7) * (0.012 + Math.min(0.03, sp * 0.006)) * d; pa[i] = b[i] * (1 + w); pa[i + 2] = b[i + 2] * (1 + w) - d * d * back; pa[i + 1] = b[i + 1] + d * d * back * 0.35; }
@@ -478,4 +507,6 @@ export function animate(ch, dt, st = {}) {
   if (ch.gear.tail) ch.gear.tail.rotation.x = 0.25 + Math.min(0.9, sp * 0.16) + Math.sin(ch.t * 4) * 0.08;
   if ((ch.blinkT -= dt) < 0) { ch.setEyes(ch.blinkT > -0.12); if (ch.blinkT < -0.12) ch.blinkT = 2 + Math.random() * 4; }
 }
+const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('aim') || '0.06,-0.04,-0.32,-0.1').split(',').map(Number); // arm directions (x, y) for right and left, in the body's frame
+export function punch(ch) { const a = ch.acts.Punch_Jab; if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
 export function swing(ch, dur = 0.32, dir = 1) { ch.swingT = ch.swingD = dur; ch.swingDir = dir; }

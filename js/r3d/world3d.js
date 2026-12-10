@@ -3,7 +3,7 @@
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, animate, swing, GRAD, patchAnime, sourceRest } from './character.js';
+import { loadCharacters, makeCharacter, animate, swing, punch, GRAD, patchAnime, sourceRest } from './character.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
@@ -432,7 +432,10 @@ export async function createR3D(G) {
   }
   function tickWalkers(dt) {
     const C = world.town && world.town.city; if (!C) return;
+    const P = G.P, px = P.x / TS, pz = P.y / TS; if (P.shotT > 0) for (const w of walkers) if (Math.hypot(w.x - px, w.z - pz) < 16) w.panic = 5 + h2(w.s, 7) * 3; // gunfire: everyone near runs
     for (const w of walkers) {
+      if (w.panic > 0 && !w.cross) { w.panic -= dt; w.pause = 0; const [ax, az] = ringAt(C, w.bx, w.by, w.s + 0.5), [bx, bz] = ringAt(C, w.bx, w.by, w.s - 0.5); w.dir = Math.hypot(ax - px, az - pz) > Math.hypot(bx - px, bz - pz) ? 1 : -1;
+        w.s += w.dir * 4.2 * dt; [w.x, w.z] = ringAt(C, w.bx, w.by, w.s); continue; }
       if (w.pause > 0) { w.pause -= dt; continue; }
       if (w.cross) { const [tx, tz] = w.cross.to, dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz), st = w.sp * 1.15 * dt; // brisk over the road
         if (d <= st) { w.x = tx; w.z = tz; w.bx = w.cross.bx; w.by = w.cross.by; w.s = w.cross.s; w.cross = null; } else { w.x += dx / d * st; w.z += dz / d * st; } continue; }
@@ -573,7 +576,7 @@ export async function createR3D(G) {
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance }); if (c.skin) c.skin.update(c.ch, dt); return c;
+    animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
   let worn = 0; const WORN_MAX = mobile ? 3 : 10;
@@ -589,13 +592,16 @@ export async function createR3D(G) {
   function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
   function people(dt, t) {
-    const P = G.P, pl = look3(P.look, { cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink || !!P.car });
-    if (P.atkT > me.atk + 0.05) swing(me.ch, 0.3, P.combo % 2 ? 1 : -1); me.atk = P.atkT;
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
+    if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
+    me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
+    if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
     for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
@@ -650,6 +656,7 @@ export async function createR3D(G) {
   const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, bm('#cfe8ff', true)), b = new T.Mesh(G_ARC2, bm('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
   const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
   const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff6a2b', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ffd23a', true))); return g; });
+  const pTracer = pool(() => new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1).translate(0, 0, 0.5), bm('#fff0e6', true))), _ta = new T.Vector3(), _tb = new T.Vector3();
   const pBolt = pool(() => { const g = new T.Group(); for (let i = 0; i < 6; i++) g.add(new T.Mesh(new T.BoxGeometry(0.12, 5.2, 0.12).translate(0, 2.6, 0), bm('#e6f4ff', true))); return g; });
   const ghostMat = new T.MeshBasicMaterial({ color: '#c8ffe0', transparent: true, opacity: 0.6, depthWrite: false }), ghosts = {}; let ghostCur = null;
   function ghostFor(piece) { if (ghosts[piece] !== undefined) return ghosts[piece]; let g = null; try { g = buildStruct({ piece, type: 'wall', x: 0, y: 0, ghost: true }, G); if (g) { g.traverse(m => { if (m.isMesh) { m.material = ghostMat; m.castShadow = false; m.receiveShadow = false; } else if (m.isLight) m.visible = false; }); g.visible = false; fx.add(g); } } catch (e) { g = null; } return ghosts[piece] = g || null; }
@@ -702,6 +709,9 @@ export async function createR3D(G) {
     for (const w of G.waves) { const m = pRing.get(), s = Math.max(0.05, w.r / TS); m.position.set(w.x / TS, gy(w.x, w.y) + 0.25, w.y / TS); m.scale.set(s, 1, s * 0.67); m.material.color.set('#ffb347'); m.material.opacity = Math.min(1, w.life * 2); }
     pRing.end();
     pFlame.begin(); for (const f of G.flames) { const g = pFlame.get(), k = Math.min(1, f.life / 0.8); g.position.set(f.x / TS, gy(f.x, f.y), f.y / TS); g.scale.set(k, k * (1 + Math.sin(t * 18 + f.x) * 0.3), k); } pFlame.end();
+    pTracer.begin(); { const pc = chars.get(G.P), mz = pc && pc.ch.muzzle; for (const tr of G.tracers || []) { const m = pTracer.get(), k = tr.life / tr.max;
+      if (mz) mz.getWorldPosition(_ta); else _ta.set(tr.x0 / TS, gy(tr.x0, tr.y0) + 1.1 * PS, tr.y0 / TS); _tb.set(tr.x1 / TS, gy(tr.x1, tr.y1) + 0.75 * PS, tr.y1 / TS);
+      const L = _ta.distanceTo(_tb), u = 1 - k; m.position.copy(_ta).lerp(_tb, u * 0.6); m.lookAt(_tb); m.scale.set(1, 1, Math.max(0.05, L * (1 - u * 0.6))); m.material.opacity = 0.35 + k * 0.6; } } pTracer.end();
     pBolt.begin(); for (const b of G.bolts) { const g = pBolt.get(), a = b.life / b.max; g.position.set(b.x1 / TS, gy(b.x1, b.y1), b.y1 / TS); g.children.forEach((s, i) => { s.position.set(i ? (h2(i, b.x1) - 0.5) * 1.4 : 0, i * 5, i ? (h2(b.y1, i) - 0.5) * 1.4 : 0); s.rotation.z = (h2(i + 1, b.x1) - h2(i, b.x1)) * 0.27; s.material.opacity = a; }); lightAt(g.position.x, g.position.y + 2, g.position.z, '#bee1ff', 30 * a, 26); } pBolt.end();
     const bd = G.build; let gm = null; if (bd && bd.piece !== 'remove') gm = ghostFor(bd.piece); if (ghostCur && ghostCur !== gm) ghostCur.visible = false; ghostCur = gm; ghostBox.visible = !!bd;
     if (bd) { const flatP = { floor: 1, sfloor: 1, plot: 1, path: 1, bridge: 1 }[bd.piece], rm = bd.piece === 'remove', y0 = gy(bd.t.tx * TS + 8, bd.t.ty * TS + 8); ghostBox.position.set(bd.t.tx + 0.5, y0 + 0.02, bd.t.ty + 0.5); ghostBox.scale.set(1.04, rm ? 1.5 : gm ? 0.06 : flatP ? 0.12 : 1.5, 1.04); const gc = bd.ok ? (rm ? '#ffb05a' : '#5fe08a') : '#ff5a5a'; ghostBox.material.color.set(gc); ghostBox.material.opacity = 0.35 + Math.sin(t * 6) * 0.1;
@@ -877,6 +887,7 @@ export async function createR3D(G) {
       if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.25 + n.x * 0.75) / TS, mz = (P.y * 0.25 + n.y * 0.75) / TS, sep = Math.min(4, Math.hypot(n.x - P.x, n.y - P.y) / TS);
         tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.22 * PS - tgt.y) * e; dist += (sep * 0.75 + 1.25 - dist) * e; pitch += (0.08 - pitch) * e;
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
+    if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
       if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }
