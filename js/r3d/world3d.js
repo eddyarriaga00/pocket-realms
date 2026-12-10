@@ -452,6 +452,34 @@ export async function createR3D(G) {
       o.position.set(x, y - 0.45, z); o.rotation.set(0, 0, 0); o.scale.set(1, Math.max(0.1, y - 0.45 - g), 1); o.updateMatrix(); shardFx.b.setMatrixAt(n, o.matrix); n++; }
     shardFx.c.count = shardFx.b.count = n; shardFx.c.instanceMatrix.needsUpdate = shardFx.b.instanceMatrix.needsUpdate = true; pa.needsUpdate = true; shardFx.pg.setDrawRange(0, n);
     shardFx.glow.material.size = 2.2 + Math.sin(t * 3) * 0.25; }
+  // fireworks over the city on clear evenings: rockets climb with a spark trail and burst into peonies, rings and willows
+  // (pinks, cyans, violets and silver; never gold), each burst lighting the street below for a moment
+  const fwFx = (() => { const N = 3000, g = new T.BufferGeometry(), pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setDrawRange(0, 0);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    const tex = new T.CanvasTexture(cv), pts = new T.Points(g, new T.PointsMaterial({ map: tex, size: 1.5, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+    pts.frustumCulled = false; pts.renderOrder = 4; scene.add(pts); return { N, g, pos, col, pts, sparks: [], rockets: [], t: 2 }; })();
+  const FW_COL = [['#ff3d8f', '#ff9ccb'], ['#2fc8ff', '#a8ecff'], ['#9a5cff', '#d2b8ff'], ['#ff3a4e', '#ffa8b4'], ['#2fffb4', '#b0ffe0'], ['#dfe6ff', '#8fa8ff']].map(p => p.map(c => new T.Color(c)));
+  function fireworks(dt, t) {
+    const F = fwFx, C = G.fireworks; if (!C && !F.sparks.length && !F.rockets.length) { if (F.g.drawRange.count) F.g.setDrawRange(0, 0); return; }
+    if (C && (F.t -= dt) <= 0) { F.t = 0.5 + Math.random() * 1.5; // shells go up well ahead of the camera, high enough to frame in the top of a portrait screen
+      camera.getWorldDirection(_ta); const el = Math.asin(Math.max(-1, Math.min(1, _ta.y))) + camera.fov * Math.PI / 180 / 2 * (0.28 + Math.random() * 0.3); _ta.y = 0; _ta.normalize(); const D = 48 + Math.random() * 22, sd = (Math.random() - 0.5) * 36, x = camera.position.x + _ta.x * D - _ta.z * sd, z = camera.position.z + _ta.z * D + _ta.x * sd, pal = FW_COL[(Math.random() * FW_COL.length) | 0];
+      const g0 = Math.max(hRaw(x, z), WL) + 1, fuse = 1.2 + Math.random() * 0.5, yb = Math.max(g0 + 10, camera.position.y + Math.hypot(D, sd) * Math.tan(Math.max(0.12, el))), vy = (yb - g0 + 3.5 * fuse * fuse) / fuse;
+      F.rockets.push({ x, y: g0, z, vx: (Math.random() - 0.5) * 2, vy, vz: (Math.random() - 0.5) * 2, fuse, pal, kind: (Math.random() * 3) | 0 }); G.fwSound && G.fwSound('launch', x, z);
+      if (Math.random() < 0.25) F.t = 0.12; } // sometimes two at once
+    for (let i = F.rockets.length - 1; i >= 0; i--) { const r = F.rockets[i]; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.vy -= 7 * dt; r.fuse -= dt;
+      if (F.sparks.length < F.N - 200) F.sparks.push({ x: r.x, y: r.y, z: r.z, vx: (Math.random() - 0.5), vy: -1, vz: (Math.random() - 0.5), life: 0.35, max: 0.35, c: r.pal[1], g: 2, drag: 1 });
+      if (r.fuse > 0) continue; F.rockets.splice(i, 1); G.fwSound && G.fwSound('boom', r.x, r.z); lightAt(r.x, r.y, r.z, r.pal[0].getStyle(), 60, 60);
+      const n = r.kind === 1 ? 80 : 130; for (let k = 0; k < n && F.sparks.length < F.N; k++) {
+        let vx, vy, vz; if (r.kind === 1) { const a = k / n * 6.283; vx = Math.cos(a) * 11; vy = Math.sin(a) * 11; vz = Math.sin(a * 2) * 1.5; } // a ring
+        else { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, q = Math.sqrt(1 - u * u), sp = (r.kind === 2 ? 8 : 12) * (0.85 + Math.random() * 0.3); vx = q * Math.cos(a) * sp; vy = u * sp; vz = q * Math.sin(a) * sp; }
+        const L = r.kind === 2 ? 2.6 + Math.random() * 0.8 : 1.3 + Math.random() * 0.5; F.sparks.push({ x: r.x, y: r.y, z: r.z, vx, vy, vz, life: L, max: L, c: k % 4 ? r.pal[0] : r.pal[1], g: r.kind === 2 ? 5 : 3, drag: r.kind === 2 ? 1.6 : 1.1, tw: k % 3 === 0 }); } }
+    let n = 0; for (let i = F.sparks.length - 1; i >= 0; i--) { const p = F.sparks[i]; p.life -= dt; if (p.life <= 0) { F.sparks[i] = F.sparks[F.sparks.length - 1]; F.sparks.pop(); continue; }
+      const dk = Math.max(0, 1 - p.drag * dt); p.vx *= dk; p.vy = p.vy * dk - p.g * dt; p.vz *= dk; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (n >= F.N) continue; const k = p.life / p.max, a = (k > 0.25 ? 0.72 : k * 2.9) * (p.tw && k < 0.5 ? 0.5 + 0.5 * Math.sin(t * 40 + i) : 1);
+      F.pos[n * 3] = p.x; F.pos[n * 3 + 1] = p.y; F.pos[n * 3 + 2] = p.z; F.col[n * 3] = p.c.r * a; F.col[n * 3 + 1] = p.c.g * a; F.col[n * 3 + 2] = p.c.b * a; n++; }
+    F.g.setDrawRange(0, n); F.g.attributes.position.needsUpdate = F.g.attributes.color.needsUpdate = true;
+  }
   const rivalM = new Map();
   function raceDraw(P, dt, t) {
     const R = G.race; if (!R) { if (raceFx.g.visible) { raceFx.g.visible = false; for (const [, m] of rivalM) scene.remove(m); rivalM.clear(); } return; }
@@ -638,7 +666,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t); shardDraw(P, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : 0, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -883,6 +911,7 @@ export async function createR3D(G) {
   addEventListener('touchend', endT); addEventListener('touchcancel', endT);
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
+  api.fwDbg = () => [fwFx.rockets.length, fwFx.sparks.length, fwFx.g.drawRange.count, fwFx.sparks[0] && [fwFx.sparks[0].x, fwFx.sparks[0].y, fwFx.sparks[0].z].map(v => +v.toFixed(1)), camera.position.toArray().map(v => +v.toFixed(1)), fwFx.pts.visible, fwFx.pts.parent === scene];
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   function camInput(dt) {
     const now = performance.now(), lk = G.padLook ? G.padLook() : null;
