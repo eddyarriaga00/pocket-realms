@@ -64,6 +64,10 @@ export function paintBase(w, FL, heightAt) {
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!isR(i, j, 1)) continue; const cx = (i + 0.5) * S, cy = (j + 0.5) * S; x.moveTo(cx, cy); x.lineTo(cx + 0.01, cy);
         for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (isR(i + a, j + b, 1) || isR(i + a, j + b, 2)) { if (a && b && (isR(i + a, j, 1) || isR(i, j + b, 1))) continue; x.moveTo(cx, cy); x.lineTo(cx + a * S, cy + b * S); } }
       x.stroke(); }
+    // the city: asphalt streets with a white centre line, pale sidewalks
+    for (const [v, col] of [[3, FL === 2 ? '#3a3236' : '#4a5160'], [4, FL === 2 ? '#8a7e7a' : '#c9cdd6']]) { x.fillStyle = col; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, v)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1); }
+    if (w.town && w.town.city) { const C = w.town.city; x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = Math.max(1, S * 0.12); x.setLineDash([S * 0.8, S * 0.8]); x.beginPath();
+      for (const sc of C.streets) { x.moveTo((C.si + sc) * S, (C.sj - C.EXT) * S); x.lineTo((C.si + sc) * S, (C.sj + C.EXT + 1) * S); x.moveTo((C.si - C.EXT) * S, (C.sj + sc) * S); x.lineTo((C.si + C.EXT + 1) * S, (C.sj + sc) * S); } x.stroke(); x.setLineDash([]); }
     // the plaza: pale paving with a fine edge
     x.fillStyle = FL === 2 ? '#7a6a66' : '#b7bcc8'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
     x.fillStyle = FL === 2 ? '#8e7e78' : '#d4d8e0'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S / 2 - 1.5, S / 2 - 1.5); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S / 2 - 1.5, S / 2 - 1.5); } }
@@ -75,6 +79,11 @@ export function paintBase(w, FL, heightAt) {
   for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3), key = o.charred ? 'charred' : o.kind === 'pine' || !o.kind ? (o.snowy ? 'pineS' : 'pine') : o.kind;
     const c = TREE_COL[key] || TREE_COL.oak; x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
     x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(X - r * 0.3, Y - r * 0.3, r * 0.5, 0, 7); x.fill(); }
+  // city buildings: flat roofs seen from above, a shadow to the south-east
+  for (const o of w.objects) if (o.type === 'bldg') {
+    let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9; const ci = (o.x / T) | 0, cj = (o.y / T) | 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= N || j >= N || w.lot[j * N + i] !== 2) continue; if (Math.abs(i + 0.5 - o.x / T) > 4.6 || Math.abs(j + 0.5 - o.y / T) > 4.6) continue; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    if (i0 > i1) continue; x.fillStyle = 'rgba(20,24,40,.35)'; x.fillRect(i0 * S + S * 0.3, j0 * S + S * 0.3, (i1 - i0 + 1) * S, (j1 - j0 + 1) * S); x.fillStyle = FL === 2 ? '#6a5a5e' : '#8c94a6'; x.fillRect(i0 * S, j0 * S, (i1 - i0 + 1) * S, (j1 - j0 + 1) * S);
+    x.fillStyle = FL === 2 ? '#7a6a6e' : '#a4acbd'; x.fillRect(i0 * S + S * 0.35, j0 * S + S * 0.35, (i1 - i0 + 1) * S - S * 0.7, (j1 - j0 + 1) * S - S * 0.7); }
   // houses: a shadow, the walls, a two-tone roof with its ridge
   for (const o of w.objects) if (o.type === 'house') { const X = (o.x / T - o.w / 2) * S, Y = (o.y / T - o.h / 2) * S, ww = o.w * S, hh = o.h * S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
     x.fillStyle = 'rgba(10,15,30,.35)'; x.fillRect(X + 3, Y + 4, ww, hh); x.fillStyle = '#efe6d6'; x.fillRect(X - 1, Y - 1, ww + 2, hh + 2);

@@ -11,6 +11,7 @@ import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH } from './chunks.js';
+import { CITY, cityLoad, cityPiece, NIGHT } from './city.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
@@ -84,7 +85,7 @@ export async function createR3D(G) {
       vec2 aw = ip.xz - uP.xz; float d = length(aw); transformed.xz += normalize(aw + 0.001) * max(0.0, 1.0 - d / 0.9) * 0.5 * k;
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
-  let grass = null, flowers = null, kitIn = false, vilIn = false;
+  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null;
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
@@ -94,7 +95,7 @@ export async function createR3D(G) {
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
-    const bc = {}; const roadC = [null, new T.Color(FL === 2 ? '#8a7a70' : '#b7a592'), new T.Color(FL === 2 ? '#9a8a80' : '#c9ccd6')]; bcol = (k, t, raw) => { if (!raw && world.road && world.road[k]) return roadC[world.road[k]]; const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
+    const bc = {}; const roadC = [null, new T.Color(FL === 2 ? '#8a7a70' : '#b7a592'), new T.Color(FL === 2 ? '#9a8a80' : '#c9ccd6'), new T.Color('#4a505c'), new T.Color('#c3c8d0')]; bcol = (k, t, raw) => { if (!raw && world.road && world.road[k]) return roadC[world.road[k]]; const b = world.biome ? world.biome[k] : 0, m = BMUL[b]; if (!m) return cols[t]; const key = b * 8 + t; return bc[key] || (bc[key] = cols[t].clone().multiply(m)); };
     const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color(), aW = new Float32Array(n1 * n1 * 4);
     // The lie of the land. The tiles say what the ground is; these fields say how high it stands: how far inland a tile is
     // (hills grow away from the shore), how deep into the cold highland, and how deep into the crags, which rise into peaks.
@@ -115,7 +116,7 @@ export async function createR3D(G) {
       const hill = (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
-    const flats = [[world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9]);
+    const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 1.5, CY.EXT + 9, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); // the city is built on one flat square
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
@@ -123,11 +124,11 @@ export async function createR3D(G) {
       let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
       // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
       for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
-        if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd === 2) wP += 0.25; if (t === SNOW) wN += 0.25;
+        if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd >= 2) wP += 0.25; if (t === SNOW) wN += 0.25;
         const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
       if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
       if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1);
-        for (const [fx, fz, r0, r1, fh] of flats) { const d = Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
+        for (const [fx, fz, r0, r1, sq, fh] of flats) { const d = sq ? Math.max(Math.abs(i - fx), Math.abs(j - fz)) : Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
       const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
       if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a)); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, sn(a));
       const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
@@ -213,6 +214,7 @@ export async function createR3D(G) {
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
+    if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); } makeTraffic();
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
     for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
@@ -304,6 +306,59 @@ export async function createR3D(G) {
     _paint = new T.CanvasTexture(c); _paint.wrapS = _paint.wrapT = T.RepeatWrapping; _paint.anisotropy = 4; return _paint;
   }
   const D = new T.Object3D(), CC = new T.Color(), CC2 = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
+  // the city's streets, painted once onto one big texture laid over the flat ground: asphalt with a dashed centre line,
+  // zebra crossings at every junction, kerbs, paved sidewalks and the plaza. Grass (the park) is left see-through.
+  function cityGround(C) {
+    const L = 2 * C.EXT + 3, ox = C.si - C.EXT - 1, oz = C.sj - C.EXT - 1, PX = mobile ? 20 : 28, W = L * PX, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
+    const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
+    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
+      if (rd === 3) { x.fillStyle = '#3d4350'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
+      else if (rd === 4) { x.fillStyle = '#c4c9d3'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
+      else if (rd === 2) { x.fillStyle = (a + b) % 2 ? '#d9dce3' : '#cfd3dc'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.12)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); }
+      else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
+    // kerbs: a pale edge where asphalt meets the sidewalk, with a soft shadow on the road side
+    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (at(i, j) !== 3) continue; const X = a * PX, Y = b * PX, k = Math.max(2, PX / 10);
+      for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = '#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
+    const S = C.streets, near = (d, q) => Math.abs(d - q) < 3.4, toX = v => (v - ox) * PX, toZ = v => (v - oz) * PX, mark = (X, Y, w, h) => { x.fillStyle = 'rgba(244,246,250,0.92)'; x.fillRect(X, Y, w, h); };
+    for (const sc of S) for (let d = -C.EXT; d < C.EXT + 1; d += 1) { if (S.some(q => near(d + 0.5, q))) continue; // dashed centre lines, broken at the junctions
+      mark(toX(C.si + sc) - 1.5, toZ(C.sj + d + 0.15), 3, PX * 0.6); mark(toX(C.si + d + 0.15), toZ(C.sj + sc) - 1.5, PX * 0.6, 3); }
+    for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { const at0 = cc + sg * 3.9; // zebra crossings on every side of every junction
+      for (let k = -2.6; k <= 2.4; k += 0.62) { mark(toX(C.si + sc + k), toZ(C.sj + at0 - 0.55), PX * 0.34, PX * 1.1); mark(toX(C.si + at0 - 0.55), toZ(C.sj + sc + k), PX * 1.1, PX * 0.34); } }
+    for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { // stop lines
+      mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2, PX * 2.8, 4); mark(toX(C.si + cc + sg * 3.15) - 2, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4, PX * 2.8); }
+    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (!at(i, j) && !lt(i, j)) x.clearRect(a * PX, b * PX, PX, PX); } // paint only where there is pavement
+    // the plaza: a ring of darker stone round the shrine
+    x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const y = hRaw(C.si + 0.5, C.sj + 0.5) + 0.03, g = new T.PlaneGeometry(L, L); g.rotateX(-Math.PI / 2); g.translate(ox + L / 2, y, oz + L / 2);
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m;
+  }
+  // traffic: cars that drive the city's lanes on the right, turn at the junctions, and stop for you and for each other
+  const traffic = [], CARM = ['sedan', 'sedan-sports', 'suv', 'van', 'hatchback-sports', 'taxi', 'police', 'truck', 'suv-luxury', 'ambulance'];
+  function makeTraffic() {
+    for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
+    const R = rnd(world.seed + 9), n = mobile ? 9 : 16, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
+    for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
+      const m = cityPiece('car/' + CARM[(R() * CARM.length) | 0], 0.95, R() < 0.4 ? 0 : R() * 6.283); if (!m) return; scene.add(m);
+      traffic.push({ m, vert, dir, line, pos: span[0] + R() * (span[1] - span[0]), v: 0, yaw: 0, top: 3.6 + R() * 1.6 }); }
+  }
+  function tickTraffic(dt) {
+    const C = world.town && world.town.city; if (!C || !traffic.length) return; const V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v), P = G.P, px = P.x / TS, pz = P.y / TS;
+    // the lanes a car moving along one axis crosses: the other axis' lane lines, each with the way it runs
+    const crossV = V.flatMap(x => [[x - 1, 1], [x + 1, -1]]), crossH = Hs.flatMap(z => [[z + 1, 1], [z - 1, -1]]);
+    for (const c of traffic) {
+      const fx = c.vert ? 0 : c.dir, fz = c.vert ? c.dir : 0, cx = c.vert ? c.line : c.pos, cz = c.vert ? c.pos : c.line; let want = c.top;
+      { const ax = px - cx, az = pz - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.2 && side < 1.4 && !P.dead) want = 0; } // someone in the road
+      for (const o of traffic) { if (o === c || o.vert !== c.vert || o.line !== c.line || o.dir !== c.dir) continue; const ahead = (o.pos - c.pos) * c.dir; if (ahead > 0 && ahead < 3.4) want = Math.min(want, Math.max(0, (ahead - 2.6) * 2)); }
+      c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); const np = c.pos + c.dir * c.v * dt, cross = c.vert ? crossH : crossV, span = (c.vert ? crossV : crossH).map(q => q[0]);
+      let turned = false;
+      for (const [q, qd] of cross) { if ((q - c.pos) * c.dir <= 0 || (q - np) * c.dir > 0) continue; // passing over a crossing lane this frame
+        const straight = cross.some(([q2]) => (q2 - q) * c.dir > 0.5), turn = span.some(s2 => (s2 - c.line) * qd > 0.5);
+        if (turn && (!straight || h2(c.line * 7.1 + q, c.pos * 0.37 + performance.now() * 1e-3) < 0.28)) { c.pos = c.line; c.line = q; c.vert = !c.vert; c.dir = qd; turned = true; break; } }
+      if (!turned) c.pos = np;
+      const x = c.vert ? c.line : c.pos, z = c.vert ? c.pos : c.line, yw = Math.atan2(c.vert ? 0 : c.dir, c.vert ? c.dir : 0); c.yaw = lerpAng(c.yaw, yw, Math.min(1, dt * 7));
+      c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; c.m.visible = !chunks || chunks.visAt(x, z); }
+  }
   function fillNature() {
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; A.gn = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
@@ -395,7 +450,7 @@ export async function createR3D(G) {
         m = buildStruct(o, G) || null; props.set(o, m); if (!m) continue;
         if (o.piece) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, flatP = o.type === 'plank'; m.position.set(tx + 0.5, o.piece === 'bridge' ? Math.max(hRaw(tx + 0.5, ty + 0.5), WL) : gy(tx * TS + 8, ty * TS + 8) + (flatP ? 0.02 : -0.05), ty + 0.5); if (o.type !== 'furn' || o.piece === 'fence' || o.piece === 'fgate') { tileMap.set(tk, o); built++; } }
         else m.position.set(o.x / TS, gy(o.x, o.y) - 0.03, o.y / TS);
-        { const hs = HAND[o.piece || o.type]; if (hs) m.scale.setScalar(hs); } m.userData.o = o; scene.add(m);
+        { const hs = HAND[o.piece || o.type]; if (hs && !m.userData.city) m.scale.setScalar(hs); } m.userData.o = o; scene.add(m);
       }
       if (m && m.userData.span !== undefined || (m && (o.piece === 'fence'))) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, ns = isWall(tileMap.get(tx + ',' + (ty - 1))) || isWall(tileMap.get(tx + ',' + (ty + 1))), ew = isWall(tileMap.get((tx - 1) + ',' + ty)) || isWall(tileMap.get((tx + 1) + ',' + ty)); m.rotation.y = ns && !ew ? Math.PI / 2 : 0; }
     }
@@ -661,6 +716,7 @@ export async function createR3D(G) {
     if (raw > 0.03) { slowT += raw; fastT = 0; } else if (raw < 0.0175) { fastT += raw; slowT = Math.max(0, slowT - raw); } if (slowT > 1.5 && prK > 0.55) { prK = Math.max(0.55, prK - 0.15); slowT = 0; resize(); } else if (slowT > 3 && post && post.on && G.started) { post.on = false; slowT = 0; } // still slow at the lowest resolution: drop the bloom pass else if (fastT > 6 && prK < 1) { prK = Math.min(1, prK + 0.15); fastT = 0; resize(); }
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
+    if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
     const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
     // camera: orbit the player
@@ -705,7 +761,7 @@ export async function createR3D(G) {
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8; if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
-    people(dt, t); creatures(dt, t);
+    people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK;
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.pet && G.pet.kind === 'wisp') lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);

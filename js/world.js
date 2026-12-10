@@ -3,7 +3,7 @@
    Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
 import { canvas } from './art.js';
 
-export const T = 16, N = 128;
+export const T = 16, N = 192;
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
 export const TILE_NAMES = ['Deep water', 'Water', 'Shore', 'Meadow', 'Pinewood', 'Frostfield', 'Crag'];
 export const TILE_COLORS = [
@@ -97,13 +97,15 @@ export function genWorld(seed, floor = 1) {
         : t === FOREST ? (grove < 0.42 ? BIOME.AUTUMN : grove > 0.56 ? BIOME.BLOSSOM : BIOME.PINE)
         : dW[k] <= 2 && mf[k] > 0.4 ? BIOME.MARSH : tf[k] > 0.6 && mf[k] < 0.4 ? BIOME.STEPPE : fl > 0.58 ? BIOME.FLOWER : BIOME.MEADOW; } }
   // spawn: the meadow tile nearest the middle that has open ground round it, well clear of the mountains and the water
+  // and, for the city round it, land (or rock or a pond, which get built over) for 33 tiles every way
+  const landish = k => tiles[k] > SHORE || (tiles[k] === WATER && hf[k] >= 0.235), cityLand = (i, j) => { let n = 0, m = 0; for (let b = -33; b <= 33; b += 3) for (let a = -33; a <= 33; a += 3) { const x = i + a, y = j + b; m++; if (x > 2 && y > 2 && x < N - 3 && y < N - 3 && landish(y * N + x)) n++; } return n / m; };
   let spawn = null, best = 1e9;
-  for (const clear of [9, 5, 0]) { if (spawn) break;
+  for (const [clear, need] of [[9, 0.97], [5, 0.93], [5, 0.85], [0, 0]]) { if (spawn) break;
     for (let j = 30; j < N - 20; j++) for (let i = 20; i < N - 20; i++) {
       const t = tiles[j * N + i]; if (t !== GRASS) continue;
       let ok = true; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2; a++) if (tiles[(j + b) * N + i + a] !== GRASS && tiles[(j + b) * N + i + a] !== FOREST) { ok = false; break; }
       for (let b = -clear; b <= clear && ok; b += 3) for (let a = -clear; a <= clear; a += 3) { const q = tiles[(j + b) * N + i + a]; if (q === STONE || (q <= WATER && Math.abs(a) < 6 && Math.abs(b) < 6)) { ok = false; break; } }
-      const d = (i - N / 2) ** 2 + (j - N * 0.56) ** 2; if (ok && d < best) { best = d; spawn = { x: i * T + 8, y: j * T + 8 }; }
+      const d = (i - N / 2) ** 2 + (j - N * 0.56) ** 2; if (ok && d < best && (!need || cityLand(i, j) >= need)) { best = d; spawn = { x: i * T + 8, y: j * T + 8 }; }
     } }
   const objects = [], grid = Array.from({ length: N * N }, () => []);
   const add = o => { objects.push(o); grid[((o.y / T) | 0) * N + ((o.x / T) | 0)].push(o); return o; };
@@ -111,24 +113,64 @@ export function genWorld(seed, floor = 1) {
   add({ type: 'bell', x: spawn.x + 30, y: spawn.y - 10, r: 4, solid: true });
   add({ type: 'gate', x: spawn.x - 36, y: spawn.y - 12, r: 6, solid: true });
   add({ type: 'qboard', x: spawn.x + 36, y: spawn.y + 26, r: 6, solid: true });
-  // the town: a paved square round the shrine, four roads out, and buildings set back from the square, each facing it
-  const road = new Uint8Array(N * N), lot = new Uint8Array(N * N), si = (spawn.x / T) | 0, sj = (spawn.y / T) | 0, town = { x: spawn.x, y: spawn.y, r: 15 * T, houses: [] };
+  // the city: a 3 x 3 grid of blocks round the plaza, two-lane streets with parking either side, sidewalks round every block.
+  // The town's buildings stand on the blocks round the plaza (agency tower north, hotel west, workshop east, store south,
+  // a row of houses south-west), the rest are offices, shops and towers, and a park. Rock and lakes inside it are built over.
+  const road = new Uint8Array(N * N), lot = new Uint8Array(N * N), si = (spawn.x / T) | 0, sj = (spawn.y / T) | 0;
+  const PITCH = 19, HB = 6, SW = 2, EXT = 31; // block half-size, sidewalk width, reach of the outer streets from the plaza
+  const city = { si, sj, PITCH, HB, SW, EXT, streets: [-28, -9, 10, 29], blocks: [] }; // street centre lines (tile edges) from si / sj
+  const town = { x: spawn.x, y: spawn.y, r: EXT * T, houses: [], city };
+  for (let j = sj - EXT - 2; j <= sj + EXT + 2; j++) for (let i = si - EXT - 2; i <= si + EXT + 2; i++) { if (i < 3 || j < 3 || i > N - 4 || j > N - 4) continue; const k = j * N + i;
+    if (tiles[k] === STONE || (tiles[k] === WATER && hf[k] >= 0.235)) { tiles[k] = GRASS; biome[k] = BIOME.MEADOW; } } // build over rock, rivers and ponds; the sea stays
   const landT = (i, j) => i > 2 && j > 2 && i < N - 3 && j < N - 3 && tiles[j * N + i] >= GRASS && tiles[j * N + i] !== STONE;
-  for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) if (Math.hypot(a, b) < 4.7 && landT(si + a, sj + b)) road[(sj + b) * N + si + a] = 2;
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 4; d <= (dy < 0 ? 7 : 19); d++) { const wob = Math.round(Math.sin(d * 0.45 + dx * 2 + dy) * (d > 9 ? 1 : 0)), i = si + dx * d + (dy ? wob : 0), j = sj + dy * d + (dx ? wob : 0); if (!landT(i, j)) break; for (const [a, b] of [[0, 0], dx ? [0, 1] : [1, 0]]) if (landT(i + a, j + b) && !road[(j + b) * N + i + a]) road[(j + b) * N + i + a] = 1; }
-  const HOUSES = [['guild', 0, -10, 6, 4], ['inn', -10, -4, 4, 4], ['smith', 10, -4, 4, 3], ['store', 9, 5, 4, 3], ['home', -9, 5, 3, 3], ['home', -5, 10, 3, 3], ['home', 5, 11, 3, 3], ['home', -14, -9, 3, 3], ['home', 14, -9, 3, 3], ['tower', -15, 3, 2, 2]];
-  HOUSES.forEach(([kind, di0, dj0, w, h], n) => { let di, dj, i0, j0, ok = false; // if the first spot is rock or water, try it mirrored, then further round the square
-    for (const [a1, b1] of [[di0, dj0], [-di0, dj0], [di0, -dj0], [-di0, -dj0], [dj0, di0], [-dj0, -di0], [di0 + 4, dj0], [di0 - 4, dj0], [di0, dj0 + 4], [di0 * 1.4 | 0, dj0 * 1.4 | 0]]) { di = a1; dj = b1; i0 = si + di - (w >> 1); j0 = sj + dj - (h >> 1); ok = Math.hypot(di, dj) > 6;
-      for (let b = -1; b <= h && ok; b++) for (let a = -1; a <= w; a++) if (!landT(i0 + a, j0 + b) || lot[(j0 + b) * N + i0 + a] || road[(j0 + b) * N + i0 + a] === 2) { ok = false; break; }
-      if (ok) break; }
-    if (!ok) return; const face = Math.abs(dj) >= Math.abs(di) ? (dj < 0 ? 0 : 2) : (di < 0 ? 3 : 1); // 0: door looks south, 1 west, 2 north, 3 east
-    for (let b = -1; b <= h; b++) for (let a = -1; a <= w; a++) { const k = (j0 + b) * N + i0 + a; lot[k] = 1; if (a >= 0 && b >= 0 && a < w && b < h) { road[k] = 0; lot[k] = 2; } }
-    const cx = (i0 + w / 2) * T, cy = (j0 + h / 2) * T, fx = [0, -1, 0, 1][face], fy = [1, 0, -1, 0][face], hs = { type: 'house', kind, x: cx, y: cy, w, h, face, r: 0, solid: false, n, door: { x: cx + fx * (((face & 1) ? w : h) / 2 + 0.7) * T, y: cy + fy * (((face & 1) ? w : h) / 2 + 0.7) * T } };
-    town.houses.push(hs); for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) add({ type: 'block', x: (i0 + a) * T + 8, y: (j0 + b) * T + 8, r: 8.6, solid: true });
-    add(hs); for (let d = 1; d < 9; d++) { const i = ((hs.door.x + fx * d * T) / T) | 0, j = ((hs.door.y + fy * d * T) / T) | 0; if (!landT(i, j) || road[j * N + i]) break; if (!lot[j * N + i] || lot[j * N + i] === 1) road[j * N + i] = 1; } { const i = (hs.door.x / T) | 0, j = (hs.door.y / T) | 0; if (!road[j * N + i]) road[j * N + i] = 1; } });
-  let lampN = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 6; d <= 18; d += 6) { const i = si + dx * d + (dx ? 0 : -1), j = sj + dy * d + (dy ? 0 : -1); if (landT(i, j) && !lot[j * N + i] && road[(sj + dy * d) * N + si + dx * d]) { add({ type: 'lamppost', x: i * T + 8, y: j * T + 8, r: 3, solid: true, n: lampN++ }); lot[j * N + i] = 1; } }
-  for (const [a, b, v] of [[-4, 2, 0], [4, -3, 1]]) if (landT(si + a, sj + b)) add({ type: 'stall', x: (si + a) * T + 8, y: (sj + b) * T + 8, r: 7, solid: true, v });
-  if (landT(si - 2, sj + 4)) add({ type: 'well', x: (si - 2) * T + 8, y: (sj + 4) * T + 8, r: 7, solid: true });
+  const cell = d => { const b = Math.round(d / PITCH), o = d - b * PITCH; return Math.abs(b) <= 1 && Math.abs(o) <= HB ? [b, o] : null; }; // which block (and where in it) a row or column is
+  for (let dj = -EXT; dj <= EXT; dj++) for (let di = -EXT; di <= EXT; di++) { const i = si + di, j = sj + dj; if (!landT(i, j)) continue; const k = j * N + i, cx = cell(di), cy = cell(dj);
+    if (!cx || !cy) { road[k] = 3; lot[k] = 1; continue; } // asphalt
+    if (Math.abs(cx[1]) > HB - SW || Math.abs(cy[1]) > HB - SW) { road[k] = 4; lot[k] = 1; continue; } // sidewalk
+    lot[k] = 1; if (!cx[0] && !cy[0]) road[k] = 2; } // the plaza is paved; other blocks are built on (the park opens its own ground below)
+  const ROT = [0, -Math.PI / 2, Math.PI, Math.PI / 2], fill = (i0, j0, w, h) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const i = i0 + a, j = j0 + b; if (!landT(i, j)) continue; lot[j * N + i] = 2; add({ type: 'block', x: i * T + 8, y: j * T + 8, r: 8.6, solid: true }); } };
+  // a building of the city kit, sized to the tiles it stands on; face: 0 door to the south, 1 west, 2 north, 3 east
+  const SIZE = { 'commercial/building-skyscraper-d': [1.28, 1.39, 5], 'commercial/building-skyscraper-b': [1.36, 1.36, 5], 'commercial/building-skyscraper-c': [1.28, 1.39, 5], 'commercial/building-skyscraper-e': [1.29, 1.24, 5], 'commercial/building-skyscraper-a': [1.36, 1.36, 5],
+    'commercial/building-n': [2.32, 1.82, 3.8], 'commercial/building-j': [2.08, 1.34, 3.9], 'commercial/building-k': [2.08, 0.94, 3.9], 'commercial/building-l': [1.37, 1.4, 4.6], 'commercial/building-m': [1.24, 1.24, 4.6], 'commercial/building-i': [1.24, 1.3, 4.6], 'commercial/building-e': [1.64, 1.01, 4.6],
+    'commercial/building-a': [0.88, 0.94, 4.6], 'commercial/building-b': [0.97, 0.94, 4.6], 'commercial/building-c': [0.88, 1.09, 4.6], 'commercial/building-d': [0.84, 0.9, 4.6], 'commercial/building-f': [0.84, 1.03, 4.6], 'commercial/building-g': [0.97, 0.92, 4.6], 'commercial/building-h': [0.88, 1.01, 4.6],
+    'industrial/building-c': [1.88, 2.11, 4], 'industrial/building-a': [2.08, 1.24, 3.8], 'industrial/building-g': [1.68, 1.28, 4], 'industrial/water-tower': [0.85, 0.83, 3.4] };
+  const SUB = ['building-type-a', 'building-type-b', 'building-type-c', 'building-type-d', 'building-type-e', 'building-type-f', 'building-type-g', 'building-type-h', 'building-type-k', 'building-type-m', 'building-type-o', 'building-type-q'];
+  const place = (model, cx, cy, face, sc) => { const z = SIZE[model] || [1.3, 1.1, sc], k = sc || z[2], fw = Math.ceil(z[0] * k - 0.3), fd = Math.ceil(z[1] * k - 0.3), w = face & 1 ? fd : fw, h = face & 1 ? fw : fd, i0 = Math.round(cx - w / 2), j0 = Math.round(cy - h / 2);
+    return { model, k, w, h, i0, j0, x: (i0 + w / 2) * T, y: (j0 + h / 2) * T, face, rot: ROT[face] }; };
+  const HOUSES = [['guild', 0, -1, 0, 'commercial/building-skyscraper-d'], ['inn', -1, 0, 3, 'commercial/building-n'], ['smith', 1, 0, 1, 'industrial/building-c'], ['store', 0, 1, 2, 'commercial/building-e'], ['tower', 1, -1, 0, 'industrial/water-tower']];
+  const homeAt = [[-1, 1, -2.4, -2.4, 2], [-1, 1, 2.4, -2.4, 2], [-1, 1, -2.4, 2.4, 0], [-1, 1, 2.4, 2.4, 0]];
+  const mkHouse = (kind, P, n) => { const fx = [0, -1, 0, 1][P.face], fy = [1, 0, -1, 0][P.face], half = (P.face & 1 ? P.w : P.h) / 2, hs = { type: 'house', kind, x: P.x, y: P.y, w: P.face & 1 ? P.h : P.w, h: P.face & 1 ? P.w : P.h, face: P.face, r: 0, solid: false, n, model: P.model, k: P.k,
+      door: { x: P.x + fx * (half + 0.7) * T, y: P.y + fy * (half + 0.7) * T } };
+    if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; town.houses.push(hs); fill(P.i0, P.j0, P.w, P.h); add(hs); };
+  let hn = 0; for (const [kind, bx, by, face, model] of HOUSES) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5; mkHouse(kind, place(model, cx + (kind === 'tower' ? 2.25 : 0), cy + (kind === 'tower' ? 2.25 : kind === 'store' ? -1.8 : 0), face), hn++); }
+  for (const [bx, by, ox, oy, face] of homeAt) { const m = 'suburban/' + SUB[(r() * SUB.length) | 0]; mkHouse('home', place(m, si + bx * PITCH + 0.5 + ox, sj + by * PITCH + 0.5 + oy, face, 3.1), hn++); }
+  // the other blocks: offices and shops, a tower now and then, and one park
+  const FILL = ['commercial/building-a', 'commercial/building-b', 'commercial/building-c', 'commercial/building-d', 'commercial/building-f', 'commercial/building-g', 'commercial/building-h'];
+  const BIG = ['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c', 'commercial/building-skyscraper-e', 'commercial/building-j', 'commercial/building-l', 'commercial/building-m', 'commercial/building-i'];
+  const bldg = P => { if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; fill(P.i0, P.j0, P.w, P.h); add({ type: 'bldg', model: P.model, k: P.k, x: P.x, y: P.y, face: P.face, r: 0, solid: false }); };
+  const Q = [[-2.25, -2.25, 2], [2.25, -2.25, 2], [-2.25, 2.25, 0], [2.25, 2.25, 0]], small = (cx, cy, [a, b, f]) => bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + b, f, 4.3));
+  for (const [bx, by] of [[-1, -1], [1, 1], [1, -1]]) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5, role = bx === 1 && by === 1 ? 'park' : bx === 1 ? 'tower' : 'mixed';
+    city.blocks.push({ bx, by, role });
+    if (role === 'park') { for (let b = -HB + SW; b <= HB - SW; b++) for (let a = -HB + SW; a <= HB - SW; a++) { const k = (sj + by * PITCH + b) * N + si + bx * PITCH + a; if (!landT(si + bx * PITCH + a, sj + by * PITCH + b)) continue; lot[k] = 0; road[k] = !a || !b ? 4 : 0; } // grass, crossed by two paths
+      if (landT(cx | 0, cy | 0)) add({ type: 'well', x: cx * T, y: cy * T, r: 18, solid: true, fountain: true });
+      for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) if (landT((cx + a) | 0, (cy + b) | 0)) add({ type: 'tree', x: (cx + a) * T, y: (cy + b) * T, r: 4, solid: true, hp: 4, max: 4, v: (r() * 4) | 0, kind: r() < 0.5 ? 'oak' : 'blossom', oak: true });
+      continue; }
+    if (role === 'tower') { for (const q of Q.slice(0, 3)) small(cx, cy, q); continue; } // the water tower has the fourth corner
+    if (r() < 0.55) bldg(place(BIG[(r() * BIG.length) | 0], cx, cy, r() < 0.5 ? 0 : 3)); else for (const q of Q) small(cx, cy, q); }
+  { const cx = si + 0.5, cy = sj + PITCH + 0.5; for (const a of [-2.25, 2.25]) bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + 2.6, 0, 3.4)); } // behind the store
+  // street furniture: a light in the middle of each side of every block, traffic lights on the corners by the crossings
+  let lampN = 0; for (let by = -1; by <= 1; by++) for (let bx = -1; bx <= 1; bx++) { const cx = si + bx * PITCH, cy = sj + by * PITCH;
+    for (const [a, b, f] of [[0, -HB, 2], [0, HB, 0], [-HB, 0, 1], [HB, 0, 3]]) { const i = cx + a, j = cy + b; if (landT(i, j) && lot[j * N + i] !== 2) add({ type: 'lamppost', x: i * T + 8, y: j * T + 8, r: 3, solid: true, n: lampN++, city: true, face: f }); }
+    for (const [a, b] of [[-HB, -HB], [HB, HB]]) { const i = cx + a, j = cy + b; if (landT(i, j) && lot[j * N + i] !== 2) add({ type: 'tlight', x: i * T + 8, y: j * T + 8, r: 3, solid: true, face: a < 0 ? 1 : 3 }); } }
+  // parked cars along the kerbs, nose to tail, gaps between
+  const CARS = ['sedan', 'sedan-sports', 'suv', 'suv-luxury', 'van', 'hatchback-sports', 'taxi', 'truck', 'police'];
+  for (const sc of city.streets) for (const vert of [0, 1]) for (const side of [-1, 1]) for (let d = -EXT + 2; d <= EXT - 2; d += 3.4) {
+    if (city.streets.some(q => Math.abs(d - q) < 4.2) || r() > 0.42) continue; // keep the crossings clear
+    const lat = sc + side * 2.45, x = (vert ? si + lat : si + d) * T, y = (vert ? sj + d : sj + lat) * T, i = (x / T) | 0, j = (y / T) | 0; if (!landT(i, j) || road[j * N + i] !== 3) continue;
+    const yaw = vert ? (side < 0 ? 0 : Math.PI) : (side < 0 ? -Math.PI / 2 : Math.PI / 2), model = CARS[(r() * CARS.length) | 0], hue = r() < 0.5 ? 0 : (r() * 6.283);
+    add({ type: 'car', model, x, y, yaw, hue, r: 0, solid: false });
+    for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + (vert ? 0 : s2 * T), y: y + (vert ? s2 * T : 0), r: 9.5, solid: true, car: true }); }
+  for (const [a, b, v] of [[-4, 2, 0], [4, -3, 1]]) if (landT(si + a, sj + b)) add({ type: 'stall', x: (si + a) * T + 8, y: (sj + b) * T + 8, r: 7, solid: true, v, truck: true });
   const ash = floor === 2;
   const TREE = [0, 0, 0.04, 0.006, 0.22, 0.17, 0.13, 0.05, 0.07, 0.24, 0.012, 0.012], BUSH = [0, 0, 0.04, 0.05, 0.05, 0.05, 0.04, 0.07, 0, 0.01, 0, 0.02], ROCK = [0, 0.04, 0.02, 0.01, 0.01, 0.012, 0.01, 0.015, 0.05, 0.02, 0.2, 0.06];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
