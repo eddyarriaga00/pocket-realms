@@ -8,7 +8,7 @@
   --cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: 14px/1.4 var(--px); touch-action: none; overscroll-behavior: none; }
+html, body { margin: 0; height: var(--app-h, 100%); overflow: hidden; background: var(--ink); color: var(--text); font: 14px/1.4 var(--px); touch-action: none; overscroll-behavior: none; }
 canvas { display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -937,3 +937,6 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
   #bStorm { --x: 172px; --y: 68px; } #bUse { --x: 206px; --y: 14px; } #bTonic { --x: 232px; --y: 78px; }
 }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .trrow button { min-height: 48px; min-width: 48px; } }
+
+/* full-screen layers follow the real screen height (see --app-h in game.js), not iPhone Safari's smaller "100%" */
+#ui, #hud, .screen, #bag, #map, #hurtfx, #sleepfx, #dive { bottom: auto !important; height: var(--app-h, 100%) !important; }

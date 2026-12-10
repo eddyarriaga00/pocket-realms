@@ -26,8 +26,15 @@ function resize() {
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
   DPR = Math.min(2, devicePixelRatio || 1);
   ui.width = w * DPR; ui.height = h * DPR; ui.style.width = w + 'px'; ui.style.height = h + 'px';
+  // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
+  document.documentElement.style.setProperty('--app-h', h + 'px');
 }
 addEventListener('resize', resize); resize();
+{ // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
+  let lastH = innerHeight; const kick = () => { if (innerHeight !== lastH) { lastH = innerHeight; dispatchEvent(new Event('resize')); } };
+  if (window.visualViewport) visualViewport.addEventListener('resize', kick);
+  addEventListener('orientationchange', () => { for (const ms of [100, 350, 800]) setTimeout(kick, ms); });
+  addEventListener('pageshow', kick); document.addEventListener('visibilitychange', () => setTimeout(kick, 200)); setInterval(kick, 1000); }
 
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate

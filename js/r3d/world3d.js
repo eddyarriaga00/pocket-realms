@@ -31,7 +31,7 @@ export function look3(l = {}, o = {}) { // a saved look (palette names) as colou
 
 export async function createR3D(G) {
   await loadCharacters('models/'); setSourceRest(sourceRest());
-  const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
+  const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
   const mobile = matchMedia('(pointer: coarse)').matches;
   const R = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
