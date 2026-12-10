@@ -575,7 +575,7 @@ export async function createR3D(G) {
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 8 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 6 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
-    const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
+    const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); r.rotation.set(st.down ? -Math.PI / 2 : 0, c.yaw, 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { speed: st.still ? 0 : c.sp / PS * 0.8, talk: st.talk, dance: st.dance, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
@@ -591,16 +591,22 @@ export async function createR3D(G) {
   }
   function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
+  let glider = null;
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt);
-    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink || !!P.car });
+    const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt : 0, ride: P.riding, still: P.riding || P.dead, snap: 16, hide: blink || !!P.car });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
+    // the glider: a wide sail over your head while you fall from a roof
+    { const gl = P.pk && P.pk.mode === 'glide'; if (gl && !glider) { const sh = new T.Shape(); sh.moveTo(0, 0.55); sh.quadraticCurveTo(0.9, 0.2, 1.25, -0.25); sh.lineTo(0.4, -0.05); sh.lineTo(0, -0.2); sh.lineTo(-0.4, -0.05); sh.lineTo(-1.25, -0.25); sh.quadraticCurveTo(-0.9, 0.2, 0, 0.55);
+        const g = new T.ShapeGeometry(sh, 8); g.rotateX(-Math.PI / 2); const m = new T.MeshToonMaterial({ color: '#5fd6c4', gradientMap: GRAD, side: T.DoubleSide }); glider = new T.Group(); const w = new T.Mesh(g, m); w.castShadow = true; glider.add(w);
+        const st = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.75, 4), new T.MeshBasicMaterial({ color: '#2a2e3a' })); for (const sx of [-0.5, 0.5]) { const c = st.clone(); c.position.set(sx, -0.36, 0); c.rotation.z = sx * 0.6; glider.add(c); } scene.add(glider); }
+      if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.25 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
@@ -881,7 +887,7 @@ export async function createR3D(G) {
     const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
     // camera: orbit the player
     camInput(dt);
-    const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS);
+    const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS * (P.car ? 1.45 + Math.min(0.35, Math.abs(P.car.v) / 900) : 1), pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
@@ -983,6 +989,8 @@ export async function createR3D(G) {
   }
   // weapon icons for the hotbar: the real model, three-quarter view, lit in the portrait studio, with a thin dark rim (cached as image URLs)
   const iCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 30), iCache = new Map(), iBasis = new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)); let iRT = null;
+  // how tall a city building stands, in tiles (for climbing); null until the kit has loaded
+  api.bldgH = o => { const p = o.model && CITY.ready && CITY.parts[o.model.replace('/', '')]; return p ? p.geo.boundingBox.max.y * (o.k || 1) : null; };
   api.wepIcon = (id, col = '#dfe9f5') => {
     const key = id + col; if (iCache.has(key)) return iCache.get(key); const g = weaponModel(id, col); if (!g) return null;
     const W = 192, H = 120, wrap = new T.Group(); wrap.add(g); g.quaternion.setFromRotationMatrix(iBasis); if (id === 'blade' || id === 'bat') g.rotateX(0);

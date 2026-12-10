@@ -10,6 +10,7 @@ import { initWork } from './work.js';
 import { initFauna } from './fauna.js';
 import { initCivic } from './civic.js';
 import { initWanted } from './wanted.js';
+import { initParkour } from './parkour.js';
 import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, engine, siren } from './audio.js';
 
@@ -336,6 +337,7 @@ function move(e, dx, dy, r = 4) {
 function unstick() { if (!blocked(P.x, P.y, 4)) return false; for (let r = 6; r <= 260; r += 6) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + r, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r * 0.8; if (!blocked(x, y, 5)) { P.x = x; P.y = y; P.jT = 0; P.jz = 0; return true; } } return false; }
 // the player's feet: walk, slide round what is tall, and hop over what is low
 function walk(dx, dy, dt) {
+  if (P.pk && PK.walk(dx, dy, dt, 64)) return;
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
     if (P.jT <= 0) { P.jz = 0; P.jT = 0; sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
@@ -349,6 +351,7 @@ function walk(dx, dy, dt) {
   if (near && nd < 9) { let tx = -(near.y - P.y), ty = near.x - P.x; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx * ux + ty * uy < 0) { tx = -tx; ty = -ty; } if (Math.abs(tx * ux + ty * uy) < 0.12) { const sd = P.slide || (P.slide = Math.random() < 0.5 ? 1 : -1); tx *= sd; ty *= sd; } move(P, tx * len * 0.85, ty * len * 0.85); }
   else P.slide = 0;
   // hop: if a clear landing lies just past something low, jump it
+  if (FLOOR === 1 && PK.stuckInto(Math.atan2(uy, ux), P.stuck)) return; // a building in the way: climb it
   if (P.stuck > 0.09 && !P.riding && P.dashT <= 0 && P.atkT <= 0 && !buildOn) {
     for (let d = 16; d <= 44; d += 4) { const lx = P.x + ux * d, ly = P.y + uy * d; if (blocked(lx, ly, 4)) continue;
       let ok = true; for (let q = 4; q < d && ok; q += 4) if (blocked(P.x + ux * q, P.y + uy * q, 3, true)) ok = false; if (!ok) break;
@@ -459,6 +462,7 @@ function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSpr
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
   if (P.car) return;
+  if (P.pk) { if (P.pk.mode === 'roof') PK.launch(true); return; } // off the roof with a leap: the glider opens
   if (P.dead || P.art || P.riding || buildOn || P.jT > 0 || P.dashT > 0 || traveling) return;
   const [ix, iy] = moveIn(), m = Math.hypot(ix, iy), a = m > 0.1 ? Math.atan2(iy, ix) : P.angle, want = m > 0.1 ? 22 + 14 * (P.sprintK || 0) : 0;
   let d = 0; for (let k = want; k >= 4; k -= 2) { const lx = P.x + Math.cos(a) * k, ly = P.y + Math.sin(a) * k; if (blocked(lx, ly, 4)) continue; let ok = true; for (let q = 2; q < k && ok; q += 2) if (blocked(P.x + Math.cos(a) * q, P.y + Math.sin(a) * q, 3, true)) ok = false; if (ok) { d = k; break; } }
@@ -891,6 +895,7 @@ function hurt(n, fx, fy) {
 }
 function dash() {
   if (P.car) return;
+  if (P.pk) { if (P.pk.mode === 'glide') P.pk.v = 1.6; return; } // a burst of speed in the air
   if (P.dead) return;
   if (P.dashCd > 0 || P.art) { P.dashBuf = 0.22; return; } // buffered like the sword
   P.dashBuf = 0;
@@ -1337,10 +1342,12 @@ function useAction() {
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
   if (P.car) return { k: 'Exit' };
+  if (P.pk) return { k: P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : 'Climbing' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
   { const an = !boss && FAUNA.pettable(); if (an) return { k: 'Pet', an }; }
   { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) return { k: 'Drive', cr }; }
   { const hs = !boss && world.town && world.town.houses.find(h => h.kind !== 'home' && h.kind !== 'tower' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) return { k: { guild: 'Guild', inn: 'Rest', smith: 'Forge', store: 'Shop', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' }[hs.kind], hs }; }
+  { const b = FLOOR === 1 && !boss && !P.riding && PK.wallAhead(P.angle, 12); if (b) return { k: 'Climb', b }; }
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
   const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) return { k: 'Open', ca };
   const qb = nearest('qboard', P.x, P.y, 30);
@@ -1373,6 +1380,8 @@ function use() {
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Pet') { FAUNA.pet(a.an); return; }
+  if (a.k === 'Leap') { PK.launch(true); return; } if (a.k === 'Gliding' || a.k === 'Climbing') return;
+  if (a.k === 'Climb') { PK.start(a.b); return; }
   if (a.k === 'Academy' || a.k === 'Library' || a.k === 'Hospital' || a.k === 'Police') { CIVIC.open ? CIVIC.close() : CIVIC.show(a.hs.kind); return; }
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
@@ -3610,7 +3619,7 @@ const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#
 // the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
 const USE_LABEL = { Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
-  Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
+  Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
   Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'] };
 function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
@@ -3651,6 +3660,9 @@ const WANTED = initWanted({ P, T, sfx, siren, toast, banner, burst, float, cash,
   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
   teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; } });
+const PK = initParkour({ P, T, sfx, burst, toast, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
+  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
+  heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
 function gpsPlaces() {
   const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'], school: ['Classes that stick', '🏫', '#7aa8ff'], library: ['Books, lore, study', '📚', '#a77bff'], hospital: ['Treatment, pharmacy', '🏥', '#ff6a8a'], police: ['Bounty desk', '🚓', '#3de8ff'] };
   for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);

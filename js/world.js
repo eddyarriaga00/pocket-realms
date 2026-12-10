@@ -142,7 +142,7 @@ export function genWorld(seed, floor = 1) {
     return { model, k, w, h, i0, j0, x: (i0 + w / 2) * T, y: (j0 + h / 2) * T, face, rot: ROT[face] }; };
   const HOUSES = [['guild', 0, -1, 0, 'commercial/building-skyscraper-d'], ['inn', -1, 0, 3, 'commercial/building-n'], ['smith', 1, 0, 1, 'industrial/building-c'], ['store', 0, 1, 2, 'commercial/building-e'], ['tower', 1, -1, 0, 'industrial/water-tower']];
   const homeAt = [[-1, 1, -2.4, -2.4, 2], [-1, 1, 2.4, -2.4, 2], [-1, 1, -2.4, 2.4, 0], [-1, 1, 2.4, 2.4, 0]];
-  const mkHouse = (kind, P, n) => { const fx = [0, -1, 0, 1][P.face], fy = [1, 0, -1, 0][P.face], half = (P.face & 1 ? P.w : P.h) / 2, hs = { type: 'house', kind, x: P.x, y: P.y, w: P.face & 1 ? P.h : P.w, h: P.face & 1 ? P.w : P.h, face: P.face, r: 0, solid: false, n, model: P.model, k: P.k,
+  const mkHouse = (kind, P, n) => { const fx = [0, -1, 0, 1][P.face], fy = [1, 0, -1, 0][P.face], half = (P.face & 1 ? P.w : P.h) / 2, hs = { type: 'house', kind, rect: [P.i0, P.j0, P.w, P.h], x: P.x, y: P.y, w: P.face & 1 ? P.h : P.w, h: P.face & 1 ? P.w : P.h, face: P.face, r: 0, solid: false, n, model: P.model, k: P.k,
       door: { x: P.x + fx * (half + 0.7) * T, y: P.y + fy * (half + 0.7) * T } };
     if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; town.houses.push(hs); fill(P.i0, P.j0, P.w, P.h); add(hs); };
   let hn = 0; for (const [kind, bx, by, face, model] of HOUSES) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5; mkHouse(kind, place(model, cx + (kind === 'tower' ? 2.25 : 0), cy + (kind === 'tower' ? 2.25 : kind === 'store' ? -1.8 : 0), face), hn++); }
@@ -150,7 +150,7 @@ export function genWorld(seed, floor = 1) {
   // the other blocks: offices and shops, a tower now and then, and one park
   const FILL = ['commercial/building-a', 'commercial/building-b', 'commercial/building-c', 'commercial/building-d', 'commercial/building-f', 'commercial/building-g', 'commercial/building-h'];
   const BIG = ['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c', 'commercial/building-skyscraper-e', 'commercial/building-j', 'commercial/building-l', 'commercial/building-m', 'commercial/building-i'];
-  const bldg = P => { if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; fill(P.i0, P.j0, P.w, P.h); add({ type: 'bldg', model: P.model, k: P.k, x: P.x, y: P.y, face: P.face, r: 0, solid: false }); };
+  const bldg = P => { if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; fill(P.i0, P.j0, P.w, P.h); add({ type: 'bldg', model: P.model, k: P.k, rect: [P.i0, P.j0, P.w, P.h], x: P.x, y: P.y, face: P.face, r: 0, solid: false }); };
   const Q = [[-2.25, -2.25, 2], [2.25, -2.25, 2], [-2.25, 2.25, 0], [2.25, 2.25, 0]], small = (cx, cy, [a, b, f]) => bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + b, f, 4.3));
   for (const [bx, by] of [[-1, -1], [1, 1], [1, -1]]) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5, role = bx === 1 && by === 1 ? 'park' : bx === 1 ? 'tower' : 'civic';
     city.blocks.push({ bx, by, role });

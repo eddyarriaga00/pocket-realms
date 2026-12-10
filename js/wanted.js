@@ -27,12 +27,12 @@ export function initWanted(api) {
     for (const c of cops) {
       const dx = P.x - c.x, dy = P.y - c.y, d = Math.hypot(dx, dy); nearD = Math.min(nearD, d);
       if (c.leave) { c.x -= dx / (d || 1) * 60 * dt; c.y -= dy / (d || 1) * 60 * dt; c.gone = d > 420; continue; }
-      if (d < 170) seen = true;
+      if (d < 170 && !(P.pk && P.pk.alt > 2)) seen = true;
       const sp = (P.car ? 82 : 74) + stars * 7; if (d > 14) { c.x += dx / d * sp * dt; c.y += dy / d * sp * dt; c.run = 1; } else c.run = 0;
-      if (stars >= 2 && d < 70 && (c.cd -= dt) <= 0 && !P.car) { c.cd = 2.6 - stars * 0.2; c.zap = 0.25; hurt(2 + stars, c.x, c.y); burst(P.x, P.y - 10, '#7ad8ff', 10, 50); sfx('zap'); }
+      if (stars >= 2 && d < 70 && (c.cd -= dt) <= 0 && !P.car && !P.pk) { c.cd = 2.6 - stars * 0.2; c.zap = 0.25; hurt(2 + stars, c.x, c.y); burst(P.x, P.y - 10, '#7ad8ff', 10, 50); sfx('zap'); }
       if (c.zap > 0) c.zap -= dt;
       // stand still beside an officer and the cuffs come out
-      if (d < 18 && !P.car) { c.hold = still ? c.hold + dt : Math.max(0, c.hold - dt * 2); if (c.hold > 0.5 && !c.warned) { c.warned = 1; float(c.x, c.y - 40, 'Hands where I can see them!', '#7ad8ff'); sfx('deny'); } if (c.hold <= 0) c.warned = 0; if (c.hold > 2) { bust(); return; } }
+      if (d < 18 && !P.car && !P.pk) { c.hold = still ? c.hold + dt : Math.max(0, c.hold - dt * 2); if (c.hold > 0.5 && !c.warned) { c.warned = 1; float(c.x, c.y - 40, 'Hands where I can see them!', '#7ad8ff'); sfx('deny'); } if (c.hold <= 0) c.warned = 0; if (c.hold > 2) { bust(); return; } }
     }
     cops = cops.filter(c => !c.gone);
     // out of sight long enough and the stars drain, one at a time
