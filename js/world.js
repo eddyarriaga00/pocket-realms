@@ -176,7 +176,7 @@ export function genWorld(seed, floor = 1) {
   for (const sc of city.streets) for (const vert of [0, 1]) for (const side of [-1, 1]) for (let d = -EXT + 2; d <= EXT - 2; d += 3.4) {
     if (city.streets.some(q => Math.abs(d - q) < 4.2) || r() > 0.42) continue; // keep the crossings clear
     const lat = sc + side * 2.45, x = (vert ? si + lat : si + d) * T, y = (vert ? sj + d : sj + lat) * T, i = (x / T) | 0, j = (y / T) | 0; if (!landT(i, j) || road[j * N + i] !== 3) continue;
-    const yaw = vert ? (side < 0 ? 0 : Math.PI) : (side < 0 ? -Math.PI / 2 : Math.PI / 2), model = CARS[(r() * CARS.length) | 0], hue = r() < 0.5 ? 0 : (r() * 6.283);
+    const yaw = vert ? (side < 0 ? 0 : Math.PI) : (side < 0 ? -Math.PI / 2 : Math.PI / 2), model = CARS[(r() * CARS.length) | 0], hue = model === 'taxi' ? 4.712 : r() < 0.5 ? 0 : (r() * 6.283); // taxis: sakura pink, never the kit's yellow
     add({ type: 'car', model, x, y, yaw, hue, r: 0, solid: false });
     for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + (vert ? 0 : s2 * T), y: y + (vert ? s2 * T : 0), r: 9.5, solid: true, car: true }); }
   for (const [a, b, v] of [[-4, 2, 0], [4, -3, 1]]) if (landT(si + a, sj + b)) add({ type: 'stall', x: (si + a) * T + 8, y: (sj + b) * T + 8, r: 7, solid: true, v, truck: true });

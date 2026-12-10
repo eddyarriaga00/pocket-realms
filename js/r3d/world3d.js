@@ -246,7 +246,7 @@ export async function createR3D(G) {
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
-    if (cityW) { land.remove(cityW); cityW.geometry.dispose(); cityW = null; } if (CY) { cityW = cityWires(CY); land.add(cityW); } makeTraffic(); makeWalkers();
+    if (cityW) { land.remove(cityW); cityW.geometry.dispose(); cityW = null; } if (CY) { cityW = cityWires(CY); land.add(cityW); } if (sigFx) { land.remove(sigFx.g); sigFx = null; } if (CY) { sigFx = citySignals(CY); land.add(sigFx.g); } makeTraffic(); makeWalkers();
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
     for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
@@ -390,6 +390,37 @@ export async function createR3D(G) {
     };
     const m = new T.Mesh(g, gm); m.receiveShadow = true; return m;
   }
+  // traffic lights: every junction downtown has a signal over each lane that runs into it, hung on an arm from the corner
+  // pole. One cycle for the whole grid, shifted junction by junction so a green wave rolls along the avenues. The light
+  // between green and red is sakura pink, never amber (the house style). Cars stop at the zebra; so should you.
+  const SIG_CY = 18, SIG_COL = { r: [2.4, 0.22, 0.42], w: [2.3, 0.6, 1.8], g: [0.3, 2.2, 1.45] };
+  const sigState = (vert, ji, jj, t) => { const p = ((t + (ji + jj) * 2.25) % SIG_CY + SIG_CY) % SIG_CY, a = vert ? p : (p + SIG_CY / 2) % SIG_CY; return a < 7.5 ? 'g' : a < 9 ? 'w' : 'r'; };
+  let sigFx = null;
+  function citySignals(C) {
+    const y0 = hRaw(C.si + 0.5, C.sj + 0.5), parts = [], heads = [], seen = new Set(), S = C.streets;
+    for (let ji = 0; ji < 4; ji++) for (let jj = 0; jj < 4; jj++) { const X = C.si + S[ji], Z = C.sj + S[jj];
+      for (const [vert, d] of [[1, 1], [1, -1], [0, 1], [0, -1]]) { if (vert ? (d > 0 ? jj === 0 : jj === 3) : (d > 0 ? ji === 0 : ji === 3)) continue; // no road runs in from outside the grid
+        const cx = X - 4 * d, cz = vert ? Z - 4 * d : Z + 4 * d, hx = vert ? X - d : cx, hz = vert ? cz : Z + d, k = cx + ',' + cz;
+        if (!seen.has(k)) { seen.add(k); parts.push(new T.CylinderGeometry(0.08, 0.11, 4.9, 8).translate(cx, y0 + 2.45, cz)); }
+        const ex = vert ? X - d * 0.5 : cx, ez = vert ? cz : Z + d * 0.5, L = Math.hypot(ex - cx, ez - cz); // the arm reaches out over the lane
+        parts.push(new T.BoxGeometry(vert ? L : 0.09, 0.09, vert ? 0.09 : L).translate((cx + ex) / 2, y0 + 4.75, (cz + ez) / 2));
+        const fx = vert ? 0 : -d, fz = vert ? -d : 0; // the signal's face looks back down the lane at the cars coming in
+        parts.push(new T.BoxGeometry(vert ? 0.4 : 0.3, 1.05, vert ? 0.3 : 0.4).translate(hx, y0 + 4.15, hz), new T.BoxGeometry(0.05, 0.42, 0.05).translate(hx, y0 + 4.55, hz));
+        for (let q = 0; q < 3; q++) parts.push(new T.BoxGeometry(vert ? 0.3 : 0.12, 0.05, vert ? 0.12 : 0.3).translate(hx + fx * 0.2, y0 + 4.58 - q * 0.3, hz + fz * 0.2)); // little visors over the lamps
+        heads.push({ vert, d, ji, jj, x: hx + fx * 0.16, z: hz + fz * 0.16, y: y0 + 4.47 }); } }
+    const g = new T.Group(), body = new T.Mesh(mergeGeo(parts.map(q => q.index ? q.toNonIndexed() : q).map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })), new T.MeshLambertMaterial({ color: '#262a38' }));
+    body.castShadow = true; g.add(body);
+    const lamps = new T.InstancedMesh(new T.SphereGeometry(0.115, 12, 8), new T.MeshBasicMaterial({ toneMapped: false }), heads.length * 3), M4 = new T.Matrix4(), cc = new T.Color();
+    heads.forEach((h, i) => { for (let q = 0; q < 3; q++) { M4.makeTranslation(h.x, h.y - q * 0.3, h.z); lamps.setMatrixAt(i * 3 + q, M4); lamps.setColorAt(i * 3 + q, cc.setRGB(0.05, 0.05, 0.06)); } });
+    g.add(lamps); return { g, lamps, heads, last: '' };
+  }
+  function tickSignals(t) {
+    if (!sigFx) return; const F = sigFx, cc = new T.Color(); let key = '';
+    for (const h of F.heads) key += sigState(h.vert, h.ji, h.jj, t); if (key === F.last) return; F.last = key; // only when a light changes
+    F.heads.forEach((h, i) => { const st = key[i]; ['r', 'w', 'g'].forEach((k, q) => { const c = SIG_COL[k], on = st === k; F.lamps.setColorAt(i * 3 + q, on ? cc.setRGB(c[0], c[1], c[2]) : cc.setRGB(c[0] * 0.025 + 0.025, c[1] * 0.025 + 0.025, c[2] * 0.025 + 0.03)); }); });
+    F.lamps.instanceColor.needsUpdate = true;
+  }
+  api.signal = (vert, ji, jj) => sigState(vert, ji, jj, performance.now() / 1000);
   // overhead wires, the way anime draws a city street: a utility pole on every sidewalk corner, with three cables sagging
   // along each block and across to the next one, and a transformer drum here and there
   function cityWires(C) {
@@ -415,7 +446,7 @@ export async function createR3D(G) {
     for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
     const R = rnd(world.seed + 9), n = mobile ? 9 : 16, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
     for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
-      const model = CARM[(R() * CARM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); scene.add(m);
+      const model = CARM[(R() * CARM.length) | 0], hue = model === 'taxi' ? 4.712 : R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); scene.add(m);
       traffic.push({ m, model, hue, vert, dir, line, pos: span[0] + R() * (span[1] - span[0]), v: 0, yaw: 0, top: 3.6 + R() * 1.6 }); }
   }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
@@ -1076,6 +1107,43 @@ export async function createR3D(G) {
     u.bay.material.opacity = 0.35 + k * 0.5; u.bay.scale.setScalar(1 + k * 0.06); u.pool.material.opacity = 0.18 + NIGHT.value * 0.35;
     if (NIGHT.value > 0.2) { lightAt(s.x - 2.8, tuneG.position.y + 3, s.y, '#ff4fa3', 5 * NIGHT.value, 7); lightAt(s.x + 2.8, tuneG.position.y + 3, s.y, '#3de8ff', 5 * NIGHT.value, 7); }
   }
+  // Sakura Wash: a short glass tunnel over the west avenue with two tall brush rollers and one across the top, all spinning
+  // hard while you are being washed; after a wash your car glints with little stars for a while
+  let washG = null, washAt = null, glint = null;
+  function washDraw(dt, t) {
+    const s = G.washSpot; if (!s || !CITY.ready) { if (washG) washG.visible = false; } else {
+    if (!washG || washAt !== s) { if (washG) scene.remove(washG); washAt = s; const g = new T.Group(), dark = tm('#262a3c'), y0 = hRaw(s.x, s.y);
+      const neon = c => new T.MeshBasicMaterial({ color: c, toneMapped: false, fog: false }), pink = neon('#ff6ad5'), mint = neon('#5fffd8');
+      const glass = new T.MeshStandardMaterial({ color: '#ffc4ea', transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, depthWrite: false, side: T.DoubleSide });
+      const box = (w, h, d, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); if (m === dark) q.castShadow = true; g.add(q); return q; };
+      const HW = 3.05, H = 3.9, L = 2.4;
+      for (const sx of [-1, 1]) { for (const sz of [-1, 1]) box(0.3, H, 0.3, sx * HW, H / 2, sz * L, dark); box(0.06, H, L * 2, sx * HW, H / 2, 0, glass); box(0.05, 0.05, L * 2, sx * (HW - 0.18), H - 0.25, 0, sx < 0 ? pink : mint); }
+      box(HW * 2 + 0.3, 0.35, L * 2 + 0.3, 0, H + 0.12, 0, dark);
+      for (const sz of [-1, 1]) { box(HW * 2, 0.05, 0.05, 0, H - 0.05, sz * (L + 0.17), pink); }
+      const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.font = '900 60px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.shadowColor = '#ff6ad5'; x.shadowBlur = 18; x.fillStyle = '#ffe0f4'; x.fillText('SAKURA WASH', 256, 50); x.shadowBlur = 0; x.fillStyle = '#ffffff'; x.fillText('SAKURA WASH', 256, 50);
+      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; const sm = new T.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, fog: false, depthWrite: false });
+      for (const sz of [1, -1]) { const q = new T.Mesh(new T.PlaneGeometry(4.8, 0.9), sm); q.position.set(0, H + 0.62, sz * (L + 0.16)); if (sz < 0) q.rotation.y = Math.PI; g.add(q); box(5, 0.9, 0.08, 0, H + 0.62, sz * (L + 0.1), dark); }
+      // the brushes: fat cylinders in candy stripes of bristle, pink, white and mint
+      const bc = document.createElement('canvas'); bc.width = 64; bc.height = 128; const bx = bc.getContext('2d'); for (let i = 0; i < 16; i++) { bx.fillStyle = ['#ff8fdc', '#ffffff', '#7fffe0', '#ffc4ea'][i % 4]; bx.fillRect(i * 4, 0, 4, 128); }
+      for (let i = 0; i < 260; i++) { bx.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`; bx.fillRect(Math.random() * 64, Math.random() * 128, 1, 4 + Math.random() * 8); }
+      const btex = new T.CanvasTexture(bc); btex.colorSpace = T.SRGBColorSpace; btex.wrapS = T.RepeatWrapping; btex.repeat.set(3, 1); const bm = new T.MeshLambertMaterial({ map: btex });
+      const brushes = []; for (const sx of [-1, 1]) { const b = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 2.5, 20), bm); b.position.set(sx * 2.05, 1.4, 0); g.add(b); brushes.push(b); box(0.08, 0.3, 0.08, sx * 2.05, 2.8, 0, dark); }
+      const top = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 3.9, 20), bm); top.rotation.z = Math.PI / 2; top.position.set(0, 2.55, 0.9); g.add(top); brushes.push(top);
+      const pool = new T.Mesh(new T.PlaneGeometry(6, 5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff6ad5', map: glowTex, transparent: true, opacity: 0.3, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); pool.position.y = 0.05; g.add(pool);
+      g.userData = { brushes, pool }; g.position.set(s.x, y0, s.y); scene.add(g); washG = g; }
+    washG.visible = Math.hypot(s.x - tgt.x, s.y - tgt.z) < 70;
+    if (washG.visible) { const u = washG.userData, J = G.washJob, sp = J ? 14 : 0.6; u.brushes[0].rotation.y += dt * sp; u.brushes[1].rotation.y -= dt * sp; u.brushes[2].rotation.x += dt * sp * 0.8;
+      if (J) { const k = J.k; u.brushes[2].position.z = 0.9 - k * 1.8; u.brushes[0].position.x = -2.05 + Math.sin(k * Math.PI) * 0.75; u.brushes[1].position.x = 2.05 - Math.sin(k * Math.PI) * 0.75; } else { u.brushes[2].position.z = 0.9; u.brushes[0].position.x = -2.05; u.brushes[1].position.x = 2.05; }
+      u.pool.material.opacity = 0.15 + NIGHT.value * 0.35 + (J ? 0.2 : 0);
+      if (NIGHT.value > 0.2 || J) lightAt(s.x, washG.position.y + 3, s.y, '#ff6ad5', 4 * Math.max(NIGHT.value, J ? 0.6 : 0), 7); } }
+    // the glint on a freshly washed car
+    const car = G.P.car, on = car && !car.boat && car.shine > 0;
+    if (!glint) { glint = []; for (let i = 0; i < 10; i++) { const m = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: i % 2 ? '#ffffff' : '#ffc4ea', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); m.visible = false; scene.add(m); glint.push({ m, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2 }); } }
+    for (const q of glint) { q.m.visible = !!on; if (!on) continue; const px = G.P.x / TS, pz = G.P.y / TS, a = q.ph * 3.1, f = Math.max(0, Math.sin(t * q.sp + q.ph)) ** 6;
+      if (f < 0.02) { q.ox = Math.cos(a + t) * 0.9; q.oz = Math.sin(a * 1.7 + t) * 1.5; q.oy = 0.5 + ((q.ph * 7) % 1) * 0.7; }
+      q.m.position.set(px + (q.ox || 0), hRaw(px, pz) + (q.oy || 0.8), pz + (q.oz || 0)); q.m.scale.setScalar(0.12 + f * 0.5 * Math.min(1, car.shine / 6)); q.m.material.opacity = f; }
+  }
   // wind currents: streaks of air spiralling up a faint column, a ring of light where it leaves the ground
   let windFx = null; const WS = 30, WMAX = 10;
   const mkWind = () => { const add = o => new T.MeshBasicMaterial({ color: '#bff7ee', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, fog: false, side: T.DoubleSide, ...o });
@@ -1266,19 +1334,30 @@ export async function createR3D(G) {
       if (h2(Math.floor(performance.now() / 4000) + w.sp * 50, w.bx * 3 + w.by) > 0.995) w.pause = 2 + h2(w.s, 1) * 3; // stop to look at a shop now and then
     }
   }
+  let sigPrev = null;
   function tickTraffic(dt) {
     const C = world.town && world.town.city; if (!C || !traffic.length) return; const V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v), P = G.P, px = P.x / TS, pz = P.y / TS;
     // the lanes a car moving along one axis crosses: the other axis' lane lines, each with the way it runs
     const crossV = V.flatMap(x => [[x - 1, 1], [x + 1, -1]]), crossH = Hs.flatMap(z => [[z + 1, 1], [z - 1, -1]]);
+    const tNow = performance.now() / 1000; tickSignals(tNow);
+    // you, behind the wheel: crossing a stop line on red with a police car close by is a ticket (a wanted star, GTA style)
+    { const car = P.car && !P.car.boat; if (car && sigPrev) { const [ox, oz] = sigPrev;
+        V.forEach((X, ji) => Hs.forEach((Z, jj) => { for (const vert of [1, 0]) { const a0 = vert ? oz : ox, a1 = vert ? pz : px, side = vert ? px - X : pz - Z, cen = vert ? Z : X; if (Math.abs(side) > 3) continue;
+          const d = Math.sign(a1 - a0); if (!d || Math.abs(a1 - a0) < Math.abs(vert ? px - ox : pz - oz)) continue; const stop = cen - d * 4.5; if ((a0 - stop) * (a1 - stop) >= 0) continue;
+          if (sigState(vert, ji, jj, tNow) === 'r') { const cop = traffic.some(o => !o.gone && o.model === 'police' && Math.hypot(o.m.position.x - px, o.m.position.z - pz) < 22); G.redLight && G.redLight(cop); } } })); }
+      sigPrev = car ? [px, pz] : null; }
     for (const c of traffic) {
       if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) continue; c.gone = 0; // a new car joins the road at the far end of a street from you
-        const md = CARM[(Math.random() * CARM.length) | 0], hue = Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { carLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; }
+        const md = CARM[(Math.random() * CARM.length) | 0], hue = md === 'taxi' ? 4.712 : Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { carLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; }
         const ends = c.vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1], me = c.vert ? pz : px; c.pos = Math.abs(ends[0] - me) > Math.abs(ends[1] - me) ? ends[0] : ends[1]; c.dir = c.pos === ends[0] ? 1 : -1; c.v = c.top; continue; }
       const fx = c.vert ? 0 : c.dir, fz = c.vert ? c.dir : 0, cx = c.vert ? c.line : c.pos, cz = c.vert ? c.pos : c.line; let want = c.top;
       { const ax = px - cx, az = pz - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.2 && side < 1.4 && !P.dead) want = 0; } // someone in the road
       for (const w of walkers) { if (!w.cross && !w.pause) continue; const ax = w.x - cx, az = w.z - cz, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 4.5 && side < 1.6) want = 0; } // someone on the crossing
       for (const o of traffic) { if (o === c || o.vert !== c.vert || o.line !== c.line || o.dir !== c.dir) continue; const ahead = (o.pos - c.pos) * c.dir; if (ahead > 0 && ahead < 3.4) want = Math.min(want, Math.max(0, (ahead - 2.6) * 2)); }
       for (const o of G.buses || []) { if (o.vert !== c.vert || Math.abs(o.line - c.line) > 0.6 || o.dir !== c.dir) continue; const ahead = (o.pos - c.pos) * c.dir; if (ahead > 0 && ahead < 6) want = Math.min(want, Math.max(0, (ahead - 4.6) * 2)); } // queue behind the bus
+      { const J = c.vert ? Hs : V, ji0 = c.vert ? V.indexOf(c.line + c.dir) : -1, jj0 = c.vert ? -1 : Hs.indexOf(c.line - c.dir); // the next junction ahead, and its light for this lane
+        let best = null; J.forEach((q, n) => { const dd = (q - c.dir * 5.6 - c.pos) * c.dir; if (dd > -0.4 && (!best || dd < best[0])) best = [dd, n]; });
+        if (best && best[0] < 8) { const st = c.vert ? sigState(1, ji0, best[1], tNow) : sigState(0, best[1], jj0, tNow); if (st === 'r' || (st === 'w' && best[0] > 1.6)) want = Math.min(want, Math.max(0, best[0] * 1.6)); } }
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); const np = c.pos + c.dir * c.v * dt, cross = c.vert ? crossH : crossV, span = (c.vert ? crossV : crossH).map(q => q[0]);
       let turned = false;
       for (const [q, qd] of cross) { if ((q - c.pos) * c.dir <= 0 || (q - np) * c.dir > 0) continue; // passing over a crossing lane this frame
@@ -1419,7 +1498,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
@@ -1723,7 +1802,7 @@ export async function createR3D(G) {
     let best = null; for (const e of bins.values()) if (!best || e[0] > best[0]) best = e; const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, srgb = v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
     const base = best ? [lin(best[1]), lin(best[2]), lin(best[3])] : [0.6, 0.62, 0.66], K = 1 / Math.sqrt(3), out = [];
     for (let hb = 0; hb < 8; hb++) { const a = hb / 8 * 6.2832, co = Math.cos(a), si = Math.sin(a), [r, gg, b] = base, d = K * (r + gg + b) * (1 - co); let col = [r * co + K * (b - gg) * si + K * d, gg * co + K * (r - b) * si + K * d, b * co + K * (gg - r) * si + K * d];
-      if (col[0] > col[2] * 1.6 + 0.05 && col[1] > col[2] * 1.6 + 0.05 && Math.abs(col[0] - col[1]) < 0.3 * Math.max(col[0], col[1])) col = [col[2] * 0.6, col[1], col[0] * 1.05];
+      if (col[0] > col[2] * 1.6 + 0.05 && col[1] > col[2] * 1.6 + 0.05 && Math.abs(col[0] - col[1]) < 0.42 * Math.max(col[0], col[1])) col = [col[2] * 0.6, col[1], col[0] * 1.05];
       out.push('#' + col.map(v => srgb(Math.min(1, Math.max(0, v))).toString(16).padStart(2, '0')).join('')); }
     paintCache.set(model, out); return out; };
   // a showroom photo of a car model in one of its paints: rendered once offscreen (3/4 front, studio light with a pink rim)
@@ -1905,7 +1984,7 @@ export async function createR3D(G) {
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
-    if (!P.dead && nightK > 0.2) lightAt(px, py + 0.4, pz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 2.2 * nightK, 8);
+    if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
     trail(t);

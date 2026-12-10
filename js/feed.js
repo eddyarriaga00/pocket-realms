@@ -47,6 +47,8 @@ export function initFeed(api) {
     else if (k === 'buy') post('mart', d === 'laptop' ? `Another Aozora Air laptop sold today. Welcome to the Exchange, ${m} 💻` : `${m} picked up a new book bag. Looks good on you 🎒`, { mention: true, likes: 40 });
     else if (k === 'fare') post('metro', `Fare evasion is a crime. We saw that vault at the gates, ${m}. $4 is cheaper than a fine 🌸 #SakuraLine`, { mention: true, likes: 180 });
     else if (k === 'car') post('traffic', `${m} just drove a brand-new ${(d || 'car').toLowerCase()} off the Aozora Motors lot. Fresh plates, zero miles 🚗✨ #AozoraMotors`, { mention: true, likes: 240 + ((Math.random() * 300) | 0) });
+    else if (k === 'red') post('traffic', `Spotted: ${m} blowing straight through a red at a downtown junction. In front of a squad car. Bold. 🚦 #AozoraTraffic`, { mention: true, likes: 140 + ((Math.random() * 200) | 0) });
+    else if (k === 'spray') post('police', `Units lost visual on a suspect vehicle near the west avenue. It seems to have... changed colour? Stay alert. #AozoraPD`, { likes: 310 + ((Math.random() * 200) | 0) });
     else if (k === 'jack') post('traffic', `Carjacking on a downtown street: a ${(d || 'car').toLowerCase()} was taken at the lights. Witnesses name ${m}. 🚓 #AozoraTraffic`, { hot: true, mention: true, likes: 300 + ((Math.random() * 400) | 0) });
     else if (k === 'rescue') post('news', `Local hero ${m} grappled up a downtown rooftop to rescue ${d || 'a cat'} the cat 🐱 The kid says thank you. #AozoraHeroes`, { mention: true, likes: 600 + ((Math.random() * 600) | 0) });
     else if (k === 'club') post('club', `${m} owned the dance floor tonight 🪩 DJ Kira on the decks till 4. #NeonClub`, { mention: true, likes: 120 + ((Math.random() * 160) | 0) });
