@@ -377,6 +377,15 @@ function gunModels() {
   for (const g of Object.values(out)) { g.rotation.order = 'ZYX'; g.rotation.set(GR[0], GR[1], GR[2]); g.traverse(o => { if (o.isMesh && o.material !== flashMat) o.castShadow = true; }); }
   return out;
 }
+// one weapon on its own, for icons: the same models the hero holds (the sword with a cool steel guard)
+export function weaponModel(id, bladeCol = '#dfe9f5') {
+  if (id === 'blade') { const g = new T.Group(), steel = animeMat(bladeCol, {}, 2), dark = animeMat('#2a3148'), guardM = animeMat('#b9a6ff', {}, 2);
+    const add = (geo, m, y) => { const o = new T.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
+    add(new T.BoxGeometry(0.05, 0.82, 0.014), steel, 0.5); const tip = add(new T.ConeGeometry(0.025, 0.1, 4), steel, 0.96); tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4;
+    add(new T.BoxGeometry(0.22, 0.035, 0.045), guardM, 0.085); add(new T.CylinderGeometry(0.018, 0.018, 0.16, 8), dark, 0); add(new T.SphereGeometry(0.027, 10, 8), guardM, -0.09);
+    const fuller = add(new T.BoxGeometry(0.012, 0.62, 0.016), animeMat('#9fb4d8', {}, 2), 0.46); fuller.position.z = 0.001; return g; }
+  const g = gunModels()[id]; if (!g) return null; g.rotation.set(0, 0, 0); if (g.userData.muzzle) g.remove(g.userData.muzzle); return g;
+}
 export function makeCharacter(look = {}) {
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });

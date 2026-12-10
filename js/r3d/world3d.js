@@ -3,7 +3,7 @@
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, animate, swing, punch, GRAD, patchAnime, sourceRest } from './character.js';
+import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest } from './character.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, stag, hollow, h2, gm, rnd } from './props.js';
 import { createPost } from './post.js';
@@ -972,5 +972,22 @@ export async function createR3D(G) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
     x.putImageData(im, 0, 0); if (!av || avOk) pCache.set(key, c); return c;
   }
+  // weapon icons for the hotbar: the real model, three-quarter view, lit in the portrait studio, with a thin dark rim (cached as image URLs)
+  const iCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 30), iCache = new Map(), iBasis = new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)); let iRT = null;
+  api.wepIcon = (id, col = '#dfe9f5') => {
+    const key = id + col; if (iCache.has(key)) return iCache.get(key); const g = weaponModel(id, col); if (!g) return null;
+    const W = 192, H = 120, wrap = new T.Group(); wrap.add(g); g.quaternion.setFromRotationMatrix(iBasis); if (id === 'blade' || id === 'bat') g.rotateX(0);
+    wrap.rotation.set(0.32, -0.62, id === 'blade' || id === 'bat' ? 0.62 : 0.1, 'YXZ'); pScene.add(wrap); wrap.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(wrap), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), asp = W / H, half = Math.max(sz.x / asp, sz.y) * 0.58;
+    Object.assign(iCam, { left: -half * asp, right: half * asp, top: half, bottom: -half }); iCam.position.set(c.x, c.y, c.z + 10); iCam.lookAt(c); iCam.updateProjectionMatrix();
+    iRT = iRT || new T.WebGLRenderTarget(W, H, { samples: 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
+    R.setRenderTarget(iRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, iCam); const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(iRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col0, al);
+    pScene.remove(wrap);
+    const cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H; const x = cv2.getContext('2d'), im = x.createImageData(W, H), d = im.data, gm = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2)), A = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; A[j * W + i] = a2; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = gm(Math.min(255, px[s] * k * 1.7 + 6)); d[t + 1] = gm(Math.min(255, px[s + 1] * k * 1.7 + 7)); d[t + 2] = gm(Math.min(255, px[s + 2] * k * 1.7 + 10)); } }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const t = j * W + i; if (A[t] > 100) continue; let m = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < W && jj < H && a * a + b * b <= 5) m = Math.max(m, A[jj * W + ii]); }
+      if (m > 100) { const o = t * 4, k = A[t] / 255; d[o] = d[o] * k + 14 * (1 - k); d[o + 1] = d[o + 1] * k + 16 * (1 - k); d[o + 2] = d[o + 2] * k + 30 * (1 - k); d[o + 3] = Math.max(A[t], 230); } }
+    x.putImageData(im, 0, 0); const url = cv2.toDataURL(); iCache.set(key, url); return url;
+  };
   return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks, walkers: () => walkers });
 }

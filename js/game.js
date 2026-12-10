@@ -723,17 +723,22 @@ function shoot() {
   if (!s.mag[id]) reload(true);
   hotbar();
 }
-// the hotbar, always on screen: every weapon you own (tap one to hold it, tap it again to put it away, double-tap a gun to reload),
-// then food and a tonic. The name of what you hold rises above it for a moment when you change.
+// the hotbar, always on screen: every weapon you own as a card in its rarity's colours with the real model drawn on it (tap one to hold
+// it, tap it again to put it away, double-tap a gun to reload), then food and a tonic. The name rises above it when you switch.
+const WRAR = [['Common', '#8f9cba', '#46506e', '#b8c4e0'], ['Uncommon', '#45cf9c', '#17705a', '#7ff5c8'], ['Rare', '#4f9dff', '#2146b0', '#93c4ff'], ['Epic', '#b977ff', '#5a2bb0', '#d9b0ff'], ['Legendary', '#ff7aa4', '#a02c5a', '#ffb3cb']];
+const BLADE_COLS = ['#c9d2de', '#dfe9f5', '#bfe2ff', '#9fd8ff', '#d9b6ff'];
+const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
+const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)]) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
 let hbKey = '', hbNameT = 0;
 function hotbar(force = false) {
-  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; const key = [id, s.own.join(), JSON.stringify(s.mag), JSON.stringify(s.res), P.reloadT > 0, P.blade].join('|'); if (!force && key === hbKey) return;
+  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; const key = [id, s.own.join(), JSON.stringify(s.mag), JSON.stringify(s.res), P.reloadT > 0, P.blade, !!r3].join('|'); if (!force && key === hbKey) return;
   const changed = hbKey && hbKey.split('|')[0] !== id; hbKey = key;
   { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); } $('#bAtk').classList.toggle('gun', !!W.gun);
   const box = $('#hbW'); if (!box) return;
-  box.innerHTML = s.own.filter(k => k !== 'fist').map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0);
-    return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''}" aria-label="${wepName(k)}">${wepSvg(k)}${g ? `<em>${s.mag[k] || 0}<small>/${s.res[k] || 0}</small></em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
-  if (changed) { const n = $('#hbName'); n.textContent = id === 'fist' ? 'Hands free' : wepName(id) + (W.gun ? ` · ${s.mag[id] || 0}/${s.res[id] || 0}` : ''); n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1400); }
+  box.innerHTML = s.own.filter(k => k !== 'fist').map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
+    return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
+  if (changed) { const n = $('#hbName'), R = WRAR[wepRar(id)]; n.style.setProperty('--gl', id === 'fist' ? '#e8f3ff' : R[3]); n.innerHTML = id === 'fist' ? '<b>Hands free</b>' : `<b>${wepName(id)}</b><small>${R[0]}${W.gun ? ` · ${s.mag[id] || 0}/${s.res[id] || 0}` : ''}</small>`;
+    n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1500); }
 }
 function attack() {
   if (P.dead) return;
