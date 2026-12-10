@@ -48,6 +48,8 @@ export function patchAnime(sh) {
   outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(0.97)), 0.8);
   float aRim = pow(1.0 - max(dot(normal, aV), 0.0), 3.0) * smoothstep(-0.15, 0.5, dot(normal, aL));
   outgoingLight += aLc * (0.1 + 0.25 * aBase) * smoothstep(0.52, 0.6, aRim) * aSh * RECIPROCAL_PI;
+  { float aFr = pow(1.0 - max(dot(normal, aV), 0.0), 3.0) * (1.0 - smoothstep(-0.15, 0.5, dot(normal, aL))); // a cool sky rim on the shaded edge, so a figure never sinks into the background
+    outgoingLight += mix(vec3(0.55, 0.7, 1.0), aBase, 0.3) * smoothstep(0.5, 0.58, aFr) * 0.16 * (0.4 + 0.6 * max(normal.y + 0.3, 0.0)); }
   if (gHair > 0.5 || gMetal > 0.5) { float aNh = dot(normal, normalize(aL + aV)); float aBand = gMetal > 0.5 ? smoothstep(0.9, 0.93, aNh) : smoothstep(0.78, 0.83, aNh) * (1.0 - smoothstep(0.93, 0.97, aNh)); outgoingLight += aLc * RECIPROCAL_PI * mix(aBase, vec3(1.0), 0.55) * aBand * aLit * (gMetal > 0.5 ? 0.6 : 0.42); }
 `);
 }
