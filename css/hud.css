@@ -849,3 +849,8 @@ body.bursting #hud > :not(#toast):not(#banner), body.bursting #ui, body.bursting
 /* perfect dodge: violet closes in at the edges (the 3D grade does the rest when bloom is on) */
 #pdv{display:none}body.pdodge #pdv{display:block;position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 75% 60% at 50% 50%,transparent 55%,rgba(120,70,220,.32) 100%);animation:pdIn .18s ease-out}
 @keyframes pdIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
+/* the tracker folds to its objective line once you've read the hint */
+body.r3d .quest small{transition:opacity .4s}
+body.r3d .quest.brief small{display:none}
+body.r3d .quest.brief{padding-bottom:7px}
+@media (max-width:520px){body.r3d #chat .line:nth-last-child(n+3){display:none}}

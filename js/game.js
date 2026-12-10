@@ -600,7 +600,7 @@ function chat(name, msg, cls = '') {
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
   if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
   log.appendChild(row); while (log.children.length > 3) log.firstChild.remove();
-  setTimeout(() => row.classList.add('old'), 9000);
+  setTimeout(() => row.classList.add('old'), 6500);
   chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
 }
 // chat history, shown above the input while you type; filter by channel
@@ -3844,13 +3844,16 @@ $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
 $('#quest').addEventListener('click', () => openJournal('tasks'));
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
+let qBriefKey = '', qBriefAt = 0;
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
     : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
-  if (h !== questHtml) { questHtml = h; $('#quest').innerHTML = h; }
+  if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
+  // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
+  $('#quest').classList.toggle('brief', performance.now() - qBriefAt > 7000);
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
   const g = $('#quest .gps'); if (!g) return; const t = qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) ? qtCache : null; g.hidden = !t; if (!t) return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
