@@ -7,6 +7,7 @@ import { SURF, surfPatch, cardQuad, LEAF_UV } from './surf.js';
 import { villageBody, propPiece } from './village.js';
 import { cityPiece } from './city.js';
 import { addSigns, lampPool, glowMat, adTex, vendTex } from './signs.js';
+import { GLOW } from '../tune.js';
 
 const C = new T.Color(), C2 = new T.Color();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -330,7 +331,7 @@ function house(o, G) {
 export const STRUCT = {
   house, block: () => null,
   bldg(o, G) { return cityPiece(o.model, o.k) ? cityBuilding(o, G) : null; },
-  car(o) { const g = cityPiece('car/' + o.model, 0.95, o.hue || 0); if (g) g.rotation.y = o.yaw || 0; return g; },
+  car(o) { const g = cityPiece('car/' + o.model, 0.95, o.hue || 0); if (g) { g.rotation.y = o.yaw || 0; if (o.mods) carMods(g, o.mods); } return g; },
   tlight(o) { const g = cityPiece('roads/traffic-light', 5); if (g) g.rotation.y = ARM_ROT[o.face || 0]; return g; },
   furn(o) { const f = FURN[o.kind]; if (!f) return null; const g = f(o); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
   lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
@@ -601,4 +602,27 @@ export function hollow(pal = {}) {
   const crown = grp(); for (const s of [-1, 1]) { const a = grp(cyl(0.05, 0.09, 1.3, dk, 0, 0.65, 0, 5)); for (const [y, l2, r2] of [[0.5, 0.6, 1], [0.9, 0.5, -0.9], [1.2, 0.4, 0.8]]) a.add(rot(cyl(0.02, 0.05, l2, dk, Math.sin(r2) * l2 * 0.45 * s, y + Math.cos(r2) * l2 * 0.45, 0, 4), 0, 0, -r2 * s)); a.position.set(s * 0.3, 4.4, 0); a.rotation.z = s * -0.5; crown.add(a); }
   const root = grp(cloak, scl(sph(0.42, gm('#05080f'), 0, 4.05, 0.22, 12, 9), 1, 1.15, 0.8), eye(-0.16, 4.1, 0.52, 0.07, glow), eye(0.16, 4.1, 0.52, 0.07, glow), lan, arms, crown);
   return { root, mats: k.mats, tick(e, dt, t) { root.position.y = Math.sin(t * 1.4) * 0.15; cloak.rotation.y = Math.sin(t * 0.7) * 0.25; lan.position.y = 2.6 + Math.sin(t * 2.2) * 0.12; lan.rotation.y = t; arms.children.forEach((a, i) => { a.rotation.x = -0.5 + Math.sin(t * 1.6 + i * 2) * 0.2 - (e.hit > 0 ? 0.3 : 0); }); } };
+}
+
+// Tune Shop mods on a city-kit car (the group cityPiece returns): a pool of neon under the body, and a lip or a GT wing on the
+// tail. Sizes come from the model's own bounds, so one kit fits every body; the tail height is read from the rearmost vertices
+const MOD_GEO = new Map(); export const GLOW_MATS = new Map(); let glowT = null;
+const glowTexture = () => glowT || (glowT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 4, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.7)'); g.addColorStop(0.8, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })());
+export function carMods(g, mods) {
+  if (g.userData.mods) { g.remove(g.userData.mods); g.userData.mods = null; } if (!mods || (!mods.glow && !mods.wing)) return;
+  const m = g.children.find(o => o.isMesh); if (!m) return; const geo = m.geometry; let d = MOD_GEO.get(geo);
+  if (!d) { geo.computeBoundingBox(); const b = geo.boundingBox, L = b.max.z - b.min.z, pos = geo.attributes.position; let rearY = b.min.y;
+    for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < b.min.z + L * 0.1) rearY = Math.max(rearY, pos.getY(i));
+    d = { b, L, W: b.max.x - b.min.x, H: b.max.y - b.min.y, rearY }; MOD_GEO.set(geo, d); }
+  const { b, L, W, H, rearY } = d, grp = new T.Group(); grp.scale.copy(m.scale); grp.position.copy(m.position); grp.rotation.copy(m.rotation); const cx = (b.min.x + b.max.x) / 2;
+  if (mods.glow && GLOW[mods.glow]) { const col = GLOW[mods.glow]; let mat = GLOW_MATS.get(col);
+    if (!mat) { mat = new T.MeshBasicMaterial({ color: col, map: glowTexture(), transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, fog: false }); GLOW_MATS.set(col, mat); }
+    const p = new T.Mesh(new T.PlaneGeometry(W * 2.3, L * 1.55).rotateX(-Math.PI / 2), mat); p.position.set(cx, b.min.y + H * 0.08, (b.min.z + b.max.z) / 2); p.renderOrder = 3; grp.add(p);
+    const strip = new T.Mesh(new T.BoxGeometry(W * 0.92, H * 0.025, L * 0.86), mat); strip.position.set(cx, b.min.y + H * 0.09, (b.min.z + b.max.z) / 2); grp.add(strip); }
+  if (mods.wing) { const cf = tm('#1d2130'), z0 = b.min.z, box = (w, h, dd, x, y, z, rx = 0) => { const q = new T.Mesh(new T.BoxGeometry(w, h, dd), cf); q.position.set(x, y, z); q.rotation.x = rx; q.castShadow = true; grp.add(q); };
+    if (mods.wing === 1) box(W * 0.86, H * 0.04, L * 0.06, cx, rearY + H * 0.02, z0 + L * 0.05, 0.25);
+    else { for (const s of [-1, 1]) { box(W * 0.035, H * 0.22, L * 0.03, cx + s * W * 0.28, rearY + H * 0.1, z0 + L * 0.08); box(W * 0.025, H * 0.13, L * 0.13, cx + s * W * 0.49, rearY + H * 0.22, z0 + L * 0.07); }
+      box(W * 1.0, H * 0.035, L * 0.12, cx, rearY + H * 0.23, z0 + L * 0.07, -0.12); } }
+  g.add(grp); g.userData.mods = grp;
 }

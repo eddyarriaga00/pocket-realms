@@ -8,6 +8,7 @@ import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
 import { initRace } from './race.js';
+import { initTune } from './tune.js';
 import { initElements, EL } from './elements.js';
 import { initParty, heroLine } from './party.js';
 import { initShards, SHARD_COL } from './shards.js';
@@ -1477,6 +1478,7 @@ function useAction() {
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) return { k: 'Ring', bell };
   if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
+  if (P.car && !P.car.loan && TUNE.near()) return { k: 'Tune' };
   if (P.car) return { k: 'Exit' };
   if (P.pk) return { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : 'Climbing' };
   const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
@@ -1512,6 +1514,7 @@ function use() {
   if (a.k === 'Talk') { talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
   if (a.k === 'Drive') { enterCar(a.cr); return; }
   if (a.k === 'Exit') { exitCar(); return; }
+  if (a.k === 'Tune') { TUNE.enter(); return; }
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
@@ -1924,7 +1927,7 @@ const CAR_MAX = { 'sedan-sports': 330, 'hatchback-sports': 310, 'suv-luxury': 29
 function enterCar(o) {
   if (P.dead || P.art || P.jT > 0) return; if (P.riding) ride(false);
   o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
-  P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0 };
+  P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0 }; TUNE.fit(P.car, o);
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
   toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, Sprint to boost.`);
   radioOn();
@@ -1940,13 +1943,13 @@ function tuneRadio(st, quiet) {
 function nextStation() { const i = ST_ORDER.indexOf(P.stats.radio === undefined ? 'lofi' : P.stats.radio); tuneRadio(ST_ORDER[(i + 1) % ST_ORDER.length]); }
 function exitCar() {
   const c = P.car; if (!c) return; if (Math.abs(c.v) > 90) { toast('Slow down first.'); sfx('deny'); return; }
-  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false };
+  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false }; TUNE.park(c, o); TUNE.leave(false);
   P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
   unstick(); sfx('door');
 }
 function drive(dt) {
-  const c = P.car; if (RACE.held) { c.v = 0; c.steer = 0; engine(true, 0, 0); P.moving = false; return; } let [ix, iy] = moveIn(); const mag = Math.min(1, Math.hypot(ix, iy)), boost = sprintWant(dt, mag) ? 1.3 : 1;
+  const c = P.car; if (RACE.held || TUNE.open) { c.v = 0; c.steer = 0; engine(true, 0, 0); P.moving = false; return; } let [ix, iy] = moveIn(); const mag = Math.min(1, Math.hypot(ix, iy)), boost = sprintWant(dt, mag) ? 1.3 : 1;
   let target = 0, turn = 0;
   if (mag > 0.12) { const want = Math.atan2(ix, iy), d = Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a));
     if (Math.abs(d) < 2.0 || c.v > 60) { target = Math.abs(d) > 1.7 ? 0 : c.max * boost * (perk('drive') ? 1.12 : 1) * mag * (1 - Math.min(0.6, Math.abs(d) * 0.35)); turn = d; } // ahead or to the side: drive and steer; straight back while moving: brake
@@ -3328,7 +3331,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); TUNE.tick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3781,7 +3784,7 @@ const USE_LABEL = { Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
   Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
-  Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'] };
+  Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'], Tune: ['Tune', 'Tune Shop', 'car'] };
 function useLabel(a) { const l = USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
@@ -3827,7 +3830,38 @@ $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagat
 // daily commissions: four small tasks a day from the Daily app
 const DAILY = initDaily({ P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
-function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
+function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
+// the Tune Shop (js/tune.js): paint, underglow, spoiler and engine for the car you drive under its arch; tuned cars are yours
+const TUNE = initTune({ P, T, N, sfx, toast, banner, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, setMark,
+  near: roadSpot, blockCar: o => { const fx = Math.sin(o.yaw), fy = Math.cos(o.yaw); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true }); },
+  nearBlocks: o => nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }), onOpen: on => { if (on) closeTalk(); }, paint: m => r3 && r3.carPaint ? r3.carPaint(m) : null,
+  clear: sp => nearObjects(sp.x * T, sp.y * T, 4 * T, o => { if (o.type === 'car' && !o.mine && Math.abs(o.y - sp.y * T) < 3.6 * T) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }) });
+// a free stretch of street (not pavement) lo..hi tiles from you, with the way the lane runs
+function roadSpot(lo, hi) {
+  const C = world.town && world.town.city; if (!C) return null; let best = null;
+  for (let k = 0; k < 600; k++) { const i = C.si + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT, j = C.sj + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT; if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || world.road[j * N + i] !== 3) continue;
+    const x = (i + 0.5) * T, y = (j + 0.5) * T; if (blocked(x, y, 9) || nearest('car', x, y, 30)) continue; const d = Math.hypot(i + 0.5 - P.x / T, j + 0.5 - P.y / T);
+    const vert = world.road[(j - 1) * N + i] === 3 && world.road[(j + 1) * N + i] === 3, s = { x: i + 0.5, y: j + 0.5, yaw: vert ? 0 : Math.PI / 2 };
+    if (d >= lo && d <= hi) return s; if (!best || Math.abs(d - (lo + hi) / 2) < best[1]) best = [s, Math.abs(d - (lo + hi) / 2)]; }
+  return best && best[1] < 30 ? best[0] : null;
+}
+// the Garage app: your tuned car brought round, your mount, the dragon
+function garageView() {
+  const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [];
+  if (my) rows.push(`<div class="rcard" style="--c:#5affc8"><div class="rinfo"><b>${CAR_NAME[my.model] || 'Car'}</b><span>Your car${my.mods && my.mods.glow ? ' · underglow' : ''}${my.mods && my.mods.wing ? ' · spoiler' : ''}${my.mods && my.mods.tune ? ' · engine +' + my.mods.tune * 8 + '%' : ''}</span><small>Brought to the nearest kerb and marked on your map</small></div><button class="rgo" data-g="car">Deliver</button></div>`);
+  else rows.push(`<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>No car yet</b><span>Drive any car under the neon arch on the east avenue: the Tune Shop</span><small>Whatever you tune there becomes yours</small></div><button class="rgo" data-g="shop">Route</button></div>`);
+  if (mounts.some(m => m !== 'dragon')) rows.push(`<div class="rcard" style="--c:#8fd3ff"><div class="rinfo"><b>Mount</b><span>${P.riding ? 'Riding now' : 'Whistle for your ride'}</span></div><button class="rgo" data-g="mount">${P.riding ? 'Dismount' : 'Ride'}</button></div>`);
+  if (mounts.includes('dragon')) rows.push(`<div class="rcard" style="--c:#3fbfb0"><div class="rinfo"><b>Sky dragon</b><span>Over the city and the hills</span></div><button class="rgo" data-g="dragon">Fly</button></div>`);
+  return `<div class="race-app"><div class="rhead"><b>Garage</b><span>${P.stats.tuned || 0} tune-ups</span></div>${rows.join('')}</div>`;
+}
+function garageGo(k) {
+  sfx('ui');
+  if (k === 'car') { if (P.car) { toast('You are already driving.'); sfx('deny'); return; } if (FLOOR !== 1) { toast('Your car is back in Aozora, on the first floor.'); sfx('deny'); return; }
+    const o = TUNE.deliver(); if (!o || typeof o === 'string') { toast('No street close enough. Head into the city.'); sfx('deny'); return; } closePhone(); toast(`Your ${CAR_NAME[o.model] || 'car'} is parked nearby. It is on your map.`, 2600); sfx('door'); return; }
+  if (k === 'shop') { const s = TUNE.where(); if (!s) { toast('The Tune Shop is in the city, on the first floor.'); sfx('deny'); return; } setMark({ x: s.x, y: s.y }); closePhone(); toast('Tune Shop marked on your map.'); return; }
+  if (k === 'mount') { closePhone(); ride(); return; }
+  if (k === 'dragon') { closePhone(); if (FLOOR === 1 && !P.car) skyDragon(); else { toast('The dragon only answers in open sky over Aozora.'); sfx('deny'); } }
+}
 const RACE = initRace({ P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
   trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)), aim: a => { P.angle = Math.atan2(Math.cos(a), Math.sin(a)); P.face = faceAngle(P.angle); if (r3 && r3.recentre) r3.recentre(); }, busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : null });
 const FAUNA = initFauna({ P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
@@ -3875,7 +3909,7 @@ const APPS = {
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
-  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', () => { if ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car) { skyDragon(); return; } if ((P.stats.mounts || []).length) ride(); else { toast('Nothing in your garage yet. Rides are sold in town.'); sfx('deny'); } }, true],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], heroes: ['Heroes', 'star', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
@@ -3908,7 +3942,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes') { if (k === 'daily') DAILY.open(); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride') { if (k === 'daily') DAILY.open(); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
@@ -3919,6 +3953,7 @@ function renderPhoneApp() {
   if (phView === 'gps') { $('#phTitle').textContent = 'GPS'; gpsList = gpsPlaces(); $('#phBody').innerHTML = WORK.viewGps(gpsList); return; }
   if (phView === 'work') { $('#phTitle').textContent = 'Work'; $('#phBody').innerHTML = WORK.viewWork(); return; }
   if (phView === 'race') { $('#phTitle').textContent = 'Race'; $('#phBody').innerHTML = RACE.view(); return; }
+  if (phView === 'ride') { $('#phTitle').textContent = 'Garage'; $('#phBody').innerHTML = garageView(); return; }
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
   if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
   if (phView !== 'friends') return; $('#phTitle').textContent = 'Social'; SOC.mount($('#phBody'));
@@ -3929,6 +3964,7 @@ $('#phone').addEventListener('click', e => {
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
   if (phView === 'heroes' && t.closest('#phBody')) { if (PARTY.appClick(e) === 'render') renderPhoneApp(); return; }
   if (phView === 'race' && t.closest('#phBody')) { if (RACE.click(e) === 'close') closePhone(); return; }
+  if (phView === 'ride' && t.closest('#phBody')) { const b = t.closest('[data-g]'); if (b) garageGo(b.dataset.g); return; }
   if ((phView === 'gps' || phView === 'work') && t.closest('#phBody')) { const r = WORK.click(e, gpsList); if (r === 'close') closePhone(); else if (r === 'render') renderPhoneApp(); return; }
   if (t.closest('#phHomeBar') || t === $('#phone')) { if (phView) phoneView(null); else closePhone(); sfx('ui'); }
 });
@@ -3996,6 +4032,8 @@ function mapPins() {
     else if (o.type === 'bell') out.push(['bell', ...tt(o), 'Town bell', 1]);
     else if (o.type === 'cache' && cacheOpen(o)) out.push(['chest', ...tt(o), 'Cache (found)', 0, '#9aa6bd']); }
   if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
+  { const ts = TUNE.where(); if (ts) out.push(['tune', ts.x, ts.y, 'Tune Shop', 2, '#ff6ad5']); }
+  for (const o of world.objects) if (o.type === 'car' && o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
   for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
   for (const f of fires) if (!f.gone) out.push(['fire', ...tt(f), f.fuel > 0 ? 'Your fire' : 'Cold fire', 0, f.fuel > 0 ? '#ffb347' : '#9aa6bd']);
   if (bed && !bed.gone) out.push(['bed', ...tt(bed), 'Bed', 2, '#ff9a9a']);
@@ -4303,7 +4341,7 @@ const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null)
   camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
+  get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get tuning() { return TUNE.open; }, get photoPose() { return photoOn ? phPose : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor; }, get talkNpc() { return talkNpc; }, get cine() { return cine && cine.n; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
@@ -4346,5 +4384,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { G3, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { G3, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

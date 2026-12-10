@@ -5,7 +5,7 @@ import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
-import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd } from './props.js';
+import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
@@ -419,7 +419,9 @@ export async function createR3D(G) {
   let drv = null;
   function driveMesh(P, dt) {
     const c = P.car; if (!c) { if (drv) { scene.remove(drv.m); drv = null; } return; }
-    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0 }; }
+    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0, mk: '' }; }
+    const mk = c.mods ? c.mods.glow + '|' + c.mods.wing : ''; if (drv.mk !== mk) { drv.mk = mk; carMods(drv.m, c.mods); }
+    if (c.mods && c.mods.glow && NIGHT.value > 0.2) lightAt(P.x / TS, hRaw(P.x / TS, P.y / TS) + 0.15, P.y / TS, GLOW_COL[c.mods.glow], 3 * NIGHT.value, 4.5);
     const x = P.x / TS, z = P.y / TS, acc = (c.v - drv.lv) / Math.max(dt, 1e-3); drv.lv = c.v; drv.pitch += (clamp(-acc / 2400, -0.05, 0.05) - drv.pitch) * Math.min(1, dt * 6);
     drv.m.position.set(x, hRaw(x, z) + 0.02, z); drv.m.rotation.set(drv.pitch, c.a, -c.steer * Math.min(1, Math.abs(c.v) / 250) * 0.06, 'YXZ');
   }
@@ -427,6 +429,29 @@ export async function createR3D(G) {
   const raceFx = (() => { const g = new T.Group(), mat = (o, add = true) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: false, toneMapped: false, side: T.DoubleSide });
     const tor = new T.TorusGeometry(2.3, 0.17, 10, 56), a = new T.Mesh(tor, mat(0.92, false)), a2 = new T.Mesh(new T.TorusGeometry(2.62, 0.05, 6, 56), mat(0.7)), b = new T.Mesh(tor, mat(0.35, false));
     const pil = new T.Mesh(new T.CylinderGeometry(0.55, 1.1, 34, 20, 1, true).translate(0, 17, 0), mat(0.16)); g.add(a, a2, b, pil); g.visible = false; scene.add(g); return { g, a, a2, b, pil }; })();
+  // the Tune Shop: a neon arch over the avenue, a sign on the beam both ways, and a pulsing bay painted on the road
+  const GLOW_COL = [null, '#3de8ff', '#ff4fa3', '#a77bff', '#5affc8', '#ff5a6e', '#ffffff'];
+  let tuneG = null, tuneAt = null;
+  function tuneDraw(t) {
+    for (const m of GLOW_MATS.values()) m.opacity = 0.45 + NIGHT.value * 0.55; // underglow: there by day, vivid at night
+    const s = G.tuneShop; if (!s || !CITY.ready) { if (tuneG) tuneG.visible = false; return; }
+    if (!tuneG || tuneAt !== s) { if (tuneG) scene.remove(tuneG); tuneAt = s; const g = new T.Group(), dark = tm('#22243a'), y0 = hRaw(s.x, s.y);
+      const neon = c => new T.MeshBasicMaterial({ color: c, toneMapped: false, fog: false }), pink = neon('#ff4fa3'), cyan = neon('#3de8ff');
+      const box = (w, h, d, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); if (m === dark) q.castShadow = true; g.add(q); return q; };
+      const HW = 3.05, H = 4.6;
+      for (const sx of [-1, 1]) { box(0.36, H, 0.36, sx * HW, H / 2, 0, dark); box(0.06, H - 0.4, 0.06, sx * (HW - 0.2), H / 2, 0.2, sx < 0 ? pink : cyan); box(0.06, H - 0.4, 0.06, sx * (HW - 0.2), H / 2, -0.2, sx < 0 ? pink : cyan); }
+      box(HW * 2 + 0.36, 0.7, 0.42, 0, H + 0.2, 0, dark); box(HW * 2, 0.05, 0.05, 0, H - 0.12, 0.23, pink); box(HW * 2, 0.05, 0.05, 0, H - 0.12, -0.23, pink); box(HW * 2, 0.05, 0.05, 0, H + 0.52, 0.23, cyan); box(HW * 2, 0.05, 0.05, 0, H + 0.52, -0.23, cyan);
+      const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.font = '900 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.shadowColor = '#ff4fa3'; x.shadowBlur = 18; x.fillStyle = '#ffd6f0'; x.fillText('TUNE · SHOP', 256, 50); x.shadowBlur = 0; x.fillStyle = '#ffffff'; x.fillText('TUNE · SHOP', 256, 50);
+      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; const sm = new T.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, fog: false, depthWrite: false });
+      for (const sz of [1, -1]) { const q = new T.Mesh(new T.PlaneGeometry(4.6, 0.86), sm); q.position.set(0, H + 0.2, sz * 0.23); if (sz < 0) q.rotation.y = Math.PI; g.add(q); }
+      const bay = new T.Mesh(new T.RingGeometry(1.55, 1.75, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff4fa3', transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); bay.position.y = 0.05; g.add(bay);
+      const pool = new T.Mesh(new T.PlaneGeometry(4.4, 4.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#a77bff', map: glowTex, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); pool.position.y = 0.04; g.add(pool);
+      g.userData = { bay, pool }; g.position.set(s.x, y0, s.y); scene.add(g); tuneG = g; }
+    tuneG.visible = Math.hypot(s.x - tgt.x, s.y - tgt.z) < 70; if (!tuneG.visible) return; const u = tuneG.userData, k = 0.5 + 0.5 * Math.sin(t * 3);
+    u.bay.material.opacity = 0.35 + k * 0.5; u.bay.scale.setScalar(1 + k * 0.06); u.pool.material.opacity = 0.18 + NIGHT.value * 0.35;
+    if (NIGHT.value > 0.2) { lightAt(s.x - 2.8, tuneG.position.y + 3, s.y, '#ff4fa3', 5 * NIGHT.value, 7); lightAt(s.x + 2.8, tuneG.position.y + 3, s.y, '#3de8ff', 5 * NIGHT.value, 7); }
+  }
   // frost path: hexagonal ice floes on the water, rising as they form and sinking as they thaw, with a frosted rim
   const iceFx = (() => { const N = 170, geo = new T.CylinderGeometry(0.6, 0.5, 0.1, 6), rim = new T.RingGeometry(0.5, 0.64, 6).rotateX(-Math.PI / 2);
     const m1 = new T.MeshStandardMaterial({ color: '#b4e4f4', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.82, emissive: '#3a9cc8', emissiveIntensity: 0.14 });
@@ -666,7 +691,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car, dance: G.photoPose === 'dance', talk: G.photoPose === 'talk' });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -877,7 +902,7 @@ export async function createR3D(G) {
   // camera input. Every look (touch drag, mouse, keys, right stick) goes through look(): a drag is eased in over a few frames so it
   // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
-  const cam = { yaw: 0, pitch: 0.46, dist: 9, distT: 9, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
+  let tuneYaw = 0.7, tuneView = 0; const cam = { yaw: 0, pitch: 0.46, dist: 9, distT: 9, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
   const CAM_PMIN = 0.1, CAM_PMAX = 1.32, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
   const freeTarget = e => e.target === cv, locked = () => document.pointerLockElement === cv;
   function look(dx, dy, k, now) { // screen pixels (or mouse counts) times k radians each
@@ -912,6 +937,19 @@ export async function createR3D(G) {
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
   api.fwDbg = () => [fwFx.rockets.length, fwFx.sparks.length, fwFx.g.drawRange.count, fwFx.sparks[0] && [fwFx.sparks[0].x, fwFx.sparks[0].y, fwFx.sparks[0].z].map(v => +v.toFixed(1)), camera.position.toArray().map(v => +v.toFixed(1)), fwFx.pts.visible, fwFx.pts.parent === scene];
+  // the eight paints a car model can wear, as the shader will draw them: the body colour read off the model's texture at its
+  // vertices (the commonest strong colour), turned round the grey axis in eighths, with the shader's own guard against yellow
+  const paintCache = new Map();
+  api.carPaint = model => { if (paintCache.has(model)) return paintCache.get(model); const g = cityPiece('car/' + model, 1, 0), m = g && g.children.find(o => o.isMesh), img = m && m.material.map && m.material.map.image; if (!img || !img.width) return null;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const px = x.getImageData(0, 0, c.width, c.height).data, uv = m.geometry.attributes.uv, bins = new Map();
+    for (let i = 0; i < uv.count; i++) { const u = Math.min(c.width - 1, Math.max(0, (uv.getX(i) % 1) * c.width | 0)), v = Math.min(c.height - 1, Math.max(0, ((1 - uv.getY(i)) % 1) * c.height | 0)), o = (v * c.width + u) * 4, r = px[o], gg = px[o + 1], b = px[o + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+      if (mx < 60 || (mx - mn) / mx < 0.3) continue; const k = (r >> 4) + ',' + (gg >> 4) + ',' + (b >> 4); const e = bins.get(k) || [0, r, gg, b]; e[0]++; bins.set(k, e); }
+    let best = null; for (const e of bins.values()) if (!best || e[0] > best[0]) best = e; const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, srgb = v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
+    const base = best ? [lin(best[1]), lin(best[2]), lin(best[3])] : [0.6, 0.62, 0.66], K = 1 / Math.sqrt(3), out = [];
+    for (let hb = 0; hb < 8; hb++) { const a = hb / 8 * 6.2832, co = Math.cos(a), si = Math.sin(a), [r, gg, b] = base, d = K * (r + gg + b) * (1 - co); let col = [r * co + K * (b - gg) * si + K * d, gg * co + K * (r - b) * si + K * d, b * co + K * (gg - r) * si + K * d];
+      if (col[0] > col[2] * 1.6 + 0.05 && col[1] > col[2] * 1.6 + 0.05 && Math.abs(col[0] - col[1]) < 0.3 * Math.max(col[0], col[1])) col = [col[2] * 0.6, col[1], col[0] * 1.05];
+      out.push('#' + col.map(v => srgb(Math.min(1, Math.max(0, v))).toString(16).padStart(2, '0')).join('')); }
+    paintCache.set(model, out); return out; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   function camInput(dt) {
@@ -998,6 +1036,8 @@ export async function createR3D(G) {
       if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.25 + n.x * 0.75) / TS, mz = (P.y * 0.25 + n.y * 0.75) / TS, sep = Math.min(4, Math.hypot(n.x - P.x, n.y - P.y) / TS);
         tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.22 * PS - tgt.y) * e; dist += (sep * 0.75 + 1.25 - dist) * e; pitch += (0.08 - pitch) * e;
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
+    if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
+    { const tv = G.tuning && !show && innerHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;

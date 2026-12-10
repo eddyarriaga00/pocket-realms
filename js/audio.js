@@ -51,6 +51,8 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  spray: () => { noise({ dur: 0.55, vol: 0.09, f: 6500, f2: 5200, q: 0.7, a: 0.03 }); noise({ dur: 0.08, vol: 0.05, f: 1800, f2: 1200, q: 2 }); },
+  rev: () => { tone({ type: 'sawtooth', f: 55, f2: 150, dur: 0.45, vol: 0.06 }); tone({ type: 'sawtooth', f: 150, f2: 70, dur: 0.5, vol: 0.05, at: 0.42 }); noise({ dur: 0.9, vol: 0.05, f: 300, f2: 600, q: 0.8, type: 'lowpass' }); },
   splash: () => { noise({ dur: 0.45, vol: 0.16, f: 1400, f2: 500, q: 0.6, a: 0.005 }); noise({ dur: 0.3, vol: 0.08, f: 4000, f2: 2000, q: 0.7, at: 0.04 }); },
   stroke: () => { noise({ dur: 0.28, vol: 0.07, f: vary(900, 0.15), f2: 1800, q: 0.9, a: 0.04 }); },
   steam: () => { noise({ dur: 0.7, vol: 0.12, f: 5000, f2: 1800, q: 0.5, a: 0.01 }); noise({ dur: 0.4, vol: 0.06, f: 900, f2: 400, q: 0.8, at: 0.05 }); },
