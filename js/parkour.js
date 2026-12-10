@@ -30,8 +30,8 @@ export function initParkour(api) {
     if (k.mode === 'roof') { // free running inside the roof's edges; past an edge, the glider opens
       P.x += dx; P.y += dy; if (!inside(k.b, P.x, P.y, -2)) { launch(false); toast('Gliding', 900); } return true; }
     if (k.mode === 'glide') { // a long gentle fall: steer, and keep a little of your speed when you let go
-      const m = Math.hypot(dx, dy); if (m > 0.01) { k.gx = dx / m; k.gy = dy / m; } const g = (sp * 1.45 * (k.v || 1)) * dt * (m > 0.01 ? 1 : 0.45);
-      P.x += (k.gx || 0) * g; P.y += (k.gy || 0) * g; k.alt -= (1.7 + k.alt * 0.07) * dt; if (k.v > 1) k.v = Math.max(1, k.v - dt * 0.4);
+      const m = Math.hypot(dx, dy); if (m > 0.01) { k.gx = dx / m; k.gy = dy / m; } const tw = api.tailwind && api.tailwind() ? 1 : 0, g = (sp * 1.45 * (k.v || 1) * (1 + tw * 0.3)) * dt * (m > 0.01 ? 1 : 0.45);
+      P.x += (k.gx || 0) * g; P.y += (k.gy || 0) * g; k.alt -= (1.7 + k.alt * 0.07) * dt * (tw ? 0.6 : 1); if (k.v > 1) k.v = Math.max(1, k.v - dt * 0.4);
       for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = heightOf(b); if (k.alt <= h && k.alt > h - 1.2) { land(b, h); return true; } if (k.alt < h - 1.2) { k.alt = 0; break; } } // a roof below you catches you; a wall stops you
       if (k.alt <= 0) land(null); return true; }
     if (k.mode === 'fly') { // on the dragon: the stick steers, Jump flaps you higher, and you sink slowly between flaps

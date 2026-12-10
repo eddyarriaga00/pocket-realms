@@ -427,6 +427,17 @@ export async function createR3D(G) {
   const raceFx = (() => { const g = new T.Group(), mat = (o, add = true) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: false, toneMapped: false, side: T.DoubleSide });
     const tor = new T.TorusGeometry(2.3, 0.17, 10, 56), a = new T.Mesh(tor, mat(0.92, false)), a2 = new T.Mesh(new T.TorusGeometry(2.62, 0.05, 6, 56), mat(0.7)), b = new T.Mesh(tor, mat(0.35, false));
     const pil = new T.Mesh(new T.CylinderGeometry(0.55, 1.1, 34, 20, 1, true).translate(0, 17, 0), mat(0.16)); g.add(a, a2, b, pil); g.visible = false; scene.add(g); return { g, a, a2, b, pil }; })();
+  // frost path: hexagonal ice floes on the water, rising as they form and sinking as they thaw, with a frosted rim
+  const iceFx = (() => { const N = 170, geo = new T.CylinderGeometry(0.6, 0.5, 0.1, 6), rim = new T.RingGeometry(0.5, 0.64, 6).rotateX(-Math.PI / 2);
+    const m1 = new T.MeshStandardMaterial({ color: '#b4e4f4', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.82, emissive: '#3a9cc8', emissiveIntensity: 0.14 });
+    const m2 = new T.MeshBasicMaterial({ color: '#7fe6ff', transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending });
+    const a = new T.InstancedMesh(geo, m1, N), b = new T.InstancedMesh(rim, m2, N); a.count = b.count = 0; a.frustumCulled = b.frustumCulled = false; a.receiveShadow = true; scene.add(a, b); return { a, b, N, o: new T.Object3D() }; })();
+  function iceDraw(t) {
+    const I = G.ice; if (!I || !I.size) { iceFx.a.count = iceFx.b.count = 0; return; } let n = 0; const o = iceFx.o;
+    for (const [, c] of I) { if (n >= iceFx.N) break; const grow = Math.min(1, (t - (c.seen ?? (c.seen = t))) * 5), fade = Math.min(1, c.t / 0.8), k = grow * fade, h = ((c.tx * 7 + c.ty * 13) % 6) / 6;
+      o.position.set(c.tx + 0.5 + (h - 0.5) * 0.12, WL + 0.03 - (1 - fade) * 0.08, c.ty + 0.5 + (((c.tx * 3 + c.ty * 5) % 5) / 5 - 0.5) * 0.12); o.rotation.set(0, h * 1.05, 0);
+      o.scale.set(0.35 + 0.75 * k, 1, 0.35 + 0.75 * k); o.updateMatrix(); iceFx.a.setMatrixAt(n, o.matrix); o.position.y += 0.06; o.updateMatrix(); iceFx.b.setMatrixAt(n, o.matrix); n++; }
+    iceFx.a.count = iceFx.b.count = n; iceFx.a.instanceMatrix.needsUpdate = iceFx.b.instanceMatrix.needsUpdate = true; }
   const rivalM = new Map();
   function raceDraw(P, dt, t) {
     const R = G.race; if (!R) { if (raceFx.g.visible) { raceFx.g.visible = false; for (const [, m] of rivalM) scene.remove(m); rivalM.clear(); } return; }
@@ -613,7 +624,7 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && P.iT > 0 && Math.floor(t * 14) % 2;
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
-    driveMesh(P, dt); raceDraw(P, dt, t);
+    driveMesh(P, dt); raceDraw(P, dt, t); iceDraw(t);
     const F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : (P.jz || 0), alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : 0, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: 16, hide: blink || !!P.car });
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1011,13 +1022,13 @@ export async function createR3D(G) {
   const pScene = new T.Scene(), pCam = new T.PerspectiveCamera(26, 96 / 124, 0.1, 20), pCache = new Map(); let pRT = null;
   { pScene.add(new T.HemisphereLight(0xffffff, 0x9aa4c8, 2.1)); const k = new T.DirectionalLight(0xfff4e0, 2.2); k.position.set(1.4, 2.6, 3); pScene.add(k); }
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
-    const W = 192, H = 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
+    const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, o.hi | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
     const av = look.avatar, avOk = av && skinReady(av); if (av && !avOk) loadSkin(av);
     if (pCache.size > 60) pCache.clear();
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
     let sk = null; if (avOk && (sk = makeSkin(av, false))) { ch.root.traverse(m => { if (m.isMesh) m.visible = false; }); pScene.add(sk.root); sk.update(ch, 0); sk.root.updateMatrixWorld(true); }
-    if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
-    pRT = pRT || new T.WebGLRenderTarget(W, H, { samples: 4 }); const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
+    if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
+    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { samples: 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
     pScene.remove(ch.root); ch.mesh.material.dispose(); if (sk) { sk.scene.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); sk.dispose(); }

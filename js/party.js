@@ -7,6 +7,25 @@ export const HEROES = {
 };
 const EL_COL = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff', anemo: '#5fe0c8' };
 const EL_NAME = { pyro: 'Pyro', hydro: 'Hydro', electro: 'Electro', cryo: 'Cryo', anemo: 'Anemo' };
+// each element also changes how the hero gets around: the world reacts to who you are playing
+export const PASSIVE = { cryo: 'Frost path: water freezes under your feet', pyro: 'Hearth: you lose warmth far slower', hydro: 'Wellspring: you heal while out of a fight',
+  electro: 'Static step: your dash recovers faster', anemo: 'Tailwind: you glide further and faster' };
+
+export const BURST_INFO = {
+  electro: ['Stormcall', 'Lightning falls on every foe near you and leaves them Electro-charged.'],
+  pyro: ['Sunflare Nova', 'A ring of fire erupts from the ground and burns everything around you.'],
+  cryo: ['Glacier Bloom', 'Ice blossoms outward, freezing foes where they stand.'],
+  hydro: ['Tidal Embrace', 'A wave crashes through the area and heals you for a quarter of your health.'],
+  anemo: ['Skyward Vortex', 'A cyclone pulls foes into its eye and spreads any element it carries.'],
+};
+const SIGIL = { // small line glyphs for each element
+  pyro: '<path d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-3.6 3-5.6 4-9.3 2.4 1.6 3.4 4 3.2 6 1-.5 1.8-1.7 2-3 1.8 1.6 3.8 4 3.8 6.6C18.5 18.4 16 21 12 21z"/>',
+  hydro: '<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/><path d="M9 15.5a3 3 0 0 0 3 2.7"/>',
+  electro: '<path d="M13.5 2.5 5 13.5h6l-1.5 8 9-11.5h-6z"/>',
+  cryo: '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
+  anemo: '<path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/>',
+};
+export const sigil = el => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIGIL[el] || ''}</svg>`;
 
 export function initParty(api) {
   const { P, sfx, burst, ring, float, toast, portrait, onSwap, blocked } = api;
@@ -24,7 +43,7 @@ export function initParty(api) {
     const why = blocked(); if (why) { toast(why); sfx('deny'); return false; }
     if (cd > 0) { sfx('deny'); return false; }
     cd = 1; P.look = { ...P.look, avatar: id }; const h = HEROES[id], c = EL_COL[h.el];
-    ring(P.x, P.y + 2, 34, c); burst(P.x, P.y - 12, c, 22, 90, 0.55, -20); float(P.x, P.y - 44, h.name, c, true); sfx('artRelease');
+    ring(P.x, P.y + 2, 34, c); burst(P.x, P.y - 12, c, 22, 90, 0.55, -20); float(P.x, P.y - 44, h.name, c, true); sfx('artRelease'); if (!((P.stats.passSeen || (P.stats.passSeen = {}))[h.el])) { P.stats.passSeen[h.el] = 1; toast(`${h.name} · ${PASSIVE[h.el]}`, 3200); }
     P.stats.swaps = (P.stats.swaps || 0) + 1; onSwap(id); key = ''; return true;
   }
   function cycle() { const L = list(), i = L.indexOf(cur()); swap(L[(i + 1) % L.length]); }
@@ -42,5 +61,32 @@ export function initParty(api) {
       return `<button class="pty${on ? ' on' : ''}" data-hero="${id}" style="--c:${c}" aria-label="Swap to ${h.name}, ${EL_NAME[h.el]}"><i>${src ? `<img src="${src}" alt="">` : h.name[0]}</i><em>${i + 1}</em><b></b>${cd > 0 && !on ? '<s></s>' : ''}</button>`; }).join('');
   }
   function click(e) { const b = e.target.closest('[data-hero]'); if (!b) return false; swap(+b.dataset.hero); return true; }
-  return { list, swap, cycle, setSlot, el, hud, click, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };
+
+  // the Heroes app on the phone: every hero as a tall card on their element's colour; tap one for the detail page,
+  // where you can put them in a party slot or play as them straight away
+  let sel = 0, missing = false; const full = {};
+  function fullShot(id) { if (!full[id]) { try { const c = api.full && api.full(id); if (c) full[id] = c.toDataURL('image/png'); } catch (e) { /* not loaded yet */ } } if (!full[id]) missing = true; return full[id] || ''; }
+  function view() {
+    missing = false; const L = list();
+    if (sel && HEROES[sel]) { const h = HEROES[sel], c = EL_COL[h.el], [bn, bd] = BURST_INFO[h.el], at = L.indexOf(sel), on = sel === cur(), src = fullShot(sel);
+      return `<div class="heroes hd" style="--c:${c}"><button class="hback" data-hback>‹ All heroes</button>
+        <div class="hpic">${src ? `<img src="${src}" alt="">` : '<span class="hload"></span>'}<i class="hsig">${sigil(h.el)}</i></div>
+        <div class="hname"><small>${EL_NAME[h.el].toUpperCase()} · ${h.role}</small><b>${h.name}</b></div>
+        <div class="hrow"><i>${sigil(h.el)}</i><div><b>Burst · ${bn}</b><p>${bd}</p></div></div>
+        <div class="hrow"><i class="ps">P</i><div><b>Passive · ${PASSIVE[h.el].split(':')[0]}</b><p>${PASSIVE[h.el].split(': ')[1].replace(/^./, m => m.toUpperCase())}.</p></div></div>
+        <div class="hslots"><span>Party slot</span>${[0, 1, 2, 3].map(i => `<button data-hslot="${i}" class="${at === i ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
+        <button class="hplay" data-hplay ${on ? 'disabled' : ''}>${on ? 'Playing now' : 'Play as ' + h.name}</button></div>`; }
+    return `<div class="heroes"><div class="hhead"><b>Roster · ${Object.keys(HEROES).length}</b><span>Numbers mark your party of four</span></div><div class="hgrid">` +
+      Object.entries(HEROES).map(([id, h]) => { id = +id; const c = EL_COL[h.el], at = L.indexOf(id), src = fullShot(id);
+        return `<button class="hcard${id === cur() ? ' on' : ''}" data-hsel="${id}" style="--c:${c}">${src ? `<img src="${src}" alt="">` : '<span class="hload"></span>'}<i class="hsig">${sigil(h.el)}</i>${at >= 0 ? `<em>${at + 1}</em>` : ''}<b>${h.name}</b><small>${EL_NAME[h.el]}</small></button>`; }).join('') + '</div></div>';
+  }
+  function appClick(e) { // -> 'render' when the page should redraw
+    const t = e.target; let b;
+    if ((b = t.closest('[data-hsel]'))) { sel = +b.dataset.hsel; sfx('ui'); return 'render'; }
+    if (t.closest('[data-hback]')) { sel = 0; sfx('ui'); return 'render'; }
+    if ((b = t.closest('[data-hslot]'))) { setSlot(+b.dataset.hslot, sel); if (!list().includes(cur())) { P.look = { ...P.look, avatar: list()[0] }; onSwap(list()[0]); } sfx('ui'); return 'render'; }
+    if (t.closest('[data-hplay]')) { if (!list().includes(sel)) setSlot(list().indexOf(cur()), sel); swap(sel); return 'render'; }
+    return null;
+  }
+  return { list, swap, cycle, setSlot, el, hud, click, view, appClick, open: () => { sel = 0; }, get missing() { return missing; }, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };
 }
