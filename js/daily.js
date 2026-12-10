@@ -1,0 +1,46 @@
+// Daily commissions: four small tasks a day, drawn from everything Aozora offers (reactions, races, shifts, the
+// animals, hero swaps, bursts, foes). Each pays on the spot; clear all four and the Agency adds a bonus. The list
+// turns over at local midnight. Progress is the rise in a stat since the list was drawn, so nothing else needs hooks.
+export function initDaily(api) {
+  const { P, sfx, toast, banner, gainXP, cash, save, renderInv, phoneBadge, checkFeats } = api;
+  const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+  const POOL = {
+    react: { t: 'Trigger 3 elemental reactions', n: 3, ic: '✦', col: '#b57aff', v: () => sum(P.stats.reacts) },
+    burst: { t: 'Unleash an elemental burst', n: 1, ic: '✺', col: '#ff7aa8', v: () => P.stats.storms || 0 },
+    swap: { t: 'Swap heroes 4 times in a day', n: 4, ic: '⇄', col: '#5fe0c8', v: () => P.stats.swaps || 0 },
+    foes: { t: 'Defeat 8 foes', n: 8, ic: '⚔', col: '#ff6a8a', v: () => P.stats.kills || 0 },
+    race: { t: 'Finish a street race', n: 1, ic: '🏁', col: '#ff7ad9', v: () => P.stats.races || 0 },
+    shift: { t: 'Complete a work shift', n: 1, ic: '💼', col: '#ff9a6b', v: () => sum((P.stats.work || {}).done) },
+    pet: { t: 'Pet 2 of the city\'s animals', n: 2, ic: '🐾', col: '#9fefff', v: () => P.stats.petted || 0 },
+    drive: { t: 'Take a car for a spin', n: 1, ic: '🚗', col: '#7ab8ff', v: () => P.stats.drives || 0 },
+  };
+  const PAY = 45, XP = 35, BONUS = 160;
+  const today = () => new Date().toDateString();
+  function D() {
+    let d = P.stats.daily;
+    if (!d || d.day !== today()) { // a fresh list: four tasks, seeded by the date so a reload keeps the same ones
+      const keys = Object.keys(POOL), seed = [...today()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), pick = [];
+      let r = seed; for (let g = 0; pick.length < 4 && g < 200; g++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; const k = keys[(r >>> 16) % keys.length]; if (!pick.includes(k)) pick.push(k); }
+      for (const k of keys) if (pick.length < 4 && !pick.includes(k)) pick.push(k);
+      d = P.stats.daily = { day: today(), list: pick.map(k => ({ k, base: POOL[k].v(), done: false })), bonus: false };
+      phoneBadge('daily', true);
+    }
+    return d;
+  }
+  const prog = c => Math.min(POOL[c.k].n, Math.max(0, POOL[c.k].v() - c.base));
+  let t = 0;
+  function tick(dt) {
+    if ((t -= dt) > 0) return; t = 1; const d = D(); let changed = false;
+    for (const c of d.list) if (!c.done && prog(c) >= POOL[c.k].n) { c.done = true; changed = true; P.inv.coin = (P.inv.coin || 0) + PAY; gainXP(XP); sfx('quest'); toast(`Commission done: ${POOL[c.k].t} · +${cash(PAY)}`, 3200); phoneBadge('daily', true); }
+    if (!d.bonus && d.list.every(c => c.done)) { d.bonus = true; changed = true; P.inv.coin = (P.inv.coin || 0) + BONUS; gainXP(XP * 2); P.stats.dailyClears = (P.stats.dailyClears || 0) + 1;
+      setTimeout(() => banner('DAILY COMMISSIONS', 'ALL CLEAR', `The Agency adds a bonus · +${cash(BONUS)}`, 'level', 3200), 900); }
+    if (changed) { renderInv(); checkFeats(); save(); }
+  }
+  function view() {
+    const d = D(), n = d.list.filter(c => c.done).length;
+    return `<div class="daily"><div class="dhead"><b>Daily Commissions</b><span>${n}/4 · new list at midnight</span></div>` + d.list.map(c => { const Q = POOL[c.k], p = prog(c);
+      return `<div class="dcard${c.done ? ' done' : ''}" style="--c:${Q.col}"><i>${Q.ic}</i><div><b>${Q.t}</b><u><s style="width:${(p / Q.n * 100).toFixed(0)}%"></s></u><small>${c.done ? 'Done · paid' : `${p} / ${Q.n} · ${cash(PAY)} + ${XP} XP`}</small></div></div>`; }).join('') +
+      `<div class="dbonus${d.bonus ? ' done' : ''}"><b>${d.bonus ? 'Bonus collected' : 'Clear all four'}</b><span>${cash(BONUS)} + ${XP * 2} XP from the Agency</span></div></div>`;
+  }
+  return { tick, view, open: () => phoneBadge('daily', false) };
+}
