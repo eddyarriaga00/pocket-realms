@@ -41,7 +41,8 @@ export function initHome(api) {
   function buy(i) {
     const price = PRICES[i % PRICES.length]; if (armed !== i || armT <= 0) { armed = i; armT = 4; sfx('ui'); toast(`🏠 This house is $${price.toLocaleString()}. Tap again to buy it${mine() >= 0 ? ' and move in (your old place goes back on the market)' : ''}.`, 3000); return; }
     armed = -1; if ((P.inv.coin || 0) < price) { sfx('deny'); toast(`You need $${price.toLocaleString()} in cash. Withdraw from an ATM or save up.`, 2600); return; }
-    P.inv.coin -= price; const h = H(); h.n = i; h.bought = day(); sfx('quest'); banner('YOUR PLACE', 'HOME SWEET HOME', 'Bed, wardrobe, TV, a fridge that restocks daily. Tap Home at the door.', 'level', 3200); save();
+    P.inv.coin -= price; const h = H(); h.n = i; h.bought = day(); sfx('quest'); const hs = !inside && api.houses && api.houses()[i];
+    if (!(hs && api.cut && api.cut('home', { at: { x: hs.x, y: hs.y } }))) banner('YOUR PLACE', 'HOME SWEET HOME', 'Bed, wardrobe, TV, a fridge that restocks daily. Tap Home at the door.', 'level', 3200); save();
   }
   /* ---------- in and out ---------- */
   function enter(h, i = mine()) {

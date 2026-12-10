@@ -1185,3 +1185,26 @@ body.r3d #btns #bAtk.fin{box-shadow:0 0 0 3px #c99aff,0 0 24px 5px rgba(201,154,
 #styleBox i{grid-row:1/3;grid-column:2;font:900 italic 40px/1 system-ui;color:var(--c,#ff6ad5);-webkit-text-stroke:1.5px rgba(255,255,255,.85);text-shadow:0 0 18px var(--c,#ff6ad5)}
 #styleBox.pop b,#styleBox.pop i{animation:stylePop .22s cubic-bezier(.2,1.8,.4,1)}
 @keyframes stylePop{from{transform:scale(1.45)}}
+/* ---------- v0.77 proper cutscenes: letterbox, subtitles, a Genshin-style name card ---------- */
+body.cut #cine .bar.t { height: calc(var(--st, 0px) + 8vh); } body.cut #cine .bar.b { height: calc(var(--sb, 0px) + 13vh); }
+body.cut #hud, body.cut #ui, body.cut #chat, body.cut #combo, body.cut #quest, body.cut #styleBox, body.cut #talk, body.cut #banner, body.cut .float, body.cut #callout { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
+#cutUI { position: fixed; inset: 0; z-index: 6; pointer-events: none; height: var(--app-h, 100%); }
+body.cut #cutUI { pointer-events: auto; }
+#cutTap { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: none; opacity: 0; cursor: pointer; display: none; }
+body.cut #cutTap { display: block; }
+#cutSkip { position: absolute; top: calc(var(--st, 0px) + 8vh + 10px); right: 14px; padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(8, 10, 20, .45); color: #fff; font: 700 12px var(--sans, system-ui); letter-spacing: .06em; opacity: 0; pointer-events: none; transition: opacity .3s .4s; backdrop-filter: blur(6px); }
+body.cut #cutSkip { opacity: .85; pointer-events: auto; }
+#cutSub { position: absolute; left: 18px; right: 18px; bottom: calc(var(--sb, 0px) + 13vh + 14px); display: grid; justify-items: center; gap: 4px; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; pointer-events: none; }
+#cutSub.on { opacity: 1; transform: none; }
+#cutSub b { font: 800 13px var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+#cutSub span { min-height: 1.5em; max-width: 420px; padding: 6px 14px; border-radius: 12px; background: rgba(6, 8, 16, .5); font: 600 16px/1.45 var(--sans, system-ui); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+#cutSub.nar span { font-style: italic; color: #dfe6f6; }
+#cutSub.nar b { display: none; }
+#cutTitle { position: absolute; left: 0; right: 0; top: 33%; padding: 14px 22px 16px; background: linear-gradient(90deg, rgba(8, 6, 18, .62), rgba(8, 6, 18, .3) 55%, transparent 85%); display: grid; justify-items: start; gap: 2px; color: #fff; opacity: 0; pointer-events: none; text-shadow: 0 2px 16px rgba(0, 0, 0, .55); }
+#cutTitle small { font: 800 11px var(--sans, system-ui); letter-spacing: .34em; color: #ffb3e6; }
+#cutTitle b { font: 900 40px/1.02 var(--sans, system-ui); letter-spacing: -.01em; font-style: italic; background: linear-gradient(90deg, #ffffff 30%, #ffc6ee); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 10px rgba(255, 106, 213, .45)); }
+#cutTitle span { font: 600 13px var(--sans, system-ui); color: rgba(255, 255, 255, .85); max-width: 300px; }
+#cutTitle::before { content: ''; width: 0; height: 2px; margin-bottom: 6px; background: linear-gradient(90deg, #ff6ad5, transparent); }
+#cutTitle.on { animation: cutTitle 3s ease forwards; } #cutTitle.on::before { animation: cutLine 3s ease forwards; }
+@keyframes cutTitle { 0% { opacity: 0; transform: translateX(-24px); letter-spacing: .02em; } 14% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(8px); } }
+@keyframes cutLine { 0% { width: 0; } 30% { width: 180px; } 100% { width: 220px; } }

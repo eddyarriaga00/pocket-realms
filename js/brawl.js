@@ -34,10 +34,11 @@ export function initBrawl(api) {
     gang.n = kinds.length; feed && feed('gang');
   }
   function aggro() { if (gang.aggro) return; gang.aggro = true; sfx('lock'); for (const e of enemies()) if (e.gang && !e.dead) { e.state = 'circle'; e.st = 0.4 + e.i * 0.35; } const t0 = gangThugs()[0]; if (t0) float(t0.x, t0.y - 46, TAUNT[(Math.random() * TAUNT.length) | 0], '#ff6ad5', true);
+    const rk = gang.boss && gangThugs().find(e => e.ty === 'boss'); if (rk && fx.cut && fx.cut(P.stats.rookSeen ? 'rookAgain' : 'rook', { foe: rk })) P.stats.rookSeen = (P.stats.rookSeen || 0) + 1;
     if (!P.stats.brawlTip) { P.stats.brawlTip = 1; toast('Crimson Fang! When one flashes a pink “!”, tap attack to COUNTER. Hold attack for a charged slash.', 4200); } }
   const gangThugs = () => enemies().filter(e => e.gang && !e.dead);
   function clear(won) { if (!gang) return; if (won) { const L = lvl(), cash = 25 + L * 6 + (gang.boss ? 60 : 0); give('coin', cash, P.x, P.y - 30); gainXP(30 + L * 6 + (gang.boss ? 40 : 0)); P.stats.turfs = (P.stats.turfs || 0) + 1;
-      banner('TURF CLEARED', 'CRIMSON FANG', `+$${cash} · the corner is quiet again`, 'level', 2800); sfx('quest'); feed && feed('turf'); save(); }
+      if (!((gang.boss || P.stats.turfs === 1) && fx.cut && fx.cut('turf', { sub: `+$${cash} · the corner is quiet again` }))) banner('TURF CLEARED', 'CRIMSON FANG', `+$${cash} · the corner is quiet again`, 'level', 2800); sfx('quest'); feed && feed('turf'); save(); }
     else for (const e of gangThugs()) e.dead = true;
     gang = null; tokens = 0; gangT = 110 + Math.random() * 90; }
   /* ---------- a thug's brain ---------- */

@@ -25,7 +25,7 @@ export function initWorldBoss(api) {
     B = { kind: 'prism', wb: true, x: site.x, y: site.y, hp, max: hp, t: 0, hit: 0, kx: 0, ky: 0, fade: 1, hop: 0, air: 0, state: 'boss', st: 0, face: 1, h: 40, sh: 0, walk: 0, big: true, rad: 22,
       phase: 'shell', el: 0, atkT: 2.4, openT: 0, alt: 1, rose: false, heal: 0, t0: now(), took: 0 };
     shell(); enemies().push(B); tele = []; spikes = []; nova = null; beam = null; pylons = [];
-    banner('WORLD BOSS', 'AETHER PRISM', 'Break its elemental shell, then strike the core', 'warn', 2800); sfx('roar'); shake(0.6); music('boss');
+    if (!((P.stats.wbSeen || 0) < 3 && api.cut && api.cut('prism', { foe: B }))) banner('WORLD BOSS', 'AETHER PRISM', 'Break its elemental shell, then strike the core', 'warn', 2800); sfx('roar'); shake(0.6); music('boss');
     bar(true, 'AETHER PRISM', 'WORLD BOSS'); P.stats.wbSeen = (P.stats.wbSeen || 0) + 1;
   }
   function shell() { const el = ORDER[B.el++ % 4]; giveShield(B); B.shield.el = el; B.shield.hp = B.shield.max = Math.round(120 + P.lvl * 8); B.elite = true; B.phase = 'shell'; B.atkT = 1.6; }

@@ -401,7 +401,7 @@ export async function createR3D(G) {
     for (let ji = 0; ji < 4; ji++) for (let jj = 0; jj < 4; jj++) { const X = C.si + S[ji], Z = C.sj + S[jj];
       for (const [vert, d] of [[1, 1], [1, -1], [0, 1], [0, -1]]) { if (vert ? (d > 0 ? jj === 0 : jj === 3) : (d > 0 ? ji === 0 : ji === 3)) continue; // no road runs in from outside the grid
         const cx = X - 4 * d, cz = vert ? Z - 4 * d : Z + 4 * d, hx = vert ? X - d : cx, hz = vert ? cz : Z + d, k = cx + ',' + cz;
-        if (!seen.has(k)) { seen.add(k); parts.push(new T.CylinderGeometry(0.08, 0.11, 4.9, 8).translate(cx, y0 + 2.45, cz)); }
+        if (!seen.has(k)) { seen.add(k); cityPoles.push([cx, cz]); parts.push(new T.CylinderGeometry(0.08, 0.11, 4.9, 8).translate(cx, y0 + 2.45, cz)); }
         const ex = vert ? X - d * 0.5 : cx, ez = vert ? cz : Z + d * 0.5, L = Math.hypot(ex - cx, ez - cz); // the arm reaches out over the lane
         parts.push(new T.BoxGeometry(vert ? L : 0.09, 0.09, vert ? 0.09 : L).translate((cx + ex) / 2, y0 + 4.75, (cz + ez) / 2));
         const fx = vert ? 0 : -d, fz = vert ? -d : 0; // the signal's face looks back down the lane at the cars coming in
@@ -423,9 +423,10 @@ export async function createR3D(G) {
   api.signal = (vert, ji, jj) => sigState(vert, ji, jj, performance.now() / 1000);
   // overhead wires, the way anime draws a city street: a utility pole on every sidewalk corner, with three cables sagging
   // along each block and across to the next one, and a transformer drum here and there
+  const cityPoles = []; // utility poles, for the cutscene lens to keep clear of
   function cityWires(C) {
     const y0 = hRaw(C.si + 0.5, C.sj + 0.5), parts = [], up = new T.Vector3(0, 1, 0), poles = new Map(), R = rnd(world.seed + 21);
-    const pole = (x, z) => { const k = x + ',' + z; if (poles.has(k)) return; poles.set(k, 1);
+    const pole = (x, z) => { const k = x + ',' + z; if (poles.has(k)) return; poles.set(k, 1); cityPoles.push([x, z]);
       parts.push(new T.CylinderGeometry(0.07, 0.1, 6.4, 6).translate(x, y0 + 3.2, z), new T.BoxGeometry(1.1, 0.08, 0.08).translate(x, y0 + 5.95, z), new T.BoxGeometry(0.08, 0.08, 1.1).translate(x, y0 + 5.65, z));
       if (R() < 0.3) parts.push(new T.CylinderGeometry(0.2, 0.2, 0.5, 8).translate(x + 0.24, y0 + 5.0, z)); };
     const wire = (ax, az, bx, bz) => { const d = Math.hypot(bx - ax, bz - az), sag = 0.05 * d; for (const [h, off] of [[5.95, -0.45], [5.95, 0.45], [5.65, 0]]) {
@@ -1516,7 +1517,7 @@ export async function createR3D(G) {
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk', cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? Math.PI / 2 - P.angle : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0), crouch: bikeOn || !!P.sit, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     gearDraw(me);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1541,7 +1542,7 @@ export async function createR3D(G) {
     for (const w of walkers) person(w, w.look, w.x * TS, w.z * TS, null, dt, {});
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
-    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14 }); // the Crimson Fang: dark jackets, pink trim
+    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0; }
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
@@ -1910,6 +1911,41 @@ export async function createR3D(G) {
     trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
   }
   const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3(); const bcLook = new T.Vector3();
+  // cutscene shots: where the lens goes for a named camera move between two actors (positions in px, h = how big they are)
+  const cutPos = new T.Vector3(), cutLook = new T.Vector3(); let cutShot = null, cutBase = 0, pageK = -1, pageT = 0;
+  const OCC = { tree: 0.55, lamppost: 0.3, tlight: 0.3, pillar: 0.45, block: 0.55, stall: 0.9, rock: 0.5, furn: 0.6, shrine: 0.8, well: 0.6, gate: 0.6 }; let occ = [], cutSide = 1;
+  function occAt(f0) { // how far along look→lens (0..1) the first pole, tree or wall stands in the way; 1 if the view is clear
+    const lx = cutLook.x, lz = cutLook.z, vx = cutPos.x - lx, vz = cutPos.z - lz, L2 = vx * vx + vz * vz || 1; let best = 1;
+    for (const o of occ) { const t = ((o.x - lx) * vx + (o.z - lz) * vz) / L2; if (t < f0 || t > 1.02) continue; const qx = lx + vx * t - o.x, qz = lz + vz * t - o.z; if (qx * qx + qz * qz < o.r * o.r && cutLook.y + (cutPos.y - cutLook.y) * t < o.h) best = Math.min(best, t); }
+    return best; }
+  function cutCam(cu) {
+    if (cutShot !== cu.id) { cutShot = cu.id; cutBase = cam.yaw; occ = [];
+      const cx = (cu.A.x + cu.B.x) / 2 / TS, cz = (cu.A.y + cu.B.y) / 2 / TS;
+      for (const o of world.objects) { const r0 = OCC[o.type]; if (r0 === undefined) continue; const x = o.x / TS, z = o.y / TS; if (Math.abs(x - cx) > 14 || Math.abs(z - cz) > 14) continue;
+        const r = r0 || Math.max(o.w || 2, o.h || 2) * 0.5; occ.push({ x, z, r, h: hRaw(x, z) + (o.type === 'block' || o.type === 'rock' ? 1.2 : o.type === 'furn' ? 1.6 : 4) }); }
+      for (const l of cityPoles) if (Math.abs(l[0] - cx) < 14 && Math.abs(l[1] - cz) < 14) occ.push({ x: l[0], z: l[1], r: 0.3, h: hRaw(l[0], l[1]) + 6.5 });
+      let bad = 0, flip = 0; for (const u of [0, 0.5, 1]) { shotPose(cu, cu.side, u); if (occAt(0.12) < 1) bad++; shotPose(cu, -cu.side, u); if (occAt(0.12) < 1) flip++; }
+      cutSide = flip < bad ? -cu.side : cu.side; }
+    shotPose(cu, cutSide, cu.u); const f = occAt(0.12); if (f < 1) cutPos.lerpVectors(cutLook, cutPos, Math.max(0.12, f - 0.06));
+  }
+  function shotPose(cu, sd, u) {
+    const ax = cu.A.x / TS, az = cu.A.y / TS, bx = cu.B.x / TS, bz = cu.B.y / TS, gA = gy(cu.A.x, cu.A.y), gB = gy(cu.B.x, cu.B.y);
+    let dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) { dx = -Math.sin(cutBase); dz = -Math.cos(cutBase); L = 0; } else { dx /= L; dz /= L; }
+    const sx = -dz * sd, sz = dx * sd, e = u * u * (3 - 2 * u), hA = 1.45 * PS * cu.A.h, hB = 1.45 * PS * cu.B.h, kB = cu.B.h;
+    switch (cu.cam) {
+      case 'ots': { const bk = 0.95 - e * 0.22; cutPos.set(ax - dx * bk + sx * 0.46, gA + hA * 1.04, az - dz * bk + sz * 0.46); cutLook.set(bx, gB + hB * 0.9, bz); break; } // over A's shoulder, onto B
+      case 'close': { const d = (1.3 - e * 0.25) * Math.max(1, kB * 0.85); cutPos.set(bx - dx * d + sx * 0.4 * kB, gB + hB * 0.92, bz - dz * d + sz * 0.4 * kB); cutLook.set(bx, gB + hB * 0.88, bz); break; } // B's face
+      case 'low': { const d = (2.6 - e * 0.55) * kB, w = (0.85 + e * 0.5) * kB; cutPos.set(bx - dx * d + sx * w, gB + 0.14 + kB * 0.05, bz - dz * d + sz * w); cutLook.set(bx, gB + hB * 1.0, bz); break; } // a hero shot, looking up
+      case 'wide': { const d = 4.2 + L * 0.35 + (kB - 1) * 2.5, w = 3 + e * 0.8; cutPos.set(ax - dx * d + sx * w, gA + 3.3 + (kB - 1) * 0.8 - e * 0.5, az - dz * d + sz * w); cutLook.set((ax + bx) / 2, (gA + gB) / 2 + 0.45 + (kB - 1) * 0.5, (az + bz) / 2); break; } // establishing
+      case 'crane': { const d = 1.4 + e * 2.6, w = 0.7 + e * 0.6; cutPos.set(ax - dx * d + sx * w, gA + 0.3 + e * 2.9, az - dz * d + sz * w); cutLook.set(bx, gB + hB * (0.55 + e * 0.15), bz); break; } // rise up from behind A to see B
+      case 'orbit': case 'orbitHi': { const hi = cu.cam === 'orbitHi', a = cutBase + sd * (hi ? 0.4 + e * 1.0 : 0.8 + e * 1.3), r = hi ? 8.5 - e * 3.2 : 2.7 - e * 0.4;
+        cutPos.set(ax + Math.sin(a) * r, gA + (hi ? 5.6 - e * 3.6 : 0.85 + e * 0.25), az + Math.cos(a) * r); cutLook.set(ax, gA + (hi ? 0.5 + e * 0.15 : hA * 0.78), az); break; }
+      default: { const mx = (ax + bx) / 2, mz = (az + bz) / 2, d = L * 0.75 + 1.7; cutPos.set(mx + sx * d, gA + 0.85, mz + sz * d); cutLook.set(mx, (gA + gB) / 2 + 0.72, mz); } // a two-shot from the side
+    }
+    // never inside a wall: in the city, pull the lens in toward the subject until nothing tall stands between them
+    if (bH && bHw === world && world.town && world.town.city) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
+    cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1);
+  }
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
@@ -1971,8 +2007,14 @@ export async function createR3D(G) {
     // a burst: close in on the hero's face from the front and swing round as they cast
     const bc = !show && G.burstCine; if (bc) { const u = bc.u, e = u * u * (3 - 2 * u), hx = P.x / TS, hz = P.y / TS, hy = gy(P.x, P.y), fx = Math.cos(P.angle), fz = Math.sin(P.angle), d = 2.2 - e * 0.75, sd = 1.0 - e * 1.7;
       camera.position.set(hx + fx * d - fz * sd, hy + 0.5 + e * 0.3, hz + fz * d + fx * sd); bcLook.set(hx, hy + 0.72 - e * 0.05, hz); look = bcLook; }
+    // a cutscene: the director names the shot. Story talks cut between angles, a new one for each page
+    let cu = !show && G.cut; if (!cu && !show && G.cine && cineK > 0.97 && G.cinePage > 0) { const pg = G.cinePage, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
+      const k = (pg - 1) % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
+      cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'ots', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
+    else if (!G.cine) pageK = -1;
+    if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    CAMFADE.value = show || api.dbgCam ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
+    CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;
