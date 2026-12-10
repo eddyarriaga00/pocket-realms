@@ -14,6 +14,7 @@ import { initWish } from './wish.js';
 import { initRelics } from './relics.js';
 import { initHeist, HEIST_COL } from './heist.js';
 import { initWorldBoss, WB_COL } from './worldboss.js';
+import { initPass } from './pass.js';
 import { initPuzzles } from './puzzles.js';
 import { initStunts, RAMP } from './stunts.js';
 import { initChests } from './chests.js';
@@ -58,6 +59,7 @@ const ICO = {
   store: '<path d="M5 8h14l-1.2 13H6.2zM9 8V6a3 3 0 0 1 6 0v2"/>', bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 11.5h.01"/>',
   agency: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M3 13h18M12 12v2"/>', box: '<path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5zM3.5 8 12 12.5 20.5 8M12 12.5V21"/>',
   heist: '<path d="M3 13.5h12.5V7H3zM15.5 9.5H19l2 3v1h-5.5"/><circle cx="7" cy="16.5" r="2"/><circle cx="17.5" cy="16.5" r="2"/><path d="M7.5 10.2h3.5"/>',
+  pass: '<path d="M3.5 7.5a2 2 0 0 0 2-2h13a2 2 0 0 0 2 2v3a1.5 1.5 0 0 0 0 3v3a2 2 0 0 0-2 2h-13a2 2 0 0 0-2-2v-3a1.5 1.5 0 0 0 0-3z"/><path d="M12 8.5l1.1 2.3 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z"/>',
   relic: '<path d="M12 2.5 19 7v10l-7 4.5L5 17V7z"/><path d="M12 2.5V12m0 0 7-5m-7 5-7-5m7 5v9.5"/>',
   wish: '<path d="M14.5 3l1.5 3.3 3.6.4-2.7 2.4.8 3.5-3.2-1.8-3.2 1.8.8-3.5-2.7-2.4 3.6-.4z"/><path d="M3 21l6.5-6.5M7 21l3-3M3 17l3-3"/>',
   leaf: '<path d="M12 21v-8M12 13c0-4.5 3-8 8.5-8 0 5.5-3.5 8.5-8.5 8M12 15c0-3.5-2.5-6-7.5-6 0 4.5 3 6.5 7.5 6"/>', star: '<path d="M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z"/>',
@@ -1980,7 +1982,7 @@ function enterCar(o) {
 }
 function mountBike() {
   if (P.riding) ride(false); if (PK.flying) PK.fly(false);
-  P.car = { model: 'bike', bike: true, hue: 0, a: Math.atan2(Math.cos(P.angle), Math.sin(P.angle)), v: 0, steer: 0, max: 360, crashT: 0, hp: P.stats.bikeHp ?? 100, mine: false };
+  P.car = { model: 'bike', bike: true, paint: P.stats.bikePaint || 'sakura', hue: 0, a: Math.atan2(Math.cos(P.angle), Math.sin(P.angle)), v: 0, steer: 0, max: 360, crashT: 0, hp: P.stats.bikeHp ?? 100, mine: false };
   P.vx = P.vy = 0; closeTalk(); sfx('bikeStart'); burst(P.x, P.y, '#ff4f9a', 10, 40); P.stats.drives = (P.stats.drives || 0) + 1;
   toast('Kaze 600: steer with the stick, Sprint to boost. Lean in, and watch the walls.'); radioOn();
 }
@@ -3119,7 +3121,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.41.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.42.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3419,7 +3421,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); if (FLOOR === 1) WB.tick(dt, time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(dt, time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3928,6 +3930,8 @@ const RELIC = initRelics({ P, sfx, save, toast, float, heroArt: id => heroArtOf(
 function earnGlass(n) { try { WISH.earn(n); } catch (e) { return; } float(P.x, P.y - 58, `+${n} Star Glass`, '#ff9ae6'); }
 $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagation(); });
 // daily commissions: four small tasks a day from the Daily app
+const PASS = initPass({ P, sfx, toast, banner, save, cash, gainXP, renderInv, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), shine: n => { if (P.stats.relics) P.stats.relics.shine += n; },
+  phoneBadge: (k, on) => phoneBadge(k, on) });
 const DAILY = initDaily({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true, hp: 100 }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
@@ -3999,7 +4003,7 @@ function garageView() {
   const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [];
   if (my) rows.push(`<div class="rcard" style="--c:#5affc8"><div class="rinfo"><b>${CAR_NAME[my.model] || 'Car'}</b><span>Your car${my.mods && my.mods.glow ? ' · underglow' : ''}${my.mods && my.mods.wing ? ' · spoiler' : ''}${my.mods && my.mods.tune ? ' · engine +' + my.mods.tune * 8 + '%' : ''}</span><small>Brought to the nearest kerb and marked on your map</small></div><button class="rgo" data-g="car">Deliver</button></div>`);
   else rows.push(`<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>No car yet</b><span>Drive any car under the neon arch on the east avenue: the Tune Shop</span><small>Whatever you tune there becomes yours</small></div><button class="rgo" data-g="shop">Route</button></div>`);
-  rows.push(P.stats.bike ? `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600</b><span>Sport bike · ${P.car && P.car.bike ? 'riding now' : 'quick, light, leans into turns'}</span><small>Summoned under you anywhere in the city</small></div><button class="rgo" data-g="bike">${P.car && P.car.bike ? 'Park' : 'Ride'}</button></div>`
+  rows.push(P.stats.bike ? `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600</b><span>Sport bike · ${P.car && P.car.bike ? 'riding now' : 'quick, light, leans into turns'}</span><small>Summoned under you anywhere in the city</small></div><button class="rgo" data-g="bike">${P.car && P.car.bike ? 'Park' : 'Ride'}</button></div>${(P.stats.paints || []).length ? `<div class="rcard" style="--c:${P.stats.bikePaint === 'aurora' ? '#5fe0c8' : '#ff4f9a'}"><div class="rinfo"><b>Paint · ${P.stats.bikePaint === 'aurora' ? 'Aurora' : 'Sakura'}</b><span>${P.stats.bikePaint === 'aurora' ? 'Teal and violet, from the Neon Pass' : 'The factory pink'}</span></div><button class="rgo" data-g="paint">Swap</button></div>` : ''}`
     : `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600 · sport bike</b><span>Fastest off the line in Aozora. Hit a wall hard and you go over the bars</span><small>Yours for good: summon it from here</small></div><button class="rgo" data-g="buybike">${cash(400)}</button></div>`);
   if (mounts.some(m => m !== 'dragon')) rows.push(`<div class="rcard" style="--c:#8fd3ff"><div class="rinfo"><b>Mount</b><span>${P.riding ? 'Riding now' : 'Whistle for your ride'}</span></div><button class="rgo" data-g="mount">${P.riding ? 'Dismount' : 'Ride'}</button></div>`);
   if (mounts.includes('dragon')) rows.push(`<div class="rcard" style="--c:#3fbfb0"><div class="rinfo"><b>Sky dragon</b><span>Over the city and the hills</span></div><button class="rgo" data-g="dragon">Fly</button></div>`);
@@ -4011,6 +4015,7 @@ function garageGo(k) {
     const o = TUNE.deliver(); if (!o || typeof o === 'string') { toast('No street close enough. Head into the city.'); sfx('deny'); return; } closePhone(); toast(`Your ${CAR_NAME[o.model] || 'car'} is parked nearby. It is on your map.`, 2600); sfx('door'); return; }
   if (k === 'shop') { const s = TUNE.where(); if (!s) { toast('The Tune Shop is in the city, on the first floor.'); sfx('deny'); return; } setMark({ x: s.x, y: s.y }); closePhone(); toast('Tune Shop marked on your map.'); return; }
   if (k === 'mount') { closePhone(); ride(); return; }
+  if (k === 'paint') { P.stats.bikePaint = P.stats.bikePaint === 'aurora' ? 'sakura' : 'aurora'; if (P.car && P.car.bike) P.car.paint = P.stats.bikePaint; save(); renderPhoneApp(); return; }
   if (k === 'buybike') { if ((P.inv.coin || 0) < 400) { toast('You need $400.'); sfx('deny'); return; } P.inv.coin -= 400; P.stats.bike = true; renderInv(); save(); sfx('coin'); banner('NEW RIDE', 'KAZE 600', 'Sport bike · summon it from the Garage app', 'level', 2600); renderPhoneApp(); return; }
   if (k === 'bike') { if (P.car && P.car.bike) { closePhone(); P.car.v = Math.min(P.car.v, 80); exitCar(); return; } if (P.car) { toast('Get out of the car first.'); sfx('deny'); return; } if (FLOOR !== 1) { toast('The Kaze 600 lives in Aozora, on the first floor.'); sfx('deny'); return; }
     if (P.dead || P.pk || boss || trial || duel) { toast('Not now.'); sfx('deny'); return; } closePhone(); mountBike(); return; }
@@ -4099,11 +4104,11 @@ const APPS = {
   me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
-  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
+  ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], heroes: ['Heroes', 'star', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-const HOME_APPS = ['daily', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const HOME_APPS = ['daily', 'pass', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
@@ -4132,7 +4137,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'wish' || k === 'relic' || k === 'heist') { if (k === 'daily') DAILY.open(); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass') { if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
@@ -4147,6 +4152,7 @@ function renderPhoneApp() {
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
   if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
   if (phView === 'heist') { $('#phTitle').textContent = 'Heists'; $('#phBody').innerHTML = HEIST.view(); return; }
+  if (phView === 'pass') { $('#phTitle').textContent = 'Neon Pass'; $('#phBody').innerHTML = PASS.view(); const tr = $('#phBody .nptrack'); if (tr) tr.scrollLeft = Math.max(0, +tr.dataset.scroll * 96 - 40); return; }
   if (phView === 'relic') { $('#phTitle').textContent = 'Relics'; $('#phBody').innerHTML = RELIC.view(); if (!$('#phBody .rhero img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'relic') renderPhoneApp(); }, 1200); } return; }
   if (phView === 'wish') { $('#phTitle').textContent = 'Wishes'; $('#phBody').innerHTML = WISH.view(); if (!$('#phBody .wban img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'wish') renderPhoneApp(); }, 1200); } return; }
   if (phView !== 'friends') return; $('#phTitle').textContent = 'Social'; SOC.mount($('#phBody'));
@@ -4155,6 +4161,7 @@ $('#phone').addEventListener('click', e => {
   const t = e.target, a = t.closest('[data-app]'); if (a) { phoneLaunch(a.dataset.app); return; }
   if (t.closest('#phBack')) { phoneView(null); sfx('ui'); return; }
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
+  if (phView === 'pass' && t.closest('#phBody')) { if (PASS.appClick(e)) renderPhoneApp(); return; }
   if (phView === 'heist' && t.closest('#phBody')) { const r = HEIST.appClick(e); if (r === 'close') closePhone(); else if (r) renderPhoneApp(); return; }
   if (phView === 'relic' && t.closest('#phBody')) { if (RELIC.appClick(e) === 'render') { const y = $('#phBody').scrollTop; renderPhoneApp(); $('#phBody').scrollTop = y; } return; }
   if (phView === 'wish' && t.closest('#phBody')) { if (WISH.appClick(e) === 'render') renderPhoneApp(); return; }

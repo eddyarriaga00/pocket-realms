@@ -419,9 +419,10 @@ export async function createR3D(G) {
   let drv = null;
   // the Kaze 600: a sport bike built from primitives in metres, then scaled to the characters. Pink fairing, tank and
   // tail, a dark engine and seat, a teal stripe, a front wheel that steers, a lit headlight. It rolls into the turns
-  function mkBike() {
+  const BIKE_PAINT = { sakura: ['#ff4f9a', '#3de8ff'], aurora: ['#2fd6c0', '#b57aff'] };
+  function mkBike(paint) {
     const g = new T.Group(), body = new T.Group(); g.add(body);
-    const pink = tm('#ff4f9a'), dark = tm('#23252f'), steel = tm('#8f98ad'), teal = new T.MeshBasicMaterial({ color: '#3de8ff', toneMapped: false }), tyre = tm('#15161c');
+    const [pc, ac] = BIKE_PAINT[paint] || BIKE_PAINT.sakura, pink = tm(pc), dark = tm('#23252f'), steel = tm('#8f98ad'), teal = new T.MeshBasicMaterial({ color: ac, toneMapped: false }), tyre = tm('#15161c');
     const glass = new T.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.45, depthWrite: false });
     const add = (geo, mat, par = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
     const wheel = () => { const w = new T.Group(); add(new T.TorusGeometry(0.25, 0.075, 8, 22).rotateY(Math.PI / 2), tyre, w); add(new T.CylinderGeometry(0.19, 0.19, 0.05, 14).rotateZ(Math.PI / 2), steel, w);
@@ -452,7 +453,7 @@ export async function createR3D(G) {
   }
   const BIKE_SEAT = 0.08;
   function bikeMesh(c, P, dt) {
-    if (!drv || !drv.bike) { if (drv) scene.remove(drv.m); const m = mkBike(); scene.add(m); drv = { m, bike: true, key: 'bike', lv: c.v, pitch: 0, air: 0, roll: 0, spin: 0, bikeY: 0.3 }; }
+    if (!drv || !drv.bike || drv.key !== 'bike' + c.paint) { if (drv) scene.remove(drv.m); const m = mkBike(c.paint); scene.add(m); drv = { m, bike: true, key: 'bike' + c.paint, lv: c.v, pitch: 0, air: 0, roll: 0, spin: 0, bikeY: 0.3 }; }
     const u = drv.m.userData, x = P.x / TS, z = P.y / TS, sp = Math.abs(c.v);
     drv.roll += (-c.steer * Math.min(1, sp / 160) * 0.42 - drv.roll) * Math.min(1, dt * 6);
     let y = hRaw(x, z) + 0.02, pt = 0; const rr = G.rampRise ? G.rampRise(P.x, P.y) : 0;

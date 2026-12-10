@@ -35,7 +35,7 @@ export function initDaily(api) {
   let t = 0;
   function tick(dt) {
     if ((t -= dt) > 0) return; t = 1; const d = D(); let changed = false;
-    for (const c of d.list) if (!c.done && prog(c) >= POOL[c.k].n) { c.done = true; changed = true; P.inv.coin = (P.inv.coin || 0) + PAY; api.glass && api.glass(20); gainXP(XP); sfx('quest'); toast(`Commission done: ${POOL[c.k].t} · +${cash(PAY)}`, 3200); phoneBadge('daily', true); }
+    for (const c of d.list) if (!c.done && prog(c) >= POOL[c.k].n) { c.done = true; changed = true; P.stats.comms = (P.stats.comms || 0) + 1; P.inv.coin = (P.inv.coin || 0) + PAY; api.glass && api.glass(20); gainXP(XP); sfx('quest'); toast(`Commission done: ${POOL[c.k].t} · +${cash(PAY)}`, 3200); phoneBadge('daily', true); }
     if (!d.bonus && d.list.every(c => c.done)) { d.bonus = true; changed = true; P.inv.coin = (P.inv.coin || 0) + BONUS; api.glass && api.glass(60); api.relic && setTimeout(() => api.relic(2, 'Commission reward'), 1600); gainXP(XP * 2); P.stats.dailyClears = (P.stats.dailyClears || 0) + 1;
       setTimeout(() => banner('DAILY COMMISSIONS', 'ALL CLEAR', `The Agency adds a bonus · +${cash(BONUS)}`, 'level', 3200), 900); }
     if (changed) { renderInv(); checkFeats(); save(); }
