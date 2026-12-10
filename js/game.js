@@ -872,6 +872,23 @@ function biomeTick(dt) { const b = world.biomeAt(P.x, P.y); biomeCd -= dt; if (b
 const kName = e => eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'Static Slime' : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
 // elemental shields: a bubble on some pack leaders that soaks every hit. Its counter element cracks it three times as fast,
 // its own element barely scratches it, and plain steel does half. Breaking it stuns the foe and pays a little extra
+// thunderstorms: every few seconds a purple ring marks where lightning is about to fall; it strikes hard, charges foes
+// standing in it (rain has already soaked them, so they go Electro-charged) and hurts you if you are still inside
+let stormT = 5; const strikes = [];
+function stormTick(dt) {
+  for (let i = strikes.length - 1; i >= 0; i--) { const s = strikes[i]; if ((s.t -= dt) > 0) continue; strikes.splice(i, 1);
+    const d = Math.hypot(s.x - P.x, s.y - P.y); bolt(s.x, s.y - 320, s.x, s.y, 12, 0.45); flash = Math.max(flash, d < 14 * T ? 0.45 : 0.18); shake(d < 8 * T ? 0.45 : 0.15);
+    if (d < 8 * T) sfx('crack'); else setTimeout(() => sfx('thunder'), Math.min(1800, d / T * 40));
+    burst(s.x, s.y, '#d8c4ff', 26, 120, 0.5, -40); burst(s.x, s.y, '#ffffff', 10, 60, 0.3, 0); rings.push({ x: s.x, y: s.y, life: 0.45, max: 0.45, r: 40, col: '#b57aff' });
+    for (const e of enemies) if (!e.dead && e.kind !== 'hare' && Math.hypot(e.x - s.x, e.y - s.y) < 30) damage(e, 6 + Math.floor(P.lvl / 2), Math.atan2(e.y - s.y, e.x - s.x), { el: 'electro', col: EL.electro.col, quiet: true });
+    if (d < 24 && !P.pk && !(P.iT > 0)) { hurt(Math.round(P.maxHp * 0.12), s.x, s.y); toast('Struck by lightning!', 1600); }
+    P.stats.strikes = (P.stats.strikes || 0) + 1; }
+  if (!clock.storm || !clock.rain || indoor || P.dead || FLOOR !== 1) return;
+  if ((stormT -= dt) > 0) return; stormT = rand(3.2, 8);
+  const foes = enemies.filter(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 18 * T); let x, y;
+  if (foes.length && Math.random() < 0.5) { const e = pick(foes); x = e.x + rand(-6, 6); y = e.y + rand(-6, 6); } else { const a = rand(0, 6.28), d = rand(3, 20) * T; x = P.x + Math.cos(a) * d; y = P.y + Math.sin(a) * d; }
+  strikes.push({ x, y, t: 1.1 }); rings.push({ x, y, life: 1.1, max: 1.1, r: 28, col: '#b57aff' }); rings.push({ x, y, life: 1.1, max: 1.1, r: 18, col: '#e6dcff' });
+}
 const SHIELD_WEAK = { pyro: 'hydro', hydro: 'cryo', cryo: 'pyro', electro: 'cryo' }, SHIELD_TIP = { pyro: 'Hydro', hydro: 'Cryo', cryo: 'Pyro', electro: 'Cryo' };
 function giveShield(e) { const el = ['pyro', 'hydro', 'cryo', 'electro'][(Math.random() * 4) | 0], hp = Math.round(e.max * 1.2 + 6); e.shield = { el, hp, max: hp }; e.elite = true; }
 function shieldHit(e, n, a, o) {
@@ -1402,7 +1419,7 @@ function enterFloor(f) {
   restoreFloor(P.floors[f]);
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
-  clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.fog = false; raid = null; revive = null;
+  clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
@@ -3246,7 +3263,7 @@ function updateClock(dt) {
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
     clock.fog = !boss && Math.random() < (FLOOR === 3 ? 0.55 : FLOOR === 1 ? 0.3 : FLOOR === 4 ? 0.3 : 0.12);
     if (clock.fog) setTimeout(() => { toast('Morning fog. Creatures will notice you later until it lifts.', 3000); chat('', 'Fog settles over the floor.', 'sys'); }, 1400);
-    if (FLOOR !== 2 && FLOOR !== 4 && FLOOR !== 5 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; setTimeout(() => { toast(`Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
+    if (FLOOR !== 2 && FLOOR !== 4 && FLOOR !== 5 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; clock.storm = FLOOR === 1 && Math.random() < 0.45; setTimeout(() => { toast(clock.storm ? 'A thunderstorm breaks over the city. Lightning strikes wet ground: watch for the purple rings.' : `Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > 0.56) {
@@ -3255,7 +3272,7 @@ function updateClock(dt) {
   }
   const night = clock.t > 0.64 || clock.t < 0.02;
   if (night && !clock.night) {
-    if (clock.rain) { clock.rain = false; chat('', 'The rain has stopped.', 'sys'); }
+    if (clock.rain) { clock.rain = false; clock.storm = false; chat('', 'The rain has stopped.', 'sys'); }
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
     if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.35) { clock.blizzard = true; toast('A blizzard rolls in. The cold bites twice as hard.', 3200); chat('', 'A blizzard rolls in.', 'sys'); }
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
@@ -3268,7 +3285,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); SHARDS.tick(dt, time); }
+  if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); SHARDS.tick(dt, time); stormTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -3453,7 +3470,7 @@ function ambient() {
   const t = clock.t; let k = 1; while (k < AMB.length - 1 && AMB[k][0] < t) k++;
   const [t0, a] = AMB[k - 1], [t1, b] = AMB[k], u = clamp((t - t0) / (t1 - t0 || 1), 0, 1);
   let c = a.map((v, i) => v + (b[i] - v) * u);
-  if (clock.rain) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.55 + g * 0.36, c[1] * 0.55 + g * 0.4, c[2] * 0.55 + g * 0.46]; }
+  if (clock.rain) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.55 + g * 0.36, c[1] * 0.55 + g * 0.4, c[2] * 0.55 + g * 0.46]; if (clock.storm) c = [c[0] * 0.72, c[1] * 0.72, c[2] * 0.8]; }
   if (clock.blizzard) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.5 + g * 0.42, c[1] * 0.5 + g * 0.47, c[2] * 0.5 + g * 0.55]; }
   if (FLOOR === 2) { const n = clamp((560 - (c[0] + c[1] + c[2])) / 300, 0, 1); c = [Math.min(255, c[0] * 1.0 + 26 * n), c[1] * 0.85, c[2] * 0.74]; } // a smoky, ember-lit haze
   if (boss) c = boss.kind === 'stag' ? [c[0] * 0.95, c[1] * 0.8, c[2] * 0.72] : [c[0] * 0.8, c[1] * 0.92, c[2] * 0.86];
@@ -3829,7 +3846,7 @@ function phoneBadge(k, on) { // a dot on an app (and on the phone button) when s
 }
 function renderPhone() {
   if (!$('#phone')) return; const t = gameTime(); $('#phClock').textContent = t;
-  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.rain ? ['☂', 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'], here = 1 + bots.length + net.peers.size;
+  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'], here = 1 + bots.length + net.peers.size;
   $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span><div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}</span><span>Lv ${P.lvl}</span><span>● ${here} online</span></div>`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
@@ -4255,5 +4272,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { SHARDS, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
