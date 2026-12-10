@@ -339,30 +339,30 @@ body.rift::after { content: ''; position: fixed; inset: 0; z-index: 3; pointer-e
 #cine { position: fixed; inset: 0; z-index: 4; pointer-events: none; height: var(--app-h, 100%); }
 #cine .bar { position: absolute; left: 0; right: 0; height: 0; background: #05060c; transition: height .55s cubic-bezier(.2, .8, .2, 1); }
 #cine .bar.t { top: 0; } #cine .bar.b { bottom: 0; }
-body.cine #cine .bar.t { height: calc(var(--st) + 9vh); } body.cine #cine .bar.b { height: calc(var(--sb) + 30vh); }
+body.scene #cine .bar.t { height: calc(var(--st) + 9vh); } body.scene #cine .bar.b { height: calc(var(--sb) + 30vh); }
 #cineTap { position: absolute; inset: 0; border: 0; background: none; padding: 0; pointer-events: none; }
-body.cine #cineTap { pointer-events: auto; }
+body.scene #cineTap { pointer-events: auto; }
 #cineSkip { position: absolute; top: calc(var(--st) + 2.6vh); right: calc(var(--sr) + 14px); height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .8); font: 700 12px var(--sans); opacity: 0; pointer-events: none; transition: opacity .4s .3s; }
-body.cine #cineSkip { opacity: 1; pointer-events: auto; }
+body.scene #cineSkip { opacity: 1; pointer-events: auto; }
 #chap { position: absolute; left: 0; right: 0; top: 24vh; display: grid; justify-items: center; gap: 4px; text-align: center; opacity: 0; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); }
 #chap small { font: 800 11px var(--sans); letter-spacing: .32em; color: #b6f7ea; } #chap b { font: 900 32px/1.1 var(--sans); letter-spacing: .01em; padding: 0 20px; }
 #chap span { font: 600 13px var(--sans); color: rgba(255, 255, 255, .8); } #chap::after { content: ''; width: 0; height: 2px; margin-top: 6px; background: linear-gradient(90deg, transparent, #b6f7ea, transparent); }
 #chap.on { animation: chap 3.6s ease forwards; } #chap.on::after { animation: chapline 3.6s ease forwards; }
 @keyframes chap { 0% { opacity: 0; transform: translateY(10px); letter-spacing: .1em; } 18%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 @keyframes chapline { 0% { width: 0; } 30%, 100% { width: 220px; } }
-body.cine #hud, body.cine #ui, body.cine #chat, body.cine #combo, body.cine #quest { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s; }
-body.cine.r3d #talk { left: 0; right: 0; transform: none; width: auto; bottom: calc(var(--sb) + 2vh); z-index: 5; padding: 0 22px 14px; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; animation: cineIn .5s ease-out; zoom: 1; }
+body.scene #hud, body.scene #ui, body.scene #chat, body.scene #combo, body.scene #quest { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s; }
+body.scene.r3d #talk { left: 0; right: 0; transform: none; width: auto; bottom: calc(var(--sb) + 2vh); z-index: 5; padding: 0 22px 14px; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; animation: cineIn .5s ease-out; zoom: 1; }
 @keyframes cineIn { from { opacity: 0; transform: translateY(14px); } }
-body.cine #talk .thead { justify-content: center; gap: 0; } body.cine #talkFace { display: none; }
-body.cine #talkName { text-align: center; } body.cine #talkName b { font: 800 17px var(--sans); color: #b6f7ea; letter-spacing: .02em; } body.cine #talkName small { font: 700 9.5px var(--sans); letter-spacing: .22em; color: rgba(255, 255, 255, .5); }
-body.cine #talkName::after { content: ''; display: block; width: 46px; height: 2px; margin: 6px auto 0; border-radius: 1px; background: rgba(182, 247, 234, .6); }
-body.cine #talkText { max-height: none; min-height: 4.4em; font: 500 15.5px/1.55 var(--sans); color: #fff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); cursor: pointer; }
-body.cine #talkText.more::after { content: '▾'; display: block; margin-top: 4px; font-size: 13px; color: #b6f7ea; animation: bob 1s ease-in-out infinite; }
+body.scene #talk .thead { justify-content: center; gap: 0; } body.scene #talkFace { display: none; }
+body.scene #talkName { text-align: center; } body.scene #talkName b { font: 800 17px var(--sans); color: #b6f7ea; letter-spacing: .02em; } body.scene #talkName small { font: 700 9.5px var(--sans); letter-spacing: .22em; color: rgba(255, 255, 255, .5); }
+body.scene #talkName::after { content: ''; display: block; width: 46px; height: 2px; margin: 6px auto 0; border-radius: 1px; background: rgba(182, 247, 234, .6); }
+body.scene #talkText { max-height: none; min-height: 4.4em; font: 500 15.5px/1.55 var(--sans); color: #fff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); cursor: pointer; }
+body.scene #talkText.more::after { content: '▾'; display: block; margin-top: 4px; font-size: 13px; color: #b6f7ea; animation: bob 1s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(3px); opacity: .5; } }
-body.cine #talkQuest { justify-self: center; width: min(100%, 360px); border-radius: 14px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); }
-body.cine #talkBtns { justify-content: center; } body.cine #talkBtns button { min-height: 44px; padding: 0 22px; font-size: 14px; }
-body.cine #talkQuest[hidden], body.cine #talkBtns[hidden] { display: none !important; }
+body.scene #talkQuest { justify-self: center; width: min(100%, 360px); border-radius: 14px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); }
+body.scene #talkBtns { justify-content: center; } body.scene #talkBtns button { min-height: 44px; padding: 0 22px; font-size: 14px; }
+body.scene #talkQuest[hidden], body.scene #talkBtns[hidden] { display: none !important; }
 /* the Margin: the second voice, written in violet light at the edge of sight */
-body.cine #talk.margin #talkName { visibility: hidden; }
-body.cine #talk.margin #talkText { font: 600 16px/1.6 var(--sans); font-style: italic; color: #e6d8ff; text-shadow: 0 0 12px rgba(180, 124, 255, .9), 0 0 2px #b47cff; }
-body.cine #talk.margin #talkText::before { content: '✦ THE MARGIN'; display: block; margin-bottom: 6px; font: 800 10px var(--sans); font-style: normal; letter-spacing: .3em; color: #c99bff; }
+body.scene #talk.margin #talkName { visibility: hidden; }
+body.scene #talk.margin #talkText { font: 600 16px/1.6 var(--sans); font-style: italic; color: #e6d8ff; text-shadow: 0 0 12px rgba(180, 124, 255, .9), 0 0 2px #b47cff; }
+body.scene #talk.margin #talkText::before { content: '✦ THE MARGIN'; display: block; margin-bottom: 6px; font: 800 10px var(--sans); font-style: normal; letter-spacing: .3em; color: #c99bff; }

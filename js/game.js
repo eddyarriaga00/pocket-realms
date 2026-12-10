@@ -1858,7 +1858,9 @@ net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.i
 net.on('leave', m => { if (m.to !== net.id || !peerParty.delete(m.id)) return; const p = net.peers.get(m.id); toast(`${p ? p.name : 'They'} left the party.`); renderSocial(true); });
 net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const p = net.peers.get(m.id); give(m.item, 1, P.x, P.y - 30); toast(`${p ? p.name : 'Someone'} gave you 1 ${ITEM_NAMES[m.item]}.`); save(); });
 function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
+let startAt = 0;
 function tapPerson(cx, cy) {
+  if (performance.now() - startAt < 1200) return false; // the tap that dived in is not a tap on whoever stands behind the button
   const w = r3 && personAt3(cx, cy); if (!w) return false;
   if (w.npc) { if (dist(w, P) < 60) openTalk(w); else toast(`Walk closer to talk to ${w.name}.`); } else openSocial(w);
   return true;
@@ -2361,11 +2363,11 @@ function cinePages(t) { // sentences, two or three to a page
 function cineStart(n, q, st) {
   if (!r3 || !q || !q.ch) return false; if (st !== 'offer' && st !== 'ready') return false;
   cine = { n, q, st, pages: cinePages(st === 'offer' ? q.offer : q.done), i: 0, k: 0, margin: false };
-  document.body.classList.add('cine'); paused = true; holdAtk = false; input.x = input.y = 0;
+  document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `THE LONG DIVE · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
-function cineEnd() { if (!cine) return; cine = null; document.body.classList.remove('cine'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
+function cineEnd() { if (!cine) return; cine = null; document.body.classList.remove('scene'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
 function cineShow() { // the current page, typed out
   const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
   $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
@@ -3860,7 +3862,8 @@ $('#enter').addEventListener('click', () => {
   heroArt = avatar(P.look);
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
-    started = true; document.body.classList.add('playing'); festGift(); SOC.daily(); save(); music(clock.night ? 'night' : 'day');
+    started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
+    if (!nq().done.s1 && !nq().on.s1) setTimeout(() => { const n = npcs.find(n => n.id === 'ilsa'); if (n && started && !talkNpc && !overlayOpen() && !P.dead && dist(n, P) < 160) { P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x)); openTalk(n); } }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800); // a new diver: Ilsa stops you on the plaza music(clock.night ? 'night' : 'day');
     if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
       banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
@@ -3929,5 +3932,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__game = { SOC, riftQueue, get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { SOC, riftQueue, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
