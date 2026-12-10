@@ -117,7 +117,7 @@ export async function createR3D(G) {
       const hill = (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
-    const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 1.5, CY.EXT + 9, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); // the city is built on one flat square
+    const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); // the city is built on one flat square
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
@@ -310,7 +310,7 @@ export async function createR3D(G) {
   // the city's streets, painted once onto one big texture laid over the flat ground: asphalt with a dashed centre line,
   // zebra crossings at every junction, kerbs, paved sidewalks and the plaza. Grass (the park) is left see-through.
   function cityGround(C) {
-    const L = 2 * C.EXT + 3, ox = C.si - C.EXT - 1, oz = C.sj - C.EXT - 1, PX = mobile ? 20 : 28, W = L * PX, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
+    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = mobile ? 20 : 28, W = L * PX, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
     const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
       if (rd === 3) { x.fillStyle = '#3d4350'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }

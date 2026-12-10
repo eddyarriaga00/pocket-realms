@@ -122,12 +122,15 @@ export function genWorld(seed, floor = 1) {
   const town = { x: spawn.x, y: spawn.y, r: EXT * T, houses: [], city };
   for (let j = sj - EXT - 2; j <= sj + EXT + 2; j++) for (let i = si - EXT - 2; i <= si + EXT + 2; i++) { if (i < 3 || j < 3 || i > N - 4 || j > N - 4) continue; const k = j * N + i;
     if (tiles[k] === STONE || (tiles[k] === WATER && hf[k] >= 0.235)) { tiles[k] = GRASS; biome[k] = BIOME.MEADOW; } } // build over rock, rivers and ponds; the sea stays
+  for (let j = sj - EXT - 9; j <= sj + EXT + 9; j++) for (let i = si - EXT - 9; i <= si + EXT + 9; i++) { if (i < 3 || j < 3 || i > N - 4 || j > N - 4) continue; const k = j * N + i; // no snowdrifts against the city's kerbs
+    if (tiles[k] === SNOW && floor === 1) { tiles[k] = GRASS; biome[k] = BIOME.MEADOW; } }
   const landT = (i, j) => i > 2 && j > 2 && i < N - 3 && j < N - 3 && tiles[j * N + i] >= GRASS && tiles[j * N + i] !== STONE;
   const cell = d => { const b = Math.round(d / PITCH), o = d - b * PITCH; return Math.abs(b) <= 1 && Math.abs(o) <= HB ? [b, o] : null; }; // which block (and where in it) a row or column is
   for (let dj = -EXT; dj <= EXT; dj++) for (let di = -EXT; di <= EXT; di++) { const i = si + di, j = sj + dj; if (!landT(i, j)) continue; const k = j * N + i, cx = cell(di), cy = cell(dj);
     if (!cx || !cy) { road[k] = 3; lot[k] = 1; continue; } // asphalt
     if (Math.abs(cx[1]) > HB - SW || Math.abs(cy[1]) > HB - SW) { road[k] = 4; lot[k] = 1; continue; } // sidewalk
     lot[k] = 1; if (!cx[0] && !cy[0]) road[k] = 2; } // the plaza is paved; other blocks are built on (the park opens its own ground below)
+  for (let dj = -EXT - 2; dj <= EXT + 2; dj++) for (let di = -EXT - 2; di <= EXT + 2; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) <= EXT) continue; const i = si + di, j = sj + dj; if (!landT(i, j)) continue; road[j * N + i] = 4; lot[j * N + i] = 1; } // a sidewalk all round the outside
   const ROT = [0, -Math.PI / 2, Math.PI, Math.PI / 2], fill = (i0, j0, w, h) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const i = i0 + a, j = j0 + b; if (!landT(i, j)) continue; lot[j * N + i] = 2; add({ type: 'block', x: i * T + 8, y: j * T + 8, r: 8.6, solid: true }); } };
   // a building of the city kit, sized to the tiles it stands on; face: 0 door to the south, 1 west, 2 north, 3 east
   const SIZE = { 'commercial/building-skyscraper-d': [1.28, 1.39, 5], 'commercial/building-skyscraper-b': [1.36, 1.36, 5], 'commercial/building-skyscraper-c': [1.28, 1.39, 5], 'commercial/building-skyscraper-e': [1.29, 1.24, 5], 'commercial/building-skyscraper-a': [1.36, 1.36, 5],
