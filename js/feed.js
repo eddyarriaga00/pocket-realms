@@ -56,6 +56,7 @@ export function initFeed(api) {
     else if (k === 'rescue') post('news', `Local hero ${m} grappled up a downtown rooftop to rescue ${d || 'a cat'} the cat 🐱 The kid says thank you. #AozoraHeroes`, { mention: true, likes: 600 + ((Math.random() * 600) | 0) });
     else if (k === 'club') post('club', `${m} owned the dance floor tonight 🪩 DJ Kira on the decks till 4. #NeonClub`, { mention: true, likes: 120 + ((Math.random() * 160) | 0) });
     else if (k === 'busk') post('busk', `shoutout to ${m} for the tip today 🎸 playing ${d || 'underground'} all week. #SakuraLine`, { mention: true, likes: 25 + ((Math.random() * 40) | 0) });
+    else if (k === 'bond') { const [nm, lv] = String(d).split('|'); post(nm, lv === 'Best Friend' ? `${m} is officially my best friend now. no take-backs 💗` : `hung out with ${m} today. we're ${lv.toLowerCase()}s now, i think? 🌸`, { mention: true, likes: 30 + ((Math.random() * 90) | 0) }); }
     else if (k === 'stock') post('exch', d, { likes: 70 });
     else if (k === 'news') post('news', d, { likes: 120 });
     save();

@@ -1,0 +1,68 @@
+// Bonds: Sims-style relationships with the people of Aozora. Tap 💬 Socialize when you talk to someone and pick
+// what to do: chat, tell a joke, pay a compliment, share a snack, a hug or a high five once you are friends, swap
+// numbers, or hang out for an hour. Jokes and compliments can land or flop: your Charisma and your mood decide.
+// Each person has a bond from Stranger up to Best Friend. Good friends sometimes have a gift for you; every best
+// friend makes the city feel a bit more like home (XP +2% each, up to five).
+const LV = [[-999, 'Not a fan', '#9aa4b8'], [0, 'Stranger', '#c9d2e4'], [10, 'Acquaintance', '#8fd3ff'], [30, 'Friend', '#5fe0c8'], [55, 'Good Friend', '#c99aff'], [80, 'Best Friend', '#ff6ad5']];
+const ACTS = [
+  ['chat', '👋', 'Chat', 'Small talk. Always safe.', 0, 1, [4, 4]],
+  ['joke', '😂', 'Tell a joke', 'Big if it lands.', 0, 0.55, [9, -5]],
+  ['comp', '💐', 'Compliment', 'Say something nice.', 0, 0.65, [7, -3]],
+  ['snack', '🍙', 'Share a snack', 'Costs one food item.', 0, 1, [10, 10]],
+  ['five', '🙌', 'High five', 'Friends only.', 30, 0.9, [6, -2]],
+  ['hug', '🫂', 'Hug', 'Good friends only.', 55, 0.92, [10, -4]],
+  ['num', '📱', 'Swap numbers', 'They will text you.', 10, 1, [5, 5]],
+  ['hang', '☕', 'Hang out', 'An hour together. Fun +30.', 30, 1, [14, 14]],
+];
+const SAY = {
+  chat: ['Busy day, huh?', 'The weather\'s been nice.', 'Have you tried Ramen Kaze?', 'Same as always. You?'],
+  jokeY: ['Hahaha! Okay, that was good.', 'Pfft. I\'m stealing that.', 'You\'re funny, you know that?'], jokeN: ['…I don\'t get it.', 'Was that a joke?', 'Oof. Tough crowd, huh?'],
+  compY: ['Aw, thank you!', 'You\'re sweet.', 'That made my day.'], compN: ['Um. Okay?', 'Smooth. Very smooth.', 'Do you say that to everyone?'],
+  snack: ['For me? Thanks!', 'Ooh, my favourite.', 'You remembered I was hungry.'],
+  fiveY: ['Yeah!', 'Up top!', 'Nice!'], fiveN: ['…left hanging.', 'Ha, missed!'],
+  hugY: ['Aww. Needed that.', 'You give good hugs.'], hugN: ['Whoa, personal space!', 'Haha, maybe later.'],
+  num: ['Text me any time!', 'Don\'t spam me, okay?'], hang: ['That was fun. Same time next week?', 'I lost track of time!'],
+};
+const pick = a => a[(Math.random() * a.length) | 0];
+export function initBonds(api) {
+  const { P, sfx, toast, float, save, skill, charm, mood, life, food, gainXP } = api;
+  const B = () => (P.stats.bonds ||= {});
+  const rec = n => { const b = B(), k = n.id || n.name; return b[k] || (b[k] = { p: 0, d: -1, n: 0, num: 0, gift: -1, name: n.name }); };
+  const lvOf = p => { let r = LV[0]; for (const L of LV) if (p >= L[0]) r = L; return r; };
+  let el = null, who = null;
+  function sheet() { if (el) return el; el = document.createElement('div'); el.id = 'bondSheet'; document.body.appendChild(el);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) { if (e.target === el) close(); return; } if (b.dataset.b === 'x') close(); else act(b.dataset.b); });
+    return el; }
+  function open(n) { who = n; api.onOpen && api.onOpen(); sheet(); n.cutTalk = 1; P.angle = Math.atan2(n.y - P.y, n.x - P.x); const r = rec(n); r.name = n.name; render(); el.classList.add('open'); sfx('ui');
+    if (!P.stats.bondTip) { P.stats.bondTip = 1; toast('💬 Build a bond: chat, joke, compliment. Friends unlock more, and good friends bring gifts.', 3600); } }
+  function close() { if (el) el.classList.remove('open'); if (who) who.cutTalk = 0; who = null; }
+  const isOpen = () => !!(el && el.classList.contains('open'));
+  function render(msg) {
+    const n = who; if (!n || !el) return; const r = rec(n), L = lvOf(r.p), nxt = LV.find(q => q[0] > r.p), base = L[0] < 0 ? -40 : L[0], f = nxt ? (r.p - base) / (nxt[0] - base) : 1, left = 6 - (r.d === api.day() ? r.n : 0);
+    el.innerHTML = `<div class="eatsCard bdCard" style="--c:${L[2]}"><div class="eatsTop"><b>${n.name}</b><small>${n.role || 'Aozora local'} · ${L[1]}${r.num ? ' · 📱' : ''}</small><button data-b="x">✕</button></div>
+      <div class="bdBar"><span><s style="width:${Math.max(3, f * 100).toFixed(0)}%"></s></span><em>${L[1]}${nxt ? ` → ${nxt[1]}` : ' ♥'}</em></div>
+      ${msg ? `<div class="bdSay"><b>${n.name}:</b> “${msg}”</div>` : ''}
+      <div class="bdActs">${ACTS.map(([k, ic, nm, how, need]) => { const lock = r.p < need || (k === 'num' && r.num) || (k === 'snack' && !food(false)); return `<button data-b="${k}" class="${lock ? 'lock' : ''}"><i>${ic}</i><b>${nm}</b><small>${lock && r.p < need ? `Needs ${lvOf(need)[1]}` : k === 'num' && r.num ? 'Already swapped' : k === 'snack' && !food(false) ? 'No food on you' : how}</small></button>`; }).join('')}</div>
+      <div class="lfNote">${left > 0 ? `${left} more today before they need a break.` : 'They need a break. Come back tomorrow.'} Charisma ${api.lvl()} · mood helps.</div></div>`;
+  }
+  function act(k) {
+    const n = who; if (!n) return; const A = ACTS.find(a => a[0] === k); if (!A) return; const r = rec(n), d = api.day();
+    if (r.d !== d) { r.d = d; r.n = 0; } if (r.n >= 6) { sfx('deny'); render('I need a breather. Tomorrow?'); return; }
+    if (r.p < A[4]) { sfx('deny'); return; } if (k === 'num' && r.num) return; if (k === 'snack' && !food(true)) { sfx('deny'); return; }
+    const md = mood(), chance = Math.min(0.97, A[5] + api.lvl() * 0.04 + (md === 3 ? 0.1 : md === 0 ? -0.15 : 0) + (r.p >= 30 ? 0.1 : 0)), ok = Math.random() < chance, dv = ok ? A[6][0] : A[6][1], was = lvOf(r.p);
+    r.p = Math.max(-40, Math.min(100, r.p + dv)); r.n++; skill('charm', ok ? 6 : 2);
+    if (k === 'num') r.num = 1;
+    if (k === 'hang') { const L2 = life(); L2.fun(30); L2.nrg(-10); api.passHour && api.passHour(); gainXP(15); }
+    float(n.x, n.y - 44, ok ? (k === 'joke' ? '😂' : k === 'comp' ? '😊' : k === 'hug' ? '🥰' : k === 'five' ? '🙌' : '💗') : (k === 'joke' ? '😐' : '😅'), ok ? '#ff6ad5' : '#c9d2e4', true);
+    float(n.x + 10, n.y - 30, `${dv > 0 ? '+' : ''}${dv} 💗`, dv > 0 ? '#ff9be3' : '#9aa4b8'); sfx(ok ? (dv >= 9 ? 'quest' : 'coin') : 'deny');
+    const now = lvOf(r.p); if (now[0] > was[0]) { sfx('rank'); toast(`💗 You and ${n.name} are now ${now[1]}s!${now[1] === 'Good Friend' ? ' They might bring you gifts.' : now[1] === 'Best Friend' ? ' Best friends make the city feel like home: XP +2%.' : ''}`, 3400); api.onLevel && api.onLevel(n, now[1]); }
+    const line = k === 'chat' ? pick(SAY.chat) : k === 'snack' || k === 'num' || k === 'hang' ? pick(SAY[k]) : pick(SAY[k + (ok ? 'Y' : 'N')]);
+    save(); render(line);
+  }
+  // good friends, once a day, have a little something for you when you say hi
+  function greet(n) { const r = rec(n), d = api.day(); if (r.p >= 55 && r.gift !== d && Math.random() < 0.5) { r.gift = d; const c = 8 + ((Math.random() * 14) | 0); P.inv.coin = (P.inv.coin || 0) + c; float(n.x, n.y - 44, '🎁', '#ff6ad5', true); toast(`🎁 ${n.name} has something for you: $${c} and a smile.`, 2600); sfx('chest'); save(); } }
+  function bonus(stat) { if (stat !== 'xp') return 0; let bf = 0; for (const r of Object.values(B())) if (r.p >= 80) bf++; return Math.min(5, bf) * 2; }
+  function html() { const L = list().slice(0, 6); return `<div class="lfSec">💗 Bonds</div>${L.length ? `<div class="bdList">${L.map(r => `<div><b>${r.name}</b><span><s style="width:${Math.max(4, Math.min(100, (r.p + 40) / 1.4))}%"></s></span><em>${r.num ? '📱 ' : ''}${r.lv[1]}</em></div>`).join('')}</div>` : '<div class="lfNote">Talk to people around town and tap 💬 Socialize.</div>'}`; }
+  function list() { return Object.values(B()).filter(r => r.p !== 0 || r.num).sort((a, b) => b.p - a.p).map(r => ({ name: r.name, p: r.p, lv: lvOf(r.p), num: r.num })); }
+  return { html, open, close, isOpen, greet, bonus, list, get focus() { return isOpen() ? who : null; } };
+}
