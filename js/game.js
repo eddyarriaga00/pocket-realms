@@ -157,7 +157,7 @@ const QS = new URLSearchParams(location.search);
 const DAY = 360; // seconds per full day
 const P = {
   x: world.spawn.x, y: world.spawn.y + 22, face: 'down', angle: Math.PI / 2, walk: 0, moving: false,
-  hp: 100, maxHp: 100, food: 90, warm: 100, charge: 0, atkT: 0, atkCd: 0, buf: 0, combo: 0, comboT: 0, dashT: 0, dashCd: 0, dashA: 0, dashBuf: 0,
+  hp: 100, maxHp: 100, food: 90, warm: 100, charge: 0, atkT: 0, atkCd: 0, buf: 0, combo: 0, comboT: 0, dashT: 0, dashCd: 0, dashA: 0, dashBuf: 0, artBuf: null, artBufT: 0, sprintK: 0, vx: 0, vy: 0, lungeT: 0, lvx: 0, lvy: 0,
   iT: 0, hurtFlash: 0, lvl: 1, xp: 0, rested: 0, restT: 0,
   inv: { berry: 3 }, blade: 1, cloak: false, pick: false, bossKills: 0, quest: 0, feats: {}, target: null,
   stats: { got: {}, kills: 0, hares: 0, wolves: 0, fires: 0, cooked: 0, ateCooked: 0, nights: 0, storms: 0, walls: 0, fed: 0, deaths: 0, embers: 0, boars: 0, stags: 0, dazed: 0 },
@@ -312,7 +312,7 @@ const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' &
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
 const BINDS = [['up', 'Move up', 'KeyW'], ['down', 'Move down', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['attack', 'Attack', 'Space'], ['dash', 'Dash', 'ShiftLeft'],
-  ['use', 'Use / talk', 'KeyE'], ['storm', 'Storm strike', 'KeyQ'], ['tonic', 'Red tonic', 'KeyH'], ['ride', 'Ride', 'KeyR'], ['menu', 'Menu', 'KeyB'], ['map', 'Map', 'KeyM']];
+  ['use', 'Use / talk', 'KeyE'], ['storm', 'Storm strike', 'KeyQ'], ['tonic', 'Red tonic', 'KeyH'], ['ride', 'Ride', 'KeyR'], ['menu', 'Menu', 'KeyB'], ['map', 'Map', 'KeyM'], ['recentre', 'Camera behind', 'KeyV']];
 let bindWait = null;
 const keyName = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Arrow', '↑ ').replace('Space', 'Space');
 function bindMap() { const m = {}; for (const [k, , d] of BINDS) { const c = (SET.binds || {})[k]; if (c && c !== d) m[c] = d; } return m; }
@@ -352,6 +352,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit4') useArt('flare');
   if (e.code === 'Digit5') useArt('cross');
   if (e.code === 'KeyF') toggleBuild();
+  if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) closeJournal(); else openJournal(); }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
@@ -362,16 +363,22 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-// controllers (standard mapping): left stick or d-pad moves, A attack, B dash, X use, Y storm, LB/RB/LT the three art slots,
-// RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
+// controllers (standard mapping): left stick or d-pad moves (push it to the rim to sprint), right stick looks, A attack, B dash (hold to sprint),
+// X use, Y storm, LB/RB/LT the three art slots, RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
 const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-const padDown = {}; let padStick = [0, 0], padSeen = false, padLook = null;
+const padDown = {}; let padStick = [0, 0], padSeen = false, padLook = null, padTilt = 0;
+// stick response, shared by the touch stick and a controller: a radial dead zone, then a gentle curve that reaches full speed a little
+// before the rim, so a light tilt walks with fine control and a firm push runs. Returns [x, y, tilt 0..1]
+function shapeStick(x, y, dz, full = 0.85, pw = 1.25) {
+  const m = Math.hypot(x, y); if (m <= dz) return [0, 0, 0];
+  const u = Math.min(1, (m - dz) / (1 - dz)), o = Math.pow(Math.min(1, u / full), pw); return [x / m * o, y / m * o, u];
+}
 function pollPad() {
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
-  if (!gp) { padStick = [0, 0]; return; }
-  if (!padSeen) { padSeen = true; toast('🎮 Controller ready: A attack · B dash · X use · Start menu'); }
-  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-  padStick = Math.hypot(ax, ay) > 0.18 ? [ax, ay] : [0, 0]; const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0; padLook = Math.hypot(rx, ry) > 0.2 ? [rx, ry] : null;
+  if (!gp) { padStick = [0, 0]; padLook = null; padTilt = 0; return; }
+  if (!padSeen) { padSeen = true; toast('🎮 Controller ready: A attack · B dash (hold to sprint) · X use · right stick looks · Start menu'); }
+  const s = shapeStick(gp.axes[0] || 0, gp.axes[1] || 0, 0.16, 0.9, 1.3); padStick = [s[0], s[1]]; padTilt = s[2];
+  const l = shapeStick(gp.axes[2] || 0, gp.axes[3] || 0, 0.14, 1, 1.6); padLook = l[2] ? [l[0], l[1]] : null; // a steeper curve on the look stick: small nudges aim finely
   PAD_KEYS.forEach((code, i) => {
     const b = gp.buttons[i], on = !!b && (b.pressed || b.value > 0.5);
     if (on === !!padDown[code]) return;
@@ -384,19 +391,38 @@ function readKeys() {
   return [kx + padStick[0], ky + padStick[1]];
 }
 function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
-// floating joystick on the left half: 12% dead zone, the base follows a thumb that runs past 1.3x the radius
-const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0 }, R = 46; let paintId = null, bTap = null; const taps = new Map();
+// sprint: hold the stick at the rim for a moment, or hold Shift / B (a tap still dashes), and you break into a run while no foe is close
+let sprintHold = 0;
+function sprintWant(dt, mag) {
+  const tilt = Math.max(stick.tilt, padTilt);
+  sprintHold = SET.sprint !== false && tilt > 0.97 ? sprintHold + dt : 0;
+  return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35);
+}
+// floating joystick on the move side (left, or right in the left-handed layout): it appears under your thumb, uses the same
+// curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
+const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
+const touchUI = matchMedia('(pointer: coarse)').matches;
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open');
+const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
+const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
+function stickSize() { R = Math.round(50 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
+function placePad(x, y) { pad.style.left = x + 'px'; pad.style.top = y + 'px'; }
+function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`; }
+function padTick() { // the resting hint, and the sprint glow while you run
+  if (stick.id !== null) { pad.classList.toggle('run', (P.sprintK || 0) > 0.5); return; }
+  const show = touchUI && (SET.stickOp ?? 100) > 0 && !buildOn && !P.dead, x = SET.lefty ? innerWidth - R - 44 : R + 44, y = innerHeight - R - Math.min(150, innerHeight * 0.16), key = `${show}|${x}|${y}`;
+  if (key === padKey) return; padKey = key; pad.classList.toggle('idle', show); if (show) { placePad(x, y); knobAt(0, 0); }
+}
 addEventListener('touchstart', e => {
   unlock();
   if (!started || P.dead || overlayOpen()) return;
   lastTouch = performance.now();
   for (const t of e.changedTouches) {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
-    if (buildOn && paintId === null && t.clientX > innerWidth * 0.5 && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
-    if (stick.id !== null || t.clientX > innerWidth * 0.5 || t.clientX < 20 || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox')) continue;
-    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY;
-    pad.style.left = t.clientX + 'px'; pad.style.top = t.clientY + 'px'; pad.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)';
+    if (buildOn && paintId === null && !moveSide(t.clientX) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
+    if (stick.id !== null || !moveSide(t.clientX) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#chatbar,#party,#jobbox,#chestbox')) continue;
+    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0;
+    placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
 }, { passive: true });
 addEventListener('touchmove', e => {
@@ -404,19 +430,20 @@ addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
     let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
-    if (m > R * 1.3) { stick.ox += dx / m * (m - R * 1.3); stick.oy += dy / m * (m - R * 1.3); pad.style.left = stick.ox + 'px'; pad.style.top = stick.oy + 'px'; dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); }
-    const k = Math.min(m, R), u = k / R, mag = u < 0.12 ? 0 : (u - 0.12) / 0.88;
-    input.x = m ? dx / m * mag : 0; input.y = m ? dy / m * mag : 0;
-    knob.style.transform = `translate(calc(-50% + ${dx / (m || 1) * k}px), calc(-50% + ${dy / (m || 1) * k}px))`;
+    if (m > R * 1.3) { stick.ox += dx / m * (m - R * 1.3); stick.oy += dy / m * (m - R * 1.3); placePad(stick.ox, stick.oy); dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); }
+    const s = shapeStick(dx / R, dy / R, 0.1); input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
+    const k = Math.min(m, R) / (m || 1); knobAt(dx * k, dy * k);
+    pad.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad'); pad.classList.toggle('dir', s[2] > 0);
   }
-  if (started && !overlayOpen()) e.preventDefault();
+  if (started && !overlayOpen() && e.cancelable) e.preventDefault();
 }, { passive: false });
 const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
-    if (buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the left half places too
-    stick.id = null; input.x = input.y = 0; pad.classList.remove('on'); } };
+    if (buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the stick side places too
+    stick.id = null; stick.tilt = 0; input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
-const tap = (id, fn) => { const b = $(id); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); fn(); }, { passive: false }); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
+// action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
+const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 tap('#bTonic', () => quaff()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bBag').addEventListener('click', () => { sfx('ui'); toggleBag(); }); $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); });
@@ -425,9 +452,20 @@ $('#mini').addEventListener('click', () => toggleMap()); $('#mapClose').addEvent
 $('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
 $('#mute').addEventListener('click', () => { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; });
 $('#mute').textContent = isMuted() ? '♪ off' : '♪ on';
-let holdAtk = false;
+// tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
+let holdAtk = false, mouseAtk = false;
 $('#bAtk').addEventListener('touchstart', () => holdAtk = true, { passive: true });
 $('#bAtk').addEventListener('touchend', () => holdAtk = false); $('#bAtk').addEventListener('touchcancel', () => holdAtk = false);
+// mouse look on a computer: click the world and the pointer locks to the game (Esc frees it). Then the left button swings
+// (hold to keep swinging), the right button dashes, the middle button swings the view behind you, and the wheel zooms.
+const ptrLocked = () => !!r3 && document.pointerLockElement === r3.canvas;
+const camRecentre = () => { if (r3 && r3.recentre) r3.recentre(); };
+const busyUi = () => overlayOpen() || !!document.querySelector('#talk.open,#pmenu.open,#chatbar.open,#jobbox.open,#chestbox.open,#gatebox.open');
+addEventListener('mousedown', e => { if (!ptrLocked() || !started || P.dead) return; e.preventDefault(); unlock();
+  if (e.button === 0) { holdAtk = mouseAtk = true; attack(); } else if (e.button === 2) dash(); else if (e.button === 1) camRecentre(); });
+addEventListener('mouseup', e => { if (e.button === 0 && mouseAtk) holdAtk = mouseAtk = false; });
+document.addEventListener('pointerlockchange', () => { if (!ptrLocked()) { if (mouseAtk) holdAtk = mouseAtk = false; return; }
+  if (!SET.plockSeen) { SET.plockSeen = 1; saveSet(); toast('Mouse look: click to swing, right-click to dash, wheel to zoom. Esc frees the cursor.', 4200); } });
 
 /* ---------- feedback ---------- */
 function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
@@ -436,8 +474,15 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
 }
 function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
-const SET = (() => { try { return { shake: true, autocam: true, jpop: true, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { shake: true, autocam: true }; } })();
-function applyUi() { document.documentElement.style.setProperty('--ui', (SET.ui || 100) / 100); }
+// settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
+// joystick size and visibility (%), and mouse look (pointer lock) on a computer
+const SET_DEF = { shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100 };
+const SET = (() => { try { return { ...SET_DEF, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { ...SET_DEF }; } })();
+function applyUi() {
+  const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
+  r.setProperty('--stick-a', (0.55 + o * 0.0045).toFixed(2)); r.setProperty('--stick-g', (o * 0.0042).toFixed(2)); // the stick while held, and its resting hint
+  document.body.classList.toggle('lefty', !!SET.lefty); stickSize();
+}
 applyUi();
 const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
 function shake(a, dirA = null, k = 0) { if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
@@ -485,7 +530,7 @@ function shatter(x, y, cols, n = 22, big = false) {
   impacts.push({ x, y, life: 0.16, max: 0.16, big: true }); sfx('shatter');
 }
 function botSay(b, msg) { b.say = msg; b.sayT = 4; chat(b.name, msg); }
-function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch {} }
+function buzz(ms) { if (SET.vib !== false && navigator.vibrate && started) try { navigator.vibrate(ms); } catch {} } // a number of ms, or an on/off pattern
 
 /* ---------- progression ---------- */
 function gainXP(n) {
@@ -495,7 +540,7 @@ function gainXP(n) {
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp;
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
-    sfx('level'); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New sword art: ${art.name}${art.key > 3 ? ' · set it in MENU' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (MENU → Status)', 'level', 2800);
+    sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New sword art: ${art.name}${art.key > 3 ? ' · set it in MENU' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (MENU → Status)', 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
     chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys');
   }
@@ -503,12 +548,12 @@ function gainXP(n) {
 function give(item, n, x, y, quiet) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
   if (!quiet) float(x + rand(-3, 3), y, `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
-  sfx(item === 'coin' ? 'coin' : 'pickup'); renderInv();
+  sfx(item === 'coin' ? 'coin' : 'pickup'); if (!quiet) buzz(5); renderInv();
 }
 function checkQuest() {
   const q = QUESTS[P.quest]; if (!q) return;
   if (q.prog() >= q.goal) {
-    P.quest++; gainXP(q.xp); sfx('quest');
+    P.quest++; gainXP(q.xp); sfx('quest'); buzz(20);
     toast(`✓ ${q.text}  +${q.xp} XP`, 2600); chat('', `Quest done: ${q.text}`, 'sys');
     renderQuest(); save();
   }
@@ -523,23 +568,27 @@ function faceAngle(a) { const c = Math.cos(a), s = Math.sin(a); return Math.abs(
 function bossPoint() { return boss && boss.phase === 'fight' ? { x: boss.x, y: boss.y - 16, boss: true } : null; }
 // distance from a point to the boss's body: the Hollow is a vertical line from hem to hood, the Stag an ellipse round its barrel
 const bossDist = (x, y) => boss.kind === 'stag' ? Math.max(0, Math.hypot(x - boss.x, (y - (boss.y - 14)) * 1.3) - 13) : Math.hypot(x - boss.x, y - clamp(y, boss.y - 60, boss.y));
+// aim assist (soft lock-on): a swing turns to the nearest foe in reach, keeps the same foe while it stays close, and while you steer
+// only looks in a cone ahead, so you can still pick a fight on purpose. Off in Settings: swings go exactly where you face.
 function aimTarget() {
+  if (SET.aim === false) return null;
   const [kx, ky] = readKeys(), moving = Math.hypot(input.x + kx, input.y + ky) > 0.2, dir = P.angle;
-  const cands = enemies.filter(e => !e.dead && dist(e, P) < 48);
-  const bp = bossPoint(); if (bp && dist(bp, P) < 70) cands.push(bp);
-  if (P.target && cands.includes(P.target)) return P.target; // keep the last target while it stays in reach
+  const cands = enemies.filter(e => !e.dead && !(e.fade < 0.3) && dist(e, P) < 56);
+  const bp = bossPoint(); if (bp && dist(bp, P) < 76) cands.push(bp);
+  if (P.target && cands.includes(P.target) && (!moving || angDiff(Math.atan2(P.target.y - P.y, P.target.x - P.x), dir) < 1.2)) return P.target; // keep the last target while it stays in reach
   let best = null, bd = 1e9;
   for (const e of cands) {
-    const d = dist(e, P), a = Math.atan2(e.y - P.y, e.x - P.x);
-    if (moving && angDiff(a, dir) > 0.7 && d > 18) continue; // ±40° cone while moving
-    if (d < bd) { bd = d; best = e; }
+    const d = dist(e, P), a = Math.atan2(e.y - P.y, e.x - P.x), off = angDiff(a, dir);
+    if (moving && off > 0.9 && d > 18) continue; // ±52° cone while moving
+    const score = d + off * 10; // the nearest, but a foe in front beats one just behind you
+    if (score < bd) { bd = score; best = e; }
   }
   return best;
 }
 function attack() {
   if (P.dead) return;
   if (buildOn) { paint(true); return; }
-  if (P.atkCd > 0) { P.buf = 0.12; return; } // buffered: fires as soon as the swing allows
+  if (P.atkCd > 0 || P.art) { P.buf = 0.28; return; } // buffered: a tap mid-swing (or mid-art) fires as soon as the swing allows
   doAttack();
 }
 function doAttack() {
@@ -548,11 +597,12 @@ function doAttack() {
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
   const tgt = aimTarget(); P.target = tgt && !tgt.boss ? tgt : null;
-  if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
+  let lunge = 0; // with a target just out of reach, the swing steps in to meet it (glides over a few frames, the blade lands at the end)
+  if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); lunge = clamp(dist(tgt, P) - (tgt.boss ? 30 : 15), 0, 10); }
   P.atkT = fin ? 0.26 : 0.2; P.atkCd = [0.25, 0.3, 0.45][P.combo]; P.comboT = P.atkCd + 0.45;
-  move(P, Math.cos(P.angle) * (fin ? 4 : 2), Math.sin(P.angle) * (fin ? 4 : 2));
+  { const step = (fin ? 4 : 2) + lunge; P.lungeT = 0.07; P.lvx = Math.cos(P.angle) * step / 0.07; P.lvy = Math.sin(P.angle) * step / 0.07; }
   sfx(fin ? 'swing3' : 'swing'); shake(0.06);
-  const reach = fin ? 20 : 16, hx = P.x + Math.cos(P.angle) * 11, hy = P.y - 9 + Math.sin(P.angle) * 11;
+  const reach = fin ? 20 : 16, hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin });
   let hitSomething = false;
   const base = (BLADE_DMG[P.blade] + bonus('dmg')) * (fin ? 1.6 : 1) * pathDmg(), critP = 0.12 + bonus('crit') / 100 + (path() === 'reaver' ? 0.08 : 0);
@@ -585,7 +635,7 @@ function doAttack() {
 function harvest(o) {
   o.wob = 0.25;
   if (o.type === 'rock' && o.ore && !P.pick) { float(o.x, o.y - 12, 'Needs a Stone Pick', '#ffb347'); sfx('deny'); return; }
-  P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025); impacts.push({ x: o.x, y: o.y - (o.type === 'tree' ? 10 : 5), life: 0.1, max: 0.1 });
+  P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025); buzz(6); impacts.push({ x: o.x, y: o.y - (o.type === 'tree' ? 10 : 5), life: 0.1, max: 0.1 });
   if (o.type === 'tree') {
     o.hp--; sfx('chop'); give('wood', 1, o.x, o.y - 14); skillUp('wood'); if (skillLuck('wood')) give('wood', 1, o.x, o.y - 24); gainXP(1); burst(o.x, o.y - 10, o.charred ? '#3a2e2c' : o.ember ? '#ff8a3a' : o.snowy ? '#eef5fc' : '#4f9e7f', 5, 30);
     if (o.hp <= 0) { o.down = true; o.regrow = 100; sfx('fell'); give('wood', 2, o.x, o.y - 22, true); burst(o.x, o.y - 12, '#6b4630', 10, 50); shake(0.15); }
@@ -646,7 +696,7 @@ function damage(e, n, a, o = {}) {
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++; petGain(); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    e.dead = true; P.stats.kills++; petGain(); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -676,11 +726,11 @@ function hurt(n, fx, fy) {
 }
 function dash() {
   if (P.dead) return;
-  if (P.dashCd > 0) { P.dashBuf = 0.12; return; }
+  if (P.dashCd > 0 || P.art) { P.dashBuf = 0.22; return; } // buffered like the sword
   P.dashBuf = 0;
-  const [ix, iy] = moveIn();
+  const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
-  P.dashT = 0.16; P.dashCd = 0.7; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash');
+  P.dashT = 0.16; P.dashCd = 0.7; P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
 }
 function storm() {
   if (P.dead) return;
@@ -706,7 +756,7 @@ function artTarget() { // arts lock on to the nearest foe in a wide circle, not 
 }
 function useArt(id) {
   const A = ARTS[id]; if (!A || P.dead || !started || paused) return;
-  if (P.art) return;
+  if (P.art) { if (artOpen(A) && !(P.cd[id] > 0)) { P.artBuf = id; P.artBufT = 0.4; } return; } // pressed while another art plays: it follows straight after
   if (!artOpen(A)) { toast(`${A.name}: ${artNeed(A)}.`, 1600); sfx('deny'); return; }
   if (P.cd[id] > 0) { float(P.x, P.y - 34, `${Math.ceil(P.cd[id])}s`, '#9fb0c8'); sfx('deny'); return; }
   const tgt = artTarget();
@@ -1197,6 +1247,7 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
   eatItem('tonic'); P.cd.tonic = 2; renderInv(); save();
 }
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
+const USE_ICON = { Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
   const [food, hp, col, warm] = FOOD[k]; P.inv[k]--;
@@ -1301,7 +1352,7 @@ const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('
 addEventListener('mousemove', e => { if (!buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
 addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
 addEventListener('mouseup', () => { painting = false; });
-addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
+addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || ptrLocked() || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
 const homeBed = () => walls.find(w => w.piece === 'hbed' && !w.gone) || (bed && !bed.gone ? bed : null); // where you wake: a built bed first, then the bedroll
 const benchNear = () => walls.some(w => w.piece === 'bench' && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 96); // some pieces need a workbench close by
 function mkPiece(x, y, piece) { roomsDirty = true; const w = { x, y, type: kindOf(piece), piece, r: piece === 'torch' ? 4 : 7, solid: kindOf(piece) !== 'plank' }; walls.push(w); world.add(w); return w; }
@@ -2426,18 +2477,30 @@ const MENU = {
   system() {
     const sl = (k, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><input type="range" min="0" max="100" value="${Math.round(getVolume(k) * 100)}" data-vol="${k}" style="--v:${Math.round(getVolume(k) * 100)}%" aria-label="${t}"></div>`;
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
+    const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Journal opens itself', 'Your journal pops up when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}${r3 ? tg('autocam', SET.autocam, 'Camera turns with you', 'On a phone the view swings round as you steer. Double-tap the world to look ahead') : ''}
+      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Journal opens itself', 'Your journal pops up when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
+      <div class="sec">Controls <em>touch · mouse · controller</em></div>
+      ${ch('sens', 'Camera speed', 'How fast a drag, the mouse or the right stick turns the view', [[60, 'Slow'], [100, 'Normal'], [140, 'Fast'], [190, 'Max']])}
+      ${tg('invY', SET.invY, 'Invert look up and down', 'Drag up to look down')}
+      ${r3 ? tg('autocam', SET.autocam, 'Camera follows you', 'The view eases round behind you as you run, and waits while you look around yourself. Double-tap the look side (or V) to snap it behind you') : ''}
+      ${tg('aim', SET.aim !== false, 'Aim assist', 'Swings turn to the nearest foe in front of you and step in to reach it')}
+      ${tg('sprint', SET.sprint !== false, 'Sprint at full tilt', 'Push the stick to the rim to run faster when no foe is near. Shift or B held also sprints')}
+      ${tg('vib', SET.vib !== false, 'Vibration', 'A buzz on hits, dashes, pickups and level-ups, on phones that can')}
+      ${tg('lefty', SET.lefty, 'Left-handed layout', 'Action buttons on the left, the stick on the right')}
+      ${ch('stickSz', 'Joystick size', 'How far your thumb travels for full speed', [[80, 'Small'], [100, 'Medium'], [125, 'Large']])}
+      ${ch('stickOp', 'Joystick look', 'How solid the stick is, and whether a faint ring shows where it lives', [[0, 'Subtle'], [50, 'Soft'], [100, 'Clear']])}
+      ${touchUI ? '' : tg('plock', SET.plock !== false, 'Mouse look', 'Click the world to steer the view with the mouse; click swings, right-click dashes. Esc frees the cursor')}
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
       <div class="setting"><div><b>Saving</b><small>Your game saves on this device by itself.</small></div><span style="color:var(--green);font-size:12px">● Saved</span></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
-      <table class="keys"><tr><td>Move</td><td>drag left · WASD · stick</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the world · right stick · , and .</td></tr><tr><td>Zoom</td><td>mouse wheel</td></tr>' : ''}<tr><td>Attack</td><td>⚔ (hold) · Space · A</td></tr><tr><td>Dash</td><td>DASH · Shift · B</td></tr>
-        <tr><td>Sword arts</td><td>round buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Storm strike</td><td>⚡ · Q · Y</td></tr><tr><td>Use / talk / eat</td><td>gold button · E · X</td></tr>
+      <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr><tr><td>Sprint</td><td>stick to the rim · hold Shift · hold B</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>⚔ tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>DASH (goes where the stick points) · Shift · right-click · B</td></tr>
+        <tr><td>Sword arts</td><td>round buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Storm strike</td><td>⚡ · Q · Y</td></tr><tr><td>Use / talk / eat</td><td>the button that names it · E · X</td></tr>
         <tr><td>Red tonic</td><td>🧪 · H · RT</td></tr><tr><td>Ride the elk</td><td>Status · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
         <tr><td>Build mode</td><td>⚒ BUILD · F</td></tr><tr><td>Chat</td><td>💬 · Enter</td></tr><tr><td>Menu · Map</td><td>☰ MENU · minimap · B · M · Start · Back</td></tr></table>
       <div class="sec">Key bindings <em>tap one, then press a key</em></div>
@@ -2482,9 +2545,10 @@ $('#tabbody').addEventListener('click', e => {
   const bd = t.closest('[data-bind]'); if (bd) { bindWait = bindWait === bd.dataset.bind ? null : bd.dataset.bind; sfx('ui'); renderBag(); return; }
   if (t.closest('[data-bindreset]')) { SET.binds = {}; saveSet(); sfx('ui'); renderBag(); return; }
   const us = t.closest('[data-ui]'); if (us) { SET.ui = +us.dataset.ui; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
+  const cs = t.closest('[data-cset]'); if (cs) { SET[cs.dataset.cset] = +cs.dataset.v; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
     if (st.dataset.set === 'sound') { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '♪ off' : '♪ on'; }
-    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); if (st.dataset.set === 'shake') shake(0.3); }
+    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
     sfx('ui'); renderBag(); return;
   }
   const ac = t.closest('[data-act]'); if (ac) {
@@ -2750,18 +2814,28 @@ function update(dt) {
   if (started && !P.dead) checkRegion(dt); updateRun();
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
-  if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf = 0; P.dashBuf = 0; updateSurvival(dt); }
+  // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
+  if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
   else if (!P.dead) {
+    if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
     let [ix, iy] = moveIn(); const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
-    P.moving = mag > 0.12 || P.dashT > 0;
-    if (mag > 0.12 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
+    P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
+    if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
-    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
+    // sprint (full tilt, or Shift / B held): a quarter faster, only out of a fight and never mid-swing or in the saddle
+    const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
+    const run = !P.riding && !buildOn && P.atkT <= 0 && !fight && sprintWant(dt, Math.min(1, mag));
+    P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
+    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + bonus('speed') / 100) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
-    else if (mag <= 0.12) { ix = iy = 0; }
+    else if (mag <= 0.02) { ix = iy = 0; }
+    // a short ramp into and out of each step (about 60 ms up, 45 ms down): starts and stops feel smooth, not robotic, and a dash glides out
+    if (P.dashT > 0) { P.vx = ix; P.vy = iy; }
+    else { const k = Math.min(1, dt * (ix * ix + iy * iy > (P.vx || 0) ** 2 + (P.vy || 0) ** 2 ? 16 : 22)); P.vx = (P.vx || 0) + (ix - (P.vx || 0)) * k; P.vy = (P.vy || 0) + (iy - (P.vy || 0)) * k; if (Math.hypot(P.vx, P.vy) < 0.015) P.vx = P.vy = 0; ix = P.vx; iy = P.vy; }
+    if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
     if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt);
-    if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag); stepT -= dt; if (stepT <= 0) { stepT = 0.28; sfx('step'); } }
+    if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK); stepT -= dt; if (stepT <= 0) { stepT = 0.28 / (1 + 0.35 * P.sprintK); sfx('step'); if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0); } }
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
       const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
@@ -3134,7 +3208,9 @@ function hud(dt) {
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
   const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%');
   { const n = P.inv.tonic || 0, b = $('#bTonic'), key = n + ':' + (P.cd.tonic > 0); if (b.dataset.k !== key) { b.dataset.k = key; b.classList.toggle('on', n > 0); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n; } }
-  const ua = useAction().k; if (ua !== lastUse) { lastUse = ua; $('#bUse').textContent = ua; $('#bUse').classList.toggle('hot', ua !== 'Eat'); }
+  // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
+  { const ua = useAction().k, idle = ua === 'Eat' && !EAT_ORDER.some(k => P.inv[k] > 0), key = ua + idle; if (key !== lastUse) { const b = $('#bUse'), was = b.classList.contains('hot'); lastUse = key; b.innerHTML = `<i>${USE_ICON[ua] || '✋'}</i><span></span>`; b.querySelector('span').textContent = ua; b.classList.toggle('hot', ua !== 'Eat'); b.classList.toggle('idle', idle); b.setAttribute('aria-label', ua + ' (E)'); if (!was && ua !== 'Eat') { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
+  padTick();
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
@@ -3472,7 +3548,10 @@ function attract(dt) {
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
 const shakeNow = [0, 0];
-const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; }, autoCam: () => SET.autocam && stick.id !== null, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
+const G3 = { route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+  autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
+  camSens: () => (SET.sens || 100) / 100, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
+  plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
@@ -3497,6 +3576,7 @@ const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
 function loop(now) {
   if (started) pollPad();
+  if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if (started && !paused && !traveling) {
     acc += frame * (slow > 0 ? 0.35 : 1); if (slow > 0) slow -= frame;

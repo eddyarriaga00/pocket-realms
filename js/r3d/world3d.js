@@ -561,24 +561,58 @@ export async function createR3D(G) {
   function foc() { if (G.started || !world) { FOCP.x = G.P.x; FOCP.y = G.P.y; } else { const s = stageAt(); FOCP.x = s.x * TS; FOCP.y = s.z * TS; } return FOCP; }
   api.loadP = () => { const id = G.P.look && G.P.look.avatar; return !id ? 1 : skinReady(id) ? 1 : LOADP[id] || 0; };
   api.heroReady = () => { const c = chars.get(G.P); return !!c && (!G.P.look.avatar || !!c.skin); };
-  const cam = { yaw: 0, pitch: 0.46, dist: 9, drag: null, tid: null, moved: 0 };
-  const freeTarget = e => e.target === cv;
-  addEventListener('mousedown', e => { if (!freeTarget(e) || (e.button === 0 && G.build)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
-  addEventListener('mousemove', e => { if (!cam.drag || !e.buttons) { cam.drag = null; return; } const dx = e.clientX - cam.drag.x, dy = e.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = e.clientX; cam.drag.y = e.clientY; if (cam.moved > 4) { cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.004, 0.12, 1.35); } });
-  addEventListener('mouseup', () => { cam.drag = null; });
+  // camera input. Every look (touch drag, mouse, keys, right stick) goes through look(): a drag is eased in over a few frames so it
+  // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
+  // and the follow-cam waits a while after you look around yourself, so the two never fight.
+  const cam = { yaw: 0, pitch: 0.46, dist: 9, distT: 9, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
+  const CAM_PMIN = 0.1, CAM_PMAX = 1.32, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
+  const freeTarget = e => e.target === cv, locked = () => document.pointerLockElement === cv;
+  function look(dx, dy, k, now) { // screen pixels (or mouse counts) times k radians each
+    const s = k * sens(), yy = -dx * s, pp = dy * s * 0.65 * invY();
+    if (now) { cam.yaw += yy; cam.pitch = clamp(cam.pitch + pp, CAM_PMIN, CAM_PMAX); } else { cam.pY += yy; cam.pP = clamp(cam.pP + pp, CAM_PMIN - cam.pitch, CAM_PMAX - cam.pitch); }
+    cam.manualAt = performance.now(); cam.follow = 0; cam.yawTo = null; cam.pitchTo = null; return yy;
+  }
+  addEventListener('mousedown', e => { if (locked() || !freeTarget(e) || (e.button === 0 && G.build)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
+  addEventListener('mousemove', e => {
+    if (locked()) { look(e.movementX || 0, e.movementY || 0, 0.0024, true); return; } // mouse look: raw and instant, like any PC game
+    if (!cam.drag || !e.buttons) { cam.drag = null; return; } const dx = e.clientX - cam.drag.x, dy = e.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = e.clientX; cam.drag.y = e.clientY; if (cam.moved > 4) look(dx, dy, 0.006);
+  });
+  addEventListener('mouseup', e => { // a plain click on the world (no drag) locks the pointer for mouse look, when Settings allow it
+    const click = cam.drag && cam.moved <= 4 && e.button === 0 && freeTarget(e); cam.drag = null;
+    if (click && !locked() && G.plock && G.plock()) try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
+  });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.1), 3.5, 18); }, { passive: true });
-  // touch: drag on the right half to look, pinch there to zoom, double-tap to swing the view round behind you
-  const rightCv = tc => tc.target === cv && tc.clientX > innerWidth * 0.5, pinchOf = e => { const a = [...e.touches].filter(rightCv); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
-  addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.dist }; cam.tid = null; cam.drag = null; return; }
-    for (const tc of e.changedTouches) if (cam.tid === null && rightCv(tc)) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; } }, { passive: true });
-  addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) cam.dist = clamp(cam.pinch.dist * cam.pinch.d / pd, 3.5, 18); return; }
-    for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.yawTo = null; cam.yaw -= dx * 0.008; cam.pitch = clamp(cam.pitch + dy * 0.005, 0.12, 1.35); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY; } }, { passive: true });
+  addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.distT = clamp(cam.distT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), 3.5, 18); }, { passive: true }); // eased, and in proportion to the scroll
+  // touch: drag on the look side (right, or left in the left-handed layout) to look, pinch there to zoom, double-tap to swing the view behind you
+  const lookSide = tc => tc.target === cv && (G.lefty && G.lefty() ? tc.clientX < innerWidth * 0.5 : tc.clientX > innerWidth * 0.5), pinchOf = e => { const a = [...e.touches].filter(lookSide); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
+  addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.distT }; cam.tid = null; cam.drag = null; cam.spin = 0; return; }
+    for (const tc of e.changedTouches) if (cam.tid === null && lookSide(tc)) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; cam.spin = 0; cam.vY = 0; cam.lt = e.timeStamp; } }, { passive: true }); // a finger down catches a spinning view
+  addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) cam.dist = cam.distT = clamp(cam.pinch.dist * cam.pinch.d / pd, 3.5, 18); return; }
+    for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY;
+      const yy = look(dx, dy, 0.0075), ms = Math.max(8, e.timeStamp - cam.lt) / 1000; cam.lt = e.timeStamp; cam.vY = cam.vY * 0.5 + (yy / ms) * 0.5; } }, { passive: true });
   const endT = e => { if (cam.pinch && !pinchOf(e)) cam.pinch = null;
-    for (const tc of e.changedTouches) if (tc.identifier === cam.tid) { const now = performance.now(); if (cam.moved < 10 && now - cam.tapAt < 260) { if (now - (cam.lastTap || 0) < 340) { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.lastTap = 0; } else cam.lastTap = now; } cam.tid = null; cam.drag = null; } };
+    for (const tc of e.changedTouches) if (tc.identifier === cam.tid) { const now = performance.now();
+      if (cam.moved < 10 && now - cam.tapAt < 260) { if (now - (cam.lastTap || 0) < 340) { api.recentre(); cam.lastTap = 0; } else cam.lastTap = now; }
+      else if (e.timeStamp - cam.lt < 70 && Math.abs(cam.vY) > 1.5) cam.spin = clamp(cam.vY * 0.5, -4, 4); // let go mid-swipe: the view coasts on a little
+      cam.tid = null; cam.drag = null; } };
   addEventListener('touchend', endT); addEventListener('touchcancel', endT);
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
+  api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
+  function camInput(dt) {
+    const now = performance.now(), lk = G.padLook ? G.padLook() : null;
+    if (lk) { cam.yaw -= lk[0] * dt * 2.8 * sens(); cam.pitch = clamp(cam.pitch + lk[1] * dt * 1.7 * sens() * invY(), CAM_PMIN, CAM_PMAX); cam.manualAt = now; cam.follow = 0; cam.yawTo = cam.pitchTo = null; }
+    if (cam.kq || cam.ke) { cam.yaw += ((cam.kq || 0) - (cam.ke || 0)) * dt * 2 * sens(); cam.manualAt = now; cam.follow = 0; cam.yawTo = null; }
+    { const f = 1 - Math.exp(-dt * 30), ay = cam.pY * f, ap = cam.pP * f; cam.pY -= ay; cam.pP -= ap; cam.yaw += ay; cam.pitch = clamp(cam.pitch + ap, CAM_PMIN, CAM_PMAX); } // ~35 ms of easing
+    if (cam.spin && !cam.drag) { cam.yaw += cam.spin * dt; cam.spin *= Math.exp(-dt * 6); if (Math.abs(cam.spin) < 0.05) cam.spin = 0; cam.manualAt = now; }
+    // follow-cam: while you run, the view eases round behind you, gently at first; never while you walk toward it, and not for a while after you look yourself
+    if (G.started && !cam.drag && !cam.pinch && cam.tid === null && cam.yawTo == null && G.autoCam()) { const mv = G.moveRaw(), m = Math.min(1, Math.hypot(mv[0], mv[1]));
+      if (m > 0.2 && now - cam.manualAt > 1300) { cam.follow = Math.min(1, cam.follow + dt * 1.4); const rel = Math.atan2(mv[0], -mv[1]), w = clamp((2.3 - Math.abs(rel)) / 0.7); cam.yaw -= Math.sin(rel) * w * m * cam.follow * dt * 1.3; }
+      else if (m <= 0.2) cam.follow = Math.max(0, cam.follow - dt * 3); }
+    if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
+    if (cam.pitchTo != null) { cam.pitch += (cam.pitchTo - cam.pitch) * Math.min(1, dt * 7); if (Math.abs(cam.pitchTo - cam.pitch) < 0.01) cam.pitchTo = null; }
+    cam.dist += (cam.distT - cam.dist) * Math.min(1, dt * 10);
+  }
 
   let last = performance.now(), first = true;
   const sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
@@ -616,11 +650,7 @@ export async function createR3D(G) {
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
     const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
     // camera: orbit the player
-    const look = G.padLook ? G.padLook() : null; if (look) { cam.yaw -= look[0] * dt * 2.6; cam.pitch = clamp(cam.pitch + look[1] * dt * 1.6, 0.12, 1.35); }
-    cam.yaw += ((cam.kq || 0) - (cam.ke || 0)) * dt * 2;
-    // on a phone one thumb steers and the other fights, so the view swings round as you push the stick sideways
-    if (G.started && !cam.drag && !cam.pinch && G.autoCam()) { const mv = G.moveRaw(); if (Math.abs(mv[0]) > 0.2) cam.yaw -= mv[0] * dt * (mv[1] > 0.35 ? 0.55 : 1.2); }
-    if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
+    camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? Math.min(cam.dist, 6.5) : cam.dist) * PS, pitch = ind ? Math.max(cam.pitch, 0.95) : cam.pitch, yaw = cam.yaw;

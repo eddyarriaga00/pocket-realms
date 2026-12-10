@@ -88,29 +88,55 @@ body.boss #party, body.boss #clock, body.boss #buffs, body.boss #quest { visibil
 .slot img, .item img, .cost img { width: 18px; height: 18px; image-rendering: pixelated; }
 .slot.gold { border-color: #45c3ac; }
 
-#pad { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 1px solid var(--edge); background: radial-gradient(rgba(143, 211, 255, .06), rgba(11, 16, 32, .3)); display: none; pointer-events: none !important; box-shadow: 0 0 14px rgba(143, 211, 255, .2); }
-#pad.on { display: block; }
-#knob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; border-radius: 50%; background: rgba(143, 211, 255, .25); border: 1px solid rgba(220, 240, 255, .8); transform: translate(-50%, -50%); box-shadow: 0 0 10px rgba(143, 211, 255, .5); }
+/* the joystick: appears under the thumb (sized by --R from Settings); a faint ring at rest shows where it lives; a chevron on the rim
+   points the way you push; the rim glows mint while you sprint */
+#hud > #pad { zoom: 1; } /* placed in screen pixels, so it must not scale with the interface size */
+#pad { --R: 50px; z-index: 3; position: absolute; width: calc(var(--R) * 2 + 14px); height: calc(var(--R) * 2 + 14px); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid rgba(220, 240, 255, .55); background: radial-gradient(circle, rgba(11, 16, 32, .08) 40%, rgba(11, 16, 32, .34)); display: none; pointer-events: none !important; box-shadow: 0 0 14px rgba(143, 211, 255, .2), inset 0 0 18px rgba(143, 211, 255, .12); opacity: var(--stick-a, 1); transition: opacity .2s, border-color .2s, box-shadow .2s; }
+#pad.on, #pad.idle { display: block; }
+#pad.idle { opacity: var(--stick-g, .4); transition: none; }
+#pad.idle #knob { box-shadow: none; }
+#pad::before { content: ''; position: absolute; inset: 22%; border-radius: 50%; border: 1px dashed rgba(220, 240, 255, .28); }
+#pad::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: solid #fff; border-width: 3px 3px 0 0; border-radius: 2px; opacity: 0; filter: drop-shadow(0 0 4px rgba(143, 211, 255, .9));
+  transform: rotate(var(--a, 0rad)) translateX(calc(var(--R) + 16px)) rotate(45deg); transition: opacity .12s; } /* a chevron outside the rim, pointing the way you push */
+#pad.dir::after { opacity: .9; }
+#pad.run { border-color: #71f8df; box-shadow: 0 0 18px rgba(113, 248, 223, .65), inset 0 0 18px rgba(113, 248, 223, .25); }
+#pad.run::after { border-color: #71f8df; }
+#knob { position: absolute; left: 50%; top: 50%; width: calc(var(--R) * .95); height: calc(var(--R) * .95); border-radius: 50%; background: radial-gradient(circle at 40% 32%, rgba(255, 255, 255, .55), rgba(143, 211, 255, .3) 60%, rgba(60, 80, 160, .35)); border: 2px solid rgba(255, 255, 255, .9); transform: translate(-50%, -50%); box-shadow: 0 0 12px rgba(143, 211, 255, .55), 0 3px 8px rgba(0, 0, 0, .3); }
 
 /* action buttons: an arc of sword arts around the attack button */
-#btns { position: absolute; right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 36px); width: 206px; height: 160px; pointer-events: none !important; }
+/* Laid out for a 390 px wide phone: the sword in the thumb's corner, DASH beside it, the three arts on an arc round it, the storm
+   above, and the contextual Use pill and the tonic further in. Every button is at least 52 px and none overlap. Positions are
+   --x / --y from the cluster's outer corner, so the left-handed layout mirrors them by switching one property. */
+#btns { position: absolute; right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 44px); width: 232px; height: 272px; pointer-events: none !important; }
+body.lefty #btns { right: auto; left: calc(var(--sl) + 8px); }
+#btns button { right: var(--x, 0); bottom: var(--y, 0); }
+body.lefty #btns button { right: auto; left: var(--x, 0); }
 #btns button { position: absolute; border: 1px solid var(--edge); background: radial-gradient(circle at 50% 35%, rgba(40, 60, 100, .85), rgba(9, 16, 34, .88)); box-shadow: 0 0 10px rgba(143, 211, 255, .2), inset 0 0 10px rgba(143, 211, 255, .12); font-weight: 700; touch-action: none; color: var(--text); pointer-events: auto; padding: 0; }
-#btns button:active { filter: brightness(1.4); }
-#bAtk { right: 2px; bottom: 2px; width: 78px; height: 78px; border-radius: 50%; font-size: 32px; border-color: rgba(255, 130, 140, .8) !important; background: radial-gradient(circle at 50% 35%, #c23a48, #5e1622) !important; box-shadow: 0 0 16px rgba(255, 90, 100, .45), inset 0 0 12px rgba(255, 200, 200, .25) !important; }
-#btns .art { width: 48px; height: 48px; border-radius: 50%; font-size: 20px; overflow: hidden; }
+#btns button:active, #btns button.down { filter: brightness(1.35); }
+
+#bAtk { --x: 0px; --y: 4px; width: 88px; height: 88px; border-radius: 50%; font-size: 32px; border-color: rgba(255, 130, 140, .8) !important; background: radial-gradient(circle at 50% 35%, #c23a48, #5e1622) !important; box-shadow: 0 0 16px rgba(255, 90, 100, .45), inset 0 0 12px rgba(255, 200, 200, .25) !important; }
+#btns .art { width: 56px; height: 56px; border-radius: 50%; font-size: 22px; overflow: hidden; }
 #btns .art::before { content: ''; position: absolute; inset: 0; background: conic-gradient(rgba(5, 8, 18, .8) var(--cd, 0%), transparent 0); pointer-events: none; }
 #btns .art span { position: relative; color: var(--ac); text-shadow: 0 0 8px var(--ac); }
-#btns .art em { position: absolute; right: 9px; bottom: 2px; font-size: 8px; font-style: normal; color: var(--mute); }
+#btns .art em { position: absolute; right: 11px; bottom: 3px; font-size: 9px; font-style: normal; color: var(--mute); }
 #btns .art.locked { filter: grayscale(1) brightness(.55); }
 #btns .art.locked span::after { content: '🔒'; position: absolute; font-size: 9px; left: 60%; top: -40%; filter: grayscale(1); }
 #btns .art.ready { border-color: var(--ac); box-shadow: 0 0 12px var(--ac), inset 0 0 10px rgba(255, 255, 255, .1); }
-#bA1 { --ac: #8fd3ff; right: 88px; bottom: 2px; } #bA2 { --ac: #54f6d9; right: 78px; bottom: 56px; } #bA3 { --ac: #c99bff; right: 30px; bottom: 86px; }
-#bStorm { right: 0; bottom: 140px; width: 40px; height: 40px; border-radius: 50%; font-size: 17px;
+#bA1 { --ac: #8fd3ff; --x: 122px; --y: 67px; } #bA2 { --ac: #54f6d9; --x: 79px; --y: 117px; } #bA3 { --ac: #c99bff; --x: 16px; --y: 136px; }
+#bStorm { --x: 24px; --y: 210px; width: 56px; height: 56px; border-radius: 50%; font-size: 20px;
   background: conic-gradient(var(--storm) var(--c, 0%), rgba(9, 16, 34, .88) 0) !important; color: #0b1020 !important; }
 #bStorm.ready { animation: charged 0.5s steps(2) infinite; }
 @keyframes charged { 50% { box-shadow: 0 0 0 2px #fff, 0 0 18px 6px var(--storm); } }
-#bDash { right: 142px; bottom: 4px; width: 54px; height: 38px; border-radius: 10px; font-size: 11px; }
-#bUse { right: 134px; bottom: 50px; width: 56px; height: 36px; border-radius: 10px; font-size: 12px; }
+#bStorm svg { width: 26px; height: 26px; }
+#bDash { --x: 102px; --y: 0px; width: 60px; height: 60px; border-radius: 50%; font-size: 12px; letter-spacing: .02em; }
+#bUse { --x: 142px; --y: 168px; width: 88px; height: 52px; border-radius: 999px; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px !important; transition: opacity .2s; }
+#bUse i { font-style: normal; font-size: 17px; line-height: 1; filter: grayscale(1) brightness(1.7); } /* emoji icons, kept monochrome: no yellow bells or locks */
+#bUse.hot i { filter: grayscale(1) brightness(.5); }
+#bUse span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bUse:not(.hot) { opacity: .82; }
+#bUse.idle { opacity: 0; pointer-events: none !important; }
+#bUse.pop { animation: usepop .38s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes usepop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
 #bUse.hot { border-color: #54f6d9 !important; color: #92f9e7; box-shadow: 0 0 12px rgba(84, 246, 217, .5) !important; }
 
 /* system banner */
@@ -504,7 +530,7 @@ body.boss #bChat { visibility: hidden; }
 /* gate chooser */
 #gatebox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:60;display:none;flex-direction:column;gap:8px;min-width:250px;padding:16px;background:rgba(10,18,34,.96);border:1px solid #48f5d6;box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:inherit;color:#e8f3ff}#gatebox.open{display:flex}#gatebox b{color:#48f5d6;font-size:15px}#gatebox small{opacity:.7;margin-bottom:4px}#gatebox button{font:inherit;color:#e8f3ff;background:#16243e;border:1px solid #3a5a8c;padding:11px 12px;text-align:left;cursor:pointer}#gatebox button:hover{border-color:#8fd3ff}
 .qbtns{margin:8px 0 0}.qlog .qbtns .chip{margin:0}
-#bTonic { display: none; right: 196px; bottom: 48px; width: 40px; height: 40px; border-radius: 50%; font-size: 17px; padding: 0; border-color: #ff8a8a !important; }
+#bTonic { display: none; --x: 176px; --y: 2px; width: 52px; height: 52px; border-radius: 50%; font-size: 20px; padding: 0; border-color: #ff8a8a !important; }
 #bTonic.on { display: block; }
 #bTonic.cool { opacity: .45; }
 #bTonic em { position: absolute; right: -3px; bottom: -3px; font-style: normal; font-size: 10px; background: #0b1020; border: 1px solid #ff8a8a; border-radius: 8px; padding: 0 4px; color: #ffd0d0; }
@@ -551,7 +577,7 @@ body.boss #bChat { visibility: hidden; }
   #who { font-size: 10px; padding: 1px 6px; }
   /* the buttons become a rail of round icons down the right edge, under the map: thumbs reach them, the world stays clear */
   .trrow { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 7px; margin-top: 2px; }
-  .trrow button { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: 19px; line-height: 1; clip-path: none; }
+  .trrow button, .trrow #bChat { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: 20px; line-height: 1; clip-path: none; } /* thumb-sized */
   .trrow button span { display: none; }
   #mute { display: none; } /* sound lives in Settings on a phone */
   #bBuild.on { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(72, 245, 214, .6); }
@@ -562,9 +588,7 @@ body.boss #bChat { visibility: hidden; }
   #clock { font-size: 10px; }
   .quest { padding: 3px 7px; } .quest b { font-size: 11px; } .quest small { font-size: 10px; } .quest .nq { font-size: 10px; }
   #chat { width: min(62vw, 250px); } #chat .line { font-size: 10px; } #chat .line:nth-last-child(n+4) { display: none; }
-  #bossbar { top: auto; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(var(--sb) + 214px); width: min(70vw, 280px); }
-  /* the action cluster: a little bigger, and clear of the home bar */
-  #btns { zoom: calc(var(--ui, 1) * 1.08); bottom: calc(var(--sb) + 40px); }
+  #bossbar { top: auto; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(var(--sb) + 330px); width: min(70vw, 280px); } /* above the action cluster */
 }
 @media (max-width: 719px) and (orientation: landscape) { #bossbar { bottom: auto; top: calc(var(--st) + 8px); } #chat .line:nth-last-child(n+3) { display: none; } }
 
@@ -777,7 +801,7 @@ body.r3d #toast { clip-path: none; border-radius: 16px; border: 2px solid #fff; 
 body.r3d .slot { border-radius: 999px; padding: 3px 9px 3px 5px; font-weight: 800; font-size: 12px; border-width: 1px; } body.r3d .slot img { width: 20px; height: 20px; }
 body.r3d #btns button { border: 2px solid rgba(255, 255, 255, .75); background: radial-gradient(circle at 50% 30%, rgba(86, 104, 190, .92), rgba(40, 46, 100, .92)); box-shadow: 0 4px 12px rgba(0, 0, 0, .3); font-family: var(--soft); font-weight: 800; color: #fff; }
 body.r3d #bAtk { border: 3px solid #fff !important; background: radial-gradient(circle at 40% 28%, #ff8a96, #e23a58 70%) !important; box-shadow: 0 5px 0 #a3203a, 0 10px 20px rgba(0, 0, 0, .35) !important; }
-body.r3d #bAtk:active { transform: translateY(3px); box-shadow: 0 2px 0 #a3203a, 0 5px 10px rgba(0, 0, 0, .35) !important; }
+body.r3d #bAtk:active, body.r3d #bAtk.down { transform: translateY(3px); box-shadow: 0 2px 0 #a3203a, 0 5px 10px rgba(0, 0, 0, .35) !important; }
 body.r3d.building #bAtk { background: radial-gradient(circle at 40% 28%, #aefbed, #48f5d6 70%) !important; box-shadow: 0 5px 0 #24c5a8, 0 10px 20px rgba(0, 0, 0, .35) !important; color: #47300a; }
 body.r3d #bUse, body.r3d #bDash { border-radius: 999px; } body.r3d #bUse.hot { background: linear-gradient(180deg, #92f9e7, #48f5d6); color: #47300a; border-color: #fff !important; box-shadow: 0 4px 0 #24c5a8, 0 8px 16px rgba(0, 0, 0, .3) !important; }
 body.r3d #banner { background: linear-gradient(90deg, transparent, rgba(34, 42, 86, .78) 22%, rgba(34, 42, 86, .78) 78%, transparent); padding: 10px 0; }
@@ -905,3 +929,11 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 #map .mcb { flex: none; height: 42px; padding: 0 20px; border-radius: 999px; border: 0; font-weight: 800; font-size: 15px; color: #fff; background: linear-gradient(180deg, #4fd1c1, #2aa79b); box-shadow: 0 3px 0 #1f7f76; }
 #map .mcb.ghost { background: #e8e5dc; color: #5a6382; box-shadow: 0 3px 0 #cfcabd; }
 @media (hover: hover) { #map .mcard { bottom: 24px; } }
+
+/* landscape phones: the same buttons on a flatter, wider arc, so nothing climbs into the map corner */
+@media (orientation: landscape) and (max-height: 500px) {
+  #btns { width: 300px; height: 172px; }
+  #bAtk { --x: 0px; --y: 4px; } #bDash { --x: 100px; --y: 0px; } #bA1 { --x: 112px; --y: 72px; } #bA2 { --x: 58px; --y: 100px; } #bA3 { --x: 0px; --y: 108px; }
+  #bStorm { --x: 172px; --y: 68px; } #bUse { --x: 206px; --y: 14px; } #bTonic { --x: 232px; --y: 78px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .trrow button { min-height: 48px; min-width: 48px; } }
