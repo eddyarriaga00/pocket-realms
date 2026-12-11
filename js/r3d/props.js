@@ -206,6 +206,21 @@ export const box = (w, h, d, c, x, y, z) => mesh(geo(`b${w},${h},${d}`, () => ne
 export const cyl = (r0, r1, h, c, x, y, z, seg = 8) => mesh(geo(`c${r0},${r1},${h},${seg}`, () => new T.CylinderGeometry(r0, r1, h, seg)), M(c), x, y, z);
 export const sph = (r, c, x, y, z, ws = 12, hs = 9) => mesh(geo(`s${r},${ws},${hs}`, () => new T.SphereGeometry(r, ws, hs)), M(c), x, y, z);
 export const cone = (r, h, c, x, y, z, seg = 8) => mesh(geo(`k${r},${h},${seg}`, () => new T.ConeGeometry(r, h, seg)), M(c), x, y, z);
+// Fewer draw calls: a prop built from many little boxes is drawn as one mesh per material. Only plain, still parts are
+// merged (nothing named, tagged, skinned, instanced or multi-material, and nothing in `keep`), so anything code holds on to
+// in order to move or relight it stays its own mesh.
+const _bi = new T.Matrix4(), _bm = new T.Matrix4();
+export function bake(root, keep = []) {
+  const ks = new Set(); for (const k of keep.flat(3)) if (k && k.isObject3D) k.traverse(o => ks.add(o));
+  root.updateMatrixWorld(true); _bi.copy(root.matrixWorld).invert(); const sets = new Map();
+  root.traverse(o => { if (o === root || !o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.visible || o.name || o.children.length || ks.has(o) || o.morphTargetInfluences) return; for (const k in o.userData) return;
+    for (let q = o.parent; q && q !== root; q = q.parent) { if (!q.visible || q.name || ks.has(q)) return; for (const k in q.userData) return; }
+    const g = o.geometry; if (!g || !g.attributes.position || g.morphAttributes.position) return; if (o.matrixWorld.determinant() < 0) return;
+    const sig = o.material.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0) + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + o.renderOrder + (o.frustumCulled ? 1 : 0); let L = sets.get(sig); if (!L) sets.set(sig, L = []); L.push(o); });
+  for (const L of sets.values()) { if (L.length < 2) continue; const gs = L.map(o => o.geometry.clone().applyMatrix4(_bm.multiplyMatrices(_bi, o.matrixWorld))); let mg = null; try { mg = mergeGeometries(gs); } catch {} gs.forEach(g => g.dispose()); if (!mg) continue;
+    const m = new T.Mesh(mg, L[0].material); m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; m.renderOrder = L[0].renderOrder; m.frustumCulled = L[0].frustumCulled; for (const o of L) o.parent.remove(o); root.add(m); }
+  return root;
+}
 const grp = (...kids) => { const g = new T.Group(); for (const k of kids) if (k) g.add(k); return g; };
 const rot = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const scl = (o, x, y = x, z = x) => { o.scale.set(x, y, z); return o; };
@@ -335,7 +350,7 @@ export const STRUCT = {
   // a car that blew up: the same body, charred to near black, sat a little low on burst tyres
   wreck(o) { const g = cityPiece('car/' + o.model, 0.95, 0); if (!g) return null; g.rotation.y = o.yaw || 0; const m = g.children.find(q => q.isMesh); if (m) { m.material = wreckMat(m.material.map); m.position.y -= 0.06; m.rotation.z = 0.04; } return g; },
   tlight(o) { const g = cityPiece('roads/traffic-light', 5); if (g) g.rotation.y = ARM_ROT[o.face || 0]; return g; },
-  furn(o) { const f = FURN[o.kind]; if (!f) return null; const g = f(o); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
+  furn(o) { const f = FURN[o.kind]; if (!f) return null; const g = bake(f(o)); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
   lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
     const head = box(0.26, 0.3, 0.26, gm('#fff1c0'), 0, 2.05, 0), g = grp(cyl(0.12, 0.16, 0.2, tm(STONE_D), 0, 0.1, 0, 6), cyl(0.045, 0.06, 1.9, tm(IRON), 0, 1.05, 0, 6), box(0.36, 0.06, 0.36, tm(IRON), 0, 1.88, 0), head, cone(0.3, 0.22, tm(IRON), 0, 2.32, 0, 4)); let lit = null;
     g.userData.tick = () => { const n = G.clock && (G.clock.night || G.clock.t > 0.6); if (n !== lit) { lit = n; head.material = gm(n ? '#ffe9a0' : '#cfd6e6'); } }; g.userData.light = () => lit ? ['#ffcf7a', 3.4, 2.0, 8] : null; return g; },

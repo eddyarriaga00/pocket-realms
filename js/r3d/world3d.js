@@ -6,7 +6,7 @@ import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUt
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
-import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
+import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
@@ -50,11 +50,17 @@ export async function createR3D(G) {
   const camera = new T.PerspectiveCamera(48, 1, 0.3, 600);
   const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 1.4); scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+  { const sb = mobile ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); } // phones: shadows only near you, so fewer things are drawn into the shadow map sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
   let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0;
+  // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
+  // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
+  let tier = 0; const PR_MIN = mobile ? 0.6 : 0.8, PERF_KEY = 'pocketrealms.perf';
+  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { prK = Math.max(PR_MIN, Math.min(1, +q.k || 1)); tier = Math.max(0, Math.min(3, q.t | 0)); } } catch {}
+  const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ k: prK, t: tier })); } catch {} };
+  R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
-  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 2 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -106,7 +112,7 @@ export async function createR3D(G) {
   const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
     m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_G = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
-  const GRASSN = mobile ? 9000 : 15000;
+  const GRASSN = mobile ? 6000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => { s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
@@ -274,7 +280,7 @@ export async function createR3D(G) {
   }
   // trees, rocks and bushes: one instanced set per kind, refilled around you as you move. Once the nature kit has loaded
   // they are its models, a near copy and a lighter far one each; until then (and for stumps and ore) the drawn ones.
-  const KNEAR2 = (mobile ? 17 : 24) ** 2, TC = new T.Color(), TW = new T.Color(1, 1, 1);
+  const KNEAR2 = (mobile ? 12 : 24) ** 2, TC = new T.Color(), TW = new T.Color(1, 1, 1);
   function dropSet(m) { if (!m) return; if (m.removeFrom) m.removeFrom(land); else land.remove(m); }
   function makeNature() {
     kitIn = KIT.ready;
@@ -925,7 +931,7 @@ export async function createR3D(G) {
   const busFx = new Map(), stopFx = new Map();
   function busDraw(dt, t) {
     const L = G.buses || [], S = G.busStops || [], nk = NIGHT.value;
-    for (const q of S) { const d = Math.hypot(q.x - tgt.x, q.z - tgt.z); let F = stopFx.get(q.id); if (d > 70) { if (F) F.g.visible = false; continue; } if (!F) { F = buildStop(tm); F.g.position.set(q.x, hRaw(q.x, q.z), q.z); F.g.rotation.y = q.yaw; scene.add(F.g); stopFx.set(q.id, F); }
+    for (const q of S) { const d = Math.hypot(q.x - tgt.x, q.z - tgt.z); let F = stopFx.get(q.id); if (d > 70) { if (F) F.g.visible = false; continue; } if (!F) { F = buildStop(tm); bake(F.g, Object.values(F).filter(v => v !== F.g)); F.g.position.set(q.x, hRaw(q.x, q.z), q.z); F.g.rotation.y = q.yaw; scene.add(F.g); stopFx.set(q.id, F); }
       F.g.visible = !chunks || chunks.visAt(q.x, q.z); F.sign.rotation.y = cam.yaw - q.yaw; if (nk > 0.3 && d < 24 && F.g.visible) lightAt(q.x, hRaw(q.x, q.z) + 1.4, q.z, '#bff7ee', 1.1 * nk, 3.2); }
     for (const b of L) { let F = busFx.get(b.id); const d = Math.hypot(b.x - tgt.x, b.z - tgt.z); if (d > 90) { if (F) F.g.visible = false; continue; } if (!F) { F = buildBus(tm); scene.add(F.g); busFx.set(b.id, F); F.yaw = b.yaw; }
       F.yaw = lerpAng(F.yaw, b.yaw, Math.min(1, dt * 5)); F.g.position.set(b.x, hRaw(b.x, b.z) + 0.02, b.z); F.g.rotation.y = F.yaw; F.g.visible = b.rider || !chunks || chunks.visAt(b.x, b.z);
@@ -946,7 +952,7 @@ export async function createR3D(G) {
   const atmMap = new Map();
   function atmDraw(t) {
     const L = G.atms; if (!L || !L.length) { for (const F of atmMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
-    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = atmMap.get(q.id); if (d > 70) { if (F) F.g.visible = false; continue; } if (!F) { F = buildAtm(tm); F.g.position.set(q.x, hRaw(q.x, q.y), q.y); F.g.rotation.y = Math.atan2(q.fx, q.fy); scene.add(F.g); atmMap.set(q.id, F); }
+    for (const q of L) { const d = Math.hypot(q.x - tgt.x, q.y - tgt.z); let F = atmMap.get(q.id); if (d > 70) { if (F) F.g.visible = false; continue; } if (!F) { F = buildAtm(tm); bake(F.g, Object.values(F).filter(v => v !== F.g)); F.g.position.set(q.x, hRaw(q.x, q.y), q.y); F.g.rotation.y = Math.atan2(q.fx, q.fy); scene.add(F.g); atmMap.set(q.id, F); }
       F.g.visible = !chunks || chunks.visAt(q.x, q.y); F.scr.material.color.setHSL(0.46, 0.65, 0.55 + Math.sin(t * 2 + d) * 0.06); if (nk > 0.3 && d < 22 && F.g.visible) lightAt(q.x + q.fx * 0.6, hRaw(q.x, q.y) + 1.4, q.y + q.fy * 0.6, '#5fe0c8', 1.3 * nk, 3.5); }
   }
   const cashFx = []; let billGeo = null;
@@ -980,7 +986,7 @@ export async function createR3D(G) {
     const sign = new T.Mesh(new T.CircleGeometry(0.34, 32), new T.MeshBasicMaterial({ map: metroTex, toneMapped: false, side: T.DoubleSide })); sign.position.set(W / 2 + 0.28, 2.0, -L / 2 + 0.2); g.add(sign);
     const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff6ad5', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })); glow.position.copy(sign.position); glow.scale.setScalar(1.6); g.add(glow);
     // the stairs run along the sidewalk (kerb across them), the open end towards the plaza side of the block
-    g.position.set(q.x, hRaw(q.x, q.y), q.y); g.rotation.y = q.kx ? 0 : Math.PI / 2; if (q.kx > 0 || q.ky > 0) g.rotation.y += Math.PI; scene.add(g); return { g, sign, glow };
+    g.position.set(q.x, hRaw(q.x, q.y), q.y); g.rotation.y = q.kx ? 0 : Math.PI / 2; if (q.kx > 0 || q.ky > 0) g.rotation.y += Math.PI; bake(g, [sign, glow]); scene.add(g); return { g, sign, glow };
   }
   function metroDraw(t) {
     const L = G.metro; if (!L || !L.length) { for (const F of metroMap.values()) F.g.visible = false; return; } const nk = NIGHT.value;
@@ -1521,17 +1527,17 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
+    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > (mobile ? 26 : 40) * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
     if (look.avatar) { if (e !== G.P && !far) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || dP <= wearCut)) wear(c, look.avatar, e === G.P); else if (c.skin && e !== G.P && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 8 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 6 : 11));
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 9 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 3.5 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0; const WORN_MAX = mobile ? 6 : 14; let wantD = [], wearCut = Infinity;
+  let worn = 0; const WORN_MAX = mobile ? 3 : 14; let wantD = [], wearCut = Infinity;
   function wear(c, id, prime) {
     if (!prime && worn >= WORN_MAX) return;
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
@@ -1835,7 +1841,7 @@ export async function createR3D(G) {
           sc += h < y0 + 0.3 + d * 0.03 ? 1 : -2.2 * Math.min(1, (h - y0) / 3) * (d < 12 ? 2 : 1); if (tt <= WATER && d > 8) sc += 0.35; }
         if (sc > best) { best = sc; stage = { x, z, yaw }; } } }
     if (!stage) stage = { x: sx, z: sz + 3, yaw: 0 }; return stage; }
-  const viewD = () => (G.viewDist ? G.viewDist() : 46);
+  const viewD = () => (G.viewDist ? G.viewDist() : 46) * (tier >= 2 ? 0.8 : 1) * (mobile ? 0.9 : 1);
   // ?chunks: a little map of the island's squares. Bright: drawn now. Dim: in range but behind you. Dark: not loaded
   const chunkDbg = /[?&]chunks\b/.test(location.search) ? (() => { const c = document.createElement('canvas'); c.width = c.height = 176; c.style.cssText = 'position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 64px);width:132px;height:132px;z-index:50;border-radius:10px;pointer-events:none;box-shadow:0 2px 10px #0008'; document.body.appendChild(c); return c; })() : null;
   function drawChunks() {
@@ -1921,10 +1927,12 @@ export async function createR3D(G) {
       for (let ch = 0; ch < 3; ch++) im.data[o + ch] = lut[Math.min(255, Math.round(K.buf[i + ch] / al))]; im.data[o + 3] = K.buf[i + 3]; }
     x.putImageData(im, 0, 0); const url = cv.toDataURL('image/png'); shotCache.set(key, url); return url; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
-  api.postOn = () => { if (post) post.on = true; slowT = -1e9; };
+  let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; slowT = -1e9; };
   api.pdGhosts = () => pdGhosts.length;
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
+  api.scene = scene; api.camera = camera; api.T = T; api.R = R;
+  api.perf = () => ({ ...infoLast, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
@@ -2025,15 +2033,18 @@ export async function createR3D(G) {
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1);
   }
   function render() {
-    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
+    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // adaptive resolution: a long run of slow frames steps the resolution down a notch (never below 0.8), a long run of
     // fast ones steps it back up. One-off hitches (loading, a garbage collection) do not count, nor the first seconds
     if (G.started && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
       if (raw > 0.034) { slowT += raw; fastT = 0; } else if (raw < 0.02) { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); }
-      if (slowT > 2.5 && prK > 0.8) { prK = Math.max(0.8, prK - 0.1); slowT = 0; resize(); }
-      else if (slowT > 4 && post && post.on) { post.on = false; slowT = 0; } // still slow at the lowest resolution: drop the bloom pass
-      else if (fastT > 4 && prK < 1) { prK = Math.min(1, prK + 0.1); fastT = 0; resize(); } }
+      if (slowT > 1.6 && prK > PR_MIN) { prK = Math.max(PR_MIN, prK - 0.1); slowT = 0; resize(); perfSave(); }
+      else if (slowT > 3 && tier < 3) { tier++; slowT = 0; perfSave(); } // still slow at the lowest resolution: bloom goes, then shadows thin out, then go
+      else if (fastT > 5 && tier > 0) { tier--; fastT = 0; perfSave(); }
+      else if (fastT > 4 && prK < 1) { prK = Math.min(1, prK + 0.1); fastT = 0; resize(); perfSave(); } }
+    if (post && !postForce) post.on = tier < 1; if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
+    { const every = tier >= 2 ? 3 : mobile ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; } // phones redraw the shadow map every other frame: half the shadow cost, and nothing you can see
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
