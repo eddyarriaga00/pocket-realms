@@ -15,6 +15,18 @@ export function initWork(api) {
   const rank = id => { const n = W().done[id] || 0; let r = 0; while (r < 4 && n >= NEED[r + 1]) r++; return r; };
   const payK = id => 1 + rank(id) * 0.15;
   let cur = null, extras = [], hud = { key: '' };
+  // The hot list (GTA's import/export): every day a scrapyard out in one of the island towns wants three kinds of car, no
+  // questions asked. Take one off the street, drive it out along the road in one piece, and it pays by the state it arrives in.
+  const HOT = { sedan: ['Sedan', 90], 'sedan-sports': ['Sports sedan', 150], suv: ['SUV', 120], 'suv-luxury': ['Luxury SUV', 210], van: ['Van', 100], 'hatchback-sports': ['Hot hatch', 140], taxi: ['Taxi', 110], truck: ['Truck', 130], police: ['Police cruiser', 260] };
+  const hotDay = () => (api.day ? api.day() : 1) | 0;
+  function hot() { const d = hotDay(), s = W(); if (!s.hot || s.hot.day !== d) s.hot = { day: d, done: [] }; const ids = Object.keys(HOT), list = []; let h = (d * 2654435761) >>> 0;
+    while (list.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const id = ids[(h >>> 8) % ids.length]; if (!list.includes(id)) list.push(id); }
+    const Hs = api.towns ? api.towns() : [], H = Hs.length ? Hs[d % Hs.length] : null; return { list, done: s.hot.done, at: H ? { x: H.i + 9.5, y: H.j + 0.5 } : null, where: H ? H.name : '' }; }
+  function hotTick() { const c = api.carInfo && api.carInfo(); if (!c || c.mine || c.loan || c.bike || c.boat || cur) return; const h = hot(); if (!h.at || !h.list.includes(c.model) || h.done.includes(c.model)) return;
+    if (Math.hypot(P.x / T - h.at.x, P.y / T - h.at.y) > 3.2 || carSpeed() > 60) return;
+    const [name, base] = HOT[c.model], k = Math.max(0.3, Math.min(1, (c.hp ?? 100) / 100)), n = Math.round(base * k); h.done.push(c.model); api.takeCar(); give('coin', n, P.x, P.y - 30); gainXP(30); W().earned = (W().earned || 0) + n; sfx('coin');
+    banner('CAR DELIVERED', name.toUpperCase(), `${cash(n)} · ${k > 0.95 ? 'mint condition' : k > 0.6 ? 'a few dents' : 'barely rolling'} · ${h.done.length}/3 today`, 'level', 2800); if (h.done.length === 3) { const b = 120; give('coin', b, P.x, P.y - 40); toast(`🔧 Hot list cleared. Bonus ${cash(b)}.`, 3600); addGp(6); } if (markOf() && markOf().hot) setMark(null); save(); }
+
 
   // street names for the city grid: four avenues run north to south, four streets east to west
   const AVE = ['Kumo Ave', 'Sakura Ave', 'Hoshi Ave', 'Umi Ave'], ST = ['Kita St', 'Hikari St', 'Minami St', 'Tsuki St'];
@@ -64,7 +76,7 @@ export function initWork(api) {
     sfx('coin'); toast(`${J.ic} ${note} · +${cash(n)}`, 2600);
   }
   function tick(dt) {
-    if (!cur) return; const J = JOBS[cur.id]; cur.t += dt;
+    hotTick(); if (!cur) return; const J = JOBS[cur.id]; cur.t += dt;
     if (J.car && !inCar() && cur.stage === 'drop') { cur.out = (cur.out || 0) + dt; if (cur.out > 12) { toast('Your fare got out and walked. Shift over.', 3600); sfx('deny'); quit(true); return; } } else cur.out = 0;
     const slow = !inCar() || carSpeed() < 60;
     if (cur.id === 'courier') {
@@ -112,6 +124,9 @@ export function initWork(api) {
     const st = status();
     return `<div class="work">${st ? `<div class="wnow" style="--c:${st.col}"><i>${st.ic}</i><div><b>${esc(st.text)}</b><small>${esc(st.where || '')} · stop ${st.step}</small></div><button data-wroute>Route</button></div>` : ''}
       <div class="wstat"><span><b>${cash(s.earned || 0)}</b><small>earned</small></span><span><b>${Object.values(s.done).reduce((a, b) => a + b, 0)}</b><small>shifts</small></span></div>
+      ${(() => { const h = hot(); if (!h.at) return ''; return `<div class="wjob" style="--c:#ff6ad5"><div class="wj-top"><i>🔧</i><div><b>Hot list</b><small>${esc(h.where)} scrapyard · ${h.done.length}/3 today</small></div></div>
+        <p>Wanted today: ${h.list.map(id => h.done.includes(id) ? `<s>${HOT[id][0]}</s>` : `<b>${HOT[id][0]}</b> ${cash(HOT[id][1])}`).join(' · ')}. Take one off the street and drive it out there. Dents cost you.</p>
+        <div class="wj-foot"><span>Not your own cars · +${cash(120)} for all three</span><button data-whot>Route</button></div></div>`; })()}
       ${Object.entries(JOBS).map(([id, J]) => card(id, J)).join('')}</div>`;
   }
   function viewGps(places) {
@@ -123,10 +138,11 @@ export function initWork(api) {
     const t = e.target;
     const s = t.closest('[data-wstart]'); if (s) { start(s.dataset.wstart); return 'close'; }
     if (t.closest('[data-wq]')) { quit(); return 'render'; }
+    if (t.closest('[data-whot]')) { const h = hot(); if (h.at) { setMark({ x: h.at.x, y: h.at.y, hot: 1, label: h.where + ' scrapyard' }); sfx('quest'); toast(`Route set: ${h.where} scrapyard`); } return 'close'; }
     if (t.closest('[data-wroute]')) { if (cur) mark(cur.at.x, cur.at.y, cur.label); return 'close'; }
     if (t.closest('[data-gclear]')) { setMark(null); sfx('ui'); return 'render'; }
     const g = t.closest('[data-gto]'); if (g) { const p = places[+g.dataset.gto]; if (p) { setMark({ x: p.x, y: p.y, label: p.name }); sfx('quest'); toast(`Route set: ${p.name}`); } return 'close'; }
     return null;
   }
-  return { tick, status, start, quit, viewWork, viewGps, click, address, street, get extras() { return extras; }, get cur() { return cur; }, JOBS };
+  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, get extras() { return extras; }, get cur() { return cur; }, JOBS };
 }
