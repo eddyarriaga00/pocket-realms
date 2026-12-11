@@ -608,6 +608,8 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
 { const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
   hb.addEventListener('touchstart', pick, { passive: false }); hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
+let useMoreT = 0, useMoreK = '', useMoreL = [];
+$('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
 tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
@@ -1599,6 +1601,11 @@ function enterFloor(f) {
 /* ---------- use: ring, cook, feed, eat ---------- */
 function nearest(type, x, y, r) { let best = null, bd = r; nearObjects(x, y, r, o => { if (o.type === type && !o.gone) { const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; best = o; } } }); return best; }
 let curUse = null; const grappleOk = () => FLOOR === 1 && cityFloor() && !boss && !P.car && !P.riding && !P.sit && !trial && !duel && !P.dead && inCityPx(P.x, P.y, 0) && !(KON.inside || SUB.inside || HOME.inside || ROOM.inside);
+// Everything in reach, not just the first thing: the main button shows the nearest action, and the others stack above it.
+let useSkip = null; const useKey = a => a.k + '|' + useLabel(a).join('|'), useOk = a => !!a && !(useSkip && useSkip.has(useKey(a)));
+const USE_SOLO = new Set(['Eat', 'Exit', 'Stand', 'Reel!', 'Wait…', 'Washing', 'Land', 'Leap', 'Gliding', 'Plunging', 'Zipping', 'Climbing', 'Bus stop', 'Get out']);
+function useMore(first) { if (USE_SOLO.has(first.k) || KON.inside || SUB.inside || HOME.inside || ROOM.inside) return []; const out = []; useSkip = new Set([useKey(first)]);
+  try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
@@ -1606,57 +1613,57 @@ function useAction() {
   if (ROOM.inside) return ROOM.action() || { k: 'Eat' };
   if (BUS.riding) return { k: 'Bus stop', sub: `Next: ${BUS.nextName()}` };
   if (CAB.riding) return { k: 'Get out', sub: 'Pay the meter' };
-  { const cb = !boss && !P.car && CAB.nearCab(); if (cb) return { k: 'Get in', cb, sub: 'Your Aozora Cab' }; }
+  { const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
-  if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; return { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; }
+  if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
   const bell = nearest('bell', P.x, P.y, 26);
-  if (bell && !boss) return { k: 'Ring', bell };
-  if (fishing) return { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' };
-  if (P.car && !P.car.loan && !P.car.bike && !P.car.boat && TUNE.near()) return { k: 'Tune' };
-  if (WASH.busy) return { k: 'Washing', sub: 'Sit tight' };
-  if (WASH.near()) return WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' };
-  if (P.car) return { k: 'Exit' };
-  { const hb = HEIST.near(); if (hb) return { k: 'Grab cash', hb }; }
-  { const cb = !boss && CHESTS.near(); if (cb) return { k: 'Open chest', cb }; }
-  { const tq = !boss && !P.pk && TTR.near(); if (tq) return { k: 'Time trial', tq }; }
-  { const tg = !boss && !P.pk && TAGS.near(); if (tg) return { k: 'Spray', tg }; }
-  { const H = !boss && !P.car && cityFloor() && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].door.x - P.x, H[i].door.y - P.y) < 22) return HOME.doorAction(H[i], i); } // the houses for sale
-  { const ms = !boss && !P.pk && !P.car && METRO.near(); if (ms) return { k: 'Metro', ms }; }
-  { const atm = !boss && !P.pk && !P.car && MONEY.near(() => METRO.all()); if (atm) return { k: 'ATM', atm }; }
-  { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) return { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; }
-  if (P.sit) return { k: 'Stand' };
-  { const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) return { k: 'Drink', vm }; }
-  { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) return { k: 'Sit', bn }; }
-  { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) return { k: 'Order', fs }; }
-  { const rs = !boss && RESCUE.action(); if (rs) return rs; } // a cat on the roof, a kid on the street
-  { const gt = grappleOk() && (!P.pk || P.pk.mode === 'roof' || P.pk.mode === 'glide') && PK.grappleTarget(P.angle); if (gt && P.pk) return { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; }
-  if (P.pk) return { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' };
-  const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) return { k: 'Talk', np };
-  { const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) return { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; } // anyone on the pavement
-  { const an = !boss && FAUNA.pettable(); if (an) return { k: 'Pet', an }; }
-  { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) return { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; } // a car in traffic: pull the driver out
-  { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) return { k: 'Drive', cr }; }
-  { const hs = !boss && world.town && world.town.houses.find(h => h.kind === 'store' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) return { k: 'Shop', hs, sub: 'Aozora Mart' }; }
-  { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings()); if (rm) return rm; } // every other building downtown has a door you can walk through
-  { const b = FLOOR === 1 && !boss && !P.riding && PK.wallAhead(P.angle, 12); if (b) return { k: 'Climb', b }; }
-  const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) return { k: 'Trial', ta };
-  const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) return { k: 'Open', ca };
+  if (bell && !boss) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
+  if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
+  if (P.car && !P.car.loan && !P.car.bike && !P.car.boat && TUNE.near()) { const _a = { k: 'Tune' }; if (useOk(_a)) return _a; }
+  if (WASH.busy) { const _a = { k: 'Washing', sub: 'Sit tight' }; if (useOk(_a)) return _a; }
+  if (WASH.near()) { const _a = WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' }; if (useOk(_a)) return _a; }
+  if (P.car) { const _a = { k: 'Exit' }; if (useOk(_a)) return _a; }
+  { const hb = HEIST.near(); if (hb) { const _a = { k: 'Grab cash', hb }; if (useOk(_a)) return _a; } }
+  { const cb = !boss && CHESTS.near(); if (cb) { const _a = { k: 'Open chest', cb }; if (useOk(_a)) return _a; } }
+  { const tq = !boss && !P.pk && TTR.near(); if (tq) { const _a = { k: 'Time trial', tq }; if (useOk(_a)) return _a; } }
+  { const tg = !boss && !P.pk && TAGS.near(); if (tg) { const _a = { k: 'Spray', tg }; if (useOk(_a)) return _a; } }
+  { const H = !boss && !P.car && cityFloor() && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].door.x - P.x, H[i].door.y - P.y) < 22) { const _a = HOME.doorAction(H[i], i); if (useOk(_a)) return _a; } } // the houses for sale
+  { const ms = !boss && !P.pk && !P.car && METRO.near(); if (ms) { const _a = { k: 'Metro', ms }; if (useOk(_a)) return _a; } }
+  { const atm = !boss && !P.pk && !P.car && MONEY.near(() => METRO.all()); if (atm) { const _a = { k: 'ATM', atm }; if (useOk(_a)) return _a; } }
+  { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) { const _a = { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; if (useOk(_a)) return _a; } }
+  if (P.sit) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
+  { const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
+  { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) { const _a = { k: 'Sit', bn }; if (useOk(_a)) return _a; } }
+  { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
+  { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
+  { const gt = grappleOk() && (!P.pk || P.pk.mode === 'roof' || P.pk.mode === 'glide') && PK.grappleTarget(P.angle); if (gt && P.pk) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } }
+  if (P.pk) { const _a = { k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' }; if (useOk(_a)) return _a; }
+  const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
+  { const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
+  { const an = !boss && FAUNA.pettable(); if (an) { const _a = { k: 'Pet', an }; if (useOk(_a)) return _a; } }
+  { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) { const _a = { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; if (useOk(_a)) return _a; } } // a car in traffic: pull the driver out
+  { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) { const _a = { k: 'Drive', cr }; if (useOk(_a)) return _a; } }
+  { const hs = !boss && world.town && world.town.houses.find(h => h.kind === 'store' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) { const _a = { k: 'Shop', hs, sub: 'Aozora Mart' }; if (useOk(_a)) return _a; } }
+  { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings()); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
+  { const b = FLOOR === 1 && !boss && !P.riding && PK.wallAhead(P.angle, 12); if (b) { const _a = { k: 'Climb', b }; if (useOk(_a)) return _a; } }
+  const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) { const _a = { k: 'Trial', ta }; if (useOk(_a)) return _a; }
+  const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) { const _a = { k: 'Open', ca }; if (useOk(_a)) return _a; }
   const qb = nearest('qboard', P.x, P.y, 30);
-  if (qb) return { k: 'Jobs', qb };
+  if (qb) { const _a = { k: 'Jobs', qb }; if (useOk(_a)) return _a; }
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
-  if (ch) return { k: 'Chest', ch };
+  if (ch) { const _a = { k: 'Chest', ch }; if (useOk(_a)) return _a; }
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
-  if (plot) return { k: 'Pick', plot };
+  if (plot) { const _a = { k: 'Pick', plot }; if (useOk(_a)) return _a; }
   const hb = clock.night && !boss && walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26);
-  if (hb) return { k: 'Sleep', hb };
+  if (hb) { const _a = { k: 'Sleep', hb }; if (useOk(_a)) return _a; }
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
-  const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) return { k: 'Cook all', fz }; if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) return { k: 'Smelt', fz };
-  const sg = near('sign'); if (sg) return { k: 'Write', sg };
+  const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) { const _a = { k: 'Cook all', fz }; if (useOk(_a)) return _a; } if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) { const _a = { k: 'Smelt', fz }; if (useOk(_a)) return _a; }
+  const sg = near('sign'); if (sg) { const _a = { k: 'Write', sg }; if (useOk(_a)) return _a; }
   const fire = nearest('fire', P.x, P.y, 26);
-  if (fire && (P.inv.meat > 0 || P.inv.fish > 0) && fire.fuel > 0) return { k: 'Cook', fire };
-  if (fire && P.inv.wood > 0 && fire.fuel < 75) return { k: 'Feed', fire };
-  if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) return { k: 'Fish', w }; }
-  { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) return { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; } // nothing else to do here: the grapple line is ready
+  if (fire && (P.inv.meat > 0 || P.inv.fish > 0) && fire.fuel > 0) { const _a = { k: 'Cook', fire }; if (useOk(_a)) return _a; }
+  if (fire && P.inv.wood > 0 && fire.fuel < 75) { const _a = { k: 'Feed', fire }; if (useOk(_a)) return _a; }
+  if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) { const _a = { k: 'Fish', w }; if (useOk(_a)) return _a; } }
+  { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
   return { k: 'Eat' };
 }
 function use(a0) {
@@ -3318,7 +3325,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.85.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.86.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4081,6 +4088,8 @@ function hud(dt) {
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
     b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
     b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
+  if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = M.map(useKey).join('~'); useMoreL = M;
+    if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.innerHTML = M.map((m, i) => { const L = useLabel(m); return `<button data-um="${i}" aria-label="${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
   padTick();
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   else if (WB.fight) { $('#bossHp').style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }

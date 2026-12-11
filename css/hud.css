@@ -89,7 +89,7 @@ body.r3d #btns #bAtk:active, body.r3d #btns #bAtk.down { transform: scale(.94); 
 #bAtk .ic { width: 34px; height: 34px; stroke-width: 2.2; } #bAtk .ic.b { display: none; }
 body.building #bAtk .ic.a { display: none; } body.building #bAtk .ic.b { display: block; }
 body.r3d.building #btns #bAtk { background: radial-gradient(circle at 50% 32%, rgba(95, 224, 200, .55), rgba(14, 18, 34, .8) 72%) !important; box-shadow: 0 0 0 4px rgba(95, 224, 200, .22), 0 8px 22px rgba(0, 0, 0, .35) !important; color: #fff; }
-#bDash { --x: 132px; --y: 28px; width: 50px; height: 50px; border-radius: 50%; }
+#bDash { --x: 140px; --y: 28px; width: 50px; height: 50px; border-radius: 50%; }
 #bJump { --x: 29px; --y: 207px; width: 48px; height: 48px; border-radius: 50%; }
 #bSprint { --x: 98px; --y: 196px; width: 44px; height: 44px; border-radius: 50%; }
 body.r3d #btns #bSprint.on { color: #0b1020; background: linear-gradient(160deg, #8ef3df, #3fd6b4); border-color: #fff; box-shadow: 0 0 16px rgba(95, 224, 200, .6); }
@@ -108,7 +108,7 @@ body.r3d #btns .art.ready { border-color: color-mix(in srgb, var(--ac) 70%, #fff
 body.r3d #btns .art.locked { filter: grayscale(1) brightness(.6); } body.r3d #btns .art.locked::after { opacity: .3; }
 #btns .art.locked span::after { content: ''; position: absolute; left: 75%; top: -60%; width: 12px; height: 12px; filter: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6ebf5' stroke-width='2.6' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2.5'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center / contain no-repeat; }
-#bA1 { --x: 118px; --y: 80px; } #bA2 { --x: 80px; --y: 118px; } #bA3 { --x: 28px; --y: 132px; }
+#bA1 { --x: 125px; --y: 84px; } #bA2 { --x: 84px; --y: 125px; } #bA3 { --x: 28px; --y: 140px; } /* an even arc round the attack button, 8px apart */
 /* burst: charges with your hits; the ring and the fill rise together and it pulses when full */
 body.r3d #btns #bStorm { --x: 150px; --y: 150px; width: 60px; height: 60px; border-radius: 50%; overflow: visible; color: #fff !important; background: rgba(10, 14, 26, .6) !important; }
 #bStorm .fill { position: absolute; inset: 4px; border-radius: 50%; background: linear-gradient(to top, color-mix(in srgb, var(--bc, #ff7aa8) 55%, transparent) var(--c, 0%), transparent 0); pointer-events: none; }
@@ -1381,3 +1381,24 @@ body.driving #bRadio{top:calc(356px + env(safe-area-inset-top))}
 .cvOpts i{font-style:normal;font-size:17px;width:22px;text-align:center;flex:none}.cvOpts span{flex:1;line-height:1.3}
 .cvOpts em{font-style:normal;font-size:11px;font-weight:700;padding:3px 7px;border-radius:9px;background:rgba(0,0,0,.3);color:var(--t);flex:none}
 #talkBtns .cvGo{background:linear-gradient(135deg,#ff6ad5,#b57aff);color:#fff;border:0}
+
+/* zoom lives on the left edge, mid-screen: clear of the hero portraits and the action button */
+#zoomPill{position:fixed;left:calc(var(--sl,0px) + 8px);top:50%;transform:translateY(-50%);z-index:6;opacity:.8}
+body.lefty #zoomPill{left:auto;right:calc(var(--sr,0px) + 8px)}
+#zoomPill button{width:36px;height:36px}
+body.driving #zoomPill,body.scene #zoomPill,body.building #zoomPill{visibility:hidden}
+/* more actions in reach: compact chips stacked above the main action button, left of the hero column */
+#useMore{position:absolute;right:4px;bottom:322px;display:none;flex-direction:column-reverse;align-items:flex-end;gap:6px;pointer-events:none}
+#useMore.on{display:flex}
+body.lefty #useMore{right:auto;left:4px;align-items:flex-start}
+body.r3d #btns #useMore button{position:static;display:flex;align-items:center;gap:7px;height:40px;min-width:44px;max-width:200px;padding:0 12px 0 5px;border-radius:999px;background:rgba(10,14,26,.72);border:1px solid rgba(255,255,255,.26);box-shadow:0 6px 16px rgba(0,0,0,.3);color:#fff;pointer-events:auto;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:usepop .3s cubic-bezier(.3,1.5,.5,1)}
+#useMore button i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#c9a3ff,#ff8fdc);color:#1a1030;font-style:normal}
+#useMore button i .ic{width:16px;height:16px;stroke-width:2.2}
+#useMore button b{font:800 12.5px var(--sans,system-ui);white-space:nowrap}
+#useMore button small{font:600 9.5px var(--sans,system-ui);color:rgba(225,232,248,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:84px}
+#useMore button:active{transform:scale(.95);border-color:#ff8fdc}
+body.driving #useMore,body.cut #useMore,body.scene #useMore{display:none}
+/* short phones: the hero portraits go two by two, so the column never reaches the action buttons */
+@media (orientation: portrait) and (max-height: 760px) { #heroes{grid-template-columns:repeat(2,auto);gap:5px} #heroes .pty{width:38px;height:38px} }
+body.scene #banner,body.cut #banner{visibility:hidden} /* banners wait out cutscenes instead of drawing over them */
+@media (orientation: portrait) and (max-height: 760px) { #useMore{right:92px} #useMore button small{display:none} }

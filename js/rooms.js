@@ -8,104 +8,118 @@ export const RW = 14, RH = 10, RDOOR = 7;
 // a layout: name, floor and wall look, pieces [type, x, y, w, d, opts] (centre, size, in tiles), and people
 // opts: walk (not solid), act { k, sub, do } (what you can do there), col, rot, wall (on the north wall), n (count)
 const L = {
-  guild: { name: 'Hunter Association', sub: 'Aozora branch', floor: 'marble', wall: '#e9edf5', acc: '#5fe0c8', pieces: [
+  guild: { name: 'Hunter Association', sub: 'Aozora branch', floor: 'marble', wall: '#e9edf5', acc: '#5fe0c8', clutter: ['cup', 'phone', 'book'], pieces: [
     ['counter', 7, 2.3, 5.2, 0.8, { col: '#2a3150', act: { k: 'Jobs', sub: 'Agency reception', do: 'guild' } }],
     ['board', 2.6, 0.12, 3.2, 0.2, { wall: 1, act: { k: 'Board', sub: 'Gate notices & jobs', do: 'guild' } }],
     ['screen', 11.4, 0.12, 3.2, 0.2, { wall: 1, text: 'HUNTER RANKINGS', act: { k: 'Rankings', sub: 'Where you stand', do: 'rank' } }],
     ['sofa', 2.4, 6.6, 2.8, 0.9, { col: '#3a4f7a', act: { k: 'Sit', sub: 'Lobby couch', do: 'sit' } }], ['table', 2.4, 5.3, 1.4, 0.7, { low: 1 }],
     ['sofa', 11.6, 6.6, 2.8, 0.9, { col: '#3a4f7a', act: { k: 'Sit', sub: 'Lobby couch', do: 'sit' } }], ['table', 11.6, 5.3, 1.4, 0.7, { low: 1 }],
     ['rug', 7, 5.6, 4.5, 3, { walk: 1, col: '#5fe0c8' }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['pillar', 4.2, 4.3, 0.5, 0.5, {}], ['pillar', 9.8, 4.3, 0.5, 0.5, {}],
-    ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'HUNTER ASSOCIATION' }]],
+    ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'HUNTER ASSOCIATION' }],
+    ['fridge', 13.4, 2.1, 0.9, 0.7, { glass: 1, text: 'DRINKS' }], ['tv', 0.12, 4.0, 0.2, 1.6, { side: 'w', wall: 1, show: 'news' }], ['poster', 13.88, 3.6, 0.2, 0.7, { side: 'e', wall: 1, kind: 'anime' }], ['poster', 13.88, 7.8, 0.2, 0.7, { side: 'e', wall: 1, kind: 'map' }], ['bulbs', 7, 5.6, 0, 0, { walk: 1, n: 3, span: 1.5, shade: '#2a3150' }]],
     people: [['Receptionist Aya', 7, 1.4, 0, { hair: 'ink', style: 'bob' }, { shirt: '#ffffff', coat: '#2a3150', trim: '#5fe0c8' }, ['Welcome, hunter. Jobs are posted at the desk.', 'Gates only open outside the city. Stay sharp out there.']],
       ['Hunter Ren', 10.8, 4.9, 2.2, { hair: 'silver', style: 'spiky' }, { coat: '#3a2a6e' }, ['Heard an S-rank cleared a Gate solo last night.', 'Bring tonics. Always.']], ['Hunter Mio', 3.4, 4.6, -2.2, { hair: 'rose', style: 'ponytail' }, { coat: '#5a1f6e' }, ['Rift raids need a party. Want in?']]] },
-  inn: { name: 'Hotel Aozora', sub: 'Rooms, lounge, a hot meal', floor: 'carpet', wall: '#f3ece4', acc: '#b57aff', pieces: [
+  inn: { name: 'Hotel Aozora', sub: 'Rooms, lounge, a hot meal', floor: 'carpet', wall: '#f3ece4', acc: '#b57aff', clutter: ['cup', 'plate', 'phone'], counter: ['cup', 'bottle', 'phone'], pieces: [
     ['counter', 3.6, 2.2, 4, 0.8, { col: '#6a4a3a', act: { k: 'Check in', sub: 'A room and a hot meal', do: 'legacy:Rest' } }],
     ['counter', 11.3, 2.2, 4, 0.8, { col: '#2a2f3c', act: { k: 'Lounge', sub: 'Drinks & light meals', do: 'menu:bar' } }],
     ['elevator', 7.4, 0.12, 1.8, 0.2, { wall: 1, act: { k: 'Elevator', sub: 'Guest floors', do: 'line:Guest floors only. Your key card works on 4.' } }],
     ['chair', 2.2, 6.2, 0.9, 0.9, { col: '#8a5ad8', act: { k: 'Sit', sub: 'Armchair', do: 'sit' } }], ['chair', 4.4, 6.2, 0.9, 0.9, { col: '#8a5ad8', act: { k: 'Sit', sub: 'Armchair', do: 'sit' } }], ['table', 3.3, 6.2, 0.9, 0.9, { low: 1, round: 1 }],
     ['stool', 10, 3.3, 0.5, 0.5, {}], ['stool', 11.2, 3.3, 0.5, 0.5, {}], ['stool', 12.4, 3.3, 0.5, 0.5, {}],
     ['cart', 9.6, 7.4, 1, 0.6, { act: { k: 'Luggage', sub: 'Not yours', do: 'line:A bellhop waves you off. "Not yours, hunter."' } }], ['rug', 7, 5.8, 3.4, 4.6, { walk: 1, col: '#8a3a6a' }],
-    ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['plant', 6.2, 0.6, 0.5, 0.5, {}], ['logo', 3.6, 0.12, 3, 0.2, { wall: 1, text: 'HOTEL AOZORA' }]],
+    ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['plant', 6.2, 0.6, 0.5, 0.5, {}], ['logo', 3.6, 0.12, 3, 0.2, { wall: 1, text: 'HOTEL AOZORA' }],
+    ['barshelf', 11.3, 0.12, 3.4, 0.2, { wall: 1, glow: '#3a2a6e' }], ['icemaker', 13.45, 0.65, 0.7, 0.65, {}], ['tv', 0.12, 6.2, 0.2, 1.5, { side: 'w', wall: 1, show: 'anime' }], ['bulbs', 3.3, 6.2, 0, 0, { walk: 1, n: 1, shade: '#b57aff' }], ['bulbs', 11.3, 3.1, 0, 0, { walk: 1, n: 3, span: 1.2, col: '#ffd6f2' }], ['poster', 13.88, 5.6, 0.2, 0.7, { side: 'e', wall: 1, kind: 'idol' }]],
     people: [['Concierge Sato', 3.6, 1.4, 0, { hair: 'silver', style: 'spiky' }, { shirt: '#ffffff', coat: '#3a2a4e', trim: '#b57aff' }, ['Welcome to Hotel Aozora. A room for the night?']],
       ['Bartender Kei', 11.3, 1.4, 0, { hair: 'ink', style: 'spiky' }, { shirt: '#ffffff', coat: '#16181f', trim: '#ff6ad5' }, ['Melon float? House special.']], ['Guest', 12.2, 6.8, -1.2, { hair: 'chestnut', style: 'long' }, { coat: '#c9d2e4' }, ['The view from floor 12 is unreal.']]] },
   smith: { name: 'Workshop', sub: 'Forge, tools, gear', floor: 'concrete', wall: '#c9cfd8', acc: '#ff8a5a', pieces: [
     ['forge', 2.4, 1.4, 2.6, 1.6, { act: { k: 'Forge', sub: 'Craft and upgrade', do: 'legacy:Forge' } }],
     ['bench', 7.2, 1.0, 3.6, 0.9, { act: { k: 'Workbench', sub: 'Craft and upgrade', do: 'legacy:Forge' } }], ['toolwall', 11.6, 0.12, 3.6, 0.2, { wall: 1 }],
     ['anvil', 4.6, 4.2, 0.9, 0.6, { act: { k: 'Anvil', sub: 'Hammer something', do: 'anvil' } }], ['shelf', 13.3, 4.8, 0.7, 3.4, { fill: 'parts' }], ['shelf', 0.6, 5.6, 0.7, 3, { fill: 'parts' }],
-    ['bike', 9.6, 5.6, 2.4, 0.9, { act: { k: 'Motorbike', sub: 'Half rebuilt', do: 'line:Someone is rebuilding a Kaze 250 here. Nice.' } }], ['crate', 12.6, 8.8, 0.9, 0.9, {}], ['crate', 1.4, 8.8, 0.9, 0.9, {}], ['logo', 7, 0.12, 2.6, 0.2, { wall: 1, text: 'WORKSHOP' }]],
+    ['bike', 9.6, 5.6, 2.4, 0.9, { act: { k: 'Motorbike', sub: 'Half rebuilt', do: 'line:Someone is rebuilding a Kaze 250 here. Nice.' } }], ['crate', 12.6, 8.8, 0.9, 0.9, {}], ['crate', 1.4, 8.8, 0.9, 0.9, {}], ['logo', 7, 0.12, 2.6, 0.2, { wall: 1, text: 'WORKSHOP' }],
+    ['fridge', 13.4, 2.05, 0.8, 0.65, { col: '#c9d2e4' }], ['cables', 4.0, 2.7, 0, 0, { walk: 1, to: [2.6, 2.3], more: [[6.2, 1.6]] }], ['bulbs', 7, 4.6, 0, 0, { walk: 1, n: 3, span: 2, shade: '#2a2f3c' }], ['poster', 0.12, 2.9, 0.2, 0.7, { side: 'w', wall: 1, kind: 'band' }], ['shoes', 10.8, 9.3, 0.9, 0.3, { walk: 1 }]],
     people: [['Smith Goro', 5.4, 3.4, 2.4, { hair: 'chestnut', style: 'spiky' }, { shirt: '#3a4152', coat: '#5a4a3a', trim: '#ff8a5a', cap: '#2a2f3c' }, ['Bring me ore, I make you something sharp.', 'Mind the forge. It bites.']]] },
   school: { name: 'Aozora Academy', sub: 'Classes that stick', floor: 'wood', wall: '#eef2e6', acc: '#7aa8ff', pieces: [
     ['chalkboard', 7, 0.12, 6, 0.2, { wall: 1, act: { k: 'Classes', sub: 'The timetable', do: 'legacy:Academy' } }],
     ['desk', 7, 2.0, 2.2, 0.8, { col: '#a87a52', act: { k: 'Enrol', sub: 'Teacher’s desk', do: 'legacy:Academy' } }],
     ...[3.6, 7, 10.4].flatMap(x => [4.4, 6.2, 8.0].map(y => ['sdesk', x, y, 1.3, 0.7, { act: { k: 'Sit', sub: 'Student desk', do: 'sit' } }])),
-    ['locker', 0.45, 5.4, 0.7, 5, { col: '#7aa8ff' }], ['shelf', 13.5, 4.4, 0.7, 3, { fill: 'books' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}]],
+    ['locker', 0.45, 5.4, 0.7, 5, { col: '#7aa8ff' }], ['shelf', 13.5, 4.4, 0.7, 3, { fill: 'books' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}],
+    ['poster', 1.6, 0.12, 0.7, 0.2, { wall: 1, kind: 'study' }], ['poster', 12.4, 0.12, 0.7, 0.2, { wall: 1, kind: 'map' }], ['shoes', 12.0, 9.3, 1.6, 0.36, { rack: 1 }], ['tv', 13.88, 7.6, 0.2, 1.3, { side: 'e', wall: 1, show: 'anime' }]],
     people: [['Ms. Hayase', 7.6, 1.2, 0, { hair: 'azure', style: 'long' }, { shirt: '#ffffff', coat: '#2a3f6e' }, ['Class is in session. Sit, or enrol at my desk.']],
       ['Student', 3.6, 5.0, Math.PI, { hair: 'ink', style: 'twin' }, { shirt: '#ffffff', coat: '#2a3150' }, ['Is this on the test?']], ['Student', 10.4, 6.8, Math.PI, { hair: 'moss', style: 'spiky' }, { shirt: '#ffffff', coat: '#2a3150' }, ['zzz…']]] },
-  library: { name: 'City Library', sub: 'Books, lore, quiet', floor: 'wood', wall: '#efe6da', acc: '#a77bff', pieces: [
+  library: { name: 'City Library', sub: 'Books, lore, quiet', floor: 'wood', wall: '#efe6da', acc: '#a77bff', clutter: ['book', 'cup', 'laptop', 'phone'], counter: ['book', 'cup', 'phone'], pieces: [
     ...[1.6, 3.6, 5.6].map(y => ['shelf', 3.2, y, 4.6, 0.55, { fill: 'books', act: { k: 'Read', sub: 'Browse the stacks', do: 'read' } }]),
     ['shelf', 0.45, 7.8, 0.7, 3.6, { fill: 'books', act: { k: 'Read', sub: 'Browse the stacks', do: 'read' } }],
     ['counter', 10.6, 1.8, 3.6, 0.8, { col: '#6a4a3a', act: { k: 'Librarian', sub: 'Study & borrow', do: 'legacy:Library' } }],
     ['table', 9.4, 6.0, 2.2, 1.1, { lamp: 1, act: { k: 'Study', sub: 'Reading table', do: 'legacy:Library' } }], ['table', 12.4, 6.0, 1.6, 1.1, { lamp: 1, act: { k: 'Study', sub: 'Reading table', do: 'legacy:Library' } }],
-    ['chair', 9.0, 7.0, 0.6, 0.6, {}], ['chair', 9.9, 7.0, 0.6, 0.6, {}], ['chair', 12.4, 7.0, 0.6, 0.6, {}], ['rug', 11, 6.2, 5, 3, { walk: 1, col: '#5a4a8a' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['globe', 7.6, 8.6, 0.6, 0.6, { act: { k: 'Globe', sub: 'Spin it', do: 'line:You spin the globe. Your finger lands on… the sea, again.' } }]],
+    ['chair', 9.0, 7.0, 0.6, 0.6, {}], ['chair', 9.9, 7.0, 0.6, 0.6, {}], ['chair', 12.4, 7.0, 0.6, 0.6, {}], ['rug', 11, 6.2, 5, 3, { walk: 1, col: '#5a4a8a' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['globe', 7.6, 8.6, 0.6, 0.6, { act: { k: 'Globe', sub: 'Spin it', do: 'line:You spin the globe. Your finger lands on… the sea, again.' } }],
+    ['bulbs', 9.4, 6, 0, 0, { walk: 1, n: 2, span: 1, shade: '#3a5f4a' }], ['bulbs', 12.4, 6, 0, 0, { walk: 1, n: 1, shade: '#3a5f4a' }], ['poster', 13.88, 3.4, 0.2, 0.7, { side: 'e', wall: 1, kind: 'study' }], ['pc', 6.9, 0.7, 1.3, 0.7, { chair: '#5a4a8a' }]],
     people: [['Librarian Fumi', 10.6, 1.0, 0, { hair: 'silver', style: 'bob' }, { shirt: '#ffffff', coat: '#5a4a8a' }, ['Shh. Books on the left, study tables on the right.']], ['Reader', 12.4, 6.9, Math.PI, { hair: 'chestnut', style: 'ponytail' }, { coat: '#c9d2e4' }, ['…']]] },
-  hospital: { name: 'Aozora General', sub: 'Treatment, pharmacy', floor: 'tile', wall: '#f2f6f8', acc: '#ff6a8a', pieces: [
+  hospital: { name: 'Aozora General', sub: 'Treatment, pharmacy', floor: 'tile', wall: '#f2f6f8', acc: '#ff6a8a', clutter: ['cup', 'phone', 'book'], counter: ['cup', 'phone', 'book'], pieces: [
     ['counter', 5.2, 2.2, 4.4, 0.8, { col: '#e8eef8', act: { k: 'Reception', sub: 'Treatment & pharmacy', do: 'legacy:Hospital' } }],
     ...[1.8, 4.6, 7.4].map(y => ['hbed', 12.6, y, 1.2, 2.1, { act: { k: 'Lie down', sub: 'Full treatment · $20', do: 'bed' } }]), ...[3.2, 6.0].map(y => ['curtain', 12.6, y, 2.2, 0.1, {}]),
     ...[2.4, 3.4, 4.4, 5.4].map(x => ['chair', x, 6.6, 0.7, 0.7, { col: '#7ac0d8', act: { k: 'Sit', sub: 'Waiting room', do: 'sit' } }]),
-    ['shelf', 0.45, 2.4, 0.7, 3.2, { fill: 'meds' }], ['vending', 8.8, 0.5, 1, 0.8, { act: { k: 'Vending', sub: 'A drink · $2', do: 'menu:vend' } }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 5.2, 0.12, 3, 0.2, { wall: 1, text: '✚ AOZORA GENERAL' }]],
+    ['shelf', 0.45, 2.4, 0.7, 3.2, { fill: 'meds' }], ['vending', 8.8, 0.5, 1, 0.8, { act: { k: 'Vending', sub: 'A drink · $2', do: 'menu:vend' } }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 5.2, 0.12, 3, 0.2, { wall: 1, text: '✚ AOZORA GENERAL' }],
+    ['tv', 0.12, 6.0, 0.2, 1.4, { side: 'w', wall: 1, show: 'news' }], ['icemaker', 7.75, 0.45, 0.7, 0.6, {}], ['poster', 10.4, 0.12, 0.7, 0.2, { wall: 1, kind: 'safety' }], ['poster', 1.6, 0.12, 0.6, 0.2, { wall: 1, kind: 'safety' }], ['cables', 11.2, 1.0, 0, 0, { walk: 1, to: [12.0, 1.5], more: [[11.9, 4.3], [11.9, 7.1]] }]],
     people: [['Nurse Emi', 5.2, 1.4, 0, { hair: 'rose', style: 'bob' }, { shirt: '#ffffff', coat: '#ffffff', trim: '#ff6a8a' }, ['Hurt? Sign in here and we will patch you up.']],
       ['Dr. Kuro', 10.8, 4.6, -1.4, { hair: 'ink', style: 'spiky' }, { shirt: '#ffffff', coat: '#f4f6fa', trim: '#3a8fd8' }, ['Another Gate injury. Rest, fluids, no heroics.']], ['Patient', 3.4, 6.6, Math.PI, { hair: 'azure', style: 'spiky' }, { coat: '#8fd3ff' }, ['Been waiting an hour…']]] },
-  police: { name: 'Aozora Police', sub: 'Bounty desk', floor: 'tile', wall: '#e6ebf2', acc: '#3de8ff', pieces: [
+  police: { name: 'Aozora Police', sub: 'Bounty desk', floor: 'tile', wall: '#e6ebf2', acc: '#3de8ff', clutter: ['cup', 'phone', 'book'], desk: ['cup', 'phone', 'book', 'can'], pieces: [
     ['counter', 5.4, 2.6, 4.6, 0.8, { col: '#2a3f6e', act: { k: 'Front desk', sub: 'Bounties', do: 'legacy:Police' } }],
     ['board', 2.6, 0.12, 3.4, 0.2, { wall: 1, wanted: 1, act: { k: 'Wanted', sub: 'Bounty board', do: 'legacy:Police' } }],
     ['cell', 11.9, 2.3, 3.6, 4.2, { act: { k: 'Holding cell', sub: 'Empty, for now', do: 'line:The cell is empty. The bench inside looks very uncomfortable.' } }],
-    ['desk', 3.0, 6.2, 1.8, 0.8, { pc: 1, act: { k: 'Computer', sub: 'Case files', do: 'line:CASE FILE: Aozora Mart robberies. Suspect: unknown. (For now.)' } }], ['desk', 6.4, 6.2, 1.8, 0.8, { pc: 1 }],
-    ['chair', 3.0, 7.0, 0.6, 0.6, {}], ['chair', 6.4, 7.0, 0.6, 0.6, {}], ['shelf', 13.5, 7.6, 0.7, 3, { fill: 'files' }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 7.6, 0.12, 2.6, 0.2, { wall: 1, text: 'POLICE' }]],
+    ['desk', 3.0, 6.2, 1.8, 0.8, { pc: 1, act: { k: 'Computer', sub: 'Case files', do: 'line:CASE FILE: Aozora Mart robberies. Suspect: unknown. (For now.)' } }], ['desk', 6.4, 6.2, 1.8, 0.8, { pc: 1,  pc: 1 }],
+    ['chair', 3.0, 7.0, 0.6, 0.6, {}], ['chair', 6.4, 7.0, 0.6, 0.6, {}], ['shelf', 13.5, 7.6, 0.7, 3, { fill: 'files' }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 7.6, 0.12, 2.6, 0.2, { wall: 1, text: 'POLICE' }],
+    ['tv', 8.8, 0.12, 1.4, 0.2, { wall: 1, show: 'cctv' }], ['poster', 0.12, 4.0, 0.2, 0.6, { side: 'w', wall: 1, kind: 'wanted' }], ['poster', 0.12, 4.9, 0.2, 0.6, { side: 'w', wall: 1, kind: 'wanted' }], ['cables', 4.7, 6.7, 0, 0, { walk: 1, to: [3.6, 6.3], more: [[5.9, 6.3]] }]],
     people: [['Sgt. Mori', 5.4, 1.8, 0, { hair: 'ink', style: 'spiky' }, { shirt: '#2a3f6e', coat: '#2a3f6e', cap: '#1c2440', trim: '#e8eef8' }, ['Bounties are on the board. Bring them in, get paid.']],
       ['Officer Tan', 6.4, 7.0, Math.PI, { hair: 'chestnut', style: 'spiky' }, { shirt: '#2a3f6e', coat: '#2a3f6e', cap: '#1c2440' }, ['Paperwork. Always paperwork.']]] },
   tower: { name: 'Pump House', sub: 'Under the water tower', floor: 'concrete', wall: '#b9c0cc', acc: '#5fe0c8', pieces: [
     ['tank', 3.0, 3.0, 3.2, 3.2, {}], ['tank', 3.0, 7.2, 2.4, 2.4, {}], ['pipes', 8.5, 0.12, 6, 0.2, { wall: 1 }],
     ['panel', 10.6, 1.0, 2.4, 0.7, { act: { k: 'Control panel', sub: 'Check the pressure', do: 'valve' } }], ['pump', 10.4, 5.4, 2, 1.4, {}],
-    ['crate', 12.8, 8.6, 1, 1, { act: { k: 'Toolbox', sub: 'Have a look', do: 'search' } }], ['crate', 12.8, 7.4, 0.9, 0.9, {}], ['logo', 10.6, 0.12, 2.4, 0.2, { wall: 1, text: 'AOZORA WATER' }]],
+    ['crate', 12.8, 8.6, 1, 1, { act: { k: 'Toolbox', sub: 'Have a look', do: 'search' } }], ['crate', 12.8, 7.4, 0.9, 0.9, {}], ['logo', 10.6, 0.12, 2.4, 0.2, { wall: 1, text: 'AOZORA WATER' }],
+    ['cables', 8.0, 7.6, 0, 0, { walk: 1, to: [10.2, 6.2], more: [[4.4, 7.6], [10.4, 1.5]] }], ['bulbs', 8.6, 4.4, 0, 0, { walk: 1, n: 2, span: 2, shade: '#2a2f3c' }], ['poster', 13.88, 3.4, 0.2, 0.7, { side: 'e', wall: 1, kind: 'safety' }]],
     people: [['Engineer Daichi', 8.6, 3.4, 1.8, { hair: 'chestnut', style: 'spiky' }, { shirt: '#3a4152', coat: '#1f5f8a', cap: '#5fe0c8' }, ['Pressure is fine. Mostly.', 'This tower feeds half of downtown.']]] },
-  cafe: { name: 'Café Hoshi', sub: 'Coffee, cake, a window seat', floor: 'check', wall: '#f6ede2', acc: '#ff9ab8', pieces: [
+  cafe: { name: 'Café Hoshi', sub: 'Coffee, cake, a window seat', floor: 'check', wall: '#f6ede2', acc: '#ff9ab8', clutter: ['cup', 'plate', 'phone', 'laptop', 'cup', 'plate'], counter: ['cup', 'plate'], pieces: [
     ['counter', 10.6, 2.0, 5, 0.9, { col: '#f4f1ea', act: { k: 'Order', sub: 'Coffee & cake', do: 'menu:cafe' } }], ['case', 10.6, 3.0, 2.6, 0.6, { act: { k: 'Order', sub: 'Cake case', do: 'menu:cafe' } }],
     ['espresso', 12.6, 0.5, 1.2, 0.6, {}], ['logo', 8.0, 0.12, 2.0, 0.2, { wall: 1, text: 'STAFF', act: { k: 'Work a shift', sub: 'Café Hoshi staff · paid', do: 'shift' } }], ['menuboard', 10.6, 0.12, 3.6, 0.2, { wall: 1, text: 'CAFÉ HOSHI' }],
     ...[[2.6, 3.2], [2.6, 6.4], [5.8, 4.8], [5.8, 8.0]].map(([x, y]) => ['table', x, y, 1.0, 1.0, { round: 1, chairs: 2, act: { k: 'Sit', sub: 'Window table', do: 'sit' } }]),
-    ['plant', 0.6, 0.6, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['rug', 4.2, 5.6, 5, 6.4, { walk: 1, col: '#ffd6e0' }]],
+    ['plant', 0.6, 0.6, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['rug', 4.2, 5.6, 5, 6.4, { walk: 1, col: '#ffd6e0' }],
+    ['fridge', 8.0, 0.5, 0.9, 0.6, { glass: 1, text: 'DRINKS', sign: '#ff9ab8', col: '#f4f1ea' }], ['icemaker', 9.2, 0.45, 0.7, 0.6, {}], ['bulbs', 2.6, 3.2, 0, 0, { walk: 1, n: 1, shade: '#ff9ab8' }], ['bulbs', 2.6, 6.4, 0, 0, { walk: 1, n: 1, shade: '#ff9ab8' }], ['bulbs', 5.8, 4.8, 0, 0, { walk: 1, n: 1, shade: '#ff9ab8' }], ['bulbs', 5.8, 8, 0, 0, { walk: 1, n: 1, shade: '#ff9ab8' }], ['poster', 0.12, 4.8, 0.2, 0.6, { side: 'w', wall: 1, kind: 'anime' }]],
     people: [['Barista Hoshi', 10.6, 1.2, 0, { hair: 'rose', style: 'ponytail' }, { shirt: '#ffffff', coat: '#6a4a3a', trim: '#ff9ab8' }, ['Welcome to Hoshi! Strawberry shortcake is fresh.']],
       ['Customer', 2.6, 3.9, Math.PI, { hair: 'ink', style: 'long' }, { coat: '#c99aff' }, ['This latte art is a cat. A CAT.']], ['Customer', 5.8, 8.7, Math.PI, { hair: 'silver', style: 'spiky' }, { coat: '#2a3150' }, ['…typing on a laptop, very focused…']]] },
-  boutique: { name: 'Mode Aozora', sub: 'Clothes, a mirror, a new look', floor: 'wood', wall: '#f7f2f6', acc: '#ff6ad5', pieces: [
+  boutique: { name: 'Mode Aozora', sub: 'Clothes, a mirror, a new look', floor: 'wood', wall: '#f7f2f6', acc: '#ff6ad5', counter: ['phone', 'cup', 'vape'], pieces: [
     ...[[3, 2.4], [3, 5.2], [7.2, 3.8]].map(([x, y]) => ['rack', x, y, 2.6, 0.6, { act: { k: 'Try on', sub: 'The racks', do: 'wardrobe' } }]),
     ['mirror', 0.12, 7.2, 0.2, 1.8, { act: { k: 'Mirror', sub: 'Change your look', do: 'wardrobe' } }], ['counter', 11.6, 2.0, 3.6, 0.8, { col: '#2a2f3c', act: { k: 'Cashier', sub: 'Styling advice', do: 'line:"That coat? Iconic. Try the wardrobe at home too."' } }],
-    ['mannequin', 6.0, 7.6, 0.6, 0.6, { col: '#ff6ad5' }], ['mannequin', 8.4, 7.6, 0.6, 0.6, { col: '#5fe0c8' }], ['shelf', 13.5, 6.4, 0.7, 3, { fill: 'clothes' }], ['rug', 7, 7.4, 4, 2, { walk: 1, col: '#ff9ab8' }], ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'MODE AOZORA' }]],
+    ['mannequin', 6.0, 7.6, 0.6, 0.6, { col: '#ff6ad5' }], ['mannequin', 8.4, 7.6, 0.6, 0.6, { col: '#5fe0c8' }], ['shelf', 13.5, 6.4, 0.7, 3, { fill: 'clothes' }], ['rug', 7, 7.4, 4, 2, { walk: 1, col: '#ff9ab8' }], ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'MODE AOZORA' }],
+    ['shoes', 0.4, 3.6, 0.36, 2.4, { side: 'w', rack: 1 }], ['shoes', 6.0, 8.15, 0.6, 0.3, { walk: 1 }], ['shoes', 8.4, 8.15, 0.6, 0.3, { walk: 1 }], ['poster', 1.6, 0.12, 0.7, 0.2, { wall: 1, kind: 'sale' }], ['poster', 9.2, 0.12, 0.7, 0.2, { wall: 1, kind: 'idol' }], ['bulbs', 3.0, 3.8, 0, 0, { walk: 1, n: 3, span: 1.1 }]],
     people: [['Stylist Rio', 11.6, 1.2, 0, { hair: 'azure', style: 'twin' }, { shirt: '#16181f', coat: '#ff6ad5' }, ['Everything on the racks, try it on. Free, darling.']], ['Shopper', 3.0, 3.4, 0, { hair: 'chestnut', style: 'bob' }, { coat: '#ff9ab8' }, ['Pink or teal… pink or teal…']]] },
-  arcade: { name: 'Neon Arcade', sub: 'Cabinets, claw machines, prizes', floor: 'dark', wall: '#1c2034', acc: '#ff6ad5', dark: 1, pieces: [
+  arcade: { name: 'Neon Arcade', sub: 'Cabinets, claw machines, prizes', floor: 'dark', wall: '#1c2034', acc: '#ff6ad5', dark: 1, clutter: ['can', 'vape', 'phone'], counter: ['can', 'vape', 'phone'], pieces: [
     ...[1.4, 3.0, 4.6, 6.2].map(x => ['cabinet', x, 1.0, 1.1, 0.9, { act: { k: 'Play', sub: 'Neon Beat cabinet', do: 'beat' } }]),
     ...[1.4, 3.0, 4.6].map(x => ['cabinet', x, 5.2, 1.1, 0.9, { rot: 1, act: { k: 'Play', sub: 'Neon Beat cabinet', do: 'beat' } }]),
     ...[9.4, 11.0].map(x => ['claw', x, 1.1, 1.2, 1.2, { act: { k: 'Claw machine', sub: '$1 a go', do: 'claw' } }]),
-    ['counter', 11.6, 6.2, 3.6, 0.8, { col: '#2a1f4e', act: { k: 'Prizes', sub: 'Your plushies', do: 'prizes' } }], ['shelf', 13.5, 8.0, 0.7, 2.6, { fill: 'plush' }], ['logo', 7.6, 0.12, 3, 0.2, { wall: 1, text: 'NEON ARCADE' }]],
+    ['counter', 11.6, 6.2, 3.6, 0.8, { col: '#2a1f4e', act: { k: 'Prizes', sub: 'Your plushies', do: 'prizes' } }], ['shelf', 13.5, 8.0, 0.7, 2.6, { fill: 'plush' }], ['logo', 7.6, 0.12, 3, 0.2, { wall: 1, text: 'NEON ARCADE' }],
+    ['fridge', 13.4, 2.7, 0.8, 0.7, { glass: 1, col: '#1c2034', sign: '#ff6ad5', text: 'ENERGY' }], ['cables', 3.8, 2.2, 0, 0, { walk: 1, col: '#2a2f3c', to: [1.4, 1.5], more: [[3.0, 1.5], [4.6, 1.5], [6.2, 1.5]] }], ['cables', 3.8, 4.2, 0, 0, { walk: 1, col: '#2a2f3c', strip: false, to: [1.4, 4.7], more: [[3.0, 4.7], [4.6, 4.7], [3.8, 2.2]] }], ['poster', 8.0, 0.12, 0.7, 0.2, { wall: 1, kind: 'anime' }], ['poster', 13.88, 4.4, 0.2, 0.7, { side: 'e', wall: 1, kind: 'band' }], ['tv', 0.12, 3.1, 0.2, 1.3, { side: 'w', wall: 1, show: 'game' }]],
     people: [['Attendant Jin', 11.6, 5.4, 0, { hair: 'moss', style: 'spiky' }, { shirt: '#16181f', coat: '#5a3ad8', trim: '#ff6ad5', cap: '#ff6ad5' }, ['High score wins a plush. Claw machine is $1.']],
       ['Gamer', 3.0, 1.9, Math.PI, { hair: 'ink', style: 'spiky' }, { coat: '#2a3150' }, ['One more try. ONE more.']], ['Gamer', 4.6, 6.1, 0, { hair: 'rose', style: 'twin' }, { coat: '#ff6ad5' }, ['Full combo!!']]] },
-  gym: { name: 'Iron Lotus Gym', sub: 'Train hard, hunter', floor: 'rubber', wall: '#d8dee7', acc: '#5fe0c8', pieces: [
+  gym: { name: 'Iron Lotus Gym', sub: 'Train hard, hunter', floor: 'rubber', wall: '#d8dee7', acc: '#5fe0c8', counter: ['bottle', 'can', 'phone'], pieces: [
     ...[2.0, 4.0, 6.0].map(x => ['treadmill', x, 1.2, 1.0, 1.9, { act: { k: 'Run', sub: 'Treadmill · $5 day pass', do: 'train' } }]),
     ['weights', 10.4, 1.4, 2.6, 1.2, { act: { k: 'Lift', sub: 'Bench press · $5 day pass', do: 'train' } }], ['rack', 13.4, 4.2, 0.7, 3, { dumbbells: 1 }],
     ['bag', 9.4, 6.2, 0.7, 0.7, { act: { k: 'Punch', sub: 'Heavy bag', do: 'punch' } }], ['mat', 4, 6.6, 5, 3.4, { walk: 1, col: '#3ab8a8' }], ['mirror', 0.12, 6.6, 0.2, 3, {}],
-    ['counter', 11.8, 8.4, 3.2, 0.7, { col: '#2a2f3c', act: { k: 'Front desk', sub: 'Day pass · $5', do: 'train' } }], ['logo', 8.4, 0.12, 3, 0.2, { wall: 1, text: 'IRON LOTUS' }]],
+    ['counter', 11.8, 8.4, 3.2, 0.7, { col: '#2a2f3c', act: { k: 'Front desk', sub: 'Day pass · $5', do: 'train' } }], ['logo', 8.4, 0.12, 3, 0.2, { wall: 1, text: 'IRON LOTUS' }],
+    ['fridge', 13.4, 6.6, 0.8, 0.65, { glass: 1, text: 'PROTEIN', sign: '#5fe0c8' }], ['tv', 8.0, 0.12, 1.6, 0.2, { wall: 1, show: 'music' }], ['poster', 12.6, 0.12, 0.6, 0.2, { wall: 1, kind: 'gym' }], ['shoes', 1.4, 9.3, 1.6, 0.36, { rack: 1 }]],
     people: [['Coach Ryu', 10.4, 3.0, Math.PI, { hair: 'ink', style: 'spiky' }, { shirt: '#16181f', coat: '#16181f', trim: '#5fe0c8' }, ['Day pass is five bucks. Your legs will hate you.']], ['Member', 4.0, 1.4, Math.PI, { hair: 'moss', style: 'ponytail' }, { shirt: '#ff6ad5', coat: '#2a2f3c' }, ['Kilometre ten…']]] },
-  ramen: { name: 'Ramen Kaze', sub: 'Broth since 1987', floor: 'wood', wall: '#efe2cf', acc: '#ff8a5a', pieces: [
+  ramen: { name: 'Ramen Kaze', sub: 'Broth since 1987', floor: 'wood', wall: '#efe2cf', acc: '#ff8a5a', clutter: ['plate', 'cup', 'bottle', 'phone'], counter: ['plate', 'cup', 'bottle'], pieces: [
     ['counter', 7, 2.4, 10, 0.8, { col: '#a87a52', act: { k: 'Order', sub: 'At the counter', do: 'menu:ramen' } }], ['kitchen', 7, 0.6, 10, 0.9, {}],
     ...[3, 4.5, 6, 7.5, 9, 10.5].map(x => ['stool', x, 3.4, 0.5, 0.5, {}]),
     ...[[3, 6.6], [7, 6.6], [11, 6.6]].map(([x, y]) => ['table', x, y, 1.6, 1.0, { chairs: 2, act: { k: 'Order', sub: 'Table service', do: 'menu:ramen' } }]),
-    ['noren', 7, 9.6, 2.4, 0.1, { walk: 1 }], ['lantern', 1.2, 0.12, 0.6, 0.2, { wall: 1 }], ['lantern', 12.8, 0.12, 0.6, 0.2, { wall: 1 }], ['menuboard', 7, 0.12, 4, 0.2, { wall: 1, text: 'RAMEN KAZE · 風' }]],
+    ['noren', 7, 9.6, 2.4, 0.1, { walk: 1 }], ['lantern', 1.2, 0.12, 0.6, 0.2, { wall: 1 }], ['lantern', 12.8, 0.12, 0.6, 0.2, { wall: 1 }], ['menuboard', 7, 0.12, 4, 0.2, { wall: 1, text: 'RAMEN KAZE · 風' }],
+    ['fridge', 13.3, 1.1, 0.8, 0.7, { glass: 1, col: '#2a1a14', sign: '#ff8a5a', text: 'DRINKS' }], ['tv', 0.12, 5.0, 0.2, 1.3, { side: 'w', wall: 1, show: 'anime' }], ['poster', 13.88, 5.6, 0.2, 0.7, { side: 'e', wall: 1, kind: 'ramen' }], ['bulbs', 7, 6.6, 0, 0, { walk: 1, n: 3, span: 4, shade: '#ff8a5a' }]],
     people: [['Chef Kaze', 7, 1.4, 0, { hair: 'silver', style: 'spiky' }, { shirt: '#ffffff', coat: '#ffffff', trim: '#ff8a5a', cap: '#ffffff' }, ['Irasshai! Shoyu or spicy miso?']], ['Diner', 4.5, 3.5, 0, { hair: 'chestnut', style: 'spiky' }, { coat: '#3a4f7a' }, ['*slurp*']], ['Diner', 11, 7.2, Math.PI, { hair: 'azure', style: 'long' }, { coat: '#c99aff' }, ['Best gyoza in Aozora.']]] },
-  club: { name: 'Neon Club', sub: 'After dark: DJ, dance floor, bar', floor: 'dark', wall: '#16182a', acc: '#b57aff', dark: 1, pieces: [
+  club: { name: 'Neon Club', sub: 'After dark: DJ, dance floor, bar', floor: 'dark', wall: '#16182a', acc: '#b57aff', dark: 1, clutter: ['bottle', 'vape', 'can', 'phone', 'cup'], counter: ['bottle', 'can', 'vape'], pieces: [
     ['dfloor', 7, 5.2, 6, 4, { walk: 1, act: { k: 'Dance', sub: 'Hit the floor', do: 'dance' } }], ['discoball', 7, 5.2, 0.5, 0.5, { walk: 1 }],
     ['dj', 7, 1.4, 4, 1.0, { act: { k: 'Request', sub: 'Ask DJ Kira for a track', do: 'dj' } }], ['speaker', 4.2, 1.1, 1, 1, {}], ['speaker', 9.8, 1.1, 1, 1, {}],
     ['counter', 12.4, 5.4, 1.0, 4.4, { col: '#2a1f4e', act: { k: 'Bar', sub: 'Drinks & late bites', do: 'menu:club' } }], ['stool', 11.4, 4.2, 0.5, 0.5, {}], ['stool', 11.4, 5.4, 0.5, 0.5, {}], ['stool', 11.4, 6.6, 0.5, 0.5, {}],
     ['sofa', 1.5, 3.4, 1.0, 2.6, { col: '#5a3ad8', rot: 0, side: 1, act: { k: 'Sit', sub: 'VIP booth', do: 'sit' } }], ['table', 2.6, 3.4, 0.8, 0.8, { low: 1, round: 1 }],
     ['sofa', 1.5, 7.4, 1.0, 2.6, { col: '#5a3ad8', side: 1, act: { k: 'Sit', sub: 'VIP booth', do: 'sit' } }], ['table', 2.6, 7.4, 0.8, 0.8, { low: 1, round: 1 }],
-    ['speaker', 0.7, 9.2, 0.9, 0.9, {}], ['speaker', 13.3, 9.2, 0.9, 0.9, {}], ['logo', 7, 0.12, 3.4, 0.2, { wall: 1, text: 'NEON CLUB' }]],
+    ['speaker', 0.7, 9.2, 0.9, 0.9, {}], ['speaker', 13.3, 9.2, 0.9, 0.9, {}], ['logo', 7, 0.12, 3.4, 0.2, { wall: 1, text: 'NEON CLUB' }],
+    ['barshelf', 13.88, 5.4, 0.2, 3.6, { side: 'e', wall: 1, glow: '#3a1f5a' }], ['icemaker', 13.5, 8.1, 0.65, 0.75, { side: 'e' }], ['cables', 5.6, 1.9, 0, 0, { walk: 1, to: [4.2, 1.6], more: [[9.8, 1.6], [0.7, 8.8], [13.3, 8.8]] }], ['poster', 1.6, 0.12, 0.7, 0.2, { wall: 1, kind: 'club' }], ['poster', 12.4, 0.12, 0.7, 0.2, { wall: 1, kind: 'band' }]],
     people: [['DJ Kira', 7, 0.75, 0, { hair: 'rose', style: 'twin' }, { shirt: '#16181f', coat: '#16181f', trim: '#b57aff', dance: 1 }, ['This next one is for the hunters! 🎧', 'Request something, I take requests.']],
       ['Bartender Sora', 13.2, 5.4, -Math.PI / 2, { hair: 'ink', style: 'spiky' }, { shirt: '#ffffff', coat: '#16181f', trim: '#ff6ad5' }, ['Neon Fizz? It glows. Mostly safe.']],
       ['Dancer', 5.6, 4.6, 0.6, { hair: 'azure', style: 'long' }, { coat: '#ff6ad5', dance: 1 }, ['Woooo!']], ['Dancer', 8.4, 4.4, -0.6, { hair: 'silver', style: 'spiky' }, { coat: '#3a2a6e', dance: 1 }, ['This DJ goes HARD.']],

@@ -3,6 +3,7 @@
 // a wardrobe, a desk with a monitor, a teal couch facing the TV, a kitchen run with a fridge, a genkan by the door with
 // shoes, plants, and a shelf whose trophies fill in as you earn feats.
 import * as T from 'three';
+import { makeClutter } from './clutter.js';
 const W = 14, H = 9, WH = 2.4;
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.userData = { c }; return t; }
 function skyline(night) { return canvasTex(512, 160, (x, w, h) => {
@@ -101,6 +102,14 @@ export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for ste
   // the stove: a hob glow and a lidded pot that steams while you cook
   const hob = new T.Mesh(new T.CircleGeometry(0.13, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff5a7a', transparent: true, opacity: 0, toneMapped: false })); hob.position.set(3.15, 0.936, 8.42); g.add(hob);
   const pan = new T.Group(); { const p2 = new T.Mesh(new T.CylinderGeometry(0.16, 0.13, 0.05, 16), lam('#2a2f3c')); pan.add(p2); const h2 = new T.Mesh(new T.BoxGeometry(0.28, 0.02, 0.04), lam('#2a2f3c')); h2.position.set(-0.28, 0.01, 0); pan.add(h2); } pan.position.set(3.15, 0.97, 8.42); g.add(pan);
+  // lived in: a phone on the duvet, snacks and a vape on the coffee table, bottles by the sink, posters over the bed,
+  // a bulb over the dining table, cables behind the TV and the desk, a few more shoes in the genkan
+  { const K = makeClutter(g, tm, glowTex, WH); K.items.phone(11.0, 0.6, 1.25); K.items.book(11.7, 0.6, 1.9);
+    K.surface(10.95, 5.3, 1.0, 0.6, 0.45, ['cup', 'phone', 'vape', 'can', 'plate'], 3); K.surface(3.7, 5.75, 0.9, 0.6, 0.78, ['plate', 'cup'], 2);
+    K.surface(0.6, 8.45, 0.55, 0.4, 0.93, ['bottle', 'bottle', 'cup'], 3); K.surface(3.75, 8.45, 0.25, 0.35, 0.93, ['can'], 1);
+    K.poster(10.9, 0.02, { kind: 'idol', w: 0.6, y: 1.55 }); K.poster(12.3, 0.02, { kind: 'anime', w: 0.6, y: 1.55 }); K.poster(0.02, 7.2, { side: 'w', kind: 'band', w: 0.55, y: 1.6 });
+    K.bulbs(3.7, 5.75, { n: 1, shade: '#ff9ab8' }); K.cables(12.85, 4.0, { to: [13.3, 4.6], more: [[12.95, 3.3]] }); K.cables(1.3, 6.45, { to: [0.55, 5.9], more: [[0.6, 4.3]] });
+    K.shoes(6.0, 8.6, { w: 0.6 }); K.finish(); }
   return { g, view, dayT, nightT, tv, tvTex, lap, mon, trophies, W, H, WH, water, steam, plate, hob, pan };
 }
 export function paintTv(tex, t, on) { const c = tex.userData.c, x = c.getContext('2d'), w = c.width, h = c.height;
