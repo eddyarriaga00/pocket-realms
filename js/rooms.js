@@ -70,7 +70,7 @@ const L = {
     people: [['Engineer Daichi', 8.6, 3.4, 1.8, { hair: 'chestnut', style: 'spiky' }, { shirt: '#3a4152', coat: '#1f5f8a', cap: '#5fe0c8' }, ['Pressure is fine. Mostly.', 'This tower feeds half of downtown.']]] },
   cafe: { name: 'Café Hoshi', sub: 'Coffee, cake, a window seat', floor: 'check', wall: '#f6ede2', acc: '#ff9ab8', pieces: [
     ['counter', 10.6, 2.0, 5, 0.9, { col: '#f4f1ea', act: { k: 'Order', sub: 'Coffee & cake', do: 'menu:cafe' } }], ['case', 10.6, 3.0, 2.6, 0.6, { act: { k: 'Order', sub: 'Cake case', do: 'menu:cafe' } }],
-    ['espresso', 12.6, 0.5, 1.2, 0.6, {}], ['menuboard', 10.6, 0.12, 3.6, 0.2, { wall: 1, text: 'CAFÉ HOSHI' }],
+    ['espresso', 12.6, 0.5, 1.2, 0.6, {}], ['logo', 8.0, 0.12, 2.0, 0.2, { wall: 1, text: 'STAFF', act: { k: 'Work a shift', sub: 'Café Hoshi staff · paid', do: 'shift' } }], ['menuboard', 10.6, 0.12, 3.6, 0.2, { wall: 1, text: 'CAFÉ HOSHI' }],
     ...[[2.6, 3.2], [2.6, 6.4], [5.8, 4.8], [5.8, 8.0]].map(([x, y]) => ['table', x, y, 1.0, 1.0, { round: 1, chairs: 2, act: { k: 'Sit', sub: 'Window table', do: 'sit' } }]),
     ['plant', 0.6, 0.6, 0.6, 0.6, {}], ['plant', 13.4, 9.2, 0.6, 0.6, {}], ['rug', 4.2, 5.6, 5, 6.4, { walk: 1, col: '#ffd6e0' }]],
     people: [['Barista Hoshi', 10.6, 1.2, 0, { hair: 'rose', style: 'ponytail' }, { shirt: '#ffffff', coat: '#6a4a3a', trim: '#ff9ab8' }, ['Welcome to Hoshi! Strawberry shortcake is fresh.']],
@@ -176,6 +176,7 @@ export function initRooms(api) {
     if (d === 'claw') { if ((P.inv.coin || 0) < 1) { toast('A go is $1.'); sfx('deny'); return true; } P.inv.coin -= 1; sfx('tick');
       setTimeout(() => { if (Math.random() < 0.28) { st.plush++; sfx('quest'); float(P.x, P.y - 28, `🧸 Got one! (${st.plush})`, '#ff9be3'); save(); } else { sfx('deny'); float(P.x, P.y - 28, 'So close…', '#cfe8ff'); } }, 900); return true; }
     if (d === 'prizes') { toast(st.plush ? `🧸 You have ${st.plush} plush${st.plush > 1 ? 'ies' : 'y'}. Jin: "A collector!"` : 'Jin: "Win something at the claw machine first."', 2400); sfx('ui'); return true; }
+    if (d === 'shift' && api.shift) { api.shift(); return true; }
     if ((d === 'train' || d === 'punch') && gym) { gym(); return true; }
     if (d === 'train') { if (st.train === day()) { P.stam = 100; toast('Already trained today. A cooldown jog: stamina full.', 2000); sfx('ui'); return true; } if ((P.inv.coin || 0) < 5) { toast('A day pass is $5.'); sfx('deny'); return true; }
       P.inv.coin -= 5; st.train = day(); const n = 25 + P.lvl * 3; gainXP(n); P.stam = 100; sfx('level'); float(P.x, P.y - 28, `💪 Trained · +${n} XP`, '#5fe0c8'); save(); return true; }

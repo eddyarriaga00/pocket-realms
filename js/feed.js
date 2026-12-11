@@ -6,7 +6,7 @@
 const ACCT = {
   news: ['Aozora News', '@aozora_news', '📰', '#5fe0c8'], metro: ['Sakura Line', '@sakura_line', '🚇', '#ff6ad5'], eats: ['Neon Row Eats', '@neonrow_eats', '🍜', '#ff8a5a'],
   hunt: ['Hunter Assoc.', '@gatewatch', '🌀', '#b57aff'], traffic: ['AozoraTraffic', '@aozora_traffic', '🚦', '#8fd3ff'], mart: ['Aozora Mart', '@aozoramart', '🏪', '#5fe0c8'],
-  police: ['Aozora PD', '@aozora_pd', '🚓', '#7aa8ff'], exch: ['Aozora Exchange', '@aoz_exchange', '📈', '#5fe0c8'], hana: ['Hana (Mart clerk)', '@hana_nightshift', '🌱', '#7ad08a'],
+  cafe: ['Café Hoshi', '@cafe_hoshi', '☕', '#ff9ab8'], police: ['Aozora PD', '@aozora_pd', '🚓', '#7aa8ff'], exch: ['Aozora Exchange', '@aoz_exchange', '📈', '#5fe0c8'], hana: ['Hana (Mart clerk)', '@hana_nightshift', '🌱', '#7ad08a'],
   cab: ['Aozora Cabs', '@aozoracabs', '🌸', '#ff6ad5'], busk: ['Kai plays guitar', '@kai_underground', '🎸', '#b57aff'], club: ['Neon Club', '@neonclub_aozora', '🪩', '#ff6ad5'], weather: ['Sky Watch', '@aozora_sky', '☁', '#cfe8ff'], bus: ['Sakura Loop', '@route8', '🚌', '#5fe0c8'],
 };
 const CHATTER = [
@@ -56,6 +56,7 @@ export function initFeed(api) {
     else if (k === 'rescue') post('news', `Local hero ${m} grappled up a downtown rooftop to rescue ${d || 'a cat'} the cat 🐱 The kid says thank you. #AozoraHeroes`, { mention: true, likes: 600 + ((Math.random() * 600) | 0) });
     else if (k === 'club') post('club', `${m} owned the dance floor tonight 🪩 DJ Kira on the decks till 4. #NeonClub`, { mention: true, likes: 120 + ((Math.random() * 160) | 0) });
     else if (k === 'busk') post('busk', `shoutout to ${m} for the tip today 🎸 playing ${d || 'underground'} all week. #SakuraLine`, { mention: true, likes: 25 + ((Math.random() * 40) | 0) });
+    else if (k === 'job') post('cafe', `Big news at Café Hoshi: ${m} just made ${d}! Come say hi, they make a mean latte ☕🌸`, { mention: true, likes: 60 + ((Math.random() * 120) | 0) });
     else if (k === 'bond') { const [nm, lv] = String(d).split('|'); post(nm, lv === 'Best Friend' ? `${m} is officially my best friend now. no take-backs 💗` : `hung out with ${m} today. we're ${lv.toLowerCase()}s now, i think? 🌸`, { mention: true, likes: 30 + ((Math.random() * 90) | 0) }); }
     else if (k === 'stock') post('exch', d, { likes: 70 });
     else if (k === 'news') post('news', d, { likes: 120 });

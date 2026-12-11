@@ -1288,3 +1288,28 @@ body.cut #skateBox,body.scene #skateBox{opacity:0}
 .txAsk button.go{background:linear-gradient(135deg,#5fe0c8,#2f8cff);border:0;color:#0b1530}
 .txMeet{padding:9px 12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,106,213,.22),rgba(95,224,200,.14));color:#fff;font:600 12.5px system-ui}
 .txEmpty{display:grid;place-items:center;text-align:center;gap:6px;padding:40px 20px;font-size:40px;color:#fff}.txEmpty b{font:800 16px system-ui}.txEmpty small{font:600 12.5px/1.4 system-ui;color:rgba(255,255,255,.6)}
+/* ---------- v0.82 café shifts ---------- */
+#shiftSheet{position:fixed;inset:0;z-index:61;display:none;align-items:flex-end;justify-content:center;background:linear-gradient(transparent 30%,rgba(8,10,24,.45))}
+#shiftSheet.open{display:flex;animation:eatsIn .22s ease-out}
+.shCard{width:min(100%,430px);padding-bottom:calc(14px + var(--sb,0px));touch-action:none;user-select:none;-webkit-user-select:none}
+.shRank{display:flex;align-items:center;gap:8px;margin:2px 0 10px;font:800 12px system-ui;color:#fff}.shRank span{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.shRank s{display:block;height:100%;background:linear-gradient(90deg,#5fe0c8,#ff6ad5)}.shRank em{font:700 10.5px system-ui;font-style:normal;color:rgba(255,255,255,.6)}
+.shMenu{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}.shMenu div{display:grid;grid-template-columns:24px 1fr;align-items:center;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.06);color:#fff}
+.shMenu i{grid-row:1/3;font-style:normal;font-size:18px}.shMenu b{font:800 12px system-ui}.shMenu span{font:600 11px system-ui;color:rgba(255,255,255,.7)}.shMenu .lock{opacity:.4}
+.shClock{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:0 0 8px}.shClock s{display:block;height:100%;background:linear-gradient(90deg,#ff6ad5,#8fd3ff)}
+.shQ{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;min-height:118px}
+.shT{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 5px 10px;border-radius:14px;background:#fffaf4;color:#3a2a30;box-shadow:0 3px 0 rgba(0,0,0,.18);animation:eatsIn .25s ease-out}
+.shT i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:900 13px system-ui;font-style:normal;color:#141a33;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 70%)}
+.shT b{font:800 11.5px/1.15 system-ui;text-align:center}.shT span{display:flex;gap:2px}.shT u{text-decoration:none;font-size:17px;opacity:.35;filter:grayscale(.6)}.shT u.on{opacity:1;filter:none}
+.shT em{position:absolute;left:8px;right:8px;bottom:4px;height:4px;border-radius:2px;background:rgba(0,0,0,.1);overflow:hidden}.shT em s{display:block;height:100%;background:#5fe0c8;transition:background .2s}.shT em s.low{background:#ff5a7a}
+.shT small{font:800 9.5px system-ui;color:#d0457a}
+.shWait{grid-column:1/4;display:grid;place-items:center;font:600 13px system-ui;color:rgba(255,255,255,.55)}
+.shCup{display:flex;align-items:center;gap:10px;margin:9px 0 7px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.08);color:#fff}.shCup b{font:800 12px system-ui;white-space:nowrap}.shCup span{flex:1;font-size:22px;letter-spacing:2px}.shCup span small{font:600 12px system-ui;letter-spacing:0;color:rgba(255,255,255,.5)}
+.shCup button{width:38px;height:38px;border-radius:12px;border:0;background:rgba(255,255,255,.1);font-size:18px}.shCup.fl{background:rgba(95,224,200,.3)}
+.shMsg{margin:0 0 7px;padding:6px 10px;border-radius:10px;font:700 12.5px system-ui;color:#fff;background:rgba(95,224,200,.18)}.shMsg.bad{background:rgba(255,90,122,.2)}
+.shIng{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.shIng button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03));color:#fff;box-shadow:inset 0 -3px 0 var(--c)}
+.shIng button:active{transform:scale(.94)}.shIng i{font-style:normal;font-size:24px}.shIng small{font:700 10px system-ui;color:rgba(255,255,255,.7)}
+.shServe{width:100%;margin-top:8px}
+.shPay{display:grid;gap:4px;width:100%;margin:10px 0 6px}.shPay div{display:flex;justify-content:space-between;font:600 13px system-ui;color:rgba(255,255,255,.75)}.shPay b{color:#fff}.shPay .tot{padding-top:5px;border-top:1px solid rgba(255,255,255,.12);font-weight:800}.shPay .tot b{color:#5fe0c8;font-size:16px}
+.shPromo{margin:4px 0 8px;padding:8px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,106,213,.25),rgba(143,211,255,.18));font:600 12.5px system-ui;color:#fff}
+.shServe{background:linear-gradient(135deg,#ff6ad5,#b05cf0)!important;border:0!important;border-radius:16px!important;padding:13px!important;color:#fff!important;box-shadow:0 4px 14px rgba(255,106,213,.35)}
+.shQ:has(.shWait){min-height:70px}
