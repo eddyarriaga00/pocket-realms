@@ -36,7 +36,7 @@ export function initLife(api) {
   /* ---------- the needs ---------- */
   const val = k => k === 'food' ? (P.food ?? 100) : L()[k];
   const mood = () => { const v = NEEDS.reduce((s, [k]) => s + Math.min(100, val(k)), 0) / 4, lo = Math.min(...NEEDS.map(([k]) => val(k))); return lo < 12 ? 0 : v >= 72 ? 3 : v >= 50 ? 2 : v >= 30 ? 1 : 0; };
-  const MOOD = [['😣', 'Miserable', '#ff5a7a', 'XP −10%'], ['😐', 'Meh', '#9aa4b8', ''], ['🙂', 'Fine', '#8fd3ff', ''], ['😄', 'Inspired', '#ff6ad5', 'XP +10%, crit +5%']];
+  const MOOD = [['🌧️', 'Miserable', '#ff5a7a', 'XP −10%'], ['☁️', 'Meh', '#9aa4b8', ''], ['🫧', 'Fine', '#8fd3ff', ''], ['💖', 'Inspired', '#ff6ad5', 'XP +10%, crit +5%']];
   function moodlets() { const s = L(), m = []; const md = mood();
     if (md === 3) m.push(['✨', 'Inspired', 'XP +10% · crit +5%', '#ff6ad5']); if (md === 0) m.push(['🌧', 'Miserable', 'XP −10%', '#ff5a7a']);
     if (s.fresh > 0) m.push(['🫧', 'Fresh', `XP +10% · ${Math.ceil(s.fresh / 60)} min`, '#5fe0c8']); if (s.nrg < 15) m.push(['💤', 'Exhausted', 'Move −10%', '#8fa8ff']);

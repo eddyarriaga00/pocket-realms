@@ -1321,3 +1321,44 @@ body.menu-open #hpBox,body.cut #hpBox{display:none}
 .txParty{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:16px;border:0;background:linear-gradient(120deg,rgba(255,106,213,.3),rgba(143,211,255,.2));color:#fff}
 .txParty i{font-style:normal;font-size:28px}.txParty b{display:flex;flex-direction:column;font:800 14px system-ui}.txParty small{font:600 11px/1.3 system-ui;color:rgba(255,255,255,.7)}.txParty.lock{opacity:.6}
 #hpBox{left:10px;transform:none;width:min(68vw,268px);top:calc(env(safe-area-inset-top,0px) + 172px);text-align:left}
+/* ---------- zoom pill ---------- */
+#zoomPill{display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px;border-radius:15px;background:var(--hglass2,rgba(20,24,44,.55));border:1px solid rgba(255,255,255,.2);pointer-events:auto;touch-action:none}
+#zoomPill button{width:34px;height:30px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.08);color:#fff;font:800 19px/1 system-ui}
+#zoomPill button:active{background:rgba(255,106,213,.4)}
+#zoomLv{position:relative;width:4px;height:30px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}#zoomLv s{position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(0deg,#8fd3ff,#ff6ad5);border-radius:2px}
+body.menu-open #zoomPill,body.cut #zoomPill,body.cine #zoomPill{visibility:hidden}
+/* ---------- driving pedals ---------- */
+#drivePads{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 118px);z-index:22;display:none;gap:10px;align-items:flex-end;touch-action:none;user-select:none;-webkit-user-select:none}
+body.driving #drivePads{display:flex}body.menu-open #drivePads,body.cut #drivePads,body.cine #drivePads{display:none}
+#drivePads button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:18px;background:rgba(18,22,44,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#drivePads i{font-style:normal;font-size:18px;line-height:1}#drivePads b{font:900 10.5px system-ui;letter-spacing:.08em}
+#bGas{width:70px;height:104px;background:linear-gradient(180deg,rgba(95,224,200,.5),rgba(47,140,255,.45))!important}
+#bBrake{width:62px;height:76px;background:linear-gradient(180deg,rgba(255,106,213,.45),rgba(176,92,240,.4))!important}
+#drivePads button.down{transform:scale(.94);filter:brightness(1.35)}
+body.driving #bA1,body.driving #bA2,body.driving #bA3,body.driving #bStorm,body.driving #bJump,body.driving #bDash,body.driving #bSprint{visibility:hidden}
+/* driving: speedo and radio sit below the zoom pill; the pedals sit above the attack button */
+body.driving #speedo{top:calc(262px + env(safe-area-inset-top))}
+body.driving #bRadio{top:calc(356px + env(safe-area-inset-top))}
+#drivePads{bottom:calc(env(safe-area-inset-bottom,0px) + 196px)}
+/* ---------- gliders app ---------- */
+.glApp{display:flex;flex-direction:column;gap:10px}
+.glHero{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:18px;background:linear-gradient(135deg,rgba(95,224,200,.18),rgba(181,122,255,.18));color:#fff}.glHero b{font:900 16px system-ui}.glHero small{display:block;font:600 11.5px/1.35 system-ui;color:rgba(255,255,255,.7);margin-top:3px}
+.glGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.glCard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;text-align:center}
+.glCard svg{filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}.glCard b{font:800 12.5px system-ui}.glCard small{font:600 10px/1.3 system-ui;color:rgba(255,255,255,.6);min-height:26px}
+.glCard em{margin-top:4px;padding:4px 10px;border-radius:10px;font:800 11px system-ui;font-style:normal;background:rgba(255,255,255,.1)}
+.glCard.on{border-color:var(--b);background:linear-gradient(160deg,color-mix(in srgb,var(--a) 25%,transparent),rgba(255,255,255,.04))}.glCard.on em{background:linear-gradient(135deg,var(--a),var(--b));color:#0b1530}
+.glCard.buy em{background:linear-gradient(135deg,#ff6ad5,#b05cf0);color:#fff}
+/* ---------- Aozora Online (shop app) ---------- */
+.spApp{display:flex;flex-direction:column;gap:9px}
+.spTop{padding:12px 14px;border-radius:18px;background:linear-gradient(120deg,rgba(255,106,213,.3),rgba(47,140,255,.25));color:#fff}.spTop b{display:block;font:900 18px system-ui}.spTop small{font:600 11.5px system-ui;color:rgba(255,255,255,.75)}
+.spTabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}.spTabs::-webkit-scrollbar{display:none}
+.spTabs button{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:8px 11px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;font:800 12px system-ui;white-space:nowrap}.spTabs button i{font-style:normal}
+.spTabs button.on{background:linear-gradient(135deg,#ff6ad5,#b05cf0);border-color:transparent}
+.spDrone{padding:8px 12px;border-radius:12px;background:rgba(95,224,200,.16);color:#fff;font:700 12.5px system-ui;animation:eatsIn .3s ease-out}
+.spGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.spItem{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 7px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 18%,transparent),rgba(255,255,255,.03));color:#fff;text-align:center}
+.spItem i{font-style:normal;font-size:28px;line-height:1.15}.spItem b{font:800 12.5px/1.2 system-ui}.spItem small{font:600 10px/1.3 system-ui;color:rgba(255,255,255,.6);min-height:26px}
+.spItem em{margin-top:4px;padding:4px 11px;border-radius:10px;font:800 11.5px system-ui;font-style:normal;background:linear-gradient(135deg,#ff6ad5,#b05cf0)}
+.spItem.own em{background:rgba(255,255,255,.12)}.spItem.on{border-color:var(--c)}.spItem.on em{background:linear-gradient(135deg,#5fe0c8,#2f8cff);color:#0b1530}
+.spItem:active{transform:scale(.97)}.spWide{grid-column:1/3}

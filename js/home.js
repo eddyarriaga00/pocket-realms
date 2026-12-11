@@ -59,7 +59,7 @@ export function initHome(api) {
     let best = null, bd = 0.85; for (const R of HRECTS) { if (!R[4]) continue; const d = rectD(lx, ly, R); if (d < bd) { bd = d; best = R[4]; } }
     if (best && touring()) return { k: 'Buy home', sub: `${mine() >= 0 ? 'Move here' : 'Buy this house'} · $${PRICES[tourI % PRICES.length].toLocaleString()}`, i: tourI };
     if (best === 'bed') return { k: 'Sleep', sub: 'Your bed · to morning', hb: { x: P.x, y: P.y } };
-    if (best === 'wardrobe') return { k: 'Wardrobe', sub: 'Model, coat, hair, scarf' };
+    if (best === 'wardrobe') return { k: 'Wardrobe', sub: 'Pick your hero model' };
     if (best === 'desk') return { k: 'Laptop', sub: laptop() ? 'Stocks and news' : 'No laptop yet' };
     if (best === 'couch') return { k: 'Relax', sub: 'Sink into the couch' };
     if (best === 'tv') return { k: 'Watch TV', sub: 'Aozora News Network' };
@@ -101,11 +101,11 @@ export function initHome(api) {
   function render() {
     if (!el) return;
     if (view === 'ward') {
-      const tabs = [['avatar', 'Model'], ['coat', 'Coat'], ['hair', 'Hair colour'], ['style', 'Hairstyle'], ['scarf', 'Scarf']], cur = tab === 'avatar' ? (P.look.avatar || 0) : tab === 'scarf' ? COLS.scarf.findIndex(s => P.look.scarf && s[0] === P.look.scarf[0]) : P.look[tab];
-      const opts = tab === 'avatar' ? MODELS.map((n, i) => [i, MODEL_COL[i], n]) : tab === 'coat' ? OUTFIT.coat.map(k => [k, COLS.coat[k][0], k]) : tab === 'hair' ? OUTFIT.hair.map(k => [k, COLS.hair[k][0], k]) : tab === 'style' ? OUTFIT.style.map(k => [k, '#3a4152', k]) : OUTFIT.scarf.map(i => [i, COLS.scarf[i][0], ['red', 'sky', '', 'violet', 'mint', 'pink'][i]]);
+      const tabs = [['avatar', 'Model']], cur = tab === 'avatar' ? (P.look.avatar || 4) : tab === 'scarf' ? COLS.scarf.findIndex(s => P.look.scarf && s[0] === P.look.scarf[0]) : P.look[tab];
+      const opts = tab === 'avatar' ? MODELS.map((n, i) => [i, MODEL_COL[i], n]).slice(1) : tab === 'coat' ? OUTFIT.coat.map(k => [k, COLS.coat[k][0], k]) : tab === 'hair' ? OUTFIT.hair.map(k => [k, COLS.hair[k][0], k]) : tab === 'style' ? OUTFIT.style.map(k => [k, '#3a4152', k]) : OUTFIT.scarf.map(i => [i, COLS.scarf[i][0], ['red', 'sky', '', 'violet', 'mint', 'pink'][i]]);
       el.innerHTML = `<div class="eatsCard homeCard"><div class="eatsTop"><b>👕 Wardrobe</b><small>Change your look. It saves as you go.</small><button data-h="x">✕</button></div>
         <div class="homeTabs">${tabs.map(([k, n]) => `<button data-h="tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-        ${tab !== 'avatar' && P.look.avatar ? '<div class="homeNote">Coat, hair and scarf show on the Classic model. Pick it under Model.</div>' : ''}<div class="homeSw">${opts.map(([v, c, n]) => `<button data-h="set" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" style="--c:${c}"><i></i><span>${n}</span></button>`).join('')}</div></div>`;
+        <div class="homeSw">${opts.map(([v, c, n]) => `<button data-h="set" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" style="--c:${c}"><i></i><span>${n}</span></button>`).join('')}</div></div>`;
       return;
     }
     if (view === 'tv') {

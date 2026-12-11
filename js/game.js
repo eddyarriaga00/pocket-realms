@@ -31,8 +31,10 @@ import { initBonds } from './bonds.js';
 import { initTexts } from './texts.js';
 import { initShift } from './shift.js';
 import { initHouseParty } from './hparty.js';
+import { initGliders } from './gliders.js';
+import { initShop } from './shop.js';
 import { initMetro } from './metro.js';
-import { initKonbini } from './konbini.js';
+import { initKonbini, KITEM } from './konbini.js';
 import { initStocks } from './stocks.js';
 import { initMoney } from './money.js';
 import { initBus } from './bus.js';
@@ -363,7 +365,7 @@ const LINES = {
 const bots = BOTS.map(([name, look], i) => {
   const a = i / BOTS.length * Math.PI * 2;
   const b = { name, bot: true, x: world.spawn.x + Math.cos(a) * 64, y: world.spawn.y + 10 + Math.sin(a) * 48, face: 'down', walk: 0, moving: false,
-    art: avatar(look), look, hp: 120, max: 120, tx: 0, ty: 0, t: rand(0, 3), atkT: 0, say: '', sayT: 0, chatT: rand(10, 35), trail: [], home: null, chop: 0 };
+    art: avatar(look), look: { ...look, avatar: look.avatar || 1 + (i * 5 + name.length) % 6 }, hp: 120, max: 120, tx: 0, ty: 0, t: rand(0, 3), atkT: 0, say: '', sayT: 0, chatT: rand(10, 35), trail: [], home: null, chop: 0 };
   b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; return b;
 });
 
@@ -530,6 +532,7 @@ function readKeys() {
   const ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   return [kx + padStick[0], ky + padStick[1]];
 }
+const drivePad = { gas: false, brake: false, boost: false }; // the on-screen pedals while you drive
 function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
 // sprint: hold the stick at the rim for a moment, or hold Shift / B (a tap still dashes), and you break into a run while no foe is close
 let sprintHold = 0;
@@ -2177,14 +2180,21 @@ function exitCar() {
 }
 function drive(dt) {
   const c = P.car; if (RACE.held || TUNE.open) { c.v = 0; c.steer = 0; engine(true, 0, 0); P.moving = false; return; }
-  if (c.air) { airTick(c, dt); return; } if (c.boat) { boatDrive(c, dt); return; } let [ix, iy] = moveIn(); const mag = Math.min(1, Math.hypot(ix, iy)), boost = sprintWant(dt, mag) ? 1.3 : 1;
-  let target = 0, turn = 0;
-  if (mag > 0.12) { const want = Math.atan2(ix, iy), d = Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a));
-    if (Math.abs(d) < 2.0 || c.v > 60) { target = Math.abs(d) > 1.7 ? 0 : c.max * boost * (perk('drive') ? 1.12 : 1) * mag * (1 - Math.min(0.6, Math.abs(d) * 0.35)); turn = d; } // ahead or to the side: drive and steer; straight back while moving: brake
-    else { const b = Math.atan2(Math.sin(want - c.a - Math.PI), Math.cos(want - c.a - Math.PI)); target = -c.max * 0.38 * mag; turn = b; } } // back while stopped: reverse
-  const brake = target * c.v < 0 || Math.abs(target) < Math.abs(c.v); const bk = c.bike, acc = bk ? 245 : 170, brk = bk ? 500 : 420; c.v += clamp(target - c.v, -(brake ? brk : acc) * dt, (brake ? brk : acc * boost) * dt);
-  const grip = Math.min(1, Math.abs(c.v) / (bk ? 50 : 70)) * ((bk ? 3.3 : 2.4) - Math.min(1, Math.abs(c.v) / c.max) * 0.9), dA = clamp(turn, -grip * dt, grip * dt) * Math.sign(c.v || 1);
-  c.a += c.v >= 0 ? dA : -dA; c.steer += (clamp(turn * 1.5, -1, 1) - c.steer) * Math.min(1, dt * 8);
+  if (c.air) { airTick(c, dt); return; } if (c.boat) { boatDrive(c, dt); return; }
+  // proper driving: the stick steers left and right and pushes forward for gas, back to brake and reverse; or the GAS and
+  // BRAKE pedals. Steering is eased in and out, gentler at speed, and the throttle and brakes ramp rather than snap.
+  const [kx, ky] = readKeys(), sx = clamp(input.x + kx, -1, 1), sy = clamp(input.y + ky, -1, 1), pedal = (drivePad.gas ? 1 : 0) - (drivePad.brake ? 1 : 0);
+  let thr = clamp(-sy + pedal, -1, 1); if (Math.abs(thr) < 0.12) thr = 0; const mag = Math.max(Math.abs(thr), Math.abs(sx)), boost = sprintWant(dt, mag) || drivePad.boost ? 1.3 : 1, bk = c.bike;
+  const stIn = Math.abs(sx) < 0.1 ? 0 : Math.sign(sx) * Math.pow((Math.abs(sx) - 0.1) / 0.9, 1.4); c.steer += (stIn - c.steer) * Math.min(1, dt * (stIn ? 7 : 9));
+  let target = 0, brake = false;
+  if (thr > 0) { if (c.v < -6) brake = true; else target = c.max * boost * (perk('drive') ? 1.12 : 1) * thr; }
+  else if (thr < 0) { if (c.v > 6) brake = true; else target = -c.max * 0.4 * -thr; }
+  const acc = bk ? 245 : 175, brk = bk ? 520 : 440, coast = 55;
+  if (brake) c.v += clamp(-c.v, -brk * dt, brk * dt) * Math.min(1, -thr * Math.sign(c.v) || 1);
+  else if (thr === 0) c.v += clamp(-c.v, -coast * dt, coast * dt);
+  else c.v += clamp(target - c.v, -(Math.abs(target) < Math.abs(c.v) ? coast * 2 : acc) * dt, acc * boost * dt);
+  const sp = Math.abs(c.v), rate = (bk ? 2.7 : 2.2) * Math.min(1, sp / 38) * (1 - 0.5 * Math.min(1, sp / c.max)); // no turning on the spot; a calmer wheel at speed
+  c.a += c.steer * rate * dt * Math.sign(c.v || 1); const target0 = target;
   const fx = Math.sin(c.a), fy = Math.cos(c.a), dx = fx * c.v * dt, dy = fy * c.v * dt, x0 = P.x, y0 = P.y; c.crashT -= dt;
   const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17) || WANTED.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
   if (!r3hit) move(P, dx, dy, bk ? 6 : 9);
@@ -2193,7 +2203,7 @@ function drive(dt) {
   P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
   { const r = STUNT.onRamp(P.x, P.y, c.a, c.v); if (r) launch(c, r); }
   if (HEIST.ram(P.x + Math.sin(c.a) * T * 0.6, P.y + Math.cos(c.a) * T * 0.6, c.v)) { c.v *= -0.3; P.vx = P.vy = 0; }
-  engine(true, c.v, Math.min(1, Math.abs(target) / c.max), bk);
+  engine(true, c.v, Math.min(1, Math.abs(target0) / c.max), bk);
   if (bk && c.crashT > 0.3 && c.thrown) { c.thrown = 0; return bikeThrow(); }
   if (Math.abs(c.v) > 80) for (const e of enemies) if (!e.dead && Math.hypot(e.x - (P.x + fx * 14), e.y - (P.y + fy * 14)) < 16 + (e.r || 6)) { damage(e, Math.round(Math.abs(c.v) / 9), P.angle, { fin: true }); c.v *= 0.8; shake(0.3); sfx('hit'); carHurt(c, 1.5); }
 }
@@ -2285,7 +2295,9 @@ const pathDmg = () => ({ warden: 0.85, reaver: 1.25, mender: 0.85 })[path()] || 
 function setPath(k) { if (P.lvl < 3) return; if (path() === 'warden') { P.maxHp -= 25; P.hp = Math.min(P.hp, P.maxHp); } P.stats.path = k; if (k === 'warden') P.maxHp += 25; sfx('craft'); if (k) { toast(`You walk the path of the ${PATHS[k][0]}.`); burst(P.x, P.y - 14, '#48f5d6', 14, 50, 0.6, -20); } save(); }
 const worn = () => (P.stats.trinkets || [])[P.stats.wornI ?? -1] || null;
 let CUTS = null; const cutPlay = (id, c) => !!(CUTS && started && CUTS.play(id, c)); // proper cutscenes (initialised after the brawl, further down)
-let BOND = null, TX = null, HP = null; // relationships (initialised with the skills)
+let BOND = null, TX = null, HP = null;
+const GLD = initGliders({ P, sfx, toast, save }); // the glider you fly with
+let SHOP = null; // Aozora Online, the shopping app (initialised with the phone) // relationships (initialised with the skills)
 let SKATE = null; // the skateboard (initialised with the skills)
 let SK = null; // skills (initialised after Home Life)
 let SHIFT = null; // café job (initialised with the skills)
@@ -2446,7 +2458,7 @@ const npcX = n => ({ sword: false, face: n.name.length % 5, skirt: n.name.length
 function renderSocial(force) {
   const w = socialT; if (!w) return;
   const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;
-  face('#pFace', w.look || {}, { bust: 1, extra: w.bot ? { face: w.name.length % 5, avatar: 0 } : {} });
+  face('#pFace', w.look || {}, { bust: 1, extra: w.bot ? { face: w.name.length % 5 } : {} });
   $('#pName').innerHTML = `<b>${inP ? '★ ' : ''}${w.name || 'Wanderer'}${w.friend >= 3 ? ' <i>♥ friend</i>' : ''}</b><small>Lv ${w.lvl || 1} · ${inP ? 'in your party' : w.bot ? 'wanderer' : 'player in another tab'}</small>`;
   const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
   const give = socialTab === 'give' ? `<div class="pgive">${ITEMS.filter(k => P.inv[k] > 0).map(k => `<button class="slot" data-give="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></button>`).join('') || '<i>Your bag is empty.</i>'}</div>` : '';
@@ -3302,7 +3314,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.83.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.84.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3999,6 +4011,13 @@ $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
 $('#quest').addEventListener('click', () => openJournal('tasks'));
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
+{ const pads = document.createElement('div'); pads.id = 'drivePads'; pads.innerHTML = '<button id="bBrake" aria-label="Brake and reverse"><i>◼</i><b>BRAKE</b></button><button id="bGas" aria-label="Gas"><i>▲</i><b>GAS</b></button>'; document.body.appendChild(pads);
+  for (const [id, k] of [['#bGas', 'gas'], ['#bBrake', 'brake']]) { const b = $(id), on = v => e => { e.preventDefault(); e.stopPropagation(); if (v) unlock(); drivePad[k] = v; b.classList.toggle('down', v); };
+    b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, on(false)); } }
+{ const zl = () => { if (r3 && r3.zoomLevel) $('#zoomLv s').style.height = (100 - r3.zoomLevel() * 100).toFixed(0) + '%'; }; // zoom: + brings the camera in, − pulls it out; pinch and the mouse wheel still work
+  const zb = (id, f) => { let rep = 0; const go = () => { if (r3 && r3.zoomBy) { r3.zoomBy(f); zl(); } }, stop = () => clearInterval(rep);
+    $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); go(); clearInterval(rep); rep = setInterval(go, 140); sfx('ui'); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, stop); };
+  zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
 let qBriefKey = '', qBriefAt = 0;
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
@@ -4052,7 +4071,7 @@ function hud(dt) {
       const rb = document.createElement('button'); rb.id = 'bRadio'; rb.setAttribute('aria-label', 'Car radio: next station (R)'); rb.innerHTML = svgI('radio'); rb.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); nextStation(); }); document.body.appendChild(rb);
       const rc = document.createElement('div'); rc.id = 'radioCard'; document.body.appendChild(rc); }
     { const rb = $('#bRadio'); if (!P.car && radioNow()) radio(null); rb.classList.toggle('on', !!P.car); rb.classList.toggle('off', !!P.car && !P.stats.radio && P.stats.radio !== undefined); }
-    const c = P.car; sp.classList.toggle('on', !!c); if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
+    const c = P.car; sp.classList.toggle('on', !!c); document.body.classList.toggle('driving', !!(c && !c.boat && !c.air)); if (!c) drivePad.gas = drivePad.brake = false; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
@@ -4507,10 +4526,10 @@ const APPS = {
   craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
   ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], motors: ['Motors', 'car', '#ff6ad5,#7a3cf0', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], lap: ['Laptop', 'lap', '#5fe0c8,#2a3f8c', null], cab: ['Cabs', 'cab', '#ff6ad5,#7a3ad8', null], feed: ['Chirp', 'feed', '#ff6ad5,#5a3ad8', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
-  snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null], texts: ['Texts', 'msg', '#ff6ad5,#b05cf0', null],
+  snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null], texts: ['Texts', 'msg', '#ff6ad5,#b05cf0', null], gliders: ['Gliders', 'wish', '#5fe0c8,#b57aff', null], shop: ['Shop', 'bag', '#ff6ad5,#2f8cff', null],
   gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], heroes: ['Heroes', 'star', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-const HOME_APPS = ['daily', 'pass', 'spire', 'feed', 'texts', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const HOME_APPS = ['shop', 'daily', 'pass', 'spire', 'feed', 'texts', 'gliders', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'work', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
@@ -4539,13 +4558,19 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; BEAT.halt(); $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui');
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
 function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
 function phoneView(v) { if (v !== 'beat') BEAT.halt(); phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
 let gpsList = [], cabList = [];
+SHOP = initShop({ P, sfx, toast, save, kitems: () => Object.values(KITEM), kowned: I => KON.owned(I), grant: I => KON.grant(I), refresh: () => { if (phView === 'shop' && phoneOpen()) renderPhoneApp(); },
+  glide: id => { GLD.act(id); }, motors: () => { motorsAt = null; phoneView('motors'); },
+  weps: () => ['bat', 'pistol', 'smg', 'shotgun', 'rifle'].map(k => ({ k, ...WEP[k], own: WS().own.includes(k) })), giveWep: k => { giveWep(k); toast(`${WEP[k].name}: in your hotbar. ${WEP[k].note}`, 3200); P.stats.guns = (P.stats.guns || 0) + 1; },
+  ammo: k => { WS().res[k] = (WS().res[k] || 0) + WEP[k].box[0]; },
+  pets: () => [['hare', 45, '🐇'], ['wisp', 70, '🔥'], ['cat', 180, '🐈'], ['shiba', 220, '🐕'], ['whelp', 1500, '🐉']].map(([k, cost, ic]) => ({ k, cost, ic, name: PETS[k][0], note: PETS[k][1], own: (P.stats.pets || []).includes(k) })),
+  pet: k => { (P.stats.pets ||= []).push(k); P.stats.pet = k; toast(`${PETS[k][0]} is yours. ${PETS[k][1]}.`, 3200); } });
 function renderPhoneApp() {
   if (phView === 'gps') { $('#phTitle').textContent = 'GPS'; gpsList = gpsPlaces(); $('#phBody').innerHTML = WORK.viewGps(gpsList); return; }
   if (phView === 'work') { $('#phTitle').textContent = 'Work'; $('#phBody').innerHTML = WORK.viewWork(); return; }
@@ -4559,6 +4584,8 @@ function renderPhoneApp() {
     $('#phBody').innerHTML = `<div class="cabApp"><div class="cabHero"><i class="cabIc">${svgI('cab')}</i><div><b>Where to?</b><small>A sakura-pink cab to the kerb near you. $${CAB_BASE} + about 50¢ a block. Skip the ride for the full fare.</small></div></div>${CAB.busy ? '<div class="cabNote">Your cab is on its way. Watch the card at the top.</div>' : ''}
       ${cabList.map((q, i) => `<button class="cabTo" data-cabto="${i}" style="--c:${q.col || '#ff6ad5'}"><i>${q.ic || '📍'}</i><b>${esc(q.name)}<small>${esc(q.sub || '')}</small></b><em>~$${est(q)}</em></button>`).join('')}</div>`; return; }
   if (phView === 'lap') { $('#phTitle').textContent = 'Laptop'; $('#phBody').innerHTML = STK.view(); return; }
+  if (phView === 'shop') { $('#phTitle').textContent = 'Aozora Online'; const sc = $('#phBody').scrollTop; $('#phBody').innerHTML = SHOP.view(); $('#phBody').scrollTop = sc; return; }
+  if (phView === 'gliders') { $('#phTitle').textContent = 'Gliders'; $('#phBody').innerHTML = GLD.view(); return; }
   if (phView === 'texts') { $('#phTitle').textContent = 'Texts'; $('#phBody').innerHTML = TX.view(); const th = $('#phBody .txThread'); if (th) th.scrollTop = th.scrollHeight; return; }
   if (phView === 'feed') { $('#phTitle').textContent = 'Chirp'; $('#phBody').innerHTML = FEED.view(); return; }
   if (phView === 'heist') { $('#phTitle').textContent = 'Heists'; $('#phBody').innerHTML = HEIST.view(); return; }
@@ -4571,6 +4598,8 @@ function renderPhoneApp() {
 }
 $('#phone').addEventListener('click', e => {
   const t = e.target, a = t.closest('[data-app]'); if (a) { phoneLaunch(a.dataset.app); return; }
+  const spb = t.closest('[data-sp]'); if (spb) { SHOP.act(spb.dataset.sp); if (phView === 'shop') renderPhoneApp(); renderInv(); hotbar(true); return; }
+  const gl = t.closest('[data-gl]'); if (gl) { GLD.act(gl.dataset.gl); renderPhoneApp(); renderInv(); return; }
   const tx = t.closest('[data-tx]'); if (tx) { TX.act(tx.dataset.tx); renderPhoneApp(); return; }
   if (t.closest('#phBack')) { if (phView === 'texts' && TX.inThread()) { TX.act('back'); renderPhoneApp(); return; } phoneView(null); sfx('ui'); return; }
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
@@ -4842,11 +4871,11 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 /* ---------- start: character creator and the dive ---------- */
 const had = load();
-if (P.look.avatar === undefined) P.look.avatar = 4; // players start as a full character model; 'classic' in the maker brings back the colour pickers
-P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.toggle('vrm', P.look.avatar !== 0);
+if (!P.look.avatar) P.look.avatar = 4; // every hero is a full character model (the old Classic body is gone; old saves move onto Vita)
+P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.add('vrm');
 $('#name').value = P.name || '';
 const OPTS = [
-  ['#optAvatar', 'avatar', ['classic', 'Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 'Fumiriya'].map((t, i) => ({ k: i, v: i, t }))],
+  ['#optAvatar', 'avatar', ['Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 'Fumiriya'].map((t, i) => ({ k: i + 1, v: i + 1, t }))],
   ['#optStyle', 'style', [...HAIR_STYLES, 'twin', 'bob', 'wild'].map(v => ({ k: v, v, t: v }))],
   ['#optHair', 'hair', Object.entries(HAIR_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
   ['#optEye', 'eye', EYE_COLS.map(v => ({ k: v, v, sw: v }))],
@@ -4858,7 +4887,7 @@ for (const [sel, field, items] of OPTS) {
   el.innerHTML = items.map((it, i) => `<button data-i="${i}" ${it.sw ? `style="--s:${it.sw}"` : ''} class="${cur() === it.k ? 'on' : ''}" aria-label="${field} ${it.t || it.k}">${it.t || ''}</button>`).join('');
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-i]'); if (!b) return;
-    P.look = { ...P.look, [field]: items[b.dataset.i].v }; P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.toggle('vrm', P.look.avatar !== 0);
+    P.look = { ...P.look, [field]: items[b.dataset.i].v }; P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.add('vrm');
     for (const x of el.children) x.classList.toggle('on', x === b); pvT = 0; sfx('ui');
   });
 }
@@ -4869,7 +4898,7 @@ if (had) {
 }
 const HERO_SUB = ['Your own colours', 'Quiet blade · Cryo', 'Camp scholar · Hydro', 'Bright spark · Pyro', 'Storm dancer · Electro', 'Steady heart · Anemo', 'Night walker · Pyro'];
 function heroCards() { // each hero's portrait on their card; models arrive a moment after the page, so this is called again until all are drawn
-  if (!r3) return; [...$('#optAvatar').children].forEach((b, i) => { let c = b.querySelector('canvas'); if (!c) { b.innerHTML = `<canvas width="192" height="248"></canvas><b>${b.textContent}</b><small>${HERO_SUB[i]}</small>`; c = b.querySelector('canvas'); } face(c, { ...P.look, avatar: i }, { bust: 1 }); });
+  if (!r3) return; [...$('#optAvatar').children].forEach((b, i0) => { const i = i0 + 1; let c = b.querySelector('canvas'); if (!c) { b.innerHTML = `<canvas width="192" height="248"></canvas><b>${b.textContent}</b><small>${HERO_SUB[i]}</small>`; c = b.querySelector('canvas'); } face(c, { ...P.look, avatar: i }, { bust: 1 }); });
 }
 function stage(pick) { const st = $('#start'); st.classList.toggle('pick', pick); st.classList.toggle('gate', !pick); $('#saves').hidden = true; $('#helpPop').hidden = true; if (pick) { heroCards(); const on = $('#optAvatar .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); } sfx('ui'); }
 $('#editLook').addEventListener('click', e => { e.stopPropagation(); stage(true); });
@@ -4881,8 +4910,8 @@ $('#start').addEventListener('click', e => { // the gate: a tap anywhere begins
   if (had) $('#enter').click(); else stage(true);
 });
 $('#shuffle').addEventListener('click', () => { // a random look, and the chips follow
-  for (const [sel, field, items] of OPTS) { const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
-  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui'); $('#creator').classList.toggle('vrm', P.look.avatar !== 0);
+  for (const [sel, field, items] of OPTS) { if (field !== 'avatar') continue; const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
+  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui'); $('#creator').classList.add('vrm');
 });
 /* save slots: three journeys kept side by side, picked on the title screen, with a backup you can copy out and paste back */
 let slotArm = 0;
@@ -4982,10 +5011,10 @@ const G3 = { redLight, route: () => (markOf() ? { mark: markOf(), pts: MAP.route
   get burstCine() { return burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.h, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.h, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get street() { return STREET.people(); }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.h, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.h, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
-  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get board() { return SKATE.view(); }, get cut() { return CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get board() { return SKATE.view(); }, get cut() { return CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
@@ -5027,5 +5056,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
-window.__game = { get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

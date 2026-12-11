@@ -890,7 +890,25 @@ export async function createR3D(G) {
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
   const gearM = new Map(); let umb = null;
+  // head gear from the shop: a cap, beanie or bucket hat, shades, headphones, fixed to the model's head bone
+  function headGear(me) {
+    const gr = G.gear || {}, sk = me.skin, key = sk && sk.head && sk.headK ? JSON.stringify([gr.hat, gr.shades, gr.phones]) : '';
+    if (me.hgKey === key && (!me.hg || me.hg.parent === sk.head)) return;
+    if (me.hg && me.hg.parent) me.hg.parent.remove(me.hg); me.hg = null; me.hgKey = key; if (!key || (!gr.hat && !gr.shades && !gr.phones)) return;
+    const g = new T.Group(); g.quaternion.copy(sk.headK); const L = c => new T.MeshToonMaterial({ color: c, gradientMap: GRAD }), add = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    if (gr.hat) { const [kind, c, a] = gr.hat;
+      if (kind === 'cap') { const d = add(new T.SphereGeometry(0.138, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), L(c), 0, 0.1, -0.01); d.scale.set(1, 0.86, 1.08); const br = add(new T.CylinderGeometry(0.12, 0.12, 0.014, 18, 1, false, -Math.PI / 2, Math.PI), L(c), 0, 0.104, 0.085); br.scale.set(1, 1, 1.15); add(new T.SphereGeometry(0.016, 8, 6), L(a), 0, 0.218, -0.01); add(new T.TorusGeometry(0.137, 0.008, 6, 24).rotateX(Math.PI / 2), L(a), 0, 0.104, -0.01); }
+      else if (kind === 'beanie') { const d = add(new T.SphereGeometry(0.138, 18, 12, 0, Math.PI * 2, 0, Math.PI / 1.9), L(c), 0, 0.09, -0.01); d.scale.set(1, 0.95, 1.05); const rim = add(new T.TorusGeometry(0.134, 0.02, 8, 22), L(a), 0, 0.09, -0.01); rim.rotation.x = Math.PI / 2; add(new T.SphereGeometry(0.03, 10, 8), L(a), 0, 0.225, -0.01); }
+      else { add(new T.CylinderGeometry(0.12, 0.136, 0.1, 18, 1, true), new T.MeshToonMaterial({ color: c, gradientMap: GRAD, side: T.DoubleSide }), 0, 0.15, 0); add(new T.CircleGeometry(0.12, 18).rotateX(-Math.PI / 2), L(c), 0, 0.2, 0); add(new T.CylinderGeometry(0.2, 0.2, 0.008, 22), L(a), 0, 0.1, 0); } }
+    if (gr.shades) { const [, c, a] = gr.shades, lens = new T.MeshBasicMaterial({ color: c }), fr = L(a);
+      for (const sx of [-1, 1]) { add(new T.BoxGeometry(0.048, 0.032, 0.008), lens, sx * 0.034, 0.062, 0.1); add(new T.BoxGeometry(0.008, 0.008, 0.09), fr, sx * 0.068, 0.068, 0.058); }
+      add(new T.BoxGeometry(0.03, 0.006, 0.006), fr, 0, 0.072, 0.102); }
+    if (gr.phones) { const [, c, a] = gr.phones, band = add(new T.TorusGeometry(0.118, 0.011, 8, 24, Math.PI), L(c), 0, 0.06, 0); band.rotation.z = 0;
+      for (const sx of [-1, 1]) { const cup = add(new T.CylinderGeometry(0.038, 0.038, 0.03, 16), L(c), sx * 0.118, 0.055, 0); cup.rotation.z = Math.PI / 2; const glow = add(new T.CylinderGeometry(0.026, 0.026, 0.032, 14), new T.MeshBasicMaterial({ color: a }), sx * 0.122, 0.055, 0); glow.rotation.z = Math.PI / 2; } }
+    sk.head.add(g); me.hg = g;
+  }
   function gearDraw(me) {
+    headGear(me);
     const gr = G.gear || {}, root = me.ch.root; let b = gearM.get('bag');
     if (gr.bag && (!b || b.userData.c !== gr.bag)) { if (b) root.remove(b); b = new T.Group(); b.userData.c = gr.bag; const m = tm(gr.bag), acc = tm(gr.bag === '#2a3150' ? '#ff6ad5' : '#2a3150');
       const body = new T.Mesh(new T.BoxGeometry(0.34, 0.4, 0.15), m); body.castShadow = true; b.add(body); const lid = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.15, 14, 1, false, 0, Math.PI), m); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.y = 0.2; b.add(lid);
@@ -1503,7 +1521,7 @@ export async function createR3D(G) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > 40 * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
-    if (look.avatar) { if (!c.skin && dP < 15 * TS) wear(c, look.avatar, e === G.P); else if (c.skin && dP > 20 * TS) unwear(c); } c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
+    if (look.avatar) { if (e !== G.P && !far) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || dP <= wearCut)) wear(c, look.avatar, e === G.P); else if (c.skin && e !== G.P && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 8 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 14 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 6 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
@@ -1512,7 +1530,7 @@ export async function createR3D(G) {
     animate(c.ch, dt, { speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0; const WORN_MAX = mobile ? 3 : 10;
+  let worn = 0; const WORN_MAX = mobile ? 6 : 14; let wantD = [], wearCut = Infinity;
   function wear(c, id, prime) {
     if (!prime && worn >= WORN_MAX) return;
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
@@ -1525,6 +1543,48 @@ export async function createR3D(G) {
   function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
   let grap = null; const _gv = new T.Vector3();
+  // the gliders: six sails built from flat shapes, made the first time each one opens and kept for next time
+  const gliderCache = new Map();
+  function gliderMesh(id) {
+    if (gliderCache.has(id)) return gliderCache.get(id);
+    const g = new T.Group(); g.userData.id = id; const toon = (c, o = {}) => new T.MeshToonMaterial({ color: c, gradientMap: GRAD, side: T.DoubleSide, ...o });
+    const flat = (pts, mat, y = 0) => { const sh = new T.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]); const geo = new T.ShapeGeometry(sh, 6); geo.rotateX(-Math.PI / 2); const m = new T.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); return m; };
+    const curve = (draw, mat, y = 0) => { const sh = new T.Shape(); draw(sh); const geo = new T.ShapeGeometry(sh, 10); geo.rotateX(-Math.PI / 2); const m = new T.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); return m; };
+    const struts = (c = '#2a2e3a', w = 0.5) => { const st = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.75, 4), new T.MeshBasicMaterial({ color: c })); for (const sx of [-w, w]) { const k = st.clone(); k.position.set(sx, -0.36, 0); k.rotation.z = sx * 0.6 / w * 0.5; g.add(k); } };
+    if (id === 'crane') { // folded paper: each wing two panels at a slight crease
+      const W = toon('#fbf7ff'), Pk = toon('#ffd0ec');
+      for (const sx of [-1, 1]) { const a = flat([[0, 0.5], [sx * 1.3, -0.15], [sx * 0.45, -0.05]], W); a.rotation.z = sx * 0.12; const b = flat([[0, 0.5], [sx * 0.45, -0.05], [0, -0.3]], Pk); b.rotation.z = sx * 0.05; }
+      flat([[0, 0.62], [0.06, 0.5], [-0.06, 0.5]], toon('#ff6ad5'), 0.01); struts('#c9b8d8');
+    } else if (id === 'neon') { // a manta that glows: bright body, a cyan rim
+      const ms = new T.Shape(); ms.moveTo(0, 0.6); ms.quadraticCurveTo(0.5, 0.35, 1.35, 0.1); ms.quadraticCurveTo(0.7, -0.15, 0.25, -0.15); ms.lineTo(0.05, -0.55); ms.lineTo(-0.05, -0.55); ms.lineTo(-0.25, -0.15); ms.quadraticCurveTo(-0.7, -0.15, -1.35, 0.1); ms.quadraticCurveTo(-0.5, 0.35, 0, 0.6);
+      const body = new T.Mesh(new T.ShapeGeometry(ms, 10).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff4fbf', side: T.DoubleSide, transparent: true, opacity: 0.92 })); g.add(body);
+      const rim = new T.LineLoop(new T.BufferGeometry().setFromPoints(ms.getPoints(12).map(q => new T.Vector3(q.x, 0.02, -q.y))), new T.LineBasicMaterial({ color: '#5fe0ff' }));
+      g.add(rim); const glow = new T.Mesh(new T.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5fe0ff', transparent: true, opacity: 0.25, blending: T.AdditiveBlending, depthWrite: false })); glow.position.y = -0.02; g.add(glow);
+      g.userData.tick = t => { body.material.color.setHSL(0.89 + Math.sin(t * 3) * 0.03, 1, 0.62); glow.material.opacity = 0.2 + Math.sin(t * 5) * 0.08; }; struts('#5fe0ff');
+    } else if (id === 'bfly') { // two big upper wings and two small lower ones
+      const up = toon('#b57aff'), lo = toon('#ff9be3');
+      for (const sx of [-1, 1]) { const u = curve(sh => { sh.moveTo(0, 0.1); sh.bezierCurveTo(sx * 0.3, 0.8, sx * 1.4, 0.75, sx * 1.2, 0.15); sh.quadraticCurveTo(sx * 0.8, -0.05, 0, 0.05); }, up); const l = curve(sh => { sh.moveTo(0, 0); sh.bezierCurveTo(sx * 0.9, -0.05, sx * 0.9, -0.6, sx * 0.45, -0.55); sh.quadraticCurveTo(sx * 0.2, -0.4, 0, -0.05); }, lo, 0.01); u.userData.sx = sx; l.userData.sx = sx; }
+      const bd = new T.Mesh(new T.CapsuleGeometry(0.05, 0.6, 4, 8).rotateX(Math.PI / 2), toon('#3a2a5a')); g.add(bd);
+      g.userData.tick = t => { const f = Math.sin(t * 6) * 0.12; for (const m of g.children) if (m.userData.sx) m.rotation.z = m.userData.sx * f; }; struts('#3a2a5a');
+    } else if (id === 'star') { // a curved parafoil: a dark sky with stars painted on
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); const gr = x.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#1b2350'); gr.addColorStop(0.5, '#3a3f8f'); gr.addColorStop(1, '#1b2350'); x.fillStyle = gr; x.fillRect(0, 0, 256, 64);
+      for (let i = 0; i < 70; i++) { x.fillStyle = i % 7 ? 'rgba(255,255,255,.85)' : '#ff9be3'; const r = Math.random() * 1.6 + 0.4; x.beginPath(); x.arc(Math.random() * 256, Math.random() * 64, r, 0, 7); x.fill(); }
+      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; const N = 9, geo = new T.PlaneGeometry(2.6, 0.75, N, 1); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 1.3; p.setZ(i, (1 - u * u) * 0.35); } geo.rotateX(-Math.PI / 2); geo.computeVertexNormals();
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); m.position.y = 0.05; g.add(m);
+      const lines = new T.LineSegments(new T.BufferGeometry().setFromPoints([-1.1, -0.5, 0, 0.5, 1.1].flatMap(xx => [new T.Vector3(xx, 0.05, 0), new T.Vector3(xx * 0.15, -0.7, 0)])), new T.LineBasicMaterial({ color: '#bfe4ff', transparent: true, opacity: 0.6 })); g.add(lines);
+    } else if (id === 'kite') { // a diamond with cross spars and two long ribbon tails that wave
+      flat([[0, 0.7], [0.85, 0.05], [0, -0.45], [-0.85, 0.05]], toon('#2f8cff')); flat([[0, 0.7], [0.85, 0.05], [0, 0.05]], toon('#5fe0c8'), 0.01); flat([[0, -0.45], [-0.85, 0.05], [0, 0.05]], toon('#5fe0c8'), 0.01);
+      const sp = new T.MeshBasicMaterial({ color: '#1a2140' }); const a = new T.Mesh(new T.BoxGeometry(1.7, 0.02, 0.025), sp); a.position.set(0, 0.02, -0.05); g.add(a); const b = new T.Mesh(new T.BoxGeometry(0.025, 0.02, 1.15), sp); b.position.set(0, 0.02, -0.12); g.add(b);
+      const tails = []; for (const sx of [-0.12, 0.12]) { const geo = new T.PlaneGeometry(0.08, 1.2, 1, 10); geo.translate(0, -0.6, 0); const tl = new T.Mesh(geo, toon(sx < 0 ? '#ff6ad5' : '#5fe0c8')); tl.rotation.x = Math.PI / 2 - 0.4; tl.position.set(sx, 0, 0.45); g.add(tl); tails.push(tl); }
+      g.userData.tick = t => tails.forEach((tl, i) => { const p = tl.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const yy = p.getY(k); p.setX(k, (k % 2 ? 0.04 : -0.04) + Math.sin(t * 6 + yy * 5 + i) * 0.08 * -yy); } p.needsUpdate = true; }); struts();
+    } else { // sakura: the classic teal sail with a pink petal trim
+      const sh = new T.Shape(); sh.moveTo(0, 0.55); sh.quadraticCurveTo(0.9, 0.2, 1.25, -0.25); sh.lineTo(0.4, -0.05); sh.lineTo(0, -0.2); sh.lineTo(-0.4, -0.05); sh.lineTo(-1.25, -0.25); sh.quadraticCurveTo(-0.9, 0.2, 0, 0.55);
+      const geo = new T.ShapeGeometry(sh, 8); geo.rotateX(-Math.PI / 2); const w = new T.Mesh(geo, toon('#5fd6c4')); w.castShadow = true; g.add(w);
+      for (const sx of [-1, 1]) flat([[sx * 1.25, -0.25], [sx * 1.0, -0.05], [sx * 0.95, -0.22]], toon('#ff9ab8'), 0.01);
+      struts();
+    }
+    scene.add(g); gliderCache.set(id, g); return g;
+  }
   let glider = null; const skyMount = { kind: 'skymount', fast: 0 };
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
@@ -1546,10 +1606,8 @@ export async function createR3D(G) {
     // your sky dragon, under you while you fly
     if (P.pk && P.pk.mode === 'fly') beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
     // the glider: a wide sail over your head while you fall from a roof
-    { const gl = P.pk && P.pk.mode === 'glide'; if (gl && !glider) { const sh = new T.Shape(); sh.moveTo(0, 0.55); sh.quadraticCurveTo(0.9, 0.2, 1.25, -0.25); sh.lineTo(0.4, -0.05); sh.lineTo(0, -0.2); sh.lineTo(-0.4, -0.05); sh.lineTo(-1.25, -0.25); sh.quadraticCurveTo(-0.9, 0.2, 0, 0.55);
-        const g = new T.ShapeGeometry(sh, 8); g.rotateX(-Math.PI / 2); const m = new T.MeshToonMaterial({ color: '#5fd6c4', gradientMap: GRAD, side: T.DoubleSide }); glider = new T.Group(); const w = new T.Mesh(g, m); w.castShadow = true; glider.add(w);
-        const st = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.75, 4), new T.MeshBasicMaterial({ color: '#2a2e3a' })); for (const sx of [-0.5, 0.5]) { const c = st.clone(); c.position.set(sx, -0.36, 0); c.rotation.z = sx * 0.6; glider.add(c); } scene.add(glider); }
-      if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.25 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); } } }
+    { const gl = P.pk && P.pk.mode === 'glide', gid = G.glider || 'sakura'; if (gl && (!glider || glider.userData.id !== gid)) { if (glider) glider.visible = false; glider = gliderMesh(gid); }
+      if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.25 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
@@ -1794,7 +1852,8 @@ export async function createR3D(G) {
   // camera input. Every look (touch drag, mouse, keys, right stick) goes through look(): a drag is eased in over a few frames so it
   // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
-  let tuneYaw = 0.7, tuneView = 0; const cam = { yaw: 0, pitch: 0.46, dist: 9, distT: 9, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
+  let tuneYaw = 0.7, tuneView = 0; const ZMIN = 3, ZMAX = 22, zSave = () => { clearTimeout(zSave.t); zSave.t = setTimeout(() => { try { localStorage.setItem('pr.zoom', cam.distT.toFixed(2)); } catch {} }, 400); }, Z0 = (() => { try { const v = +localStorage.getItem('pr.zoom'); return v >= 3 && v <= 22 ? v : 9; } catch { return 9; } })();
+  const cam = { yaw: 0, pitch: 0.46, dist: Z0, distT: Z0, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
   const CAM_PMIN = 0.1, CAM_PMAX = 1.32, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
   const freeTarget = e => e.target === cv, locked = () => document.pointerLockElement === cv;
   function look(dx, dy, k, now) { // screen pixels (or mouse counts) times k radians each
@@ -1812,12 +1871,12 @@ export async function createR3D(G) {
     if (click && !locked() && G.plock && G.plock()) try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.distT = clamp(cam.distT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), 3.5, 18); }, { passive: true }); // eased, and in proportion to the scroll
+  addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.distT = clamp(cam.distT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), ZMIN, ZMAX); zSave(); }, { passive: true }); // eased, and in proportion to the scroll
   // touch: drag on the look side (right, or left in the left-handed layout) to look, pinch there to zoom, double-tap to swing the view behind you
   const lookSide = tc => tc.target === cv && (G.lefty && G.lefty() ? tc.clientX < innerWidth * 0.5 : tc.clientX > innerWidth * 0.5), pinchOf = e => { const a = [...e.touches].filter(lookSide); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
   addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.distT }; cam.tid = null; cam.drag = null; cam.spin = 0; return; }
     for (const tc of e.changedTouches) if (cam.tid === null && lookSide(tc)) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; cam.spin = 0; cam.vY = 0; cam.lt = e.timeStamp; } }, { passive: true }); // a finger down catches a spinning view
-  addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) cam.dist = cam.distT = clamp(cam.pinch.dist * cam.pinch.d / pd, 3.5, 18); return; }
+  addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) { cam.dist = cam.distT = clamp(cam.pinch.dist * cam.pinch.d / pd, ZMIN, ZMAX); zSave(); } return; }
     for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY;
       const yy = look(dx, dy, 0.0075), ms = Math.max(8, e.timeStamp - cam.lt) / 1000; cam.lt = e.timeStamp; cam.vY = cam.vY * 0.5 + (yy / ms) * 0.5; } }, { passive: true });
   const endT = e => { if (cam.pinch && !pinchOf(e)) cam.pinch = null;
@@ -1866,6 +1925,8 @@ export async function createR3D(G) {
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.zoom = d => { cam.dist = cam.distT = d; };
+  api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
+  api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   function camInput(dt) {
     const now = performance.now(), lk = G.padLook ? G.padLook() : null;
@@ -1880,7 +1941,7 @@ export async function createR3D(G) {
     if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
     if (cam.pitchTo != null) { cam.pitch += (cam.pitchTo - cam.pitch) * Math.min(1, dt * 7); if (Math.abs(cam.pitchTo - cam.pitch) < 0.01) cam.pitchTo = null; }
     // behind the wheel: the camera swings round behind the car as it picks up speed (unless you are looking round yourself)
-    { const car = G.P.car; if (car && G.started && !cam.drag && now - cam.manualAt > 1500) { const k = Math.min(1, Math.abs(car.v) / 120); cam.yaw = lerpAng(cam.yaw, car.a + (car.v < -20 ? 0 : Math.PI), Math.min(1, dt * 2.6 * k)); } }
+    { const car = G.P.car; if (car && G.started && !cam.drag && now - cam.manualAt > 1500) { const k = Math.min(1, 0.2 + Math.abs(car.v) / 100); cam.yaw = lerpAng(cam.yaw, car.a + (car.v < -20 ? 0 : Math.PI), Math.min(1, dt * 2.8 * k)); } }
     cam.dist += (cam.distT - cam.dist) * Math.min(1, dt * 10);
   }
 
@@ -1963,7 +2024,7 @@ export async function createR3D(G) {
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1);
   }
   function render() {
-    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++;
+    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // adaptive resolution: a long run of slow frames steps the resolution down a notch (never below 0.8), a long run of
     // fast ones steps it back up. One-off hitches (loading, a garbage collection) do not count, nor the first seconds
@@ -1981,7 +2042,7 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0);
     if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist, 9, 13) : G.room ? clamp(cam.dist, 15, 19) : Math.min(cam.dist, G.kon || G.home ? 8.5 : 6.5)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet

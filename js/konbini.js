@@ -202,6 +202,6 @@ export function initKonbini(api) {
   // what the renderer needs: where the room is, the clerk's state, the alarm light
   const view = () => inside ? { x: OX / T, y: OY / T, clerk: KSPOT.clerk, hands: !!rob || (alarm > 0 && alarm < 6), alarm: alarm > 0 ? alarm : 0, say: sayT > 0 ? clerkSay : '', basket: basket.length } : null;
   const own = () => K().own;
-  return { enter, leave, tick, use, action, blocked, eatSnack, snackCount, view, own, isOpen, close, get inside() { return inside; }, get out() { return out; }, get basket() { return basket; },
+  return { grant, owned, enter, leave, tick, use, action, blocked, eatSnack, snackCount, view, own, isOpen, close, get inside() { return inside; }, get out() { return out; }, get basket() { return basket; },
     bonus: s => { const o = K().own; return s === 'crit' && o.charm ? 3 : s === 'cash' && o.bag ? 0.1 : 0; } };
 }
