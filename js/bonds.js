@@ -33,7 +33,7 @@ export function initBonds(api) {
   function sheet() { if (el) return el; el = document.createElement('div'); el.id = 'bondSheet'; document.body.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) { if (e.target === el) close(); return; } if (b.dataset.b === 'x') close(); else act(b.dataset.b); });
     return el; }
-  function open(n) { who = n; api.onOpen && api.onOpen(); sheet(); n.cutTalk = 1; P.angle = Math.atan2(n.y - P.y, n.x - P.x); const r = rec(n); r.name = n.name; render(); el.classList.add('open'); sfx('ui');
+  function open(n, msg) { who = n; api.onOpen && api.onOpen(); sheet(); n.cutTalk = 1; P.angle = Math.atan2(n.y - P.y, n.x - P.x); const r = rec(n); r.name = n.name; render(msg); el.classList.add('open'); sfx('ui');
     if (!P.stats.bondTip) { P.stats.bondTip = 1; toast('💬 Build a bond: chat, joke, compliment. Friends unlock more, and good friends bring gifts.', 3600); } }
   function close() { if (el) el.classList.remove('open'); if (who) who.cutTalk = 0; who = null; }
   const isOpen = () => !!(el && el.classList.contains('open'));
@@ -51,7 +51,7 @@ export function initBonds(api) {
     if (r.p < A[4]) { sfx('deny'); return; } if (k === 'num' && r.num) return; if (k === 'snack' && !food(true)) { sfx('deny'); return; }
     const md = mood(), chance = Math.min(0.97, A[5] + api.lvl() * 0.04 + (md === 3 ? 0.1 : md === 0 ? -0.15 : 0) + (r.p >= 30 ? 0.1 : 0)), ok = Math.random() < chance, dv = ok ? A[6][0] : A[6][1], was = lvOf(r.p);
     r.p = Math.max(-40, Math.min(100, r.p + dv)); r.n++; skill('charm', ok ? 6 : 2);
-    if (k === 'num') r.num = 1;
+    if (k === 'num') { r.num = 1; api.onNum && setTimeout(() => api.onNum(n), 2500); }
     if (k === 'hang') { const L2 = life(); L2.fun(30); L2.nrg(-10); api.passHour && api.passHour(); gainXP(15); }
     float(n.x, n.y - 44, ok ? (k === 'joke' ? '😂' : k === 'comp' ? '😊' : k === 'hug' ? '🥰' : k === 'five' ? '🙌' : '💗') : (k === 'joke' ? '😐' : '😅'), ok ? '#ff6ad5' : '#c9d2e4', true);
     float(n.x + 10, n.y - 30, `${dv > 0 ? '+' : ''}${dv} 💗`, dv > 0 ? '#ff9be3' : '#9aa4b8'); sfx(ok ? (dv >= 9 ? 'quest' : 'coin') : 'deny');

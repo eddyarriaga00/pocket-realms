@@ -1270,3 +1270,21 @@ body.cut #skateBox,body.scene #skateBox{opacity:0}
 .bdActs button:active{transform:scale(.97)}.bdActs i{grid-row:1/3;font-style:normal;font-size:21px}.bdActs b{font:800 13px system-ui}.bdActs small{font:600 10px/1.25 system-ui;color:rgba(255,255,255,.6)}
 .bdActs button.lock{opacity:.42}
 .bdList{display:grid;gap:5px}.bdList div{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:center;font:700 12px system-ui;color:#fff}.bdList b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bdList span{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.bdList s{display:block;height:100%;background:linear-gradient(90deg,#8fd3ff,#ff6ad5)}.bdList em{font-style:normal;font-size:10.5px;color:rgba(255,255,255,.65)}
+
+/* ---------- v0.81 texts ---------- */
+.txApp{display:flex;flex-direction:column;gap:7px;min-height:100%}
+.txRow{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;text-align:left;padding:9px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.05);color:#fff}
+.txRow i,.txHead i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 17px system-ui;font-style:normal;color:#141a33;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 70%);box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.txRow b,.txHead b{display:flex;flex-direction:column;min-width:0;font:800 14px system-ui}.txRow small,.txHead small{font:600 11.5px system-ui;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txRow em{font:700 10px system-ui;font-style:normal;color:rgba(255,255,255,.55)}
+.txRow.un{border-color:rgba(255,106,213,.55);background:rgba(255,106,213,.1)}.txRow.un small{color:#fff}
+.txHead{display:flex;align-items:center;gap:10px;padding:2px 0 8px;border-bottom:1px solid rgba(255,255,255,.08)}
+.txHead button{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#fff;font:800 20px system-ui}
+.txThread{flex:1;display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:46vh;padding:4px 2px}
+.txB{align-self:flex-start;max-width:80%;padding:8px 12px;border-radius:18px 18px 18px 6px;background:rgba(255,255,255,.1);color:#fff;font:600 13.5px/1.35 system-ui}
+.txB.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:linear-gradient(135deg,#ff6ad5,#b05cf0)}
+.txInv{display:flex;gap:8px;align-items:center;margin-top:7px;padding:7px 9px;border-radius:12px;background:rgba(8,12,30,.45)}.txInv i{font-style:normal;font-size:20px}.txInv b{display:flex;flex-direction:column;font:800 12.5px system-ui}.txInv small{font:600 10.5px system-ui;color:#8fd3ff}
+.txAsk{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}.txAsk button{flex:1 1 30%;padding:10px 8px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;font:700 12.5px system-ui}
+.txAsk button.go{background:linear-gradient(135deg,#5fe0c8,#2f8cff);border:0;color:#0b1530}
+.txMeet{padding:9px 12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,106,213,.22),rgba(95,224,200,.14));color:#fff;font:600 12.5px system-ui}
+.txEmpty{display:grid;place-items:center;text-align:center;gap:6px;padding:40px 20px;font-size:40px;color:#fff}.txEmpty b{font:800 16px system-ui}.txEmpty small{font:600 12.5px/1.4 system-ui;color:rgba(255,255,255,.6)}
