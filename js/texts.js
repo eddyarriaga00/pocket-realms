@@ -64,10 +64,11 @@ export function initTexts(api) {
         <div class="txThread">${th.map(m => `<div class="txB${m.me ? ' me' : ''}">${esc(m.s)}${m.inv ? `<div class="txInv"><i>${m.inv.ic}</i><b>${esc(m.inv.p)}<small>Until ${hh(m.inv.uh)}${s.meet && s.meet.id === cur && s.meet.until === m.inv.until ? ' · on your map' : ''}</small></b></div>` : ''}</div>`).join('')}</div>
         ${ask ? `<div class="txAsk">${ask}</div>` : ''}</div>`; }
     if (!C.length) return '<div class="txApp"><div class="txEmpty">📱<b>No contacts yet</b><small>Socialize with someone until you\'re Acquaintances, then Swap numbers.</small></div></div>';
-    return `<div class="txApp">${s.meet ? `<div class="txMeet">📍 Meeting <b>${esc(s.meet.name)}</b> at ${esc(s.meet.p)} before ${hh(s.meet.uh)}</div>` : ''}${C.sort((a, b) => ((s.th[b.id] || []).slice(-1)[0]?.t || 0) - ((s.th[a.id] || []).slice(-1)[0]?.t || 0)).map(c => { const th = s.th[c.id] || [], l = th[th.length - 1];
+    const pw = api.partyWhy ? api.partyWhy() : 'x';
+    return `<div class="txApp">${api.partyWhy ? `<button class="txParty${pw ? ' lock' : ''}" data-tx="party"><i>🎉</i><b>Throw a house party<small>${pw ? esc(pw) : 'Invite your contacts over. Snacks $20.'}</small></b></button>` : ''}${s.meet ? `<div class="txMeet">📍 Meeting <b>${esc(s.meet.name)}</b> at ${esc(s.meet.p)} before ${hh(s.meet.uh)}</div>` : ''}${C.sort((a, b) => ((s.th[b.id] || []).slice(-1)[0]?.t || 0) - ((s.th[a.id] || []).slice(-1)[0]?.t || 0)).map(c => { const th = s.th[c.id] || [], l = th[th.length - 1];
       return `<button class="txRow${s.un[c.id] ? ' un' : ''}" data-tx="open:${c.id}"><i style="--c:${lvCol(c.p)}">${ini(c.name)}</i><b>${esc(c.name)}<small>${l ? (l.me ? 'You: ' : '') + esc(l.s) : 'Say hi!'}</small></b><em>${lvName(c.p)}</em></button>`; }).join('')}</div>`;
   }
-  function act(k) { if (k === 'back') cur = null; else if (k.startsWith('open:')) cur = k.slice(5); else if (cur) reply(cur, k); sfx('ui'); }
+  function act(k) { if (k === 'party') { api.party(); return; } if (k === 'back') cur = null; else if (k.startsWith('open:')) cur = k.slice(5); else if (cur) reply(cur, k); sfx('ui'); }
   const LV = [[-999, 'Not a fan', '#9aa4b8'], [0, 'Stranger', '#c9d2e4'], [10, 'Acquaintance', '#8fd3ff'], [30, 'Friend', '#5fe0c8'], [55, 'Good Friend', '#c99aff'], [80, 'Best Friend', '#ff6ad5']];
   const lvOf = p => { let r = LV[0]; for (const L of LV) if (p >= L[0]) r = L; return r; }, lvCol = p => lvOf(p)[2], lvName = p => lvOf(p)[1];
   const ini = s => String(s).split(" ").pop()[0];
