@@ -18,11 +18,16 @@ export function initRace(api) {
   ];
   const ORD = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
   let R = null, hudKey = '';
+  // island rallies: one for every town, flat out along its road from the city's edge to the main street
+  const RCOL = ['#b58cff', '#5fe0c8', '#ff8fb8', '#8ab8ff']; let rallyDone = false;
+  function ensure() { if (rallyDone || !api.rally) return; const L = api.rally(); if (!L.length) return; rallyDone = true;
+    L.forEach((q, i) => { const km = q.len / 60, p1 = Math.round((160 + q.len * 1.1) / 10) * 10; COURSES['rally' + i] = { name: q.name + ' Rally', blurb: `Out of the city and along the ${q.name} road, ${km.toFixed(1)} km of bends with no traffic. First to the main street.`, raw: q.pts, laps: 1, prize: [p1, Math.round(p1 * 0.55), Math.round(p1 * 0.3), 20], col: RCOL[i % RCOL.length], xp: 60 + Math.round(q.len / 4) }; }); }
+
 
   // the course as a polyline in pixels: every corner, plus a ring halfway down any long side
   function layout(c) {
     const C = city(); const at = ([a, b]) => ({ x: (C.si + C.streets[a]) * T, y: (C.sj + C.streets[b]) * T });
-    const loop = c.laps > 1, pts = c.pts.map(at), cps = [];
+    const loop = c.laps > 1, pts = c.raw ? c.raw.map(p => ({ x: p.x, y: p.y })) : c.pts.map(at), cps = [];
     const segs = loop ? pts.length : pts.length - 1;
     for (let i = 0; i < segs; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.round(d / (T * 20)));
       for (let k = 1; k <= n; k++) cps.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n, corner: k === n }); }
@@ -39,7 +44,7 @@ export function initRace(api) {
   }
 
   function start(id) {
-    const c = COURSES[id]; if (!c) return;
+    ensure(); const c = COURSES[id]; if (!c) return;
     if (!city()) { toast('Street races run in Aozora City, on Floor 1.'); sfx('deny'); return; }
     if (R) { toast('You are already racing.'); sfx('deny'); return; }
     const why = busy(); if (why) { toast(why); sfx('deny'); return; }
@@ -121,7 +126,7 @@ export function initRace(api) {
 
   // the phone app
   function view() {
-    const st = P.stats, best = st.raceBest || {};
+    ensure(); const st = P.stats, best = st.raceBest || {};
     return `<div class="race-app"><div class="rhead"><b>Street Races</b><span>${st.raceWins || 0} wins · ${st.races || 0} races</span></div>` + Object.entries(COURSES).map(([k, c]) => `
       <div class="rcard" style="--c:${c.col}"><div class="rinfo"><b>${c.name}</b><span>${c.blurb}</span><small>${c.laps > 1 ? c.laps + ' laps' : 'Point to point'} · win ${cash(c.prize[0])}${best[k] ? ` · best ${best[k].toFixed(1)}s` : ''}</small></div>
       <button class="rgo" data-race="${k}">Race</button></div>`).join('') + `<p class="rnote">No car? The organisers lend you a coupe. Leave the car and the race is off.</p></div>`;
