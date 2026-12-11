@@ -3325,7 +3325,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.86.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.87.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3399,7 +3399,7 @@ function spawnEnemies(dt) {
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
       const t = world.tileAt(x, y);
-      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || inCityPx(x, y, 4) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
+      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || inCityPx(x, y, 4) || inHamletPx(x, y, 5) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10)) continue;
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
       const far = Math.hypot(x - world.spawn.x, y - world.spawn.y) / T, tier = kind === 'hare' ? 0 : far > 58 ? 2 : far > 34 ? 1 : 0; // the wilds get harder the further you walk from town
       for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && P.lvl >= 2 && Math.random() < 0.15) giveShield(e); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
@@ -3800,7 +3800,8 @@ function regions() {
     let h = (world.seed * 31 + cx * 7 + cy * 13 + FLOOR * 101) >>> 0, name;
     const C = FLOOR === 1 && world.town && world.town.city; // the city's squares are its districts
     if (C && Math.abs((cx + 0.5) * RG - C.si) < C.EXT + 8 && Math.abs((cy + 0.5) * RG - C.sj) < C.EXT + 8) { const D = ['Downtown', 'Neon Row', 'Sakura Park', 'Midtown', 'Tower Hill', 'Station Square', 'Old Market', 'Harbor Gate', 'Riverside']; name = Math.floor(C.si / RG) === cx && Math.floor(C.sj / RG) === cy ? 'Downtown' : D.find(d => d !== 'Downtown' && !used.has(d)) || 'Uptown'; used.add(name); out.push({ k: cx + cy * M, cx, cy, name, city: true }); continue; }
-    do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; } while (used.has(name)); used.add(name);
+    const HM = FLOOR === 1 && world.town && (world.town.hamlets || []).find(q => Math.floor(q.i / RG) === cx && Math.floor(q.j / RG) === cy && !used.has(q.name)); if (HM) { used.add(HM.name); out.push({ k: cx + cy * M, cx, cy, name: HM.name, town: true }); continue; } // a square with a town in it takes the town's name
+    let tries = 0; do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; if (++tries > 24) name = ['North ', 'East ', 'South ', 'West ', 'Far ', 'Upper ', 'Lower ', 'Old '][(h >>> 24) % 8] + name; } while (used.has(name) && tries < 400); used.add(name); // a bigger island has more squares than word pairs: the later ones take a compass word
     out.push({ k: cx + cy * M, cx, cy, name: name[0] + name.slice(1) });
   }
   return (world._reg = out);
@@ -4187,6 +4188,7 @@ function spireAt() {
 // happen at the Gate, a tear in the air out past the city's west kerb (Solo Leveling style), never on its streets
 let cityCutT = 0; function cityCut(dt) { // the first time you walk into downtown, the camera rises for a look at it
   if (P.stats.cutCity || FLOOR !== 1 || P.car || P.dead || boss || cine || busyUi() || document.body.classList.contains('cine') || !inCityPx(P.x, P.y, -4)) { cityCutT = 0; return; } cityCutT += dt; if (cityCutT > 1.2 && cutPlay('city')) P.stats.cutCity = 1; }
+function inHamletPx(x, y, pad = 0) { const Hs = world.town && world.town.hamlets; if (!Hs) return null; for (const h of Hs) if (Math.abs(x / T - h.i - 0.5) < 13 + pad && Math.abs(y / T - h.j - 0.5) < 10 + pad) return h; return null; } // the towns out on the island
 function inCityPx(x, y, pad = 0) { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si - 0.5) < C.EXT + 1 + pad && Math.abs(y / T - C.sj - 0.5) < C.EXT + 1 + pad; }
 const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }
@@ -4794,7 +4796,7 @@ function drawBigMap() {
   x.drawImage(mapFog(), ox, oy, N * z, N * z);
   // region names: serif, white on a soft shadow; faint when zoomed in close
   const disc = discList(); x.textAlign = 'center'; x.textBaseline = 'middle';
-  for (const rg of regions()) { if (!disc.includes(rg.k)) continue; const [X, Y] = toC((rg.cx + 0.5) * RG, (rg.cy + 0.5) * RG); x.globalAlpha = clamp(1.3 - V.z / 14, 0.25, 0.95);
+  for (const rg of regions()) { if (!disc.includes(rg.k) || (V.z * RG < 96 && !rg.town)) continue; const [X, Y] = toC((rg.cx + 0.5) * RG, (rg.cy + 0.5) * RG); x.globalAlpha = clamp(1.3 - V.z / 14, 0.25, 0.95);
     x.font = `italic 600 ${Math.round(clamp(V.z * 2.4, 13, 22) * D)}px 'Iowan Old Style', Palatino, Georgia, serif`; x.lineWidth = 4 * D; x.strokeStyle = 'rgba(14,22,50,.55)'; x.strokeText(rg.name, X, Y); x.fillStyle = '#fff'; x.fillText(rg.name, X, Y); }
   x.globalAlpha = 1;
   pathOn(x, MAP.route, toC, 3.2 * D, '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
@@ -4863,7 +4865,7 @@ function restoreFloor(d) {
 function save() {
   if (!started) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 2, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
   } catch {}
@@ -4882,7 +4884,7 @@ function load() {
     P.hp = Math.max(30, Math.min(P.maxHp, s.hp)); Object.assign(P.stats, s.stats || {}); P.stats.got = { ...(s.stats && s.stats.got) };
     clock.t = s.t; clock.day = s.day;
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
-    if (s.wv !== 2) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
+    if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; }
     return true;

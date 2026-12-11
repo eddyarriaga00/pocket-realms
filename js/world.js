@@ -3,7 +3,7 @@
    Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
 import { canvas } from './art.js';
 
-export const T = 16, N = 192;
+export const T = 16, N = 352;
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
 export const TILE_NAMES = ['Deep water', 'Water', 'Shore', 'Meadow', 'Pinewood', 'Frostfield', 'Crag'];
 export const TILE_COLORS = [
@@ -180,6 +180,48 @@ export function genWorld(seed, floor = 1) {
     add({ type: 'car', model, x, y, yaw, hue, r: 0, solid: false });
     for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + (vert ? 0 : s2 * T), y: y + (vert ? s2 * T : 0), r: 9.5, solid: true, car: true }); }
   for (const [a, b, v] of [[-4, 2, 0], [4, -3, 1]]) if (landT(si + a, sj + b)) add({ type: 'stall', x: (si + a) * T + 8, y: (sj + b) * T + 8, r: 7, solid: true, v, truck: true });
+  // Greater Aozora: the island is three times the size it was, and the city is no longer the only place on it. Up to four
+  // small towns stand out on open ground (a main street, two rows of houses, a corner shop, lights, parked cars), each
+  // joined to the nearest end of a city street by a two-lane road that winds round the lakes and cuts through the crags.
+  const hamlets = []; town.hamlets = hamlets;
+  { const HW = 12, HH = 9, free = (ci, cj) => { let bad = 0; for (let b = -HH - 2; b <= HH + 2; b++) for (let a = -HW - 2; a <= HW + 2; a++) { const i = ci + a, j = cj + b, k = j * N + i; if (lot[k] || road[k] || !landish(k)) return false; if (!landT(i, j)) bad++; } return bad < 150; }; // rock and ponds get built over, as in the city; the sea does not
+    const cand = []; for (let k = 0; k < 20; k++) for (let d = 150; d >= 72; d -= 6) { const an = k / 20 * Math.PI * 2 + 0.2, ci = Math.round(si + Math.cos(an) * d), cj = Math.round(sj + Math.sin(an) * d); if (ci < HW + 6 || cj < HH + 6 || ci > N - HW - 7 || cj > N - HH - 7) continue; if (free(ci, cj)) { cand.push([ci, cj, d]); break; } }
+    const pick = []; while (pick.length < 4 && cand.length) { let bi = -1, bv = -1; cand.forEach((c, n) => { const v = pick.length ? Math.min(...pick.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]))) : c[2]; if (v > bv) { bv = v; bi = n; } }); if (pick.length && bv < 58) break; pick.push(cand.splice(bi, 1)[0]); }
+    const NAMES = { sea: ['Port Minato', 'Shiosai'], snow: ['Yukimura', 'Shirogane'], wood: ['Komorebi', 'Midoriya'], field: ['Hoshigaoka', 'Kazemachi', 'Hinata', 'Asagiri'] }, usedN = new Set();
+    for (const [ci, cj] of pick) { let sea = 0, snow = 0, wood = 0; for (let b = -22; b <= 22; b += 2) for (let a = -22; a <= 22; a += 2) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= N || j >= N) { sea++; continue; } const t = tiles[j * N + i]; if (t <= WATER && hf[j * N + i] < 0.235) sea++; else if (t === SNOW) snow++; else if (t === FOREST) wood++; }
+      const kind = sea > 22 ? 'sea' : snow > 120 ? 'snow' : wood > 200 ? 'wood' : 'field', name = [...NAMES[kind], ...NAMES.field, 'Tsubame'].find(q => !usedN.has(q)); usedN.add(name);
+      const H = { name, kind, i: ci, j: cj, x: (ci + 0.5) * T, y: (cj + 0.5) * T, r: HW + 2 }; hamlets.push(H);
+      for (let b = -HH; b <= HH; b++) for (let a = -HW; a <= HW; a++) { const k = (cj + b) * N + ci + a; tiles[k] = GRASS; biome[k] = BIOME.MEADOW; lot[k] = 1; }
+      for (let a = -HW; a <= HW; a++) for (let b = -2; b <= 2; b++) road[(cj + b) * N + ci + a] = Math.abs(b) === 2 ? 4 : 3; // main street, three tiles of asphalt between two sidewalks
+      for (let b = -HH + 1; b <= HH - 1; b++) for (const a of [-1, 0]) if (Math.abs(b) > 2) road[(cj + b) * N + ci + a] = 4; // a paved lane across the middle
+      const shopAt = (r() * 4) | 0; let n = 0;
+      for (const side of [-1, 1]) for (const a of [-9, -4, 4.5, 9.5]) { const cx = ci + a + 0.5, cy = cj + side * 5.6 + 0.5, face = side < 0 ? 0 : 2, shop = n++ === shopAt;
+        const P = place(shop ? FILL[(r() * FILL.length) | 0] : 'suburban/' + SUB[(r() * SUB.length) | 0], cx, cy, face, shop ? 3.6 : 3.1); bldg(P); }
+      for (const [a, b, f] of [[-8, -2, 2], [0, -2, 2], [8, -2, 2], [-5, 2, 0], [5, 2, 0], [-HW, 2, 0], [HW, -2, 2]]) add({ type: 'lamppost', x: (ci + a) * T + 8, y: (cj + b) * T + 8, r: 3, solid: true, n: lampN++, city: true, face: f });
+      for (const [a, b, f, kind] of [[-3, -2, 2, 'bench'], [3, 2, 0, 'vend'], [-10, 2, 0, 'bin'], [10, -2, 2, 'bench'], [6, -2, 2, 'hydrant']]) add({ type: 'furn', kind, x: (ci + a) * T + 8, y: (cj + b) * T + 8, r: 3, solid: true, face: f, n: (r() * 8) | 0 });
+      for (const [a, b] of [[-6, -2], [2, 2], [-2, 2], [11, 2], [-11, -2]]) add({ type: 'tree', x: (ci + a) * T + 8, y: (cj + b) * T + 8, r: 4, solid: true, hp: 4, max: 4, v: (r() * 4) | 0, kind: r() < 0.6 ? 'blossom' : 'oak', oak: true, street: true });
+      for (const [a, side] of [[-7, -1], [3, 1], [7.5, -1]]) { if (r() < 0.25) continue; const x = (ci + a) * T, y = (cj + 0.5 + side * 1.05) * T, model = CARS[(r() * (CARS.length - 1)) | 0], hue = model === 'taxi' ? 4.712 : r() < 0.5 ? 0 : r() * 6.283;
+        add({ type: 'car', model, x, y, yaw: side < 0 ? -Math.PI / 2 : Math.PI / 2, hue, r: 0, solid: false }); for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + s2 * T, y, r: 9.5, solid: true, car: true }); }
+      for (const side of [-1, 1]) for (const a of [-11.5, 11.5]) add({ type: 'bush', x: (ci + a) * T + 8, y: (cj + side * 7) * T + 8, r: 4, solid: true, berries: 3, regrow: 0 });
+    }
+    // the roads: least-cost paths (turns cost, rock and water cost more, the deep sea is closed) from each town to the end of a city street
+    const goal = new Map(); for (const sc of city.streets) for (const sd of [-1, 1]) { const o = sd * (EXT + 3) - (sd < 0 ? 1 : 0); if (landT(si + sc - 1, sj + o)) goal.set((sj + o) * N + si + sc - 1, [0, sd, sc]); if (landT(si + o, sj + sc - 1)) goal.set((sj + sc - 1) * N + si + o, [1, sd, sc]); }
+    const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], pave = (i, j) => { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = i + a, y = j + b, k = y * N + x; if (x < 3 || y < 3 || x > N - 4 || y > N - 4 || lot[k] === 2 || (road[k] && road[k] !== 4 && road[k] !== 1)) continue; if (tiles[k] === STONE || tiles[k] <= SHORE || tiles[k] === SNOW && false) { if (tiles[k] !== SHORE) { tiles[k] = GRASS; biome[k] = BIOME.MEADOW; } } road[k] = 3; lot[k] = lot[k] || 1; } };
+    const step = k => { const t = tiles[k]; if (t === DEEP || (t === WATER && hf[k] < 0.2)) return 0; if (lot[k] === 2) return 0; return t === WATER ? 7 : t === STONE ? 5 : t === SHORE ? 2.2 : road[k] === 3 ? 0.5 : 1; };
+    const inCity = (i, j) => Math.max(Math.abs(i - si), Math.abs(j - sj)) <= EXT + 2, inHam = (i, j, H0) => hamlets.some(H => H !== H0 && Math.abs(i - H.i) <= HW + 1 && Math.abs(j - H.j) <= HH + 1);
+    for (const H of hamlets) { const toCity = Math.atan2(sj - H.j, si - H.i), west = Math.cos(toCity) < 0, s0 = H.j * N + H.i + (west ? -HW - 1 : HW + 1);
+      const dist = new Float32Array(N * N * 4).fill(1e9), from = new Int32Array(N * N * 4).fill(-1), heap = [[0, s0 * 4 + (west ? 2 : 0)]]; dist[heap[0][1]] = 0; let end = -1;
+      const push = v => { heap.push(v); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r2 = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r2 < heap.length && heap[r2][0] < heap[m][0]) m = r2; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+      while (heap.length) { const [d, st] = pop(); if (d > dist[st]) continue; const k = st >> 2, dir = st & 3; if (goal.has(k)) { end = st; break; } const x = k % N, y = (k / N) | 0;
+        for (let nd = 0; nd < 4; nd++) { if (((nd + 2) & 3) === dir) continue; const X = x + DX[nd], Y = y + DY[nd]; if (X < 4 || Y < 4 || X > N - 6 || Y > N - 6) continue; const nk = Y * N + X; if ((inCity(X, Y) && !goal.has(nk)) || inHam(X, Y, H) || (Math.abs(X - H.i) <= HW && Math.abs(Y - H.j) <= HH)) continue;
+          const c0 = step(nk), c1 = step(nk + 1), c2 = step(nk + N); if (!c0 || !c1 || !c2) continue; const nd2 = d + Math.max(c0, c1, c2) + (nd !== dir ? 4 : 0), ns = nk * 4 + nd; if (nd2 < dist[ns]) { dist[ns] = nd2; from[ns] = st; push([nd2, ns]); } } }
+      if (end < 0) continue; H.road = []; const g = goal.get(end >> 2);
+      for (let st = end; st >= 0; st = from[st]) { const k = st >> 2; H.road.push(k); pave(k % N, (k / N) | 0); }
+      { const [vert, sd, sc] = g; for (let o = EXT + 1; o <= EXT + 3; o++) for (const a of [-1, 0]) { const i = vert ? si + sd * o - (sd < 0 ? 1 : 0) * 0 : si + sc + a, j = vert ? sj + sc + a : sj + sd * o; if (landT(i, j) || tiles[j * N + i] === SHORE) { road[j * N + i] = 3; lot[j * N + i] = lot[j * N + i] || 1; } } } // through the city's outer sidewalk to the street
+      pave(s0 % N, (s0 / N) | 0); pave(s0 % N, ((s0 / N) | 0) - 1); H.len = H.road.length;
+    }
+  }
   const ash = floor === 2;
   const TREE = [0, 0, 0.04, 0.006, 0.22, 0.17, 0.13, 0.05, 0.07, 0.24, 0.012, 0.012], BUSH = [0, 0, 0.04, 0.05, 0.05, 0.05, 0.04, 0.07, 0, 0.01, 0, 0.02], ROCK = [0, 0.04, 0.02, 0.01, 0.01, 0.012, 0.01, 0.015, 0.05, 0.02, 0.2, 0.06];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {

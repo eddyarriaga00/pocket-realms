@@ -24,6 +24,11 @@ export function initWaypoints(api) {
     const DIR = ['East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest', 'North', 'Northeast'];
     for (let s = 0; s < 8; s += 1) { const a = s * Math.PI / 4; let ok = false;
       for (let d = 92; d >= 44 && !ok; d -= 6) ok = put('o' + s, DIR[s] + ' Outskirts', (C.si + 0.5) * T + Math.cos(a) * d * T, (C.sj + 0.5) * T + Math.sin(a) * d * T, 12); }
+    // the wider island: one in every town, and a far ring out past the old outskirts
+    for (const [n, h] of (W.town.hamlets || []).entries()) put('t' + n, h.name, (h.i + 2.5) * T, (h.j + 3.5) * T, 30);
+    const FAR = ['Eastern', 'Southeastern', 'Southern', 'Southwestern', 'Western', 'Northwestern', 'Northern', 'Northeastern'];
+    for (let s = 0; s < 8; s += 1) { const a = s * Math.PI / 4 + 0.39; let ok = false;
+      for (let d = 150; d >= 104 && !ok; d -= 6) ok = put('f' + s, FAR[s] + ' Wilds', (C.si + 0.5) * T + Math.cos(a) * d * T, (C.sj + 0.5) * T + Math.sin(a) * d * T, 12); }
   }
   function ensure() { if (floor() !== 1) return null; const W = world(); if (!list || forW !== W) gen(); return list; }
   // walking up to one attunes it

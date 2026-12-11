@@ -1,3 +1,4 @@
+import { N } from './world.js';
 // The Sakura Line underground: every Metro entrance now leads down the stairs into a real station. A concourse with ticket
 // gates (tap in for the fare, or vault them if you are broke and do not mind the police), vending machines and a busker
 // playing for tips; past the gates, a long platform with a pink tactile strip at the edge, pillars, benches and a hanging
@@ -21,7 +22,7 @@ const DRINKS = [['Ramune', '🫧', 22], ['Peach Tea', '🍑', 18], ['Ion Water',
 const TUNES = ['a lo-fi cover of the Neon Beat theme', 'a slow ballad about the Gates', 'an upbeat city-pop song', 'a guitar version of the Sakura Line chime'];
 export function initSubway(api) {
   const { P, T, sfx, toast, float, burst, save, stations, ride, recentre, onOpen, crime, heal, gainXP, stars, onBoard, onFare, onTip } = api;
-  const OX = 160 * T, OY = 160 * T; // the room's north-west corner, in world px
+  const OX = (N - 32) * T, OY = (N - 32) * T; // the room's north-west corner, in world px
   let inside = false, st = null, out = null, paid = false, el = null, tipT = 0, buskSay = '', buskT = 0, flapT = 0, noteT = 0, jumped = false;
   const tr = { ph: 'away', t: 0, w: 6, x: 60, dk: 0, dest: '' };
   let folk = [], spawnT = 0;

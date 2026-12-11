@@ -1,3 +1,4 @@
+import { N } from './world.js';
 // Your Place: the four little houses tucked into the downtown blocks are for sale. Buy one and its door is yours: inside,
 // a warm studio with a big window over the city, a bed (sleep through to morning, fully healed and rested), a wardrobe
 // (change your coat, hair and scarf), a TV tuned to Aozora News, a fridge that restocks every day, a desk for your
@@ -19,7 +20,7 @@ export const MODELS = ['Classic', 'Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 
 export const OUTFIT = { coat: ['night', 'snow', 'crimson', 'forest', 'violet'], hair: ['silver', 'ink', 'chestnut', 'ember', 'rose', 'moss', 'azure'], style: ['spiky', 'long', 'pony', 'short'], scarf: [0, 1, 3, 4, 5] };
 export function initHome(api) {
   const { P, T, sfx, toast, float, save, banner, homes, recentre, onOpen, day, news, laptop, openLaptop, rerender, COLS, life } = api;
-  const OX = 8 * T, OY = 160 * T;
+  const OX = 8 * T, OY = (N - 32) * T;
   const H = () => (P.stats.home ||= { n: -1, fridge: -1, bought: 0 });
   let inside = false, out = null, el = null, tab = 'avatar', armed = -1, armT = 0, tvOn = false;
   const L = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });

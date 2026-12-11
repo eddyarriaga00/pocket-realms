@@ -1,3 +1,4 @@
+import { N } from './world.js';
 // Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
 // the Police station and the pump house under the water tower, and the five shops on the side streets (a café, a
 // boutique, an arcade, a gym and a ramen bar), each a furnished room you walk into, with staff behind the counter,
@@ -139,7 +140,7 @@ const TIPS = ['Flash Step right before a hit lands and the world slows.', 'Relic
   'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift raids take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
 export function initRooms(api) {
   const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
-  const OX = 160 * T, OY = 8 * T;
+  const OX = (N - 32) * T, OY = 8 * T;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
   let dancing = false, danceT = 0, inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });

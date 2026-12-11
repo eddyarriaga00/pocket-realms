@@ -1,3 +1,4 @@
+import { N } from './world.js';
 // The city's animals: dogs that trot the park paths and come to say hello, cats that loaf on the pavement and bolt
 // if you run at them, pigeons that peck the plaza and burst into the air when anything comes close, and sky dragons
 // that circle high over Aozora. Dogs and cats can be petted. Everything lives in pixels like the rest of the world.
@@ -7,7 +8,7 @@ export function initFauna(api) {
   const DOG = [['#d98a4a', '#fff4e6'], ['#f0eee8', '#ffffff'], ['#3a3438', '#e8d8c8'], ['#c9a074', '#fff8ee']], CAT = [['#3b3f52', '#f2f0f6', '#5fd6c4'], ['#e8925a', '#fff0e0', '#7ab8ff'], ['#d9d6de', '#ffffff', '#4f9dff'], ['#6a5a50', '#e8d8c8', '#5fd6a0']];
   const DRAGON = [['#3fbfb0', '#2a5f8a', '#bffff0'], ['#b46aff', '#4a2f8a', '#ffd0ff'], ['#ff7a9a', '#8a2f5a', '#fff0f4']];
   const DOGN = ['Mochi', 'Kuro', 'Hachi', 'Sora', 'Pochi', 'Taro'], CATN = ['Tama', 'Yuki', 'Momo', 'Nori', 'Kiki', 'Sumi'];
-  const pave = (i, j) => { const w = world(); const k = j * 192 + i; return w.road && (w.road[k] === 4 || w.road[k] === 2) ? 1 : 0; };
+  const pave = (i, j) => { const w = world(); const k = j * N + i; return w.road && (w.road[k] === 4 || w.road[k] === 2) ? 1 : 0; };
   // a random spot of pavement (or park path) near a point, in pixels
   function spotNear(x, y, r) { for (let n = 0; n < 40; n++) { const a = Math.random() * 6.283, d = Math.random() * r, i = ((x + Math.cos(a) * d) / T) | 0, j = ((y + Math.sin(a) * d) / T) | 0; if (pave(i, j)) return { x: (i + 0.5) * T, y: (j + 0.5) * T }; } return { x, y }; }
   function build() {

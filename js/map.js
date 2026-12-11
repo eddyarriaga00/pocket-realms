@@ -3,7 +3,7 @@
 // routes: A* over the tiles, preferring roads, from you to a marker you place.
 import { T, N, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE, tileColors, solidTile } from './world.js';
 
-const S = 8; // base picture: pixels per tile
+const S = 5; // base picture: pixels per tile (the island is 352 tiles a side now, so 5 keeps the picture near the size it was)
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const sm = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
