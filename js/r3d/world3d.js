@@ -324,7 +324,7 @@ export async function createR3D(G) {
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
     const kd = (name, n, sh = false) => new KitSet(name, n, UT, { shadow: sh }).addTo(land);
     reeds = deco(reedGeo(), 500); blooms = blooms2 = plants = clover = null;
-    if (KIT.ready && !/[?&]drawn\b/.test(location.search)) { stones = kd('Pebble_Round_1', 800); ferns = kd('Fern_1', 500, true); shrooms = kd('Mushroom_Common', 260); blooms = kd('Flower_3_Group', 260); blooms2 = kd('Flower_4_Group', 200); plants = kd('Plant_1_Big', 200, true); clover = kd('Clover_1', 300); return; }
+    if (KIT.ready && !/[?&]drawn\b/.test(location.search)) { stones = kd('Pebble_Round_1', 800); ferns = kd('Fern_1', 500, true); shrooms = kd('Mushroom_Common', 260); blooms = kd('Flower_3_Group', 260); blooms2 = kd('Flower_3_Group', 200); plants = kd('Plant_1_Big', 200, true); clover = kd('Clover_1', 300); return; }
     stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), (() => { const m = new T.MeshLambertMaterial(); m.onBeforeCompile = sh => surfPatch(sh, 1); m.customProgramCacheKey = () => 'stone1'; return m; })(), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); ferns = deco(fernGeo(), 500); shrooms = deco(shroomGeo(), 260);
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
@@ -1346,11 +1346,19 @@ export async function createR3D(G) {
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
       walkers.push({ bx: ((R() * 3) | 0) - 1, by: ((R() * 3) | 0) - 1, s: R() * 44, dir: R() < 0.5 ? 1 : -1, sp: 0.85 + R() * 0.5, x: 0, z: 0, cross: null, pause: 0,
         look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false } }); }
+    // the towns out on the island have their own people: a few on each main street, round and round its two sidewalks
+    for (const [hn, H] of ((world.town && world.town.hamlets) || []).entries()) for (let k = 0; k < 3; k++) { const pick = a => a[(R() * a.length) | 0];
+      walkers.push({ ham: H, hn, bx: 0, by: 0, s: R() * 56, dir: R() < 0.5 ? 1 : -1, sp: 0.7 + R() * 0.4, x: H.i + 0.5, z: H.j + 0.5, cross: null, pause: 0,
+        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#2a2a30', '#3a4a6a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.3 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a']) : null, pin: false } }); }
   }
+  // a town's loop: east along the north sidewalk, over the street at the end, west along the south one, and back over
+  const hamAt = (H, s) => { s = ((s % 56) + 56) % 56; const x0 = H.i - 11.5, x1 = H.i + 12.5, zn = H.j - 1.5, zs = H.j + 2.5; return s < 24 ? [x0 + s, zn] : s < 28 ? [x1, zn + (s - 24)] : s < 52 ? [x1 - (s - 28), zs] : [x0, zs - (s - 52)]; };
   function tickWalkers(dt) {
     const C = world.town && world.town.city; if (!C) return;
     const P = G.P, px = P.x / TS, pz = P.y / TS; if (P.shotT > 0) for (const w of walkers) if (Math.hypot(w.x - px, w.z - pz) < 16) w.panic = 5 + h2(w.s, 7) * 3; // gunfire: everyone near runs
     for (const w of walkers) {
+      if (w.ham) { if (Math.abs(w.ham.i - px) > 60 || Math.abs(w.ham.j - pz) > 60) continue; if (w.panic > 0) { w.panic -= dt; w.pause = 0; } else if (w.pause > 0) { w.pause -= dt; continue; }
+        w.s += w.dir * w.sp * (w.panic > 0 ? 4 : 1) * dt; [w.x, w.z] = hamAt(w.ham, w.s); if (h2(Math.floor(performance.now() / 4000) + w.sp * 50, w.hn * 3 + w.s) > 0.994) w.pause = 2 + h2(w.s, 1) * 4; continue; }
       if (w.panic > 0 && !w.cross) { w.panic -= dt; w.pause = 0; const [ax, az] = ringAt(C, w.bx, w.by, w.s + 0.5), [bx, bz] = ringAt(C, w.bx, w.by, w.s - 0.5); w.dir = Math.hypot(ax - px, az - pz) > Math.hypot(bx - px, bz - pz) ? 1 : -1;
         w.s += w.dir * 4.2 * dt; [w.x, w.z] = ringAt(C, w.bx, w.by, w.s); continue; }
       if (w.pause > 0) { w.pause -= dt; continue; }

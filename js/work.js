@@ -7,6 +7,7 @@ export function initWork(api) {
     courier: { name: 'Courier', ic: '📦', col: '#4f9dff', stops: 3, pay: 12, xp: 18, blurb: 'Collect parcels from shops and drop them across town. On foot, or faster by car.' },
     taxi: { name: 'Taxi', ic: '🚕', col: '#ff7aa4', stops: 3, pay: 20, xp: 24, car: true, blurb: 'Pick up fares waving at the kerb and drive them where they need to be. Smooth and quick tips best.' },
     ramen: { name: 'Ramen run', ic: '🍜', col: '#ff9a6b', stops: 2, pay: 16, xp: 20, timed: true, blurb: 'Nettle’s noodles, hot to the door. Every second counts: late bowls pay half.' },
+    haul: { name: 'Long haul', ic: '🚚', col: '#b58cff', stops: 2, pay: 34, xp: 40, blurb: 'A crate from the city out to one of the island towns, and one back. A long road: take a car or the bike.' },
     patrol: { name: 'Street patrol', ic: '🔦', col: '#45cf9c', stops: 3, pay: 24, xp: 30, blurb: 'Walk the beat for the Agency and clear whatever crawls out of the drains at each checkpoint.' },
   };
   const RANKS = ['Trainee', 'Regular', 'Pro', 'Expert', 'Legend'], NEED = [0, 3, 8, 16, 30];
@@ -35,6 +36,7 @@ export function initWork(api) {
     if (cur) { toast(`Finish or quit your ${JOBS[cur.id].name.toLowerCase()} shift first.`); sfx('deny'); return; }
     if (J.car && !inCar()) { toast('Taxi shifts need a car. Walk up to any parked car and press Enter (or tap Drive).', 4200); sfx('deny'); return; }
     if (!city()) { toast('Jobs are in Aozora City, on Floor 1.'); sfx('deny'); return; }
+    if (id === 'haul' && !(api.towns && api.towns().length)) { toast('No towns to haul to on this floor.'); sfx('deny'); return; }
     cur = { id, n: 0, pay: 0, t0: performance.now() }; sfx('quest'); banner('SHIFT STARTED', J.name.toUpperCase(), `${J.stops} stops · ${RANKS[rank(id)]} pay ×${payK(id).toFixed(2)}`, 'level', 2200);
     next(); save();
   }
@@ -49,6 +51,10 @@ export function initWork(api) {
     if (cur.id === 'courier') { const a = spot(8, 26); cur.at = a; cur.label = 'Collect parcel'; cur.where = address(a.x, a.y); mark(a.x, a.y, 'Parcel pick-up'); }
     else if (cur.id === 'taxi') { const a = spot(14, 34); cur.at = a; cur.label = 'Pick up fare'; cur.where = address(a.x, a.y); const f = { x: a.x * T, y: a.y * T, look: LOOK(), name: 'Fare', wave: true }; extras.push(f); cur.fare = f; mark(a.x, a.y, 'Fare'); }
     else if (cur.id === 'ramen') { const n = npcAt('nettle'); const a = n ? { x: n.x / T, y: n.y / T + 1.2 } : spot(4, 10); cur.at = a; cur.label = 'Collect bowls'; cur.where = 'Nettle’s stand'; mark(a.x, a.y, 'Ramen pick-up'); }
+    else if (cur.id === 'haul') { // out to a town, then a crate from that town back to the city
+      if (cur.n % 2 === 0) { const Hs = api.towns(); cur.town = Hs[(Math.random() * Hs.length) | 0]; const a = spot(8, 26); cur.at = a; cur.where = address(a.x, a.y); cur.dest = { x: cur.town.i + 3.5, y: cur.town.j + 0.5 }; cur.destName = cur.town.name + ' main street'; }
+      else { const H = cur.town; cur.at = { x: H.i - 5.5, y: H.j + 0.5 }; cur.where = H.name + ' main street'; const b = spot(8, 26); cur.dest = b; cur.destName = address(b.x, b.y); }
+      cur.label = 'Collect crate'; mark(cur.at.x, cur.at.y, 'Crate pick-up'); }
     else { const a = spot(10, 28); cur.at = a; cur.label = 'Checkpoint'; cur.where = address(a.x, a.y); mark(a.x, a.y, 'Checkpoint'); }
     hud.key = '';
   }
@@ -73,6 +79,9 @@ export function initWork(api) {
     } else if (cur.id === 'ramen') {
       if (cur.stage === 'pick' && arrived(2.2)) { sfx('pickup'); toast('🍜 Two bowls, piping hot. Go!'); const b = spot(16, 36, cur.at); cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Deliver ramen'; cur.where = address(b.x, b.y); cur.limit = Math.round(Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * (inCar() ? 0.5 : 1.05) + 14); cur.t = 0; mark(b.x, b.y, 'Ramen drop'); hud.key = ''; }
       else if (cur.stage === 'drop' && arrived(1.8)) { const late = cur.t > cur.limit; pay(late ? J.pay * 0.5 : J.pay + 10, late ? 'Delivered, but cold' : 'Delivered hot!'); stop(); }
+    } else if (cur.id === 'haul') {
+      if (cur.stage === 'pick' && arrived(2.4)) { sfx('pickup'); toast(`🚚 Crate loaded. Take it to ${cur.destName}.`, 3200); const b = cur.dest; cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Deliver crate'; cur.where = cur.destName; cur.par = Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * (inCar() ? 0.32 : 0.8) + 25; cur.t = 0; mark(b.x, b.y, 'Drop-off'); hud.key = ''; }
+      else if (cur.stage === 'drop' && arrived(2.6)) { const d = Math.hypot(cur.at.x - cur.from.x, cur.at.y - cur.from.y), quick = cur.t < cur.par; pay(J.pay + d * 0.3 + (quick ? 15 : 0), quick ? 'Crate delivered, quick bonus' : 'Crate delivered'); stop(); }
     } else {
       if (cur.stage === 'pick' && arrived(2.4)) { cur.stage = 'clear'; cur.label = 'Clear the checkpoint'; cur.pests = spawnPest(cur.at.x * T, cur.at.y * T, 2 + rank(cur.id)); sfx('roar'); toast('🔦 Something stirs in the drain!'); hud.key = ''; }
       else if (cur.stage === 'clear' && pestsLeft(cur.pests) === 0) { pay(J.pay, 'Checkpoint clear'); stop(); }

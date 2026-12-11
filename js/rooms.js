@@ -146,7 +146,7 @@ export function initRooms(api) {
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
-  function kindOf(o, list) { if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
+  function kindOf(o, list) { if (o.shop) return o.shop; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
   function near(objs) { // the building door you are standing at, if any
     const shops = objs.filter(o => o.type === 'bldg');
