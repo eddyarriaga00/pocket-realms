@@ -64,5 +64,9 @@ export function initBonds(api) {
   function bonus(stat) { if (stat !== 'xp') return 0; let bf = 0; for (const r of Object.values(B())) if (r.p >= 80) bf++; return Math.min(5, bf) * 2; }
   function html() { const L = list().slice(0, 6); return `<div class="lfSec">💗 Bonds</div>${L.length ? `<div class="bdList">${L.map(r => `<div><b>${r.name}</b><span><s style="width:${Math.max(4, Math.min(100, (r.p + 40) / 1.4))}%"></s></span><em>${r.num ? '📱 ' : ''}${r.lv[1]}</em></div>`).join('')}</div>` : '<div class="lfNote">Talk to people around town and tap 💬 Socialize.</div>'}`; }
   function list() { return Object.values(B()).filter(r => r.p !== 0 || r.num).sort((a, b) => b.p - a.p).map(r => ({ name: r.name, p: r.p, lv: lvOf(r.p), num: r.num })); }
-  return { html, open, close, isOpen, greet, bonus, list, get focus() { return isOpen() ? who : null; } };
+  // conversations move the bond too: a nudge, with the same level-up moments as Socialize
+  function bump(n, dv) { const r = rec(n), was = lvOf(r.p); r.name = n.name; r.p = Math.max(-40, Math.min(100, r.p + dv)); const now = lvOf(r.p);
+    if (now[0] > was[0]) { sfx('rank'); toast(`💗 You and ${n.name} are now ${now[1]}s!`, 3000); api.onLevel && api.onLevel(n, now[1]); } save(); return r.p; }
+  const pts = n => rec(n).p, lvl = n => lvOf(rec(n).p);
+  return { bump, pts, lvl, html, open, close, isOpen, greet, bonus, list, get focus() { return isOpen() ? who : null; } };
 }

@@ -23,10 +23,10 @@ export function initBrawl(api) {
   function spots() { const C = city(); if (!C) return []; const S = C.streets, out = []; // mid-block sidewalks on every avenue and street
     for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) { const m = (S[k] + S[k + 1]) / 2; out.push({ x: (C.si + S[i] + sd * 3.3 + 0.5) * T, y: (C.sj + m + 0.5) * T }); out.push({ x: (C.si + m + 0.5) * T, y: (C.sj + S[i] + sd * 3.3 + 0.5) * T }); }
     return out; }
-  function spawn() {
-    const near = spots().filter(s => { const d = Math.hypot(s.x - P.x, s.y - P.y) / T; return d > 16 && d < 34; }); if (!near.length) return;
-    const s = near[(Math.random() * near.length) | 0], L = lvl(), n = 3 + (L >= 6 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0), boss = L >= 4 && Math.random() < 0.5;
-    gang = { x: s.x, y: s.y, aggro: false, t: 0, n: 0, boss, cut: 0 }; const kinds = boss ? ['boss'] : []; while (kinds.length < n) kinds.push(['punk', 'punk', 'knife', 'bat'][kinds.length % 4]);
+  function spawn(at, forced) {
+    const near = at ? [at] : spots().filter(s => { const d = Math.hypot(s.x - P.x, s.y - P.y) / T; return d > 16 && d < 34; }); if (!near.length) return;
+    const s = near[(Math.random() * near.length) | 0], L = lvl(), n = 3 + (L >= 6 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0), boss = !forced && L >= 4 && Math.random() < 0.5;
+    gang = { x: s.x, y: s.y, aggro: false, t: 0, n: 0, boss, cut: 0, street: !!forced }; const kinds = forced ? forced.slice() : boss ? ['boss'] : []; while (!forced && kinds.length < n) kinds.push(['punk', 'punk', 'knife', 'bat'][kinds.length % 4]);
     kinds.forEach((k, i) => { const D = TY[k], a = i / kinds.length * Math.PI * 2, hp = Math.round((34 + L * 7) * D.hp);
       const e = { kind: 'thug', ty: k, gang: 1, gname: D.n, x: s.x + Math.cos(a) * 16, y: s.y + Math.sin(a) * 12, hp, max: hp, t: Math.random() * 5, hit: 0, kx: 0, ky: 0, face: 1, rad: D.big ? 4 : 0, state: 'hang', st: Math.random() * 2, dir: i % 2 ? 1 : -1, i, ang: a + Math.PI, atkT: 0, up: D.big ? 1 : 0,
         look: { hair: ['ink', 'ember', 'silver', 'rose', 'azure'][i % 5], style: ['spiky', 'short', 'spiky', 'pony'][i % 4] }, poiseMax: Math.round(hp * (D.big ? 0.9 : 0.55) + 10) };
@@ -136,6 +136,8 @@ export function initBrawl(api) {
   function view() { const out = []; for (const e of enemies()) if (e.gang && !e.dead) out.push({ ref: e, x: e.x, y: e.y, yaw: Math.PI / 2 - (e.ang || 0), look: e.look, ty: e.ty, i: e.i, wep: TY[e.ty].wep, atkT: e.atkT, wind: e.state === 'wind', guard: e.state === 'guard', down: e.state === 'down', stag: e.stag > 0, big: !!TY[e.ty].big, shirt: TY[e.ty].shirt, hit: e.hit });
     for (const k of ko) out.push({ ref: k.ref, x: k.x, y: k.y, yaw: Math.PI / 2 - k.ang, look: k.look, ty: k.ty, i: k.i, wep: 'fist', down: true, fade: Math.min(1, k.t / 2), big: !!TY[k.ty].big, shirt: TY[k.ty].shirt }); return out; }
   function marks() { const out = []; for (const e of enemies()) { if (e.dead) continue; if ((e.state === 'wind' && e.gang) || (e.kind === 'wolf' && e.state === 'crouch')) out.push({ x: e.x, y: e.y, k: 'warn', big: !!(e.gang && TY[e.ty].big) }); else if (e.stag > 0) out.push({ x: e.x, y: e.y, k: 'stag', big: !!(e.big || (e.gang && TY[e.ty].big)), gang: !!e.gang }); } return out; }
-  return { tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
+    const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
+  return { pick, get gang() { return !!gang; }, tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }
