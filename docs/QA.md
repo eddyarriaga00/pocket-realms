@@ -57,3 +57,14 @@ Run `node tools/quest.cjs` with the server and Chromium setup above. The test us
 - The backpack consumed a tonic at full health and bypassed its cooldown. Reuse the quick-slot checks and save food consumption immediately. Tested full health, a repeated drink and eating the reward.
 
 Next cover crafting, hunger, warmth, death and respawn. Separate follow-ups should verify actual slime defeat credit, controller behavior and cinematic timing on mobile hardware.
+
+## Crafting, survival and recovery pass
+
+Run `node tools/survival.cjs` with the same Playwright, server and CHROMIUM setup. This and the quest test share a renderer stub. The simulation and DOM run normally. The test seeds supplies, moves the player between the cold and the shrine, sets the clock, lowers HP to trigger starvation and places a helper nearby.
+
+- At 95 HP, crafting five bandages consumed ten berries and ten gel. The batch now stops at full health after one bandage. A separate two-tonic batch checks normal ingredient deductions. Blocked camp placement no longer awards crafting experience.
+- Reloading at zero HP previously bypassed recovery with 30 HP. New saves preserve the pending choice and hospital fee. On reload, the player can still respawn or request help without a second death or bill. Living players keep their low HP instead of receiving a 30 HP minimum.
+- Checked cold damage, warming up at the shrine, starvation, keeping tonics through respawn, recovering materials without gathering credit, and helper revival. Grave pickup and revival save immediately. Backups with malformed grave inventories are rejected.
+- At 568 × 320 the respawn button began at y=419. It now sits beside the summary, within the viewport. Checked the two action bounds and reviewed a screenshot.
+
+Next cover floor transitions and progression. Remaining survival cases include a built bed, repeated deaths before a grave pickup, a distant helper blocked by terrain, and real device input.

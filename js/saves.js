@@ -39,6 +39,12 @@ export function parseSave(raw) {
       const items = floor[key] ?? [];
       if (!Array.isArray(items) || !items.every(point)) throw new Error('Invalid ' + key);
     }
+    if (floor.grave != null) {
+      const items = floor.grave[2];
+      if (!record(items) || !Object.values(items).every(n => Number.isSafeInteger(n) && n >= 0)) {
+        throw new Error('Invalid grave inventory');
+      }
+    }
     for (const key of ['bed', 'grave']) {
       if (floor[key] != null && !point(floor[key])) throw new Error('Invalid ' + key);
     }

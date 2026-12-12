@@ -48,7 +48,10 @@ test('PR1 preserves Unicode, inventory and structures in the chosen slot', () =>
 test('bad imports leave existing progress intact', () => {
   const db = storage();
   db.setItem(slotKey(3), raw);
-  const invalid = [{ inv: {} }, null, [], { ...journey, hp: null },
+  const invalid = [
+    { ...journey, floors: { 1: { grave: [10, 12] } } },
+    { ...journey, floors: { 1: { grave: [10, 12, { wood: -1 }] } } },
+    { inv: {} }, null, [], { ...journey, hp: null },
     { ...journey, inv: [] }, { ...journey, floors: { 1: { walls: [null] } } }];
   for (const code of ['bad', 'PR1:!', backupCode('{'), ...invalid.map(v => backupCode(JSON.stringify(v)))]) {
     assert.throws(() => restoreCode(db, 3, code));

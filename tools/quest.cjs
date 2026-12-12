@@ -9,18 +9,7 @@ async function main() {
     page.setDefaultTimeout(6000);
     const errors = [];
     page.on('pageerror', error => { errors.push(error.message); console.error(error.stack); });
-    await page.route('https://**', route => route.abort());
-    await page.route('**/world3d.js', route => route.fulfill({
-      contentType: 'text/javascript',
-      body: `export function createR3D(game) {
-        window.game = game;
-        return {
-          render() {}, cam: { yaw: 0 }, heroReady: () => true, skinOk: () => true,
-          portrait: () => document.createElement('canvas'), rot: (x,y) => [x,y],
-          inView: () => false, toS: () => [-100,-100,10],
-        };
-      }`,
-    }));
+    await require('./stub-renderer.cjs')(page);
     await page.goto('http://localhost:8100/play.html?nodive');
     await page.locator('#start.ready #tapGo').tap();
     await page.locator('#enter').tap();

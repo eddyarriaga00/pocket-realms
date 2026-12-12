@@ -1576,12 +1576,20 @@ function updateSurvival(dt) {
   if (fire && !fire.shrine && !fire.vent) { P.restT += dt; if (P.restT > 8 && P.rested < 140) { if (!P.rested) { toast('Rested: you heal faster and the cold bites less.'); sfx('quest'); } P.rested = 150; P.restT = 0; } }
   else P.restT = 0;
   if (P.rested > 0) P.rested = Math.max(0, P.rested - dt);
-  if (P.food <= 0 || P.warm <= 0) { P.hp -= dt * 2.2; if (P.hp <= 0) die(); }
+  if (P.food <= 0 || P.warm <= 0) { P.hp -= dt * 2.2; if (P.hp <= 0) { die(); return; } }
   else if (P.food > 45 && P.warm > 35) P.hp = Math.min(P.maxHp, P.hp + dt * ((fire ? 2 : 0.5) * (P.rested ? 2 : 1) + (PARTY.el() === 'hydro' && performance.now() - lastHurtMs > 5000 ? 1.2 : 0)));
   // grave pickup
   if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
-    for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
-    toast('You got your things back from the grave.'); sfx('quest'); grave.gone = true; grave = null;
+    // Returning possessions should not count toward gathering quests.
+    for (const [key, count] of Object.entries(grave.items)) {
+      P.inv[key] = (P.inv[key] || 0) + count;
+    }
+    grave.gone = true;
+    grave = null;
+    renderInv();
+    save();
+    toast('You got your things back from the grave.');
+    sfx('quest');
   }
 }
 function updateFires(dt) {
@@ -1595,19 +1603,29 @@ function die() {
   if (P.dead) return;
   P.dead = true; P.hp = 0; P.stats.deaths++; holdAtk = false;
   burst(P.x, P.y - 14, P.look.scarf[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
+  P.hospitalBill = FLOOR === 1 && inCityPx(P.x, P.y, 2) ? MONEY.bill(0.1, 300) : 0;
+  if (P.hospitalBill) FEED.event('wasted');
+  save();
+  setTimeout(showRecovery, 700);
+}
+
+// Restoring the choice must not count another death or charge another bill.
+function showRecovery() {
+  if (!P.dead || revive) return;
+  const bill = P.hospitalBill;
   const helper = bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
   $('#reviveBtn').style.display = helper ? '' : 'none';
   if (helper) $('#reviveBtn').textContent = `Wait for ${helper.name} to revive you`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
   $('#respawn').textContent = homeBed() ? 'Wake in your bed' : 'Wake at the shrine';
-  const bill = FLOOR === 1 && inCityPx(P.x, P.y, 2) ? MONEY.bill(0.1, 300) : 0; if (bill) FEED.event('wasted'); // downtown, the hospital sends a bill: a tenth of your wallet, never the bank
   const held = MATERIALS.filter(k => P.inv[k] > 0), home = homeBed() ? 'your bed' : 'the shrine';
   $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay in a grave</b> where you fell. Walk over it to get them back.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
     <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${BLADES[P.blade]}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
     <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
-  setTimeout(() => $('#dead').classList.add('on'), 700);
+  $('#dead').classList.add('on');
 }
 $('#respawn').addEventListener('click', () => {
+  if (!P.dead || revive) return;
   const items = {}; let any = false;
   for (const k of MATERIALS) if (P.inv[k]) { items[k] = P.inv[k]; P.inv[k] = 0; any = true; }
   if (any) {
@@ -1619,6 +1637,7 @@ $('#respawn').addEventListener('click', () => {
   revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save();
 });
 $('#reviveBtn').addEventListener('click', () => {
+  if (!P.dead || revive) return;
   const b = bots.find(b => b.name === $('#reviveBtn').dataset.bot); if (!b) return;
   revive = { bot: b, t: 0 }; botSay(b, pick(LINES.revive)); $('#dead').classList.remove('on');
 });
@@ -1627,7 +1646,7 @@ function updateRevive(dt) {
   if (dist(b, P) > 14) return; // the bot walks over in updateBots
   revive.t += dt; if (Math.random() < 0.5) burst(P.x + rand(-6, 6), P.y - rand(0, 10), '#7be08f', 1, 15, 0.6, -30);
   if (revive.t > 2.5) {
-    Object.assign(P, { dead: false, hp: Math.round(P.maxHp / 2), iT: 2 }); revive = null; sfx('level'); toast(`${b.name} revived you!`);
+    Object.assign(P, { dead: false, hp: Math.round(P.maxHp / 2), iT: 2 }); revive = null; save(); sfx('level'); toast(`${b.name} revived you!`);
     burst(P.x, P.y - 14, '#7be08f', 24, 60, 0.8, -20);
   }
 }
@@ -1868,7 +1887,7 @@ function eatItem(k) {
 }
 
 /* ---------- crafting and building ---------- */
-function canCraft(r) { return Object.entries(r.cost).every(([k, v]) => (P.inv[k] || 0) >= v) && !(r.once && r.once()) && !(r.need && !r.need()); }
+function canCraft(r) { return (r.id !== 'bandage' || P.hp < P.maxHp) && Object.entries(r.cost).every(([k, v]) => (P.inv[k] || 0) >= v) && !(r.once && r.once()) && !(r.need && !r.need()); }
 function placeSpot(snap) {
   let x = P.x + Math.cos(P.angle) * 16, y = P.y + Math.sin(P.angle) * 14 + 2;
   if (snap) { x = Math.floor(x / T) * T + 8; y = Math.floor(y / T) * T + 12; }
@@ -1878,9 +1897,10 @@ function placeSpot(snap) {
   return { x, y };
 }
 function craft(id) {
-  const r = RECIPES.find(r => r.id === id); if (!canCraft(r)) { sfx('deny'); return; } SK && SK.gain('craft', 8);
+  const r = RECIPES.find(r => r.id === id); if (!canCraft(r)) { sfx('deny'); return; }
   let spot = null;
   if (id === 'fire' || id === 'wall' || id === 'bed') { spot = placeSpot(id === 'wall'); if (!spot) { toast('No room there. Face an open spot and try again.'); sfx('deny'); return; } }
+  SK?.gain('craft', 8);
   for (const [k, v] of Object.entries(r.cost)) P.inv[k] -= v;
   if (id === 'fire') {
     const f = { ...spot, type: 'fire', r: 5, solid: true, fuel: 100 }; fires.push(f); world.add(f); P.stats.fires++;
@@ -1893,7 +1913,11 @@ function craft(id) {
   if (id === 'tonic') { give('tonic', 1, P.x, P.y - 14); }
   if (id === 'jerky') { give('cooked', 3, P.x, P.y - 14); }
   if (id === 'rod') { P.inv.rod = 1; toast('Fishing rod made. Stand still by the water and press Use.'); }
-  if (id === 'bandage') { P.hp = Math.min(P.maxHp, P.hp + 40); float(P.x, P.y - 20, '+40 HP', '#3ddc84'); }
+  if (id === 'bandage') {
+    const healed = Math.min(40, P.maxHp - P.hp);
+    P.hp += healed;
+    float(P.x, P.y - 20, `+${Math.round(healed)} HP`, '#3ddc84');
+  }
   if (id === 'blade2') { P.blade = 2; toast('Spark Blade forged.'); }
   if (id === 'blade3') { P.blade = 3; toast('Iron Blade forged.'); }
   if (id === 'cloak') { P.cloak = true; toast('Storm Cloak woven.'); }
@@ -3357,8 +3381,8 @@ const MENU = {
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list}</div>`;
   },
   craft() {
-    const st = r => r.once && r.once() ? 'done' : r.need && !r.need() ? 'locked' : canCraft(r) ? 'ready' : 'short';
-    const rank = { ready: 0, short: 1, locked: 2, done: 3 };
+    const st = r => r.id === 'bandage' && P.hp >= P.maxHp ? 'healthy' : r.once && r.once() ? 'done' : r.need && !r.need() ? 'locked' : canCraft(r) ? 'ready' : 'short';
+    const rank = { ready: 0, short: 1, locked: 2, done: 3, healthy: 3 };
     let list = RECIPES.slice().sort((a, b) => rank[st(a)] - rank[st(b)]);
     const ready = list.filter(r => st(r) === 'ready').length;
     if (craftFilter === 'ready') list = list.filter(r => st(r) === 'ready');
@@ -3366,15 +3390,19 @@ const MENU = {
     else if (craftFilter === 'camp') list = list.filter(r => RECIPE_KIND[r.id]);
     const f = (k, t) => `<button data-filter="${k}" class="${craftFilter === k ? 'on' : ''}">${t}</button>`;
     if (!list.find(r => r.id === craftSel)) craftSel = list[0] ? list[0].id : null;
-    const LAB = { ready: 'Ready', short: 'Need more', locked: 'Locked', done: 'Owned' };
+    const LAB = { ready: 'Ready', short: 'Need more', locked: 'Locked', done: 'Owned', healthy: 'Full health' };
     const tiles = list.map(r => `<button class="ctile ${st(r)} ${r.id === craftSel ? 'on' : ''}" data-rsel="${r.id}">${img(RECIPE_ICON[r.id])}<span>${r.name}</span><i></i></button>`).join('');
     let det = '<div class="empty-note">Nothing here yet. Gather more and check back.</div>';
     const r = list.find(x => x.id === craftSel);
-    if (r) { const s2 = st(r), many = !r.once && !['fire', 'wall', 'bed'].includes(r.id), max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
+    if (r) {
+      const s2 = st(r);
+      const many = !r.once && !['fire', 'wall', 'bed'].includes(r.id);
+      const available = Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v)));
+      const max = r.id === 'bandage' ? Math.min(available, Math.ceil((P.maxHp - P.hp) / 40)) : available;
       const mats = Object.entries(r.cost).map(([k, v]) => `<div class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></div>`).join('');
       det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Camp & supplies' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
         <div class="sec">Materials</div><div class="mats">${mats}</div>
-        <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
+        <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'ready' || s2 === 'short' ? 'Craft' : LAB[s2]}</button>${many && s2 === 'ready' && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
     return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Camp')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
   },
   feats() {
@@ -5033,7 +5061,7 @@ function restoreFloor(d) {
 function save() {
   if (!started || unreadable) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, dead: P.dead, hospitalBill: P.dead ? P.hospitalBill : 0, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
     saveWarning = false;
@@ -5052,7 +5080,9 @@ function load() {
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf }, x: s.x, y: s.y, maxHp: s.maxHp || 100, food: s.food, warm: s.warm, inv: { ...s.inv },
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots, maxFloor: Math.max(s.maxFloor || 1, FLOOR), cleared: s.cleared || {} });
-    P.hp = Math.max(30, Math.min(P.maxHp, s.hp));
+    P.dead = s.dead === true && s.hp === 0;
+    P.hospitalBill = Number.isSafeInteger(s.hospitalBill) ? s.hospitalBill : 0;
+    P.hp = P.dead ? 0 : Math.max(1, Math.min(P.maxHp, s.hp));
     Object.assign(P.stats, s.stats || {});
     P.stats.got = { ...s.stats?.got };
     if (FLOOR > 1 || P.bossKills > 0) P.cleared[1] = true;
@@ -5294,6 +5324,7 @@ $('#enter').addEventListener('click', () => {
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
+    if (P.dead) { showRecovery(); return; }
     // The downtown introduction may still own the camera when Ilsa is due.
     function greetDiver() {
       if (!started || FLOOR !== 1 || P.dead || nq().done.s1 || nq().on.s1) return;
