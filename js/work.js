@@ -95,7 +95,7 @@ export function initWork(api) {
       if (trapCd || !car || car.boat || segD(s.rx, s.ry) > 2.8) continue; const kmh = Math.round(carSpeed() * 0.33); if (kmh < 45) continue;
       const t = TR(), old = t.best[s.n] || 0, first = !t.hit.includes(s.n), rec = kmh > old; let n = 0; trapCd = 8; s.flash = 0.5; sfx('zap'); if (first) { t.hit.push(s.n); n += Math.round(kmh * 0.6); } if (rec) { t.best[s.n] = kmh; if (old) n += 30; }
       if (n) { give('coin', n, P.x, P.y - 30); W().earned = (W().earned || 0) + n; gainXP(12); }
-      if (first || rec) banner('SPEED TRAP', `${kmh} KM/H`, `${s.name} road · ${rec ? (old ? 'new record' : 'first pass') : 'best ' + old} · ${cash(n)}`, 'level', 2400); else toast(`📸 ${kmh} km/h. Your best here is ${old}.`, 2200); save(); }
+      if (first || rec) banner('SPEED TRAP', `${kmh} KM/H`, `${s.name} road · ${rec ? (old ? 'new record' : 'first pass') : 'best ' + old} · ${cash(n)}`, 'level', 2400); else toast(`📷 ${kmh} km/h. Your best here is ${old}.`, 2200); save(); }
     lpx = px; lpy = py;
     if (cur) { if (hk) hikeEnd(); return; }
     if (!hk) { hkT -= dt; if (hkT > 0) return; hkT = 7; if (!car || car.boat || car.air) return; let bd = 16, bh = null, bk = 0;
@@ -166,7 +166,10 @@ export function initWork(api) {
       ${(() => { const h = hot(); if (!h.at) return ''; return `<div class="wjob" style="--c:#ff6ad5"><div class="wj-top"><i>🔧</i><div><b>Hot list</b><small>${esc(h.where)} scrapyard · ${h.done.length}/3 today</small></div></div>
         <p>Wanted today: ${h.list.map(id => h.done.includes(id) ? `<s>${HOT[id][0]}</s>` : `<b>${HOT[id][0]}</b> ${cash(HOT[id][1])}`).join(' · ')}. Take one off the street and drive it out there. Dents cost you.</p>
         <div class="wj-foot"><span>Not your own cars · +${cash(120)} for all three</span><button data-whot>Route</button></div></div>`; })()}
-      ${(() => { const C = roadside().filter(q => q.kind === 'cam'); if (!C.length) return ''; const t = TR(); return `<div class="wjob" style="--c:#7fd6ff"><div class="wj-top"><i>📸</i><div><b>Speed traps</b><small>${t.hit.length}/${C.length} paid today · ${s.hikes || 0} lifts given</small></div></div>
+      ${(() => { const B = api.bounties ? api.bounties() : []; if (!B.length) return ''; return `<div class="wjob" style="--c:#ff5a8a"><div class="wj-top"><i>🎯</i><div><b>Most wanted</b><small>${B.filter(q => q.done).length}/3 brought in today · ${(P.stats.bounty && P.stats.bounty.n) || 0} all time</small></div></div>
+        ${B.map(q => `<div class="wb-row${q.done ? ' done' : ''}"><div><b>${esc(q.name)}</b><small>${esc(q.tag)} · ${esc(q.crime)} · last seen in ${esc(q.where)}</small></div>${q.done ? '<em>Collected</em>' : `<button data-wb="${q.i}">${cash(q.pay)}+</button>`}</div>`).join('')}
+        <div class="wj-foot"><span>Walk up on foot. They do not come quietly.</span></div></div>`; })()}
+      ${(() => { const C = roadside().filter(q => q.kind === 'cam'); if (!C.length) return ''; const t = TR(); return `<div class="wjob" style="--c:#7fd6ff"><div class="wj-top"><i>📷</i><div><b>Speed traps</b><small>${t.hit.length}/${C.length} paid today · ${s.hikes || 0} lifts given</small></div></div>
         <p>${C.map(q => `${esc(q.name)} road <b>${t.best[q.n] ? t.best[q.n] + ' km/h' : 'no pass yet'}</b>`).join(' · ')}. A camera stands halfway down each country road: pass it flat out. Hitchhikers wave from the verge out there too.</p>
         <div class="wj-foot"><span>First pass a day pays · records pay extra</span><button data-wtrap>Nearest</button></div></div>`; })()}
       ${Object.entries(JOBS).map(([id, J]) => card(id, J)).join('')}</div>`;
@@ -180,6 +183,7 @@ export function initWork(api) {
     const t = e.target;
     const s = t.closest('[data-wstart]'); if (s) { start(s.dataset.wstart); return 'close'; }
     if (t.closest('[data-wq]')) { quit(); return 'render'; }
+    const wb = t.closest('[data-wb]'); if (wb) { const q = (api.bounties ? api.bounties() : [])[+wb.dataset.wb]; if (q) { setMark({ x: q.x / T, y: q.y / T, bounty: q.i, label: 'Wanted · ' + q.name }); sfx('quest'); toast(`Route set: ${q.name}, last seen in ${q.where}`); } return 'close'; }
     if (t.closest('[data-wtrap]')) { const C = roadside().filter(q => q.kind === 'cam').sort((a, b) => Math.hypot(a.rx - P.x / T, a.ry - P.y / T) - Math.hypot(b.rx - P.x / T, b.ry - P.y / T))[0]; if (C) { setMark({ x: C.rx, y: C.ry, label: C.name + ' speed trap' }); sfx('quest'); toast(`Route set: ${C.name} speed trap`); } return 'close'; }
     if (t.closest('[data-whot]')) { const h = hot(); if (h.at) { setMark({ x: h.at.x, y: h.at.y, hot: 1, label: h.where + ' scrapyard' }); sfx('quest'); toast(`Route set: ${h.where} scrapyard`); } return 'close'; }
     if (t.closest('[data-wroute]')) { if (cur) mark(cur.at.x, cur.at.y, cur.label); return 'close'; }

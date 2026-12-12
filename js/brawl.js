@@ -37,7 +37,10 @@ export function initBrawl(api) {
     const rk = gang.boss && gangThugs().find(e => e.ty === 'boss'); if (rk && fx.cut && fx.cut(P.stats.rookSeen ? 'rookAgain' : 'rook', { foe: rk })) P.stats.rookSeen = (P.stats.rookSeen || 0) + 1;
     if (!P.stats.brawlTip) { P.stats.brawlTip = 1; toast('Crimson Fang! When one flashes a pink “!”, tap attack to COUNTER. Hold attack for a charged slash.', 4200); } }
   const gangThugs = () => enemies().filter(e => e.gang && !e.dead);
-  function clear(won) { if (!gang) return; if (won) { const L = lvl(), cash = 25 + L * 6 + (gang.boss ? 60 : 0); give('coin', cash, P.x, P.y - 30); gainXP(30 + L * 6 + (gang.boss ? 40 : 0)); P.stats.turfs = (P.stats.turfs || 0) + 1;
+  function clear(won) { if (!gang) return;
+    if (won && gang.bounty) { const q = gang.bounty, s = P.stats.bounty, L = lvl(), cash = q.pay + L * 10; if (s && !s.done.includes(q.i)) { s.done.push(q.i); s.n = (s.n || 0) + 1; } give('coin', cash, P.x, P.y - 30); gainXP(50 + q.tier * 30 + L * 6);
+      banner('BOUNTY COLLECTED', q.name.toUpperCase(), `+$${cash} · wanted for ${q.crime} · ${s ? s.done.length : 1}/3 today`, 'level', 3200); sfx('quest'); if (api.onBounty) api.onBounty(q); save(); gang = null; tokens = 0; gangT = 60; return; }
+    if (won) { const L = lvl(), cash = 25 + L * 6 + (gang.boss ? 60 : 0); give('coin', cash, P.x, P.y - 30); gainXP(30 + L * 6 + (gang.boss ? 40 : 0)); P.stats.turfs = (P.stats.turfs || 0) + 1;
       if (!((gang.boss || P.stats.turfs === 1) && fx.cut && fx.cut('turf', { sub: `+$${cash} · the corner is quiet again` }))) banner('TURF CLEARED', 'CRIMSON FANG', `+$${cash} · the corner is quiet again`, 'level', 2800); sfx('quest'); feed && feed('turf'); save(); }
     else for (const e of gangThugs()) e.dead = true;
     gang = null; tokens = 0; gangT = 110 + Math.random() * 90; }
@@ -126,11 +129,23 @@ export function initBrawl(api) {
     fx.bossHit && fx.bossHit(R, n); if (hit) addStyle(2); P.stats.charged = (P.stats.charged || 0) + 1;
   }
   /* ---------- the clock ---------- */
+  /* ---------- most wanted (v0.93): three named faces a day, one in the city and two hiding out in the island towns ---------- */
+  const WANT = [['Jiro “Wrench” Aida', 'car theft ring'], ['Mako Shirase', 'konbini hold-ups'], ['“Two-Stroke” Benji', 'street racing for pink slips'], ['Rena Kurogane', 'protection racket'], ['Old Man Tetsu', 'fencing stolen relics'], ['Kira “Static” Oda', 'ATM skimming'], ['Daigo the Wall', 'armed robbery'], ['Sayo Nightingale', 'smuggling by jet ski'], ['The Hoshino Twins', 'pickpocket crew']];
+  const TIER = [{ crew: ['knife', 'punk'], pay: 140, tag: 'Small-time' }, { crew: ['bat', 'knife', 'punk'], pay: 240, tag: 'Dangerous' }, { crew: ['boss', 'knife', 'bat', 'punk'], pay: 420, tag: 'Most wanted' }];
+  let wantC = null;
+  function bounties() { if (floor() !== 1 || !city()) return []; const d = (api.day ? api.day() : 1) | 0, s = (P.stats.bounty ||= { day: 0, done: [], n: 0 }); if (s.day !== d) { s.day = d; s.done = []; }
+    if (!wantC || wantC.d !== d) { const Hs = api.towns ? api.towns() : [], sp = spots(), list = []; let h = (d * 2246822519) >>> 0; const rnd = n => { h = (h * 1103515245 + 12345) >>> 0; return (h >>> 8) % n; };
+      for (let i = 0; i < 3; i++) { let k = rnd(WANT.length); while (list.some(q => q.k === k)) k = (k + 1) % WANT.length; const H = i && Hs.length ? Hs[(d + i) % Hs.length] : null, c = H ? { x: (H.i - 6.5) * T, y: (H.j + 2.5) * T } : sp[rnd(sp.length)];
+        list.push({ i, k, name: WANT[k][0], crime: WANT[k][1], tier: i, tag: TIER[i].tag, crew: TIER[i].crew, pay: TIER[i].pay, x: c.x, y: c.y, where: H ? H.name : 'Aozora City' }); }
+      wantC = { d, list }; }
+    for (const q of wantC.list) q.done = s.done.includes(q.i); return wantC.list; }
+  function bountyTick() { const q = bounties().find(q => !q.done && Math.hypot(q.x - P.x, q.y - P.y) < 26 * T); if (!q) return false; spawn({ x: q.x, y: q.y }, q.crew); if (!gang) return false; gang.bounty = q; const th = gangThugs(); if (th[0]) th[0].gname = q.name; return true; }
   function tick(dt) {
     for (const k of ko) k.t -= dt; ko = ko.filter(k => k.t > 0);
     if (style.t > 0) { style.t -= dt; if (style.t <= 0) { const s = style.pts, r = rankOf(s); if (s >= 10) { const xp = Math.round(s * 1.5); gainXP(xp); float(P.x, P.y - 52, `${r[1]} rank · style +${xp} XP`, r[2], true); } style.best = Math.max(style.best, s); style.n = 0; style.pts = 0; } }
     if (floor() !== 1 || !city()) { if (gang) clear(false); return; }
     if (gang) { gang.t += dt; if (!gang.aggro && Math.hypot(gang.x - P.x, gang.y - P.y) > 60 * T) clear(false); return; }
+    if (!busy() && bountyTick()) return;
     if (busy() || P.car) return; gangT -= dt * (api.night() ? 1.6 : 1); if (gangT <= 0) { gangT = 30; if (api.inCity(P.x, P.y)) spawn(); }
   }
   function view() { const out = []; for (const e of enemies()) if (e.gang && !e.dead) out.push({ ref: e, x: e.x, y: e.y, yaw: Math.PI / 2 - (e.ang || 0), look: e.look, ty: e.ty, i: e.i, wep: TY[e.ty].wep, atkT: e.atkT, wind: e.state === 'wind', guard: e.state === 'guard', down: e.state === 'down', stag: e.stag > 0, big: !!TY[e.ty].big, shirt: TY[e.ty].shirt, hit: e.hit });
@@ -138,6 +153,6 @@ export function initBrawl(api) {
   function marks() { const out = []; for (const e of enemies()) { if (e.dead) continue; if ((e.state === 'wind' && e.gang) || (e.kind === 'wolf' && e.state === 'crouch')) out.push({ x: e.x, y: e.y, k: 'warn', big: !!(e.gang && TY[e.ty].big) }); else if (e.stag > 0) out.push({ x: e.x, y: e.y, k: 'stag', big: !!(e.big || (e.gang && TY[e.ty].big)), gang: !!e.gang }); } return out; }
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
-  return { pick, get gang() { return !!gang; }, tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  return { pick, bounties, get gang() { return !!gang; }, tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }
