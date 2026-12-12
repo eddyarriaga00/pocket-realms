@@ -52,7 +52,7 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   { const sb = mobile ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); } // phones: shadows only near you, so fewer things are drawn into the shadow map sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0;
+  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
   // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
   // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
   let tier = 0; const PR_MIN = mobile ? 0.6 : 0.8, PERF_KEY = 'pocketrealms.perf';
@@ -60,7 +60,7 @@ export async function createR3D(G) {
   const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ k: prK, t: tier })); } catch {} };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
-  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes ? Math.max(prK, 1) : prK)); /* a cutscene is always drawn at full sharpness */ R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -1713,20 +1713,21 @@ export async function createR3D(G) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > (mobile ? 26 : 40) * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
-    if (look.avatar) { if (e !== G.P && !far) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || dP <= wearCut)) wear(c, look.avatar, e === G.P); else if (c.skin && e !== G.P && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
+    const vip = e !== G.P && (e === G.cine || !!st.vip || !!(G.cut && look.avatar && G.cut.A && G.cut.B && (Math.hypot(x - G.cut.A.x, y - G.cut.A.y) < 20 || Math.hypot(x - G.cut.B.x, y - G.cut.B.y) < 20))); // the one you are talking to: always in their full model, whatever the budget
+    if (look.avatar) { if (e !== G.P && !far && !vip) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || vip || dP <= wearCut)) wear(c, look.avatar, e === G.P, vip); else if (c.skin && e !== G.P && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first c.ch.root.visible = !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin) && !(vip && look.avatar && !c.skin) && e !== cutHideE && !(cineRes && !c.skin && (e === G.P ? !!look.avatar : Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7)); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink && !c.skin) c.ink.visible = cd < (mobile ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 9 : 26); if (c.ch.lod) c.ch.lod(e !== G.P && cd > (mobile ? 3.5 : 11));
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < (mobile ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 9 : 26); if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > (mobile ? 3.5 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0; const WORN_MAX = mobile ? 3 : 14; let wantD = [], wearCut = Infinity;
-  function wear(c, id, prime) {
-    if (!prime && worn >= WORN_MAX) return;
+  let worn = 0; const WORN_MAX = mobile ? 6 : 14; let wantD = [], wearCut = Infinity;
+  function wear(c, id, prime, vip) {
+    if (!prime && !vip && worn >= WORN_MAX) return;
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
-      if (!prime && (!G.started || !skinReady(G.P.look && G.P.look.avatar) || skinBusy())) return; loadSkin(id); return; }
+      if (!prime && !vip && (!G.started || !skinReady(G.P.look && G.P.look.avatar) || skinBusy())) return; loadSkin(id); return; }
     const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
     if (mobile && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); // on phones only the hero's model casts a shadow
     const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
@@ -1784,7 +1785,7 @@ export async function createR3D(G) {
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (G.board ? Math.PI - G.board.head + (G.board.trick && G.board.trick.k === 'spin' ? G.board.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (G.board ? 0.13 : 0), crouch: bikeOn || !!P.sit || !!(G.board && G.board.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!G.board || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : G.board ? (G.board.trick && G.board.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (G.cine && !P.car ? Math.atan2(G.cine.x - F.x, G.cine.y - F.y) : G.board ? Math.PI - G.board.head + (G.board.trick && G.board.trick.k === 'spin' ? G.board.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, { down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (G.board ? 0.13 : 0), crouch: bikeOn || !!P.sit || !!(G.board && G.board.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, still: !!P.sit, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: P.riding || bikeOn || P.dead || !!G.board || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : G.board ? (G.board.trick && G.board.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     gearDraw(me); boardDraw(G.board, t);
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || G.board ? 'fist' : wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
@@ -1808,7 +1809,7 @@ export async function createR3D(G) {
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
     for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
-    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
+    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: false, modern: 1 + n.name.length % 4, shirt: W_TEE[n.name.length % W_TEE.length], boots: '#f0f0f4', avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
     for (const w of walkers) { if (w.hide) continue; person(w, w.look, w.x * TS, w.z * TS, w.talk ? Math.atan2(P.x / TS - w.x, P.y / TS - w.z) : null, dt, {}); } // someone you stopped to talk to turns to face you
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
@@ -2121,6 +2122,7 @@ export async function createR3D(G) {
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R;
+  api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
   api.perf = () => ({ ...infoLast, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
@@ -2188,7 +2190,7 @@ export async function createR3D(G) {
   const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3(); const bcLook = new T.Vector3();
   // cutscene shots: where the lens goes for a named camera move between two actors (positions in px, h = how big they are)
   const cutPos = new T.Vector3(), cutLook = new T.Vector3(); let cutShot = null, cutBase = 0, pageK = -1, pageT = 0;
-  const OCC = { tree: 0.55, lamppost: 0.3, tlight: 0.3, pillar: 0.45, block: 0.55, stall: 0.9, rock: 0.5, furn: 0.6, shrine: 0.8, well: 0.6, gate: 0.6 }; let occ = [], cutSide = 1;
+  const OCC = { tree: 0.55, lamppost: 0.3, tlight: 0.3, pillar: 0.45, block: 0.55, stall: 0.9, rock: 0.5, furn: 0.6, shrine: 0.8, well: 0.6, gate: 0.6, car: 1.5 }; let occ = [], cutSide = 1;
   function occAt(f0) { // how far along look→lens (0..1) the first pole, tree or wall stands in the way; 1 if the view is clear
     const lx = cutLook.x, lz = cutLook.z, vx = cutPos.x - lx, vz = cutPos.z - lz, L2 = vx * vx + vz * vz || 1; let best = 1;
     for (const o of occ) { const t = ((o.x - lx) * vx + (o.z - lz) * vz) / L2; if (t < f0 || t > 1.02) continue; const qx = lx + vx * t - o.x, qz = lz + vz * t - o.z; if (qx * qx + qz * qz < o.r * o.r && cutLook.y + (cutPos.y - cutLook.y) * t < o.h) best = Math.min(best, t); }
@@ -2196,20 +2198,22 @@ export async function createR3D(G) {
   function cutCam(cu) {
     if (cutShot !== cu.id) { cutShot = cu.id; cutBase = cam.yaw; occ = [];
       const cx = (cu.A.x + cu.B.x) / 2 / TS, cz = (cu.A.y + cu.B.y) / 2 / TS;
-      for (const o of world.objects) { const r0 = OCC[o.type]; if (r0 === undefined) continue; const x = o.x / TS, z = o.y / TS; if (Math.abs(x - cx) > 14 || Math.abs(z - cz) > 14) continue;
-        const r = r0 || Math.max(o.w || 2, o.h || 2) * 0.5; occ.push({ x, z, r, h: hRaw(x, z) + (o.type === 'block' || o.type === 'rock' ? 1.2 : o.type === 'furn' ? 1.6 : 4) }); }
+      for (const o of world.objects) { const r0 = OCC[o.type]; if (r0 === undefined || o.gone) continue; const x = o.x / TS, z = o.y / TS; if (Math.abs(x - cx) > 14 || Math.abs(z - cz) > 14) continue;
+        const r = r0 || Math.max(o.w || 2, o.h || 2) * 0.5; occ.push({ x, z, r, h: hRaw(x, z) + (o.type === 'block' || o.type === 'rock' ? 1.2 : o.type === 'furn' ? 1.6 : o.type === 'car' ? 2 : 4) }); }
+      for (const c of traffic) { if (c.gone || c.m.visible === false) continue; const q = c.m.position; if (Math.abs(q.x - cx) < 14 && Math.abs(q.z - cz) < 14) occ.push({ x: q.x, z: q.z, r: 1.5, h: hRaw(q.x, q.z) + 2 }); }
       for (const l of cityPoles) if (Math.abs(l[0] - cx) < 14 && Math.abs(l[1] - cz) < 14) occ.push({ x: l[0], z: l[1], r: 0.3, h: hRaw(l[0], l[1]) + 6.5 });
       let bad = 0, flip = 0; for (const u of [0, 0.5, 1]) { shotPose(cu, cu.side, u); if (occAt(0.12) < 1) bad++; shotPose(cu, -cu.side, u); if (occAt(0.12) < 1) flip++; }
       cutSide = flip < bad ? -cu.side : cu.side; }
-    shotPose(cu, cutSide, cu.u); const f = occAt(0.12); if (f < 1) cutPos.lerpVectors(cutLook, cutPos, Math.max(0.12, f - 0.06));
+    { const hide = shotPose(cu, cutSide, cu.u), n = G.cine; cutHideE = !hide ? null : !n ? (Math.hypot(cu.A.x - G.P.x, cu.A.y - G.P.y) < 24 ? G.P : null) : Math.hypot(cu.A.x - n.x, cu.A.y - n.y) < Math.hypot(cu.A.x - G.P.x, cu.A.y - G.P.y) ? n : G.P; } const f = occAt(0.12); if (f < 1) cutPos.lerpVectors(cutLook, cutPos, Math.max(0.12, f - 0.06));
   }
   function shotPose(cu, sd, u) {
     const ax = cu.A.x / TS, az = cu.A.y / TS, bx = cu.B.x / TS, bz = cu.B.y / TS, gA = gy(cu.A.x, cu.A.y), gB = gy(cu.B.x, cu.B.y);
     let dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) { dx = -Math.sin(cutBase); dz = -Math.cos(cutBase); L = 0; } else { dx /= L; dz /= L; }
-    const sx = -dz * sd, sz = dx * sd, e = u * u * (3 - 2 * u), hA = 1.45 * PS * cu.A.h, hB = 1.45 * PS * cu.B.h, kB = cu.B.h;
+    const sx = -dz * sd, sz = dx * sd, e = u * u * (3 - 2 * u), hA = 1.45 * PS * cu.A.h, hB = 1.45 * PS * cu.B.h, kB = cu.B.h; let hideA = false;
     switch (cu.cam) {
-      case 'ots': { const bk = 0.95 - e * 0.22; cutPos.set(ax - dx * bk + sx * 0.46, gA + hA * 1.04, az - dz * bk + sz * 0.46); cutLook.set(bx, gB + hB * 0.9, bz); break; } // over A's shoulder, onto B
-      case 'close': { const d = (1.3 - e * 0.25) * Math.max(1, kB * 0.85); cutPos.set(bx - dx * d + sx * 0.4 * kB, gB + hB * 0.92, bz - dz * d + sz * 0.4 * kB); cutLook.set(bx, gB + hB * 0.88, bz); break; } // B's face
+      case 'ots': { const bk = 1.3 - e * 0.2; cutPos.set(ax - dx * bk + sx * 0.66, gA + hA * 1.12, az - dz * bk + sz * 0.66); cutLook.set(bx, gB + hB * 0.9, bz); break; } // over A's shoulder, onto B
+      case 'close': { const d = (1.3 - e * 0.25) * Math.max(1, kB * 0.85); if (L > 0.05 && L < d + 0.55) hideA = true; /* the listener would be standing on the lens: leave them out of the close-up */ cutPos.set(bx - dx * d + sx * 0.4 * kB, gB + hB * 0.92, bz - dz * d + sz * 0.4 * kB); cutLook.set(bx, gB + hB * 0.88, bz); break; } // B's face
+      case 'med': { const d = (1.72 - e * 0.2) * Math.max(1, kB * 0.85); if (L > 0.05 && L < d + 0.55) hideA = true; cutPos.set(bx - dx * d + sx * 0.62 * kB, gB + hB * 0.88, bz - dz * d + sz * 0.62 * kB); cutLook.set(bx, gB + hB * 0.78, bz); break; } // the speaker from the waist up
       case 'low': { const d = (2.6 - e * 0.55) * kB, w = (0.85 + e * 0.5) * kB; cutPos.set(bx - dx * d + sx * w, gB + 0.14 + kB * 0.05, bz - dz * d + sz * w); cutLook.set(bx, gB + hB * 1.0, bz); break; } // a hero shot, looking up
       case 'wide': { const d = 4.2 + L * 0.35 + (kB - 1) * 2.5, w = 3 + e * 0.8; cutPos.set(ax - dx * d + sx * w, gA + 3.3 + (kB - 1) * 0.8 - e * 0.5, az - dz * d + sz * w); cutLook.set((ax + bx) / 2, (gA + gB) / 2 + 0.45 + (kB - 1) * 0.5, (az + bz) / 2); break; } // establishing
       case 'crane': { const d = 1.4 + e * 2.6, w = 0.7 + e * 0.6; cutPos.set(ax - dx * d + sx * w, gA + 0.3 + e * 2.9, az - dz * d + sz * w); cutLook.set(bx, gB + hB * (0.55 + e * 0.15), bz); break; } // rise up from behind A to see B
@@ -2219,14 +2223,15 @@ export async function createR3D(G) {
     }
     // never inside a wall: in the city, pull the lens in toward the subject until nothing tall stands between them
     if (bH && bHw === world && world.town && world.town.city) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
-    cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1);
+    cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // adaptive resolution: a long run of slow frames steps the resolution down a notch (never below 0.8), a long run of
     // fast ones steps it back up. One-off hitches (loading, a garbage collection) do not count, nor the first seconds
-    if (G.started && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
+    { const cr = !!(G.started && (G.cut || G.cine)); if (cr !== cineRes) { cineRes = cr; slowT = fastT = 0; resize(); } }
+    if (G.started && !cineRes && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
       if (raw > 0.034) { slowT += raw; fastT = 0; } else if (raw < 0.02) { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); }
       if (slowT > 1.6 && prK > PR_MIN) { prK = Math.max(PR_MIN, prK - 0.1); slowT = 0; resize(); perfSave(); }
       else if (slowT > 3 && tier < 3) { tier++; slowT = 0; perfSave(); } // still slow at the lowest resolution: bloom goes, then shadows thin out, then go
@@ -2286,11 +2291,11 @@ export async function createR3D(G) {
     const bc = !show && G.burstCine; if (bc) { const u = bc.u, e = u * u * (3 - 2 * u), hx = P.x / TS, hz = P.y / TS, hy = gy(P.x, P.y), fx = Math.cos(P.angle), fz = Math.sin(P.angle), d = 2.2 - e * 0.75, sd = 1.0 - e * 1.7;
       camera.position.set(hx + fx * d - fz * sd, hy + 0.5 + e * 0.3, hz + fz * d + fx * sd); bcLook.set(hx, hy + 0.72 - e * 0.05, hz); look = bcLook; }
     // a cutscene: the director names the shot. Story talks cut between angles, a new one for each page
-    let cu = !show && G.cut; if (!cu && !show && G.cine && cineK > 0.97 && G.cinePage > 0) { const pg = G.cinePage, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
-      const k = (pg - 1) % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
-      cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'ots', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
+    let cu = !show && G.cut; if (!cu && !show && G.cine && cineK > 0.8 && G.cinePage !== -1) { const pg = G.cinePage | 0, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
+      const k = pg % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
+      cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
-    if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; }
+    if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
