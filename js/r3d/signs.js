@@ -111,11 +111,14 @@ export const HEAD = new T.MeshBasicMaterial({ color: '#ffffff' }), TAIL = new T.
 const flat = (w, d) => { const g = new T.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); return g; };
 const POOL_G = flat(6, 6), BEAM_G = flat(2.6, 5.5), LAMP_G = new T.BoxGeometry(0.26, 0.12, 0.05);
 export function lampPool() { const m = new T.Mesh(POOL_G, POOL); m.position.y = 0.06; m.renderOrder = 2; return m; }
+const PAIR_G = new Map();
 export function carLights(g, len = 1.2, w = 0.42, y = 0.42) {
-  for (const s of [-1, 1]) { const h = new T.Mesh(LAMP_G, HEAD); h.position.set(s * w, y, len); g.add(h); const t = new T.Mesh(LAMP_G, TAIL); t.position.set(s * w, y + 0.05, -len); g.add(t); }
+  // both headlights are one mesh, and both tail lights another: two draw calls a car instead of four
+  let pg = PAIR_G.get(w); if (!pg) { const pos = [], idx = [], src = LAMP_G.attributes.position.array, si = LAMP_G.index.array, n = src.length / 3; for (const s of [-1, 1]) { const o = pos.length / 3; for (let i = 0; i < n; i++) pos.push(src[i * 3] + s * w, src[i * 3 + 1], src[i * 3 + 2]); for (const i of si) idx.push(i + o); } pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); pg.setIndex(idx); PAIR_G.set(w, pg); }
+  const h = new T.Mesh(pg, HEAD); h.position.set(0, y, len); g.add(h); const t = new T.Mesh(pg, TAIL); t.position.set(0, y + 0.05, -len); g.add(t);
   const b = new T.Mesh(BEAM_G, BEAM); b.position.set(0, 0.05, len + 2.6); b.renderOrder = 2; g.add(b);
 }
-export function tickGlow(n, t = 0) { BLINK.color.setRGB((Math.sin(t * 3.2) > 0.55 ? 1 : 0.18) * (1 + 2.5 * n), 0.06, 0.12); POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
+export function tickGlow(n, t = 0) { BLINK.color.setRGB((Math.sin(t * 3.2) > 0.55 ? 1 : 0.18) * (1 + 2.5 * n), 0.06, 0.12); POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; POOL.visible = BEAM.visible = n > 0.01; /* by day the light pools are not drawn at all */ HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
 
 // the front of a drinks machine: a lit header, three shelves of cans and bottles with price tags, the buttons and the slot
 export function vendTex(v = 0) {
