@@ -24,3 +24,16 @@ The test seeds a sibling cache and an old Realms cache, registers the worker exp
 6. Multiple tabs, online and offline transitions, complete cached launch and update behavior.
 7. Measure startup and frame times, memory across repeated scene changes and slow asset failures. Compare against the baseline using identical browser settings.
 8. Review landing page and documentation against actual controls and release notes. Format touched code, rerun regressions and record remaining device gaps.
+
+## Save and recovery pass
+
+Run `node --test tools/saves.test.mjs` for the five storage tests. With the same server and Chromium setup as the smoke test, run `node tools/recovery.cjs`. This second browser test holds the 3D module pending to isolate title-screen behavior. It covers corrupt JSON, restoring a Unicode player name, switching to an empty slot and back, and startup when browser storage is blocked.
+
+The WebGL smoke test now creates a journey, reloads to the returning-player screen, checks the name and verifies that an incomplete backup leaves the saved bytes unchanged.
+
+- Fixed the legacy fallback so only slot one inherits a v1 save. Deleting slot one also clears its legacy fallback.
+- Validate core player fields and camp coordinates before replacing a slot. Unreadable saves remain available to export or delete. This validation does not cover every nested minigame field.
+- Reuse parsed data during startup and apply saved boss stats before inferring cleared floors.
+- Warn about failed writes. Blocked storage permits a temporary session with a warning on the title screen.
+
+Next check title controls, settings and short landscape layouts. Later tests should cover returning to active gameplay after a reload, real legacy fixtures, concurrent tabs and restoring advanced quests.

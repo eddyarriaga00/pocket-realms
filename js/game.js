@@ -1,3 +1,4 @@
+import { preference, setPreference, selectedSlot, slotKey, readSlot, deleteSlot, parseSave, backupCode, restoreCode } from './saves.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
@@ -143,8 +144,24 @@ addEventListener('resize', resize); resize();
 
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
-const SLOT = (() => { try { return Math.min(3, Math.max(1, +localStorage.getItem('pocketrealms.slot') || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i), SAVE_KEY = slotKey(SLOT);
-let FLOOR = (() => { try { const q = +new URLSearchParams(location.search).get('floor'); if (FLOORS[q]) return q; const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return FLOORS[s && s.floor] ? s.floor : 1; } catch { return 1; } })();
+const SLOT = (() => {
+  try { return selectedSlot(localStorage.getItem('pocketrealms.slot')); }
+  catch { return 1; }
+})();
+const SAVE_KEY = slotKey(SLOT);
+let unreadable = false;
+let saveWarning = false;
+let initialSave = null;
+try {
+  const raw = readSlot(localStorage, SLOT);
+  if (raw !== null) initialSave = parseSave(raw);
+} catch (error) {
+  unreadable = error.name !== 'SecurityError';
+  saveWarning = !unreadable;
+  console.warn('Save unavailable', error);
+}
+const requestedFloor = Number(new URLSearchParams(location.search).get('floor'));
+let FLOOR = FLOORS[requestedFloor] ? requestedFloor : FLOORS[initialSave?.floor] ? initialSave.floor : 1;
 let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
 let miniBase = renderMinimap(world);
 const ART = {
@@ -684,7 +701,7 @@ function applyUi() {
   document.body.classList.toggle('lefty', !!SET.lefty); stickSize();
 }
 applyUi();
-const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
+const saveSet = () => setPreference('settings', JSON.stringify(SET));
 function shake(a, dirA = null, k = 0) { if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
 function stop(s) { hitStop = Math.max(hitStop, s); }
 let toastT = 0;
@@ -3204,7 +3221,7 @@ function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.po
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
 const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), fgate: ART.fgate.toDataURL(), bridge: ART.bridge.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), ...Object.fromEntries([...DECOR].map(k => [k, ART[k].toDataURL()])), remove: icon('pick').toDataURL() };
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Profile', items: 'Backpack', arts: 'Skills', craft: 'Crafting', feats: 'Trophies', system: 'Settings' };
-let menuTab = TABS.includes(localStorage.getItem('pocketrealms.tab')) ? localStorage.getItem('pocketrealms.tab') : 'status';
+let menuTab = TABS.includes(preference('tab')) ? preference('tab') : 'status';
 let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
 for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) ICON_URL[k] = icon(k).toDataURL();
 const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
@@ -3239,7 +3256,7 @@ function toggleBag(open) {
 function setTab(t) {
   if (!TABS.includes(t)) return;
   if (t !== menuTab) sfx('ui');
-  menuTab = t; localStorage.setItem('pocketrealms.tab', t); $('#tabbody').scrollTop = 0; renderBag();
+  menuTab = t; setPreference('tab', t); $('#tabbody').scrollTop = 0; renderBag();
 }
 document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderBag() {
@@ -3426,7 +3443,11 @@ $('#tabbody').addEventListener('click', e => {
     if (ac.dataset.act === 'title') { save(); location.reload(); }
     if (ac.dataset.act === 'wipe') {
       if (!wipeArm) { wipeArm = 1; sfx('deny'); renderBag(); setTimeout(() => { if (wipeArm) { wipeArm = 0; renderBag(); } }, 3000); return; }
-      started = false; localStorage.removeItem(SAVE_KEY); location.href = location.pathname;
+      try {
+        deleteSlot(localStorage, SLOT);
+        started = false;
+        location.href = location.pathname;
+      } catch { toast('Could not delete this save. Check browser storage.'); }
     }
   }
 });
@@ -4984,32 +5005,41 @@ function restoreFloor(d) {
   if (d.grave) { grave = { x: d.grave[0], y: d.grave[1], items: d.grave[2], type: 'grave', r: 0, solid: false }; world.add(grave); }
 }
 function save() {
-  if (!started) return;
+  if (!started || unreadable) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
-  } catch {}
+    saveWarning = false;
+  } catch {
+    if (!saveWarning) toast('Could not save. Check browser storage.', 5000);
+    saveWarning = true;
+  }
 }
 function load() {
   try {
-    let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    const v1 = !s && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
+    let s = initialSave;
+    initialSave = null;
+    const v1 = s && SLOT === 1 && localStorage.getItem(SAVE_KEY) === null ? s : null;
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; } return false; }
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf }, x: s.x, y: s.y, maxHp: s.maxHp || 100, food: s.food, warm: s.warm, inv: { ...s.inv },
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots, maxFloor: Math.max(s.maxFloor || 1, FLOOR), cleared: s.cleared || {} });
-    if (P.bossKills > 0) P.cleared[1] = true;
-    if (FLOOR > 1) P.cleared[1] = true; if (FLOOR > 2 || P.stats.stags > 0) P.cleared[2] = true; if (FLOOR > 3 || P.stats.tides > 0) P.cleared[3] = true; if (FLOOR > 4 || P.stats.mirrors > 0) P.cleared[4] = true;
-    P.hp = Math.max(30, Math.min(P.maxHp, s.hp)); Object.assign(P.stats, s.stats || {}); P.stats.got = { ...(s.stats && s.stats.got) };
+    P.hp = Math.max(30, Math.min(P.maxHp, s.hp));
+    Object.assign(P.stats, s.stats || {});
+    P.stats.got = { ...s.stats?.got };
+    if (FLOOR > 1 || P.bossKills > 0) P.cleared[1] = true;
+    if (FLOOR > 2 || P.stats.stags > 0) P.cleared[2] = true;
+    if (FLOOR > 3 || P.stats.tides > 0) P.cleared[3] = true;
+    if (FLOOR > 4 || P.stats.mirrors > 0) P.cleared[4] = true;
     clock.t = s.t; clock.day = s.day;
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; }
     return true;
-  } catch (e) { console.warn('save could not load', e); return false; }
+  } catch (e) { unreadable = true; console.warn('save could not load', e); return false; }
 }
 addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -5036,6 +5066,11 @@ for (const [sel, field, items] of OPTS) {
   });
 }
 $('#enter').textContent = had ? 'Continue' : 'Begin journey'; $('#tapTxt').textContent = had ? 'Tap to continue' : 'Tap to begin';
+if (saveWarning) $('#kick').textContent = 'Storage blocked · Progress will not be saved';
+if (unreadable) {
+  $('#tapTxt').textContent = 'Open saves';
+  $('#kick').textContent = 'Save unavailable · Select another slot or restore a backup';
+}
 if (had) {
   $('#start').classList.add('returning'); $('#contName').textContent = P.name || 'Wanderer';
   $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
@@ -5073,6 +5108,7 @@ $('#bHelp').addEventListener('click', () => { const h = $('#helpPop'); h.hidden 
 $('#start').addEventListener('click', e => { // the gate: a tap anywhere begins
   const st = $('#start'); if (!st.classList.contains('gate')) return; if (e.target.closest('.tbar, .spop, .sheet, #editLook')) return;
   if (!$('#saves').hidden || !$('#helpPop').hidden) { $('#saves').hidden = true; $('#helpPop').hidden = true; return; }
+  if (unreadable) { $('#bSaves').click(); return; }
   if (had) $('#enter').click(); else stage(true);
 });
 $('#shuffle').addEventListener('click', () => { // a random look, and the chips follow
@@ -5082,18 +5118,71 @@ $('#shuffle').addEventListener('click', () => { // a random look, and the chips 
 /* save slots: three journeys kept side by side, picked on the title screen, with a backup you can copy out and paste back */
 let slotArm = 0;
 function renderSaves() {
-  const rd = i => { try { return JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); } catch { return null; } };
-  $('#saves').innerHTML = [1, 2, 3].map(i => { const d = rd(i), cur = i === SLOT;
-    return `<div class="slotc ${cur ? 'cur' : ''} ${d ? '' : 'empty'}"><i>${i}</i><div><b>${d ? jesc(d.name || 'Wanderer') : 'Empty slot'}</b><small>${d ? `Lv ${d.lvl || 1} · Floor ${d.floor || 1} · Day ${d.day || 1}` : 'Start a new journey here'}</small></div>${cur ? '<em>Playing</em>' : `<button data-slot-go="${i}">${d ? 'Load' : 'New'}</button>`}${d ? `<button class="del" data-slot-del="${i}" aria-label="Delete slot ${i}">${slotArm === i ? 'Sure?' : '🗑'}</button>` : ''}</div>`; }).join('') +
-    `<details class="backup"><summary>Backup this journey</summary><p>Copy the code somewhere safe. Paste a code here to bring a journey back into slot ${SLOT}.</p><textarea id="saveCode" placeholder="Paste a backup code here…"></textarea><div class="srow"><button data-save-copy>Copy my code</button><button data-save-load>Restore from code</button></div></details>`;
+  const rd = i => {
+    try {
+      const raw = readSlot(localStorage, i);
+      return raw === null ? null : parseSave(raw);
+    } catch { return false; }
+  };
+  $('#saves').innerHTML = [1, 2, 3].map(i => { const d = rd(i), cur = i === SLOT, broken = d === false;
+    return `<div class="slotc ${cur ? 'cur' : ''} ${d ? '' : 'empty'}"><i>${i}</i><div><b>${d ? jesc(d.name || 'Wanderer') : broken ? 'Save unavailable' : 'Empty slot'}</b><small>${d ? `Lv ${d.lvl || 1} · Floor ${d.floor || 1} · Day ${d.day || 1}` : broken ? 'Check storage or restore a backup' : 'Start a new journey here'}</small></div>${cur ? '<em>Playing</em>' : `<button data-slot-go="${i}">${broken ? 'Manage' : d ? 'Load' : 'New'}</button>`}${d !== null ? `<button class="del" data-slot-del="${i}" aria-label="Delete slot ${i}">${slotArm === i ? 'Sure?' : '🗑'}</button>` : ''}</div>`; }).join('') +
+    `<details class="backup"><summary>Back up this journey</summary><p>Copy the code somewhere safe. Paste a code here to bring a journey back into slot ${SLOT}.</p><p role="status" id="saveStatus" hidden></p><textarea aria-label="Backup code" id="saveCode" placeholder="Paste a backup code here…"></textarea><div class="srow"><button data-save-copy>Copy my code</button><button data-save-load>Restore from code</button></div></details>`;
 }
 $('#bSaves').addEventListener('click', () => { const s = $('#saves'); s.hidden = !s.hidden; $('#helpPop').hidden = true; slotArm = 0; if (!s.hidden) renderSaves(); sfx('ui'); });
-$('#saves').addEventListener('click', e => { const t = e.target, go = t.closest('[data-slot-go]'), del = t.closest('[data-slot-del]');
-  if (go) { localStorage.setItem('pocketrealms.slot', go.dataset.slotGo); location.href = location.pathname + location.search; return; }
-  if (del) { const i = +del.dataset.slotDel; if (slotArm !== i) { slotArm = i; renderSaves(); return; } localStorage.removeItem(slotKey(i)); if (i === SLOT) { location.href = location.pathname + location.search; return; } slotArm = 0; renderSaves(); return; }
-  if (t.closest('[data-save-copy]')) { const raw = localStorage.getItem(SAVE_KEY); if (!raw) { toastStart('Nothing saved in this slot yet.'); return; } const code = 'PR1:' + btoa(unescape(encodeURIComponent(raw))); $('#saveCode').value = code; $('#saveCode').select(); (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toastStart('Backup code copied.'), () => toastStart('Code is in the box. Copy it from there.')); return; }
-  if (t.closest('[data-save-load]')) { try { const v = $('#saveCode').value.trim(); if (!v.startsWith('PR1:')) throw 0; const raw = decodeURIComponent(escape(atob(v.slice(4)))), d = JSON.parse(raw); if (!d || typeof d !== 'object' || !d.inv) throw 0; localStorage.setItem(SAVE_KEY, raw); location.href = location.pathname + location.search; } catch { toastStart('That code doesn’t look right.'); } }
+$('#saves').addEventListener('click', async event => {
+  const t = event.target;
+  const go = t.closest('[data-slot-go]');
+  const del = t.closest('[data-slot-del]');
+  try {
+    if (go) {
+      localStorage.setItem('pocketrealms.slot', go.dataset.slotGo);
+      location.reload();
+      return;
+    }
+    if (del) {
+      const i = Number(del.dataset.slotDel);
+      if (slotArm !== i) {
+        slotArm = i;
+        renderSaves();
+        return;
+      }
+      deleteSlot(localStorage, i);
+      if (i === SLOT) {
+        location.reload();
+        return;
+      }
+      slotArm = 0;
+      renderSaves();
+      return;
+    }
+    if (t.closest('[data-save-copy]')) {
+      const raw = readSlot(localStorage, SLOT);
+      if (!raw) { saveStatus('Nothing saved in this slot yet.'); return; }
+      const code = backupCode(raw);
+      $('#saveCode').value = code;
+      $('#saveCode').select();
+      try {
+        await navigator.clipboard.writeText(code);
+        saveStatus('Backup code copied.');
+      } catch { saveStatus('Code is in the box. Copy it from there.'); }
+    }
+    if (t.closest('[data-save-load]')) {
+      restoreCode(localStorage, SLOT, $('#saveCode').value.trim());
+      location.reload();
+    }
+  } catch (error) {
+    const message = error instanceof DOMException && error.name !== 'InvalidCharacterError'
+      ? 'Check browser storage. Changes could not be saved.'
+      : 'Invalid backup. Your save is unchanged.';
+    if ($('#saves details').open) saveStatus(message);
+    else toastStart(message);
+  }
 });
+function saveStatus(message) {
+  const status = $('#saveStatus');
+  status.hidden = false;
+  status.textContent = message;
+}
 function toastStart(m) { const k = $('#kick'); k.dataset.t ||= k.textContent; k.textContent = m; clearTimeout(toastStart.t); toastStart.t = setTimeout(() => { k.textContent = k.dataset.t; }, 2600); }
 $('#bSnd').addEventListener('click', () => { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; }); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on';
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world

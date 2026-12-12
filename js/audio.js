@@ -1,9 +1,10 @@
+import { preference, setPreference } from './saves.js';
 /* PocketRealms: sound. Music and the bright little chimes are synthesised with WebAudio; impacts, footsteps, doors,
    pages and creatures are short CC0 recordings in sounds/, with the synth as their fallback.
    iOS only allows audio after a touch, so unlock() runs on the first tap. Music has three moods (day, night, boss)
    and is scheduled a little ahead of time so it never stutters. */
 
-let ctx = null, master, sfxBus, musBus, noiseBuf, muted = localStorage.getItem('pocketrealms.muted') === '1';
+let ctx = null, master, sfxBus, musBus, noiseBuf, muted = preference('muted') === '1';
 const vol = (() => { try { return { sfx: 1, music: 1, ...JSON.parse(localStorage.getItem('pocketrealms.volume') || '{}') }; } catch { return { sfx: 1, music: 1 }; } })();
 const last = {};
 
@@ -23,11 +24,11 @@ export function unlock() {
   if (ctx.state === 'suspended') ctx.resume();
   loadBank();
 }
-export function setMuted(m) { muted = m; localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
+export function setMuted(m) { muted = m; setPreference('muted', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
 export const getVolume = k => vol[k];
 export function setVolume(k, v) { // 0..1 for 'sfx' or 'music', kept between visits
-  vol[k] = Math.max(0, Math.min(1, v)); localStorage.setItem('pocketrealms.volume', JSON.stringify(vol));
+  vol[k] = Math.max(0, Math.min(1, v)); setPreference('volume', JSON.stringify(vol));
   const bus = k === 'sfx' ? sfxBus : musBus; if (bus) bus.gain.setTargetAtTime((k === 'sfx' ? 0.55 : 0.22) * vol[k], ctx.currentTime, 0.05);
 }
 document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : (!muted && ctx.resume()); });

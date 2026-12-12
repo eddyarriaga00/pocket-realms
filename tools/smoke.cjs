@@ -47,8 +47,21 @@ async function main() {
     await page.waitForFunction(() => document.querySelectorAll('#optAvatar canvas[data-ready]').length === 6);
     await page.locator('#enter').tap();
     await page.locator('body.playing').waitFor();
+    const key = 'pocketrealms.save.v2';
+    const raw = await page.evaluate(key => localStorage.getItem(key), key);
+    assert(raw);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#start.returning.ready').waitFor();
+    assert.equal(await page.locator('#contName').textContent(), JSON.parse(raw).name);
+    await page.locator('#bSaves').tap();
+    await page.locator('.backup summary').tap();
+    const before = await page.evaluate(key => localStorage.getItem(key), key);
+    await page.locator('#saveCode').fill('PR1:' + btoa('{"inv":{}}'));
+    await page.locator('[data-save-load]').tap();
+    await page.locator('#saveStatus').waitFor();
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), key), before);
     assert.deepEqual(errors, []);
-    console.log('Mobile title, hero selection and journey start passed');
+    console.log('Mobile title, hero selection and journey start, resume and invalid backup protection passed');
   } finally {
     await browser.close();
   }
