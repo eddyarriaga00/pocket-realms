@@ -160,3 +160,13 @@ Run `node tools/profile.cjs` and then `node tools/profile.cjs --webgl` separatel
 - The SwiftShader minimap median fell from 2.5 to 0.7 ms. Total sample time was 14.18 s before and 13.74 s after. The separate HUD call varied from 0.9 to 1.2 ms. Software rendering dominated both samples, so these numbers cannot establish a hardware frame rate improvement.
 
 Next profile rendering cost by scene and quality setting, including pixel ratio and shadow settings. Verify visual tradeoffs before changing defaults.
+
+## Adaptive WebGL quality
+
+Run `node --test tools/quality.test.mjs` and `node tools/quality.cjs` with the same Chromium setup. The WebGL harness feeds compressed frame timing sequences into the monitor on a touch viewport. It checks the live canvas resolution, post-processing flag and sun shadow flag while SwiftShader renders the scene.
+
+- At 8 FPS all frames exceeded the old 100 ms cutoff. A 30-second sequence left quality at full resolution. Now each visible frame contributes up to 100 ms after the six-second warmup. Stable 30 FPS drains accumulated pressure from isolated stalls.
+- Resolution now changes in exact tenths. Previously 0.6000000000000001 could trigger another resize before reducing effects. The minimum remains 60% on touch devices and 80% on desktop. Sustained fast frames restore effects before increasing resolution.
+- The 568-pixel canvas stepped through 511, 454, 397 and 340 pixels. Post-processing turned off at tier 1, shadows turned off at tier 3, and both returned during recovery. No graphics defaults changed. These checks do not measure frame rates on physical devices or validate visual quality across scenes.
+
+Next check mobile graphics persistence across reload and orientation changes, including saved reduced quality and a hidden tab returning to gameplay.

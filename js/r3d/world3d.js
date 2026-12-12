@@ -2,6 +2,7 @@
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
+import { qualityMonitor } from './quality.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
@@ -52,11 +53,12 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   { const sb = mobile ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); } // phones: shadows only near you, so fewer things are drawn into the shadow map sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0;
+  let prK = 1, showing = 0, startedAt = 0;
   // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
   // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
   let tier = 0; const PR_MIN = mobile ? 0.6 : 0.8, PERF_KEY = 'pocketrealms.perf';
-  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { prK = Math.max(PR_MIN, Math.min(1, +q.k || 1)); tier = Math.max(0, Math.min(3, q.t | 0)); } } catch {}
+  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { prK = Math.max(PR_MIN, Math.min(1, Math.round((+q.k || 1) * 10) / 10)); tier = Math.max(0, Math.min(3, q.t | 0)); } } catch {}
+  const sampleQuality = qualityMonitor(PR_MIN);
   const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ k: prK, t: tier })); } catch {} };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
@@ -2116,7 +2118,7 @@ export async function createR3D(G) {
       for (let ch = 0; ch < 3; ch++) im.data[o + ch] = lut[Math.min(255, Math.round(K.buf[i + ch] / al))]; im.data[o + 3] = K.buf[i + 3]; }
     x.putImageData(im, 0, 0); const url = cv.toDataURL('image/png'); shotCache.set(key, url); return url; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
-  let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; slowT = -1e9; };
+  let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; };
   api.pdGhosts = () => pdGhosts.length;
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
@@ -2223,16 +2225,19 @@ export async function createR3D(G) {
   }
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
-    // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
-    // adaptive resolution: a long run of slow frames steps the resolution down a notch (never below 0.8), a long run of
-    // fast ones steps it back up. One-off hitches (loading, a garbage collection) do not count, nor the first seconds
-    if (G.started && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
-      if (raw > 0.034) { slowT += raw; fastT = 0; } else if (raw < 0.02) { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); }
-      if (slowT > 1.6 && prK > PR_MIN) { prK = Math.max(PR_MIN, prK - 0.1); slowT = 0; resize(); perfSave(); }
-      else if (slowT > 3 && tier < 3) { tier++; slowT = 0; perfSave(); } // still slow at the lowest resolution: bloom goes, then shadows thin out, then go
-      else if (fastT > 5 && tier > 0) { tier--; fastT = 0; perfSave(); }
-      else if (fastT > 4 && prK < 1) { prK = Math.min(1, prK + 0.1); fastT = 0; resize(); perfSave(); } }
-    if (post && !postForce) post.on = tier < 1; if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
+    if (G.started && !document.hidden && !postForce) {
+      startedAt ||= now;
+      const next = now - startedAt > 6000 && sampleQuality(raw, prK, tier);
+      if (next) {
+        const rescale = prK !== next.scale;
+        prK = next.scale;
+        tier = next.tier;
+        if (rescale) resize();
+        perfSave();
+      }
+    }
+    if (post && !postForce) post.on = tier < 1;
+    sun.castShadow = tier < 3;
     { const every = tier >= 2 ? 3 : mobile ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; } // phones redraw the shadow map every other frame: half the shadow cost, and nothing you can see
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
