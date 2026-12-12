@@ -1,7 +1,7 @@
 // The Island Guide: a checklist of things to do around Aozora and the towns. Every entry shows where you are with it and
 // sets a route to the nearest place to do it. Ticking one off pays out; half way and all of them pay a lot more.
 export function initGuide(api) {
-  const { P, T, sfx, toast, banner, cash, save, esc, setMark, towns, roadside, zones, stations, bizCount } = api, PAY = 60;
+  const { P, T, sfx, toast, banner, cash, save, esc, setMark, towns, roadside, zones, stations, bizCount, wrecks } = api, PAY = 60;
   const S = () => (P.stats.guide ||= { done: {}, towns: {}, half: 0, full: 0 });
   const st = k => P.stats[k] || {}, work = () => P.stats.work || {}, cnt = o => Object.keys(o || {}).length;
   const nearest = L => { const px = P.x / T, py = P.y / T; let b = null, bd = 1e9; for (const q of L) { const d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; b = q; } } return b; };
@@ -19,6 +19,7 @@ export function initGuide(api) {
     ['style', '🏁', 'Show-off', 'Bank a 1,000 point style run in a car', () => [Math.min(1000, st('style').best || 0), 1000], null],
     ['bounty', '🎯', 'Bounty hunter', 'Bring in 5 wanted crews (Work app)', () => [Math.min(5, st('bounty').n || 0), 5], null],
     ['food', '🍜', 'Local flavour', 'Try the special at every town food truck', () => [cnt(P.stats.specials), 4], () => nearest(towns().map(H => ({ x: H.i - 6.5, y: H.j + 4.4, label: H.name + ' food truck' })))],
+    ['wreck', '🤿', 'Treasure diver', 'Bring up 6 sunken treasures from the buoys off the coast', () => [Math.min(6, st('wreck').n || 0), 6], () => nearest(wrecks().filter(w => !w.done).map(w => ({ x: w.x, y: w.y, label: 'Sunken treasure' })))],
     ['biz', '💼', 'Open for business', 'Buy a business (Empire app)', () => [Math.min(1, bizCount()), 1], null],
     ['biz5', '💼', 'Tycoon', 'Own five businesses', () => [Math.min(5, bizCount()), 5], null],
     ['zone', '🚩', 'New management', 'Take a town from the crew that holds it', () => [Math.min(1, zones().filter(z => z.mine).length), 1], () => nearest(zones().filter(z => !z.mine).map(z => ({ x: z.x / T, y: z.y / T, label: 'Territory · ' + z.name })))],
