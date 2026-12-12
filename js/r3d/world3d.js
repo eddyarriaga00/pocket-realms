@@ -840,7 +840,7 @@ export async function createR3D(G) {
   }
 
   // the Aozora Mart interior: built the first time you walk in, shown only while you are inside
-  let konFx = null; const konMan = { name: 'Clerk Hana' }, konLook = look3({ hair: 'moss', style: 'long' }, { sword: false, face: 3, modern: 1, shirt: '#ffffff', coat: '#3a8fd8', trim: '#5fe0c8', legs: '#2a2f3c', boots: '#16181f', cap: null });
+  let konFx = null; const konMan = { name: 'Clerk Hana' }, konLook = look3({ hair: 'moss', style: 'long' }, { sword: false, avatar: 5, face: 3, modern: 1, shirt: '#ffffff', coat: '#3a8fd8', trim: '#5fe0c8', legs: '#2a2f3c', boots: '#16181f', cap: null });
   function konDraw(dt, t) {
     const v = G.kon; if (!v) { if (konFx) konFx.g.visible = false; return; } if (!konFx) { konFx = buildKonbini(tm, glowTex); scene.add(konFx.g); }
     const F = konFx; F.g.visible = true; F.g.position.set(v.x, WL + 0.04, v.y);
@@ -856,7 +856,7 @@ export async function createR3D(G) {
   }
   // a Sakura Line station: built the first time you go down, its signs repainted for each stop; the train, the people
   let subFx = null, subName = '', subB1 = '', subB2 = ''; const SUB_TEE = ['#ffffff', '#2a3150', '#ff9ab8', '#8fd3ff', '#c99aff', '#3a4152', '#5fe0c8'];
-  const busker = { name: 'Busker' }, buskLook = look3({ hair: 'rose', style: 'spiky' }, { sword: false, face: 1, modern: 2, shirt: '#2a2f3c', coat: '#5a3ad8', trim: '#ff6ad5', legs: '#2a2f3c', boots: '#f0f0f4', cap: '#1c2030' });
+  const busker = { name: 'Busker' }, buskLook = look3({ hair: 'rose', style: 'spiky' }, { sword: false, avatar: 6, face: 1, modern: 2, shirt: '#2a2f3c', coat: '#5a3ad8', trim: '#ff6ad5', legs: '#2a2f3c', boots: '#f0f0f4', cap: '#1c2030' });
   function subDraw(dt, t) {
     const v = G.sub; if (!v) { if (subFx) { subFx.g.visible = false; subFx.tr.g.visible = false; } return; }
     if (!subFx) { subFx = buildStation(tm, glowTex); subFx.tr = buildTrain(tm, glowTex); scene.add(subFx.g); scene.add(subFx.tr.g); }
@@ -877,7 +877,7 @@ export async function createR3D(G) {
   }
   function subFolk(dt) {
     const v = G.sub; if (!v) return; const P = G.P;
-    for (const c of v.folk) { const k = c.name.length + (c.look.hair || '').length; person(c, look3(c.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: SUB_TEE[k % SUB_TEE.length], boots: '#f0f0f4' }), c.x, c.y, c.mode === 'wait' ? Math.PI : null, dt, { always: true, talk: c.mode === 'wait' && c.phone, snap: 4 }); }
+    for (const c of v.folk) { const k = c.name.length + (c.look.hair || '').length; person(c, look3(c.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: SUB_TEE[k % SUB_TEE.length], boots: '#f0f0f4' }), c.x, c.y, c.mode === 'wait' ? Math.PI : null, dt, { always: true, talk: c.mode === 'wait' && c.phone, snap: 4 }); }
     const b = v.busk, bx = b.x * TS, by = b.y * TS, near = Math.hypot(P.x - bx, P.y - by) < 4 * TS;
     const c = person(busker, buskLook, bx, by, near ? Math.atan2(P.x - bx, P.y - by) : Math.PI * 0.85, dt, { always: true, talk: true, dance: b.tip, snap: 4 });
     if (c && !c.guitar) { const gt = new T.Group(), wood = tm('#c98a5a'), dk = tm('#2a1f2e'); const bd = new T.Mesh(new T.SphereGeometry(0.2, 14, 10), wood); bd.scale.set(1, 1.25, 0.35); gt.add(bd); const bd2 = new T.Mesh(new T.SphereGeometry(0.15, 12, 8), wood); bd2.scale.set(1, 1, 0.35); bd2.position.y = 0.24; gt.add(bd2);
@@ -917,14 +917,14 @@ export async function createR3D(G) {
   // a rooftop rescue: the cat up on the roof (or in your arms), and the kid waiting on the street
   function rescueDraw(dt, t) {
     const v = G.rescue; if (!v) return; const P = G.P, mk = () => FAUNA.cat(v.col[0], v.col[1], v.col[2]);
-    if (!v.kidE.look) v.kidE.look = look3(v.look, { sword: false, face: 2, modern: 1, shirt: '#ffffff', boots: '#f0f0f4' });
+    if (!v.kidE.look) v.kidE.look = look3(v.look, { sword: false, avatar: 3, face: 2, modern: 1, shirt: '#ffffff', boots: '#f0f0f4' });
     person(v.kidE, v.kidE.look, v.kid.x, v.kid.y, Math.atan2(P.x - v.kid.x, P.y - v.kid.y), dt, { always: true, talk: !v.carry, snap: 5 });
     if (!v.carry) beast(v.catE, mk, v.cat.x, v.cat.y, dt, t, { scale: 0.5, lift: v.h, sky: true });
     else { const a = P.angle + Math.PI / 2, fx = P.x + Math.cos(a) * 3.2, fy = P.y + Math.sin(a) * 3.2; beast(v.catE, mk, fx, fy, dt, t, { scale: 0.36, lift: (P.pk ? P.pk.alt : 0) + 0.98, sky: true, yaw: Math.PI / 2 - P.angle }); } // riding on your shoulder
   }
   function roomFolk(dt) {
     const v = G.room; if (!v) return; const P = G.P;
-    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
+    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
       const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true }); });
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
@@ -1816,14 +1816,14 @@ export async function createR3D(G) {
     for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: false, modern: 1 + n.name.length % 4, shirt: W_TEE[n.name.length % W_TEE.length], boots: '#f0f0f4', avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
     for (const w of walkers) { if (w.hide) continue; person(w, w.look, w.x * TS, w.z * TS, w.talk ? Math.atan2(P.x / TS - w.x, P.y / TS - w.z) : null, dt, {}); } // someone you stopped to talk to turns to face you
-    for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
-    for (const c of G.cops || []) person(c, look3(c.look, { sword: false, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
-    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
+    for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, avatar: 6, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
+    for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
+    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0; }
     fightMarks(t);
-    for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
+    for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
-    for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
+    for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
 
@@ -2249,7 +2249,9 @@ export async function createR3D(G) {
     // camera: orbit the player
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
-    if (first || Math.hypot(px - tgt.x, pz - tgt.z) > 12) { tgt.set(px, py, pz); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pz - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
+    /* indoors the camera aims a little into the room when you stand near the open front, so the screen shows the room and not the dark outside it */
+    const pzT = G.room && G.started ? pz - clamp(pz - (G.room.y + 7), 0, 1.0) : pz;
+    if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
