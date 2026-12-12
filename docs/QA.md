@@ -46,3 +46,14 @@ Run `node tools/title.cjs` with the same server, Playwright and CHROMIUM setup. 
 - Checked hit targets, title overlap, focus and Escape at 568 × 320, 667 × 375, 844 × 390, 320 × 568, 360 × 640 and 1280 × 720. Physical device keyboards and notches remain untested.
 - Dismounting with K previously triggered a 0.7 second dash cooldown. K now controls the board, Shift controls dash and sprint, Q or L triggers Burst, and N opens the journal. Checked journal toggling and left-handed layout and mute persistence after reload.
 - Next cover the first quest, dialogue, movement and inventory. Keep the renderer-independent tests separate from visual and frame-rate checks.
+
+## First chapter, movement and inventory pass
+
+Run `node tools/quest.cjs` with the server and Chromium setup above. The test uses the real simulation, save code and DOM with a lightweight renderer stub and skips the initial dive. It seeds the three slime defeats and places the player near Ilsa. It does not test combat, pathfinding or cinematic camera quality.
+
+- The downtown introduction and Ilsa's offer could appear simultaneously. Wait for the introduction to finish and check the current quest state before greeting. Prevent the backpack and gameplay shortcuts from interrupting story scenes. Space and Enter advance the dialogue, and Escape closes it.
+- A lost key release left movement active after focus loss. Clear held keyboard, mouse and touch controls on blur and when hidden.
+- At Ilsa's location E could open a food stall instead of handing in the completed chapter. Prioritize ready requests over nearby stalls and benches. Checked acceptance, hand-in, two cooked meals and progress after reload.
+- The backpack consumed a tonic at full health and bypassed its cooldown. Reuse the quick-slot checks and save food consumption immediately. Tested full health, a repeated drink and eating the reward.
+
+Next cover crafting, hunger, warmth, death and respawn. Separate follow-ups should verify actual slime defeat credit, controller behavior and cinematic timing on mobile hardware.

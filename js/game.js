@@ -505,6 +505,16 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 }, true);
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (CUTS?.on) return;
+  if (cine) {
+    if (e.code === 'Escape') closeTalk();
+    else if (e.code === 'Space' || e.code === 'Enter') {
+      if (e.target?.closest?.('#talk button, #cineSkip, #cineTap')) return;
+      e.preventDefault();
+      if (!e.repeat) cineNext();
+    }
+    return;
+  }
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
   if (!started || P.dead) return;
@@ -1698,13 +1708,19 @@ function useAction() {
   { const atm = !boss && !P.pk && !P.car && MONEY.near(() => METRO.all()); if (atm) { const _a = { k: 'ATM', atm }; if (useOk(_a)) return _a; } }
   { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) { const _a = { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; if (useOk(_a)) return _a; } }
   if (P.sit) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
+  // Keep a completed quest reachable with E beside benches and food stalls.
+  const np = !boss && npcs.find(n => dist(n, P) < 30);
+  if (np && !P.car && !P.pk && npcState(np) === 'ready') {
+    const talk = { k: 'Talk', np };
+    if (useOk(talk)) return talk;
+  }
   { const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
   { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) { const _a = { k: 'Sit', bn }; if (useOk(_a)) return _a; } }
   { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
   { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
   { const gt = grappleOk() && (!P.pk || P.pk.mode === 'roof' || P.pk.mode === 'glide') && PK.grappleTarget(P.angle); if (gt && P.pk) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } }
   if (P.pk) { const _a = { sub: P.pk.mode === 'fly' && P.pk.heli ? (P.pk.landing ? 'Setting down' : 'Helicopter') : undefined, k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' }; if (useOk(_a)) return _a; }
-  const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
+  if (np) { const talk = { k: 'Talk', np }; if (useOk(talk)) return talk; }
   { const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
   { const an = !boss && FAUNA.pettable(); if (an) { const _a = { k: 'Pet', an }; if (useOk(_a)) return _a; } }
   { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) { const _a = { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; if (useOk(_a)) return _a; } } // a car in traffic: pull the driver out
@@ -1832,7 +1848,9 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
   if (!(P.inv.tonic > 0)) { toast('No red tonics. Pell and Nettle sell them.'); sfx('deny'); return; }
   if (P.cd.tonic > 0) { sfx('deny'); return; }
   if (P.hp >= P.maxHp) { toast('You are already at full health.'); sfx('deny'); return; }
-  eatItem('tonic'); P.cd.tonic = 2; renderInv(); save();
+  if (!eatItem('tonic')) return false;
+  P.cd.tonic = 2;
+  return true;
 }
 function perk(k) { return !!((P.stats.civic || {}).perks || {})[k]; } // classes passed at the Academy (js/civic.js)
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
@@ -1840,10 +1858,13 @@ const USE_ICON = { Hoops: '🏀', Balloon: '🎈', 'Driving range': '⛳', 'Sky 
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
   const [food0, hp0, col, warm] = FOOD[k], kk = k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1, food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
+  const priorHp = P.hp;
   P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); if (warm) P.warm = Math.min(100, P.warm + warm);
-  float(P.x, P.y - 20, k === 'tonic' ? '+50 HP' : k === 'meat' || k === 'fish' ? `raw... +${food} food` : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat'); if (k === 'tonic') burst(P.x, P.y - 12, '#ff8a8a', 12, 40, 0.6, -30);
+  float(P.x, P.y - 20, k === 'tonic' ? `+${Math.round(P.hp - priorHp)} HP` : k === 'meat' || k === 'fish' ? `raw... +${food} food` : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat'); if (k === 'tonic') burst(P.x, P.y - 12, '#ff8a8a', 12, 40, 0.6, -30);
   if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
-  renderInv(); return true;
+  renderInv();
+  save();
+  return true;
 }
 
 /* ---------- crafting and building ---------- */
@@ -3316,7 +3337,7 @@ const MENU = {
     let det = '<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
-      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>Eat</button>` : ''}</div>`;
+      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>${itemSel === 'tonic' ? 'Drink' : 'Eat'}</button>` : ''}</div>`;
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
@@ -3422,7 +3443,12 @@ $('#tabbody').addEventListener('click', e => {
   const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
-  const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
+  const ea = t.closest('[data-eat]');
+  if (ea) {
+    const item = ea.dataset.eat;
+    if (item === 'tonic' ? quaff() : eatItem(item)) renderBag();
+    return;
+  }
   const rs = t.closest('[data-rsel]'); if (rs) { craftSel = rs.dataset.rsel; sfx('ui'); renderBag(); return; }
   const cr = t.closest('[data-craft]'); if (cr) { const r = RECIPES.find(x => x.id === cr.dataset.craft); for (let n = +(cr.dataset.n || 1); n > 0 && r && canCraft(r); n--) craft(r.id); return; }
   const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
@@ -5041,7 +5067,23 @@ function load() {
     return true;
   } catch (e) { unreadable = true; console.warn('save could not load', e); return false; }
 }
-addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+function releaseControls() {
+  for (const code of Object.keys(keys)) delete keys[code];
+  holdAtk = mouseAtk = SIGHT.held = false;
+  drivePad.gas = drivePad.brake = drivePad.boost = false;
+  input.x = input.y = stick.tilt = sprintHold = 0;
+  stick.id = paintId = bTap = null;
+  taps.clear();
+  pad.classList.remove('on', 'dir', 'run');
+  padKey = '';
+}
+addEventListener('blur', releaseControls);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    releaseControls();
+    save();
+  }
+});
 
 /* ---------- start: character creator and the dive ---------- */
 const had = load();
@@ -5252,7 +5294,21 @@ $('#enter').addEventListener('click', () => {
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
-    if (!nq().done.s1 && !nq().on.s1) setTimeout(() => { const n = npcs.find(n => n.id === 'ilsa'); if (n && started && !talkNpc && !overlayOpen() && !P.dead && dist(n, P) < 160) { P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x)); openTalk(n); } }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800); // a new diver: Ilsa stops you on the plaza music(clock.night ? 'night' : 'day');
+    // The downtown introduction may still own the camera when Ilsa is due.
+    function greetDiver() {
+      if (!started || FLOOR !== 1 || P.dead || nq().done.s1 || nq().on.s1) return;
+      if (CUTS.on) {
+        setTimeout(greetDiver, 250);
+        return;
+      }
+      const ilsa = npcs.find(n => n.id === 'ilsa');
+      if (!ilsa || busyUi() || dist(ilsa, P) >= 160) return;
+      P.face = faceAngle(Math.atan2(ilsa.y - P.y, ilsa.x - P.x));
+      openTalk(ilsa);
+    }
+    if (FLOOR === 1 && !nq().done.s1 && !nq().on.s1) {
+      setTimeout(greetDiver, had || QS.has('nodive') ? 1600 : 9800);
+    }
     if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
       banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
