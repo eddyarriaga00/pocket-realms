@@ -455,7 +455,22 @@ export async function createR3D(G) {
     for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
       const model = CARM[(R() * CARM.length) | 0], hue = model === 'taxi' ? 4.712 : R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); scene.add(m);
       traffic.push({ m, model, hue, vert, dir, line, pos: span[0] + R() * (span[1] - span[0]), v: 0, yaw: 0, top: 3.6 + R() * 1.6 }); }
+    // and out on the country roads: a few cars running each road between the city's edge and the town (v0.94)
+    for (const H of (world.town.hamlets || [])) { const rd = H.road; if (!rd || rd.length < 60) continue; const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]), path = raw.map((p, i) => { let x = 0, z = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(raw.length - 1, i + 3); q++) { x += raw[q][0]; z += raw[q][1]; c++; } return [x / c, z / c]; });
+      const cnt = mobile ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); m.visible = false; scene.add(m);
+        traffic.push({ m, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
+  const ROADM = ['sedan', 'suv', 'van', 'truck', 'hatchback-sports', 'sedan-sports', 'suv-luxury'];
+  function tickRoadCar(c, dt, px, pz, P) { const Q = c.road, n = Q.length;
+    if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) return; c.gone = 0; const a = Q[10], b = Q[n - 11], farA = Math.hypot(a[0] - px, a[1] - pz) > Math.hypot(b[0] - px, b[1] - pz); c.s = farA ? 10 : n - 11; c.dir = farA ? 1 : -1; c.v = c.top;
+      const md = ROADM[(Math.random() * ROADM.length) | 0], hue = Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { carLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; } }
+    const k = Math.max(0, Math.min(n - 2, c.s | 0)), f = c.s - k, a = Q[k], b = Q[k + 1], p0 = Q[Math.max(0, k - 2)], p1 = Q[Math.min(n - 1, k + 3)]; let fx = (p1[0] - p0[0]) * c.dir, fz = (p1[1] - p0[1]) * c.dir; const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+    const x = a[0] + (b[0] - a[0]) * f - fz * 0.5, z = a[1] + (b[1] - a[1]) * f + fx * 0.5, d2 = (x - px) ** 2 + (z - pz) ** 2; let want = c.top;
+    if (d2 < 900) { const ax = px - x, az = pz - z, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 5.5 && side < 1.5 && !P.dead) want = 0; // you are in the road
+      for (const o of traffic) { if (o === c || o.road !== Q || o.dir !== c.dir || o.gone) continue; const ah = (o.s - c.s) * c.dir; if (ah > 0 && ah < 4.5) want = Math.min(want, Math.max(0, (ah - 3) * 2)); } }
+    c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); c.s += c.dir * c.v * dt; if (c.s > n - 10) { c.s = n - 10; c.dir = -1; } else if (c.s < 10) { c.s = 10; c.dir = 1; }
+    const show = d2 < 76 * 76 && (!chunks || chunks.visAt(x, z)); c.m.visible = show; if (!show) return;
+    c.yaw = lerpAng(c.yaw, Math.atan2(fx, fz), Math.min(1, dt * 5)); c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
     W_HAIR = ['#2e3248', '#222640', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];
@@ -1409,6 +1424,7 @@ export async function createR3D(G) {
           if (sigState(vert, ji, jj, tNow) === 'r') { const cop = traffic.some(o => !o.gone && o.model === 'police' && Math.hypot(o.m.position.x - px, o.m.position.z - pz) < 22); G.redLight && G.redLight(cop); } } })); }
       sigPrev = car ? [px, pz] : null; }
     for (const c of traffic) {
+      if (c.road) { tickRoadCar(c, dt, px, pz, P); continue; }
       if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) continue; c.gone = 0; // a new car joins the road at the far end of a street from you
         const md = CARM[(Math.random() * CARM.length) | 0], hue = md === 'taxi' ? 4.712 : Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { carLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; }
         const ends = c.vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1], me = c.vert ? pz : px; c.pos = Math.abs(ends[0] - me) > Math.abs(ends[1] - me) ? ends[0] : ends[1]; c.dir = c.pos === ends[0] ? 1 : -1; c.v = c.top; continue; }
