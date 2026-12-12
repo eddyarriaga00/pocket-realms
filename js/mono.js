@@ -4,10 +4,10 @@ export function initMono(api) {
   const { P, T, N, sfx, toast, cash, save, towns } = api, FARE = 8, SPEED = 15, DWELL = 9, OFF = 5, PAD = 5;
   let lines = null, key = null, ride = null, want = null;
   function build() { const Hs = towns(); if (key === Hs) return lines; key = Hs; lines = []; ride = null; want = null;
-    Hs.forEach((H, n) => { const rd = H.road; if (!rd || rd.length < 56) return; const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]);
+    Hs.forEach((H, n) => { const rd = H.road; if (!rd || rd.length < 40) return; const short = rd.length < 56; const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]);
       const sm = (A, w) => A.map((p, i) => { let x = 0, y = 0, c = 0; for (let q = Math.max(0, i - w); q <= Math.min(A.length - 1, i + w); q++) { x += A[q][0]; y += A[q][1]; c++; } return [x / c, y / c]; });
       const c0 = sm(raw, 4), off = c0.map((p, i) => { const a = c0[Math.max(0, i - 3)], b = c0[Math.min(c0.length - 1, i + 3)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [p[0] - dy / L * OFF, p[1] + dx / L * OFF]; });
-      const pts = sm(off.slice(10, off.length - 18), 5), m = pts.length - 1; if (m < 24) return; const a = pts[PAD], b = pts[m - PAD];
+      const pts = sm(off.slice(short ? 6 : 10, off.length - (short ? 9 : 18)), 5), m = pts.length - 1; if (m < 24) return; const a = pts[PAD], b = pts[m - PAD];
       lines.push({ id: 'mono' + n, n, name: H.name, pts, m, s: PAD + ((n * 37) % (m - 2 * PAD)), dir: n % 2 ? 1 : -1, dwell: 0, A: { x: a[0], y: a[1], name: 'Aozora City', end: 0 }, B: { x: b[0], y: b[1], name: H.name, end: 1 } }); });
     return lines; }
   const at = (L, s) => { const k = Math.max(0, Math.min(L.m - 1, s | 0)), f = Math.max(0, Math.min(1, s - k)), a = L.pts[k], b = L.pts[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
