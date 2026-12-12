@@ -33,13 +33,45 @@ async function main() {
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(() => window.game.P.moving), false, 'movement continued after blur');
     await page.keyboard.up('d');
-    // Seed the hunt counter and place the player by Ilsa to isolate hand-in logic.
+    // Use the real enemy constructor, hit detection and reward path outside the city.
+    await page.evaluate(async () => {
+      const { P, world } = game;
+      const { T, GRASS } = await import('/js/world.js');
+      const { si, sj, EXT } = world.town.city;
+      for (let offset = 0; offset < 30; offset++) {
+        const x = (si + EXT + 6) * T;
+        const y = (sj + offset) * T;
+        if (world.tileAt(x, y) < GRASS || world.objects.some(o => o.solid && Math.hypot(o.x - x, o.y - y) < 35)) continue;
+        Object.assign(P, { x, y, angle: 0, face: 'right' });
+        return;
+      }
+      throw new Error('No test clearing');
+    });
+    for (let n = 1; n <= 3; n++) {
+      await page.evaluate(() => {
+        const { P } = game;
+        const slime = __game.mkEnemy('slime', P.x + 12, P.y);
+        window.testSlime = slime;
+        __game.push(slime);
+      });
+      for (let hit = 0; hit < 8; hit++) {
+        if (await page.evaluate(() => testSlime.dead)) break;
+        await page.keyboard.press('j');
+        await page.waitForTimeout(330);
+      }
+      assert(await page.evaluate(() => testSlime.dead && !testSlime.gone), 'Slime was not defeated');
+      assert.equal(await page.evaluate(() => game.P.stats.k.slime), n);
+    }
+    const hunted = await save();
+    assert.equal(hunted.quest, 1);
+    assert.equal(hunted.stats.k.slime, 3);
+    assert(hunted.inv.gel >= 3);
     await page.evaluate(() => {
       const { P, npcs } = window.game;
       const ilsa = npcs.find(n => n.id === 'ilsa');
       P.x = ilsa.x;
       P.y = ilsa.y + 12;
-      P.stats.k = { ...P.stats.k, slime: 3 };
+
     });
     await page.locator('#bUse').filter({ hasText: 'Warden Ilsa' }).waitFor();
     await page.keyboard.press('e');
@@ -79,7 +111,7 @@ async function main() {
     assert.equal(afterMeal.inv.tonic, 2);
     assert(afterMeal.food > 40);
     assert.deepEqual(errors, []);
-    console.log('Chapter one dialogue, movement, hand-in and reload passed');
+    console.log('Chapter one dialogue, movement, slime combat, hand-in and reload passed');
   } finally {
     await browser.close();
   }

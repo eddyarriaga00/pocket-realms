@@ -49,7 +49,7 @@ Run `node tools/title.cjs` with the same server, Playwright and CHROMIUM setup. 
 
 ## First chapter, movement and inventory pass
 
-Run `node tools/quest.cjs` with the server and Chromium setup above. The test uses the real simulation, save code and DOM with a lightweight renderer stub and skips the initial dive. It seeds the three slime defeats and places the player near Ilsa. It does not test combat, pathfinding or cinematic camera quality.
+Run `node tools/quest.cjs` with the server and Chromium setup above. The test uses the real simulation, save code and DOM with a lightweight renderer stub and skips the initial dive. It places the player in a clearing, spawns three regular slimes in sequence and attacks with J. It then places the player near Ilsa. It does not test natural spawn rates, pathfinding or cinematic camera quality.
 
 - The downtown introduction and Ilsa's offer could appear simultaneously. Wait for the introduction to finish and check the current quest state before greeting. Prevent the backpack and gameplay shortcuts from interrupting story scenes. Space and Enter advance the dialogue, and Escape closes it.
 - A lost key release left movement active after focus loss. Clear held keyboard, mouse and touch controls on blur and when hidden.
@@ -97,3 +97,13 @@ Run `node tools/navigation.cjs` with the same server, Chromium and Playwright se
 - Checked journal pinning, reload, live target selection, a trip to Ashgrove and back, hand-in guidance, backpack unpinning and cinderite targeting. The test checks destination selection, not a walking path around obstacles. Not every request has a spatial target.
 
 Next test actual slime defeat credit, quest progression and rewards without injecting the kill counter. Also check combat input while menus are open.
+
+## Chapter 1 combat and menu input
+
+Run `node tools/input.cjs` and `node tools/quest.cjs` with the server and Chromium setup above. Both use the renderer stub.
+
+- J attacked immediately in the journal. Holding J through dismissal of the journal, backpack, map or phone also triggered combat on resume. Each menu now consumes its own keys and clears held controls, queued actions and charge on entry.
+- The input test checks all four menus and interrupts a charge with the backpack. It also simulates disconnecting a controller with A and D-pad right held. Movement must stop without firing a charged attack. Physical controllers and reconnect behavior still need testing.
+- The quest test checks one credit per slime, gel loot, the return objective, hand-in and saved rewards without editing the kill count.
+
+Next check shop prices, insufficient funds, repeated purchase inputs and inventory persistence after reload.

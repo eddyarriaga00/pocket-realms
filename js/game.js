@@ -515,7 +515,7 @@ addEventListener('keydown', e => {
     }
     return;
   }
-  keys[e.code] = true; unlock();
+  unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
   if (!started || P.dead) return;
   if (photoOn) { if (e.code === 'Escape' || e.code === 'KeyP') photoMode(false); return; }
@@ -531,6 +531,16 @@ addEventListener('keydown', e => {
   }
   if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') { toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
+  if ($('#journal').classList.contains('open')) {
+    if (e.code === 'KeyN' || e.code === 'Escape') {
+      closeJournal();
+      if (e.code === 'Escape') backToPhone();
+      else phoneBack = false;
+    }
+    return;
+  }
+  // Only record held keys after the active menu has had a chance to consume them.
+  keys[e.code] = true;
   if (buildOn && aimC && /^(Key[WASD]|Arrow)/.test(e.code) && performance.now() - aimAt > 1500) aimC = null; // walking with the keys: go back to the tile you face
   if (buildOn && e.code === 'KeyQ') { const t = buildTile(), w = pieceAt(t.tx, t.ty), k = w && (w.piece || 'wall'); if (k && groupOf(k)) { buildGroup = groupOf(k); setPiece(k); } return; } // pick the piece you point at
   if (buildOn && /^Digit[1-9]$/.test(e.code)) { const k = GROUPS.find(g => g[0] === buildGroup)[2][+e.code.slice(5) - 1]; if (k) setPiece(k); return; }
@@ -551,7 +561,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
+  if (e.code === 'KeyN') { openJournal(); return; }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
   if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
@@ -578,7 +588,21 @@ function shapeStick(x, y, dz, full = 0.85, pw = 1.25) {
 }
 function pollPad() {
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
-  if (!gp) { padStick = [0, 0]; padLook = null; padTilt = 0; return; }
+  if (!gp) {
+    if (padSeen) {
+      padSeen = false;
+      if (padDown.Space) BRAWL.cancelCharge();
+      for (const code of PAD_KEYS) {
+        if (!padDown[code]) continue;
+        padDown[code] = false;
+        dispatchEvent(new KeyboardEvent('keyup', { code }));
+      }
+      padStick = [0, 0];
+      padLook = null;
+      padTilt = 0;
+    }
+    return;
+  }
   if (!padSeen) { padSeen = true; toast('🎮 Controller ready: A attack · B dash (hold to sprint) · X use · right stick looks · Start menu'); }
   const s = shapeStick(gp.axes[0] || 0, gp.axes[1] || 0, 0.16, 0.9, 1.3); padStick = [s[0], s[1]]; padTilt = s[2];
   const l = shapeStick(gp.axes[2] || 0, gp.axes[3] || 0, 0.14, 1, 1.6); padLook = l[2] ? [l[0], l[1]] : null; // a steeper curve on the look stick: small nudges aim finely
@@ -3321,7 +3345,7 @@ function toggleBag(open) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
+  if (on) { releaseControls(); itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
 }
 function setTab(t) {
   if (!TABS.includes(t)) return;
@@ -4318,7 +4342,7 @@ const ACT_NAMES = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act II
 let jTab = 'story', jNoteOpen = null, jNew = null;
 const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
 function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); phoneBadge('msg', true); }
-function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
+function openJournal(tab, fresh) { if (!started || P.dead) return; releaseControls(); if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
 function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const J_PAGES = {
@@ -4990,7 +5014,7 @@ function renderPhone() {
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
   closeTalk(); closeJobs(); closeSocial(); closeChat(); closeChest(); toggleBag(false); toggleMap(false); closeJournal(); if (photoOn) photoMode(false);
-  holdAtk = false; input.x = input.y = 0; phoneView(null); renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
+  releaseControls(); phoneView(null); renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
 }
 function closePhone() { if (!phoneOpen()) return; BEAT.halt(); $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
@@ -5211,7 +5235,7 @@ function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); sfx('ui'); requestAnimationFrame(mapLoop); }
+  if (on) { releaseControls(); MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); sfx('ui'); requestAnimationFrame(mapLoop); }
 }
 function mapLoop() { if (!$('#map').classList.contains('open')) return; drawBigMap(); requestAnimationFrame(mapLoop); }
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
@@ -5336,6 +5360,8 @@ function load() {
 function releaseControls() {
   for (const code of Object.keys(keys)) delete keys[code];
   holdAtk = mouseAtk = SIGHT.held = false;
+  P.buf = P.dashBuf = P.artBufT = 0;
+  BRAWL.cancelCharge();
   drivePad.gas = drivePad.brake = drivePad.boost = false;
   input.x = input.y = stick.tilt = sprintHold = 0;
   stick.id = paintId = bTap = null;

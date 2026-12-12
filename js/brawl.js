@@ -125,10 +125,16 @@ export function initBrawl(api) {
     e.stag = 0; damage(e, n, a, { crit: true, fin: true, finisher: true, col: '#ff3fb4' }); addStyle(5); P.stats.finishers = (P.stats.finishers || 0) + 1; return true;
   }
   /* ---------- the charged attack ---------- */
+  function cancelCharge() {
+    hT = 0;
+    charging = false;
+    chK = 0;
+    pulse = 0;
+  }
   function hold(dt, held, melee) {
-    if (!melee || P.car || P.swim || P.dead || P.art) { hT = 0; charging = false; chK = 0; return false; }
+    if (!melee || P.car || P.swim || P.dead || P.art) { cancelCharge(); return false; }
     if (held) { hT += dt; if (!charging && hT > 0.42 && stam() >= 20 && P.atkCd <= 0.05) { charging = true; sfx('charge'); } if (charging) { chK = Math.min(1, (hT - 0.42) / 0.5); if ((pulse -= dt) <= 0) { pulse = 0.16; rings().push({ x: P.x, y: P.y, life: 0.3, max: 0.3, r: 10 + chK * 18, col: chK >= 0.99 ? '#ff6ad5' : '#c99aff' }); } if (chK >= 1) { heavy(1); hT = -0.3; } } return charging; }
-    if (charging) heavy(chK); hT = 0; charging = false; chK = 0; return false;
+    if (charging) heavy(chK); cancelCharge(); return false;
   }
   function heavy(k) {
     charging = false; chK = 0; fx.useStam(20); const R = 30 + k * 12, n = Math.round(power() * (1.8 + k * 1.2)); P.atkT = 0.32; P.atkCd = 0.5; P.combo = 2; P.comboT = 0.6;
@@ -164,6 +170,6 @@ export function initBrawl(api) {
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
   function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
-  return { pick, bounties, zones, ambush, get gang() { return !!gang; }, tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  return { pick, bounties, zones, ambush, get gang() { return !!gang; }, tick, ai, onHit, onDown, counter, finisher, hold, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }
