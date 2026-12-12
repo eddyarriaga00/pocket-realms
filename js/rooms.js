@@ -149,6 +149,7 @@ export function initRooms(api) {
   function kindOf(o, list) { if (o.shop) return o.shop; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
   const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
+  function doorNear(objs, x, y, r) { const shops = objs.filter(o => o.type === 'bldg'); for (const o of objs) { if (!kindOf(o, shops)) continue; const d = doorOf(o); if (Math.hypot(d.x - x, d.y - y) < r) return true; } return false; } // is any building's door within r px of a point
   function near(objs) { // the building door you are standing at, if any
     const shops = objs.filter(o => o.type === 'bldg');
     for (const o of objs) { const k = kindOf(o, shops); if (!k) continue; const d = doorOf(o); if (Math.hypot(d.x - P.x, d.y - P.y) < 22) return { k: 'Enter', sub: nameOf(o, k), room: { o, kind: k } }; }
@@ -223,5 +224,5 @@ export function initRooms(api) {
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
   }
   const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
-  return { near, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get dancing() { return inside && dancing; }, get out() { return out; }, kindOf, doorOf };
+  return { near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get dancing() { return inside && dancing; }, get out() { return out; }, kindOf, doorOf };
 }
