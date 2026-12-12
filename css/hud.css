@@ -1417,4 +1417,6 @@ body.r3d #btns #bDive.on{display:block}#bDive b{display:block;font:800 14px syst
 #styleHud{position:fixed;left:50%;top:27%;transform:translateX(-50%) scale(.9);opacity:0;pointer-events:none;z-index:6;text-align:center;transition:opacity .2s,transform .2s;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 #styleHud.on{opacity:1;transform:translateX(-50%) scale(1)}#styleHud b{display:block;font:900 15px system-ui;letter-spacing:.14em;color:#ff9be4}#styleHud span{display:block;font:900 30px system-ui;line-height:1.05}
 #styleHud i{display:block;width:120px;height:4px;margin:5px auto 0;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}#styleHud u{display:block;height:100%;background:linear-gradient(90deg,#5fe0c8,#ff6ad5)}#styleHud.lost b{color:#ff5a8a}#styleHud.lost i{display:none}
-body.phone #styleHud,body.cut #styleHud,body.scene #styleHud{display:none}
+body.phone-on #styleHud,body.cut #styleHud,body.scene #styleHud,body.phone-on #styleBox,body.phone-on #skateBox,body.phone-on #combo{display:none}
+
+.wb-row.own b{color:#8ef3df}.wb-row.own em{color:#8ef3df;opacity:1}
