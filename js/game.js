@@ -3262,17 +3262,31 @@ function closeJobs() { jobsOpen = null; jobMarkup = ''; $('#jobbox').classList.r
 // the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
 const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed camp fires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
   ['🗺', 'Discover 4 new lands', 4, () => Object.values(P.stats.disc || {}).reduce((t, l) => t + l.length, 0)], ['🪨', 'Clear 2 trials', 2, () => P.stats.trials || 0], ['🌙', 'Survive 5 nights', 5, () => P.stats.nights]];
+// Preserve the existing Monday 00:00 UTC rotation and saved week numbers.
+const DAY_MS = 86400000, WEEK_MS = 7 * DAY_MS, FIRST_MONDAY = 4 * DAY_MS;
+const bountyWeek = now => Math.floor((now - FIRST_MONDAY) / WEEK_MS);
+function syncBounty(w, persist = true) {
+  if (P.stats.wk?.w === w) return;
+  const task = BOUNTIES[w % BOUNTIES.length];
+  P.stats.wk = { w, base: task[3](), claimed: false };
+  if (persist) save();
+}
 function bounty() {
-  const w = Math.floor((Date.now() - 4 * 864e5) / 6048e5), B = BOUNTIES[w % BOUNTIES.length], s = P.stats.wk;
-  if (!s || s.w !== w) P.stats.wk = { w, base: B[3](), claimed: false };
-  const left = Math.ceil((((w + 1) * 6048e5 + 4 * 864e5) - Date.now()) / 864e5);
-  return { B, p: Math.min(B[2], B[3]() - P.stats.wk.base), st: P.stats.wk, left };
+  const now = Date.now(), w = bountyWeek(now);
+  syncBounty(w);
+  const B = BOUNTIES[w % BOUNTIES.length], st = P.stats.wk;
+  const remaining = FIRST_MONDAY + (w + 1) * WEEK_MS - now;
+  const hours = Math.ceil(remaining / 3600000);
+  const left = hours > 24 ? Math.ceil(remaining / DAY_MS) + ' days' :
+    hours > 1 ? hours + ' hours' : 'under 1 hour';
+  const p = clamp(B[3]() - st.base, 0, B[2]);
+  return { B, p, st, left };
 }
 function renderJobs() {
   if (!jobsOpen) return;
   const bo = bounty(), bok = bo.p >= bo.B[2];
   const gr = guildRank(), gp = P.stats.gp || 0, gtop = gr === GUILD.length - 1;
-  const markup = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} agency points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · $60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+  const markup = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} agency points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · $60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
     return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · $${jobPay()} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
   // Preserve focus, pending taps and scroll during the four HUD updates per second.
   if (markup === jobMarkup) return;
@@ -3841,6 +3855,7 @@ function updateClock(dt) {
 
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
+  if (started) syncBounty(bountyWeek(Date.now()));
   time += dt;
   if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
@@ -4382,7 +4397,7 @@ const J_PAGES = {
     const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && !x.ch && nq().on[x.id]), offers = npcs.filter(n => { const x = npcQuest(n); return x && !x.ch && !nq().on[x.id]; });
     h += `<h4 class="jsec">Requests <em>${on.length} taken</em></h4>` + (on.map(([n, x]) => row('◆', x.title, (nqProg(x) >= x.n ? 'Return to ' : 'For ') + n.name + ' · ' + x.goal, nqProg(x), x.n, tr(x.id))).join('') + offers.map(n => row('!', `${n.name} has a request`, 'Look for the gold ! at the camp', 0, 1, '', 'offer')).join('') || '<p class="jempty">Nobody needs anything right now.</p>');
     h += `<h4 class="jsec">Job board <em>${P.stats.jobsDone || 0} done</em></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
-    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · $60 · a rare trinket', bo.p, bo.B[2]);
+    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · $60 · a rare trinket', bo.p, bo.B[2]);
     return h;
   },
   notes() {
@@ -5596,7 +5611,13 @@ $('#enter').addEventListener('click', () => {
   heroArt = avatar(P.look);
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
-    started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
+    started = true;
+    startAt = performance.now();
+    document.body.classList.add('playing');
+    festGift();
+    SOC.daily();
+    syncBounty(bountyWeek(Date.now()), false);
+    save();
     if (P.dead) { showRecovery(); return; }
     // The downtown introduction may still own the camera when Ilsa is due.
     function greetDiver() {

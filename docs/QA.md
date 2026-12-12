@@ -138,3 +138,14 @@ Run `node tools/jobs.cjs` with the Chromium setup above. The renderer stub expos
 - At 568 × 320 the header was 229 pixels above the viewport. Bound the board on short screens and scroll the job list independently. Verify the board bounds and hit targets for Close and the last job at 568 × 320, 844 × 390, 1280 × 720 and 320 × 568.
 
 Next check weekly bounty tracking before first opening the board, week rollover and repeated claims. Physical touch scrolling and later-floor job pools still need coverage.
+
+## Weekly Agency bounties
+
+Run `node tools/bounty.cjs` with the same Chromium setup. The test uses the renderer stub, a simulated UTC clock, seeded counters and a board opener at the player's location.
+
+- Fourteen campfire feeds before opening the board showed 0/15. Record the starting count when play begins and when the week changes. Preserve existing same-week progress. Earlier actions without a recorded baseline cannot be reconstructed.
+- Check 14/15 and a disabled claim, then the final feed. Verify one $60 payout, 40 Agency points and one trinket after replaying a stale claim and reloading.
+- Advance through Monday 00:00 UTC with the board closed. Verify the saved fishing baseline, 3/8 progress and the new countdown. The board and journal now show hours during the final day.
+- The test changes counters directly. Full trinket pouches, other weekly objectives and collecting the last available map discoveries remain uncovered.
+
+Next profile rendered gameplay and HUD updates with the existing WebGL harness. Separate simulation cost from software rendering overhead.
