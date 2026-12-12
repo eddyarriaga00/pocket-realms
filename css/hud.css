@@ -1413,3 +1413,8 @@ body.scene #banner,body.cut #banner{visibility:hidden} /* banners wait out cutsc
 
 body.r3d #btns #bDive{display:none;position:absolute;right:4px;bottom:324px;height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,106,213,.8);background:rgba(10,14,26,.8);color:#fff;text-align:left;box-shadow:0 0 0 3px rgba(255,106,213,.18),0 8px 22px rgba(0,0,0,.35);pointer-events:auto}
 body.r3d #btns #bDive.on{display:block}#bDive b{display:block;font:800 14px system-ui;color:#ff9be4}#bDive small{display:block;font:600 10.5px system-ui;opacity:.8}body.r3d.lefty #btns #bDive{right:auto;left:4px}
+
+#styleHud{position:fixed;left:50%;top:27%;transform:translateX(-50%) scale(.9);opacity:0;pointer-events:none;z-index:6;text-align:center;transition:opacity .2s,transform .2s;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#styleHud.on{opacity:1;transform:translateX(-50%) scale(1)}#styleHud b{display:block;font:900 15px system-ui;letter-spacing:.14em;color:#ff9be4}#styleHud span{display:block;font:900 30px system-ui;line-height:1.05}
+#styleHud i{display:block;width:120px;height:4px;margin:5px auto 0;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}#styleHud u{display:block;height:100%;background:linear-gradient(90deg,#5fe0c8,#ff6ad5)}#styleHud.lost b{color:#ff5a8a}#styleHud.lost i{display:none}
+body.phone #styleHud,body.cut #styleHud,body.scene #styleHud{display:none}
