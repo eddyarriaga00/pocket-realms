@@ -216,13 +216,13 @@ const QUESTS = [
   { text: 'Craft a Stone Pick', goal: 1, prog: () => P.pick ? 1 : 0, xp: 30, tip: 'BAG → Stone Pick.' },
   { text: 'Mine 3 iron in the crags', goal: 3, prog: () => P.stats.got.iron || 0, xp: 40, tip: 'Orange-speckled rocks, up in the grey crags.', target: 'ore' },
   { text: 'Forge the Iron Blade', goal: 1, prog: () => P.blade >= 3 ? 1 : 0, xp: 50, tip: 'BAG → Iron Blade.' },
-  { text: 'Ring the bell and drive back the Hollow', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'The bell is by the shrine. Bring friends.', target: 'bell' },
+  { text: 'Ring the bell and drive back the Hollow', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'The bell is by the shrine. Bring friends.', target: 'bell', floor: 1 },
   { text: 'Forge the Stormglass Blade', goal: 1, prog: () => P.blade >= 4 ? 1 : 0, xp: 100, tip: 'Needs the Hollow’s charm.' },
   { text: 'Climb the Ascent Gate to Floor 2', goal: 1, prog: () => P.maxFloor >= 2 ? 1 : 0, xp: 80, tip: 'The stone arch by the shrine. It opened when the Hollow fell.', target: 'gate' },
   { text: 'Put out 3 ember sprites', goal: 3, prog: () => P.stats.embers, xp: 60, tip: 'Living sparks drift through Ashgrove. Dodge the fireballs.', target: 'ember' },
   { text: 'Mine 3 cinderite', goal: 3, prog: () => P.stats.got.cinder || 0, xp: 60, tip: 'Basalt rocks with glowing red veins, up on the black crags.', target: 'cinder' },
   { text: 'Forge the Cinderplate', goal: 1, prog: () => P.plate ? 1 : 0, xp: 60, tip: 'MENU → Cinderplate. Boars give hide.' },
-  { text: 'Ring the Ember Bell and defeat the Cinder Stag', goal: 1, prog: () => P.stats.stags, xp: 200, tip: 'Sidestep its charge, dash through the shockwaves.', target: 'bell' },
+  { text: 'Ring the Ember Bell and defeat the Cinder Stag', goal: 1, prog: () => P.stats.stags, xp: 200, tip: 'Sidestep its charge, dash through the shockwaves.', target: 'bell', floor: 2 },
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
@@ -781,7 +781,9 @@ function give(item, n, x, y, quiet) {
 function checkQuest() {
   const q = QUESTS[P.quest]; if (!q) return;
   if (q.prog() >= q.goal) {
-    P.quest++; gainXP(q.xp); sfx('quest'); buzz(20);
+    P.quest++;
+    qtT = 0;
+    gainXP(q.xp); sfx('quest'); buzz(20);
     toast(`✓ ${q.text}  +${q.xp} XP`, 2600); chat('', `Quest done: ${q.text}`, 'sys');
     renderQuest(); save();
   }
@@ -1685,7 +1687,7 @@ function enterFloor(f) {
   clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
-  cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
+  cam.x = P.x; cam.y = P.y; qtCache = null; qtT = 0; spawnT = 2;
   music(clock.night ? 'night' : 'day');
   save();
   // A launch override must not redirect a later reload away from the saved floor.
@@ -3160,7 +3162,11 @@ $('#talk').addEventListener('click', e => {
   if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
   if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
     if (q.t === 'deliver') P.inv[q.key] -= q.n;
-    delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
+    delete nq().on[q.id];
+    if (P.track === q.id) P.track = null;
+    qtT = 0;
+    nq().done[q.id] = 1;
+    jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     if (q.ch && cine) { const c = cine; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
@@ -3360,7 +3366,7 @@ const MENU = {
     </div><div>
       <div class="sec">Quest</div>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.track === n.id ? 'on' : ''}" data-track="${n.id}">${P.track === n.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
+      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the camp folk</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.track === x.id ? 'on' : ''}" data-track="${x.id}">${P.track === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Camp folk with a gold ! have work.</div>'); })()}
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
@@ -3486,8 +3492,14 @@ $('#tabbody').addEventListener('click', e => {
   const at = t.closest('[data-attr]'); if (at) { spendAttr(at.dataset.attr); renderBag(); return; }
   if (t.closest('[data-attrreset]')) { resetAttr(); renderBag(); return; }
   if (t.closest('[data-home]')) { goHome(); return; }
-  const tk = t.closest('[data-track]'); if (tk) { P.track = P.track === tk.dataset.track ? null : tk.dataset.track; qtT = 0; sfx('ui'); toast(P.track ? 'The arrow now follows this quest.' : 'The arrow follows the main quest again.'); questHtml = ''; renderBag(); save(); return; }
-  const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
+  const tk = t.closest('[data-track]');
+  if (tk) {
+    toggleTracking(tk.dataset.track);
+    toast(P.track ? 'Quest pinned.' : 'Following the main quest again.');
+    renderBag();
+    return;
+  }
+  const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; if (P.track === dr.dataset.drop) P.track = null; qtT = 0; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]');
@@ -3939,33 +3951,87 @@ function openGate() {
   gateDialog.showModal();
   sfx('ui');
 }
-function questTarget() { if (run) return run.gates[run.i]; // a tracked camp-folk quest first, then the main line, then whoever has the next story chapter
-  if (P.track) {
-    const n = npcs.find(n => n.id === P.track), x = n && npcQuest(n);
-    if (!x || !nq().on[x.id]) P.track = null;
-    else if (nqProg(x) >= x.n) return n;
-    else if (x.t === 'trial' && world.trial) return world.trial;
-    else if (x.t === 'boss' || x.raid) return null;
+// Both the journal and backpack pin a quest ID, even when its giver is on another floor.
+const questIndex = new Map();
+for (const [floor, people] of Object.entries(NPC_DEFS)) {
+  for (const person of people) {
+    for (const q of person.quests) questIndex.set(q.id, { q, person, floor: Number(floor) });
+    for (const q of STORY) {
+      if (q.from === person.id) questIndex.set(q.id, { q, person, floor: Number(floor) });
+    }
   }
-  const t = mainTarget(); if (t) return t;
-  const now = storyNow(), g = now && npcs.find(n => n.id === now.from);
-  return g && npcState(g) !== 'busy' ? g : null;
 }
-function mainTarget() {
-  const q = QUESTS[P.quest]; if (!q || !q.target) return null;
-  if (q.target === 'bell') return world.objects.find(o => o.type === 'bell');
-  if (q.target === 'gate') return world.objects.find(o => o.type === 'gate');
-  if (q.target === 'ember') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === 'ember') { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
-  if (q.target === 'fire') { let b = null, bd = 1e9; for (const f of fires) { if (f.gone) continue; const d = dist(f, P); if (d < bd) { bd = d; b = f; } } return b; }
-  if (q.target === 'hare' || q.target === 'slime') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === q.target) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
-  let best = null, bd = 1e9;
-  const R = q.target === 'ore' || q.target === 'cinder' ? 4000 : 260;
-  for (const o of world.objects) {
-    if (o.down || o.gone) continue;
-    const ok = q.target === 'tree' ? o.type === 'tree' : q.target === 'rock' ? o.type === 'rock' && !o.ore : q.target === 'cinder' ? o.type === 'rock' && o.ore && o.basalt : o.type === 'rock' && o.ore && !o.basalt;
-    if (!ok) continue; const d = Math.abs(o.x - P.x) + Math.abs(o.y - P.y); if (d < R && d < bd) { bd = d; best = o; }
+
+function toggleTracking(id) {
+  P.track = P.track === id ? null : id;
+  qtT = 0;
+  renderQuest();
+  sfx('ui');
+  save();
+}
+
+function pinnedQuest() {
+  if (!P.track) return null;
+  const entry = questIndex.get(P.track);
+  if (entry && nq().on[P.track]) return entry;
+  P.track = null;
+  return null;
+}
+
+function objectiveFloor(pin, q) {
+  if (pin) return pin.floor;
+  if (q?.floor) return q.floor;
+  switch (q?.target) {
+    case 'ember':
+    case 'cinder': return 2;
+    case 'ore':
+    case 'slime': return FLOOR === 2 ? 1 : FLOOR;
+    case 'hare': return FLOOR === 2 || FLOOR === 4 ? 1 : FLOOR;
+    default: return FLOOR;
+  }
+}
+
+function closestTarget(list, matches) {
+  let best = null, distance = Infinity;
+  for (const item of list) {
+    if (item.dead || item.down || item.gone || !matches(item)) continue;
+    const d = (item.x - P.x) ** 2 + (item.y - P.y) ** 2;
+    if (d < distance) { distance = d; best = item; }
   }
   return best;
+}
+
+function questTarget() {
+  if (run) return run.gates[run.i];
+  const pin = pinnedQuest(), q = QUESTS[P.quest];
+  if (objectiveFloor(pin, q) !== FLOOR) return world.objects.find(o => o.type === 'gate');
+  if (pin) {
+    const task = pin.q;
+    if (nqProg(task) >= task.n) return npcs.find(n => n.id === pin.person.id);
+    if (task.t === 'trial') return world.trial;
+    if (task.t === 'hunt') return closestTarget(enemies, e => e.kind === task.key);
+    if (task.t === 'boss') return boss || world.objects.find(o => o.type === 'bell');
+    return null;
+  }
+  if (q) return mainTarget(q.target);
+  const now = storyNow(), giver = now && npcs.find(n => n.id === now.from);
+  return giver && npcState(giver) !== 'busy' ? giver : null;
+}
+
+function mainTarget(target) {
+  switch (target) {
+    case 'bell': return boss || world.objects.find(o => o.type === 'bell');
+    case 'gate': return world.objects.find(o => o.type === 'gate');
+    case 'car': return closestTarget(world.objects, o => o.type === 'car');
+    case 'ember':
+    case 'hare':
+    case 'slime': return closestTarget(enemies, e => e.kind === target);
+    case 'fire': return closestTarget(fires, () => true);
+    case 'ore':
+    case 'cinder': return closestTarget(world.objects, o =>
+      o.type === 'rock' && o.ore && !!o.basalt === (target === 'cinder'));
+    default: return null;
+  }
 }
 let qtCache = null, qtT = 0;
 
@@ -4218,7 +4284,6 @@ function draw() {
   if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   for (const t of texts) { const [x, y] = toS(t.x, t.y + 14, 14); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
   // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
-  if ((qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const qt = qtCache;
   if (qt && started && !P.dead && !(qt.down || qt.gone || qt.dead)) {
     const [x, y] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
@@ -4296,7 +4361,12 @@ function renderJournal() { if (!$('#journal').classList.contains('open')) return
 $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) { jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal(); $('#jBody').scrollTop = 0; return; }
-  const tk = t.closest('[data-jtrack]'); if (tk) { P.track = P.track === tk.dataset.jtrack ? null : tk.dataset.jtrack; qtT = 0; questHtml = ''; sfx('ui'); renderJournal(); save(); return; }
+  const tk = t.closest('[data-jtrack]');
+  if (tk) {
+    toggleTracking(tk.dataset.jtrack);
+    renderJournal();
+    return;
+  }
   const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
   if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
@@ -4314,7 +4384,26 @@ $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : open
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
 let qBriefKey = '', qBriefAt = 0;
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
-  const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
+  const pin = pinnedQuest();
+  const main = QUESTS[P.quest];
+  const destination = objectiveFloor(pin, main);
+  let q = main;
+  if (destination !== FLOOR) {
+    const goal = pin ? pin.q.title : main.text;
+    q = { text: `Gate to Floor ${destination} · ${FLOORS[destination].name}`, tip: goal };
+  } else if (pin) {
+    const task = pin.q;
+    const progress = nqProg(task);
+    q = progress >= task.n
+      ? { text: `Return to ${pin.person.name}`, tip: task.title }
+      : { text: task.goal, tip: task.title, goal: task.n, prog: () => progress };
+  }
+  // Refresh the chip, map pin and world marker together, independent of frame rate.
+  if (time >= qtT || qtCache?.gone || qtCache?.dead || qtCache?.down) {
+    qtT = time + 0.5;
+    qtCache = questTarget();
+  }
+  const on = npcs.map(n => npcQuest(n)).filter(x => x && x.id !== P.track && nq().on[x.id]);
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
     : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
@@ -4376,7 +4465,7 @@ function hud(dt) {
   padTick();
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   else if (WB.fight) { $('#bossHp').style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
-  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
+  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
     const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9) * inside, (FLOOR === 2 ? 0.25 : 0.45 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
@@ -5209,7 +5298,7 @@ function save() {
   if (!started || unreadable) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, dead: P.dead, hospitalBill: P.dead ? P.hospitalBill : 0, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
-      inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
+      inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, track: P.track, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
     saveWarning = false;
   } catch {
@@ -5225,7 +5314,7 @@ function load() {
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; } return false; }
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf }, x: s.x, y: s.y, maxHp: s.maxHp || 100, food: s.food, warm: s.warm, inv: { ...s.inv },
-      blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
+      blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, track: typeof s.track === 'string' ? s.track : null, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots, maxFloor: Math.max(s.maxFloor || 1, FLOOR), cleared: s.cleared || {} });
     P.dead = s.dead === true && s.hp === 0;
     P.hospitalBill = Number.isSafeInteger(s.hospitalBill) ? s.hospitalBill : 0;

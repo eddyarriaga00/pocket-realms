@@ -86,3 +86,14 @@ Run `node tools/hud.cjs` with the Playwright and server setup above. The rendere
 - Checked control bounds and center hit targets at 568 × 320, 667 × 375, 844 × 390 and 915 × 412, in both handedness modes at 85%, 100%, 115% and 130%. These are emulated viewports. Physical notches, gamepads and vehicle-specific controls remain untested.
 - Names and speech reserve screen space in three rows near the speaker. Speech has priority. Extra labels are omitted when no row fits. Context actions, portraits, the map and Phone have cached exclusion rectangles.
 - Next investigate quest tracking. The rendered Floor 2 scene still showed the Floor 1 slime task with the seeded test progress. Check the objective text and navigation target together, including the parked-car task in mainTarget.
+
+## Quest navigation pass
+
+Run `node tools/navigation.cjs` with the same server, Chromium and Playwright setup. The test starts with an active Chapter 1 request, seeds a floor unlock, and injects hunt candidates and progress to isolate navigation.
+
+- The journal pinned quest IDs while the arrow expected a character ID. The backpack and journal now use quest IDs, persist the selection, and clear it on completion or abandonment. The HUD displays the pinned goal and switches to a return instruction when ready.
+- The car task previously fell through to an iron ore search. It now points to the nearest available parked car. Hunt markers ignore dead creatures. Missing targets no longer point at an unrelated story character.
+- Off-floor requests route to the gate. The introductory objectives account for floor-specific slimes, hares, ore, cinderite, ember sprites and boss bells. Refresh the map pin, arrow and distance on simulation time instead of counting frames. Removed a duplicate HUD refresh.
+- Checked journal pinning, reload, live target selection, a trip to Ashgrove and back, hand-in guidance, backpack unpinning and cinderite targeting. The test checks destination selection, not a walking path around obstacles. Not every request has a spatial target.
+
+Next test actual slime defeat credit, quest progression and rewards without injecting the kill counter. Also check combat input while menus are open.
