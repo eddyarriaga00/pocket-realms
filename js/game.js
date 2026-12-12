@@ -3325,7 +3325,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.98.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v0.99.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4721,7 +4721,9 @@ function mapPins() {
   for (const q of BUS.stops) out.push(['bus', q.x, q.z, `Bus stop: ${q.name}`, 1, '#5fe0c8']);
   for (const a of MONEY.list(() => METRO.all())) out.push(['atm', a.x, a.y, 'ATM (Aozora Bank)', 1, '#5fe0c8']);
   { const g = BRAWL.poi(); if (g && FLOOR === 1) out.push(['boss', g[0], g[1], 'Crimson Fang turf (street gang)', 2, '#ff4f7b']); }
-  for (const o of world.objects) if (o.type === 'stall' && o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, 'Food truck (buffs)', 2, '#ff8a5a']);
+  for (const o of world.objects) if (o.type === 'stall' && o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, o.town ? `${o.town} food truck (regional special)` : 'Food truck (buffs)', 2, '#ff8a5a']);
+  if (FLOOR === 1) { const tr = WORK.traps(); for (const q of WORK.roadside()) { if (q.kind === 'gas') out.push(['fuel', q.px, q.py, 'Kaze Fuel (fill up and fix your car)', 2, '#5fe0c8']); else if (q.kind === 'cam') out.push(['cam', q.rx, q.ry, `Speed trap: ${q.name} road${tr.best[q.n] ? ' · best ' + tr.best[q.n] + ' km/h' : ''}`, 1, tr.hit.includes(q.n) ? '#9aa6bd' : '#7fd6ff']); else if (q.kind === 'scrap') out.push(['scrap', q.x, q.y + 3, q.open ? 'Scrapyard (buying Hot list cars today)' : 'Scrapyard (closed today)', q.open ? 2 : 1, q.open ? '#ff6ad5' : '#9aa6bd']); }
+    for (const q of BRAWL.bounties()) if (!q.done) out.push(['goal', q.x / T, q.y / T, `Wanted: ${q.name} · $${q.pay}+`, 3, '#ff5a8a']); }
   for (const t of TAGS.all()) out.push(['spray', t.x, t.y, t.done ? `Neon tag: ${t.name} ✓` : 'Bare wall (spray a neon tag)', t.done ? 1 : 2, t.done ? '#9aa6bd' : '#ff6ad5']);
   for (const r of STUNT.all()) out.push(['jump', r.x, r.y, r.done ? 'Stunt jump (done)' : 'Stunt jump', r.done ? 1 : 2, r.done ? '#9aa6bd' : '#ff6ad5']);
   for (const q of WP.all()) out.push(['wp', q.x, q.y, q.on ? q.name : 'Waypoint (not attuned)', q.on ? 3 : 1, q.on ? WP_COL : '#7d8aa6', q.id]);

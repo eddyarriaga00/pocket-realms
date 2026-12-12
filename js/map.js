@@ -11,7 +11,7 @@ const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; r
 const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (h2(xi, yi) * (1 - u) + h2(xi + 1, yi) * u) * (1 - v) + (h2(xi, yi + 1) * (1 - u) + h2(xi + 1, yi + 1) * u) * v; };
 // the ground's tint by biome, as in the 3D view (rust under maples, pink under blossom, olive marsh, gold steppe)
 const BMUL = { 3: [1.04, 1.1, 0.9], 5: [1.25, 0.98, 0.66], 6: [1.12, 0.98, 1.08], 7: [0.8, 0.88, 0.72], 11: [1.3, 1.15, 0.72] };
-const TREE_COL = { pine: '#2f6b4a', pineS: '#dfe9f0', oak: '#4f9a52', maple: '#d8662c', blossom: '#ee9cc0', birch: '#9ccc58', willow: '#5f9a5a', charred: '#3a3034' };
+const TREE_COL = { pine: '#2f6b4a', pineS: '#dfe9f0', oak: '#4f9a52', maple: '#d8405a', blossom: '#ee9cc0', birch: '#6fc49a', willow: '#5f9a5a', charred: '#3a3034' };
 const ROOF = { guild: '#c8443c', inn: '#3e7cc4', smith: '#5a5f6e', store: '#2f9a78', home: '#d27a3a', tower: '#6a58b8' };
 
 /* ---------- the painted base ---------- */
@@ -136,6 +136,9 @@ const ICONS = {}, GLYPH = {
   food(x) { x.beginPath(); x.moveTo(-6, -1); x.lineTo(6, -1); x.quadraticCurveTo(5.5, 6, 0, 6); x.quadraticCurveTo(-5.5, 6, -6, -1); x.fill(); x.fillRect(-1, -7, 1.2, 5.5); x.fillRect(1.8, -7, 1.2, 5.5); },
   spray(x) { x.fillRect(-3, -2, 6, 8); x.fillRect(-1.5, -5, 3, 3); x.beginPath(); x.arc(4, -6, 1, 0, 7); x.arc(6, -3.5, 0.9, 0, 7); x.arc(6.5, -7, 0.8, 0, 7); x.fill(); },
   quest(x) { x.fillRect(-1.5, -6, 3, 8); x.fillRect(-1.5, 4, 3, 3); },
+  fuel(x) { x.fillRect(-5.5, -6, 7.5, 12); x.fillStyle = '#1c2238'; x.fillRect(-4, -4.5, 4.5, 3.5); x.fillStyle = '#fff'; x.lineWidth = 1.6; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(2, -1); x.lineTo(5, -3.5); x.lineTo(5, 4.5); x.stroke(); },
+  cam(x) { x.fillRect(-6, -3, 12, 8.5); x.fillRect(-2.2, -5.6, 4.4, 2.8); x.fillStyle = '#1c2238'; x.beginPath(); x.arc(0, 1.2, 2.7, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 1.2, 1, 0, 7); x.fill(); },
+  scrap(x) { x.fillRect(-6.5, 0, 13, 3.8); x.beginPath(); x.moveTo(-3.6, 0); x.lineTo(-2, -4.4); x.lineTo(2.6, -4.4); x.lineTo(4.4, 0); x.closePath(); x.fill(); x.fillStyle = '#1c2238'; x.beginPath(); x.arc(-3.4, 4, 1.7, 0, 7); x.arc(3.4, 4, 1.7, 0, 7); x.fill(); x.fillStyle = '#fff'; },
   turnin(x) { x.beginPath(); x.moveTo(-5, 0); x.lineTo(-1.5, 4); x.lineTo(5, -4); x.lineWidth = 2.6; x.strokeStyle = '#fff'; x.stroke(); },
   goal(x) { x.lineWidth = 2; x.strokeStyle = '#fff'; x.beginPath(); x.arc(0, 0, 5, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, 1.8, 0, 7); x.fill(); },
   fire(x) { x.beginPath(); x.moveTo(0, -6); x.quadraticCurveTo(5, 0, 3, 5); x.quadraticCurveTo(0, 7, -3, 5); x.quadraticCurveTo(-5, 0, 0, -6); x.fill(); },
