@@ -22,12 +22,28 @@ export function initDaily(api) {
   const today = () => new Date().toDateString();
   function D() {
     let d = P.stats.daily;
-    if (!d || d.day !== today()) { // a fresh list: four tasks, seeded by the date so a reload keeps the same ones
-      const keys = Object.keys(POOL), seed = [...today()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), pick = [];
+    const day = today();
+    let changed = false;
+    if (!d || d.day !== day) { // a fresh list: four tasks, seeded by the date so a reload keeps the same ones
+      const keys = Object.keys(POOL), seed = [...day].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), pick = [];
       let r = seed; for (let g = 0; pick.length < 4 && g < 200; g++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; const k = keys[(r >>> 16) % keys.length]; if (!pick.includes(k)) pick.push(k); }
       for (const k of keys) if (pick.length < 4 && !pick.includes(k)) pick.push(k);
-      d = P.stats.daily = { day: today(), list: pick.map(k => ({ k, base: POOL[k].v(), done: false })), bonus: false };
+      d = P.stats.daily = { day, list: pick.map(k => ({ k, base: POOL[k].v(), done: false })), bonus: false };
+      changed = true;
+    }
+    // A final shard collected today still counts. Replace only an impossible starting goal.
+    const shard = d.list.find(c => c.k === 'shard' && !c.done);
+    if (shard && api.shardCount) {
+      const [, total] = api.shardCount();
+      if (total > 0 && shard.base >= total) {
+        const k = Object.keys(POOL).find(key => !d.list.some(c => c.k === key));
+        Object.assign(shard, { k, base: POOL[k].v() });
+        changed = true;
+      }
+    }
+    if (changed) {
       phoneBadge('daily', true);
+      save();
     }
     return d;
   }
@@ -36,15 +52,24 @@ export function initDaily(api) {
   function tick(dt) {
     if ((t -= dt) > 0) return; t = 1; const d = D(); let changed = false;
     for (const c of d.list) if (!c.done && prog(c) >= POOL[c.k].n) { c.done = true; changed = true; P.stats.comms = (P.stats.comms || 0) + 1; P.inv.coin = (P.inv.coin || 0) + PAY; api.glass && api.glass(20); gainXP(XP); sfx('quest'); toast(`Commission done: ${POOL[c.k].t} · +${cash(PAY)}`, 3200); phoneBadge('daily', true); }
-    if (!d.bonus && d.list.every(c => c.done)) { d.bonus = true; changed = true; P.inv.coin = (P.inv.coin || 0) + BONUS; api.glass && api.glass(60); api.relic && setTimeout(() => api.relic(2, 'Commission reward'), 1600); gainXP(XP * 2); P.stats.dailyClears = (P.stats.dailyClears || 0) + 1;
-      setTimeout(() => banner('DAILY COMMISSIONS', 'ALL CLEAR', `The Agency adds a bonus · +${cash(BONUS)}`, 'level', 3200), 900); }
+    if (!d.bonus && d.list.every(c => c.done)) {
+      d.bonus = true;
+      changed = true;
+      P.inv.coin = (P.inv.coin || 0) + BONUS;
+      P.stats.dailyClears = (P.stats.dailyClears || 0) + 1;
+      gainXP(XP * 2);
+      api.glass?.(60);
+      // Only delay the banner. A reload must never cancel a paid reward.
+      api.relic?.(2, 'Commission reward');
+      setTimeout(() => banner('DAILY COMMISSIONS', 'ALL CLEAR', `The Agency adds a bonus · +${cash(BONUS)}`, 'level', 3200), 900);
+    }
     if (changed) { renderInv(); checkFeats(); save(); }
   }
   function view() {
     const d = D(), n = d.list.filter(c => c.done).length;
     return `<div class="daily"><div class="dhead"><b>Daily Commissions</b><span>${n}/4 · new list at midnight</span></div>` + d.list.map(c => { const Q = POOL[c.k], p = prog(c);
-      return `<div class="dcard${c.done ? ' done' : ''}" style="--c:${Q.col}"><i>${Q.ic}</i><div><b>${Q.t}</b><u><s style="width:${(p / Q.n * 100).toFixed(0)}%"></s></u><small>${c.done ? 'Done · paid' : `${p} / ${Q.n} · ${cash(PAY)} + ${XP} XP`}</small></div></div>`; }).join('') +
-      `<div class="dbonus${d.bonus ? ' done' : ''}"><b>${d.bonus ? 'Bonus collected' : 'Clear all four'}</b><span>${cash(BONUS)} + ${XP * 2} XP from the Agency</span></div></div>`;
+      return `<div class="dcard${c.done ? ' done' : ''}" style="--c:${Q.col}"><i>${Q.ic}</i><div><b>${Q.t}</b><u><s style="width:${(p / Q.n * 100).toFixed(0)}%"></s></u><small>${c.done ? 'Done · paid' : `${p} / ${Q.n} · ${cash(PAY)} · ${XP} XP · 20 Star Glass`}</small></div></div>`; }).join('') +
+      `<div class="dbonus${d.bonus ? ' done' : ''}"><b>${d.bonus ? 'Bonus collected' : 'Clear all four'}</b><span>${cash(BONUS)} · ${XP * 2} XP · 60 Star Glass · 1 relic</span></div></div>`;
   }
   return { tick, view, open: () => phoneBadge('daily', false) };
 }

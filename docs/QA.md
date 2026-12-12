@@ -117,3 +117,14 @@ Run `node tools/shop.cjs` with the same Playwright setup. The test uses the rend
 - The 26px icons exceeded their 18px columns. Size the column to the icon and allow item names to wrap. Check Pell's rows for overflow and icon overlap at 320 and 390 CSS pixels.
 
 Next test daily job rollover, reward claims and persistence across midnight.
+
+## Daily commissions
+
+Run `node --test tools/daily.test.mjs` with Node 24 and `node tools/daily.cjs` with the Chromium setup above. These cover phone commissions, separate from the repeating job board.
+
+- A reload during the 1.6-second relic delay could leave the bonus marked paid without granting the relic. Grant it immediately and delay only the banner. The Daily screen now lists Star Glass and the relic.
+- Save each fresh list with its starting counters. The simulated local clock crosses midnight and verifies four distinct tasks with no retroactive payout.
+- Replace an impossible Sky Shard task when the starting count already covers the Floor 1 collection. Keep the original task if the player just collected the last shard. Outside Floor 1, defer the check until the shard total is available.
+- The browser test seeds completion counters with the renderer stub, checks the saved relic before reload, then opens the 320 × 568 Daily screen. The unit test checks $340, 210 XP, 140 Star Glass and one relic across repeated ticks and reload. Real completion of each activity and a full relic bag remain untested.
+
+Next check the repeating Agency job board, delivery costs, replacement jobs and rewards after reload.

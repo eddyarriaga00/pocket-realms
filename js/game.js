@@ -4639,7 +4639,7 @@ const SPIRE = initSpire({ P, T, sfx, toast, banner, burst, float, shake, save, r
 const BEAT = initBeat({ P, sfx, toast, save, skill: (k, n) => SK.gain(k, n), glass: n => earnGlass(n), start: (ev, lead) => beatStart(ev, lead), stop: () => beatStop(), clock: () => beatClock(), tap: l => beatTap(l), render: () => { if (phView === 'beat') renderPhoneApp(); } });
 const PASS = initPass({ P, sfx, toast, banner, save, cash, gainXP, renderInv, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), shine: n => { if (P.stats.relics) P.stats.relics.shine += n; },
   phoneBadge: (k, on) => phoneBadge(k, on) });
-const DAILY = initDaily({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
+const DAILY = initDaily({ shardCount: () => SHARDS.count(), glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
 function lendCar(model) { if (P.riding) ride(false); if (PK.flying) PK.fly(false); P.car = { model, hue: 5.2, a: 0, v: 0, steer: 0, max: CAR_MAX[model] || 270, crashT: 0, loan: true, hp: 100 }; TUNE.fit(P.car); P.vx = P.vy = 0; sfx('door'); radioOn(); chat('', 'The organisers lend you a sports coupe for the race.', 'sys'); }
 // stepping into a wind current on foot: it sweeps you off the ground into a glide, and up
