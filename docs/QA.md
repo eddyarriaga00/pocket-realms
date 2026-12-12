@@ -107,3 +107,13 @@ Run `node tools/input.cjs` and `node tools/quest.cjs` with the server and Chromi
 - The quest test checks one credit per slime, gel loot, the return objective, hand-in and saved rewards without editing the kill count.
 
 Next check shop prices, insufficient funds, repeated purchase inputs and inventory persistence after reload.
+
+## Shop pricing and touch layout
+
+Run `node tools/shop.cjs` with the same Playwright setup. The test uses the renderer stub and opens Ada's catalog at Pell's location to exercise the trade UI without unlocking later floors.
+
+- Repeated essence purchases from Ada at $7 followed by sales at $8 earned $1 per cycle. Discounts also made other essence listings profitable. Keep the resale payout and use it as the minimum purchase price for both display and checkout. Check every catalog at all five standing ranks.
+- Verify the Champion rod price, duplicate rod rejection, insufficient pet funds, gel sale and buyback, then reload to check coins and inventory. Buyback history remains session-only by design.
+- The 26px icons exceeded their 18px columns. Size the column to the icon and allow item names to wrap. Check Pell's rows for overflow and icon overlap at 320 and 390 CSS pixels.
+
+Next test daily job rollover, reward claims and persistence across midnight.
