@@ -41,7 +41,8 @@ async function main() {
     }
     assert.deepEqual(issues, []);
     await page.keyboard.down('j');
-    await page.waitForSelector('#bAtk.chg', { state: 'attached' });
+    // Poll each frame. Selector retries can miss the half-second before auto-release.
+    await page.waitForFunction(() => !!document.querySelector('#bAtk.chg'));
     await page.keyboard.press('b');
     await page.keyboard.up('j');
     await page.keyboard.press('Escape');

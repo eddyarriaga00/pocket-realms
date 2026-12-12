@@ -62,7 +62,24 @@ export async function createR3D(G) {
   const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ k: prK, t: tier })); } catch {} };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
-  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK); R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  let renderWidth = 0, renderHeight = 0;
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    const ratio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * prK;
+    if (w === renderWidth && h === renderHeight && ratio === R.getPixelRatio()) return;
+    renderWidth = w;
+    renderHeight = h;
+    showing = showing ? -1 : 0;
+    // Setting pixel ratio and size separately reallocates the drawing buffer twice.
+    R.setDrawingBufferSize(w, h, ratio);
+    if (post) {
+      R.getDrawingBufferSize(_sz);
+      post.setSize(_sz.x, _sz.y);
+    }
+    camera.aspect = w / h;
+    camera.fov = w < h ? 60 : 48;
+    camera.updateProjectionMatrix();
+  }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -2146,6 +2163,7 @@ export async function createR3D(G) {
   }
 
   let last = performance.now(), first = true;
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
   const _sv = new T.Vector3(), sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);

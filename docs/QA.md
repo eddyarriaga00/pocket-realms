@@ -170,3 +170,14 @@ Run `node --test tools/quality.test.mjs` and `node tools/quality.cjs` with the s
 - The 568-pixel canvas stepped through 511, 454, 397 and 340 pixels. Post-processing turned off at tier 1, shadows turned off at tier 3, and both returned during recovery. No graphics defaults changed. These checks do not measure frame rates on physical devices or validate visual quality across scenes.
 
 Next check mobile graphics persistence across reload and orientation changes, including saved reduced quality and a hidden tab returning to gameplay.
+
+## Rotation and background tabs
+
+Run `node tools/viewport.cjs` and `node tools/viewport.cjs --webgl` separately using the Chromium setup above.
+
+- With animation frames still arriving, the simulation advanced about 0.4 seconds during a synthetic 350 ms hidden interval. Skip hidden frames and reset the simulation and renderer clocks on visibility changes. The stub verifies that simulation time holds and resumes.
+- A rotation followed by a redundant resize notification wrote the HUD canvas width three times. Both canvases now resize once per dimension change. Update WebGL size and density together to avoid allocating an intermediate buffer.
+- SwiftShader retained the seeded 60% scale and tier 3 across reload. Verify the drawing buffer and count width writes in both 320 × 568 and 568 × 320 orientations.
+- The input test missed its charge interruption window once under simultaneous WebGL load and passed alone. Poll the charge indicator each animation frame. Two sequential reruns passed. Physical Safari background behavior and operating system suspension remain unverified.
+
+Next test recovery from WebGL context loss during a journey, including save retention and input after the renderer returns.

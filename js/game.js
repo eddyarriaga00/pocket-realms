@@ -126,18 +126,26 @@ const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 let caveSeen = false, caveOut = 0, r3 = null;
 const ui = $('#ui'), ux = ui.getContext('2d');
 let S = 2, VW = 200, VH = 400, DPR = 1;
+let viewportWidth = 0, viewportHeight = 0;
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, density = Math.min(2, devicePixelRatio || 1);
+  if (viewportWidth === w && viewportHeight === h && DPR === density) return;
+  viewportWidth = w;
+  viewportHeight = h;
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
-  DPR = Math.min(2, devicePixelRatio || 1);
+  DPR = density;
   ui.width = w * DPR; ui.height = h * DPR; ui.style.width = w + 'px'; ui.style.height = h + 'px';
   // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
   document.documentElement.style.setProperty('--app-h', h + 'px');
 }
 addEventListener('resize', resize); resize();
 { // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
-  let lastH = innerHeight; const kick = () => { if (innerHeight !== lastH) { lastH = innerHeight; dispatchEvent(new Event('resize')); } };
+  const kick = () => {
+    if (innerWidth !== viewportWidth || innerHeight !== viewportHeight || DPR !== Math.min(2, devicePixelRatio || 1)) {
+      dispatchEvent(new Event('resize'));
+    }
+  };
   if (window.visualViewport) visualViewport.addEventListener('resize', kick);
   addEventListener('orientationchange', () => { for (const ms of [100, 350, 800]) setTimeout(kick, ms); });
   addEventListener('pageshow', kick); document.addEventListener('visibilitychange', () => setTimeout(kick, 200)); setInterval(kick, 1000); }
@@ -5411,6 +5419,9 @@ function releaseControls() {
 }
 addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => {
+  // Do not simulate the time spent away when animation frames resume.
+  last = performance.now();
+  acc = 0;
   if (document.hidden) {
     releaseControls();
     save();
@@ -5705,6 +5716,10 @@ import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
 function loop(now) {
+  if (document.hidden) {
+    requestAnimationFrame(loop);
+    return;
+  }
   if (started) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
