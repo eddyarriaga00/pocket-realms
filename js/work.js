@@ -45,6 +45,7 @@ export function initWork(api) {
 
   function start(id) {
     const J = JOBS[id]; if (!J) return;
+    if (hk && !cur) hikeEnd();
     if (cur) { toast(`Finish or quit your ${JOBS[cur.id].name.toLowerCase()} shift first.`); sfx('deny'); return; }
     if (J.car && !inCar()) { toast('Taxi shifts need a car. Walk up to any parked car and press Enter (or tap Drive).', 4200); sfx('deny'); return; }
     if (!city()) { toast('Jobs are in Aozora City, on Floor 1.'); sfx('deny'); return; }
@@ -75,8 +76,45 @@ export function initWork(api) {
     const J = JOBS[cur.id], n = Math.round(base * payK(cur.id)); give('coin', n, P.x, P.y - 30); gainXP(Math.round(J.xp * (0.7 + rank(cur.id) * 0.1))); cur.pay += n; W().earned = (W().earned || 0) + n;
     sfx('coin'); toast(`${J.ic} ${note} · +${cash(n)}`, 2600);
   }
+  // The open road (v0.92). Three things live along the country roads between the city and the towns:
+  // speed traps (a camera halfway down each road that pays for a fast pass, and remembers your best),
+  // hitchhikers (someone waving on the verge who wants a lift to the far end), and the scrapyards themselves.
+  const NN = api.N; let side = null, sideKey = null, trapCd = 0, lpx = 0, lpy = 0, hk = null, hkT = 10;
+  const rt = k => ({ x: (k % NN) + 1, y: Math.floor(k / NN) + 1 });
+  function perp(r, m) { const a = rt(r[Math.max(0, m - 4)]), b = rt(r[Math.min(r.length - 1, m + 4)]), L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }; }
+  function roadside() { const Hs = api.towns ? api.towns() : []; if (side && sideKey === Hs) return side; sideKey = Hs; side = [];
+    Hs.forEach((H, n) => { side.push({ id: 'scrap' + n, kind: 'scrap', n, x: H.i + 13.5, y: H.j - 3.4, yaw: 0, open: false });
+      const r = H.road; if (r && r.length > 40) { const m = r.length >> 1, c = rt(r[m]), p = perp(r, m); side.push({ id: 'cam' + n, kind: 'cam', n, name: H.name, rx: c.x, ry: c.y, x: c.x + p.x * 2.6, y: c.y + p.y * 2.6, yaw: Math.atan2(-p.x, -p.y), flash: 0 }); } });
+    return side; }
+  const TR = () => { const s = W(); s.trap ||= { best: {}, day: 0, hit: [] }; const d = hotDay(); if (s.trap.day !== d) { s.trap.day = d; s.trap.hit = []; } return s.trap; };
+  const HIKE = [['Going my way? Brilliant.', 'I have been stood there an hour.'], ['You are a lifesaver.', 'Nice wheels, by the way.'], ['Mind the potholes, yeah?', 'My nan lives just up here.'], ['Missed the last bus. Again.', 'Do you always drive like this?']];
+  function hikeEnd(msg) { if (!hk) return; hk.f.gone = true; extras = extras.filter(e => e !== hk.f); if (markOf() && markOf().hike) setMark(null); if (msg) toast(msg, 3200); hk = null; hkT = 45; hud.key = ''; }
+  function roadTick(dt) { const S = roadside(); if (!S.length) return; trapCd = Math.max(0, trapCd - dt); const px = P.x / T, py = P.y / T, Hs = api.towns(), d = hotDay(), car = api.carInfo && api.carInfo();
+    const jx = px - lpx, jy = py - lpy, jl = jx * jx + jy * jy, segD = (x, y) => { const u = jl > 1e-4 && jl < 100 ? Math.max(0, Math.min(1, ((x - lpx) * jx + (y - lpy) * jy) / jl)) : 1; return Math.hypot(x - (px - jx * (1 - u)), y - (py - jy * (1 - u))); }; // a fast car can step right over the camera between frames
+    for (const s of S) { if (s.kind === 'scrap') { s.open = s.n === d % Hs.length; continue; } s.flash = Math.max(0, s.flash - dt);
+      if (trapCd || !car || car.boat || segD(s.rx, s.ry) > 2.8) continue; const kmh = Math.round(carSpeed() * 0.33); if (kmh < 45) continue;
+      const t = TR(), old = t.best[s.n] || 0, first = !t.hit.includes(s.n), rec = kmh > old; let n = 0; trapCd = 8; s.flash = 0.5; sfx('zap'); if (first) { t.hit.push(s.n); n += Math.round(kmh * 0.6); } if (rec) { t.best[s.n] = kmh; if (old) n += 30; }
+      if (n) { give('coin', n, P.x, P.y - 30); W().earned = (W().earned || 0) + n; gainXP(12); }
+      if (first || rec) banner('SPEED TRAP', `${kmh} KM/H`, `${s.name} road · ${rec ? (old ? 'new record' : 'first pass') : 'best ' + old} · ${cash(n)}`, 'level', 2400); else toast(`📸 ${kmh} km/h. Your best here is ${old}.`, 2200); save(); }
+    lpx = px; lpy = py;
+    if (cur) { if (hk) hikeEnd(); return; }
+    if (!hk) { hkT -= dt; if (hkT > 0) return; hkT = 7; if (!car || car.boat || car.air) return; let bd = 16, bh = null, bk = 0;
+      for (const H of Hs) { const r = H.road; if (!r || r.length < 60) continue; for (let k = 14; k < r.length - 10; k += 4) { const q = rt(r[k]), dd = Math.hypot(q.x - px, q.y - py); if (dd < bd) { bd = dd; bh = H; bk = k; } } }
+      if (!bh || Math.random() < 0.35) return; const r = bh.road, opts = []; for (const sgn of [-1, 1]) { const k = bk + sgn * (18 + ((Math.random() * 14) | 0)); if (k < 14 || k > r.length - 10) continue; const q = rt(r[k]), dd = Math.hypot(q.x - px, q.y - py); if (dd > 12 && dd < 44) opts.push(k); }
+      if (!opts.length) return; const k = opts[(Math.random() * opts.length) | 0], q = rt(r[k]), p = perp(r, k), f = { x: (q.x + p.x * 2.1) * T, y: (q.y + p.y * 2.1) * T, look: LOOK(), name: 'Hitchhiker', wave: true };
+      extras.push(f); hk = { stage: 'wait', f, H: bh, k }; toast('🧳 Someone is thumbing a lift up the road. Pull over beside them.', 3800); return; }
+    const f = hk.f, fd = Math.hypot(P.x - f.x, P.y - f.y) / T;
+    if (hk.stage === 'wait') { if (!extras.includes(f) || fd > 64) { hikeEnd(); hkT = 12; return; }
+      if (car && !car.boat && fd < 3.4 && carSpeed() < 60) { const r = hk.H.road, town = hk.k < r.length / 2, at = town ? { x: hk.H.i + 0.5, y: hk.H.j + 0.5 } : rt(r[2]); f.gone = true; extras = extras.filter(e => e !== f);
+        hk.stage = 'ride'; hk.at = at; hk.from = { x: px, y: py }; hk.where = town ? hk.H.name : 'Aozora City'; hk.t = 0; hk.out = 0; hk.hits = crashes(); hk.line = HIKE[(Math.random() * HIKE.length) | 0]; chat('Hitchhiker', `${hk.where}, please. ${hk.line[0]}`); sfx('door'); setMark({ x: at.x, y: at.y, hike: 1, label: 'Drop-off · ' + hk.where }); hud.key = ''; } return; }
+    hk.t += dt; if (!hk.said && hk.t > 10) { hk.said = 1; chat('Hitchhiker', hk.line[1]); }
+    if (!car) { hk.out += dt; if (hk.out > 15) { hikeEnd('Your passenger got tired of waiting and walked.'); sfx('deny'); } return; } hk.out = 0;
+    if (Math.hypot(px - hk.at.x, py - hk.at.y) < 4.6 && carSpeed() < 60) { const dist = Math.hypot(hk.at.x - hk.from.x, hk.at.y - hk.from.y), bumps = crashes() - hk.hits, tip = bumps ? 0 : 12, n = Math.round(22 + dist * 0.5 + tip);
+      give('coin', n, P.x, P.y - 30); gainXP(22); addGp(2); const s = W(); s.earned = (s.earned || 0) + n; s.hikes = (s.hikes || 0) + 1; sfx('coin'); chat('Hitchhiker', bumps ? 'Thanks. I think.' : 'Smooth ride. Here, for the fuel.');
+      banner('LIFT GIVEN', hk.where.toUpperCase(), `${cash(n)}${tip ? ' · smooth ride tip' : ''} · ${s.hikes} lift${s.hikes > 1 ? 's' : ''} given`, 'level', 2400); hikeEnd(); save(); } }
+
   function tick(dt) {
-    hotTick(); if (!cur) return; const J = JOBS[cur.id]; cur.t += dt;
+    hotTick(); roadTick(dt); if (!cur) return; const J = JOBS[cur.id]; cur.t += dt;
     if (J.car && !inCar() && cur.stage === 'drop') { cur.out = (cur.out || 0) + dt; if (cur.out > 12) { toast('Your fare got out and walked. Shift over.', 3600); sfx('deny'); quit(true); return; } } else cur.out = 0;
     const slow = !inCar() || carSpeed() < 60;
     if (cur.id === 'courier') {
@@ -111,6 +149,7 @@ export function initWork(api) {
 
   // the job line under the directions: what to do now, how many stops, and the clock when it matters
   function status() {
+    if (!cur && hk && hk.stage === 'ride') return { ic: '🧳', col: '#7fd6ff', text: 'Drive the hitchhiker', where: hk.where, step: '', time: null, late: false };
     if (!cur) return null; const J = JOBS[cur.id], tm = cur.stage === 'drop' && (cur.limit || cur.par) ? Math.max(0, Math.ceil((cur.limit || cur.par) - cur.t)) : null;
     return { ic: J.ic, col: J.col, text: cur.label, where: cur.where, step: `${cur.n + 1}/${J.stops}`, time: tm, late: cur.limit && cur.t > cur.limit };
   }
@@ -127,6 +166,9 @@ export function initWork(api) {
       ${(() => { const h = hot(); if (!h.at) return ''; return `<div class="wjob" style="--c:#ff6ad5"><div class="wj-top"><i>🔧</i><div><b>Hot list</b><small>${esc(h.where)} scrapyard · ${h.done.length}/3 today</small></div></div>
         <p>Wanted today: ${h.list.map(id => h.done.includes(id) ? `<s>${HOT[id][0]}</s>` : `<b>${HOT[id][0]}</b> ${cash(HOT[id][1])}`).join(' · ')}. Take one off the street and drive it out there. Dents cost you.</p>
         <div class="wj-foot"><span>Not your own cars · +${cash(120)} for all three</span><button data-whot>Route</button></div></div>`; })()}
+      ${(() => { const C = roadside().filter(q => q.kind === 'cam'); if (!C.length) return ''; const t = TR(); return `<div class="wjob" style="--c:#7fd6ff"><div class="wj-top"><i>📸</i><div><b>Speed traps</b><small>${t.hit.length}/${C.length} paid today · ${s.hikes || 0} lifts given</small></div></div>
+        <p>${C.map(q => `${esc(q.name)} road <b>${t.best[q.n] ? t.best[q.n] + ' km/h' : 'no pass yet'}</b>`).join(' · ')}. A camera stands halfway down each country road: pass it flat out. Hitchhikers wave from the verge out there too.</p>
+        <div class="wj-foot"><span>First pass a day pays · records pay extra</span><button data-wtrap>Nearest</button></div></div>`; })()}
       ${Object.entries(JOBS).map(([id, J]) => card(id, J)).join('')}</div>`;
   }
   function viewGps(places) {
@@ -138,11 +180,12 @@ export function initWork(api) {
     const t = e.target;
     const s = t.closest('[data-wstart]'); if (s) { start(s.dataset.wstart); return 'close'; }
     if (t.closest('[data-wq]')) { quit(); return 'render'; }
+    if (t.closest('[data-wtrap]')) { const C = roadside().filter(q => q.kind === 'cam').sort((a, b) => Math.hypot(a.rx - P.x / T, a.ry - P.y / T) - Math.hypot(b.rx - P.x / T, b.ry - P.y / T))[0]; if (C) { setMark({ x: C.rx, y: C.ry, label: C.name + ' speed trap' }); sfx('quest'); toast(`Route set: ${C.name} speed trap`); } return 'close'; }
     if (t.closest('[data-whot]')) { const h = hot(); if (h.at) { setMark({ x: h.at.x, y: h.at.y, hot: 1, label: h.where + ' scrapyard' }); sfx('quest'); toast(`Route set: ${h.where} scrapyard`); } return 'close'; }
     if (t.closest('[data-wroute]')) { if (cur) mark(cur.at.x, cur.at.y, cur.label); return 'close'; }
     if (t.closest('[data-gclear]')) { setMark(null); sfx('ui'); return 'render'; }
     const g = t.closest('[data-gto]'); if (g) { const p = places[+g.dataset.gto]; if (p) { setMark({ x: p.x, y: p.y, label: p.name }); sfx('quest'); toast(`Route set: ${p.name}`); } return 'close'; }
     return null;
   }
-  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, get extras() { return extras; }, get cur() { return cur; }, JOBS };
+  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, roadside, get hike() { return hk; }, traps: () => TR(), get extras() { return extras; }, get cur() { return cur; }, JOBS };
 }
