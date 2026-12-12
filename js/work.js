@@ -101,9 +101,9 @@ export function initWork(api) {
     const jx = px - lpx, jy = py - lpy, jl = jx * jx + jy * jy, segD = (x, y) => { const u = jl > 1e-4 && jl < 100 ? Math.max(0, Math.min(1, ((x - lpx) * jx + (y - lpy) * jy) / jl)) : 1; return Math.hypot(x - (px - jx * (1 - u)), y - (py - jy * (1 - u))); }; // a fast car can step right over the camera between frames
     for (const s of S) { if (s.kind === 'scrap') { s.open = s.n === d % Hs.length; continue; } if (s.kind === 'sign' || s.kind === 'pad') continue;
       if (s.kind === 'gas') { s.busy = Math.max(0, s.busy - dt); const near = car && !car.boat && Math.hypot(px - s.px, py - s.py) < 3.2; if (!near) { s.told = 0; continue; } if (s.busy || carSpeed() > 40) continue; const hp = car.hp ?? 100;
-        if (hp >= 96) { if (!s.told) { s.told = 1; toast('⛽ Tank is full and nothing needs fixing. Safe travels.', 2600); } continue; } const cost = 10 + Math.round((100 - hp) * 0.7), have = P.inv.coin || 0;
+        if (hp >= 96) { if (!s.told) { s.told = 1; toast('⛽ Tank is full and nothing needs fixing. Safe travels.', 2600); } continue; } const mine = api.owns && api.owns(s.id), cost = mine ? 0 : 10 + Math.round((100 - hp) * 0.7), have = P.inv.coin || 0;
         if (have < cost) { if (!s.told) { s.told = 1; toast(`⛽ A fill and fix is ${cash(cost)}. You are short.`, 3000); sfx('deny'); } continue; }
-        P.inv.coin = have - cost; car.hp = 100; s.busy = 6; s.told = 1; sfx('craft'); banner('PIT STOP', 'GOOD AS NEW', `Filled up and fixed for ${cash(cost)}`, 'level', 2200); const st = W(); st.pits = (st.pits || 0) + 1; save(); continue; }
+        P.inv.coin = have - cost; car.hp = 100; s.busy = 6; s.told = 1; sfx('craft'); banner('PIT STOP', 'GOOD AS NEW', mine ? 'On the house: it is your station' : `Filled up and fixed for ${cash(cost)}`, 'level', 2200); const st = W(); st.pits = (st.pits || 0) + 1; save(); continue; }
       s.flash = Math.max(0, s.flash - dt);
       if (trapCd || !car || car.boat || segD(s.rx, s.ry) > 2.8) continue; const kmh = Math.round(carSpeed() * 0.33); if (kmh < 45) continue;
       const t = TR(), old = t.best[s.n] || 0, first = !t.hit.includes(s.n), rec = kmh > old; let n = 0; trapCd = 8; s.flash = 0.5; sfx('zap'); if (first) { t.hit.push(s.n); n += Math.round(kmh * 0.6); } if (rec) { t.best[s.n] = kmh; if (old) n += 30; }
