@@ -79,7 +79,7 @@ export function initWork(api) {
   // The open road (v0.92). Three things live along the country roads between the city and the towns:
   // speed traps (a camera halfway down each road that pays for a fast pass, and remembers your best),
   // hitchhikers (someone waving on the verge who wants a lift to the far end), and the scrapyards themselves.
-  const NN = api.N; let side = null, sideKey = null, trapCd = 0, lpx = 0, lpy = 0, hk = null, hkT = 10;
+  const NN = api.N; let forceEv = null, side = null, sideKey = null, trapCd = 0, lpx = 0, lpy = 0, hk = null, hkT = 10;
   const rt = k => ({ x: (k % NN) + 1, y: Math.floor(k / NN) + 1 });
   function perp(r, m) { const a = rt(r[Math.max(0, m - 4)]), b = rt(r[Math.min(r.length - 1, m + 4)]), L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }; }
   function roadside() { const Hs = api.towns ? api.towns() : []; if (side && sideKey === Hs) return side; sideKey = Hs; side = [];
@@ -107,8 +107,12 @@ export function initWork(api) {
     if (cur) { if (hk) hikeEnd(); return; }
     if (!hk) { hkT -= dt; if (hkT > 0) return; hkT = 7; if (!car || car.boat || car.air) return; let bd = 16, bh = null, bk = 0;
       for (const H of Hs) { const r = H.road; if (!r || r.length < 60) continue; for (let k = 14; k < r.length - 10; k += 4) { const q = rt(r[k]), dd = Math.hypot(q.x - px, q.y - py); if (dd < bd) { bd = dd; bh = H; bk = k; } } }
-      if (!bh || Math.random() < 0.35) return; const r = bh.road, opts = []; for (const sgn of [-1, 1]) { const k = bk + sgn * (18 + ((Math.random() * 14) | 0)); if (k < 14 || k > r.length - 10) continue; const q = rt(r[k]), dd = Math.hypot(q.x - px, q.y - py); if (dd > 12 && dd < 44) opts.push(k); }
-      if (!opts.length) return; const k = opts[(Math.random() * opts.length) | 0], q = rt(r[k]), p = perp(r, k), f = { x: (q.x + p.x * 2.1) * T, y: (q.y + p.y * 2.1) * T, look: LOOK(), name: 'Hitchhiker', wave: true };
+      if (!bh || (!forceEv && Math.random() < 0.35)) return; const r = bh.road, opts = []; for (const sgn of [-1, 1]) { const k = bk + sgn * (18 + ((Math.random() * 14) | 0)); if (k < 14 || k > r.length - 10) continue; const q = rt(r[k]), dd = Math.hypot(q.x - px, q.y - py); if (dd > 12 && dd < 44) opts.push(k); }
+      if (!opts.length) return; const k = opts[(Math.random() * opts.length) | 0], q = rt(r[k]), p = perp(r, k), roll = forceEv ? { cargo: 0.1, ambush: 0.3, hike: 0.9 }[forceEv] : Math.random(); forceEv = null;
+      if (roll < 0.24 && api.dropCash) { let tot = 0; for (let i = 0; i < 4; i++) { const kk = Math.max(14, Math.min(r.length - 10, k + (i - 1) * 2)), qq = rt(r[kk]), v = i === 3 ? 40 + ((Math.random() * 50) | 0) : 10 + ((Math.random() * 5) | 0) * 5, sd = (i % 2 ? 1 : -1) * (0.4 + Math.random() * 1.3); tot += v; api.dropCash((qq.x + p.x * sd) * T, (qq.y + p.y * sd) * T, v, i === 3); }
+        toast('📦 A delivery van shed part of its load on the road ahead.', 3600); W().finds = (W().finds || 0) + 1; hkT = 60; return; }
+      if (roll < 0.46 && api.ambush && api.ambush(q.x * T, q.y * T)) { toast('🚨 Bandits are blocking the road ahead. Drive on by, or get out and clear them.', 4200); sfx('lock'); hkT = 80; return; }
+      const f = { x: (q.x + p.x * 2.1) * T, y: (q.y + p.y * 2.1) * T, look: LOOK(), name: 'Hitchhiker', wave: true };
       extras.push(f); hk = { stage: 'wait', f, H: bh, k }; toast('🧳 Someone is thumbing a lift up the road. Pull over beside them.', 3800); return; }
     const f = hk.f, fd = Math.hypot(P.x - f.x, P.y - f.y) / T;
     if (hk.stage === 'wait') { if (!extras.includes(f) || fd > 64) { hikeEnd(); hkT = 12; return; }
@@ -198,5 +202,5 @@ export function initWork(api) {
     const g = t.closest('[data-gto]'); if (g) { const p = places[+g.dataset.gto]; if (p) { setMark({ x: p.x, y: p.y, label: p.name }); sfx('quest'); toast(`Route set: ${p.name}`); } return 'close'; }
     return null;
   }
-  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, roadside, get hike() { return hk; }, traps: () => TR(), get extras() { return extras; }, get cur() { return cur; }, JOBS };
+  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, roadside, get hike() { return hk; }, roadEvent: k => { forceEv = k; hkT = 0; }, traps: () => TR(), get extras() { return extras; }, get cur() { return cur; }, JOBS };
 }

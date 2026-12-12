@@ -104,7 +104,7 @@ export function oakGeo(pal, seed = 1, cols = pal.oak) {
   return join(parts);
 }
 // leaf colours for the groves, the same on every floor but the burnt one
-export const LEAF = { maple: ['#a03a1a', '#e8742a', '#ffc24a'], blossom: ['#d0608f', '#f7a3c6', '#ffe3f0'], birch: ['#6aa838', '#a9d455', '#e6f08a'], willow: ['#2f6a40', '#5fa052', '#a6d070'] };
+export const LEAF = { maple: ['#8a1f2e', '#d8405a', '#ff8fa0'], blossom: ['#d0608f', '#f7a3c6', '#ffe3f0'], birch: ['#3f8f6a', '#6fc49a', '#c8f0dc'], willow: ['#2f6a40', '#5fa052', '#a6d070'] };
 export function birchGeo(pal, seed = 1, cols = LEAF.birch) { // a slim white trunk barred with black, a light airy crown
   const r = rnd(seed * 457 + 3), parts = [];
   parts.push(tag(flat(paint(place(new T.CylinderGeometry(0.07, 0.12, 2.9, 7, 6), 0, 1.45, 0, 1, 1, 1, 0, 0, 0.04), (x, y) => h2(Math.floor(y * 7), seed) > 0.72 && h2(x * 30, y * 7) > 0.35 ? mixc('#2a2a30', '#2a2a30', 0) : mixc('#e8e6de', '#ffffff', h2(x * 9, y * 5)))), SURF.bark));

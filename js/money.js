@@ -64,7 +64,8 @@ export function initMoney(api) {
     for (const q of drops) if (Math.hypot(q.x - P.x, q.y - P.y) < reach) { q.t = 0; const n = Math.round(q.v * (1 + bagBonus())); P.inv.coin = (P.inv.coin || 0) + n; P.stats.found = (P.stats.found || 0) + n;
       sfx('coin'); burst(q.x, q.y - 6, BANK_COL, 12, 40, 0.5, -30); float(q.x, q.y - 26, `${q.wal ? '👛 A dropped wallet' : '💵 Cash'} +$${n}`, BANK_COL, q.wal); if (q.wal) toast(`👛 Someone dropped their wallet: $${n} inside.`, 2000); save(); }
   }
-  return { tick, near, open, close, isOpen, list, get drops() { return drops; }, get bank() { return B().bal; },
+  const drop = (x, y, v, wal) => { if (floor() !== 1) return; drops.push({ id: nid++, x, y, v, wal: !!wal, t: 240 }); }; // something left lying outside the city (spilled cargo on a country road)
+  return { tick, near, open, close, isOpen, list, drop, get drops() { return drops; }, get bank() { return B().bal; },
     // the hospital bill: a slice of the wallet, never the bank
     bill(frac, cap) { const n = Math.min(cap, Math.floor((P.inv.coin || 0) * frac)); if (n > 0) P.inv.coin -= n; return n; } };
 }
