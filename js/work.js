@@ -84,14 +84,21 @@ export function initWork(api) {
   function perp(r, m) { const a = rt(r[Math.max(0, m - 4)]), b = rt(r[Math.min(r.length - 1, m + 4)]), L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }; }
   function roadside() { const Hs = api.towns ? api.towns() : []; if (side && sideKey === Hs) return side; sideKey = Hs; side = [];
     Hs.forEach((H, n) => { side.push({ id: 'scrap' + n, kind: 'scrap', n, x: H.i + 13.5, y: H.j - 3.4, yaw: 0, open: false });
-      const r = H.road; if (r && r.length > 40) { const m = r.length >> 1, c = rt(r[m]), p = perp(r, m); side.push({ id: 'cam' + n, kind: 'cam', n, name: H.name, rx: c.x, ry: c.y, x: c.x + p.x * 2.6, y: c.y + p.y * 2.6, yaw: Math.atan2(-p.x, -p.y), flash: 0 }); } });
+      const r = H.road; if (r && r.length > 40) { const m = r.length >> 1, c = rt(r[m]), p = perp(r, m); side.push({ id: 'cam' + n, kind: 'cam', n, name: H.name, rx: c.x, ry: c.y, x: c.x + p.x * 2.6, y: c.y + p.y * 2.6, yaw: Math.atan2(-p.x, -p.y), flash: 0 });
+        const km = k => ((r.length - k) * 0.012).toFixed(1); for (const k of [16, r.length - 22]) { const q = rt(r[k]), pp = perp(r, k), sd = k < r.length / 2 ? -1 : 1; side.push({ id: 'sign' + n + '_' + k, kind: 'sign', n, x: q.x + pp.x * 2.3 * sd, y: q.y + pp.y * 2.3 * sd, yaw: Math.atan2(pp.y * sd, -pp.x * sd) + (sd < 0 ? 0 : Math.PI), text: k < r.length / 2 ? H.name : 'Aozora City', sub: k < r.length / 2 ? km(k) + ' km' : (k * 0.012).toFixed(1) + ' km' }); }
+        if (r.length > 80) { const k = Math.round(r.length * 0.32), q = rt(r[k]), pp = perp(r, k); side.push({ id: 'gas' + n, kind: 'gas', n, name: H.name, x: q.x - pp.x * 5.2, y: q.y - pp.y * 5.2, px: q.x - pp.x * 3.4, py: q.y - pp.y * 3.4, yaw: Math.atan2(pp.x, pp.y), busy: 0 }); } } });
     return side; }
   const TR = () => { const s = W(); s.trap ||= { best: {}, day: 0, hit: [] }; const d = hotDay(); if (s.trap.day !== d) { s.trap.day = d; s.trap.hit = []; } return s.trap; };
   const HIKE = [['Going my way? Brilliant.', 'I have been stood there an hour.'], ['You are a lifesaver.', 'Nice wheels, by the way.'], ['Mind the potholes, yeah?', 'My nan lives just up here.'], ['Missed the last bus. Again.', 'Do you always drive like this?']];
   function hikeEnd(msg) { if (!hk) return; hk.f.gone = true; extras = extras.filter(e => e !== hk.f); if (markOf() && markOf().hike) setMark(null); if (msg) toast(msg, 3200); hk = null; hkT = 45; hud.key = ''; }
   function roadTick(dt) { const S = roadside(); if (!S.length) return; trapCd = Math.max(0, trapCd - dt); const px = P.x / T, py = P.y / T, Hs = api.towns(), d = hotDay(), car = api.carInfo && api.carInfo();
     const jx = px - lpx, jy = py - lpy, jl = jx * jx + jy * jy, segD = (x, y) => { const u = jl > 1e-4 && jl < 100 ? Math.max(0, Math.min(1, ((x - lpx) * jx + (y - lpy) * jy) / jl)) : 1; return Math.hypot(x - (px - jx * (1 - u)), y - (py - jy * (1 - u))); }; // a fast car can step right over the camera between frames
-    for (const s of S) { if (s.kind === 'scrap') { s.open = s.n === d % Hs.length; continue; } s.flash = Math.max(0, s.flash - dt);
+    for (const s of S) { if (s.kind === 'scrap') { s.open = s.n === d % Hs.length; continue; } if (s.kind === 'sign') continue;
+      if (s.kind === 'gas') { s.busy = Math.max(0, s.busy - dt); const near = car && !car.boat && Math.hypot(px - s.px, py - s.py) < 3.2; if (!near) { s.told = 0; continue; } if (s.busy || carSpeed() > 40) continue; const hp = car.hp ?? 100;
+        if (hp >= 96) { if (!s.told) { s.told = 1; toast('⛽ Tank is full and nothing needs fixing. Safe travels.', 2600); } continue; } const cost = 10 + Math.round((100 - hp) * 0.7), have = P.inv.coin || 0;
+        if (have < cost) { if (!s.told) { s.told = 1; toast(`⛽ A fill and fix is ${cash(cost)}. You are short.`, 3000); sfx('deny'); } continue; }
+        P.inv.coin = have - cost; car.hp = 100; s.busy = 6; s.told = 1; sfx('craft'); banner('PIT STOP', 'GOOD AS NEW', `Filled up and fixed for ${cash(cost)}`, 'level', 2200); const st = W(); st.pits = (st.pits || 0) + 1; save(); continue; }
+      s.flash = Math.max(0, s.flash - dt);
       if (trapCd || !car || car.boat || segD(s.rx, s.ry) > 2.8) continue; const kmh = Math.round(carSpeed() * 0.33); if (kmh < 45) continue;
       const t = TR(), old = t.best[s.n] || 0, first = !t.hit.includes(s.n), rec = kmh > old; let n = 0; trapCd = 8; s.flash = 0.5; sfx('zap'); if (first) { t.hit.push(s.n); n += Math.round(kmh * 0.6); } if (rec) { t.best[s.n] = kmh; if (old) n += 30; }
       if (n) { give('coin', n, P.x, P.y - 30); W().earned = (W().earned || 0) + n; gainXP(12); }
