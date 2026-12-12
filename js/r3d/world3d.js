@@ -121,7 +121,7 @@ export async function createR3D(G) {
       vec2 aw = ip.xz - uP.xz; float d = length(aw); transformed.xz += normalize(aw + 0.001) * max(0.0, 1.0 - d / 0.9) * 0.5 * k;
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
-  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null;
+  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null, roadRib = null, roadTex = null;
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
@@ -252,6 +252,7 @@ export async function createR3D(G) {
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
+    if (roadRib) { land.remove(roadRib); roadRib.geometry.dispose(); roadRib = null; } roadRib = countryRoads(); if (roadRib) land.add(roadRib);
     if (cityW) { land.remove(cityW); cityW.geometry.dispose(); cityW = null; } if (CY) { cityW = cityWires(CY); land.add(cityW); } if (sigFx) { land.remove(sigFx.g); sigFx = null; } if (CY) { sigFx = citySignals(CY); land.add(sigFx.g); } makeTraffic(); makeWalkers();
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
@@ -460,6 +461,18 @@ export async function createR3D(G) {
       const cnt = mobile ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); m.visible = false; scene.add(m);
         traffic.push({ m, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
+  // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
+  function roadPath(rd) { const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]); return raw.map((p, i) => { let x = 0, z = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(raw.length - 1, i + 3); q++) { x += raw[q][0]; z += raw[q][1]; c++; } return [x / c, z / c]; }); }
+  function countryRoads() { const Hs = world.town && world.town.hamlets; if (!Hs || !Hs.length) return null; const pos = [], uv = [], idx = []; let vi = 0;
+    for (const H of Hs) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = roadPath(rd), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
+      let len = 0, first = true; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        for (const s of [-1.3, -0.45, 0.45, 1.3]) { const x = pts[i][0] - tz * s, z = pts[i][1] + tx * s; pos.push(x, hRaw(x, z) + 0.06, z); uv.push((s + 1.3) / 2.6, len / 4); }
+        if (!first) { const o = vi - 4; for (let q = 0; q < 3; q++) idx.push(o + q, o + q + 1, vi + q, o + q + 1, vi + q + 1, vi + q); } first = false; vi += 4; } }
+    if (!idx.length) return null;
+    if (!roadTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#3c404b'; x.fillRect(0, 0, 128, 256); for (let k = 0; k < 900; k++) { x.fillStyle = k % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)'; x.fillRect(Math.random() * 128, Math.random() * 256, 2, 2); }
+      x.fillStyle = '#d9dde6'; x.fillRect(6, 0, 4, 256); x.fillRect(118, 0, 4, 256); x.fillRect(62, 20, 4, 96); x.fillRect(62, 148, 4, 96); roadTex = new T.CanvasTexture(c); roadTex.colorSpace = T.SRGBColorSpace; roadTex.wrapT = T.RepeatWrapping; roadTex.anisotropy = 8; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: roadTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m; }
   const ROADM = ['sedan', 'suv', 'van', 'truck', 'hatchback-sports', 'sedan-sports', 'suv-luxury'];
   function tickRoadCar(c, dt, px, pz, P) { const Q = c.road, n = Q.length;
     if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) return; c.gone = 0; const a = Q[10], b = Q[n - 11], farA = Math.hypot(a[0] - px, a[1] - pz) > Math.hypot(b[0] - px, b[1] - pz); c.s = farA ? 10 : n - 11; c.dir = farA ? 1 : -1; c.v = c.top;

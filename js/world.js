@@ -220,6 +220,7 @@ export function genWorld(seed, floor = 1) {
       for (let st = end; st >= 0; st = from[st]) { const k = st >> 2; H.road.push(k); pave(k % N, (k / N) | 0); }
       { const [vert, sd, sc] = g; for (let o = EXT + 1; o <= EXT + 3; o++) for (const a of [-1, 0]) { const i = vert ? si + sd * o - (sd < 0 ? 1 : 0) * 0 : si + sc + a, j = vert ? sj + sc + a : sj + sd * o; if (landT(i, j) || tiles[j * N + i] === SHORE) { road[j * N + i] = 3; lot[j * N + i] = lot[j * N + i] || 1; } } } // through the city's outer sidewalk to the street
       pave(s0 % N, (s0 / N) | 0); pave(s0 % N, ((s0 / N) | 0) - 1); H.len = H.road.length;
+      for (const k0 of H.road) { const x0 = k0 % N, y0 = (k0 / N) | 0; for (let b = -3; b <= 4; b++) for (let a = -3; a <= 4; a++) { const x = x0 + a, y = y0 + b, k = y * N + x; if (x < 3 || y < 3 || x > N - 4 || y > N - 4 || tiles[k] !== STONE || lot[k] === 2 || (a - 0.5) ** 2 + (b - 0.5) ** 2 > 13) continue; tiles[k] = GRASS; biome[k] = BIOME.MEADOW; } } // open the cutting out, so the road runs through a valley and not a trench
     }
   }
   const ash = floor === 2;
