@@ -200,6 +200,18 @@ const QUESTS = [
   { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
 ];
 const FEATS = [
+  ['biz1', 'Open for business', 'Buy your first business in the Empire app', () => Object.keys((P.stats.emp || {}).own || {}).length >= 1],
+  ['biz5', 'Tycoon', 'Own 5 businesses', () => Object.keys((P.stats.emp || {}).own || {}).length >= 5],
+  ['bizAll', 'Island mogul', 'Own all 15 businesses', () => Object.keys((P.stats.emp || {}).own || {}).length >= 15],
+  ['zone1', 'New management', 'Take a town from its crew', () => Object.keys((P.stats.zones || {}).own || {}).length >= 1],
+  ['zoneAll', 'Ruler of the island', 'Hold all four towns', () => Object.keys((P.stats.zones || {}).own || {}).length >= 4],
+  ['dive1', 'Leap of faith', 'Skydive from the helicopter', () => ((P.stats.dive || {}).n || 0) >= 1],
+  ['diveBull', 'Dead centre', 'Land a skydive on the bullseye', () => ((P.stats.dive || {}).bull || 0) >= 1],
+  ['hoops7', 'Sharpshooter', 'Score 7 of 10 at a basketball court', () => ((P.stats.hoops || {}).best || 0) >= 7],
+  ['hoops10', 'Nothing but net', 'Score a perfect 10 at a basketball court', () => ((P.stats.hoops || {}).best || 0) >= 10],
+  ['style2k', 'Show-off', 'Bank a 2,000 point style run in a car', () => ((P.stats.style || {}).best || 0) >= 2000],
+  ['miss25', 'Paint trader', 'Pull off 25 near misses in traffic', () => ((P.stats.style || {}).miss || 0) >= 25],
+  ['airtaxi', 'Captain', 'Finish 3 air taxi shifts', () => ((((P.stats.work || {}).done) || {}).air || 0) >= 3],
   ['trial', 'Delver', 'Clear a trial', () => (P.stats.trials || 0) >= 1],
   ['duel', 'Duelist', 'Win a duel against a wanderer', () => (P.stats.duels || 0) >= 1],
   ['friends5', 'Social butterfly', 'Make 5 friends', () => Object.keys((P.stats.soc || {}).fr || {}).length >= 5],
@@ -3333,7 +3345,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v1.6.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v1.7.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4328,6 +4340,8 @@ function garageView() {
     : `<div class="rcard" style="--c:#ff4f9a"><div class="rinfo"><b>Kaze 600 · sport bike</b><span>Fastest off the line in Aozora. Hit a wall hard and you go over the bars</span><small>Yours for good: summon it from here</small></div><button class="rgo" data-g="buybike">${cash(400)}</button></div>`);
   rows.push(P.stats.jetskiOwn ? `<div class="rcard" style="--c:#3de8ff"><div class="rinfo"><b>Nami jet ski</b><span>${P.car && P.car.boat ? 'riding now' : 'the bay, lakes and the river'}</span><small>Launch it from any shore</small></div><button class="rgo" data-g="jetski">${P.car && P.car.boat ? 'Moor' : 'Launch'}</button></div>`
     : `<div class="rcard" style="--c:#3de8ff"><div class="rinfo"><b>Nami jet ski</b><span>Carve up Blue Bay: spray, wake and a drifting stern</span><small>Yours for good: launch it from any shore</small></div><button class="rgo" data-g="buyjet">${cash(300)}</button></div>`);
+  rows.push(EMPIRE.owns('air') ? `<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>Skyline helicopter</b><span>${PK.heli ? 'Flying now' : 'Yours: it comes to you anywhere outdoors'}</span><small>Jump climbs · Land sets down · Skydive from up high</small></div><button class="rgo" data-g="heli"${PK.heli ? ' disabled' : ''}>${PK.heli ? 'Flying' : 'Call'}</button></div>`
+    : `<div class="rcard" style="--c:#ff6ad5"><div class="rinfo"><b>Helicopter</b><span>Hire one at any helipad for $${HELI_FARE}</span><small>Buy Skyline Air in the Empire app to call it anywhere, free</small></div><button class="rgo" data-g="heli">Empire</button></div>`);
   if (mounts.some(m => m !== 'dragon')) rows.push(`<div class="rcard" style="--c:#8fd3ff"><div class="rinfo"><b>Mount</b><span>${P.riding ? 'Riding now' : 'Whistle for your ride'}</span></div><button class="rgo" data-g="mount">${P.riding ? 'Dismount' : 'Ride'}</button></div>`);
   if (mounts.includes('dragon')) rows.push(`<div class="rcard" style="--c:#3fbfb0"><div class="rinfo"><b>Sky dragon</b><span>Over the city and the hills</span></div><button class="rgo" data-g="dragon">Fly</button></div>`);
   return `<div class="race-app"><div class="rhead"><b>Garage</b><span>${P.stats.tuned || 0} tune-ups</span></div>${rows.join('')}</div>`;
@@ -4335,6 +4349,8 @@ function garageView() {
 function garageGo(k) {
   sfx('ui');
   if (k === 'motors') { phView = 'motors'; motorsAt = null; renderPhoneApp(); return; }
+  if (k === 'heli') { if (!EMPIRE.owns('air')) { phView = 'biz'; renderPhoneApp(); return; } if (FLOOR !== 1 || indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside || P.car || P.riding || P.pk || boss || P.swim) { toast('Your helicopter can only pick you up outdoors, on foot.'); sfx('deny'); return; }
+    closePhone(); if (PK.fly(true, true)) { P.stats.heli = (P.stats.heli || 0) + 1; banner('SKYLINE AIR', 'YOUR HELICOPTER', 'Stick to steer · Jump to climb · Land to set down anywhere', 'level', 2800); } return; }
   if (k.startsWith('car:')) { const L = myCars(), i = +k.slice(4); if (!L[i]) return; if (P.car) { toast('Get out of the car first.'); sfx('deny'); return; } P.stats.carSel = i; P.stats.myCar = L[i]; k = 'car'; }
   if (k === 'car') { if (P.car) { toast('You are already driving.'); sfx('deny'); return; } if (FLOOR !== 1) { toast('Your car is back in Aozora, on the first floor.'); sfx('deny'); return; }
     const o = TUNE.deliver(); if (!o || typeof o === 'string') { toast('No street close enough. Head into the city.'); sfx('deny'); return; } closePhone(); toast(`Your ${CAR_NAME[o.model] || 'car'} is parked nearby. It is on your map.`, 2600); sfx('door'); return; }
