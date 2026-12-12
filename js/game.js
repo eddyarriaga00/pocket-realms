@@ -498,6 +498,11 @@ function walkIn(dx, dy, dt) {
 const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
 
 /* ---------- input ---------- */
+let graphicsDialog = null;
+addEventListener('keydown', event => {
+  if (graphicsDialog) event.stopImmediatePropagation();
+}, true);
+
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
 const BINDS = [['up', 'Move up', 'KeyW'], ['down', 'Move down', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['attack', 'Attack', 'Space'], ['dash', 'Dash', 'ShiftLeft'],
@@ -5715,8 +5720,37 @@ import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
+// A lost drawing surface must not leave the player acting in a blank world.
+addEventListener('webglcontextlost', event => {
+  if (event.target.id !== 'gl') return;
+  event.preventDefault();
+  if (graphicsDialog) return;
+  releaseControls();
+  if (ptrLocked()) document.exitPointerLock();
+  save();
+  const dialog = graphicsDialog = document.createElement('dialog');
+  dialog.id = 'graphicsRecovery';
+  dialog.setAttribute('aria-labelledby', 'graphicsTitle');
+  dialog.innerHTML = '<h2 id="graphicsTitle">Restoring graphics…</h2><p></p>';
+  dialog.querySelector('p').textContent = saveWarning
+    ? 'Paused. Progress could not be saved. Keep this tab open while graphics recover.'
+    : 'Paused. Play will resume automatically. If this takes too long, reload the page.';
+  dialog.addEventListener('cancel', e => e.preventDefault());
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}, true);
+addEventListener('webglcontextrestored', event => {
+  if (event.target.id !== 'gl' || !graphicsDialog) return;
+  graphicsDialog.close();
+  graphicsDialog.remove();
+  graphicsDialog = null;
+  releaseControls();
+  last = performance.now();
+  acc = 0;
+}, true);
+
 function loop(now) {
-  if (document.hidden) {
+  if (document.hidden || graphicsDialog) {
     requestAnimationFrame(loop);
     return;
   }

@@ -2163,7 +2163,9 @@ export async function createR3D(G) {
   }
 
   let last = performance.now(), first = true;
-  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  const resetFrameClock = () => { last = performance.now(); };
+  document.addEventListener('visibilitychange', resetFrameClock);
+  cv.addEventListener('webglcontextrestored', resetFrameClock);
   const _sv = new T.Vector3(), sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);

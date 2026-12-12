@@ -1077,3 +1077,16 @@ body.r3d #start #name { min-width: 0; }
   }
   #dead .deadinfo div { padding: 7px; gap: 5px; }
 }
+
+#graphicsRecovery {
+  max-width: min(360px, 90vw);
+  padding: 20px;
+  border: 1px solid var(--gold);
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--text);
+  text-align: center;
+}
+#graphicsRecovery::backdrop { background: rgba(4, 8, 18, .86); }
+#graphicsRecovery h2 { margin: 0; color: var(--gold); font-size: 18px; }
+#graphicsRecovery p { margin: 8px 0 0; }

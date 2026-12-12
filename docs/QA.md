@@ -181,3 +181,13 @@ Run `node tools/viewport.cjs` and `node tools/viewport.cjs --webgl` separately u
 - The input test missed its charge interruption window once under simultaneous WebGL load and passed alone. Poll the charge indicator each animation frame. Two sequential reruns passed. Physical Safari background behavior and operating system suspension remain unverified.
 
 Next test recovery from WebGL context loss during a journey, including save retention and input after the renderer returns.
+
+## WebGL context loss during gameplay
+
+Run `node tools/context.cjs` with the same server, Chromium and Playwright setup. The test uses SwiftShader and WEBGL_lose_context on the main game canvas with a returning-player fixture at 60% scale, tier 3.
+
+- During a forced loss, the clock advanced, the backpack opened and storage still held 12 wood after the test set inventory to 123. Save immediately, release controls, suspend the simulation and show a modal until WebGL returns. Reset both frame clocks on restoration.
+- Check that the clock holds, keyboard input is blocked, storage contains 123 wood and the modal appears. After restoration, verify time advances, the framebuffer has more than 30 distinct pixel values, inventory is intact and the backpack responds again.
+- This verifies a recoverable loss. Actual GPU resets, permanent failures, blocked storage during loss and loss mid-transition are untested. The recovery message explains the reload fallback when storage is available.
+
+Remaining release checks include physical devices, multiplayer, complete offline launch, vehicles and minigames, and a full campaign without seeded progress.
