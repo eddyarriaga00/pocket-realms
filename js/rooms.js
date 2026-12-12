@@ -222,6 +222,6 @@ export function initRooms(api) {
     if (sayT > 0) sayT -= dt; else say = null;
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
   }
-  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing } : null; }
+  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
   return { near, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get dancing() { return inside && dancing; }, get out() { return out; }, kindOf, doorOf };
 }

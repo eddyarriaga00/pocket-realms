@@ -2,7 +2,7 @@
 // centre for a swish. The zone shrinks and the marker speeds up as your streak grows. Baskets pay cash.
 export function initHoops(api) {
   const { P, T, sfx, banner, cash, save, gainXP, roadside } = api, SHOTS = 10, DX = 0, DY = 4.0;
-  const ui = document.createElement('div'); ui.id = 'hoopUI';
+  const ui = document.createElement('div'); ui.id = 'hoopUI'; ui.className = 'mgUI';
   ui.innerHTML = '<div class="hp-top"><b>HOOPS</b><span></span><small></small></div><div class="hp-msg"></div><div class="hp-meter"><i class="hp-zone"></i><i class="hp-sweet"></i><u></u></div><button class="hp-shoot" aria-label="Shoot">SHOOT</button><button class="hp-quit">Done</button>';
   document.body.appendChild(ui);
   const eScore = ui.querySelector('.hp-top span'), eSub = ui.querySelector('.hp-top small'), eMsg = ui.querySelector('.hp-msg'), eZone = ui.querySelector('.hp-zone'), eSweet = ui.querySelector('.hp-sweet'), eMark = ui.querySelector('.hp-meter u');

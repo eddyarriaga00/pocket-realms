@@ -1,7 +1,7 @@
 // The Island Guide: a checklist of things to do around Aozora and the towns. Every entry shows where you are with it and
 // sets a route to the nearest place to do it. Ticking one off pays out; half way and all of them pay a lot more.
 export function initGuide(api) {
-  const { P, T, sfx, toast, banner, cash, save, esc, setMark, towns, roadside, zones, stations, bizCount, wrecks, fest, ramps, wheel } = api, PAY = 60;
+  const { P, T, sfx, toast, banner, cash, save, esc, setMark, towns, roadside, zones, stations, bizCount, wrecks, fest, ramps, wheel, tee } = api, PAY = 60;
   const S = () => (P.stats.guide ||= { done: {}, towns: {}, half: 0, full: 0 });
   const st = k => P.stats[k] || {}, work = () => P.stats.work || {}, cnt = o => Object.keys(o || {}).length;
   const nearest = L => { const px = P.x / T, py = P.y / T; let b = null, bd = 1e9; for (const q of L) { const d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; b = q; } } return b; };
@@ -22,6 +22,7 @@ export function initGuide(api) {
     ['wreck', '🤿', 'Treasure diver', 'Bring up 6 sunken treasures from the buoys off the coast', () => [Math.min(6, st('wreck').n || 0), 6], () => nearest(wrecks().filter(w => !w.done).map(w => ({ x: w.x, y: w.y, label: 'Sunken treasure' })))],
     ['fest', '🎆', 'Festival night', 'Draw a fortune at a town\u2019s lantern festival (nights only)', () => [st('lanf').fn || 0, 1], () => { const f = fest(); return f ? { x: f.x, y: f.y, label: 'Lantern festival · ' + f.name } : null; }],
     ['wheel', '🎡', 'Top of the world', 'Ride the Sky Wheel in the meadow outside the city', () => [Math.min(1, st('wheel').n || 0), 1], () => { const w = wheel(); return w ? { x: w.x, y: w.y + 1.6, label: 'Sky Wheel' } : null; }],
+    ['golf', '⛳', 'Long drive', 'Hit a ball 200 m at the driving range by the Sky Wheel', () => [Math.min(200, st('golf').long || 0), 200], () => { const t = tee(); return t ? { x: t.x, y: t.y + 0.8, label: 'Driving range' } : null; }],
     ['ramp', '💀', 'Rampage', 'Earn a medal at each of the three rampage totems in the city', () => [ramps().filter(r => r.medal).length, 3], () => nearest(ramps().filter(r => !r.medal).map(r => ({ x: r.x, y: r.y, label: 'Rampage · ' + r.name })))],
     ['medic', '🚑', 'First responder', 'Get 5 casualties to hospital in time (Jobs app, Paramedic)', () => [Math.min(5, work().saved || 0), 5], null],
     ['biz', '💼', 'Open for business', 'Buy a business (Empire app)', () => [Math.min(1, bizCount()), 1], null],
