@@ -441,8 +441,23 @@ body.building.playing #buildbar { display: flex; } body.menu-open #buildbar { di
 #jobbox .job small { display: flex; align-items: center; gap: 3px; text-transform: none; letter-spacing: 0; font-size: 10px; } #jobbox .job img { width: 12px; height: 12px; image-rendering: pixelated; }
 #jobbox .jbar { display: block; height: 3px; margin: 3px 0; background: rgba(255, 255, 255, .1); } #jobbox .jbar u { display: block; height: 100%; background: var(--gold); }
 #jobbox .job button { font: inherit; font-size: 11px; padding: 6px 9px; color: #1a1408; background: var(--gold); border: 0; } #jobbox .job button:disabled { background: none; color: var(--mute); border: 1px solid var(--edge2); }
-#jobbox #jobList { display: grid; gap: 5px; }
-@media (min-width: 720px) { #jobbox { bottom: 110px; zoom: 1.2; } }
+#jobbox #jobList {
+  display: grid;
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#jobbox { grid-template-rows: auto minmax(0, 1fr) auto; }
+@media (max-height: 719px) {
+  #jobbox {
+    bottom: calc(var(--sb) + 12px);
+    max-height: calc(var(--app-h, 100vh) - var(--st) - var(--sb) - 24px);
+  }
+  #jobbox header button { min-width: 36px; min-height: 36px; }
+}
+@media (min-width: 720px) and (min-height: 720px) { #jobbox { bottom: 110px; zoom: 1.2; } }
 @media (min-width: 720px) { #chestbox { bottom: 110px; zoom: 1.2; } }
 #buildbar button { position: relative; display: grid; justify-items: center; flex: 0 0 auto; width: 50px; padding: 4px 2px 3px; background: rgba(5, 8, 18, .6); border: 1px solid var(--edge2); color: var(--text); }
 #buildbar img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }

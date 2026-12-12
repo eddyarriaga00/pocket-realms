@@ -128,3 +128,13 @@ Run `node --test tools/daily.test.mjs` with Node 24 and `node tools/daily.cjs` w
 - The browser test seeds completion counters with the renderer stub, checks the saved relic before reload, then opens the 320 × 568 Daily screen. The unit test checks $340, 210 XP, 140 Star Glass and one relic across repeated ticks and reload. Real completion of each activity and a full relic bag remain untested.
 
 Next check the repeating Agency job board, delivery costs, replacement jobs and rewards after reload.
+
+## Agency job board
+
+Run `node tools/jobs.cjs` with the Chromium setup above. The renderer stub exposes the board opener at the player's location. The test seeds three Floor 1 jobs and 28 Agency points.
+
+- Claiming a delivery that promoted the player to Rank E displayed $7 and paid $8. Quote the promotion rate in advance and keep the $25 rank prize separate. Check that nine wood is insufficient, ten are consumed once, one iron is awarded and only the completed job is replaced. Check the wallet, inventory, rank points and tasks again after reload.
+- The idle board rebuilt its list four times per second. Skip unchanged markup so the same Claim button survives successive HUD updates.
+- At 568 × 320 the header was 229 pixels above the viewport. Bound the board on short screens and scroll the job list independently. Verify the board bounds and hit targets for Close and the last job at 568 × 320, 844 × 390, 1280 × 720 and 320 × 568.
+
+Next check weekly bounty tracking before first opening the board, week rollover and repeated claims. Physical touch scrolling and later-floor job pools still need coverage.

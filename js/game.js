@@ -3150,8 +3150,13 @@ const repRank = () => { const r = P.stats.rep || 0; let i = 0; while (i < REP.le
 const price = (item, base) => Math.max(SELL[item] || 1, Math.round(base * (1 - repRank() * 0.05)));
 // the Adventurers' Guild: every job, bounty, chapter and boss earns guild points, and each rank pays better
 const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for hire'], ['C', 260, 'Pathfinder'], ['B', 480, 'Veteran'], ['A', 800, 'Elite'], ['S', 1300, 'Legend']];
-const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
-const guildPay = n => Math.round(n * (1 + guildRank() * 0.12 + SOC.perk('pay') / 100));
+const guildRank = (r = P.stats.gp || 0) => { let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
+const JOB_POINTS = 12;
+// Include the promotion earned by this claim in both the quote and payout.
+function jobPay() {
+  const rank = guildRank((P.stats.gp || 0) + JOB_POINTS);
+  return Math.round((4 + FLOOR * 3) * (1 + rank * 0.12 + SOC.perk('pay') / 100));
+}
 function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Save up to ${now * 5}% at shops`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
 function renderShop(n) {
@@ -3238,7 +3243,7 @@ const JOB_POOL = {
 };
 const JOB_GIFT = { 1: [['cooked', 2], ['iron', 1], ['berry', 3], ['essence', 1]], 2: [['cooked', 3], ['cinder', 1], ['ember', 2], ['iron', 2]] };
 const JOB_ICON = { hunt: '⚔', gather: '⛏', deliver: '📦', build: '🔨', survive: '🌙', cook: '🍖' };
-let jobsOpen = null;
+let jobsOpen = null, jobMarkup = '';
 function jobCount(j) { return j.t === 'hunt' ? (P.stats.k || {})[j.key] || 0 : j.t === 'gather' ? P.stats.got[j.key] || 0 : j.t === 'build' ? P.stats.walls : j.t === 'survive' ? P.stats.nights : P.stats.cooked; }
 function jobProg(j) { return Math.max(0, Math.min(j.n, j.t === 'deliver' ? P.inv[j.key] || 0 : jobCount(j) - j.base)); }
 function rollJob(list, not) {
@@ -3253,7 +3258,7 @@ function jobsNow() {
   return list;
 }
 function openJobs(o) { $('#jobbox header b').textContent = o && o.guild ? 'Agency · jobs' : 'Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
-function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
+function closeJobs() { jobsOpen = null; jobMarkup = ''; $('#jobbox').classList.remove('open'); }
 // the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
 const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed camp fires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
   ['🗺', 'Discover 4 new lands', 4, () => Object.values(P.stats.disc || {}).reduce((t, l) => t + l.length, 0)], ['🪨', 'Clear 2 trials', 2, () => P.stats.trials || 0], ['🌙', 'Survive 5 nights', 5, () => P.stats.nights]];
@@ -3267,8 +3272,12 @@ function renderJobs() {
   if (!jobsOpen) return;
   const bo = bounty(), bok = bo.p >= bo.B[2];
   const gr = guildRank(), gp = P.stats.gp || 0, gtop = gr === GUILD.length - 1;
-  $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} agency points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · $60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
-    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · $${guildPay(4 + FLOOR * 3)} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+  const markup = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} agency points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · $60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · $${jobPay()} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+  // Preserve focus, pending taps and scroll during the four HUD updates per second.
+  if (markup === jobMarkup) return;
+  jobMarkup = markup;
+  $('#jobList').innerHTML = markup;
   $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
 }
 $('#jobbox').addEventListener('click', e => {
@@ -3277,9 +3286,10 @@ $('#jobbox').addEventListener('click', e => {
     give('coin', 60, jobsOpen.x, jobsOpen.y - 32); dropTrinket(jobsOpen.x, jobsOpen.y, 2); gainXP(150); sfx('level'); banner('WEEKLY BOUNTY', 'CLAIMED', `${bo.B[1]} · +150 XP · $60 · a rare trinket`, 'level', 3000); chat('', `${P.name} claimed the weekly bounty.`, 'sys'); renderJobs(); renderInv(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-job]'); if (!b || !jobsOpen) return;
   const list = jobsNow(), i = +b.dataset.job, j = list[i]; if (!j || jobProg(j) < j.n) return;
+  const pay = jobPay();
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
-  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4); addGp(12);
-  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', guildPay(4 + FLOOR * 3), jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); SOC.event('job'); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#48f5d6', 14, 50, 0.7, -20);
+  list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4); addGp(JOB_POINTS);
+  give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', pay, jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); SOC.event('job'); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#48f5d6', 14, 50, 0.7, -20);
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
