@@ -1028,7 +1028,7 @@ function fireTick(dt) {
 // and you are hauled back to the last dry ground you stood on, a little worse for it
 let swimSfx = 0, rippleT = 0;
 function swimTick(dt) {
-  if (KON.inside || SUB.inside || HOME.inside || ROOM.inside) { P.swim = false; return; }
+  if (KON.inside || SUB.inside || HOME.inside || ROOM.inside || aloft()) { P.swim = false; return; }
   if (P.stam === undefined) P.stam = 100;
   const k = tkey(P.x, P.y), wet = SWIM_FLOORS.has(FLOOR) && !P.pk && !P.car && !P.dead && solidTile(world.tileAt(P.x, P.y)) && !bridgeSet.has(k) && !ice.has(k);
   if (wet && !P.swim) { P.swim = true; sfx('splash'); burst(P.x, P.y, '#e8f6ff', 14, 60, 0.5, -40); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 22, col: '#e8f6ff' }); if (!P.stats.swamTip) { P.stats.swamTip = 1; toast('Swimming! Watch the stamina ring beside you; get back to dry land before it runs out.', 3400); } }
@@ -1115,7 +1115,10 @@ function perfectDodge(fx, fy) {
   P.stats.pdodges = (P.stats.pdodges || 0) + 1; if (!P.stats.pdTip) { P.stats.pdTip = 1; setTimeout(() => chat('', 'Perfect dodge! Dash just as a hit lands: foes slow down for a moment and your counters hit 30% harder.', 'sys'), 900); }
 }
 const pdK = () => pdT > 0 ? 1.3 : 1, foeDt = dt => pdT > 0 ? dt * (pdT > PD_LEN - 0.12 || pdT < 0.25 ? 0.5 : 0.25) : dt;
+// riding something that is off the ground (or rooted at the tee): nothing down there can reach you, and water is not for swimming
+const aloft = () => MONO.riding || WHEEL.riding || BALLOON.riding;
 function hurt(n, fx, fy) {
+  if (aloft() || GOLF.on) return;
   lastHurtMs = performance.now();
   if (P.dashT > 0.04 && P.iT <= 0 && !P.dead) perfectDodge(fx, fy);
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
@@ -3382,7 +3385,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.9.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.9.1. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4197,7 +4200,7 @@ const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&
 const NOTOWNS = [], sideAll = { r: null, z: null, list: [] };
 const HELI_FARE = 40;
 const TOWN_SHOP_NAME = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' };
-const EMPIRE = initEmpire({ gainXP: n => gainXP(n), busy: () => !!(boss || WORK.cur || MONO.riding), depot: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? citySpot(4, 26, { x: C.si + 0.5, y: C.sj + 0.5 }) : null; }, P, T, sfx, toast, banner, cash, save, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, roadside: () => WORK.roadside(), setMark: m => setMark(m), zones: () => BRAWL.zones(), shopName: H => `${H.name} ${TOWN_SHOP_NAME[H.shop] || 'Shop'}` });
+const EMPIRE = initEmpire({ gainXP: n => gainXP(n), busy: () => !!(boss || WORK.cur || MONO.riding || RMPG.on || aloft() || GOLF.on), depot: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? citySpot(4, 26, { x: C.si + 0.5, y: C.sj + 0.5 }) : null; }, P, T, sfx, toast, banner, cash, save, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, roadside: () => WORK.roadside(), setMark: m => setMark(m), zones: () => BRAWL.zones(), shopName: H => `${H.name} ${TOWN_SHOP_NAME[H.shop] || 'Shop'}` });
 const WORK = initWork({ hospital: () => { const h = FLOOR === 1 && world.town && (world.town.houses || []).find(h => h.kind === 'hospital'); return h ? { x: h.door.x / T, y: h.door.y / T + 1.5 } : null; }, owns: id => EMPIRE.owns(id), P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, gainXP, addGp, save, cash, T, SOC, phoneBadge: (k, on) => phoneBadge(k, on),
   city: () => FLOOR === 1 && world.town && world.town.city || null,
   spot: (lo, hi, from) => citySpot(lo, hi, from), bounties: () => BRAWL.bounties(), flying: () => PK.flying, heliUp: () => !P.car && !boss && !P.dead && PK.fly(true, true), padFree: (x, y) => { for (const [a, b] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4], [1.7, 1.7], [-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7]]) { const px = (x + a) * T, py = (y + b) * T, k = Math.floor(y + b) * N + Math.floor(x + a); if (!walkable(px, py) || world.tileAt(px, py) === STONE || (world.road && world.road[k]) || blocked(px, py, 6)) return false; } return true; }, ambush: (x, y) => !BRAWL.gang && BRAWL.ambush(x, y), dropCash: (x, y, v, wal) => MONEY.drop(x, y, v, wal), N, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, day: () => clock.day, carInfo: () => P.car, takeCar: () => { P.car = null; engine(false); radio(null); unstick(); },
@@ -4479,7 +4482,7 @@ const WRECK = initWreck({ P, T, N, sfx, toast, banner, cash, save, gainXP, day: 
 const LANF = initFest({ P, T, sfx, toast, banner, cash, save, gainXP, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, day: () => clock.day, night: () => !!clock.night, free: (x, y) => { for (const q of WORK.roadside()) if (Math.hypot(q.x - x, q.y - y) < 11) return false; for (const [a, b] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { const px = (x + a) * T, py = (y + b) * T; if (!walkable(px, py) || blocked(px, py, 6) || (world.road && world.road[Math.floor(y + b) * N + Math.floor(x + a)])) return false; } return true; } });
 const RMPG = initRampage({ P, T, sfx, toast, banner, cash, save, gainXP, spot: (lo, hi, from) => citySpot(lo, hi, from), center: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; },
   spawn: (x, y, n) => { const out = []; for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = 60 + Math.random() * 50; let ex = x + Math.cos(a) * d, ey = y + Math.sin(a) * d; if (!walkable(ex, ey) || blocked(ex, ey, 6)) { ex = x + Math.cos(a) * 20; ey = y + Math.sin(a) * 20; } const e = mkEnemy('slime', ex, ey, true); e.fromBoss = true; e.ramp = true; e.hp = e.max = Math.round(e.max * 2); enemies.push(e); out.push(e); burst(e.x, e.y, '#ff6ad5', 8, 40); } return out; },
-  alive: e => !e.dead && enemies.includes(e), busy: () => !!(boss || P.car || P.pk || P.riding || WORK.cur || HOOPS.on) });
+  alive: e => !e.dead && enemies.includes(e), busy: () => !!(boss || P.car || P.pk || P.riding || WORK.cur || HOOPS.on || EMPIRE.run) });
 const WHEEL = initWheel({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, site: () => { const C = FLOOR === 1 && world.town && world.town.city; if (!C) return null;
   const ok = (i, j, wood) => { for (let b = -2; b <= 3; b++) for (let a = -7; a <= 7; a++) { const x = i + a, y = j + b, t = world.tileAt((x + 0.5) * T, (y + 0.5) * T); if (x < 8 || y < 8 || x >= N - 8 || y >= N - 8 || (t !== GRASS && t !== SHORE && !(wood && (t === FOREST || t === SNOW))) || world.road[y * N + x] || blocked((x + 0.5) * T, (y + 0.5) * T, 3)) return false; } for (const q of WORK.roadside()) if (Math.hypot(q.x - i, q.y - j) < 14) return false; return true; };
   for (const wood of [false, true]) for (let r = C.EXT + 6; r < C.EXT + (wood ? 90 : 60); r += 2) for (let k = 0; k < 72; k++) { const a = k / 72 * 6.283 + 0.9, i = Math.round(C.si + Math.cos(a) * r), j = Math.round(C.sj + Math.sin(a) * r); if (ok(i, j, wood)) return { x: i + 0.5, y: j + 0.5 }; } return null; } });

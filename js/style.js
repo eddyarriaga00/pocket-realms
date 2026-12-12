@@ -23,5 +23,5 @@ export function initStyle(api) {
       if (!c.boat && Math.abs(c.steer || 0) > 0.7 && sp > mx * 0.55) add('drift', 'HARD CORNER', 95 * dt);
       const n = fast && !c.boat && near(P.x / T, P.y / T, 2.7); if (n && !wasNear && !nearCd) { nearCd = 1.1; S().miss++; mult = Math.min(5, mult + (pot > 0 ? 1 : 0)); add('miss', 'NEAR MISS', 260); sfx('dash'); } wasNear = !!n; }
     if (pot > 0) { quiet += dt; if (quiet > HOLD) bank(); } draw(); }
-  return { tick, get dbg() { return [pot, quiet, mult, label, lastCr, [...seen].join('+')]; }, get pot() { return pot; }, get mult() { return mult; }, get state() { return S(); } };
+  return { tick, get pot() { return pot; }, get mult() { return mult; }, get state() { return S(); } };
 }

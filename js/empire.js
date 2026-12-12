@@ -31,14 +31,16 @@ export function initEmpire(api) {
   let run = null;
   function supStart(b) { if (run) { toast('You are already on a supply run.'); sfx('deny'); return false; } if (api.busy && api.busy()) { toast('Finish what you are doing first.'); sfx('deny'); return false; } if (stocked(b)) { toast(`${b.name} is stocked for another ${stocked(b)} min.`); sfx('deny'); return false; }
     const a = api.depot(); if (!a) { toast('No depot on this floor.'); sfx('deny'); return false; } run = { b, stage: 'pick', at: a, t: 0, limit: 0 }; setMark({ x: a.x, y: a.y, label: 'Supply depot' }); sfx('quest'); banner('SUPPLY RUN', b.name.toUpperCase(), 'Collect the crate at the city depot, then get it to your business.', 'level', 2600); return true; }
-  function supEnd(msg) { run = null; hud.classList.remove('on'); setMark(null); if (msg) { toast(msg, 3200); sfx('deny'); } }
+  let hudTxt = null; hud.children[0].textContent = 'SUPPLY RUN';
+  function hudSet(txt, late) { if (txt === hudTxt) return; hudTxt = txt; hud.classList.add('on'); hud.children[1].textContent = txt; hud.classList.toggle('late', late); } // touch the page only when the text changes
+  function supEnd(msg) { run = null; hudTxt = null; hud.classList.remove('on'); setMark(null); if (msg) { toast(msg, 3200); sfx('deny'); } }
   function supTick(dt) { if (!run) return; if (P.dead) { supEnd('Supply run failed. The crate is gone.'); return; } const px = P.x / T, py = P.y / T, b = run.b; run.t += dt;
-    if (run.stage === 'pick') { hud.classList.add('on'); hud.children[0].textContent = 'SUPPLY RUN'; hud.children[1].textContent = 'Collect the crate';
+    if (run.stage === 'pick') { hudSet('Collect the crate', false);
       if (Math.hypot(px - run.at.x, py - run.at.y) < 3) { run.stage = 'drop'; run.t = 0; run.limit = Math.round(Math.hypot(b.x - run.at.x, b.y - run.at.y) * 0.5 + 45); setMark({ x: b.x, y: b.y, label: 'Deliver · ' + b.name }); sfx('pickup'); toast(`📦 Crate loaded. Get it to ${b.name} in ${run.limit} seconds for a bonus.`, 3600); } return; }
-    const left = Math.ceil(run.limit - run.t); hud.children[0].textContent = 'SUPPLY RUN'; hud.children[1].textContent = left > 0 ? left + 's' : 'Late'; hud.classList.toggle('late', left <= 0);
+    const left = Math.ceil(run.limit - run.t); hudSet(left > 0 ? left + 's' : 'Late', left <= 0);
     if (run.t > run.limit + 240) { supEnd('The supplies spoiled. Run abandoned.'); return; }
     if (Math.hypot(px - b.x, py - b.y) < (b.r || 5)) { const o = S().own[b.id], quick = left > 0, base = rate(b); o.boost = Date.now() + (quick ? 30 : 15) * 60000; const pay = Math.round(base * (quick ? 0.6 : 0.25)); P.inv.coin = (P.inv.coin || 0) + pay; const s = S(); s.runs = (s.runs || 0) + 1; s.earned += pay; api.gainXP && api.gainXP(quick ? 40 : 20);
-      run = null; hud.classList.remove('on'); setMark(null); sfx('rank'); banner('STOCKED UP', b.name.toUpperCase(), `Earns double for ${quick ? 30 : 15} minutes · +${cash(pay)}${quick ? ' on-time bonus' : ''}`, 'level', 3400); save(); } }
+      run = null; hudTxt = null; hud.classList.remove('on'); setMark(null); sfx('rank'); banner('STOCKED UP', b.name.toUpperCase(), `Earns double for ${quick ? 30 : 15} minutes · +${cash(pay)}${quick ? ' on-time bonus' : ''}`, 'level', 3400); save(); } }
   function tick(dt) { supTick(dt); acc += dt; cd = Math.max(0, cd - dt); if (acc < 1.5 && !first) return; acc = 0; const B = all(); if (!B.length) return; const got = accrue();
     if (first) { first = false; if (got >= 20) toast(`💼 While you were away your businesses took ${cash(Math.round(got))}. Drop by to empty the safes.`, 5200); }
     if (cd) return; const px = P.x / T, py = P.y / T, pads = roadside();

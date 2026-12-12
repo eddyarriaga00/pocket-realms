@@ -1076,7 +1076,7 @@ export async function createR3D(G) {
     blG.position.set(V.x, y0 + V.alt + bob, V.y); blG.rotation.y = t * 0.05; blGlow.scale.setScalar(V.docked ? 0.5 : 0.85 + Math.sin(t * 9) * 0.2); if (nk > 0.3 || !V.docked) lightAt(V.x, y0 + V.alt + 3.2, V.y, '#ff9ad0', (V.docked ? 1 : 2.6) * Math.max(0.5, nk), 12);
     if (V.riding) monoY = Math.max(0, y0 + V.alt + bob + 0.5 - hRaw(tgt.x, tgt.z)); }
   // the lantern festival: strings of paper lanterns over the host town's square at night, and fireworks above it
-  let festLan = null, festAt = null, fw = null; const FWN = 640, FWCOL = ['#ff6ad5', '#5fe0c8', '#b58cff', '#ffffff', '#ff7aa4', '#7fd6ff'];
+  let festLan = null, festAt = null, fw = null; const fwC = new T.Color(), FWN = 640, FWCOL = ['#ff6ad5', '#5fe0c8', '#b58cff', '#ffffff', '#ff7aa4', '#7fd6ff'];
   function festDraw(dt, t) { const f = G.fest, nk = NIGHT.value, on = !!(f && f.on && nk > 0.25 && Math.hypot(f.x - tgt.x, f.y - tgt.z) < 170);
     if (!on) { if (festLan) festLan.visible = false; if (fw && fw.live) { fw.live = 0; fw.pts.visible = false; } return; }
     if (!festLan || festAt !== f.name) { if (festLan) { scene.remove(festLan); festLan.geometry.dispose(); } festAt = f.name; const pos = []; for (const [ax, az, bx, bz] of [[-13, -2.4, 13, -2.4], [-13, 2.4, 13, 2.4], [-2.4, -11, -2.4, 11], [2.4, -11, 2.4, 11]]) for (let k = 0; k <= 12; k++) { const u = k / 12, x = f.x + ax + (bx - ax) * u, z = f.y + az + (bz - az) * u; pos.push([x, hRaw(x, z) + 4.3 - Math.sin(u * Math.PI) * 0.55, z, k]); }
@@ -1085,7 +1085,7 @@ export async function createR3D(G) {
     if (!fw) { const g = new T.BufferGeometry(), pa = new Float32Array(FWN * 3).fill(-999), ca = new Float32Array(FWN * 3); g.setAttribute('position', new T.BufferAttribute(pa, 3)); g.setAttribute('color', new T.BufferAttribute(ca, 3));
       const pts = new T.Points(g, new T.PointsMaterial({ size: 0.62, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true, toneMapped: false, fog: false })); pts.frustumCulled = false; scene.add(pts);
       fw = { pts, pa, ca, v: new Float32Array(FWN * 3), life: new Float32Array(FWN), max: new Float32Array(FWN), base: new Float32Array(FWN * 3), next: 0, cur: 0, live: 0, flash: null }; }
-    fw.pts.visible = true; fw.live = 1; fw.next -= dt; const C = new T.Color();
+    fw.pts.visible = true; fw.live = 1; fw.next -= dt; const C = fwC;
     if (fw.next <= 0) { fw.next = 0.45 + Math.random() * 0.9; const cx = f.x + (Math.random() - 0.5) * 24, cz = f.y + (Math.random() - 0.5) * 24, cy = hRaw(f.x, f.y) + 17 + Math.random() * 9, col = FWCOL[(Math.random() * FWCOL.length) | 0], n = 70 + ((Math.random() * 40) | 0), sp = 5 + Math.random() * 3.5; C.set(col); fw.flash = [cx, cy, cz, col, 0.25];
       for (let k = 0; k < n; k++) { const i = fw.cur = (fw.cur + 1) % FWN, a = Math.random() * 6.283, b = Math.acos(2 * Math.random() - 1), s = sp * (0.75 + Math.random() * 0.35); fw.pa[i * 3] = cx; fw.pa[i * 3 + 1] = cy; fw.pa[i * 3 + 2] = cz; fw.v[i * 3] = Math.sin(b) * Math.cos(a) * s; fw.v[i * 3 + 1] = Math.cos(b) * s; fw.v[i * 3 + 2] = Math.sin(b) * Math.sin(a) * s; fw.life[i] = fw.max[i] = 1.5 + Math.random() * 0.9; fw.base[i * 3] = C.r; fw.base[i * 3 + 1] = C.g; fw.base[i * 3 + 2] = C.b; } }
     if (fw.flash) { const q = fw.flash; q[4] -= dt; lightAt(q[0], q[1], q[2], q[3], 5 * Math.max(0, q[4] / 0.25), 46); if (q[4] <= 0) fw.flash = null; }

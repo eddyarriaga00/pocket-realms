@@ -16,6 +16,7 @@ export function initGolf(api) {
   function start() { const a = tee(); if (!a || S) return; if ((P.inv.coin || 0) < FEE) { toast(`A bucket of balls is ${cash(FEE)}.`); sfx('deny'); return; } P.inv.coin -= FEE;
     S = { n: 0, total: 0, long: 0, pure: 0, mode: 'power', ph: 0, dir: 1, pw: 0, wait: 0, fb: null }; item[0].shot = null; band('power'); hud(); eMsg.className = 'hp-msg'; eMsg.textContent = 'Tap POWER in the pink band, then AIM in the centre'; ui.classList.add('on'); document.body.classList.add('hoops'); sfx('open'); }
   function end() { if (!S) return; const s = S, st = St(); S = null; item[0].shot = null; ui.classList.remove('on'); document.body.classList.remove('hoops'); if (!s.n) return;
+    if (s.fb) { s.total += s.fb.m; s.long = Math.max(s.long, s.fb.m); if (s.fb.pure) s.pure++; } // a ball still in the air when you leave counts
     const pay = Math.round(s.total / 22 + s.pure * 5); st.n++; const rec = s.total > st.best; if (rec) st.best = Math.round(s.total); st.long = Math.max(st.long, Math.round(s.long)); if (pay) { P.inv.coin = (P.inv.coin || 0) + pay; gainXP(8 + Math.round(s.total / 60)); }
     banner('DRIVING RANGE', `${Math.round(s.total)} M`, `${pay ? '+' + cash(pay) + ' · ' : ''}longest ${Math.round(s.long)} m${s.pure ? ' · ' + s.pure + ' pure' : ''}${rec && s.n >= BALLS ? ' · new best' : ''}`, 'level', 3400); sfx(s.total > 900 ? 'quest' : 'coin'); save(); }
   function swing() { if (!S || S.wait > 0 || S.n >= BALLS) return;
