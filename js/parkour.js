@@ -74,9 +74,11 @@ export function initParkour(api) {
     if (!P.pk || P.pk.mode !== 'fly') return false; if (P.pk.heli) { if (!P.pk.landing) { P.pk.landing = true; toast('Setting down…', 1400); } return true; } const h = roofUnder(P.x, P.y), b = h > 0 && buildings().find(b => inside(b, P.x, P.y, -2) && heightOf(b) === h);
     if (b) { P.pk = { mode: 'roof', b, h, alt: h }; sfx('step'); return true; } if (P.pk.alt - h > 3) { P.pk.mode = 'glide'; P.pk.v = 1; toast('Gliding down', 1200); return true; } land(null); return true;
   }
+  // out of the helicopter door: the glider opens and the pilot flies home without you
+  function bail() { const k = P.pk; if (!k || k.mode !== 'fly' || !k.heli || k.landing || k.alt - roofUnder(P.x, P.y) < 8) return false; P.pk = { mode: 'glide', alt: k.alt - 0.6, v: 1.2, gx: k.gx || 0, gy: k.gy || 0, dive: k.alt }; sfx('dash'); burst(P.x, P.y, '#e8f3ff', 10, 50); return true; }
   function flap() { if (!P.pk || P.pk.mode !== 'fly') return false; P.pk.alt = Math.min(40, P.pk.alt + 2.6); sfx('dash'); return true; }
   // walking into a wall for a moment starts a climb (as long as you mean it)
   function stuckInto(ang, stuck) { if (P.pk || P.car || P.riding || stuck < 0.35) return false; const b = wallAhead(ang, 10); return b ? start(b) : false; }
   function plunge() { const k = P.pk; if (!k || k.mode !== 'glide' || k.alt < 1.2) return false; k.mode = 'plunge'; k.h0 = k.alt; k.t = 0; sfx('dash'); return true; }
-  return { walk, start, launch, plunge, wallAhead, grappleTarget, grapple, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); }, get heli() { return !!(P.pk && P.pk.mode === 'fly' && P.pk.heli); } };
+  return { walk, start, launch, plunge, bail, wallAhead, grappleTarget, grapple, stuckInto, fly, flap, roofUnder, get on() { return !!P.pk; }, get flying() { return !!(P.pk && P.pk.mode === 'fly'); }, get heli() { return !!(P.pk && P.pk.mode === 'fly' && P.pk.heli); } };
 }

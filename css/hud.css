@@ -1410,3 +1410,6 @@ body.scene #banner,body.cut #banner{visibility:hidden} /* banners wait out cutsc
 .dish.special{grid-column:1/-1;box-shadow:0 0 0 2px var(--c) inset}
 
 .work .wstat span{min-width:0}.emp-btns{display:flex;gap:6px}.wjob.emp-own{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent)}.wj-foot button:disabled,.wnow button:disabled{opacity:.45}
+
+body.r3d #btns #bDive{display:none;position:absolute;right:4px;bottom:324px;height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,106,213,.8);background:rgba(10,14,26,.8);color:#fff;text-align:left;box-shadow:0 0 0 3px rgba(255,106,213,.18),0 8px 22px rgba(0,0,0,.35);pointer-events:auto}
+body.r3d #btns #bDive.on{display:block}#bDive b{display:block;font:800 14px system-ui;color:#ff9be4}#bDive small{display:block;font:600 10.5px system-ui;opacity:.8}body.r3d.lefty #btns #bDive{right:auto;left:4px}
