@@ -1420,3 +1420,15 @@ body.r3d #btns #bDive.on{display:block}#bDive b{display:block;font:800 14px syst
 body.phone-on #styleHud,body.cut #styleHud,body.scene #styleHud,body.phone-on #styleBox,body.phone-on #skateBox,body.phone-on #combo{display:none}
 
 .wb-row.own b{color:#8ef3df}.wb-row.own em{color:#8ef3df;opacity:1}
+
+#hoopUI{position:fixed;inset:0;z-index:30;display:none;pointer-events:auto;color:#fff;font-family:system-ui}
+#hoopUI.on{display:block}body.hoops #btns,body.hoops #stick,body.hoops #heroes{visibility:hidden}
+#hoopUI .hp-top{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 172px);transform:translateX(-50%);text-align:center;padding:8px 22px;border-radius:18px;background:rgba(10,14,26,.72);border:1px solid rgba(255,154,107,.55)}
+#hoopUI .hp-top b{display:block;font:900 11px system-ui;letter-spacing:.22em;color:#ffb08a}#hoopUI .hp-top span{display:block;font:900 30px system-ui;line-height:1.1}#hoopUI .hp-top small{display:block;font:600 11.5px system-ui;opacity:.85}
+#hoopUI .hp-msg{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 250px);text-align:center;font:800 17px system-ui;text-shadow:0 2px 10px rgba(0,0,0,.7);padding:0 30px}
+#hoopUI .hp-msg.good{color:#8ef3df;font-size:24px}#hoopUI .hp-msg.bad{color:#ff9bb5}
+#hoopUI .hp-meter{position:absolute;left:28px;right:28px;bottom:calc(env(safe-area-inset-bottom,0px) + 198px);height:26px;border-radius:14px;background:rgba(10,14,26,.78);border:1px solid rgba(255,255,255,.28);overflow:hidden}
+#hoopUI .hp-zone{position:absolute;top:0;bottom:0;background:rgba(95,224,200,.55)}#hoopUI .hp-sweet{position:absolute;top:0;bottom:0;background:#ff6ad5}
+#hoopUI .hp-meter u{position:absolute;top:-3px;bottom:-3px;width:5px;margin-left:-2.5px;border-radius:3px;background:#fff;box-shadow:0 0 8px #fff}
+#hoopUI .hp-shoot{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);transform:translateX(-50%);width:118px;height:118px;border-radius:50%;border:3px solid #fff;background:linear-gradient(160deg,#ff9a6b,#ff5a8a);color:#fff;font:900 19px system-ui;letter-spacing:.08em;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#hoopUI .hp-shoot:active{transform:translateX(-50%) scale(.94)}#hoopUI .hp-quit{position:absolute;right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(10,14,26,.78);color:#fff;font:700 13px system-ui}
