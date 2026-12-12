@@ -25,6 +25,7 @@ export function initGuide(api) {
     ['medic', '🚑', 'First responder', 'Get 5 casualties to hospital in time (Jobs app, Paramedic)', () => [Math.min(5, work().saved || 0), 5], null],
     ['biz', '💼', 'Open for business', 'Buy a business (Empire app)', () => [Math.min(1, bizCount()), 1], null],
     ['biz5', '💼', 'Tycoon', 'Own five businesses', () => [Math.min(5, bizCount()), 5], null],
+    ['supply', '📦', 'Stock boy', 'Finish a supply run for one of your businesses (Empire app)', () => [Math.min(1, st('emp').runs || 0), 1], null],
     ['zone', '🚩', 'New management', 'Take a town from the crew that holds it', () => [Math.min(1, zones().filter(z => z.mine).length), 1], () => nearest(zones().filter(z => !z.mine).map(z => ({ x: z.x / T, y: z.y / T, label: 'Territory · ' + z.name })))],
     ['zoneAll', '🚩', 'Ruler of the island', 'Hold all four towns', () => [zones().filter(z => z.mine).length, Math.max(1, zones().length)], () => nearest(zones().filter(z => !z.mine).map(z => ({ x: z.x / T, y: z.y / T, label: 'Territory · ' + z.name })))],
   ];
