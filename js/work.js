@@ -9,8 +9,10 @@ export function initWork(api) {
     ramen: { name: 'Ramen run', ic: '🍜', col: '#ff9a6b', stops: 2, pay: 16, xp: 20, timed: true, blurb: 'Nettle’s noodles, hot to the door. Every second counts: late bowls pay half.' },
     haul: { name: 'Long haul', ic: '🚚', col: '#b58cff', stops: 2, pay: 34, xp: 40, blurb: 'A crate from the city out to one of the island towns, and one back. A long road: take a car or the bike.' },
     air: { name: 'Air taxi', ic: '🛩️', col: '#ff6ad5', stops: 2, pay: 45, xp: 46, blurb: 'Fly passengers between the island’s helipads. The helicopter is on the house while you are on shift.' },
+    medic: { name: 'Paramedic', ic: '🚑', col: '#ff6a8a', stops: 3, pay: 30, xp: 34, car: true, timed: true, blurb: 'Race to casualties across the city and get them to Aozora General before the clock runs out. Every crash costs them time.' },
     patrol: { name: 'Street patrol', ic: '🔦', col: '#45cf9c', stops: 3, pay: 24, xp: 30, blurb: 'Walk the beat for the Agency and clear whatever crawls out of the drains at each checkpoint.' },
   };
+  const MEDIC_LINES = ['I only looked at my phone for a second...', 'Is it bad? It feels bad.', 'Tell my cat I love her.', 'I slipped on a slime. A slime!', 'Please do not take the bumpy road.'];
   const RANKS = ['Trainee', 'Regular', 'Pro', 'Expert', 'Legend'], NEED = [0, 3, 8, 16, 30];
   const W = () => { const s = (P.stats.work ||= { done: {}, earned: 0 }); s.done ||= {}; return s; };
   const rank = id => { const n = W().done[id] || 0; let r = 0; while (r < 4 && n >= NEED[r + 1]) r++; return r; };
@@ -48,7 +50,8 @@ export function initWork(api) {
     const J = JOBS[id]; if (!J) return;
     if (hk && !cur) hikeEnd();
     if (cur) { toast(`Finish or quit your ${JOBS[cur.id].name.toLowerCase()} shift first.`); sfx('deny'); return; }
-    if (J.car && !inCar()) { toast('Taxi shifts need a car. Walk up to any parked car and press Enter (or tap Drive).', 4200); sfx('deny'); return; }
+    if (id === 'medic' && !(api.hospital && api.hospital())) { toast('No hospital on this floor.'); sfx('deny'); return; }
+    if (J.car && !inCar()) { toast(J.name + ' shifts need a car. Walk up to any parked car and press Enter (or tap Drive).', 4200); sfx('deny'); return; }
     if (!city()) { toast('Jobs are in Aozora City, on Floor 1.'); sfx('deny'); return; }
     if (id === 'air' && roadside().filter(q => q.kind === 'pad').length < 2) { toast('No helipads on this floor.'); sfx('deny'); return; }
     if (id === 'haul' && !(api.towns && api.towns().length)) { toast('No towns to haul to on this floor.'); sfx('deny'); return; }
@@ -65,6 +68,7 @@ export function initWork(api) {
     const J = JOBS[cur.id]; cur.stage = 'pick'; cur.t = 0; cur.hits = crashes();
     if (cur.id === 'courier') { const a = spot(8, 26); cur.at = a; cur.label = 'Collect parcel'; cur.where = address(a.x, a.y); mark(a.x, a.y, 'Parcel pick-up'); }
     else if (cur.id === 'taxi') { const a = spot(14, 34); cur.at = a; cur.label = 'Pick up fare'; cur.where = address(a.x, a.y); const f = { x: a.x * T, y: a.y * T, look: LOOK(), name: 'Fare', wave: true }; extras.push(f); cur.fare = f; mark(a.x, a.y, 'Fare'); }
+    else if (cur.id === 'medic') { const a = spot(16, 44); cur.at = a; cur.label = 'Reach the casualty'; cur.where = address(a.x, a.y); cur.limit = 0; const f = { x: a.x * T, y: a.y * T, look: LOOK(), name: 'Casualty', wave: true }; extras.push(f); cur.fare = f; mark(a.x, a.y, 'Casualty'); }
     else if (cur.id === 'ramen') { const n = npcAt('nettle'); const a = n ? { x: n.x / T, y: n.y / T + 1.2 } : spot(4, 10); cur.at = a; cur.label = 'Collect bowls'; cur.where = 'Nettle’s stand'; mark(a.x, a.y, 'Ramen pick-up'); }
     else if (cur.id === 'haul') { // out to a town, then a crate from that town back to the city
       if (cur.n % 2 === 0) { const Hs = api.towns(); cur.town = Hs[(Math.random() * Hs.length) | 0]; const a = spot(8, 26); cur.at = a; cur.where = address(a.x, a.y); cur.dest = { x: cur.town.i + 3.5, y: cur.town.j + 0.5 }; cur.destName = cur.town.name + ' main street'; }
@@ -143,6 +147,11 @@ export function initWork(api) {
       else if (cur.stage === 'drop') { if (!cur.said && cur.t > 9) { cur.said = 1; chat('Fare', cur.line[1]); }
         if (arrived(3.2) && slow) { const d = Math.hypot(cur.at.x - cur.from.x, cur.at.y - cur.from.y), bumps = crashes() - cur.hits, tip = Math.max(0, (cur.t < cur.par ? 10 : 3) - bumps * 4); cur.said = 0;
           chat('Fare', bumps ? 'I’m walking next time.' : cur.t < cur.par ? 'That was amazing. Keep the change!' : 'Thanks for the ride.'); pay(J.pay + d * 0.4 + tip, tip ? `Fare paid, +${tip} tip` : 'Fare paid'); stop(); } }
+    } else if (cur.id === 'medic') {
+      if (cur.stage === 'pick' && arrived(3.2) && slow && inCar()) { const f = cur.fare; f.gone = true; extras = extras.filter(e => e !== f); const b = api.hospital(); cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Rush to hospital'; cur.where = 'Aozora General';
+        cur.limit = Math.round(Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * 0.42 + 16); cur.t = 0; cur.hits = crashes(); sfx('door'); chat('Casualty', MEDIC_LINES[(Math.random() * MEDIC_LINES.length) | 0]); toast('🚑 Casualty on board. Aozora General, fast, and keep it smooth.', 3200); mark(b.x, b.y, 'Aozora General'); hud.key = ''; }
+      else if (cur.stage === 'drop') { const h = crashes(); if (h > cur.hits) { cur.limit -= 4 * (h - cur.hits); cur.hits = h; toast('🚑 Careful! That cost them 4 seconds.', 1800); hud.key = ''; }
+        if (arrived(6) && slow) { const late = cur.t > cur.limit, left = Math.max(0, cur.limit - cur.t), s = W(); if (!late) s.saved = (s.saved || 0) + 1; chat('Nurse', late ? 'You cut that fine. We will take it from here.' : 'Good time. They will be all right.'); pay(late ? J.pay * 0.5 : J.pay + 12 + left * 0.8, late ? 'Handed over, late' : 'Saved in time!'); stop(); } }
     } else if (cur.id === 'ramen') {
       if (cur.stage === 'pick' && arrived(2.2)) { sfx('pickup'); toast('🍜 Two bowls, piping hot. Go!'); const b = spot(16, 36, cur.at); cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Deliver ramen'; cur.where = address(b.x, b.y); cur.limit = Math.round(Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * (inCar() ? 0.5 : 1.05) + 14); cur.t = 0; mark(b.x, b.y, 'Ramen drop'); hud.key = ''; }
       else if (cur.stage === 'drop' && arrived(1.8)) { const late = cur.t > cur.limit; pay(late ? J.pay * 0.5 : J.pay + 10, late ? 'Delivered, but cold' : 'Delivered hot!'); stop(); }

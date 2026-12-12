@@ -21,6 +21,7 @@ export function initGuide(api) {
     ['food', '🍜', 'Local flavour', 'Try the special at every town food truck', () => [cnt(P.stats.specials), 4], () => nearest(towns().map(H => ({ x: H.i - 6.5, y: H.j + 4.4, label: H.name + ' food truck' })))],
     ['wreck', '🤿', 'Treasure diver', 'Bring up 6 sunken treasures from the buoys off the coast', () => [Math.min(6, st('wreck').n || 0), 6], () => nearest(wrecks().filter(w => !w.done).map(w => ({ x: w.x, y: w.y, label: 'Sunken treasure' })))],
     ['fest', '🎆', 'Festival night', 'Draw a fortune at a town\u2019s lantern festival (nights only)', () => [st('lanf').fn || 0, 1], () => { const f = fest(); return f ? { x: f.x, y: f.y, label: 'Lantern festival · ' + f.name } : null; }],
+    ['medic', '🚑', 'First responder', 'Get 5 casualties to hospital in time (Jobs app, Paramedic)', () => [Math.min(5, work().saved || 0), 5], null],
     ['biz', '💼', 'Open for business', 'Buy a business (Empire app)', () => [Math.min(1, bizCount()), 1], null],
     ['biz5', '💼', 'Tycoon', 'Own five businesses', () => [Math.min(5, bizCount()), 5], null],
     ['zone', '🚩', 'New management', 'Take a town from the crew that holds it', () => [Math.min(1, zones().filter(z => z.mine).length), 1], () => nearest(zones().filter(z => !z.mine).map(z => ({ x: z.x / T, y: z.y / T, label: 'Territory · ' + z.name })))],
