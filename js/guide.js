@@ -42,7 +42,15 @@ export function initGuide(api) {
     const rows = LIST.map(([id, ic, name, desc, prog, route], i) => { const [a, b] = prog(), done = !!s.done[id] || a >= b; return { i, ic, name, desc, a: Math.min(a, b), b, done, route: !!route }; }), n = rows.filter(r => r.done).length, pc = Math.round(n / rows.length * 100);
     const row = r => `<div class="gd-row${r.done ? ' done' : ''}"><i>${r.ic}</i><div><b>${esc(r.name)}</b><small>${esc(r.desc)}${r.b > 1 ? ` · ${r.a.toLocaleString()}/${r.b.toLocaleString()}` : ''}</small><u><s style="width:${r.done ? 100 : r.a / r.b * 100}%"></s></u></div>${r.done ? '<em>Done</em>' : r.route ? `<button data-groute="${r.i}">Route</button>` : '<em class="todo">To do</em>'}</div>`;
     return `<div class="work"><div class="gd-head" style="--p:${pc}"><div class="gd-ring"><b>${pc}%</b></div><div><b>${n} of ${rows.length} ticked off</b><small>Each one pays ${cash(PAY)}. Half way pays ${cash(600)}, the full list ${cash(2500)}.</small></div></div>
-      <div class="gd-list">${rows.filter(r => !r.done).map(row).join('')}${rows.filter(r => r.done).map(row).join('')}</div></div>`; }
+      <div class="gd-list">${rows.filter(r => !r.done).map(row).join('')}${rows.filter(r => r.done).map(row).join('')}</div>${records()}</div>`; }
+  // personal bests across the island's activities
+  function records() { const rp = st('ramp'), md = ['–', 'Bronze', 'Silver', 'Platinum'], best = Object.values(rp.best || {}), top = Math.max(0, ...Object.values(rp.medal || {}));
+    const R = [['🏀', 'Hoops', st('hoops').best ? `${st('hoops').best} of 10` : '', `${st('hoops').n || 0} games`], ['⛳', 'Driving range', st('golf').best ? `${st('golf').best.toLocaleString()} m` : '', st('golf').long ? `longest ${st('golf').long} m` : 'no buckets yet'],
+      ['💀', 'Rampage', best.length ? `${Math.max(...best)} broken` : '', top ? md[top] + ' medal' : 'no medal yet'], ['🏎️', 'Style combo', st('style').best ? Math.round(st('style').best).toLocaleString() : '', `${cash(Math.round(st('style').total || 0))} banked`],
+      ['🪂', 'Skydive', st('dive').best ? cash(Math.round(st('dive').best)) : '', `${st('dive').bull || 0} bullseyes`], ['🤿', 'Treasure dives', st('wreck').n ? String(st('wreck').n) : '', 'brought up'],
+      ['🚑', 'Casualties saved', work().saved ? String(work().saved) : '', 'in time'], ['📦', 'Supply runs', st('emp').runs ? String(st('emp').runs) : '', 'delivered'],
+      ['🎡', 'Sky Wheel', st('wheel').n ? String(st('wheel').n) : '', 'rides'], ['🎈', 'Balloon tours', st('balloon').n ? String(st('balloon').n) : '', 'flights'], ['🎋', 'Fortunes', st('lanf').n ? String(st('lanf').n) : '', `${st('lanf').fn || 0} at festivals`]];
+    return `<div class="gd-rec"><b>Records</b>${R.map(([ic, name, v, sub]) => `<div class="gd-recrow${v ? '' : ' none'}"><i>${ic}</i><span>${name}<small>${esc(sub)}</small></span><em>${v || '–'}</em></div>`).join('')}</div>`; }
   function click(e) { const b = e.target.closest('[data-groute]'); if (!b) return; const it = LIST[+b.dataset.groute], q = it && it[5] && it[5](); if (!q) { toast('Nothing left to route to for that one.'); return; } setMark({ x: q.x, y: q.y, label: q.label }); sfx('quest'); toast(`Route set: ${q.label}`); return 'close'; }
   return { tick, view, click, get n() { return LIST.length; }, get state() { return S(); } };
 }

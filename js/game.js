@@ -265,6 +265,14 @@ const FEATS = [
   ['stag', 'Stagbreaker', 'Defeat the Cinder Stag', () => P.stats.stags >= 1],
   ['matador', 'Matador', 'Make a boar charge into a tree or rock', () => P.stats.dazed >= 1],
   ['arts', 'Swordmaster', 'Unlock all five sword arts', () => Object.values(ARTS).every(a => artOpen(a))],
+  ['rampage', 'Drain cleaner', 'Earn a rampage medal', () => Object.values((P.stats.ramp || {}).medal || {}).some(m => m >= 1)],
+  ['rampage3', 'One-hero army', 'Platinum at all three rampage totems', () => Object.values((P.stats.ramp || {}).medal || {}).filter(m => m >= 3).length >= 3],
+  ['medic', 'Golden hour', 'Get 10 casualties to hospital in time', () => ((P.stats.work || {}).saved || 0) >= 10],
+  ['supply', 'Logistics', 'Finish 5 supply runs', () => ((P.stats.emp || {}).runs || 0) >= 5],
+  ['wheel', 'City lights', 'Ride the Sky Wheel at night', () => ((P.stats.wheel || {}).night || 0) >= 1],
+  ['balloon', 'Aeronaut', 'Take 3 balloon tours', () => ((P.stats.balloon || {}).n || 0) >= 3],
+  ['golf', 'Big hitter', 'Total 1,500 m in one bucket at the driving range', () => ((P.stats.golf || {}).best || 0) >= 1500],
+  ['fortune', 'Blessed', 'Draw 5 fortunes at lantern festivals', () => ((P.stats.lanf || {}).fn || 0) >= 5],
 ];
 const needXP = l => 30 + 25 * l;
 // sword arts: a wind-up (pre), the strike (act) and a recovery (post). Movement is locked for all three, so timing them matters.
@@ -3372,7 +3380,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.7.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.8.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
