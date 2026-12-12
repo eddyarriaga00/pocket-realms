@@ -149,3 +149,14 @@ Run `node tools/bounty.cjs` with the same Chromium setup. The test uses the rend
 - The test changes counters directly. Full trinket pouches, other weekly objectives and collecting the last available map discoveries remain uncovered.
 
 Next profile rendered gameplay and HUD updates with the existing WebGL harness. Separate simulation cost from software rendering overhead.
+
+## HUD and minimap profiling
+
+Run `node tools/profile.cjs` and then `node tools/profile.cjs --webgl` separately with the Chromium setup above. The harness instruments the served module in memory. It skips six warmup frames and measures 90 frames with the stub or 12 with software WebGL at 568 × 320. JavaScript call times exclude asynchronous GPU execution. The simulation may step multiple times per frame.
+
+- Reading the minimap width after HUD updates forced a layout check every frame. Observe the CSS size instead and continue drawing at the full frame rate. Keep the width fallback for browsers without ResizeObserver and continue checking pixel density on every draw.
+- The stub sample went from 1.9 ms median per minimap call to 0.4–0.5 ms. The health label went from 90 child list changes to zero while idle. Also skip unchanged level, name, cash and player count writes.
+- The regression checks one map draw per frame, a CSS resize to 64 pixels, and health text following the live value after taking damage. Timing samples are diagnostic and have no pass threshold.
+- The SwiftShader minimap median fell from 2.5 to 0.7 ms. Total sample time was 14.18 s before and 13.74 s after. The separate HUD call varied from 0.9 to 1.2 ms. Software rendering dominated both samples, so these numbers cannot establish a hardware frame rate improvement.
+
+Next profile rendering cost by scene and quality setting, including pixel ratio and shadow settings. Verify visual tradeoffs before changing defaults.

@@ -4467,11 +4467,15 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
+function hudText(selector, value) {
+  const el = $(selector);
+  if (el.textContent !== value) el.textContent = value;
+}
 function hud(dt) {
   socialTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
-  $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
+  hudText('#hpNum', `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`);
   $('#pframe').classList.toggle('low', hr < 0.25);
   { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
     ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); ba.style.setProperty('--chg', BRAWL.charge.toFixed(3)); ba.classList.toggle('chg', BRAWL.charge > 0);
@@ -4520,13 +4524,15 @@ function hud(dt) {
     const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9) * inside, (FLOOR === 2 ? 0.25 : 0.45 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>F${FLOOR}</span>`;
-  $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
+  hudText('#lvl', String(P.lvl));
+  hudText('#pname', P.name || 'You');
+  hudText('#pcash', cash(P.inv.coin || 0));
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
       ...bots.slice().sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
     if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
   $('#buffs').innerHTML = EATS.badge() + (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (partyNear() ? `<span class="buff rest">◆ Party +${partyNear() * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : '');
-  $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
+  hudText('#who', `● ${1 + bots.length + net.peers.size} here`);
   phoneBadge('bag', gearReady() > 0);
   renderQuest();
 }
@@ -5237,8 +5243,16 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
   x.beginPath(); for (const [r, d] of [[7, 0], [5, 2.4], [2, Math.PI], [5, -2.4]]) x.lineTo(X + Math.cos(a + d) * r * k, Y + Math.sin(a + d) * r * k); x.closePath(); x.fillStyle = '#8fe9dc'; x.fill(); }
 
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
+// Reading clientWidth immediately after HUD writes forces a layout on every frame.
+// Track CSS size separately from the canvas backing resolution.
+let miniSize = 0;
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(([entry]) => {
+    miniSize = Math.round(entry.contentRect.width);
+  }).observe(mini);
+}
 function drawMini() {
-  const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
+  const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniSize || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
   const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const sw = W / z * 8; x.drawImage(base, (cx - W / 2 / z) * 8, (cy - W / 2 / z) * 8, sw, sw, 0, 0, W, W);
