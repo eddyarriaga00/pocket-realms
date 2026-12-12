@@ -2,7 +2,7 @@
 // shuttles up and down each line and waits at both ends. Board at a station while it is in, and enjoy the view.
 export function initMono(api) {
   const { P, T, N, sfx, toast, cash, save, towns } = api, FARE = 8, SPEED = 15, DWELL = 9, OFF = 5, PAD = 5;
-  let lines = null, key = null, ride = null, want = null;
+  let lines = null, key = null, ride = null, want = null; const MV = { lines: null, riding: null };
   function build() { const Hs = towns(); if (key === Hs) return lines; key = Hs; lines = []; ride = null; want = null;
     Hs.forEach((H, n) => { const rd = H.road; if (!rd || rd.length < 40) return; const short = rd.length < 56; const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]);
       const sm = (A, w) => A.map((p, i) => { let x = 0, y = 0, c = 0; for (let q = Math.max(0, i - w); q <= Math.min(A.length - 1, i + w); q++) { x += A[q][0]; y += A[q][1]; c++; } return [x / c, y / c]; });
@@ -26,5 +26,5 @@ export function initMono(api) {
     if (ride) seat();
     else if (want) { const d = Math.hypot(P.x / T - want.st.x, P.y / T - want.st.y); if (d > 9 || P.car || P.pk) want = null; else if (docked(want.L) === want.st && d < 5) board(want.L, want.st); } }
   const stations = () => build().flatMap(L => [L.A, L.B].map(st => ({ x: st.x, y: st.y, name: st.name, to: other(L, st).name })));
-  return { tick, near, use, stations, view: () => ({ lines: build(), riding: ride ? ride.L : null }), get riding() { return !!ride; }, get dest() { return ride ? other(ride.L, ride.from).name : ''; } };
+  return { tick, near, use, stations, view: () => { MV.lines = build(); MV.riding = ride ? ride.L : null; return MV; }, get riding() { return !!ride; }, get dest() { return ride ? other(ride.L, ride.from).name : ''; } };
 }
