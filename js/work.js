@@ -83,7 +83,9 @@ export function initWork(api) {
   const rt = k => ({ x: (k % NN) + 1, y: Math.floor(k / NN) + 1 });
   function perp(r, m) { const a = rt(r[Math.max(0, m - 4)]), b = rt(r[Math.min(r.length - 1, m + 4)]), L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }; }
   function roadside() { const Hs = api.towns ? api.towns() : []; if (side && sideKey === Hs) return side; sideKey = Hs; side = [];
-    Hs.forEach((H, n) => { side.push({ id: 'scrap' + n, kind: 'scrap', n, x: H.i + 13.5, y: H.j - 3.4, yaw: 0, open: false });
+    const padAt = cands => cands.find(c => !api.padFree || api.padFree(c[0], c[1])) || cands[0]; // the first clear patch of ground out of a few tries
+    { const C = city(); if (C && Hs.length) { const S = C.streets, E = C.EXT + 6.5, cs = []; for (const o of [(S[1] + S[2]) / 2, (S[0] + S[1]) / 2, (S[2] + S[3]) / 2]) cs.push([C.si + E, C.sj + o + 0.5], [C.si - E, C.sj + o + 0.5], [C.si + o + 0.5, C.sj + E], [C.si + o + 0.5, C.sj - E]); const c = padAt(cs); side.push({ id: 'padC', kind: 'pad', name: 'Aozora City', x: c[0], y: c[1], yaw: 0 }); } }
+    Hs.forEach((H, n) => { side.push({ id: 'scrap' + n, kind: 'scrap', n, x: H.i + 13.5, y: H.j - 3.4, yaw: 0, open: false }); { const c = padAt([[-15.5, 6.5], [15.5, 6.5], [-15.5, -6.5], [15.5, -6.5], [-16, 0.5], [16, 0.5], [0.5, 12.5], [0.5, -12.5]].map(c => [H.i + c[0], H.j + c[1]])); side.push({ id: 'pad' + n, kind: 'pad', n, name: H.name, x: c[0], y: c[1], yaw: 0 }); }
       const r = H.road; if (r && r.length > 40) { const m = r.length >> 1, c = rt(r[m]), p = perp(r, m); side.push({ id: 'cam' + n, kind: 'cam', n, name: H.name, rx: c.x, ry: c.y, x: c.x + p.x * 2.6, y: c.y + p.y * 2.6, yaw: Math.atan2(-p.x, -p.y), flash: 0 });
         const km = k => ((r.length - k) * 0.012).toFixed(1); for (const k of [16, r.length - 22]) { const q = rt(r[k]), pp = perp(r, k), sd = k < r.length / 2 ? -1 : 1; side.push({ id: 'sign' + n + '_' + k, kind: 'sign', n, x: q.x + pp.x * 2.3 * sd, y: q.y + pp.y * 2.3 * sd, yaw: Math.atan2(pp.y * sd, -pp.x * sd) + (sd < 0 ? 0 : Math.PI), text: k < r.length / 2 ? H.name : 'Aozora City', sub: k < r.length / 2 ? km(k) + ' km' : (k * 0.012).toFixed(1) + ' km' }); }
         if (r.length > 80) { const k = Math.round(r.length * 0.32), q = rt(r[k]), pp = perp(r, k); side.push({ id: 'gas' + n, kind: 'gas', n, name: H.name, x: q.x - pp.x * 5.2, y: q.y - pp.y * 5.2, px: q.x - pp.x * 3.4, py: q.y - pp.y * 3.4, yaw: Math.atan2(pp.x, pp.y), busy: 0 }); } } });
@@ -93,7 +95,7 @@ export function initWork(api) {
   function hikeEnd(msg) { if (!hk) return; hk.f.gone = true; extras = extras.filter(e => e !== hk.f); if (markOf() && markOf().hike) setMark(null); if (msg) toast(msg, 3200); hk = null; hkT = 45; hud.key = ''; }
   function roadTick(dt) { const S = roadside(); if (!S.length) return; trapCd = Math.max(0, trapCd - dt); const px = P.x / T, py = P.y / T, Hs = api.towns(), d = hotDay(), car = api.carInfo && api.carInfo();
     const jx = px - lpx, jy = py - lpy, jl = jx * jx + jy * jy, segD = (x, y) => { const u = jl > 1e-4 && jl < 100 ? Math.max(0, Math.min(1, ((x - lpx) * jx + (y - lpy) * jy) / jl)) : 1; return Math.hypot(x - (px - jx * (1 - u)), y - (py - jy * (1 - u))); }; // a fast car can step right over the camera between frames
-    for (const s of S) { if (s.kind === 'scrap') { s.open = s.n === d % Hs.length; continue; } if (s.kind === 'sign') continue;
+    for (const s of S) { if (s.kind === 'scrap') { s.open = s.n === d % Hs.length; continue; } if (s.kind === 'sign' || s.kind === 'pad') continue;
       if (s.kind === 'gas') { s.busy = Math.max(0, s.busy - dt); const near = car && !car.boat && Math.hypot(px - s.px, py - s.py) < 3.2; if (!near) { s.told = 0; continue; } if (s.busy || carSpeed() > 40) continue; const hp = car.hp ?? 100;
         if (hp >= 96) { if (!s.told) { s.told = 1; toast('⛽ Tank is full and nothing needs fixing. Safe travels.', 2600); } continue; } const cost = 10 + Math.round((100 - hp) * 0.7), have = P.inv.coin || 0;
         if (have < cost) { if (!s.told) { s.told = 1; toast(`⛽ A fill and fix is ${cash(cost)}. You are short.`, 3000); sfx('deny'); } continue; }
@@ -202,5 +204,5 @@ export function initWork(api) {
     const g = t.closest('[data-gto]'); if (g) { const p = places[+g.dataset.gto]; if (p) { setMark({ x: p.x, y: p.y, label: p.name }); sfx('quest'); toast(`Route set: ${p.name}`); } return 'close'; }
     return null;
   }
-  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, roadside, get hike() { return hk; }, roadEvent: k => { forceEv = k; hkT = 0; }, traps: () => TR(), get extras() { return extras; }, get cur() { return cur; }, JOBS };
+  return { tick, status, start, quit, viewWork, viewGps, click, address, street, hot, roadside, padNear: () => roadside().find(q => q.kind === 'pad' && Math.hypot(P.x / T - q.x, P.y / T - q.y) < 2.6) || null, pads: () => roadside().filter(q => q.kind === 'pad'), get hike() { return hk; }, roadEvent: k => { forceEv = k; hkT = 0; }, traps: () => TR(), get extras() { return extras; }, get cur() { return cur; }, JOBS };
 }

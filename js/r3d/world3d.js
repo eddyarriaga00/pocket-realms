@@ -716,9 +716,9 @@ export async function createR3D(G) {
   // the police helicopter: navy and white with a light bar, two-blade main rotor (a soft blur disc at speed), tail rotor,
   // skids, and a searchlight that throws a cone of light down to a bright spot on the ground
   let heliFx = null; const _hq = new T.Quaternion(), _hv = new T.Vector3(), _hu = new T.Vector3(0, 1, 0);
-  function mkHeli() {
+  function mkHeli(civ) {
     const g = new T.Group(), b = new T.Group(); g.add(b); const add = (geo, mat, par = b) => { const m = new T.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
-    const navy = tm('#1d2a4a'), white = tm('#e9eef7'), dark = tm('#22252e'), steel = tm('#8f98ad'), glass = new T.MeshBasicMaterial({ color: '#7fc8ff', transparent: true, opacity: 0.55, depthWrite: false });
+    const navy = tm(civ ? '#ff5a9a' : '#1d2a4a'), white = tm('#e9eef7'), dark = tm('#22252e'), steel = tm('#8f98ad'), glass = new T.MeshBasicMaterial({ color: '#7fc8ff', transparent: true, opacity: 0.55, depthWrite: false });
     add(new T.SphereGeometry(1, 18, 12).scale(0.95, 0.82, 1.6), navy);                                            // the cabin
     add(new T.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.97, 0.84, 1.62).rotateX(-Math.PI / 2).translate(0, 0.02, 0.05), white); // a white nose
     add(new T.SphereGeometry(0.84, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 0.95, 1.25).rotateX(Math.PI / 2 - 0.15).translate(0, 0.22, 0.75), glass); // canopy glass
@@ -740,7 +740,8 @@ export async function createR3D(G) {
       fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying vec3 vN, vV; varying float vY; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uCol * uOp * pow(f, 2.2) * (0.35 + 0.65 * smoothstep(-1.0, -0.15, vY)), 1.0); }' });
     const beam = new T.Mesh(new T.CylinderGeometry(0.12, 1, 1, 20, 1, true).translate(0, -0.5, 0), beamMat); beam.renderOrder = 4; scene.add(beam);
     const spot = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#e4f3ff', map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false })); spot.renderOrder = 3; scene.add(spot);
-    g.scale.setScalar(0.62); scene.add(g); return { g, b, rot, disc, tr, lr, lb, beam, spot, beamMat, bank: 0, pitch: 0 };
+    if (civ) { bar.visible = false; lamp.visible = false; beam.visible = false; spot.visible = false; }
+    g.scale.setScalar(civ ? 0.74 : 0.62); scene.add(g); return { g, b, rot, disc, tr, lr, lb, beam, spot, beamMat, bank: 0, pitch: 0 };
   }
   function heliDraw(dt, t) {
     const h = G.heli; if (!h) { if (heliFx) heliFx.g.visible = heliFx.beam.visible = heliFx.spot.visible = false; return; } if (!heliFx) heliFx = mkHeli();
@@ -989,6 +990,10 @@ export async function createR3D(G) {
     else if (q.kind === 'sign') { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#2f6fd6'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#f4f6fb'; x.lineWidth = 6; x.strokeRect(7, 7, 242, 114); x.fillStyle = '#f4f6fb'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 40; x.font = `800 ${fs}px system-ui,sans-serif`; while (x.measureText(q.text).width > 220 && fs > 18) { fs -= 2; x.font = `800 ${fs}px system-ui,sans-serif`; } x.fillText(q.text, 128, 50); x.font = '700 28px system-ui,sans-serif'; x.fillText('↑  ' + q.sub, 128, 94);
       const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; add(new T.BoxGeometry(0.1, 2.9, 0.1), tm('#8a93a6'), -0.7, 1.45, 0); add(new T.BoxGeometry(0.1, 2.9, 0.1), tm('#8a93a6'), 0.7, 1.45, 0); add(new T.BoxGeometry(2.1, 1.06, 0.06), tm('#e8eef8'), 0, 2.4, 0);
       F.sgn = new T.Mesh(new T.PlaneGeometry(2.0, 1.0), new T.MeshBasicMaterial({ map: tx })); F.sgn.position.set(0, 2.4, 0.04); g.add(F.sgn); }
+    else if (q.kind === 'pad') { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#3c404b'; x.beginPath(); x.arc(128, 128, 126, 0, 7); x.fill(); x.strokeStyle = '#ff6ad5'; x.lineWidth = 12; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.stroke(); x.strokeStyle = '#f4f6fb'; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 96, 0, 7); x.stroke(); x.fillStyle = '#f4f6fb'; x.font = '900 150px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('H', 128, 138);
+      const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; add(new T.CylinderGeometry(2.5, 2.6, 0.16, 28), tm('#4a4f5c'), 0, 0.08, 0); F.sgn = new T.Mesh(new T.CircleGeometry(2.42, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tx })); F.sgn.position.y = 0.17; g.add(F.sgn);
+      F.keep = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, l = new T.Mesh(new T.SphereGeometry(0.09, 8, 6), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false })); l.position.set(Math.cos(a) * 2.55, 0.2, Math.sin(a) * 2.55); g.add(l); F.keep.push(l); }
+      add(new T.BoxGeometry(0.08, 2.6, 0.08), tm('#8a93a6'), 3.1, 1.3, 0); const sock = add(new T.ConeGeometry(0.22, 0.9, 8).rotateZ(Math.PI / 2), tm('#ff7aa4'), 3.55, 2.45, 0); F.keep.push(sock); }
     else if (q.kind === 'gas') { const W1 = tm('#f4f6fb'), PK = tm('#ff7aa4'), DK = tm('#3a4152');
       add(new T.BoxGeometry(6.4, 0.12, 4.6), tm('#4a4f5c'), 0, 0.06, 0); add(new T.BoxGeometry(5.6, 0.34, 3.6), W1, 0, 3.5, 0.2); add(new T.BoxGeometry(5.7, 0.14, 3.7), PK, 0, 3.26, 0.2);
       for (const sx of [-2.2, 2.2]) add(new T.BoxGeometry(0.22, 3.3, 0.22), W1, sx, 1.65, 0.2);
@@ -1664,7 +1669,7 @@ export async function createR3D(G) {
     }
     scene.add(g); gliderCache.set(id, g); return g;
   }
-  let glider = null; const skyMount = { kind: 'skymount', fast: 0 };
+  let glider = null, myHeli = null; const skyMount = { kind: 'skymount', fast: 0 };
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
@@ -1683,7 +1688,10 @@ export async function createR3D(G) {
         if (on) { const gy0 = gy(F.x, F.y), ay = gy0 + gp.h * 1 + 0.06; grap.ring.position.set(gp.x, ay, gp.y); grap.dot.position.set(gp.x, ay, gp.y); const pul = gp.on ? 0.7 : 1 + Math.sin(t * 7) * 0.15; grap.ring.scale.setScalar(pul); grap.ring.material.color.set(gp.on ? '#ffffff' : '#5fe0c8');
           if (gp.on) { const hx = F.x / TS, hy = me.ch.root.position.y + 1.45 * PS, hz = F.y / TS; _gv.set(gp.x - hx, ay - hy, gp.y - hz); const L = _gv.length(); grap.line.position.set(hx, hy, hz); grap.line.quaternion.setFromUnitVectors(_hu, _gv.normalize()); grap.line.scale.set(1, L, 1); } } } }
     // your sky dragon, under you while you fly
-    if (P.pk && P.pk.mode === 'fly') beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
+    { const hk = P.pk && P.pk.mode === 'fly' && P.pk.heli; if (hk) { if (!myHeli) myHeli = mkHeli(true); const F2 = myHeli, k = P.pk; F2.g.visible = true; F2.g.position.set(F.x / TS, me.ch.root.position.y + 0.95, F.y / TS); const dy = ((me.yaw - F2.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; F2.g.rotation.y += dy * Math.min(1, dt * 6);
+        F2.bank += (clamp(-dy * 1.6, -0.4, 0.4) - F2.bank) * Math.min(1, dt * 4); F2.pitch += ((k.landing ? 0 : (k.cruise || 0) * 0.2) - F2.pitch) * Math.min(1, dt * 3); F2.b.rotation.set(F2.pitch, 0, F2.bank); F2.rot.rotation.y += dt * 34; F2.tr.rotation.x += dt * 44; me.ch.root.visible = false; }
+      else if (myHeli && myHeli.g.visible) { myHeli.g.visible = false; me.ch.root.visible = true; } }
+    if (P.pk && P.pk.mode === 'fly' && !P.pk.heli) beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
     // the glider: a wide sail over your head while you fall from a roof
     { const gl = P.pk && P.pk.mode === 'glide', gid = G.glider || 'sakura'; if (gl && (!glider || glider.userData.id !== gid)) { if (glider) glider.visible = false; glider = gliderMesh(gid); }
       if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.25 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
