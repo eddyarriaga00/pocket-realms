@@ -505,7 +505,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 }, true);
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-  if (CUTS?.on) return;
+  if (traveling || gateDialog?.open || CUTS?.on) return;
   if (cine) {
     if (e.code === 'Escape') closeTalk();
     else if (e.code === 'Space' || e.code === 'Enter') {
@@ -621,7 +621,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => gateDialog?.open || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 function stickSize() { R = Math.round(50 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
@@ -687,7 +687,7 @@ $('#bAtk').addEventListener('touchend', () => holdAtk = false); $('#bAtk').addEv
 // (hold to keep swinging), the right button dashes, the middle button swings the view behind you, and the wheel zooms.
 const ptrLocked = () => !!r3 && document.pointerLockElement === r3.canvas;
 const camRecentre = () => { if (r3 && r3.recentre) r3.recentre(); };
-const busyUi = () => overlayOpen() || !!document.querySelector('#talk.open,#pmenu.open,#chatbar.open,#jobbox.open,#chestbox.open,#gatebox.open');
+const busyUi = () => overlayOpen() || !!document.querySelector('#talk.open,#pmenu.open,#chatbar.open,#jobbox.open,#chestbox.open');
 addEventListener('mousedown', e => { if (!ptrLocked() || !started || P.dead) return; e.preventDefault(); unlock();
   if (e.button === 0) { holdAtk = mouseAtk = true; attack(); } else if (e.button === 2) dash(); else if (e.button === 1) camRecentre(); });
 addEventListener('mouseup', e => { if (e.button === 0 && mouseAtk) holdAtk = mouseAtk = false; });
@@ -1653,9 +1653,16 @@ function updateRevive(dt) {
 
 /* ---------- floors: the Ascent Gate ---------- */
 let traveling = false;
+let gateDialog = null;
+function reachableFloor(f) {
+  return !!FLOORS[f] && f !== FLOOR && (f === 1 || !!P.cleared[f - 1]);
+}
 function travel(f) {
-  if (traveling || !FLOORS[f]) return;
-  traveling = true; P.art = null; holdAtk = false; save();
+  if (traveling || P.dead || boss || !reachableFloor(f)) return;
+  traveling = true;
+  P.art = null;
+  releaseControls();
+  save();
   dive(() => {
     traveling = false;
     banner('FLOOR ' + f, FLOORS[f].name.toUpperCase(), FLOORS[f].sub, '', 3400); jlog(`Came to Floor ${f}, ${FLOORS[f].name}.`);
@@ -1663,6 +1670,7 @@ function travel(f) {
     for (const a of fresh) P.feats['art_' + a.key] = true;
     if (fresh.length) banner('NEW SKILLS', fresh.map(a => a.name).join(' · '), 'Set them in Phone → Skills, or press 4 and 5', 'level', 3200);
     chat('', `${P.name} reached Floor ${f}, ${FLOORS[f].name}.`, 'sys');
+    save();
   }, () => enterFloor(f));
 }
 function enterFloor(f) {
@@ -1677,7 +1685,17 @@ function enterFloor(f) {
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
-  music(clock.night ? 'night' : 'day'); save(); checkQuest(); checkFeats(); renderInv();
+  music(clock.night ? 'night' : 'day');
+  save();
+  // A launch override must not redirect a later reload away from the saved floor.
+  const url = new URL(location.href);
+  if (url.searchParams.has('floor')) {
+    url.searchParams.delete('floor');
+    history.replaceState(history.state, '', url);
+  }
+  checkQuest();
+  checkFeats();
+  renderInv();
 }
 
 /* ---------- use: ring, cook, feed, eat ---------- */
@@ -3884,10 +3902,41 @@ const peerArt = new Map();
 
 /* ---------- draw ---------- */
 const gateOpen = () => FLOOR > 1 || !!P.cleared[1];
-function openGate() { // a gate that leads both ways asks where you want to go
-  let g = $('#gatebox'); if (!g) { g = document.createElement('div'); g.id = 'gatebox'; document.body.appendChild(g); g.addEventListener('click', e => { const b = e.target.closest('[data-f]'); g.classList.remove('open'); if (b && b.dataset.f) travel(+b.dataset.f); else sfx('ui'); }); }
-  g.innerHTML = `<b>The Ascent Gate</b><small>Where to?</small>${Object.keys(FLOORS).map(Number).sort().filter(f => f !== FLOOR && (f === 1 || P.cleared[f - 1])).map(f => `<button data-f="${f}">${f > FLOOR ? '▲' : '▼'} Floor ${f} · ${FLOORS[f].name}</button>`).join('')}<button data-f="">Stay here</button>`;
-  g.classList.add('open'); sfx('ui');
+function closeGate(destination) {
+  gateDialog.close();
+  gateDialog.classList.remove('open');
+  paused = overlayOpen();
+  if (destination) travel(destination);
+  else sfx('ui');
+}
+
+function openGate() {
+  if (traveling || gateDialog?.open || P.dead || boss) return;
+  if (!gateDialog) {
+    gateDialog = document.createElement('dialog');
+    gateDialog.id = 'gatebox';
+    gateDialog.setAttribute('aria-labelledby', 'gateTitle');
+    document.body.appendChild(gateDialog);
+    gateDialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeGate();
+    });
+    gateDialog.addEventListener('click', event => {
+      const button = event.target.closest('[data-f]');
+      if (button) closeGate(Number(button.dataset.f));
+    });
+  }
+  const choices = Object.keys(FLOORS).map(Number).filter(reachableFloor);
+  const buttons = choices.map(f =>
+    `<button data-f="${f}"><span aria-hidden="true">${f > FLOOR ? '▲' : '▼'}</span> Floor ${f} · ${FLOORS[f].name}</button>`);
+  gateDialog.innerHTML = `<b id="gateTitle">The Ascent Gate</b>
+    <small>Floor ${FLOOR} · ${FLOORS[FLOOR].name}</small>
+    ${buttons.join('')}<button data-f="">Stay here</button>`;
+  releaseControls();
+  paused = true;
+  gateDialog.classList.add('open');
+  gateDialog.showModal();
+  sfx('ui');
 }
 function questTarget() { if (run) return run.gates[run.i]; // a tracked camp-folk quest first, then the main line, then whoever has the next story chapter
   if (P.track) {

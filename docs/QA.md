@@ -68,3 +68,12 @@ Run `node tools/survival.cjs` with the same Playwright, server and CHROMIUM setu
 - At 568 × 320 the respawn button began at y=419. It now sits beside the summary, within the viewport. Checked the two action bounds and reviewed a screenshot.
 
 Next cover floor transitions and progression. Remaining survival cases include a built bed, repeated deaths before a grave pickup, a distant helper blocked by terrain, and real device input.
+
+## Floor transitions and progression pass
+
+Run `node tools/floors.cjs` with the same server and Playwright setup. Add `--webgl` for the rendered Floor 1 to Floor 2 transition. Set FLOOR_SHOT to a PNG path for a screenshot of the gate menu or rendered destination.
+
+- Reproduced a reload on Floor 1 after visiting Floor 3 because the launch URL still specified floor=1. Remove that parameter on travel and preserve other parameters. Save journal entries and new skill flags when the transition finishes.
+- Escape left the gate open. The new modal pauses the simulation, blocks gameplay shortcuts, supports Escape and shows the current floor. Checked the four destination buttons and Stay here at 568 × 320.
+- The simulation test starts with a sealed gate, seeds individual boss clears, visits all five floors, checks the two Floor 2 skill unlocks and returns to the Floor 1 camp sign after a reload. The WebGL test rendered Ashgrove without context loss. Boss fights and the other three rendered destinations remain untested.
+- The Ashgrove screenshot showed crowded touch controls and overlapping player labels at 568 × 320. Check the in-game HUD at short landscape sizes next. Also verify that the tracked quest points to a reachable objective on each floor.
