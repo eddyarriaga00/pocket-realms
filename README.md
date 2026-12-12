@@ -22,7 +22,9 @@ A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocke
 |---|---|---|
 | Move | drag anywhere on the left | WASD / arrows |
 | Swing (hold) | ⚔ | Space / J |
-| Dash | DASH | Shift / K |
+| Dash | DASH | Shift |
+| Skateboard | 🛹 | K |
+| Journal | Journal | N |
 | Sword arts on buttons 1–3 (pick which in MENU) | ➹ ✺ ✦ (Comet Thrust Lv 1, Gale Whirl Lv 3, Sixfold Rush Lv 5) | 1 2 3 (or U I O) |
 | Floor 2 arts: Flare Rise, Cross Ember | put them on a button in MENU → Sword arts | 4 5 |
 | Storm strike | ⚡ (when it glows) | Q / L |

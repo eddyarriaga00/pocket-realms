@@ -530,7 +530,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') { openPhone(); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
   if (e.code === 'KeyK') SKATE.toggle();
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
   if (e.code === 'KeyL' || e.code === 'KeyQ') storm();
   if (e.code === 'KeyE') use();
   if (e.code === 'Digit1' || e.code === 'KeyU') useArt(P.slots[0]);
@@ -541,7 +541,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
+  if (e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
   if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
@@ -591,7 +591,7 @@ function sprintWant(dt, mag) {
   const tilt = Math.max(stick.tilt, padTilt);
   sprintHold = SET.sprint !== false && tilt > 0.97 ? sprintHold + dt : 0;
   if (sprintLock) { sprintIdle = mag > 0.1 ? 0 : sprintIdle + dt; if (sprintIdle > 1.2) setSprint(false); } // the Sprint button stays on while you keep moving
-  return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35 || sprintLock);
+  return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || sprintHold > 0.35 || sprintLock);
 }
 let sprintLock = false, sprintIdle = 0;
 function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
@@ -5101,7 +5101,36 @@ function heroCards() {
     canvas.dataset.ready = 'true';
   });
 }
-function stage(pick) { const st = $('#start'); st.classList.toggle('pick', pick); st.classList.toggle('gate', !pick); $('#saves').hidden = true; $('#helpPop').hidden = true; if (pick) { heroCards(); const on = $('#optAvatar .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); } sfx('ui'); }
+function stage(pick) {
+  const start = $('#start');
+  start.classList.toggle('pick', pick);
+  start.classList.toggle('gate', !pick);
+  $('#saves').hidden = true;
+  $('#helpPop').hidden = true;
+  $('#pickSheet').inert = !pick;
+  $('#start .gatefoot').inert = pick;
+  if (pick) {
+    heroCards();
+    $('#pickSheet').scrollTop = 0;
+    const selected = $('#optAvatar .on');
+    selected?.focus({ preventScroll: true });
+    selected?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  } else {
+    $(had ? '#editLook' : '#tapGo').focus({ preventScroll: true });
+  }
+  sfx('ui');
+}
+$('#start').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || started) return;
+  for (const [panel, trigger] of [['#saves', '#bSaves'], ['#helpPop', '#bHelp']]) {
+    if (!$(panel).hidden) {
+      $(panel).hidden = true;
+      $(trigger).focus();
+      return;
+    }
+  }
+  if ($('#start').classList.contains('pick')) stage(false);
+});
 $('#editLook').addEventListener('click', e => { e.stopPropagation(); stage(true); });
 $('#pickBack').addEventListener('click', e => { e.stopPropagation(); stage(false); });
 $('#bHelp').addEventListener('click', () => { const h = $('#helpPop'); h.hidden = !h.hidden; $('#saves').hidden = true; sfx('ui'); });

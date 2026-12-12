@@ -938,3 +938,67 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 
 /* full-screen layers follow the real screen height (see --app-h in game.js), not iPhone Safari's smaller "100%" */
 #ui, #hud, .screen, #bag, #map, #hurtfx, #sleepfx, #dive { bottom: auto !important; height: var(--app-h, 100%) !important; }
+
+/* Keep title actions clear of the character picker. */
+#start.pick .tbar { display: none; }
+#start :focus-visible { outline: 2px solid var(--aq); outline-offset: 2px; }
+#start .cont b { overflow-wrap: anywhere; }
+#start .sheet { grid-template-columns: minmax(0, 1fr); }
+#start .heroes { min-width: 0; }
+#start #nameRow { grid-template-columns: auto minmax(0, 1fr); }
+body.r3d #start #name { min-width: 0; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  #start .logo {
+    top: 48%;
+    left: var(--sl);
+    right: 51%;
+    translate: 0 -50%;
+  }
+  #start .logo h1 { font-size: clamp(24px, 6vw, 46px); }
+  #start .gatefoot {
+    left: 49%;
+    right: var(--sr);
+    top: calc(var(--st) + 54px);
+    bottom: calc(var(--sb) + 10px);
+    padding: 0 10px;
+    gap: 6px;
+    align-content: safe center;
+    overflow-y: auto;
+  }
+  #start .cont b { font-size: clamp(19px, 3.6vw, 28px); }
+  #start .tap { letter-spacing: .18em; }
+  #start .sheet {
+    left: var(--sl);
+    right: var(--sr);
+    bottom: 0;
+    width: auto;
+    max-width: 760px;
+    margin: auto;
+    max-height: calc(100% - var(--st));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 22px 22px 0 0;
+    gap: 6px;
+    padding: 8px 0 calc(var(--sb) + 12px);
+    transform: translateY(110%);
+  }
+  #start .shead, #start .heroes { grid-column: 1 / -1; }
+  #start .heroes {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe center;
+    padding-top: 7px;
+  }
+  #start .heroes button { flex-basis: clamp(78px, 14vw, 96px); }
+  #start .heroes canvas { height: clamp(68px, 28vh, 108px); }
+  #start .begin { margin: 0 16px 0 0; font-size: 14px; padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #start .tap, #start .sheet, #start .logo, #start .gatefoot, #start .tbar {
+    animation: none;
+    transition: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 650px) {
+  #start .sheet { max-height: calc(100% - var(--st)); }
+}

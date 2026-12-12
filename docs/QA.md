@@ -37,3 +37,12 @@ The WebGL smoke test now creates a journey, reloads to the returning-player scre
 - Warn about failed writes. Blocked storage permits a temporary session with a warning on the title screen.
 
 Next check title controls, settings and short landscape layouts. Later tests should cover returning to active gameplay after a reload, real legacy fixtures, concurrent tabs and restoring advanced quests.
+
+## Title, controls and settings pass
+
+Run `node tools/title.cjs` with the same server, Playwright and CHROMIUM setup. It uses a returning player, a pending renderer and placeholder portrait canvases to exercise the real DOM and keyboard handlers. The WebGL smoke test covers actual model loading separately.
+
+- At 568 × 320 the title overlapped the returning player's name and the bottom action was below the viewport. At 844 × 390 the Help button intercepted Shuffle. The compact landscape layout separates title and player information and places the name and action side by side. The toolbar hides while picking.
+- Checked hit targets, title overlap, focus and Escape at 568 × 320, 667 × 375, 844 × 390, 320 × 568, 360 × 640 and 1280 × 720. Physical device keyboards and notches remain untested.
+- Dismounting with K previously triggered a 0.7 second dash cooldown. K now controls the board, Shift controls dash and sprint, Q or L triggers Burst, and N opens the journal. Checked journal toggling and left-handed layout and mute persistence after reload.
+- Next cover the first quest, dialogue, movement and inventory. Keep the renderer-independent tests separate from visual and frame-rate checks.
