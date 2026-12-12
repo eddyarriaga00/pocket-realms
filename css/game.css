@@ -333,7 +333,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 18px; background: var
 .card h1 em { font-style: normal; color: var(--green); text-shadow: 0 0 18px rgba(123, 224, 143, .6), 3px 3px 0 #0b1020; }
 .cont { display: none; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; text-align: left; padding: 10px 12px; background: var(--glass); border: 1px solid var(--edge); clip-path: var(--cut); box-shadow: inset 0 0 20px rgba(143, 211, 255, .08); }
 .returning .cont { display: grid; }
-#contAv { width: 72px; height: 93px; image-rendering: pixelated; background: radial-gradient(ellipse at 50% 92%, rgba(143, 211, 255, .35), transparent 60%); }
 .cont small { display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--storm); }
 .cont b { display: block; font-size: 24px; line-height: 1.1; } .cont span { display: block; font-size: 12px; color: var(--mute); margin-top: 3px; }
 .returning:not(.editing) #creator, .returning:not(.editing) #nameRow { display: none; }
@@ -341,7 +340,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 18px; background: var
 .returning:not(.editing) .ghost { display: block; }
 .creator { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: center; background: var(--glass); border: 1px solid var(--edge2); padding: 10px; clip-path: var(--cut); }
 .pvbox { display: grid; gap: 6px; justify-items: center; }
-#preview { width: 96px; height: 124px; image-rendering: pixelated; background: radial-gradient(ellipse at 50% 92%, rgba(143, 211, 255, .35), transparent 55%); }
 .mini { font-size: 11px; padding: 4px 8px; background: rgba(143, 211, 255, .08); border: 1px solid var(--edge2); color: var(--text); }
 .opts { display: grid; gap: 7px; text-align: left; }
 .opts .row { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 4px; font-size: 11px; color: var(--mute); }
@@ -597,7 +595,7 @@ body.r3d #start { background: linear-gradient(180deg, rgba(11, 16, 32, .5) 0, rg
 body.r3d #start .card { display: flex; flex-direction: column; gap: 8px; min-height: 100%; }
 body.r3d #start .card h1 { font-size: 26px; line-height: 1.02; margin: 0 0 auto; }
 body.r3d #start .card h1::after { content: ''; display: block; height: min(40vh, 330px); } /* room for the hero */
-#preview, #contAv { display: none !important; }
+
 body.r3d .creator { grid-template-columns: 1fr; position: relative; padding: 9px 10px; background: rgba(9, 16, 34, .72); backdrop-filter: blur(6px); }
 body.r3d .pvbox { display: contents; } body.r3d #shuffle { justify-self: end; margin: 0 0 6px; padding: 6px 12px; font-size: 12px; }
 body.r3d .cont { grid-template-columns: 1fr; background: rgba(9, 16, 34, .72); backdrop-filter: blur(6px); }

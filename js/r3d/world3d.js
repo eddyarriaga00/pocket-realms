@@ -2384,6 +2384,6 @@ export async function createR3D(G) {
       if (m > 100) { const o = t * 4, k = A[t] / 255; d[o] = d[o] * k + 14 * (1 - k); d[o + 1] = d[o + 1] * k + 16 * (1 - k); d[o + 2] = d[o + 2] * k + 30 * (1 - k); d[o + 3] = Math.max(A[t], 230); } }
     x.putImageData(im, 0, 0); const url = cv2.toDataURL(); iCache.set(key, url); return url;
   };
-  api.skinOk = id => !id || skinReady(id); api.skinLoad = id => { if (id && !skinReady(id)) loadSkin(id); };
+  api.skinOk = id => !id || skinReady(id); api.skinLoad = id => id ? loadSkin(id) : null;
   return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks, walkers: () => walkers });
 }

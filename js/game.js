@@ -5032,7 +5032,7 @@ for (const [sel, field, items] of OPTS) {
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-i]'); if (!b) return;
     P.look = { ...P.look, [field]: items[b.dataset.i].v }; P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.add('vrm');
-    for (const x of el.children) x.classList.toggle('on', x === b); pvT = 0; sfx('ui');
+    for (const x of el.children) x.classList.toggle('on', x === b); sfx('ui');
   });
 }
 $('#enter').textContent = had ? 'Continue' : 'Begin journey'; $('#tapTxt').textContent = had ? 'Tap to continue' : 'Tap to begin';
@@ -5041,8 +5041,30 @@ if (had) {
   $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
 }
 const HERO_SUB = ['Your own colours', 'Quiet blade · Cryo', 'Camp scholar · Hydro', 'Bright spark · Pyro', 'Storm dancer · Electro', 'Steady heart · Anemo', 'Night walker · Pyro'];
-function heroCards() { // each hero's portrait on their card; models arrive a moment after the page, so this is called again until all are drawn
-  if (!r3) return; [...$('#optAvatar').children].forEach((b, i0) => { const i = i0 + 1; let c = b.querySelector('canvas'); if (!c) { b.innerHTML = `<canvas width="192" height="248"></canvas><b>${b.textContent}</b><small>${HERO_SUB[i]}</small>`; c = b.querySelector('canvas'); } face(c, { ...P.look, avatar: i }, { bust: 1 }); });
+function heroCards() {
+  if (!r3) return;
+  [...$('#optAvatar').children].forEach(async (button, index) => {
+    const id = index + 1;
+    let canvas = button.querySelector('canvas');
+    if (!canvas) {
+      button.innerHTML = `<canvas width="192" height="248"></canvas><b>${button.textContent}</b><small>${HERO_SUB[id]}</small>`;
+      canvas = button.querySelector('canvas');
+    }
+    if (canvas.dataset.ready || canvas.dataset.pending) return;
+    if (!r3.skinOk(id)) {
+      canvas.dataset.pending = 'true';
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#253560';
+      ctx.font = 'bold 64px Georgia';
+      ctx.textAlign = 'center';
+      ctx.fillText(button.querySelector('b').textContent[0], 96, 128);
+      await r3.skinLoad(id);
+      delete canvas.dataset.pending;
+      if (started || !$('#start').classList.contains('pick') || !r3.skinOk(id)) return;
+    }
+    face(canvas, { ...P.look, avatar: id }, { bust: 1 });
+    canvas.dataset.ready = 'true';
+  });
 }
 function stage(pick) { const st = $('#start'); st.classList.toggle('pick', pick); st.classList.toggle('gate', !pick); $('#saves').hidden = true; $('#helpPop').hidden = true; if (pick) { heroCards(); const on = $('#optAvatar .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); } sfx('ui'); }
 $('#editLook').addEventListener('click', e => { e.stopPropagation(); stage(true); });
@@ -5055,7 +5077,7 @@ $('#start').addEventListener('click', e => { // the gate: a tap anywhere begins
 });
 $('#shuffle').addEventListener('click', () => { // a random look, and the chips follow
   for (const [sel, field, items] of OPTS) { if (field !== 'avatar') continue; const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
-  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui'); $('#creator').classList.add('vrm');
+  P.scarf = P.look.scarf; heroArt = avatar(P.look); sfx('ui'); $('#creator').classList.add('vrm');
 });
 /* save slots: three journeys kept side by side, picked on the title screen, with a backup you can copy out and paste back */
 let slotArm = 0;
@@ -5074,15 +5096,6 @@ $('#saves').addEventListener('click', e => { const t = e.target, go = t.closest(
 });
 function toastStart(m) { const k = $('#kick'); k.dataset.t ||= k.textContent; k.textContent = m; clearTimeout(toastStart.t); toastStart.t = setTimeout(() => { k.textContent = k.dataset.t; }, 2600); }
 $('#bSnd').addEventListener('click', () => { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; }); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on';
-const contAv = $('#contAv').getContext('2d');
-const pv = $('#preview'), pvx = pv.getContext('2d');
-let pvT = 0;
-function preview(dt) { // the creator preview turns on the spot and walks, so you see every side of your avatar
-  pvT += dt; const dir = ['down', 'right', 'up', 'left'][Math.floor(pvT / 1.6) % 4], f = [1, 2, 3, 2][Math.floor(pvT * 7) % 4];
-  pvx.clearRect(0, 0, pv.width, pv.height); pvx.imageSmoothingEnabled = false; pvx.drawImage(heroArt[dir][f], 0, 0);
-  if (r3 && $('#start').classList.contains('pick') && (preview.n = (preview.n || 0) + dt) > 0.8) { preview.n = 0; heroCards(); }
-  if (had) { contAv.clearRect(0, 0, 24, 31); contAv.drawImage(heroArt.down[[1, 2, 1, 3][Math.floor(pvT * 3) % 4] ], 0, 0); }
-}
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world
   const c = $('#dive'), x = c.getContext('2d'), W = c.width = Math.max(120, VW), H = c.height = Math.max(200, VH);
   c.style.imageRendering = 'pixelated'; c.classList.remove('out'); c.classList.add('on'); sfx('dive');
@@ -5173,7 +5186,7 @@ function bootTick() {
   requestAnimationFrame(bootTick);
 }
 requestAnimationFrame(bootTick);
-import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable', e); document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:28px;text-align:center;background:#1b1f3a;color:#fff;font:600 17px/1.5 system-ui">PocketRealms needs 3D graphics (WebGL), and this browser could not start it. Try updating your browser or turning on hardware acceleration.</div>'); });
+import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window.__r3 = r; if ($('#start').classList.contains('pick')) heroCards(); document.body.classList.add('r3d'); }).catch(e => { console.warn('3D view unavailable', e); document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:28px;text-align:center;background:#1b1f3a;color:#fff;font:600 17px/1.5 system-ui">PocketRealms needs 3D graphics (WebGL), and this browser could not start it. Try updating your browser or turning on hardware acceleration.</div>'); });
 
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
@@ -5192,7 +5205,7 @@ function loop(now) {
     }
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); if (started) drawMini();
-  } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
+  } else { time += frame; net.tick(frame); if (!started) { attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   draw();
   requestAnimationFrame(loop);

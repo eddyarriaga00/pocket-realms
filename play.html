@@ -25,13 +25,14 @@
 #boot .orn { display: block; width: 150px; height: 12px; position: relative; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75) 30%, transparent 44%, transparent 56%, rgba(255,255,255,.75) 70%, transparent) center / 100% 1px no-repeat; }
 #boot .orn::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%) rotate(45deg); border: 1.5px solid #fff; box-shadow: 0 0 12px #8fe9dc; animation: bspin 3s ease-in-out infinite; }
 @keyframes bspin { 50% { transform: translate(-50%, -50%) rotate(225deg); } }
-#boot h1 { margin: 0; font: 600 44px/1 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; letter-spacing: .03em; text-shadow: 0 2px 22px rgba(120, 200, 255, .35); }
+#boot h1 { margin: 0; font: 600 clamp(28px, 11vw, 44px)/1 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; letter-spacing: .03em; text-shadow: 0 2px 22px rgba(120, 200, 255, .35); }
 #boot h1 em { font-style: italic; font-weight: 400; color: #d8fbf5; margin-left: .06em; }
 #boot .bbar { width: 190px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .16); margin-top: 18px; position: relative; }
 #boot .bbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: linear-gradient(90deg, rgba(143, 233, 220, .4), #dffcf7); box-shadow: 0 0 10px #8fe9dc; transition: width .35s ease; }
 #boot .bbar i::after { content: ''; position: absolute; right: -4px; top: 50%; width: 7px; height: 7px; transform: translateY(-50%) rotate(45deg); background: #fff; box-shadow: 0 0 10px #8fe9dc; }
 #boot p { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: rgba(225, 238, 255, .75); }
-#boot .btip { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom) + 28px); text-align: center; text-transform: none; letter-spacing: .02em; font-weight: 500; font-size: 12.5px; line-height: 1.45; color: rgba(215, 228, 250, .62); }
+#boot .btip { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom) + 28px); text-align: center; text-transform: none; letter-spacing: .02em; font-weight: 500; font-size: 12.5px; line-height: 1.45; color: rgba(215, 228, 250, .86); }
+#boot .bmotes { position: absolute; inset: 0; pointer-events: none; }
 #boot .bmotes i { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #dffcf7; box-shadow: 0 0 8px #8fe9dc; opacity: 0; animation: bmote 7s linear infinite; }
 #boot .bmotes i:nth-child(1) { left: 12%; animation-delay: 0s; } #boot .bmotes i:nth-child(2) { left: 27%; animation-delay: 2.4s; } #boot .bmotes i:nth-child(3) { left: 41%; animation-delay: 4.1s; } #boot .bmotes i:nth-child(4) { left: 55%; animation-delay: 1.2s; }
 #boot .bmotes i:nth-child(5) { left: 68%; animation-delay: 3.3s; } #boot .bmotes i:nth-child(6) { left: 80%; animation-delay: 5.2s; } #boot .bmotes i:nth-child(7) { left: 90%; animation-delay: .6s; } #boot .bmotes i:nth-child(8) { left: 34%; animation-delay: 6s; }
@@ -185,7 +186,7 @@
     <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
     <button id="tapGo" class="tap" type="button"><i aria-hidden="true"></i><span id="tapTxt">Tap to begin</span></button>
     <button id="editLook" class="link" type="button">Change hero or name</button>
-    <p class="kick" id="kick">PocketRealms · v0.36</p>
+    <p class="kick" id="kick">PocketRealms · v2.9.1</p>
   </div>
   <div class="sheet" id="pickSheet">
     <div class="shead"><button id="pickBack" type="button" aria-label="Back">‹</button><b>Choose your hero</b><button id="shuffle" type="button" aria-label="Random hero">⟳</button></div>
@@ -216,7 +217,6 @@
     <p class="kb">Keyboard: WASD, Space attack, Shift (tap to dash, hold to sprint), X jump, 1 to 5 skills, Q burst, E action, P phone, B backpack, M map. Click the world for mouse look. Left-handed layout, camera speed and more: Phone, Settings.</p>
     <a href="./" class="back">About the game</a>
   </div>
-  <canvas id="contAv" width="24" height="31" hidden></canvas><canvas id="preview" width="24" height="31" hidden></canvas>
 </div>
 
 <div id="dead" class="screen">

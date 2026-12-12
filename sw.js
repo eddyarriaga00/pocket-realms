@@ -1,19 +1,32 @@
-/* PocketRealms: service worker. Network first, cache as the fallback: online you always get the newest build,
-   offline the last one you loaded still plays. (The same approach as the other Pocket games.) */
+// Network first. Only manage PocketRealms caches on this shared origin.
 const CACHE = 'pocketrealms-v222';
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
+
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const stale = keys.filter(key => /^pocketrealms-v\d+$/.test(key) && key !== CACHE);
+    await Promise.all(stale.map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-const OURS = u => u.origin === self.location.origin || /^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname);
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET' || !/^https?:/.test(req.url) || !OURS(new URL(req.url))) return;
-  const own = new URL(req.url).origin === self.location.origin;
-  e.respondWith(
-    (own ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req)).then(res => {
-      if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
-      return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || Response.error()))
-  );
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  const local = url.href.startsWith(self.registration.scope);
+  if (request.method !== 'GET' || (!local && !FONT_HOSTS.has(url.hostname))) return;
+
+  const network = local ? fetch(request, { cache: 'no-cache' }) : fetch(request);
+  event.waitUntil(network.then(response => {
+    if (response.status !== 200 && response.type !== 'opaque') return;
+    const copy = response.clone();
+    return caches.open(CACHE).then(cache => cache.put(request, copy));
+  }).catch(() => {}));
+
+  event.respondWith(network.catch(async () => {
+    const cache = await caches.open(CACHE);
+    return await cache.match(request, { ignoreSearch: local }) || Response.error();
+  }));
 });
