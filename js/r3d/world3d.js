@@ -55,9 +55,12 @@ export async function createR3D(G) {
   let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null, cineCars = null;
   // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
   // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
-  let tier = 0; const PR_MIN = mobile ? 0.6 : 0.8, PERF_KEY = 'pocketrealms.perf';
-  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { prK = Math.max(PR_MIN, Math.min(1, +q.k || 1)); tier = Math.max(0, Math.min(3, q.t | 0)); } } catch {}
-  const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ k: prK, t: tier })); } catch {} };
+  /* quality steps, sharpest first: [render scale, effects tier]. Sharpness is given up last and only a little, because a blurry phone screen reads worse than missing bloom or thinner shadows */
+  let tier = 0, lvl = 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
+  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { lvl = Math.max(0, Math.min(STEPS.length - 1, q.l | 0)); prK = STEPS[lvl][0]; tier = STEPS[lvl][1]; } } catch {}
+  const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
+  let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
+  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } perfSave(); };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
   function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes ? Math.max(prK, 1) : prK)); /* a cutscene is always drawn at full sharpness */ R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
@@ -2235,10 +2238,7 @@ export async function createR3D(G) {
     { const cr = !!(G.started && (G.cut || G.cine)); if (cr !== cineRes) { cineRes = cr; slowT = fastT = 0; resize(); } }
     if (G.started && !cineRes && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
       if (raw > 0.034) { slowT += raw; fastT = 0; } else if (raw < 0.02) { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); }
-      if (slowT > 1.6 && prK > PR_MIN) { prK = Math.max(PR_MIN, prK - 0.1); slowT = 0; resize(); perfSave(); }
-      else if (slowT > 3 && tier < 3) { tier++; slowT = 0; perfSave(); } // still slow at the lowest resolution: bloom goes, then shadows thin out, then go
-      else if (fastT > 5 && tier > 0) { tier--; fastT = 0; perfSave(); }
-      else if (fastT > 4 && prK < 1) { prK = Math.min(1, prK + 0.1); fastT = 0; resize(); perfSave(); } }
+      if (slowT > 1.8 && lvl < STEPS.length - 1) perfStep(1); else if (fastT > upNeed && lvl > 0) perfStep(-1); }
     if (post && !postForce) post.on = tier < 1; if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
     { const every = tier >= 2 ? 3 : mobile ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; } // phones redraw the shadow map every other frame: half the shadow cost, and nothing you can see
     if (G.world !== world) { build(); first = true; }

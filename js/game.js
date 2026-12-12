@@ -3386,7 +3386,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.9.9. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.9.10. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -5123,7 +5123,8 @@ $('#enter').addEventListener('click', () => {
   $('#start').classList.remove('on'); renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
-    if (!nq().done.s1 && !nq().on.s1) setTimeout(() => { const n = npcs.find(n => n.id === 'ilsa'); if (n && started && !talkNpc && !overlayOpen() && !P.dead && dist(n, P) < 160) { P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x)); openTalk(n); } }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800); // a new diver: Ilsa stops you on the plaza music(clock.night ? 'night' : 'day');
+    if (!nq().done.s1 && !nq().on.s1) setTimeout(() => { const n = npcs.find(n => n.id === 'ilsa'); if (n && started && !talkNpc && !overlayOpen() && !P.dead && dist(n, P) < 160) { P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x)); openTalk(n); } }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800); // a new diver: Ilsa stops you on the plaza
+    music(clock.night ? 'night' : 'day');
     if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
       banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
