@@ -1422,7 +1422,7 @@ body.phone-on #styleHud,body.cut #styleHud,body.scene #styleHud,body.phone-on #s
 .wb-row.own b{color:#8ef3df}.wb-row.own em{color:#8ef3df;opacity:1}
 
 .mgUI{position:fixed;inset:0;z-index:30;display:none;pointer-events:auto;color:#fff;font-family:system-ui}
-.mgUI.on{display:block}body.hoops #btns,body.hoops #stick,body.hoops #heroes{visibility:hidden}
+.mgUI.on{display:block}body.hoops #btns,body.hoops #pad,body.hoops #heroes{visibility:hidden}
 .mgUI .hp-top{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 172px);transform:translateX(-50%);text-align:center;padding:8px 22px;border-radius:18px;background:rgba(10,14,26,.72);border:1px solid rgba(255,154,107,.55)}
 .mgUI .hp-top b{display:block;font:900 11px system-ui;letter-spacing:.22em;color:#ffb08a}.mgUI .hp-top span{display:block;font:900 30px system-ui;line-height:1.1}.mgUI .hp-top small{display:block;font:600 11.5px system-ui;opacity:.85}
 .mgUI .hp-msg{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 250px);text-align:center;font:800 17px system-ui;text-shadow:0 2px 10px rgba(0,0,0,.7);padding:0 30px}
