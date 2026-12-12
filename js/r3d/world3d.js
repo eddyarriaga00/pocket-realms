@@ -52,7 +52,7 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   { const sb = mobile ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); } // phones: shadows only near you, so fewer things are drawn into the shadow map sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
+  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null, cineCars = null;
   // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
   // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
   let tier = 0; const PR_MIN = mobile ? 0.6 : 0.8, PERF_KEY = 'pocketrealms.perf';
@@ -482,7 +482,7 @@ export async function createR3D(G) {
     if (d2 < 900) { const ax = px - x, az = pz - z, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 5.5 && side < 1.5 && !P.dead) want = 0; // you are in the road
       for (const o of traffic) { if (o === c || o.road !== Q || o.dir !== c.dir || o.gone) continue; const ah = (o.s - c.s) * c.dir; if (ah > 0 && ah < 4.5) want = Math.min(want, Math.max(0, (ah - 3) * 2)); } }
     c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); c.s += c.dir * c.v * dt; if (c.s > n - 10) { c.s = n - 10; c.dir = -1; } else if (c.s < 10) { c.s = 10; c.dir = 1; }
-    const show = d2 < 76 * 76 && (!chunks || chunks.visAt(x, z)); c.m.visible = show; if (!show) return;
+    const show = d2 < 76 * 76 && (!chunks || chunks.visAt(x, z)) && !(G.cine && Math.hypot(x - G.cine.x / TS, z - G.cine.y / TS) < 6); c.m.visible = show; if (!show) return;
     c.yaw = lerpAng(c.yaw, Math.atan2(fx, fz), Math.min(1, dt * 5)); c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
@@ -2200,13 +2200,13 @@ export async function createR3D(G) {
   function cutCam(cu) {
     if (cutShot !== cu.id) { cutShot = cu.id; cutBase = cam.yaw; occ = [];
       const cx = (cu.A.x + cu.B.x) / 2 / TS, cz = (cu.A.y + cu.B.y) / 2 / TS;
-      for (const o of world.objects) { const r0 = OCC[o.type]; if (r0 === undefined || o.gone) continue; const x = o.x / TS, z = o.y / TS; if (Math.abs(x - cx) > 14 || Math.abs(z - cz) > 14) continue;
-        const r = r0 || Math.max(o.w || 2, o.h || 2) * 0.5; occ.push({ x, z, r, h: hRaw(x, z) + (o.type === 'block' || o.type === 'rock' ? 1.2 : o.type === 'furn' ? 1.6 : o.type === 'car' ? 2 : 4) }); }
-      for (const c of traffic) { if (c.gone || c.m.visible === false) continue; const q = c.m.position; if (Math.abs(q.x - cx) < 14 && Math.abs(q.z - cz) < 14) occ.push({ x: q.x, z: q.z, r: 1.5, h: hRaw(q.x, q.z) + 2 }); }
+      for (const o of world.objects) { const r0 = OCC[o.type]; if (r0 === undefined || o.gone || (o.type === 'car' && G.cine)) continue; const x = o.x / TS, z = o.y / TS; if (Math.abs(x - cx) > 14 || Math.abs(z - cz) > 14) continue;
+        const r = o.truck ? 1.7 : r0 || Math.max(o.w || 2, o.h || 2) * 0.5; occ.push({ x, z, r, h: hRaw(x, z) + (o.type === 'block' || o.type === 'rock' ? 1.2 : o.type === 'furn' ? 1.6 : o.type === 'car' ? 2 : 4) }); }
+      if (!G.cine) for (const c of traffic) { if (c.gone || c.m.visible === false) continue; const q = c.m.position; if (Math.abs(q.x - cx) < 14 && Math.abs(q.z - cz) < 14) occ.push({ x: q.x, z: q.z, r: 1.5, h: hRaw(q.x, q.z) + 2 }); }
       for (const l of cityPoles) if (Math.abs(l[0] - cx) < 14 && Math.abs(l[1] - cz) < 14) occ.push({ x: l[0], z: l[1], r: 0.3, h: hRaw(l[0], l[1]) + 6.5 });
       let bad = 0, flip = 0; for (const u of [0, 0.5, 1]) { shotPose(cu, cu.side, u); if (occAt(0.12) < 1) bad++; shotPose(cu, -cu.side, u); if (occAt(0.12) < 1) flip++; }
       cutSide = flip < bad ? -cu.side : cu.side; }
-    { const hide = shotPose(cu, cutSide, cu.u), n = G.cine; cutHideE = !hide ? null : !n ? (Math.hypot(cu.A.x - G.P.x, cu.A.y - G.P.y) < 24 ? G.P : null) : Math.hypot(cu.A.x - n.x, cu.A.y - n.y) < Math.hypot(cu.A.x - G.P.x, cu.A.y - G.P.y) ? n : G.P; } const f = occAt(0.12); if (f < 1) cutPos.lerpVectors(cutLook, cutPos, Math.max(0.12, f - 0.06));
+    { const hide = shotPose(cu, cutSide, cu.u), n = G.cine; cutHideE = !hide ? null : !n ? (Math.hypot(cu.A.x - G.P.x, cu.A.y - G.P.y) < 24 ? G.P : null) : Math.hypot(cu.A.x - n.x, cu.A.y - n.y) < Math.hypot(cu.A.x - G.P.x, cu.A.y - G.P.y) ? n : G.P; } const f = occAt(0.12); if (f < 1) cutPos.lerpVectors(cutLook, cutPos, Math.min(1, Math.max(0.12, f - 0.06, 0.95 / (cutPos.distanceTo(cutLook) || 1)))); /* never nearer than an arm's length: a lens pushed right up to a face shows nothing */
   }
   function shotPose(cu, sd, u) {
     const ax = cu.A.x / TS, az = cu.A.y / TS, bx = cu.B.x / TS, bz = cu.B.y / TS, gA = gy(cu.A.x, cu.A.y), gB = gy(cu.B.x, cu.B.y);
@@ -2261,6 +2261,9 @@ export async function createR3D(G) {
     // story scenes: the camera drops to a low two-shot of you and whoever is speaking, from the side you were already looking from
     if (!show) { const cn = G.cine; if (cn) { if (cineN !== cn) { const a = Math.atan2(cn.y - P.y, cn.x - P.x), b0 = Math.atan2(-Math.cos(a), -Math.sin(a)), y1 = b0 + 0.42, y2 = b0 - 0.42, d1 = Math.abs(Math.atan2(Math.sin(y1 - cam.yaw), Math.cos(y1 - cam.yaw))), d2 = Math.abs(Math.atan2(Math.sin(y2 - cam.yaw), Math.cos(y2 - cam.yaw))); cineYaw = d1 < d2 ? y1 : y2; cineN = cn; } }
       cineK += ((cn ? 1 : 0) - cineK) * Math.min(1, dt * (cn ? 2.6 : 4)); if (!cn && cineK < 0.002) cineN = null;
+      /* a story scene clears the kerb: vehicles parked beside the two of you step out for the conversation, so none can wall off the lens */
+      if (cn && !cineCars) { cineCars = []; for (const [o, m] of props) if (m && o.type === 'car' && !o.gone && (Math.hypot(o.x - cn.x, o.y - cn.y) < 5.5 * TS || Math.hypot(o.x - P.x, o.y - P.y) < 5.5 * TS)) cineCars.push(m); }
+      if (cineCars) { if (cn) { for (const m of cineCars) m.visible = false; } else { for (const m of cineCars) m.visible = true; cineCars = null; } }
       if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.25 + n.x * 0.75) / TS, mz = (P.y * 0.25 + n.y * 0.75) / TS, sep = Math.min(4, Math.hypot(n.x - P.x, n.y - P.y) / TS);
         tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.22 * PS - tgt.y) * e; dist += (sep * 0.75 + 1.25 - dist) * e; pitch += (0.08 - pitch) * e;
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
