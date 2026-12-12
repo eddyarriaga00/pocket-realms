@@ -7,7 +7,7 @@ export function initEmpire(api) {
     scrap: { ic: '🔧', col: '#b58cff', price: 3200, perk: '' },
     truck: { ic: '🍜', col: '#ff9a6b', price: 1600, perk: '' },
     shop: { ic: '🏪', col: '#45cf9c', price: 5200, perk: '' },
-    air: { ic: '🚁', col: '#ff6ad5', price: 9000, perk: 'Free helicopter hire at every pad' },
+    air: { ic: '🛩️', col: '#ff6ad5', price: 9000, perk: 'Free helicopter hire at every pad' },
   };
   const RATE = 0.12, LV = [null, { k: 1, cap: 4 }, { k: 1.55, cap: 7 }, { k: 2.3, cap: 12 }], UPC = [0, 0, 0.6, 1.2], FEE = 0.15, STAFF = ['', 'Family run', 'Staffed', 'Flagship'];
   const S = () => (P.stats.emp ||= { own: {}, earned: 0 });

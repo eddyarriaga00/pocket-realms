@@ -8,7 +8,7 @@ export function initWork(api) {
     taxi: { name: 'Taxi', ic: '🚕', col: '#ff7aa4', stops: 3, pay: 20, xp: 24, car: true, blurb: 'Pick up fares waving at the kerb and drive them where they need to be. Smooth and quick tips best.' },
     ramen: { name: 'Ramen run', ic: '🍜', col: '#ff9a6b', stops: 2, pay: 16, xp: 20, timed: true, blurb: 'Nettle’s noodles, hot to the door. Every second counts: late bowls pay half.' },
     haul: { name: 'Long haul', ic: '🚚', col: '#b58cff', stops: 2, pay: 34, xp: 40, blurb: 'A crate from the city out to one of the island towns, and one back. A long road: take a car or the bike.' },
-    air: { name: 'Air taxi', ic: '🚁', col: '#ff6ad5', stops: 2, pay: 45, xp: 46, blurb: 'Fly passengers between the island’s helipads. The helicopter is on the house while you are on shift.' },
+    air: { name: 'Air taxi', ic: '🛩️', col: '#ff6ad5', stops: 2, pay: 45, xp: 46, blurb: 'Fly passengers between the island’s helipads. The helicopter is on the house while you are on shift.' },
     patrol: { name: 'Street patrol', ic: '🔦', col: '#45cf9c', stops: 3, pay: 24, xp: 30, blurb: 'Walk the beat for the Agency and clear whatever crawls out of the drains at each checkpoint.' },
   };
   const RANKS = ['Trainee', 'Regular', 'Pro', 'Expert', 'Legend'], NEED = [0, 3, 8, 16, 30];
@@ -147,10 +147,10 @@ export function initWork(api) {
       if (cur.stage === 'pick' && arrived(2.2)) { sfx('pickup'); toast('🍜 Two bowls, piping hot. Go!'); const b = spot(16, 36, cur.at); cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Deliver ramen'; cur.where = address(b.x, b.y); cur.limit = Math.round(Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * (inCar() ? 0.5 : 1.05) + 14); cur.t = 0; mark(b.x, b.y, 'Ramen drop'); hud.key = ''; }
       else if (cur.stage === 'drop' && arrived(1.8)) { const late = cur.t > cur.limit; pay(late ? J.pay * 0.5 : J.pay + 10, late ? 'Delivered, but cold' : 'Delivered hot!'); stop(); }
     } else if (cur.id === 'air') {
-      if (cur.stage === 'pick' && arrived(3)) { if (api.flying()) { if (!cur.told) { cur.told = 1; toast('🚁 Set down on the pad to pick up your passenger.', 3000); } }
+      if (cur.stage === 'pick' && arrived(3)) { if (api.flying()) { if (!cur.told) { cur.told = 1; toast('🛩️ Set down on the pad to pick up your passenger.', 3000); } }
         else if (api.heliUp()) { const f = cur.fare; f.gone = true; extras = extras.filter(e => e !== f); const b = cur.dest; cur.from = cur.at; cur.at = { x: b.x, y: b.y }; cur.stage = 'drop'; cur.label = 'Fly your passenger'; cur.where = b.name + ' helipad'; cur.told = 0;
           cur.par = Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * 0.17 + 22; cur.t = 0; cur.line = FARE_LINES[(Math.random() * FARE_LINES.length) | 0]; chat('Passenger', `${b.name}, please. I have never flown before!`); mark(b.x, b.y, 'Helipad drop-off'); hud.key = ''; } }
-      else if (cur.stage === 'drop' && arrived(5)) { if (api.flying()) { if (!cur.told) { cur.told = 1; toast('🚁 Over the pad. Tap Land to set down.', 3000); } }
+      else if (cur.stage === 'drop' && arrived(5)) { if (api.flying()) { if (!cur.told) { cur.told = 1; toast('🛩️ Over the pad. Tap Land to set down.', 3000); } }
         else { const d = Math.hypot(cur.at.x - cur.from.x, cur.at.y - cur.from.y), quick = cur.t < cur.par; cur.lastPad = cur.dest; cur.told = 0; chat('Passenger', quick ? 'That was incredible. Keep the change!' : 'Solid ground. Thank you.'); pay(J.pay + d * 0.42 + (quick ? 20 : 0), quick ? 'Passenger delivered, quick bonus' : 'Passenger delivered'); stop(); } }
     } else if (cur.id === 'haul') {
       if (cur.stage === 'pick' && arrived(2.4)) { sfx('pickup'); toast(`🚚 Crate loaded. Take it to ${cur.destName}.`, 3200); const b = cur.dest; cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Deliver crate'; cur.where = cur.destName; cur.par = Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * (inCar() ? 0.32 : 0.8) + 25; cur.t = 0; mark(b.x, b.y, 'Drop-off'); hud.key = ''; }

@@ -3,7 +3,7 @@
 // too: each has a name, a job, a mood and a memory of you, and the talk branches on what you say. Replies carry a tone
 // (warm, playful, blunt, curious, flirty, rude). Some are Charisma checks with the odds shown, and they can land or flop.
 // Things said can mark places on your map, pay out, start a coffee hangout, or start a street fight.
-const TONE = { warm: ['💗', '#ff9be3'], fun: ['🎈', '#ff7aa8'], cool: ['🧊', '#8fd3ff'], ask: ['❓', '#c99aff'], flirt: ['🌸', '#ff6ad5'], rude: ['💢', '#ff5a7a'], go: ['🧭', '#5fe0c8'], cash: ['💸', '#5fe0c8'], hang: ['☕', '#c9a3ff'], bye: ['🚪', '#9aa4b8'], fight: ['👊', '#ff5a7a'] };
+const TONE = { warm: ['💗', '#ff9be3'], fun: ['🎈', '#ff7aa8'], cool: ['🧊', '#8fd3ff'], ask: ['❓', '#c99aff'], flirt: ['🌸', '#ff6ad5'], rude: ['💢', '#ff5a7a'], go: ['📍', '#5fe0c8'], cash: ['💸', '#5fe0c8'], hang: ['☕', '#c9a3ff'], bye: ['🚪', '#9aa4b8'], fight: ['👊', '#ff5a7a'] };
 const pick = a => a[(Math.random() * a.length) | 0];
 const hs = (s, k) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 

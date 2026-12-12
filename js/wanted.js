@@ -119,7 +119,7 @@ export function initWanted(api) {
     { const r = carTick(dt); if (r.seen) seen = true; nearD = Math.min(nearD, r.near); if (r.bust) return; }
     // the helicopter: arrives at three stars from off to one side, follows you with a lag (a fast car can outrun it), and
     // swings its searchlight after you. Under cover (indoors, or high on the rooftops at night) the beam can't find you
-    if (stars >= 3 && !heli) { const a = Math.random() * 6.28; heli = { x: P.x + Math.cos(a) * 520, y: P.y + Math.sin(a) * 520, vx: 0, vy: 0, a: 0, lx: P.x, ly: P.y, lit: false, in: 0, leave: false, t: 0 }; toast('🚁 A police helicopter is overhead. Stay out of its searchlight.', 3000); }
+    if (stars >= 3 && !heli) { const a = Math.random() * 6.28; heli = { x: P.x + Math.cos(a) * 520, y: P.y + Math.sin(a) * 520, vx: 0, vy: 0, a: 0, lx: P.x, ly: P.y, lit: false, in: 0, leave: false, t: 0 }; toast('🛩️ A police helicopter is overhead. Stay out of its searchlight.', 3000); }
     if (heli) { const h = heli; h.t += dt; if (stars < 3 || P.dead) h.leave = true;
       const [fx, fy] = api.ahead ? api.ahead() : [0, -1], sw = Math.sin(h.t * 0.35) * 45; // it holds station out ahead of the camera, where you can see it, drifting side to side
       const tx = h.leave ? h.x + Math.cos(h.a) * 400 : P.x + fx * 120 - fy * sw, ty = h.leave ? h.y + Math.sin(h.a) * 400 : P.y + fy * 120 + fx * sw;
