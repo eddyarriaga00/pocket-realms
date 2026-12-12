@@ -77,3 +77,12 @@ Run `node tools/floors.cjs` with the same server and Playwright setup. Add `--we
 - Escape left the gate open. The new modal pauses the simulation, blocks gameplay shortcuts, supports Escape and shows the current floor. Checked the four destination buttons and Stay here at 568 × 320.
 - The simulation test starts with a sealed gate, seeds individual boss clears, visits all five floors, checks the two Floor 2 skill unlocks and returns to the Floor 1 camp sign after a reload. The WebGL test rendered Ashgrove without context loss. Boss fights and the other three rendered destinations remain untested.
 - The Ashgrove screenshot showed crowded touch controls and overlapping player labels at 568 × 320. Check the in-game HUD at short landscape sizes next. Also verify that the tracked quest points to a reachable objective on each floor.
+
+## Landscape HUD and name tags
+
+Run `node tools/hud.cjs` with the Playwright and server setup above. The renderer stub places the player at the gate, then projects characters onto one shared point for a separate canvas test.
+
+- At 568 × 320 the Phone button hit a skill, two party portraits hit Attack and the extra action was at y = −94. Reorganized the top row, moved zoom to the lower corner and grouped nearby actions above the skill buttons. Landscape interface enlargement is capped to fit the available space.
+- Checked control bounds and center hit targets at 568 × 320, 667 × 375, 844 × 390 and 915 × 412, in both handedness modes at 85%, 100%, 115% and 130%. These are emulated viewports. Physical notches, gamepads and vehicle-specific controls remain untested.
+- Names and speech reserve screen space in three rows near the speaker. Speech has priority. Extra labels are omitted when no row fits. Context actions, portraits, the map and Phone have cached exclusion rectangles.
+- Next investigate quest tracking. The rendered Floor 2 scene still showed the Floor 1 slime task with the seeded test progress. Check the objective text and navigation target together, including the parked-car task in mainTarget.

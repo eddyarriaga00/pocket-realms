@@ -709,6 +709,7 @@ function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
   r.setProperty('--stick-a', (0.55 + o * 0.0045).toFixed(2)); r.setProperty('--stick-g', (o * 0.0042).toFixed(2)); // the stick while held, and its resting hint
   document.body.classList.toggle('lefty', !!SET.lefty); stickSize();
+  requestAnimationFrame(measureActions);
 }
 applyUi();
 const saveSet = () => setPreference('settings', JSON.stringify(SET));
@@ -4047,6 +4048,57 @@ function updateCritters(dt) {
   critters = critters.filter(c => c.life > 0 && Math.abs(c.x - P.x) < 420 && Math.abs(c.y - P.y) < 520);
 }
 
+// Reuse screen-space bounds across frames. Keep each tag close to its owner.
+// Measure context actions only when their content, scale or position changes.
+const actionBounds = [];
+function measureActions() {
+  actionBounds.length = 0;
+  for (const el of document.querySelectorAll('#bUse.hot, #useMore.on, #heroes:not([hidden]), #bPhone, .miniwrap')) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width && rect.height) actionBounds.push({
+      left: rect.left * DPR, right: rect.right * DPR,
+      top: rect.top * DPR, bottom: rect.bottom * DPR,
+    });
+  }
+}
+const actionObserver = new ResizeObserver(measureActions);
+for (const el of document.querySelectorAll('#bUse, #useMore, #heroes, .miniwrap')) {
+  actionObserver.observe(el);
+}
+addEventListener('resize', measureActions);
+$('#btns').addEventListener('animationend', event => {
+  if (event.animationName === 'usepop') measureActions();
+});
+const tagBounds = [];
+let tagCount = 0;
+function placeTag(x, y, width, height) {
+  const left = x - width / 2 - 2 * DPR;
+  const right = x + width / 2 + 2 * DPR;
+  if (left < 0 || right > ui.width || y > ui.height) return null;
+  for (let row = 0; row < 3; row++) {
+    const top = y - height;
+    if (top < 0) return null;
+    let free = true;
+    for (let i = -actionBounds.length; i < tagCount; i++) {
+      const other = i < 0 ? actionBounds[-i - 1] : tagBounds[i];
+      if (left < other.right && right > other.left && top < other.bottom && y > other.top) {
+        free = false;
+        break;
+      }
+    }
+    if (free) {
+      const box = tagBounds[tagCount++] ||= {};
+      box.left = left;
+      box.right = right;
+      box.top = top;
+      box.bottom = y;
+      return y;
+    }
+    y -= height + 2 * DPR;
+  }
+  return null;
+}
+
 function draw() {
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
@@ -4070,12 +4122,55 @@ function draw() {
       label(x, y - 8 * sc, String(i + 1), nx ? '#48f5d6' : '#cfe0f2', nx ? 13 : 10); ux.globalAlpha = 1; }
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#48f5d6', 14);
   }
-  if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
-  if (started) for (const n of npcs) if (inView(n.x, n.y)) { const [x, y, d] = toS(n.x, n.y, 22); label(x, y, n.name, '#92f9e7', 10 * ls(d)); }
-  if (started) for (const b of bots) if (inView(b.x, b.y)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
-  for (const [, p] of net.peers) { if (r3 && !inView(p.rx, p.ry)) continue; const [x, y, d] = toS(p.rx, p.ry, 22); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title && !(r3 && d > 9) ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10 * ls(d)); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
-  if (!P.dead) { const [x, y] = toS(P.x, P.y, 22); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#92f9e7', 10); // in 3D you are the one in the middle: no name tag needed
-    if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say);
+  tagCount = 0;
+  // Reserve room for speech before fitting names into the remaining space.
+  if (!P.dead && P.sayT > 0) {
+    const [x, y] = toS(P.x, P.y, 22);
+    bubble(x, y - 13 * DPR, P.say);
+  }
+  for (const b of bots) {
+    if (b.sayT > 0 && inView(b.x, b.y)) {
+      const [x, y] = toS(b.x, b.y, 22);
+      bubble(x, y - 13 * DPR, b.say);
+    }
+  }
+  for (const p of net.peers.values()) {
+    if (p.sayT > 0 && inView(p.rx, p.ry)) {
+      const [x, y] = toS(p.rx, p.ry, 22);
+      bubble(x, y - 13 * DPR, p.say);
+    }
+  }
+  const nameTag = (x, y, text, color, size) => {
+    ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
+    const baseline = placeTag(x, y, ux.measureText(text).width, (size + 3) * DPR);
+    if (baseline !== null) label(x, baseline, text, color, size);
+  };
+  if (started) for (const n of npcs) if (inView(n.x, n.y)) {
+    const [x, y, d] = toS(n.x, n.y, 22);
+    nameTag(x, y, n.name, '#92f9e7', 10 * ls(d));
+  }
+  for (const p of net.peers.values()) if (inView(p.rx, p.ry)) {
+    const [x, y, d] = toS(p.rx, p.ry, 22);
+    const title = p.title && d <= 9 ? ' · ' + String(p.title).slice(0, 24) : '';
+    const text = (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + title + (p.lvl ? ' · ' + p.lvl : '');
+    nameTag(x, y, text, '#3ddc84', 10 * ls(d));
+  }
+  if (started) for (const b of bots) if (inView(b.x, b.y)) {
+    const [x, y, d] = toS(b.x, b.y, 22);
+    nameTag(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d));
+    if (duel && duel.bot === b) {
+      const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR;
+      ux.fillStyle = '#0a1220';
+      ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR);
+      ux.fillStyle = '#48f5d6';
+      ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h);
+    }
+  }
+  if (pet && (P.stats.petNames || {})[pet.kind]) {
+    const [x, y] = toS(pet.x, pet.y, 16);
+    nameTag(x, y, petName(pet.kind), '#cfe0f2', 9);
+  }
+  if (!P.dead) {
     if (P.stam !== undefined && P.stam < 99.5) { const [sx2, sy2] = toS(P.x, P.y, 4), R = 9 * DPR, cx = sx2 + 30 * DPR, cy = sy2 - 26 * DPR, k = Math.max(0, P.stam / 100); // the stamina ring, Genshin style
       ux.lineWidth = 3.2 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.55)'; ux.beginPath(); ux.arc(cx, cy, R, 0, 7); ux.stroke();
       ux.strokeStyle = k < 0.25 ? (Math.sin(time * 16) > 0 ? '#ff5a7a' : '#ff9aae') : '#5fe0c8'; ux.beginPath(); ux.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; } }
@@ -4140,9 +4235,12 @@ function draw() {
 }
 function bubble(x, y, txt) {
   ux.font = `600 ${10 * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
-  const w = ux.measureText(txt).width + 12 * DPR, h = 16 * DPR; x = clamp(x, w / 2 + 4 * DPR, ui.width - w / 2 - 4 * DPR); // keep the whole bubble on the screen
+  const w = Math.min(ui.width - 8 * DPR, ux.measureText(txt).width + 12 * DPR), h = 16 * DPR; x = clamp(x, w / 2 + 4 * DPR, ui.width - w / 2 - 4 * DPR); // keep the whole bubble on the screen
+  y = placeTag(x, y + 3 * DPR, w, h + 3 * DPR);
+  if (y === null) return;
+  y -= 3 * DPR;
   ux.fillStyle = 'rgba(244,247,251,.95)'; ux.fillRect(x - w / 2, y - h, w, h); ux.fillRect(x - 2 * DPR, y, 4 * DPR, 3 * DPR);
-  ux.fillStyle = '#141a2a'; ux.textBaseline = 'middle'; ux.fillText(txt, x, y - h / 2 + DPR); ux.textBaseline = 'bottom';
+  ux.fillStyle = '#141a2a'; ux.textBaseline = 'middle'; ux.fillText(txt, x, y - h / 2 + DPR, w - 12 * DPR); ux.textBaseline = 'bottom';
 }
 
 /* ---------- HUD ---------- */
