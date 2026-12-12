@@ -148,9 +148,10 @@ export function initRooms(api) {
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
   function kindOf(o, list) { if (o.shop) return o.shop; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
+  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
   function near(objs) { // the building door you are standing at, if any
     const shops = objs.filter(o => o.type === 'bldg');
-    for (const o of objs) { const k = kindOf(o, shops); if (!k) continue; const d = doorOf(o); if (Math.hypot(d.x - P.x, d.y - P.y) < 22) return { k: 'Enter', sub: L[k].name, room: { o, kind: k } }; }
+    for (const o of objs) { const k = kindOf(o, shops); if (!k) continue; const d = doorOf(o); if (Math.hypot(d.x - P.x, d.y - P.y) < 22) return { k: 'Enter', sub: nameOf(o, k), room: { o, kind: k } }; }
     return null;
   }
   function blocked(x, y, r) {
@@ -163,7 +164,7 @@ export function initRooms(api) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key]; const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
-    sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; toast(`🚪 ${cur.name} · ${cur.sub}`, 1800);
+    sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
   function leave() { if (!inside) return; close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
