@@ -97,7 +97,7 @@ export const HAIR_STYLES = ['spiky', 'long', 'pony', 'short'];
 export const HAIR_COLS = {
   silver: ['#eef3fa', '#b9c6da', '#ffffff'], ink: ['#2e3248', '#1b1e2e', '#5d6688'], chestnut: ['#8a5a3a', '#5e3b25', '#bb8a5c'],
   ember: ['#e0703a', '#a84a24', '#ffa86e'], rose: ['#f2a7c3', '#c97a9a', '#ffd8e6'], moss: ['#8fcf86', '#5e9a58', '#c8f2bb'],
-  gold: ['#f2d06a', '#c49a38', '#fff2b8'], azure: ['#6aa8f2', '#3f6fb8', '#b8dbff'],
+  gold: ['#f6b79c', '#c9836a', '#ffe1d2'], azure: ['#6aa8f2', '#3f6fb8', '#b8dbff'],
 };
 export const COAT_COLS = {
   night: ['#2a3550', '#1b2238', '#8fd3ff'], snow: ['#e6ecf5', '#b4c0d4', '#d8403a'], crimson: ['#a8323a', '#6e1f2a', '#ffc4d4'],
@@ -122,7 +122,7 @@ export function avatar(look = {}) {
   const [h1, h2, h3] = HAIR_COLS[look.hair] || HAIR_COLS.silver, [c1, c2, ct] = COAT_COLS[look.coat] || COAT_COLS.night;
   const eye = look.eye || EYE_COLS[0], eyeD = darken(eye, 0.55), [r1, r2] = look.scarf || SCARF_COLS[0];
   const K = { s: '#f6d2b0', S: '#dba985', k: '#141a2a', pants: '#2f3448', pants2: '#1d2131', boot: '#5a3e2c', boot2: '#33241a', belt: '#2a2018',
-    gold: '#e9b74a', inner: '#dfe6f0', mouth: '#c98276', blush: '#f4b0a4', sheath: '#3c271a', grip: '#2a1c12' };
+    gold: '#b9a6ff', inner: '#dfe6f0', mouth: '#c98276', blush: '#f4b0a4', sheath: '#3c271a', grip: '#2a1c12' };
   const out = { scarf: [r1, r2], look: { style: st, hair: look.hair || 'silver', coat: look.coat || 'night', eye, scarf: [r1, r2] } };
   for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2, 3].map(f => draw(dir, f));
   out.left = out.right.map(flip);

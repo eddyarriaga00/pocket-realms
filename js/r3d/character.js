@@ -116,7 +116,7 @@ const C = h => new T.Color(h);
 // collar, belt) is crisp whatever the mesh's triangles do. Palette: 0 skin 1 hair 2 coat 3 coat shade 4 trim 5 legs
 // 6 boots 7 belt 8 glove 9 metal
 function bodyMaterial(look) {
-  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#f0c04a', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0'].map(c => c && C(c));
+  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#cfc4ff', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0'].map(c => c && C(c));
   pal[3] = pal[2].clone().multiplyScalar(0.74);
   const m = new T.MeshToonMaterial({ gradientMap: GRAD });
   const flags = (look.sleeves === false ? 1 : 0) + (look.gloves === false ? 2 : 0) + (look.skirt ? 4 : 0) + (look.modern ? 8 + (look.modern === 2 ? 16 : 0) + (look.modern === 3 ? 32 : 0) + (look.modern === 4 ? 64 : 0) : 0);
@@ -422,7 +422,7 @@ export function makeCharacter(look = {}) {
     const cape = new T.Mesh(cg, m); cape.position.set(0, 0.16, -0.13); cape.rotation.x = 0.16; hang('DEF-spine003', cape); ch.gear.cape = cape; cape.castShadow = true;
   }
   if (look.sword !== false) { // a blade for the right hand
-    const sw = new T.Group(), bladeG = new T.Group(), steel = toon(look.blade || '#dfe9f5', {}, 2), dark = toon('#2a3148'), gold = toon('#e0b23a', {}, 2); sw.add(bladeG);
+    const sw = new T.Group(), bladeG = new T.Group(), steel = toon(look.blade || '#dfe9f5', {}, 2), dark = toon('#2a3148'), gold = toon('#b9a6ff', {}, 2); sw.add(bladeG);
     const blade = new T.Mesh(new T.BoxGeometry(0.045, 0.82, 0.012), steel); blade.position.y = 0.5; bladeG.add(blade);
     const tip = new T.Mesh(new T.ConeGeometry(0.0225, 0.09, 4), steel); tip.position.y = 0.955; tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4; bladeG.add(tip);
     const guard = new T.Mesh(new T.BoxGeometry(0.2, 0.03, 0.04), gold); guard.position.y = 0.085; bladeG.add(guard);
@@ -446,7 +446,7 @@ export function makeCharacter(look = {}) {
       const strap = new T.Mesh(new T.BoxGeometry(0.03, 0.62, 0.015), dark); strap.position.set(0.02, 1.4, 0.128); strap.rotation.z = 0.62; rest.add(bag, bi, strap); }
     if (look.cap) { const cap = new T.Mesh(new T.SphereGeometry(0.215, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), toon(look.cap)); cap.position.set(0, 2.0, -0.01); cap.scale.set(1.02, 0.72, 1.05); const brim = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.018, 14, 1, false, -Math.PI / 2, Math.PI), toon(look.cap)); brim.position.set(0, 2.02, 0.12); brim.scale.z = 1.3; ch.face.add(cap, brim); }
   } else { // jewellery and armour: the little asymmetric pieces that make an outfit read as designed
-    const acc = look.accent || look.eye || '#3a7be0', gold = toon('#f0c04a', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) }), ink2 = inkMaterial(0.006, 0x241a26);
+    const acc = look.accent || look.eye || '#3a7be0', gold = toon('#cfc4ff', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) }), ink2 = inkMaterial(0.006, 0x241a26);
     const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest);
     // a glowing gem in a gold ring at the hip, on a short chain
     const gem = new T.Group(); const ring = new T.Mesh(new T.TorusGeometry(0.034, 0.009, 6, 14), gold); const core = new T.Mesh(new T.OctahedronGeometry(0.026, 0), gemM); core.scale.z = 0.6; gem.add(ring, core, new T.Mesh(ring.geometry, ink2));
@@ -464,7 +464,7 @@ export function makeCharacter(look = {}) {
     else if (look.pin !== false) { const pin = new T.Mesh(new T.OctahedronGeometry(0.034, 0), gold); pin.scale.set(1, 1, 0.4); pin.position.set(0.16, 2.02, 0.13); pin.rotation.set(0, 0.9, 0.5); const pg = new T.Mesh(new T.OctahedronGeometry(0.014, 0), gemM); pg.position.copy(pin.position).add(new T.Vector3(0.008, 0, 0.012)); ch.face.add(pin, pg); }
   }
   if (look.tails !== false && !look.modern) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
-    const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#f0c04a'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
+    const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#cfc4ff'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
     for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : j === YS - 1 ? cg2 : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
     for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();

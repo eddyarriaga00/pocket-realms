@@ -34,7 +34,7 @@ function sword(x, steel, edge, guard, grip) {
   shape(x, circ(0, 41, 5.5), guard, { gloss: 0, ol: 4 });
   x.restore();
 }
-const BLADES = { blade: ['#dfe6f2', '#aab6cb', '#f0c04a', '#7a5236'], blade1: ['#dfe6f2', '#aab6cb', '#f0c04a', '#7a5236'], blade2: ['#dff3ff', '#7fcaff', '#f0c04a', '#7a5236'], blade3: ['#f4f6fb', '#9aa6bb', '#d99a4a', '#57402c'], blade4: ['#e0f4ff', '#3fb2ff', '#9fdcff', '#3a4f7c'], blade5: ['#fff0b0', '#ff7a2e', '#ffd23a', '#3a2a30'] };
+const BLADES = { blade: ['#dfe6f2', '#aab6cb', '#b9a6ff', '#7a5236'], blade1: ['#dfe6f2', '#aab6cb', '#b9a6ff', '#7a5236'], blade2: ['#dff3ff', '#7fcaff', '#b9a6ff', '#7a5236'], blade3: ['#f4f6fb', '#9aa6bb', '#d99a4a', '#57402c'], blade4: ['#e0f4ff', '#3fb2ff', '#9fdcff', '#3a4f7c'], blade5: ['#ffe3f4', '#ff5a8a', '#ff9ad0', '#3a2a30'] };
 
 const DRAW = {
   wood(x) {
