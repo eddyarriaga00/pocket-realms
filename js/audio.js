@@ -12,8 +12,16 @@ export function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
+    // slow motion dulls the whole mix (as in Pocket Basketball): everything passes one low-pass that is normally wide open
+    dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 20000; dull.Q.value = 0.3; dull.connect(master);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(dull);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.55 * vol.sfx; sfxBus.connect(comp);
+    // a room made in code (as in Zit Happens and Pocket Football): decaying noise as the reverb's impulse, no audio file.
+    // Sounds send a little of themselves to it outdoors and much more inside a building or down in the subway
+    try { const len = Math.floor(ctx.sampleRate * 1.7), imp = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const q = imp.getChannelData(c); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+      const verb = ctx.createConvolver(); verb.buffer = imp; const back = ctx.createGain(); back.gain.value = 0.8; verb.connect(back); back.connect(comp);
+      room = ctx.createGain(); room.gain.value = 0.05; sfxBus.connect(room); room.connect(verb); } catch { room = null; }
     musBus = ctx.createGain(); musBus.gain.value = 0.22 * vol.music; musBus.connect(comp);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -25,6 +33,9 @@ export function unlock() {
 }
 export function setMuted(m) { muted = m; localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
+let dull = null, room = null, dullOn = false, roomK = -1;
+export function muffle(on) { if (!dull || on === dullOn) return; dullOn = on; dull.frequency.setTargetAtTime(on ? 750 : 20000, ctx.currentTime, on ? 0.06 : 0.18); }
+export function space(k) { if (!room || k === roomK) return; roomK = k; room.gain.setTargetAtTime(k, ctx.currentTime, 0.25); } // how much room the sounds ring in: 0.05 open air, about 0.3 a hall
 export const getVolume = k => vol[k];
 export function setVolume(k, v) { // 0..1 for 'sfx' or 'music', kept between visits
   vol[k] = Math.max(0, Math.min(1, v)); localStorage.setItem('pocketrealms.volume', JSON.stringify(vol));
@@ -208,6 +219,8 @@ const MOODS = {
 };
 let mood = null, nextT = 0, step = 0, timer = null, deg = 2;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+let tense = 0;
+export function tension(k) { tense = Math.max(0, Math.min(1, k || 0)); } // 0 calm .. 1 about to fall
 export function music(m) {
   if (m === mood) return; mood = m;
   if (!ctx) return;
@@ -216,10 +229,11 @@ export function music(m) {
 }
 function schedule() {
   if (!ctx || !mood || ctx.state !== 'running') return;
-  const M = MOODS[mood], spb = 60 / M.bpm / 2; // eighth notes
+  const M = MOODS[mood], spb = 60 / (M.bpm * (1 + 0.16 * tense)) / 2; // eighth notes; danger pushes the tempo (as in Hexbreak)
   while (nextT < ctx.currentTime + 0.3) {
     const at = nextT - ctx.currentTime, s = step % 8, bar = Math.floor(step / 8) % 4;
     const shift = [0, 0, 5, 7][bar] * (mood === 'boss' ? 0 : 1);
+    if (tense > 0.35 && mood !== 'boss' && s % 4 === 0) tone({ type: 'sine', f: 95, f2: 48, dur: 0.13, vol: 0.1 + 0.16 * tense, at, bus: musBus }); // a pulse under the tune when you are badly hurt
     // bass
     if (s % 2 === 0 || mood === 'boss') tone({ type: 'triangle', f: mtof(M.root - 24 + M.bass[s] + shift), dur: spb * (mood === 'boss' ? 0.9 : 1.8), vol: 0.16, a: 0.01, at, bus: musBus });
     // lead: a wandering walk through the scale
