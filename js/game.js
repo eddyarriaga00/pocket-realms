@@ -144,6 +144,22 @@ addEventListener('resize', resize); resize();
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
 const SLOT = (() => { try { return Math.min(3, Math.max(1, +localStorage.getItem('pocketrealms.slot') || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i), SAVE_KEY = slotKey(SLOT);
+/* a second copy of every save slot in IndexedDB (as Pocket City does). iPhones can clear a site's localStorage after a few
+   weeks away; the copy brings the save back on the next launch. A slot you deleted yourself leaves a marker so it stays deleted */
+const VAULT = (() => { let dbp = null, lastPut = 0, pend = 0;
+  const db = () => dbp || (dbp = new Promise((res, rej) => { try { const q = indexedDB.open('pocketrealms', 1); q.onupgradeneeded = () => q.result.createObjectStore('saves'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }));
+  const put = (k, v) => db().then(d => { d.transaction('saves', 'readwrite').objectStore('saves').put(v, k); }).catch(() => {});
+  const del = k => db().then(d => { d.transaction('saves', 'readwrite').objectStore('saves').delete(k); }).catch(() => {});
+  const all = () => db().then(d => new Promise(res => { const out = {}, q = d.transaction('saves').objectStore('saves').openCursor(); q.onsuccess = () => { const c = q.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); }; q.onerror = () => res({}); })).catch(() => ({}));
+  const mirror = (k, now) => { const t = Date.now(); if (!now && t - lastPut < 15000) { if (!pend) pend = setTimeout(() => { pend = 0; mirror(k, true); }, 15000); return; } lastPut = t; try { const v = localStorage.getItem(k); if (v) put(k, v); } catch {} };
+  const forget = k => { try { localStorage.setItem('pocketrealms.gone.' + k, '1'); } catch {} del(k); };
+  return { mirror, forget, del, all };
+})();
+VAULT.all().then(m => { let back = false; for (const k in m) { if (!/^pocketrealms\.save/.test(k)) continue; try {
+  if (localStorage.getItem('pocketrealms.gone.' + k)) { VAULT.del(k); localStorage.removeItem('pocketrealms.gone.' + k); continue; }
+  if (!localStorage.getItem(k)) { localStorage.setItem(k, m[k]); if (k === SAVE_KEY) back = true; } } catch {} }
+  if (back && !started) location.reload(); });
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
 let FLOOR = (() => { try { const q = +new URLSearchParams(location.search).get('floor'); if (FLOORS[q]) return q; const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return FLOORS[s && s.floor] ? s.floor : 1; } catch { return 1; } })();
 let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
 let miniBase = renderMinimap(world);
@@ -730,7 +746,12 @@ function shatter(x, y, cols, n = 22, big = false) {
   impacts.push({ x, y, life: 0.16, max: 0.16, big: true }); sfx('shatter');
 }
 function botSay(b, msg) { b.say = msg; b.sayT = 4; chat(b.name, msg); }
-function buzz(ms) { if (SET.vib !== false && navigator.vibrate && started) try { navigator.vibrate(ms); } catch {} } // a number of ms, or an on/off pattern
+/* iPhones have no vibrate call. Since iOS 18 a tap on a hidden switch control makes the system haptic tick, so that stands in (one tick, at most every 70 ms) */
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let iosTick = null, iosTickAt = 0;
+function buzz(ms) { if (SET.vib === false || !started) return; try {
+  if (navigator.vibrate && !IS_IOS) { navigator.vibrate(ms); return; } if (!IS_IOS) return; const now = performance.now(); if (now - iosTickAt < 70) return; iosTickAt = now;
+  if (!iosTick) { iosTick = document.createElement('label'); iosTick.setAttribute('aria-hidden', 'true'); iosTick.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden'; iosTick.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(iosTick); }
+  iosTick.click(); } catch {} } // a number of ms, or an on/off pattern
 
 /* ---------- progression ---------- */
 function gainXP(n) {
@@ -3386,7 +3407,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.9.12. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.10.0. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -3427,7 +3448,7 @@ $('#tabbody').addEventListener('click', e => {
     if (ac.dataset.act === 'title') { save(); location.reload(); }
     if (ac.dataset.act === 'wipe') {
       if (!wipeArm) { wipeArm = 1; sfx('deny'); renderBag(); setTimeout(() => { if (wipeArm) { wipeArm = 0; renderBag(); } }, 3000); return; }
-      started = false; localStorage.removeItem(SAVE_KEY); location.href = location.pathname;
+      started = false; localStorage.removeItem(SAVE_KEY); VAULT.forget(SAVE_KEY); location.href = location.pathname;
     }
   }
 });
@@ -4991,6 +5012,7 @@ function save() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
+    VAULT.mirror(SAVE_KEY, document.hidden);
   } catch {}
 }
 function load() {
@@ -5070,7 +5092,7 @@ function renderSaves() {
 $('#bSaves').addEventListener('click', () => { const s = $('#saves'); s.hidden = !s.hidden; $('#helpPop').hidden = true; slotArm = 0; if (!s.hidden) renderSaves(); sfx('ui'); });
 $('#saves').addEventListener('click', e => { const t = e.target, go = t.closest('[data-slot-go]'), del = t.closest('[data-slot-del]');
   if (go) { localStorage.setItem('pocketrealms.slot', go.dataset.slotGo); location.href = location.pathname + location.search; return; }
-  if (del) { const i = +del.dataset.slotDel; if (slotArm !== i) { slotArm = i; renderSaves(); return; } localStorage.removeItem(slotKey(i)); if (i === SLOT) { location.href = location.pathname + location.search; return; } slotArm = 0; renderSaves(); return; }
+  if (del) { const i = +del.dataset.slotDel; if (slotArm !== i) { slotArm = i; renderSaves(); return; } localStorage.removeItem(slotKey(i)); VAULT.forget(slotKey(i)); if (i === SLOT) { location.href = location.pathname + location.search; return; } slotArm = 0; renderSaves(); return; }
   if (t.closest('[data-save-copy]')) { const raw = localStorage.getItem(SAVE_KEY); if (!raw) { toastStart('Nothing saved in this slot yet.'); return; } const code = 'PR1:' + btoa(unescape(encodeURIComponent(raw))); $('#saveCode').value = code; $('#saveCode').select(); (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toastStart('Backup code copied.'), () => toastStart('Code is in the box. Copy it from there.')); return; }
   if (t.closest('[data-save-load]')) { try { const v = $('#saveCode').value.trim(); if (!v.startsWith('PR1:')) throw 0; const raw = decodeURIComponent(escape(atob(v.slice(4)))), d = JSON.parse(raw); if (!d || typeof d !== 'object' || !d.inv) throw 0; localStorage.setItem(SAVE_KEY, raw); location.href = location.pathname + location.search; } catch { toastStart('That code doesn’t look right.'); } }
 });
