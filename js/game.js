@@ -3407,7 +3407,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.10.3. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.10.4. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4940,7 +4940,7 @@ function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); sfx('ui'); requestAnimationFrame(mapLoop); }
+  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); requestAnimationFrame(mapLoop); }
 }
 function mapLoop() { if (!$('#map').classList.contains('open')) return; drawBigMap(); requestAnimationFrame(mapLoop); }
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
@@ -5010,7 +5010,7 @@ function mapCard(pin) {
   $('#mzIn').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.4); sfx('ui'); });
   $('#mzOut').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.4); sfx('ui'); });
   { const nav = $('#mcats'); try { const c = localStorage.getItem('pocketrealms.mapcat'); if (MAP_CATS.some(q => q[0] === c)) MAP.cat = c; } catch {}
-    const paint = () => { nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}</button>`).join(''); }; paint();
+    const paint = () => { const seen = mapPins().filter(p => mapSeen(p) && p[0] !== 'mark'), cnt = k => k === 'all' ? seen.length : seen.filter(p => (MAP_CAT[p[0]] || 'places') === k).length; nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}<i>${cnt(k)}</i></button>`).join(''); }; paint(); MAP.paintCats = paint;
     nav.addEventListener('click', e => { const t = e.target.closest('[data-cat]'); if (!t) return; MAP.cat = t.dataset.cat; try { localStorage.setItem('pocketrealms.mapcat', MAP.cat); } catch {} MAP.sel = null; mapCard(); paint(); sfx('ui'); }); }
   $('#mzMe').addEventListener('click', () => { MAP.view.x = P.x / T; MAP.view.y = P.y / T; sfx('ui'); });
   $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.warp) { warpTo(t.dataset.warp); return; } if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number); setMark({ x: a, y: b }); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
@@ -5262,6 +5262,9 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   const each = (f) => { try { f(); } catch (e) { console.warn('clearSites', e); } };
   each(() => { for (const q of WORK.roadside()) { const r = { pad: 4.6, dz: 4.6, scrap: 4.6, hoop: 6, gas: 5, cam: 1.3, sign: 1.2 }[q.kind]; if (r) wipe(q.x, q.kind === 'hoop' ? q.y + 2 : q.y, r); if (q.kind === 'gas') wipe(q.px, q.py, 3); } });
   each(() => { for (const q of MONO.stations()) wipe(q.x, q.y, 3.4); }); each(() => { for (const q of METRO.all()) wipe(q.x, q.y, 2.2); }); each(() => { for (const q of BUS.stops) wipe(q.x, q.z, 1.6); });
+  each(() => { for (const q of BUS.stops) for (const o of world.objects) if ((o.type === 'lamppost' || o.type === 'furn' || (o.type === 'tree' && o.street)) && !o.gone && Math.hypot(o.x / T - q.x, o.y / T - q.z) < 1.9) { o.gone = true; o.solid = false; o.cleared = true; n++; } }); /* no lamp post through the shelter roof */
+  each(() => { for (const q of BUS.stops) for (const o of world.objects) { if (o.type !== 'car' || o.gone || o.mine || Math.hypot(o.x / T - q.x, o.y / T - q.z) > 3.4) continue; o.gone = true; n++; /* nobody parks across a bus stop */
+    for (const k of world.objects) if (k.type === 'block' && k.car && !k.gone && Math.hypot(k.x - o.x, k.y - o.y) < 1.1 * T) { k.gone = true; k.solid = false; } } });
   each(() => { const b = BALLOON.view(); if (b && b.pad) wipe(b.pad.x, b.pad.y, 3.8); }); each(() => { const g = GOLF.view(); if (g) wipe(g.x, g.y, 4); }); each(() => { const w = WHEEL.view(); if (w) wipe(w.x, w.y, 6); });
   each(() => { for (const q of WP.all()) wipe(q.x, q.y, 1.8); }); each(() => { for (const q of STUNT.all()) wipe(q.x, q.y, 2.4); }); each(() => { const t = TUNE.where(); if (t) wipe(t.x, t.y, 3); });
   each(() => { if (WB.site) wipe(WB.site.x / T, WB.site.y / T, 6); }); each(() => { for (const a of MONEY.list(() => METRO.all())) wipe(a.x, a.y, 1.2); });
