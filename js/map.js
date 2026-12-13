@@ -183,9 +183,9 @@ export function paintFog(regions, disc, RG) {
   const W = N * 2, M = N / RG, known = new Set(disc), has = new Set(regions.map(r => r.k));
   const m = document.createElement('canvas'); m.width = m.height = W; const q = m.getContext('2d');
   for (let cy = 0; cy < M; cy++) for (let cx = 0; cx < M; cx++) { const k = cx + cy * M; if (!has.has(k) || known.has(k)) continue;
-    q.fillStyle = 'rgba(232,238,250,.62)'; q.fillRect(cx * RG * 2, cy * RG * 2, RG * 2, RG * 2);
+    q.fillStyle = 'rgba(26,36,78,.6)'; q.fillRect(cx * RG * 2, cy * RG * 2, RG * 2, RG * 2);
     for (let n = 0; n < 18; n++) { const X = (cx * RG + h2(k * 7 + n, 3) * RG) * 2, Y = (cy * RG + h2(k * 3, n * 5) * RG) * 2, r = (5 + h2(n, k) * 9) * 2, g = q.createRadialGradient(X, Y, 0, X, Y, r);
-      g.addColorStop(0, 'rgba(250,252,255,.5)'); g.addColorStop(1, 'rgba(250,252,255,0)'); q.fillStyle = g; q.beginPath(); q.arc(X, Y, r, 0, 7); q.fill(); } }
+      g.addColorStop(0, 'rgba(132,150,214,.3)'); g.addColorStop(1, 'rgba(132,150,214,0)'); q.fillStyle = g; q.beginPath(); q.arc(X, Y, r, 0, 7); q.fill(); } }
   const c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); x.filter = 'blur(7px)'; x.drawImage(m, 0, 0); x.filter = 'none';
   return c;
 }

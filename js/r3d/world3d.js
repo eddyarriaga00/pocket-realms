@@ -1619,7 +1619,7 @@ export async function createR3D(G) {
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
-        if (rdT !== 2 && !(world.lot && world.lot[j * N + i] === 2) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.62 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
+        if (rdT < 2 && !(world.lot && world.lot[j * N + i] === 2) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
           D.position.set(x, y, z); D.rotation.set(hs * 0.5, hs * 6.283, 0); D.scale.setScalar((0.05 + hs * hs * 0.13) * (stones.parts ? 2.1 : 1)); D.updateMatrix(); stones.setMatrixAt(ps, D.matrix); stones.setColorAt(ps++, CC.copy(stoneC).multiplyScalar(0.75 + hs * 0.4)); } }
       if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue;

@@ -250,7 +250,25 @@ export function genWorld(seed, floor = 1) {
   // hidden caches: six small chests off the beaten track, on fixed spots so they never move
   const land = (x, y) => { for (const [a, b] of [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]]) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t <= SHORE) return false; } return true; };
   for (let k = 0, n = 0; k < 14 && n < 6; k++) { let done = false; for (let d = (k < 6 ? 360 : 300) + (k % 3) * 150; d < 950 && !done; d += 22) { const an = k / 6 * Math.PI * 2 + 0.55 + (k < 6 ? 0 : 0.52) + d * 0.004, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.85); if (land(x, y) && (!trial || Math.hypot(x - trial.x, y - trial.y) > 110)) { for (const o of objects) if (Math.hypot(o.x - x, o.y - y) < 14) { o.gone = true; o.solid = false; o.cleared = true; } add({ type: 'cache', x, y, r: 4, solid: true, id: n++ }); done = true; } } }
-  return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, town, road, lot, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
+  // the tidy-up, after everything is placed (it draws no random numbers, so the island stays the same for everyone):
+  // nothing wild grows through a parked car, a lamp post, a stall, a bench or a wall, no two trunks share a spot, and
+  // kerbside furniture keeps a hand's width clear of the cars parked beside it
+  const tidy = { wild: 0, twin: 0, wall: 0, paved: 0, kerb: 0, nudged: 0 };
+  { const WILD = { tree: 1, rock: 1, bush: 1 }, HARD = { lamppost: 13, tlight: 13, furn: 15, stall: 30, shrine: 22, bell: 16, gate: 26, qboard: 16, well: 18, cache: 13, pillar: 10 }, KERB = { lamppost: 1, tlight: 1, furn: 1 };
+    const drop = (o, why) => { o.gone = true; o.solid = false; o.cleared = true; tidy[why]++; };
+    const around = (o, rad, fn) => { const i0 = (o.x / T) | 0, j0 = (o.y / T) | 0, c = Math.ceil(rad / T) + 1; for (let j = Math.max(0, j0 - c); j <= Math.min(N - 1, j0 + c); j++) for (let i = Math.max(0, i0 - c); i <= Math.min(N - 1, i0 + c); i++) for (const q of grid[j * N + i].slice()) if (q !== o && !q.gone) fn(q); };
+    const move = (o, x, y) => { const a = grid[((o.y / T) | 0) * N + ((o.x / T) | 0)], k = a.indexOf(o); if (k >= 0) a.splice(k, 1); o.x = x; o.y = y; grid[((y / T) | 0) * N + ((x / T) | 0)].push(o); };
+    for (const o of objects.slice()) { if (o.gone) continue;
+      if (o.type === 'car') { const c = Math.cos(o.yaw || 0), s2 = Math.sin(o.yaw || 0); // a car is a box: long along its heading (yaw 0 faces +y)
+        around(o, 34, q => { const dx = q.x - o.x, dy = q.y - o.y, al = dx * s2 + dy * c, ac = dx * c - dy * s2; if (Math.abs(al) > 27 || Math.abs(ac) > 20) return;
+          if (WILD[q.type] && (!q.street || Math.abs(ac) < 16)) return drop(q, q.street ? 'kerb' : 'wild'); /* a street tree planted on the parking bay goes too */
+          if ((KERB[q.type] || q.street) && Math.abs(ac) > 6) { const push = (ac < 0 ? -20 : 20) - ac; move(q, q.x + c * push, q.y - s2 * push); tidy.nudged++; } }); continue; }
+      const R = HARD[o.type]; if (R) around(o, R, q => { if (WILD[q.type] && Math.hypot(q.x - o.x, q.y - o.y) < R + (q.type === 'tree' ? 2 : 0) && !(q.street && o.type !== 'stall')) drop(q, 'wild'); });
+      if (o.rect) { const [x0, y0, w, h] = o.rect, m = 0.7; for (let j = Math.max(0, Math.floor(y0 - 1)); j <= Math.min(N - 1, Math.ceil(y0 + h)); j++) for (let i = Math.max(0, Math.floor(x0 - 1)); i <= Math.min(N - 1, Math.ceil(x0 + w)); i++) for (const q of grid[j * N + i].slice()) if (WILD[q.type] && !q.gone && !q.street && q.x / T > x0 - m && q.x / T < x0 + w + m && q.y / T > y0 - m && q.y / T < y0 + h + m) drop(q, 'wall'); } }
+    for (const o of objects) { if (!WILD[o.type] || o.gone) continue; const k = ((o.y / T) | 0) * N + ((o.x / T) | 0);
+      if (!o.street && (road[k] === 2 || road[k] === 3 || road[k] === 4)) { drop(o, 'paved'); continue; } // nothing wild on tarmac or paving
+      const near = o.type === 'tree' ? 9 : o.type === 'rock' ? 7 : 6; around(o, near, q => { if (o.gone || q.type !== o.type) return; if (Math.hypot(q.x - o.x, q.y - o.y) < near) drop(q.street && !o.street ? o : q, 'twin'); }); } }
+  return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, tidy, town, road, lot, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];

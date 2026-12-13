@@ -940,3 +940,10 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 
 /* full-screen layers follow the real screen height (see --app-h in game.js), not iPhone Safari's smaller "100%" */
 #ui, #hud, .screen, #bag, #map, #hurtfx, #sleepfx, #dive { bottom: auto !important; height: var(--app-h, 100%) !important; }
+
+/* the map's filter chips: one row under the title, scrolls sideways on a narrow phone */
+#map .mcats { position: absolute; left: 0; right: 0; top: calc(var(--st, 0px) + 72px); display: flex; gap: 7px; padding: 0 calc(var(--sr, 0px) + 14px) 4px calc(var(--sl, 0px) + 14px); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#map .mcats::-webkit-scrollbar { display: none; }
+#map .mcats button { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: rgba(18, 26, 58, .72); color: #fff; font: 700 13px/1 ui-rounded, system-ui, sans-serif; letter-spacing: .02em; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#map .mcats button.on { background: #fff; color: #1b2240; }
+#map .mcats button:active { transform: scale(.95); }

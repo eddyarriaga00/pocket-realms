@@ -3407,7 +3407,7 @@ const MENU = {
         <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.10.1. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">PocketRealms v2.10.2. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
   },
 };
@@ -4225,6 +4225,15 @@ const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&
 const NOTOWNS = [], sideAll = { r: null, z: null, list: [] };
 const HELI_FARE = 40;
 const TOWN_SHOP_NAME = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' };
+// where things may be put down: not in a traffic lane, not inside a building, not in the water (all in tiles)
+const SITE = (() => { let rects = null, forW = null;
+  const R = () => { if (forW !== world) { forW = world; rects = world.objects.filter(o => o.rect && !o.gone).map(o => o.rect); } return rects; };
+  const lane = (tx, ty) => { const i = tx | 0, j = ty | 0; return !!world.road && i >= 0 && j >= 0 && i < N && j < N && world.road[j * N + i] === 3; };
+  const inB = (tx, ty, m = 0) => R().some(r => tx > r[0] - m && tx < r[0] + r[2] + m && ty > r[1] - m && ty < r[1] + r[3] + m);
+  const wet = (tx, ty) => { const i = tx | 0, j = ty | 0; return i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || solidTile(world.tiles[j * N + i]); };
+  const ok = (tx, ty, m = 0.5) => !wet(tx, ty) && !lane(tx, ty) && !inB(tx, ty, m);
+  const settle = (tx, ty, max = 10) => { if (ok(tx, ty)) return { x: tx, y: ty }; for (let d = 1; d <= max; d++) for (let k = 0; k < 8 + d * 4; k++) { const a = k / (8 + d * 4) * 6.283, x = tx + Math.cos(a) * d, y = ty + Math.sin(a) * d; if (ok(x, y)) return { x, y }; } return { x: tx, y: ty }; };
+  return { lane, inB, wet, ok, settle }; })();
 const EMPIRE = initEmpire({ gainXP: n => gainXP(n), busy: () => !!(boss || WORK.cur || MONO.riding || RMPG.on || aloft() || GOLF.on), depot: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? citySpot(4, 26, { x: C.si + 0.5, y: C.sj + 0.5 }) : null; }, P, T, sfx, toast, banner, cash, save, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, roadside: () => WORK.roadside(), setMark: m => setMark(m), zones: () => BRAWL.zones(), shopName: H => `${H.name} ${TOWN_SHOP_NAME[H.shop] || 'Shop'}` });
 const WORK = initWork({ hospital: () => { const h = FLOOR === 1 && world.town && (world.town.houses || []).find(h => h.kind === 'hospital'); return h ? { x: h.door.x / T, y: h.door.y / T + 1.5 } : null; }, owns: id => EMPIRE.owns(id), P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, gainXP, addGp, save, cash, T, SOC, phoneBadge: (k, on) => phoneBadge(k, on),
   city: () => FLOOR === 1 && world.town && world.town.city || null,
@@ -4488,7 +4497,7 @@ const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float,
   hurt: (n, x, y) => hurt(n, x, y), giveShield: e => giveShield(e), ring: (x, y, r, col) => rings.push({ x, y, life: 0.6, max: 0.6, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
-const FAUNA = initFauna({ P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
+const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
 const CIVIC = initCivic({ P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => citySpot(lo, hi), clockDay: () => clock.day, feat: () => checkFeats(),
   heal: () => { P.hp = P.maxHp; burst(P.x, P.y - 10, '#7be08f', 14, 40); float(P.x, P.y - 30, 'Full HP', '#7be08f'); },
   alive: e => !!e && !e.dead && enemies.includes(e),
@@ -4505,7 +4514,7 @@ const MONO = initMono({ P, T, N, sfx, toast, cash, save, towns: () => (FLOOR ===
 const GUIDE = initGuide({ P, T, sfx, toast, banner, cash, save, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), setMark: m => setMark(m), towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, roadside: () => WORK.roadside(), zones: () => BRAWL.zones(), stations: () => MONO.stations(), wrecks: () => WRECK.spots(), fest: () => LANF.view(), ramps: () => RMPG.spots(), wheel: () => WHEEL.view(), tee: () => GOLF.view(), balloon: () => BALLOON.view(), stars: () => STARS.list(), bizCount: () => Object.keys((P.stats.emp || {}).own || {}).length });
 const WRECK = initWreck({ P, T, N, sfx, toast, banner, cash, save, gainXP, day: () => clock.day, ok: () => FLOOR === 1 && !!(world.town && world.town.city), isWater: (i, j) => { if (i < 0 || j < 0 || i >= N || j >= N) return false; const t = world.tiles[j * N + i]; return t === DEEP || t === WATER; } });
 const LANF = initFest({ P, T, sfx, toast, banner, cash, save, gainXP, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, day: () => clock.day, night: () => !!clock.night, free: (x, y) => { for (const q of WORK.roadside()) if (Math.hypot(q.x - x, q.y - y) < 11) return false; for (const [a, b] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { const px = (x + a) * T, py = (y + b) * T; if (!walkable(px, py) || blocked(px, py, 6) || (world.road && world.road[Math.floor(y + b) * N + Math.floor(x + a)])) return false; } return true; } });
-const RMPG = initRampage({ P, T, sfx, toast, banner, cash, save, gainXP, spot: (lo, hi, from) => citySpot(lo, hi, from), clear: (x, y) => !ROOM.doorNear(roomBuildings(), x * T, y * T, 5 * T), center: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; },
+const RMPG = initRampage({ P, T, sfx, toast, banner, cash, save, gainXP, spot: (lo, hi, from) => { const q = citySpot(lo, hi, from); return q && { x: Math.floor(q.x) + 0.5, y: Math.floor(q.y) + 0.5 }; }, clear: (x, y) => !ROOM.doorNear(roomBuildings(), x * T, y * T, 5 * T) && SITE.ok(x, y, 1), center: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; },
   spawn: (x, y, n) => { const out = []; for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = 60 + Math.random() * 50; let ex = x + Math.cos(a) * d, ey = y + Math.sin(a) * d; if (!walkable(ex, ey) || blocked(ex, ey, 6)) { ex = x + Math.cos(a) * 20; ey = y + Math.sin(a) * 20; } const e = mkEnemy('slime', ex, ey, true); e.fromBoss = true; e.ramp = true; e.hp = e.max = Math.round(e.max * 2); enemies.push(e); out.push(e); burst(e.x, e.y, '#ff6ad5', 8, 40); } return out; },
   alive: e => !e.dead && enemies.includes(e), busy: () => !!(boss || P.car || P.pk || P.riding || WORK.cur || HOOPS.on || EMPIRE.run) });
 const WHEEL = initWheel({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, site: () => { const C = FLOOR === 1 && world.town && world.town.city; if (!C) return null;
@@ -4632,7 +4641,7 @@ let ttEl = null, ttKey = '';
 function ttHud() { const h = TTR.hud(); if (!ttEl) { ttEl = document.createElement('div'); ttEl.id = 'tthud'; ttEl.hidden = true; document.body.appendChild(ttEl); }
   const k = h ? (h.count ? 'c' + h.count : `${h.left.toFixed(1)}|${h.n}`) : ''; if (k === ttKey) return; ttKey = k; ttEl.hidden = !h; if (!h) return;
   ttEl.className = h.count ? 'count' : h.left < 8 ? 'low' : ''; ttEl.innerHTML = h.count ? `<b>${h.count}</b>` : `<small>${h.kind}</small><b>${h.left.toFixed(1)}<i>s</i></b><span>${h.n} / ${h.of}</span>`; }
-const WP = initWaypoints({ glass: n => earnGlass(n), P, T, N, sfx, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
+const WP = initWaypoints({ glass: n => earnGlass(n), P, T, N, sfx, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r) || SITE.lane(x / T, y / T) || SITE.inB(x / T, y / T, 0.6), solid: t => solidTile(t) });
 // warping to a waypoint: the screen washes out in light and you arrive on the step of the anchor
 let warpAt = 0;
 function warpTo(id) {
@@ -4810,7 +4819,7 @@ $('#phShot').addEventListener('click', () => {
 });
 
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
-const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null };
+const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; save(); }
@@ -4828,6 +4837,11 @@ function caveMouths() { // one entrance per cave, where its tunnel meets open gr
 }
 // everything the map marks: [kind, tileX, tileY, label, priority, ring colour]
 const mapSeen = p => { if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = N / RG, k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
+const MAP_CATS = [['all', 'All'], ['travel', 'Travel'], ['places', 'Places'], ['play', 'Activities'], ['people', 'People']];
+const MAP_CAT = { wp: 'travel', metro: 'travel', bus: 'travel', heli: 'travel', car: 'travel', home: 'travel', bed: 'travel', cave: 'travel', gate: 'travel', fuel: 'travel',
+  tt: 'play', jump: 'play', spray: 'play', goal: 'play', star: 'play', wboss: 'play', trial: 'play', boss: 'play', cam: 'play', van: 'play', drop: 'play', chest: 'play', friend: 'people', quest: 'people', turnin: 'people' };
+const mapCatOk = p => { const c = MAP.cat || 'all'; return c === 'all' || p[0] === 'mark' || p[0] === 'grave' || p[4] >= 4 || (MAP_CAT[p[0]] || 'places') === c; };
+const samePin = (a, b) => !!a && !!b && a[0] === b[0] && Math.abs(a[1] - b[1]) < 0.05 && Math.abs(a[2] - b[2]) < 0.05;
 function mapPins() {
   const out = [], tt = o => [o.x / T, o.y / T];
   out.push(['shrine', ...tt(world.spawn), 'Shrine', 3]);
@@ -4913,9 +4927,9 @@ function drawMini() {
       x.lineWidth = 2.5 * D; x.strokeStyle = '#fff'; x.fillStyle = rs.col; x.beginPath(); x.arc(X, Y, 5.5 * D, 0, 7); x.fill(); x.stroke(); } }
   for (const q of SHARDS.visible(P.x, P.y, 24 * T)) { const [X, Y] = toC(q.x / T, q.y / T), r = 4.2 * D, p = 0.75 + Math.sin(time * 4 + q.x) * 0.25; // shard sense: nearby shards glint on the minimap
     x.globalAlpha = p; x.fillStyle = SHARD_COL; x.strokeStyle = '#fff'; x.lineWidth = 1.4 * D; x.beginPath(); x.moveTo(X, Y - r * 1.3); x.lineTo(X + r, Y); x.lineTo(X, Y + r * 1.3); x.lineTo(X - r, Y); x.closePath(); x.fill(); x.stroke(); } x.globalAlpha = 1;
-  const pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p));
+  const pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p)).sort((a, b) => b[4] - a[4]), took = [];
   for (const p of pins) { let [X, Y] = toC(p[1], p[2]); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 9 * D; const edge = dd > R; if (edge) { if (p[4] < 3) continue; X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
-    const s = Math.round((p[4] >= 3 ? 17 : 13) * D), im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
+    const s = Math.round((p[4] >= 3 ? 17 : 13) * D); if (p[0] !== 'mark' && took.some(q => Math.hypot(q[0] - X, q[1] - Y) < 10 * D)) continue; took.push([X, Y]); const im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
   x.globalAlpha = 1; playerMark(x, W / 2, W / 2, D * 0.8);
   x.restore(); x.lineWidth = 1.5 * D; x.strokeStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - D, 0, 7); x.stroke(); // the ring and the north tick are drawn in CSS round the canvas
 }
@@ -4947,15 +4961,23 @@ function drawBigMap() {
   x.globalAlpha = 1;
   pathOn(x, MAP.route, toC, 3.2 * D, '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
   // icons, the important ones on top and larger; labels when zoomed in, dodging each other
-  const pins = mapPins().filter(mapSeen).sort((a, b) => a[4] - b[4]), labels = [];
-  for (const p of pins) { const [X, Y] = toC(p[1], p[2]); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue; const s = Math.round((p[4] >= 3 ? 30 : p[4] >= 1 ? 25 : 19) * D), im = mapIcon(p[0], s, p[5] || '#fff');
+  const [PX, PY] = toC(P.x / T, P.y / T);
+  // the most important first: a pin that would sit on top of a more important one shrinks to a dot until you zoom in
+  const labels = [], placed = [], dots = [];
+  for (const p of mapPins().filter(p => mapSeen(p) && mapCatOk(p)).sort((a, b) => b[4] - a[4])) { const [X, Y] = toC(p[1], p[2]); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue;
+    const s = Math.round((p[4] >= 3 ? 30 : p[4] >= 1 ? 25 : 19) * D), sel = samePin(p, MAP.sel);
+    if (!sel && p[0] !== 'mark' && (placed.some(q => Math.hypot(q.X - X, q.Y - Y) < (q.s + s) * 0.47) || (p[4] < 4 && Math.hypot(PX - X, PY - Y) < s * 0.5 + 13 * D))) { dots.push({ p, X, Y }); continue; } placed.push({ p, X, Y, s, sel }); }
+  MAP.vis = [placed.map(q => q.p), dots.map(q => q.p)];
+  for (const q of dots) { x.fillStyle = 'rgba(18,26,58,.8)'; x.beginPath(); x.arc(q.X, q.Y, 4.4 * D, 0, 7); x.fill(); x.fillStyle = q.p[5] || '#fff'; x.beginPath(); x.arc(q.X, q.Y, 2.9 * D, 0, 7); x.fill(); }
+  for (let n = placed.length - 1; n >= 0; n--) { const { p, X, Y, s, sel } = placed[n], im = mapIcon(p[0], s, p[5] || '#fff');
     if (p[0] === 'mark') { const t = performance.now() / 1000, pr = (t % 1.6) / 1.6; x.strokeStyle = `rgba(143,233,220,${1 - pr})`; x.lineWidth = 2 * D; x.beginPath(); x.arc(X, Y, s * (0.5 + pr * 0.8), 0, 7); x.stroke(); }
-    x.drawImage(im, X - s / 2, Y - s / 2); if (p[3] && (p[4] >= 3 || V.z >= 9 && p[4] >= 1 || V.z >= 16)) labels.push({ X, Y, s, l: p[3], prio: p[4] }); }
-  const [PX, PY] = toC(P.x / T, P.y / T); playerMark(x, PX, PY, D * 1.25);
+    if (sel) { const t = performance.now() / 1000; x.strokeStyle = '#fff'; x.lineWidth = 2.6 * D; x.beginPath(); x.arc(X, Y, s * (0.66 + Math.sin(t * 5) * 0.04), 0, 7); x.stroke(); x.strokeStyle = 'rgba(255,106,213,.9)'; x.lineWidth = 1.6 * D; x.beginPath(); x.arc(X, Y, s * 0.8, 0, 7); x.stroke(); }
+    x.drawImage(im, X - s / 2, Y - s / 2); if (p[3] && (sel || p[4] >= 3 || V.z >= 9 && p[4] >= 1 || V.z >= 16)) labels.push({ X, Y, s, l: p[3], prio: sel ? 9 : p[4] }); }
+  playerMark(x, PX, PY, D * 1.25);
   x.font = `700 ${Math.round(11.5 * D)}px ui-rounded, system-ui, sans-serif`; x.textAlign = 'left'; const used = [[PX - 14 * D, PY - 14 * D, 28 * D, 28 * D]];
   const hit = q => used.some(u => q[0] < u[0] + u[2] && q[0] + q[2] > u[0] && q[1] < u[1] + u[3] && q[1] + q[3] > u[1]);
   for (const l of labels.sort((a, b) => b.prio - a.prio)) { const w = x.measureText(l.l).width + 12 * D, h = 19 * D, g = l.s / 2 + 3 * D;
-    const spot = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]].find(q => !hit([q[0], q[1], w, h])); if (!spot) continue; used.push([spot[0], spot[1], w, h]);
+    const spot = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]].find(q => q[0] > 4 * D && q[0] + w < W - 4 * D && !hit([q[0], q[1], w, h])); if (!spot) continue; used.push([spot[0], spot[1], w, h]);
     x.fillStyle = 'rgba(18,26,58,.82)'; x.beginPath(); x.roundRect ? x.roundRect(spot[0], spot[1], w, h, h / 2) : x.rect(spot[0], spot[1], w, h); x.fill(); x.fillStyle = '#fff'; x.fillText(l.l, spot[0] + 6 * D, spot[1] + h / 2 + D * 0.5); }
   // a scale bar
   { const m = 20, px = m / 1.6 * z, X = 16 * D, Y = H - 18 * D; x.fillStyle = 'rgba(18,26,58,.6)'; x.fillRect(X - 6 * D, Y - 14 * D, px + 12 * D, 22 * D); x.fillStyle = '#fff'; x.fillRect(X, Y, px, 2 * D); x.fillRect(X, Y - 4 * D, 2 * D, 6 * D); x.fillRect(X + px - 2 * D, Y - 4 * D, 2 * D, 6 * D); x.font = `700 ${10 * D}px ui-rounded, system-ui, sans-serif`; x.fillText(m + ' m', X + 2 * D, Y - 7 * D); }
@@ -4977,8 +4999,8 @@ function mapCard(pin) {
     const dx = e.clientX - was[0], dy = e.clientY - was[1]; MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); V.x -= dx / V.z; V.y -= dy / V.z; if (MAP.down) MAP.down.moved += Math.abs(dx) + Math.abs(dy); });
   const up = e => { const d = MAP.down; MAP.ptr.delete(e.pointerId); if (MAP.ptr.size < 2) MAP.pinch = null;
     if (d && e.type === 'pointerup' && d.moved < 9 && performance.now() - d.t < 400) { // a tap: an icon, or open ground for a marker
-      const [tx, ty] = tc(e), V = MAP.view, pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p)); let best = null, bd = 18 / V.z;
-      for (const p of pins) { const dd = Math.hypot(p[1] - tx, p[2] - ty); if (dd < bd) { bd = dd; best = p; } }
+      const [tx, ty] = tc(e), V = MAP.view; let best = null, bd = 18 / V.z;
+      for (const set of MAP.vis || []) { if (best) break; for (const p of set) { const dd = Math.hypot(p[1] - tx, p[2] - ty); if (dd < bd) { bd = dd; best = p; } } }
       if (best) { MAP.sel = best[0] === 'mark' ? null : best; mapCard(MAP.sel); sfx('ui'); }
       else { MAP.sel = null; const t = world.tiles[clamp(ty | 0, 0, N - 1) * N + clamp(tx | 0, 0, N - 1)]; if (solidTile(t)) { toast('You can\'t walk on water'); sfx('deny'); } else { setMark({ x: +tx.toFixed(2), y: +ty.toFixed(2) }); mapRoute(1); mapCard(); sfx('pickup'); } } }
     MAP.down = null; };
@@ -4986,6 +5008,9 @@ function mapCard(pin) {
   c.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
   $('#mzIn').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.4); sfx('ui'); });
   $('#mzOut').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.4); sfx('ui'); });
+  { const nav = $('#mcats'); try { const c = localStorage.getItem('pocketrealms.mapcat'); if (MAP_CATS.some(q => q[0] === c)) MAP.cat = c; } catch {}
+    const paint = () => { nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}</button>`).join(''); }; paint();
+    nav.addEventListener('click', e => { const t = e.target.closest('[data-cat]'); if (!t) return; MAP.cat = t.dataset.cat; try { localStorage.setItem('pocketrealms.mapcat', MAP.cat); } catch {} MAP.sel = null; mapCard(); paint(); sfx('ui'); }); }
   $('#mzMe').addEventListener('click', () => { MAP.view.x = P.x / T; MAP.view.y = P.y / T; sfx('ui'); });
   $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.warp) { warpTo(t.dataset.warp); return; } if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number); setMark({ x: a, y: b }); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
     else if ('unmark' in t.dataset) { setMark(null); sfx('ui'); } mapCard(); });
