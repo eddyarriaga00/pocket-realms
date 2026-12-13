@@ -260,9 +260,9 @@ export function genWorld(seed, floor = 1) {
     const move = (o, x, y) => { const a = grid[((o.y / T) | 0) * N + ((o.x / T) | 0)], k = a.indexOf(o); if (k >= 0) a.splice(k, 1); o.x = x; o.y = y; grid[((y / T) | 0) * N + ((x / T) | 0)].push(o); };
     for (const o of objects.slice()) { if (o.gone) continue;
       if (o.type === 'car') { const c = Math.cos(o.yaw || 0), s2 = Math.sin(o.yaw || 0); // a car is a box: long along its heading (yaw 0 faces +y)
-        around(o, 34, q => { const dx = q.x - o.x, dy = q.y - o.y, al = dx * s2 + dy * c, ac = dx * c - dy * s2; if (Math.abs(al) > 27 || Math.abs(ac) > 20) return;
+        around(o, 34, q => { const dx = q.x - o.x, dy = q.y - o.y, al = dx * s2 + dy * c, ac = dx * c - dy * s2; if (Math.abs(al) > 27 || Math.abs(ac) > 25) return;
           if (WILD[q.type] && (!q.street || Math.abs(ac) < 16)) return drop(q, q.street ? 'kerb' : 'wild'); /* a street tree planted on the parking bay goes too */
-          if ((KERB[q.type] || q.street) && Math.abs(ac) > 6) { const push = (ac < 0 ? -20 : 20) - ac; move(q, q.x + c * push, q.y - s2 * push); tidy.nudged++; } }); continue; }
+          if ((KERB[q.type] || q.street) && Math.abs(ac) > 6) { const gap = q.type === 'furn' ? 25 : 20; if (Math.abs(ac) >= gap) return; const push = (ac < 0 ? -gap : gap) - ac; move(q, q.x + c * push, q.y - s2 * push); tidy.nudged++; } }); continue; }
       const R = HARD[o.type]; if (R) around(o, R, q => { if (WILD[q.type] && Math.hypot(q.x - o.x, q.y - o.y) < R + (q.type === 'tree' ? 2 : 0) && !(q.street && o.type !== 'stall')) drop(q, 'wild'); });
       if (o.rect) { const [x0, y0, w, h] = o.rect, m = 0.7; for (let j = Math.max(0, Math.floor(y0 - 1)); j <= Math.min(N - 1, Math.ceil(y0 + h)); j++) for (let i = Math.max(0, Math.floor(x0 - 1)); i <= Math.min(N - 1, Math.ceil(x0 + w)); i++) for (const q of grid[j * N + i].slice()) if (WILD[q.type] && !q.gone && !q.street && q.x / T > x0 - m && q.x / T < x0 + w + m && q.y / T > y0 - m && q.y / T < y0 + h + m) drop(q, 'wall'); } }
     for (const o of objects) { if (!WILD[o.type] || o.gone) continue; const k = ((o.y / T) | 0) * N + ((o.x / T) | 0);

@@ -21,7 +21,7 @@ export function initBrawl(api) {
   let gang = null, gangT = 70, tokens = 0, pulse = 0, style = { n: 0, pts: 0, t: 0, best: 0 }, hT = 0, charging = false, chK = 0, ko = [];
   /* ---------- the gang ---------- */
   function spots() { const C = city(); if (!C) return []; const S = C.streets, out = []; // mid-block sidewalks on every avenue and street
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) { const m = (S[k] + S[k + 1]) / 2; out.push({ x: (C.si + S[i] + sd * 3.3 + 0.5) * T, y: (C.sj + m + 0.5) * T }); out.push({ x: (C.si + m + 0.5) * T, y: (C.sj + S[i] + sd * 3.3 + 0.5) * T }); }
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) { const m = (S[k] + S[k + 1]) / 2; const off = sd > 0 ? 3.9 : -4.6; /* the pavement, not the kerb lane: the road is one tile wider on its near side */ out.push({ x: (C.si + S[i] + off + 0.5) * T, y: (C.sj + m + 0.5) * T }); out.push({ x: (C.si + m + 0.5) * T, y: (C.sj + S[i] + off + 0.5) * T }); }
     return out; }
   function spawn(at, forced) {
     const near = at ? [at] : spots().filter(s => { const d = Math.hypot(s.x - P.x, s.y - P.y) / T; return d > 16 && d < 34; }); if (!near.length) return;
