@@ -3901,7 +3901,7 @@ function checkRegion(dt) {
   if (list.length === 1) return; // the land you arrive in is found for free
   gainXP(20 + FLOOR * 10); sfx('quest');
   banner(`DISCOVERED · ${list.length} / ${all}`, r.name.toUpperCase(), list.length === all ? `Every land on ${FLOORS[FLOOR].name} is on your map.` : `+${20 + FLOOR * 10} XP`, '', 2400);
-  chat('', `Discovered ${r.name}.`, 'sys'); checkFeats(); save();
+  checkFeats(); save(); /* the banner announces it; no second line in the chat feed */
 }
 
 /* ---------- morning fog: soft banks that drift across the floor from dawn until mid-morning, thinner right around you ---------- */
