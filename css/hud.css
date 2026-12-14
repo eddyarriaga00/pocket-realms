@@ -1485,3 +1485,5 @@ body.r3d #btns #bUse{max-width:168px}
 #phone .scr.home { padding-bottom: 0; } #phone .dock { margin-bottom: 0; }
 #phone .dock::after { content: ''; position: absolute; left: -16px; right: -16px; top: 100%; height: 12px; background: inherit; opacity: 0; }
 #phone .scr.home { -webkit-mask-image: linear-gradient(#000 calc(100% - 9px), transparent); mask-image: linear-gradient(#000 calc(100% - 9px), transparent); }
+.daily .dhead { gap: 12px; } .daily .dhead span { flex: none; white-space: nowrap; }
+.daily .dhead b { min-width: 0; font-size: 17px; }
