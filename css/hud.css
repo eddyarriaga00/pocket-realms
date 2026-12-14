@@ -953,7 +953,7 @@ body.r3d .buff.dish{color:#fff;border-color:color-mix(in srgb,var(--c) 60%,trans
   body.r3d #banner { top: 27%; padding: 7px 0; } #banner b { font-size: 22px; } #banner small { font-size: 9px; } #banner span { font-size: 11px; }
   #radioCard { top: calc(228px + env(safe-area-inset-top)); padding: 6px 14px 6px 7px; }
   #speedo { width: 76px; height: 76px; top: calc(184px + env(safe-area-inset-top)); }
-  body.r3d #toast { font-size: 12.5px; padding: 8px 14px; max-width: 78vw; border-radius: 15px; }
+  body.r3d #toast { font-size: 12.5px; padding: 8px 14px; max-width: 78vw; border-radius: 15px; top: 38.5%; transform: translate(-50%, 0); /* hangs below the banner, so a long tip never lands on it */ }
 }
 
 /* metro: route sheet and the ride */
@@ -1488,3 +1488,6 @@ body.r3d #btns #bUse{max-width:168px}
 .daily .dhead { gap: 12px; } .daily .dhead span { flex: none; white-space: nowrap; }
 .daily .dhead b { min-width: 0; font-size: 17px; }
 #phApp .chHead b { display: none; } /* the title bar already says Chirp */
+/* chat: the six tabs and the history stay inside the panel on a narrow phone */
+body.r3d #chatbar { grid-template-columns: minmax(0, 1fr); } body.r3d #chatHist { min-width: 0; }
+body.r3d #chatHist .htabs { gap: 3px; } body.r3d #chatHist .htabs button { min-width: 0; padding: 5px 0; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

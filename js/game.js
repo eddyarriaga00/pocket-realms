@@ -114,7 +114,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.11.1';
+const VERSION_LINE = 'PocketRealms v2.11.2';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -210,13 +210,13 @@ const RECIPES = [
 const QUESTS = [
   { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They leak out of the storm drains just past the city kerb. Walk up and tap ⚔.', target: 'slime' },
   { text: 'Take a car for a spin', goal: 1, prog: () => P.stats.drives || 0, xp: 20, tip: 'Walk up to a parked car and tap Drive. Brake to stop, tap Exit to get out.', target: 'car' },
-  { text: 'Light a campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Open BAG and craft a Campfire.' },
+  { text: 'Light a campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Phone → Backpack → Craft, then make a Campfire (6 wood, 3 stone).' },
   { text: 'Hunt a snow hare', goal: 1, prog: () => P.stats.hares, xp: 25, tip: 'White hares hop around the meadows. They’re quick.', target: 'hare' },
   { text: 'Cook meat at a fire and eat it', goal: 1, prog: () => P.stats.ateCooked, xp: 25, tip: 'Stand by your fire and tap Cook, then Eat.', target: 'fire' },
   { text: 'Survive the night', goal: 1, prog: () => P.stats.nights, xp: 50, tip: 'Stay in the light. Feed the fire with wood.', target: 'fire' },
-  { text: 'Craft a Stone Pick', goal: 1, prog: () => P.pick ? 1 : 0, xp: 30, tip: 'BAG → Stone Pick.' },
+  { text: 'Craft a Stone Pick', goal: 1, prog: () => P.pick ? 1 : 0, xp: 30, tip: 'Phone → Backpack → Craft → Stone Pick.' },
   { text: 'Mine 3 iron in the crags', goal: 3, prog: () => P.stats.got.iron || 0, xp: 40, tip: 'Orange-speckled rocks, up in the grey crags.', target: 'ore' },
-  { text: 'Forge the Iron Blade', goal: 1, prog: () => P.blade >= 3 ? 1 : 0, xp: 50, tip: 'BAG → Iron Blade.' },
+  { text: 'Forge the Iron Blade', goal: 1, prog: () => P.blade >= 3 ? 1 : 0, xp: 50, tip: 'Phone → Backpack → Craft → Iron Blade.' },
   { text: 'Ring the bell and drive back the Hollow', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'The bell is by the shrine. Bring friends.', target: 'bell' },
   { text: 'Forge the Stormglass Blade', goal: 1, prog: () => P.blade >= 4 ? 1 : 0, xp: 100, tip: 'Needs the Hollow’s charm.' },
   { text: 'Climb the Ascent Gate to Floor 2', goal: 1, prog: () => P.maxFloor >= 2 ? 1 : 0, xp: 80, tip: 'The stone arch by the shrine. It opened when the Hollow fell.', target: 'gate' },
@@ -3038,7 +3038,7 @@ function cineNext() {
   if (c.margin) { closeTalk(); sfx('ui'); }
 }
 $('#cineTap').addEventListener('click', () => cineNext());
-$('#talkText').addEventListener('click', () => cineNext());
+$('#talk').addEventListener('click', e => { if (cine && !e.target.closest('button')) cineNext(); }); /* the whole caption advances a scene, not only the words */
 $('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
 function openTalk(n) { if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
@@ -3854,9 +3854,10 @@ function mainTarget() {
   const q = QUESTS[P.quest]; if (!q || !q.target) return null;
   if (q.target === 'bell') return world.objects.find(o => o.type === 'bell');
   if (q.target === 'gate') return world.objects.find(o => o.type === 'gate');
+  if (q.target === 'car') { if (P.car) return null; let b = null, bd = 1e12; for (const o of world.objects) { if (o.type !== 'car' || o.gone) continue; const dx = o.x - P.x, dy = o.y - P.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = o; } } return b; } /* the nearest parked car, not a rock */
   if (q.target === 'ember') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === 'ember') { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
   if (q.target === 'fire') { let b = null, bd = 1e9; for (const f of fires) { if (f.gone) continue; const d = dist(f, P); if (d < bd) { bd = d; b = f; } } return b; }
-  if (q.target === 'hare' || q.target === 'slime') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === q.target) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
+  if (q.target === 'hare' || q.target === 'slime') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === q.target) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b || huntGround(q.target); }
   let best = null, bd = 1e9;
   const R = q.target === 'ore' || q.target === 'cinder' ? 4000 : 260;
   for (const o of world.objects) {
@@ -3867,6 +3868,19 @@ function mainTarget() {
   return best;
 }
 let qtCache = null, qtT = 0;
+/* nothing to hunt in sight (they never come into town): lead the player to the nearest open ground where they do turn up */
+let huntAt = null;
+function huntGround(kind) {
+  const h = huntAt; if (h && h.f === FLOOR && Math.hypot(P.x - h.px, P.y - h.py) < 10 * T && Math.hypot(P.x - h.x, P.y - h.y) > 9 * T) return h;
+  const safeR = world.town ? world.town.r + 24 : 100, lim = N * T - 3 * T;
+  for (let r = 11; r < 170; r += 4) for (let i = 0; i < 20; i++) {
+    const a = i / 20 * 6.2832 + r, x = P.x + Math.cos(a) * r * T, y = P.y + Math.sin(a) * r * T; if (x < 3 * T || y < 3 * T || x > lim || y > lim) continue;
+    if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR + 3 * T || inCityPx(x, y, 7) || inHamletPx(x, y, 7) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, 4)) continue;
+    if (kind === 'hare') { const t = world.tileAt(x, y); if (t !== GRASS && t !== SNOW) continue; }
+    return huntAt = { x, y, px: P.x, py: P.y, f: FLOOR, hunt: 1 };
+  }
+  return huntAt = null;
+}
 
 /* ---------- regions: each floor splits into a 4×4 grid of named lands. Walk into a new one for discovery XP; the map veils the rest ---------- */
 const RG = 32, REGION_WORDS = {
@@ -4041,7 +4055,7 @@ function draw() {
 }
 // the corners the HUD owns on a phone: the status block top left, the minimap and party column down the right. World
 // labels and speech bubbles that would land there are skipped, so names never sit on top of the portraits.
-const hudZone = (x, y) => { if (!started || photoOn) return false; const cw = ui.width / DPR, lx = x / DPR, ly = y / DPR; return cw < 700 && ((lx > cw - 96 && ly < 362) || (lx < 216 && ly < 170)); };
+const hudZone = (x, y) => { if (!started || photoOn) return false; const cw = ui.width / DPR, lx = x / DPR, ly = y / DPR; const ch = ui.height / DPR; return cw < 700 && ((lx > cw - 96 && ly < 362) || (lx < 216 && ly < 170) || (bannerOn && ly > ch * 0.25 && ly < ch * 0.385)); };
 function bubble(x, y, txt) {
   if (hudZone(x, y)) return;
   ux.font = `600 ${10 * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
@@ -4806,6 +4820,7 @@ const PH_FILTERS = { none: ['Natural', ''], film: ['Film', 'sepia(.18) saturate(
 const PH_VIG = { film: 0.45, dream: 0.3, dusk: 0.5, mono: 0.4, neon: 0.35, none: 0 };
 let phF = 'none', phPose = '', phSelf = false;
 function photoMode(on) {
+  if (on && buildOn) toggleBuild(false); /* the camera never opens over the build bar */
   photoOn = on; document.body.classList.toggle('photo', on); const cv = r3 && r3.canvas;
   if (!$('#phTools')) { const d = document.createElement('div'); d.id = 'phTools'; $('#photo').appendChild(d);
     d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sfx('ui');
