@@ -1643,6 +1643,7 @@ export async function createR3D(G) {
 
   /* ---------- built things and landmarks ---------- */
   const props = new Map(), structs = [], tileMap = new Map(); let scanI = 0, built = 0;
+  const LENS = { car: 1.05, lamppost: 0.5, tlight: 0.5, furn: 0.65, stall: 1.25 }, lensHid = new Set();
   const NATK = { tree: 1, rock: 1, bush: 1 }, isWall = o => o && !o.gone && (o.type === 'wall' || o.piece === 'fence' || o.piece === 'fgate');
   // hipped, shingled roofs over every closed room; each fades away when you step inside (or pick up the hammer)
   const roofs = new Map(), roofG = new T.Group(); scene.add(roofG);
@@ -1884,7 +1885,7 @@ export async function createR3D(G) {
     // the city's animals: near ones only (pigeons nearer still), and the dragons always, high over the roofs
     for (const a of G.fauna || []) { if (a.kind === 'dragon') { beast(a, () => FAUNA.dragon(...a.col), a.x, a.y, dt, t, { scale: 3.2, lift: a.lift || 24, sky: true }); continue; }
       if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: mobile ? 12 : 18 });
-      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.55 : 0.5, cull: mobile ? 18 : 26 }); }
+      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: mobile ? 18 : 26 }); }
     for (const [e, c] of beasts) if (c.seen !== frame) { scene.remove(c.outer); for (const m of c.cr.mats) m.dispose(); beasts.delete(e); }
   }
 
@@ -2303,6 +2304,13 @@ export async function createR3D(G) {
       cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
     if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
+    // a clear lens: a parked car, lamp post, traffic light, bench or stall that sits right in front of the camera, between it
+    // and the hero, steps out of the picture until the camera has moved on (it stays solid; only the drawing is skipped)
+    if (G.started && !G.cine && !cu && !G.indoor) { const cx = camera.position.x, cz = camera.position.z, dx = P.x / TS - cx, dz = P.y / TS - cz, L2 = dx * dx + dz * dz || 1;
+      for (const [o, m] of props) { if (!m) continue; const R = LENS[o.type]; if (!R) continue; const x = o.x / TS, z = o.y / TS, ox = x - cx, oz = z - cz; let hide = false;
+        if (ox * ox + oz * oz < 12) { const t = clamp((ox * dx + oz * dz) / L2, 0, 1); hide = t < 0.78 && Math.hypot(dx * t - ox, dz * t - oz) < R; }
+        if (hide) { if (m.visible) { m.visible = false; lensHid.add(m); } } else if (lensHid.has(m)) { m.visible = true; lensHid.delete(m); } } }
+    else if (lensHid.size) { for (const m of lensHid) m.visible = true; lensHid.clear(); }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
@@ -2330,7 +2338,7 @@ export async function createR3D(G) {
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
-    for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8; if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
+    for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8 && !lensHid.has(m); if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; WET.value += ((G.clock.rain && FL !== 2 ? 1 : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);

@@ -1487,3 +1487,4 @@ body.r3d #btns #bUse{max-width:168px}
 #phone .scr.home { -webkit-mask-image: linear-gradient(#000 calc(100% - 9px), transparent); mask-image: linear-gradient(#000 calc(100% - 9px), transparent); }
 .daily .dhead { gap: 12px; } .daily .dhead span { flex: none; white-space: nowrap; }
 .daily .dhead b { min-width: 0; font-size: 17px; }
+#phApp .chHead b { display: none; } /* the title bar already says Chirp */

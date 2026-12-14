@@ -948,3 +948,5 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 #map .mcats button.on { background: #fff; color: #1b2240; }
 #map .mcats button:active { transform: scale(.95); }
 #map .mcats button i { font-style: normal; font-weight: 800; font-size: 11px; margin-left: 6px; opacity: .6; }
+/* attribute cards: the effect line wraps instead of being cut off */
+.attr small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
