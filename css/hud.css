@@ -1454,3 +1454,34 @@ body.r3d #btns #useMore button{display:grid;grid-template-columns:auto auto;alig
 #useMore button b,#useMore button small{grid-column:2;min-width:0}
 #useMore button small:empty{display:none}
 body.r3d #btns #bUse{max-width:168px}
+
+/* phone home, second pass: search, what needs you, grouped apps, a dock that stays put, apps that open with a little lift */
+#phone #phApps { display: block; }
+#phone #phApps section { margin-bottom: 16px; } #phone #phApps section[hidden] { display: none; }
+#phone #phApps h4 { margin: 0 4px 9px; font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: rgba(225, 232, 248, .62); }
+#phone .app[hidden] { display: none; }
+#phone .phfind { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; margin-bottom: 14px; border-radius: 14px; background: rgba(0, 0, 0, .26); border: 1px solid rgba(255, 255, 255, .12); color: rgba(225, 232, 248, .7); }
+#phone .phfind .ic { width: 17px; height: 17px; flex: none; }
+#phone .phfind input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: #fff; font: 600 16px var(--sans); -webkit-appearance: none; appearance: none; }
+#phone .phfind input::placeholder { color: rgba(225, 232, 248, .55); } #phone .phfind input::-webkit-search-cancel-button { -webkit-appearance: none; }
+#phone .phnone { margin: 18px 0; text-align: center; font: 600 13px var(--sans); color: rgba(225, 232, 248, .65); } #phone .phnone[hidden] { display: none; }
+#phone #phNow[hidden] { display: none; }
+#phone .prow { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; } #phone .prow::-webkit-scrollbar { display: none; }
+#phone .prow small { flex: none; width: 52px; font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: rgba(225, 232, 248, .62); }
+#phone .pchip { flex: none; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 5px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .1); color: #fff; font: 700 12px var(--sans); }
+#phone .pchip i { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: var(--g); } #phone .pchip i .ic { width: 15px; height: 15px; }
+#phone .pchip.new { border-color: color-mix(in srgb, var(--pink) 70%, transparent); background: color-mix(in srgb, var(--pink) 20%, transparent); }
+#phone .pchip:active { transform: scale(.95); }
+#phone .wid .wq { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 14px; border: 0; background: rgba(0, 0, 0, .25); color: #fff; text-align: left; font-family: var(--sans); }
+#phone .wid .wq small { font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--acc); }
+#phone .wid .wq b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #phone .wid .wq i { font-style: normal; font-size: 18px; opacity: .6; }
+#phone .home { gap: 14px; }
+#phone .dock { position: sticky; bottom: 0; z-index: 3; background: rgba(34, 40, 66, .78); box-shadow: 0 -10px 24px rgba(6, 9, 20, .35); }
+#phApp:not([hidden]) { animation: phAppIn .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes phAppIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+#phHome:not([hidden]) { animation: phHomeIn .2s ease-out; }
+@keyframes phHomeIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #phApp:not([hidden]), #phHome:not([hidden]) { animation: none; } }
+#phone .scr.home { padding-bottom: 0; } #phone .dock { margin-bottom: 0; }
+#phone .dock::after { content: ''; position: absolute; left: -16px; right: -16px; top: 100%; height: 12px; background: inherit; opacity: 0; }
+#phone .scr.home { -webkit-mask-image: linear-gradient(#000 calc(100% - 9px), transparent); mask-image: linear-gradient(#000 calc(100% - 9px), transparent); }

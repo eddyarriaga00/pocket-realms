@@ -42,7 +42,7 @@ export function initDaily(api) {
   }
   function view() {
     const d = D(), n = d.list.filter(c => c.done).length;
-    return `<div class="daily"><div class="dhead"><b>Daily Commissions</b><span>${n}/4 · new list at midnight</span></div>` + d.list.map(c => { const Q = POOL[c.k], p = prog(c);
+    return `<div class="daily"><div class="dhead"><b>Daily Commissions</b> <span>${n}/4 · new list at midnight</span></div>` + d.list.map(c => { const Q = POOL[c.k], p = prog(c);
       return `<div class="dcard${c.done ? ' done' : ''}" style="--c:${Q.col}"><i>${Q.ic}</i><div><b>${Q.t}</b><u><s style="width:${(p / Q.n * 100).toFixed(0)}%"></s></u><small>${c.done ? 'Done · paid' : `${p} / ${Q.n} · ${cash(PAY)} + ${XP} XP`}</small></div></div>`; }).join('') +
       `<div class="dbonus${d.bonus ? ' done' : ''}"><b>${d.bonus ? 'Bonus collected' : 'Clear all four'}</b><span>${cash(BONUS)} + ${XP * 2} XP from the Agency</span></div></div>`;
   }
