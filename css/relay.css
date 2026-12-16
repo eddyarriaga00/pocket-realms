@@ -1,0 +1,14 @@
+#phBody .relay{padding:8px 12px 25px;color:#f4faff;background:#101a32;min-height:100%;font:500 13px/1.45 system-ui;text-align:left}
+.relay header,.relay nav{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#phone #phBody .relay header{border-radius:17px 17px 0 0;background:repeating-linear-gradient(125deg,#ffc679 0 12px,#ffab73 12px 24px);padding:14px;color:#261930}
+.relay strong{font:italic 1000 23px/1 system-ui;letter-spacing:-1px}
+.relay small{font-size:12px;font-weight:800}
+.relay nav{background:#26334e;padding:4px;border-radius:0 0 15px 15px}
+.relay button,.relay summary{border:0;background:#86f0db;color:#062336;padding:9px 13px;border-radius:13px;font:750 13px system-ui;min-height:40px;cursor:pointer;margin-right:4px}
+.relay nav button,.relay .dim,.relay summary{background:#293752;color:#d9e6fd;flex:1;padding:9px 6px;margin:0}
+.relay nav .sel{background:#ffdbb2;color:#332339}
+.relay article{margin:10px 0;padding:13px;border-radius:14px;background:#1c2943;border-left:3px solid var(--ink)}
+.relay b{color:var(--ink);font-size:15px}
+.relay p{color:#d4dff3;margin:5px 0 10px;line-height:1.48}
+.relay h4{margin:16px 0 9px;letter-spacing:1px;text-transform:uppercase;color:#ffe3c0;font-size:11px}
+.relay button:active{filter:brightness(.8)}

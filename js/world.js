@@ -1,3 +1,4 @@
+import {buildSites} from './relay-sites.js';
 /* PocketRealms: the world. Each floor is one seeded island, the same for every player (that is what makes it shared).
    498 x 498 tiles of 16 px. Floor 1, Frostmere: the north is frozen; the Hollow comes from there.
    Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
@@ -382,8 +383,9 @@ export function genWorld(seed, floor = 1) {
       add({type:'tree',x,y,r:4,solid:true,hp:4,max:4,v,kind,oak:kind!=='pine',snowy,ember:high,charred:high&&kind==='pine'});
     }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
   }
+  const sites=floor===1?buildSites({town,coast,grid,tiles,road,lot},N,T,add):[];
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
-  return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,
+  return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,
     biomeAt:(x,y)=>read(biome,x,y),tileAt:(x,y)=>read(tiles,x,y)};
 }
 

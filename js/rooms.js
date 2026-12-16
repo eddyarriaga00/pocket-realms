@@ -148,7 +148,7 @@ export function initRooms(api) {
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
   function kindOf(o, list) { if (o.shop) return o.shop; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
-  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
+  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
   function doorNear(objs, x, y, r) { const shops = objs.filter(o => o.type === 'bldg'); for (const o of objs) { if (!kindOf(o, shops)) continue; const d = doorOf(o); if (Math.hypot(d.x - x, d.y - y) < r) return true; } return false; } // is any building's door within r px of a point
   function near(objs) { // the building door you are standing at, if any
     const shops = objs.filter(o => o.type === 'bldg');
@@ -163,7 +163,14 @@ export function initRooms(api) {
   }
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
-    dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key]; const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
+    dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
+    if (b.type==='relay') {
+      const host=api.host(b);
+      cur={...cur,name:b.name,acc:b.tint,people:cur.people.map((a,i)=>i?a:[host.name,...a.slice(1,6),host.lines]),
+        pieces:cur.pieces.map(p=>p[0]==='logo'?[...p.slice(0,5),{...p[5],text:b.name.toUpperCase()}]:p)};
+      api.arrive(b);
+    }
+    const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
     sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
@@ -223,6 +230,6 @@ export function initRooms(api) {
     if (sayT > 0) sayT -= dt; else say = null;
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
   }
-  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
+  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
   return { near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get dancing() { return inside && dancing; }, get out() { return out; }, kindOf, doorOf };
 }

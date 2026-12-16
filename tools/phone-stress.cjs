@@ -25,9 +25,9 @@ const assert=require('node:assert/strict');
     const result=await p.evaluate(async()=>{
       const click=s=>document.querySelector(s).click();
       const frame=()=>new Promise(r=>requestAnimationFrame(r));
-      for(let i=0;i<24;i++){
+      for(let i=0;i<30;i++){
         if(i) click('#bPhone');
-        const app=['gps','echo','texts','guide'][i%4];
+        const app=['gps','echo','texts','guide','relay'][i%5];
         click('[data-app="'+app+'"]');
         await frame();
         if(!document.querySelector('#phBody').childElementCount) throw Error(app);
@@ -38,7 +38,7 @@ const assert=require('node:assert/strict');
       await frame();
       return [frames3d,document.querySelector('#bigmap').width,JSON.parse(render_game_to_text())];
     });
-    console.log('24 opens',result);
+    console.log('30 opens',result);
     assert.equal(result[0],0);assert.ok(result[1]>1);assert.ok(result[2].paused);
     await p.evaluate(()=>document.querySelector('#mapClose').click());
     await p.waitForFunction(()=>frames3d>1);

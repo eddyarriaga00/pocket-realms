@@ -60,14 +60,16 @@ export function initTune(api) {
     near() { const s = where(); if (!s || !P.car || open) return false; return Math.hypot(P.x / T - s.x, P.y / T - s.y) < 2.6 && Math.abs(P.car.v) < 70; },
     tick() { if (open && (!P.car || P.dead)) leave(false); if (open && P.car) P.car.v = 0; },
     // a car you climb into keeps its mods; your own tuned car comes back with them
-    fit(c, o) { c.base = c.max; if (o && o.mods) { c.mods = { ...o.mods }; c.max = c.base * (1 + (c.mods.tune || 0) * 0.08); } if (o && o.mine) c.mine = true; },
-    park(c, o) { if (c.mods) o.mods = { ...c.mods }; if (c.mine) { o.mine = true; P.stats.myCar = { model: c.model, hue: c.hue, mods: { ...(c.mods || {}) } }; api.owned && api.owned(P.stats.myCar, true); } },
+    fit(c, o) { c.base = c.max; if (o && o.mods) { c.mods = { ...o.mods }; c.max = c.base * (1 + (c.mods.tune || 0) * 0.08); } if(o?.courtesy)c.courtesy=true; if (o && o.mine) c.mine = true; },
+    park(c, o) { if(c.courtesy && !c.mine)o.courtesy=true; if (c.mods) o.mods = { ...c.mods }; if (c.mine) { o.mine = true; P.stats.myCar = { model: c.model, hue: c.hue, hp:c.hp, mods: { ...(c.mods || {}) } }; api.owned && api.owned(P.stats.myCar, true); } },
     // the Garage app: your car is driven round to the nearest kerb near you
-    deliver() {
-      const my = P.stats.myCar; if (!my) return 'none'; const w = api.world(); if (!city()) return 'far';
-      for (const o of w.objects) if (o.type === 'car' && o.mine && !o.gone) { o.gone = true; api.nearBlocks(o); }
-      const s = near(4, 12); if (!s) return 'far'; const o = { type: 'car', model: my.model, x: s.x * T, y: s.y * T, yaw: s.yaw || 0, hue: my.hue, r: 0, solid: false, mods: { ...my.mods }, mine: true };
-      w.add(o); api.blockCar(o); api.setMark({ x: s.x, y: s.y }); return o;
+    remove(o){o.gone=true;api.nearBlocks(o);},
+    deliver(spot, courtesy) {
+      const my = courtesy || P.stats.myCar; if (!my) return 'none'; const w = api.world(); if (!city()) return 'far';
+      const s = spot || near(4,12); if(!s)return 'far';
+      if(!courtesy)for (const o of w.objects) if (o.type === 'car' && o.mine && !o.gone) { o.gone = true; api.nearBlocks(o); }
+      const o = { type: 'car', model: my.model, x: s.x * T, y: s.y * T, yaw: s.yaw || 0, hue: my.hue, r: 0, solid: false, mods: { ...my.mods }, hp:my.hp??100, mine: !courtesy, courtesy:!!courtesy };
+      w.add(o); api.blockCar(o); api.setMark({ x: s.x, y: s.y, label:carName(o.model) }); return o;
     },
   };
 }

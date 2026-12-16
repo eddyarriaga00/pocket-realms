@@ -182,6 +182,7 @@ export async function createR3D(G) {
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
+    for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
@@ -280,7 +281,7 @@ export async function createR3D(G) {
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; fm.userData.far = 1; farMesh = fm; land.add(fm); }
-    lights.rebuild(world.coast,hRaw);
+    lights.rebuild(world.coast,hRaw,world.sites);
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
     if (roadRib) { land.remove(roadRib); roadRib.geometry.dispose(); roadRib = null; } roadRib = countryRoads(); if (roadRib) land.add(roadRib);
@@ -952,7 +953,7 @@ export async function createR3D(G) {
   }
   function roomFolk(dt) {
     const v = G.room; if (!v) return; const P = G.P;
-    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
+    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i + n; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
       const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true }); });
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
@@ -1698,6 +1699,17 @@ export async function createR3D(G) {
   }
   // things made for hands, not for the landscape, are sized to the people who use them
   const HAND = { cache: 0.62, fire: 0.7, well: 0.78, stall: 0.8, qboard: 0.8, bell: 0.8, lamppost: 0.85, grave: 0.7, bed: 0.72, hbed: 0.72, chest: 0.66, torch: 0.72, lamp: 0.72, table: 0.72, chair: 0.7, bench: 0.72, furnace: 0.78, sign: 0.72, plant: 0.7, shelf: 0.75, statue: 0.8, trophyH: 0.75, trophyS: 0.75, vent: 0.8 };
+  // The approach is cosmetic. Install solid parking blocks only after handoff.
+  let incoming=null,arrivalMesh=null;
+  function syncArrival(){
+    const a=G.delivery;
+    if(a!==incoming){
+      if(arrivalMesh)scene.remove(arrivalMesh);
+      incoming=a;arrivalMesh=a?buildStruct(a,G):null;
+      if(arrivalMesh)scene.add(arrivalMesh);
+    }
+    if(arrivalMesh)arrivalMesh.position.set(a.x/TS,gy(a.x,a.y)-.03,a.y/TS);
+  }
   function syncStructs() {
     const objs = world.objects; for (; scanI < objs.length; scanI++) { const o = objs[scanI]; if (!NATK[o.type]) structs.push(o); }
     for (const o of structs) {
@@ -1845,7 +1857,7 @@ export async function createR3D(G) {
     for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: false, modern: 1 + n.name.length % 4, shirt: W_TEE[n.name.length % W_TEE.length], boots: '#f0f0f4', avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
     for (const w of walkers) { if (w.hide) continue; person(w, w.look, w.x * TS, w.z * TS, w.talk ? Math.atan2(P.x / TS - w.x, P.y / TS - w.z) : null, dt, {}); } // someone you stopped to talk to turns to face you
-    for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, avatar: 6, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
+    for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, avatar: 6, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, avatar: c.relay ? 0 : 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
     for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0; }
@@ -2365,7 +2377,13 @@ export async function createR3D(G) {
     if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + 0.55, ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
       need = Math.min(need, dist * 1.4); camLift += (need - camLift) * Math.min(1, dt * (need > camLift ? 9 : 2.5)); camera.position.y += camLift; } else camLift = 0;
     // and in the city, never inside a building: pull in to just short of the first wall between the hero and the lens
-    if (!show && !ind && CITY.ready && world.town && world.town.city) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) { if (!o.model) continue; const z = CITY.size[o.model.replace('/', '')]; if (!z) continue; const H = z.y * (o.k || 1) + 0.5, i0 = Math.floor(o.x / TS - o.w / 2), j0 = Math.floor(o.y / TS - o.h / 2); for (let j = j0; j < j0 + o.h; j++) for (let i = i0; i < i0 + o.w; i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
+    if (!show && !ind && CITY.ready && world.town && world.town.city) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) {
+        if(o.type==='relay'){
+          const [x,y,width,depth]=o.rect;
+          for(let j=y;j<y+depth;j++)for(let i=x;i<x+width;i++)bH[j*N+i]=3.6;
+          continue;
+        }
+        if (!o.model) continue; const z = CITY.size[o.model.replace('/', '')]; if (!z) continue; const H = z.y * (o.k || 1) + 0.5, i0 = Math.floor(o.x / TS - o.w / 2), j0 = Math.floor(o.y / TS - o.h / 2); for (let j = j0; j < j0 + o.h; j++) for (let i = i0; i < i0 + o.w; i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
       let fk = 1; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, gy0 = hRaw(tgt.x, tgt.z);
       { const Lh = Math.hypot(cx - tgt.x, cz - tgt.z) || 1, ax = (cx - tgt.x) / Lh * 0.55, az = (cz - tgt.z) / Lh * 0.55; /* facades overhang their footprint: stop half a tile short of the wall, so the lens never sits inside it */
       for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f + ax, z = tgt.z + (cz - tgt.z) * f + az, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.02, (q - 1.5) / 24); break; } } }
@@ -2430,6 +2448,7 @@ export async function createR3D(G) {
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
+    syncArrival();
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8 && !lensHid.has(m); if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }

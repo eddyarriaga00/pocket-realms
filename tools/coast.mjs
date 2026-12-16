@@ -14,6 +14,18 @@ for(const [k,f] of Object.entries(FLOORS)){
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)assert.equal(w.road[center+i+j*N],0,q.name);
   }
   const cost=costGrid(w);
+  if(+k===1){
+    assert.equal(w.sites.length,10);
+    for(const mode of ['Walk','Drive']){
+      const grid=profileGrid(cost,w,mode);
+      for(const o of w.sites){
+        const [x,y]=mode==='Drive'?[o.bay.x,o.bay.y]:[o.door.x/16,o.door.y/16];
+        const path=findRoute(grid,w.spawn.x>>4,w.spawn.y>>4,x|0,y|0);
+        assert.ok(path?.length>1 && Math.hypot(path.at(-1)[0]-x,path.at(-1)[1]-y)<1,mode+' '+o.name);
+        routes++;
+      }
+    }
+  }
   for(const mode of ['Walk','Drive','Bike','Ride','Skate']){
     const c=profileGrid(cost,w,mode);
     for(const q of w.coast){
