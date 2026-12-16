@@ -78,7 +78,7 @@ import { initWheel } from './wheel.js';
 import { initGolf } from './golf.js';
 import { initBalloon } from './balloon.js';
 import { initStars } from './stars.js';
-import { createAtlas, createRoutePlanner, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
+import { createAtlas, mapObjects, createRoutePlanner, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -5937,10 +5937,11 @@ function mapPins() {
   return MAP.pins;
 }
 function collectPins() {
+  const {landmarks, stalls, cars} = mapObjects(world);
   const out = [], tt = o => [o.x / T, o.y / T];
   for(const o of world.sites)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
   out.push(['shrine', ...tt(world.spawn), 'Shrine', 3]);
-  for (const o of world.objects) { if (o.gone) continue;
+  for (const o of landmarks) { if (o.gone) continue;
     if (o.type === 'gate') out.push(['gate', ...tt(o), gateOpen() ? 'Ascent Gate' : 'Ascent Gate (sealed)', 3, gateOpen() ? '#8fd3ff' : '#9aa6bd']);
     else if (o.type === 'house' && HOUSE_NAME[o.kind]) out.push([o.kind, o.door ? o.door.x / T : o.x / T, o.door ? o.door.y / T : o.y / T, HOUSE_NAME[o.kind], 1]);
     else if (o.type === 'qboard') out.push(['board', ...tt(o), 'Job board', 1]);
@@ -5957,7 +5958,7 @@ function collectPins() {
   for (const q of BUS.stops) out.push(['bus', q.x, q.z, `Bus stop: ${q.name}`, 1, '#5fe0c8']);
   for (const a of MONEY.list(() => METRO.all())) out.push(['atm', a.x, a.y, 'ATM (Aozora Bank)', 1, '#5fe0c8']);
   { const g = BRAWL.poi(); if (g && FLOOR === 1) out.push(['boss', g[0], g[1], 'Crimson Fang turf (street gang)', 2, '#ff4f7b']); }
-  for (const o of world.objects) if (o.type === 'stall' && o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, o.town ? `${o.town} food truck (regional special)` : 'Food truck (buffs)', 2, '#ff8a5a']);
+  for (const o of stalls) if (o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, o.town ? `${o.town} food truck (regional special)` : 'Food truck (buffs)', 2, '#ff8a5a']);
   if (FLOOR === 1) { const tr = WORK.traps(); for (const q of WORK.roadside()) { if (q.kind === 'gas') out.push(['fuel', q.px, q.py, 'Kaze Fuel (fill up and fix your car)', 2, '#5fe0c8']); else if (q.kind === 'cam') out.push(['cam', q.rx, q.ry, `Speed trap: ${q.name} road${tr.best[q.n] ? ' · best ' + tr.best[q.n] + ' km/h' : ''}`, 1, tr.hit.includes(q.n) ? '#9aa6bd' : '#7fd6ff']); else if (q.kind === 'scrap') out.push(['scrap', q.x, q.y + 3, q.open ? 'Scrapyard (buying Hot list cars today)' : 'Scrapyard (closed today)', q.open ? 2 : 1, q.open ? '#ff6ad5' : '#9aa6bd']); }
     for (const q of WORK.roadside()) if (q.kind === 'dz') out.push(['goal', q.x, q.y, `Skydive drop zone: ${q.name}`, 2, '#ff6ad5']);
     for (const q of WORK.roadside()) if (q.kind === 'hoop') out.push(['goal', q.x, q.y + 2, `Basketball: ${q.name}`, 1, '#ff9a6b']);
@@ -5976,7 +5977,7 @@ function collectPins() {
   for (const r of STUNT.all()) out.push(['jump', r.x, r.y, r.done ? 'Stunt jump (done)' : 'Stunt jump', r.done ? 1 : 2, r.done ? '#9aa6bd' : '#ff6ad5']);
   for (const q of world.coast) out.push(['goal',q.i+.5,q.j+.5,q.name,3,q.color]);
   for (const q of WP.all()) out.push(['wp', q.x, q.y, q.on ? q.name : 'Waypoint (not attuned)', q.on ? 3 : 1, q.on ? WP_COL : '#7d8aa6', q.id]);
-  for (const o of world.objects) if (o.type === 'car' && o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
+  for (const o of cars) if (o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
   for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
   for (const f of fires) if (!f.gone) out.push(['fire', ...tt(f), f.fuel > 0 ? 'Your fire' : 'Cold fire', 0, f.fuel > 0 ? '#ffb347' : '#9aa6bd']);
   if (bed && !bed.gone) out.push(['bed', ...tt(bed), 'Bed', 2, '#ff9a9a']);

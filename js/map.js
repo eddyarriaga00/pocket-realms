@@ -35,6 +35,44 @@ const BMUL = { 3: [1.04, 1.1, 0.9], 5: [1.25, 0.98, 0.66], 6: [1.12, 0.98, 1.08]
 const TREE_COL = { pine: '#2f6b4a', pineS: '#dfe9f0', oak: '#4f9a52', maple: '#d8405a', blossom: '#ee9cc0', birch: '#6fc49a', willow: '#5f9a5a', charred: '#3a3034' };
 const ROOF = { guild: '#c8443c', inn: '#3e7cc4', smith: '#5a5f6e', store: '#2f9a78', home: '#d27a3a', tower: '#6a58b8' };
 
+// World generation fixes terrain positions. Later additions use world.add,
+// and removals set gone. Keep references in insertion order so dynamic flags,
+// owned cars and overlapping tree crowns retain the original draw behavior.
+const BLOCK = 32, MARGIN = 3;
+const mapIndexes = new WeakMap();
+export function mapObjects(world) {
+  const objects = world.objects;
+  let index = mapIndexes.get(objects);
+  if (!index || index.end > objects.length) {
+    index = {
+      end: 0, landmarks: [], stalls: [], cars: [],
+      rows: Array.from({length:Math.ceil(N/BLOCK)}, () => [])
+    };
+    mapIndexes.set(objects, index);
+  }
+  for (; index.end < objects.length; index.end++) {
+    const o = objects[index.end];
+    switch (o.type) {
+      case 'car': index.cars.push(o); continue;
+      case 'stall': index.stalls.push(o); continue;
+      case 'gate': case 'qboard': case 'bell': case 'cache':
+        index.landmarks.push(o); continue;
+      case 'house': index.landmarks.push(o); break;
+      case 'tree': case 'rock': case 'bldg': case 'relay': break;
+      default: continue;
+    }
+    const point = o.type === 'tree' || o.type === 'rock';
+    if (!point && !o.rect) continue;
+    const top = point ? o.y/T : o.rect[1];
+    const bottom = point ? top : top + o.rect[3];
+    // Inclusive edges allow a shadow or a large roof to span adjacent strips.
+    const first = Math.max(0, Math.ceil((top-MARGIN)/BLOCK)-1);
+    const last = Math.min(index.rows.length-1, Math.floor((bottom+MARGIN)/BLOCK));
+    for (let row=first; row<=last; row++) index.rows[row].push(o);
+  }
+  return index;
+}
+
 /* ---------- the painted base ---------- */
 export function paintBase(w, FL, heightAt) {
   return createAtlas(w,FL,heightAt)();
@@ -48,7 +86,7 @@ export function createAtlas(w, FL, heightAt) {
   // Only one horizontal strip is rasterized at a time. Reuse bounded
   // scratch rows even on a full-map draw. Coast shading needs a ten-tile
   // apron and the height stencil needs two extra corners on either side.
-  const block=32, apron=10, cells=N*(block+2*apron);
+  const block=BLOCK, apron=10, cells=N*(block+2*apron);
   const Hc=new Float32Array(n1*(block+5));
   const land=new Uint8Array(cells), C=new Float32Array(cells*3), dl=new Float32Array(cells);
   function prepare(left,top,right,bottom) {
@@ -187,8 +225,8 @@ export function createAtlas(w, FL, heightAt) {
     x.putImageData(im,x0,y0);
     x.save();
     x.beginPath(); x.rect(x0,y0,width,height); x.clip();
-    const left=Math.max(0,x0/S-3), right=Math.min(N,(x0+width)/S+3);
-    const top=Math.max(0,y0/S-3), bottom=Math.min(N,(y0+height)/S+3);
+    const left=Math.max(0,x0/S-MARGIN), right=Math.min(N,(x0+width)/S+MARGIN);
+    const top=Math.max(0,y0/S-MARGIN), bottom=Math.min(N,(y0+height)/S+MARGIN);
     const near=o=>o.x>=left*T && o.x<=right*T && o.y>=top*T && o.y<=bottom*T;
 
     // roads: a dark edge then the packed earth, drawn as joined strokes so they read as paths, not tiles
@@ -208,7 +246,7 @@ export function createAtlas(w, FL, heightAt) {
 
     // Cull once, retaining draw order and room for shadows across block edges.
     const trees = [], rocks = [], roofs = [], houses = [];
-    for (const o of w.objects) {
+    for (const o of mapObjects(w).rows[y0/(S*block)]) {
       if (o.type === 'tree' || o.type === 'rock') {
         if (!o.gone && near(o)) {
           if (o.type === 'rock') rocks.push(o);
