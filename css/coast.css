@@ -116,3 +116,20 @@ body.portrait-stage{
   width:min(100vw,56.25dvh);height:100dvh;border:none;display:block;
   box-shadow:0 0 0 1px #abefe321,0 0 80px #020818a8;
 }
+
+/* Match the visible area before the gameplay viewport listener starts. */
+@supports (height: 100dvh) {
+  body.r3d #start.on { height: var(--app-h, 100dvh); }
+}
+#bootRetry:not([hidden]) {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  margin-top: 14px;
+  border: 1px solid #bcfff0;
+  border-radius: 22px;
+  color: #101c34;
+  background: #a5f5e3;
+  font: 700 15px system-ui, sans-serif;
+}
+#bootRetry[hidden] {display:none}

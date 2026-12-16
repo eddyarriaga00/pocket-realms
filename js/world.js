@@ -7,19 +7,12 @@ import { canvas } from './art.js';
 
 export const T = 16, N = 498;
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
-export const TILE_NAMES = ['Deep water', 'Water', 'Shore', 'Meadow', 'Pinewood', 'Frostfield', 'Crag'];
+export { TILE_NAMES, FLOORS } from './floors.js';
 export const TILE_COLORS = [
   ['#27497d', '#2c5188'], ['#33619b', '#3a6ba6'], ['#c8b4a6', '#bba697'], ['#4e9a6c', '#56a473'],
   ['#3d805c', '#367653'], ['#d2deec', '#c6d4e6'], ['#848fa3', '#7a8599'],
 ];
 export const solidTile = t => t <= WATER;
-export const FLOORS = {
-  1: { name: 'Aozora City', sub: 'A bright city on the isle of the Hollow', boss: 'The Hollow', tiles: TILE_NAMES, seed: 20261207 },
-  5: { name: 'The Spire', sub: 'The top of the tower, at the end of Ada’s stair', boss: 'The Lattice', tiles: ['Void', 'Starwater', 'Gilt stone', 'Dusk lawn', 'Old orchard', 'Cloudfloor', 'Spire rock'], seed: 20261207 + 4099 },
-  4: { name: 'Glassreach', sub: 'The white waste where the Lattice watches', boss: 'The Mirror', tiles: ['Deep glass', 'Glassmelt', 'Salt', 'Pale meadow', 'Crystal wood', 'Saltflat', 'Glass crag'], seed: 20261207 + 3041 },
-  3: { name: 'Tidewood', sub: 'The drowned forest of the Tide Keeper', boss: 'The Tide Keeper', tiles: ['Deep tide', 'Tidewater', 'Silt', 'Moss meadow', 'Drowned wood', 'Mistflat', 'Wet slate'], seed: 20261207 + 2027 },
-  2: { name: 'Ashgrove', sub: 'The burnt wood of the Cinder Stag', boss: 'The Cinder Stag', tiles: ['Deep lava', 'Lava', 'Black sand', 'Ash meadow', 'Charred wood', 'Cinderfield', 'Basalt'], seed: 20261207 + 1009 },
-};
 const TILE_COLORS2 = [
   ['#ffb43a', '#ffc85a'], ['#e8541c', '#f06a22'], ['#3e3846', '#443e4a'], ['#7a6c62', '#86786c'],
   ['#4e4240', '#544644'], ['#b6aeaa', '#c4bcb8'], ['#38333e', '#433d4a'],

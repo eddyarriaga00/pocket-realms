@@ -13,19 +13,16 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
-<link rel="modulepreload" href="./js/game.js">
-<link rel="modulepreload" href="./js/vendor/three.module.min.js">
-<link rel="modulepreload" href="./js/r3d/world3d.js">
-<link rel="modulepreload" href="./js/r3d/character.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/hud.css">
 <style>
 #boot { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; color: #fff; font-family: ui-rounded, 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif; overflow: hidden;
   background: radial-gradient(120% 70% at 50% 110%, #3f7fa8 0, rgba(63, 127, 168, 0) 60%), linear-gradient(180deg, #0c1230 0, #18245a 48%, #23407a 100%); transition: opacity .7s ease, visibility 0s .7s; }
 #boot.out { opacity: 0; visibility: hidden; pointer-events: none; }
+#boot.out .bmotes, #boot.out .orn { display:none; }
 #boot .bmid { display: grid; justify-items: center; gap: 14px; transform: translateY(-4vh); }
 #boot .orn { display: block; width: 150px; height: 12px; position: relative; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75) 30%, transparent 44%, transparent 56%, rgba(255,255,255,.75) 70%, transparent) center / 100% 1px no-repeat; }
 #boot .orn::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%) rotate(45deg); border: 1.5px solid #fff; box-shadow: 0 0 12px #8fe9dc; animation: bspin 3s ease-in-out infinite; }
@@ -64,6 +61,7 @@
   <div class="journey">
     <header><span id="bootMsg">Opening your save</span><span id="bootPct" aria-hidden="true">…</span></header>
     <div class="bbar" role="progressbar" aria-labelledby="bootMsg" aria-valuemin="0" aria-valuemax="100"><i id="bootFill"></i></div>
+    <button hidden id="bootRetry" type="button">Reload game</button>
   </div>
   <button hidden id="slowHero">Play while the hero loads</button>
   <p class="btip" id="bootTip"></p>
@@ -303,7 +301,38 @@ if (window === top && matchMedia('(pointer: fine)').matches) {
   window.render_game_to_text = () => frame.contentWindow.render_game_to_text?.() || '{}';
   window.advanceTime = ms => frame.contentWindow.advanceTime?.(ms);
 } else {
-  await import('./js/game.js');
+  const retry = document.getElementById('bootRetry');
+  const message = document.getElementById('bootMsg');
+  retry.onclick = () => location.reload();
+  // A slow connection can finish normally. Only a deliberate tap reloads.
+  async function stage(task, failure, timed = true) {
+    const slow = timed && setTimeout(() => {
+      retry.hidden = false;
+      message.textContent = 'Still loading. You can wait or reload.';
+    }, 15000);
+    try {
+      const result = await task;
+      retry.hidden = true;
+      return result;
+    } catch (error) {
+      console.error(failure, error);
+      message.textContent = failure;
+      document.getElementById('bootPct').textContent = '';
+      retry.hidden = false;
+      return null;
+    } finally {
+      clearTimeout(slow);
+    }
+  }
+  const menu = await stage(import('./js/launch.js'), 'Could not load the menu. Check your connection.');
+  // No watchdog while the player is reading or choosing a save.
+  if (menu && await stage(menu.choice, 'Could not open the save picker.', false)) {
+    // Fetch both module graphs together. game.js consumes the same module
+    // promise and reports renderer failures through rendererReady.
+    import('./js/r3d/world3d.js').catch(() => {});
+    const game = await stage(import('./js/game.js'), 'Could not load the game. Check your connection.');
+    if (game) await stage(game.rendererReady, 'Could not start 3D graphics. Check your connection and WebGL support.');
+  }
 }
 </script>
 </body>
