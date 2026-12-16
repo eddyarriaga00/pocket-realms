@@ -71,6 +71,12 @@ export async function createR3D(G) {
   const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, lean), _sz = new T.Vector2();
+  // Transient HDR, depth and bloom attachments are recreated by the next draw.
+  function suspendEffects() {
+    if (!R.getContext().isContextLost()) post?.release();
+  }
+  addEventListener('pagehide', suspendEffects);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) suspendEffects(); });
   let previousSize = '';
   function resize() { const w = innerWidth, h = innerHeight;
     if (!w || !h) return;
@@ -82,7 +88,7 @@ export async function createR3D(G) {
   // A phone search keyboard can generate a stream of viewport sizes.
   // Keep the WebGL targets intact until play resumes.
   let pendingSize = false;
-  addEventListener('resize', () => {
+  addEventListener('realmsviewport', () => {
     if (document.body.classList.contains('phone-on') || document.querySelector('#map.open')) pendingSize = true;
     else resize();
   }); resize();
@@ -128,7 +134,7 @@ export async function createR3D(G) {
   /* ---------- the land ---------- */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
-  const api = {}, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const api = { suspendEffects }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
@@ -396,34 +402,48 @@ export async function createR3D(G) {
   const D = new T.Object3D(), CC = new T.Color(), CC2 = new T.Color(), camXZ = new T.Vector2(), tgt = new T.Vector3(), V = new T.Vector3(), V2 = new T.Vector3();
   // the city's streets, painted once onto one big texture laid over the flat ground: asphalt with a dashed centre line,
   // zebra crossings at every junction, kerbs, paved sidewalks and the plaza. Grass (the park) is left see-through.
+  cv.addEventListener('webglcontextrestored', () => {
+    cityG?.material.map.userData.restore();
+    R.shadowMap.needsUpdate = true;
+  });
   function cityGround(C) {
-    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(lean ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
-    const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
-    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
-      if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
-      else if (rd === 4) { x.fillStyle = '#a4b4d8'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
-      else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
-        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
-        for (let q = 0; q < 4; q++) { const sx = X + (q & 1) * PX / 2, sy = Y + (q >> 1) * PX / 2, d = Math.hypot(i + (q & 1) * 0.5 + 0.25 - C.si - 0.5, j + (q >> 1) * 0.5 + 0.25 - C.sj - 0.5), ring = Math.floor(d / 1.6);
-          x.fillStyle = edge ? '#68539d' : d < 1.2 ? '#ffab54' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
-      else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
-    // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
-    x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';
-    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) if (lt(ox + a, oz + b) === 2) x.fillRect(a * PX, b * PX, PX, PX); x.restore();
-    // kerbs: a pale edge where asphalt meets the sidewalk, with a soft shadow on the road side
-    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (at(i, j) !== 3) continue; const X = a * PX, Y = b * PX, k = Math.max(2, PX / 10);
-      for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = '#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
-    const S = C.streets, near = (d, q) => Math.abs(d - q) < 3.4, toX = v => (v - ox) * PX, toZ = v => (v - oz) * PX, mark = (X, Y, w, h) => { x.fillStyle = 'rgba(244,246,250,0.92)'; x.fillRect(X, Y, w, h); };
-    for (const sc of S) for (let d = -C.EXT; d < C.EXT + 1; d += 1) { if (S.some(q => near(d + 0.5, q))) continue; // dashed centre lines, broken at the junctions
-      mark(toX(C.si + sc) - 1.5 * sp, toZ(C.sj + d + 0.15), 3 * sp, PX * 0.6); mark(toX(C.si + d + 0.15), toZ(C.sj + sc) - 1.5 * sp, PX * 0.6, 3 * sp); }
-    for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { const at0 = cc + sg * 3.9; // zebra crossings on every side of every junction
-      for (let k = -2.6; k <= 2.4; k += 0.62) { mark(toX(C.si + sc + k), toZ(C.sj + at0 - 0.55), PX * 0.34, PX * 1.1); mark(toX(C.si + at0 - 0.55), toZ(C.sj + sc + k), PX * 1.1, PX * 0.34); } }
-    for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { // stop lines
-      mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2 * sp, PX * 2.8, 4 * sp); mark(toX(C.si + cc + sg * 3.15) - 2 * sp, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4 * sp, PX * 2.8); }
-    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (!at(i, j) && !lt(i, j)) x.clearRect(a * PX, b * PX, PX, PX); } // paint only where there is pavement
-    // the plaza: a ring of darker stone round the shrine
-    x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
+    const cv = document.createElement('canvas');
+    // The GPU keeps the full-resolution street texture. Repaint the source
+    // from the same seed only if WebGL needs to upload it again.
+    function paint() {
+      const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(lean ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28;
+      cv.width = cv.height = W; const x = cv.getContext('2d');
+      const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
+      for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
+        if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
+        else if (rd === 4) { x.fillStyle = '#a4b4d8'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
+        else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
+          const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
+          for (let q = 0; q < 4; q++) { const sx = X + (q & 1) * PX / 2, sy = Y + (q >> 1) * PX / 2, d = Math.hypot(i + (q & 1) * 0.5 + 0.25 - C.si - 0.5, j + (q >> 1) * 0.5 + 0.25 - C.sj - 0.5), ring = Math.floor(d / 1.6);
+            x.fillStyle = edge ? '#68539d' : d < 1.2 ? '#ffab54' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
+        else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
+      // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
+      x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';
+      for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) if (lt(ox + a, oz + b) === 2) x.fillRect(a * PX, b * PX, PX, PX); x.restore();
+      // kerbs: a pale edge where asphalt meets the sidewalk, with a soft shadow on the road side
+      for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (at(i, j) !== 3) continue; const X = a * PX, Y = b * PX, k = Math.max(2, PX / 10);
+        for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = '#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
+      const S = C.streets, near = (d, q) => Math.abs(d - q) < 3.4, toX = v => (v - ox) * PX, toZ = v => (v - oz) * PX, mark = (X, Y, w, h) => { x.fillStyle = 'rgba(244,246,250,0.92)'; x.fillRect(X, Y, w, h); };
+      for (const sc of S) for (let d = -C.EXT; d < C.EXT + 1; d += 1) { if (S.some(q => near(d + 0.5, q))) continue; // dashed centre lines, broken at the junctions
+        mark(toX(C.si + sc) - 1.5 * sp, toZ(C.sj + d + 0.15), 3 * sp, PX * 0.6); mark(toX(C.si + d + 0.15), toZ(C.sj + sc) - 1.5 * sp, PX * 0.6, 3 * sp); }
+      for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { const at0 = cc + sg * 3.9; // zebra crossings on every side of every junction
+        for (let k = -2.6; k <= 2.4; k += 0.62) { mark(toX(C.si + sc + k), toZ(C.sj + at0 - 0.55), PX * 0.34, PX * 1.1); mark(toX(C.si + at0 - 0.55), toZ(C.sj + sc + k), PX * 1.1, PX * 0.34); } }
+      for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { // stop lines
+        mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2 * sp, PX * 2.8, 4 * sp); mark(toX(C.si + cc + sg * 3.15) - 2 * sp, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4 * sp, PX * 2.8); }
+      for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (!at(i, j) && !lt(i, j)) x.clearRect(a * PX, b * PX, PX, PX); } // paint only where there is pavement
+      // the plaza: a ring of darker stone round the shrine
+      x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
+    }
+    paint();
+    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3;
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    tex.onUpdate = () => { cv.width = cv.height = 1; };
+    tex.userData.restore = () => { if (cv.width === 1) paint(); tex.needsUpdate = true; };
     const y = hRaw(C.si + 0.5, C.sj + 0.5) + 0.03, g = new T.PlaneGeometry(L, L); g.rotateX(-Math.PI / 2); g.translate(ox + L / 2, y, oz + L / 2);
     const gm = new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // close-up detail drawn per pixel in world space: grain and patches in the asphalt, paving slabs with grout lines and a
@@ -444,7 +464,7 @@ export async function createR3D(G) {
           c *= mix(1.0, 0.92 + 0.12 * gN(p * 9.0), paint);                                  // worn road paint
           diffuseColor.rgb = c; }`);
     };
-    const m = new T.Mesh(g, gm); m.receiveShadow = true; return m;
+    const m = new T.Mesh(g, gm); m.name = 'city-pavement'; m.receiveShadow = true; return m;
   }
   // traffic lights: every junction downtown has a signal over each lane that runs into it, hung on an arm from the corner
   // pole. One cycle for the whole grid, shifted junction by junction so a green wave rolls along the avenues. The light

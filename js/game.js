@@ -124,7 +124,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.27.0';
+const VERSION_LINE = 'PocketRealms v2.27.1';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -147,7 +147,20 @@ function resize() {
   // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
   document.documentElement.style.setProperty('--app-h', h + 'px');
 }
-addEventListener('resize', resize); resize();
+// Keep the CSS viewport current while Safari animates its chrome. Resize
+// both backing stores together only when the viewport settles.
+let viewportTimer;
+addEventListener('resize', () => {
+  clearTimeout(viewportTimer);
+  if (!innerWidth || !innerHeight) return;
+  document.documentElement.style.setProperty('--app-h', innerHeight + 'px');
+  viewportTimer = setTimeout(() => {
+    if (!innerWidth || !innerHeight) return;
+    resize();
+    dispatchEvent(new Event('realmsviewport'));
+  }, 120);
+});
+resize();
 { // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
   let lastH = innerHeight; const kick = () => { if (innerHeight !== lastH) { lastH = innerHeight; dispatchEvent(new Event('resize')); } };
   if (window.visualViewport) visualViewport.addEventListener('resize', kick);
@@ -5505,10 +5518,29 @@ const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
 function mapBase(...view) {
   const has3 = !!(r3 && r3.gy);
-  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
+  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
   return MAP.base(...view);
 }
-function mapFog() { const d = discList(), key = FLOOR + ':' + d.join(','); if (MAP.fogKey !== key || !MAP.fog) { MAP.fog = paintFog(regions(), d, RG); MAP.fogKey = key; } return MAP.fog; }
+function releaseFog() {
+  if (MAP.fog) MAP.fog.width = MAP.fog.height = 1;
+  MAP.fog = null;
+}
+function mapFog() {
+  const d = discList(), key = FLOOR + ':' + d.join(',');
+  if (MAP.fogKey !== key || !MAP.fog) {
+    releaseFog();
+    MAP.fog = paintFog(regions(), d, RG);
+    MAP.fogKey = key;
+  }
+  return MAP.fog;
+}
+function releaseAtlas() {
+  releaseFog();
+  MAP.base?.release();
+  MAP.base = MAP.baseW = null;
+}
+addEventListener('pagehide', releaseAtlas);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAtlas(); });
 function caveMouths() { // one entrance per cave, where its tunnel meets open ground
   if (MAP.cavesW === world) return MAP.caves; if (!r3 || !r3.caves) return []; const { cave } = r3.caves(); if (!cave) return []; MAP.cavesW = world; const out = [];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { if (!cave[j * N + i]) continue; let open = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.tiles[(j + b) * N + i + a] !== STONE) open = true;
@@ -6012,7 +6044,7 @@ import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
-let qualityDirty = false;
+let qualityDirty = false, coveredSince = 0;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const key of Object.keys(keys)) delete keys[key];
@@ -6055,6 +6087,7 @@ document.addEventListener('webglcontextlost', e => {
 document.addEventListener('webglcontextrestored', e => {
   if (e.target.id !== 'gl') return;
   lost = false;
+  qualityDirty = true;
   recovery.hidden = true;
   resetTiming();
 }, true);
@@ -6102,7 +6135,18 @@ function runFrame(now) {
   // alive, but don't render a hidden world or continuously rebuild map pins.
   const atlas = $('#map').classList.contains('open');
   const covered = atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
-  if (qualityDirty || !started || !paused || !covered) { draw(); qualityDirty = false; }
+  if (qualityDirty || !started || !paused || !covered) {
+    coveredSince = 0;
+    draw();
+    qualityDirty = false;
+  } else if (!coveredSince) coveredSince = now;
+  else if (now - coveredSince >= 1200) {
+    // Keep quick toggles cheap. A longer visit can return the offscreen
+    // effects buffers without disturbing the displayed frame or the menu.
+    r3?.suspendEffects();
+    if (!atlas) releaseFog();
+    coveredSince = Infinity;
+  }
   if (atlas && now >= mapAt) {
     drawBigMap(); mapAt = now + (MAP.ptr.size ? 32 : 125);
   }

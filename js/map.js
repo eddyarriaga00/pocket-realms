@@ -58,7 +58,9 @@ export function createAtlas(w, FL, heightAt) {
   const hAt = (u, v) => { const i = clamp(Math.floor(u), 0, N - 1), j = clamp(Math.floor(v), 0, N - 1), fu = u - i, fv = v - j, k = j * n1 + i; return (Hc[k] * (1 - fu) + Hc[k + 1] * fu) * (1 - fv) + (Hc[k + n1] * (1 - fu) + Hc[k + n1 + 1] * fu) * fv; };
   const deep = FL === 2 ? [70, 26, 20] : [38, 84, 150], shal = FL === 2 ? [190, 70, 30] : [96, 180, 214], ring = FL === 2 ? [255, 170, 90] : [214, 242, 250];
   const block=32, count=Math.ceil(N/block), ready=new Uint8Array(count*count);
-  return function viewport(cx=N/2,cy=N/2,rx=N,ry=N) {
+  viewport.release = () => { cv.width = cv.height = 1; };
+  return viewport;
+  function viewport(cx=N/2,cy=N/2,rx=N,ry=N) {
     const first=Math.max(0,Math.floor((cx-rx-2)/block)), last=Math.min(count,Math.ceil((cx+rx+2)/block));
     const end=Math.min(count,Math.ceil((cy+ry+2)/block));
     for(let j=Math.max(0,Math.floor((cy-ry-2)/block));j<end;j++){
@@ -302,5 +304,6 @@ export function paintFog(regions, disc, RG) {
     for (let n = 0; n < 18; n++) { const X = (cx * RG + h2(k * 7 + n, 3) * RG) * 2, Y = (cy * RG + h2(k * 3, n * 5) * RG) * 2, r = (5 + h2(n, k) * 9) * 2, g = q.createRadialGradient(X, Y, 0, X, Y, r);
       g.addColorStop(0, 'rgba(132,150,214,.3)'); g.addColorStop(1, 'rgba(132,150,214,0)'); q.fillStyle = g; q.beginPath(); q.arc(X, Y, r, 0, 7); q.fill(); } }
   const c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); x.filter = 'blur(7px)'; x.drawImage(m, 0, 0); x.filter = 'none';
+  m.width = m.height = 1;
   return c;
 }
