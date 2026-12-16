@@ -68,3 +68,8 @@ body:is(.photo,.menu-open) #styleHud {display:none}
   body.driving #patrolNotice {flex-basis:calc(100vw - 102px);padding:4px 8px}
   body.driving #styleHud {bottom:calc(var(--sb) + 242px)}
 }
+@media (orientation:portrait) and (max-height:620px) {
+  /* Keep the direction and distance clear when a patrol warning wraps. */
+  body.driving .tl:has(#patrolNotice:not([hidden])) #quest > :not(:first-child) {display:none}
+  body.driving:has(#styleHud.on) #radioCard {visibility:hidden}
+}
