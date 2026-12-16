@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {genWorld,FLOORS} from '../js/world.js';
+const first=genWorld(FLOORS[1].seed,1);
+const other=genWorld(FLOORS[2].seed,2);
+const player={x:0,y:0};
+const timers=first.resources;
+const tree={type:'tree',x:60,y:0,max:4,hp:0,down:true,regrow:100};
+const rock={type:'rock',x:61,y:0,max:6,hp:0,down:true,regrow:140};
+const bush={type:'bush',berries:0,regrow:35};
+const ore={type:'rock',ore:true};
+for(const o of [tree,rock,bush,ore])timers.hit(o);
+timers.tick(.125,player);
+timers.hit(tree);
+timers.tick(.125,player);
+assert.equal(tree.wob,.125);
+assert.equal(ore.wob,0);
+assert.equal(tree.regrow,99.75);
+other.resources.tick(120,player);
+assert.equal(tree.regrow,99.75);
+timers.tick(34.75,player);
+assert.equal(bush.berries,3);
+timers.tick(65,player);
+assert.equal(tree.regrow,5);
+assert.equal(tree.down,true);
+player.x=-1;
+timers.tick(5,player);
+assert.equal(tree.hp,4);
+assert.equal(tree.down,false);
+assert.equal(rock.regrow,35);
+timers.tick(35,player);
+assert.equal(rock.hp,6);
+assert.equal(rock.down,false);
+// Any subsequent access to a finished item, or a dormant one, fails.
+for(const o of [tree,rock,bush,ore,...first.objects]){
+  Object.defineProperty(o,'wob',{get(){throw Error('Visited inactive '+o.type)}});
+}
+timers.hit({type:'tree'});
+timers.tick(1,player);
+timers.tick(1,player);
+console.log('Resource timing, proximity, floor separation and inactive skips passed');

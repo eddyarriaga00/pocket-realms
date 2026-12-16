@@ -267,6 +267,35 @@ function coreWorld(seed, floor) {
   return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, tidy, town, road, lot, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
 }
 
+// A floor owns only its active resource timers. Repeated hits refresh
+// the wobble without speeding up regrowth or keeping old floors alive.
+function resourceTimers() {
+  const active = new Set();
+  return {
+    hit(o) {
+      o.wob = .25;
+      active.add(o);
+    },
+    tick(dt, player) {
+      if (!active.size) return;
+      for (const o of active) {
+        if (o.wob > 0) o.wob -= dt;
+        if (o.regrow > 0) {
+          o.regrow -= dt;
+          if (o.regrow <= 0) {
+            if (o.type === 'bush') o.berries = 3;
+            else if (Math.hypot(o.x-player.x, o.y-player.y) > 60) {
+              o.down = false;
+              o.hp = o.max;
+            } else o.regrow = 5;
+          }
+        }
+        if (!(o.wob > 0 || o.regrow > 0)) active.delete(o);
+      }
+    }
+  };
+}
+
 // Keep the original random stream, object IDs and save coordinates intact.
 // 498 is the closest whole-tile side length to 352 × sqrt(2).
 export function genWorld(seed, floor = 1) {
@@ -387,6 +416,7 @@ export function genWorld(seed, floor = 1) {
   const wards=settlements(town,coast,sites,N);
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
   return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,wards,buildings,
+    resources: resourceTimers(),
     biomeAt:(x,y)=>read(biome,x,y),tileAt:(x,y)=>read(tiles,x,y)};
 }
 

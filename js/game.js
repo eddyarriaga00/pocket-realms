@@ -1099,7 +1099,7 @@ function doAttack() {
   }
 }
 function harvest(o) {
-  o.wob = 0.25;
+  world.resources.hit(o);
   if (o.type === 'rock' && o.ore && !P.pick) { float(o.x, o.y - 12, 'Needs a Stone Pick', '#ffb347'); sfx('deny'); return; }
   P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025); buzz(6); impacts.push({ x: o.x, y: o.y - (o.type === 'tree' ? 10 : 5), life: 0.1, max: 0.1 });
   if (o.type === 'tree') {
@@ -4523,10 +4523,7 @@ function update(dt) {
   if (callout && (callout.life -= dt) <= 0) callout = null;
   for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
   for (const d of decals) d.life -= dt; decals = decals.filter(d => d.life > 0);
-  for (const o of world.objects) {
-    if (o.wob > 0) o.wob -= dt;
-    if (o.regrow > 0) { o.regrow -= dt; if (o.regrow <= 0) { if (o.type === 'bush') { o.berries = 3; } else if (Math.hypot(o.x - P.x, o.y - P.y) > 60) { o.down = false; o.hp = o.max; } else o.regrow = 5; } }
-  }
+  world.resources.tick(dt, P);
   // weather
   const cold = world.tileAt(P.x, P.y) === SNOW;
   const wet = clock.rain && !cold;
