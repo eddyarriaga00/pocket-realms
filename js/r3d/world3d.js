@@ -1,3 +1,4 @@
+import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
 import { createSky, reflection } from './atmosphere.js';
 import {sports,accessories} from './kitbag.js';
@@ -2862,63 +2863,8 @@ export async function createR3D(G) {
     streakMatrix.set(cos,0,sin*scale,x, 0,1,0,y, -sin,0,cos*scale,z, 0,0,0,1);
     stk.setMatrixAt(stk.count++, streakMatrix);
   }
-  // One instanced mesh for all ground arrows. Local -Z is the tip.
-  const arrowShape = new T.Shape();
-  arrowShape.moveTo(0,0.55);
-  for (const [x,y] of [[0.62,-0.06],[0.62,-0.44],[0,-0.05],[-0.62,-0.44],[-0.62,-0.06],[0,0.55]]) arrowShape.lineTo(x,y);
-  const upAxis = new T.Vector3(0,1,0);
-  const TRN = 28, trailM = new T.InstancedMesh(new T.ShapeGeometry(arrowShape).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({color:0x54ffe2, transparent:true, depthWrite:false, fog:false, side:T.DoubleSide, toneMapped:false}), TRN);
-  trailM.frustumCulled = false; trailM.count = 0; trailM.renderOrder = 3; scene.add(trailM);
-  const beamTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); return new T.CanvasTexture(c); })();
-  const beacon = new T.Group(), beamMat = new T.MeshBasicMaterial({ color: '#9ff7ea', map: beamTex, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false });
-  const beam = new T.Mesh(new T.CylinderGeometry(0.2, 0.34, 18, 16, 1, true).translate(0, 9, 0), beamMat), core = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 18, 8, 1, true).translate(0, 9, 0), new T.MeshBasicMaterial({ color: '#ffffff', map: beamTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
-  const ringM = new T.Mesh(new T.RingGeometry(0.45, 0.6, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#9ff7ea', transparent: true, depthWrite: false, fog: false, toneMapped: false })), pool0 = new T.Mesh(new T.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#9ff7ea', map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
-  ringM.position.y = pool0.position.y = 0.06; beacon.add(beam, core, ringM, pool0); beacon.visible = false; beacon.renderOrder = 3; scene.add(beacon);
-  // One reusable strip under the chevrons, following the local ground height.
-  const stripData = new Float32Array(96*6), stripGeo = new T.BufferGeometry(), stripIdx=[];
-  stripGeo.setAttribute('position',new T.BufferAttribute(stripData,3).setUsage(T.DynamicDrawUsage));
-  for(let i=0;i<190;i+=2) stripIdx.push(i,i+1,i+2,i+1,i+3,i+2);
-  stripGeo.setIndex(stripIdx);
-  const strip = new T.Mesh(stripGeo,new T.MeshBasicMaterial({transparent:true,opacity:.52,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
-  strip.frustumCulled=false; strip.renderOrder=2; scene.add(strip);
-  function paintStrip(pts,driving) {
-    let count=0, length=0;
-    const width = driving ? .21 : .115;
-    for(let i=0;i<pts.length && count<96;i++) {
-      const [x,z]=pts[i], a=pts[Math.max(i-1,0)], b=pts[Math.min(i+1,pts.length-1)];
-      length+=Math.hypot(x-a[0],z-a[1]);
-      if(length>(driving?55:32)) break;
-      const dx=b[0]-a[0], dz=b[1]-a[1], scale=width/(Math.hypot(dx,dz)||1), y=gy(x*TS,z*TS)+.105;
-      const k=count++*6;
-      stripData[k]=x-dz*scale; stripData[k+1]=y; stripData[k+2]=z+dx*scale;
-      stripData[k+3]=x+dz*scale; stripData[k+4]=y; stripData[k+5]=z-dx*scale;
-    }
-    strip.visible=count>1;
-    stripGeo.setDrawRange(0,Math.max(0,count-1)*6);
-    stripGeo.attributes.position.needsUpdate=true;
-  }
-  api.trailDbg = () => ({ strip:strip.visible ? stripGeo.drawRange.count : 0, vis: beacon.visible, n: trailM.count, pos: beacon.position.toArray() });
-  const tM = new T.Matrix4(), tQ = new T.Quaternion(), tS = new T.Vector3(), tV = new T.Vector3();
-  function trail(t) {
-    const R = G.route && G.started ? G.route() : null; trailM.count = 0; strip.visible = false; beacon.visible = false; if (!R || G.indoor) return;
-    const mx = R.mark.x, mz = R.mark.y, pxT = G.P.x / TS, pzT = G.P.y / TS, md = Math.hypot(mx - pxT, mz - pzT);
-    const tint = R.mark.quest ? 0xffc343 : 0x28ffe3;
-    beamMat.color.set(tint); ringM.material.color.set(tint); strip.material.color.set(tint);
-    if (md > 2) { beacon.visible = true; beacon.position.set(mx, gy(mx * TS, mz * TS), mz); const pr = (t * 0.7) % 1; ringM.scale.setScalar(0.6 + pr * 1.6); ringM.material.opacity = 0.9 * (1 - pr); beamMat.opacity = 0.55 + Math.sin(t * 3) * 0.12; beam.rotation.y = t * 0.4; }
-    const pts = R.pts; if (!pts || pts.length < 2) return;
-    let walked = 0, n = 0; const driving = !!G.P.car;
-    paintStrip(pts, driving);
-    trailM.material.color.set(R.mark.quest ? 0xffe792 : 0xa3fff8);
-    const step = driving ? 2.35 : 1.55, start = driving ? 2.5 : 1.25, maxD = driving ? 55 : 32;
-    for (let i = 1; i < pts.length && n < TRN; i++) { const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], L = Math.hypot(bx - ax, bz - az); if (!L) continue;
-      for (let s0 = (walked < start ? start - walked : (step - (walked - start) % step) % step); s0 < L && n < TRN; s0 += step) { const along = walked + s0; if (along > maxD) break; const f = s0 / L, x = ax + (bx - ax) * f, z = az + (bz - az) * f;
-        const k = along / maxD, wave = 0.5 + 0.5 * Math.sin(t * 5 - along * 0.9), sc = (0.75 + wave * 0.45) * (1 - k * 0.5);
-        tQ.setFromAxisAngle(upAxis, Math.atan2(ax-bx, az-bz));
-        tS.setScalar(sc * (driving ? 1.42 : 0.87)); tV.set(x, gy(x * TS, z * TS) + 0.16, z); tM.compose(tV, tQ, tS); trailM.setMatrixAt(n++, tM); }
-      walked += L; if (walked > maxD) break; }
-    trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
-  }
+  const guidance = createGuidance(scene, glowTex, gy, TS, liveUpload);
+  api.trailDbg = guidance.debug;
   const talkOffset = new T.Vector3(), talkAim = new T.Vector3();
   const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3(); const bcLook = new T.Vector3();
   // cutscene shots: where the lens goes for a named camera move between two actors (positions in px, h = how big they are)
@@ -3207,7 +3153,7 @@ export async function createR3D(G) {
     if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
-    trail(t);
+    guidance.draw(t, G.started && !G.indoor && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
     if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
