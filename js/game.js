@@ -5591,6 +5591,9 @@ function warpTo(id) {
   warpTarget = landing;
   setTimeout(() => {
     if (warpTarget === landing) warpTarget = null;
+    // Leave the arrival frame to the destination. Do not rasterize an
+    // extra departure block while its meshes are first being uploaded.
+    nextDeparturePrep = performance.now() + 300;
     if (P.car) { P.car.v = 0; exitCar(); } P.riding = false; if (PK.flying) PK.fly(false); P.pk = null; P.jz = 0;
     P.x = landing.x * T; P.y = landing.y * T; P.angle = -Math.PI / 2; P.face = faceAngle(P.angle); camRecentre(); P.stats.warps = (P.stats.warps || 0) + 1;
     burst(P.x, P.y - 10, WP_COL, 24, 90, 0.7, -50); float(P.x, P.y - 40, q.name, WP_COL, true); el.classList.add('out'); setTimeout(() => el.classList.remove('on', 'out'), 700); }, 520);

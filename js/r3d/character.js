@@ -508,8 +508,8 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   // Traversing the rig at removal would also catch borrowed scene objects.
   const owned = [mesh.skeleton, mesh.material];
   const own = resource => { owned.push(resource); return resource; };
-  ch.dispose = () => {
-    for (const resource of owned) resource.dispose();
+  ch.dispose = (retainMaterial = null) => {
+    for (const resource of owned) if (resource !== retainMaterial) resource.dispose();
     owned.length = 0;
   };
   ch.hairStyle = style;

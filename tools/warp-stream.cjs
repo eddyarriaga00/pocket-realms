@@ -25,9 +25,13 @@ const assert=require('node:assert/strict');
    const results=[];
    try {
      const stops=WP.all().filter(q=>/^f[0-7]$/.test(q.id)).slice(0,3);
-     for(const q of [...stops,WP.byId('plaza'),stops[0]]){
+     const plaza=WP.byId('plaza');
+     const bodyPrograms=()=>__r3.renderer.info.programs.filter(p=>p.cacheKey.endsWith('pocketbody3'));
+     const seen=new Set(bodyPrograms());
+     for(const q of [...stops,plaza,stops[0],plaza,stops[0]]){
        if(!WP.attuned(q.id))P.stats.wps.push(q.id);
        const warps=P.stats.warps||0, start=performance.now();
+       const before=__r3.renderer.info.memory.textures;
        let last=start, peak=0, prepared=0;
        pixels=0;
        warpTo(q.id);
@@ -36,7 +40,14 @@ const assert=require('node:assert/strict');
          const now=performance.now();
          if(now-start>2500) throw Error('Warp timed out');
          if(P.stats.warps>warps){
+           const body=bodyPrograms();
+           for(const program of body){
+             if(!seen.has(program) && [...seen].some(prev=>prev.cacheKey===program.cacheKey))
+               throw Error('Body shader was relinked after travel');
+             seen.add(program);
+           }
            results.push({id:q.id,prepared,peak,arrivalPixels:pixels,arrivalMs:Math.round(now-last),
+             texturesAdded:__r3.renderer.info.memory.textures-before,
              distance:Math.hypot(P.x/T-q.x,P.y/T-q.y-1.6)});
            break;
          }
@@ -52,7 +63,7 @@ const assert=require('node:assert/strict');
  console.table(results);
  await p.screenshot({path:'/tmp/'+(process.env.LABEL||'travel')+'-warp.png'});
  assert.deepEqual(errors,[]);
- assert.equal(results.length,5);
+ assert.equal(results.length,7);
  assert.ok(results.every(q=>q.distance<1 && q.peak<=128*128));
  assert.ok(results.slice(0,3).every(q=>q.prepared>0));
  assert.equal(results.at(-1).prepared+results.at(-1).arrivalPixels,0);

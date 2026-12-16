@@ -17,7 +17,11 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('#talk.open');
  if(await p.isVisible('#cineSkip'))await p.tap('#cineSkip');
  await p.tap('[data-talk=accept]');
- await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ // The city camera starts after the introduction, on simulation time.
+ // It owns the view until dismissed, so a fixed delay races slower devices.
+ await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'),null,{timeout:12000});
+ if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  const result=await p.evaluate(async()=>{
    const {P,G3}=__game,{cam,chars}=__r3;

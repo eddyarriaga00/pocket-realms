@@ -2058,6 +2058,21 @@ export async function createR3D(G) {
     actorBox.max.set(X+radius+Math.max(0,dx),Y+top+.5,Z+radius+Math.max(0,dz));
     return viewFrustum.intersectsBox(actorBox);
   }
+  // Three releases a program with its last material. Keep one compiled
+  // classic body material so leaving the city doesn't make the next crowd
+  // link the same shader synchronously. No rig or bone texture is retained.
+  let warmBody = null;
+  cv.addEventListener('webglcontextlost', () => {
+    warmBody?.dispose();
+    warmBody = null;
+  });
+  function retirePerson(c) {
+    unwear(c);
+    scene.remove(c.ch.root);
+    const material = c.ch.mesh.material;
+    if (!warmBody && material.userData.sh) warmBody = material;
+    c.ch.dispose(warmBody);
+  }
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c=chars.get(e);
     const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
@@ -2077,7 +2092,7 @@ export async function createR3D(G) {
       return null;
     }
     const key=JSON.stringify(look);
-    if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.dispose(); } c = { ch: makeCharacter(look, false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(look, false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     // While culled, position samples keep updating but the mixer sleeps.
     // Resume from the latest velocity after a turn, without replaying old
     // steps or feeding a long frame into cloth and facial animation.
@@ -2268,7 +2283,7 @@ export async function createR3D(G) {
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (!c) continue; if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
-    for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.dispose(); chars.delete(e); }
+    for (const [e, c] of chars) if (c.seen !== frame) { retirePerson(c); chars.delete(e); }
   }
 
   /* ---------- creatures ---------- */

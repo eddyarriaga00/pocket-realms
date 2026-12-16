@@ -4,7 +4,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '../vendor/three-vrm.module.min.js';
 import { CAMFADE } from './character.js';
 
@@ -92,6 +91,49 @@ function camFade(m) { if (!m || m.userData.camFade) return; m.userData.camFade =
     // a soft knee on the lit colour: pale hair and white cloth under a near lamp roll off gently instead of clipping to a white glare
     const knee = '\n { float kM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (kM > 0.8) gl_FragColor.rgb *= (0.8 + (kM - 0.8) / (1.0 + (kM - 0.8) * 4.0)) / kM; }';
     for (const inc of ['#include <dithering_fragment>', '#include <fog_fragment>']) if (sh.fragmentShader.includes(inc)) { sh.fragmentShader = sh.fragmentShader.replace(inc, inc + knee); break; } }; }
+// Group only identical skinning palettes. A mesh keeps its own bind matrix,
+// material and morph weights. Bone order and every inverse must agree.
+function paletteGroups(scene) {
+  const groups = new Map();
+  scene.traverse(mesh => {
+    if (!mesh.isSkinnedMesh || groups.has(mesh.skeleton)) return;
+    const s = mesh.skeleton;
+    for (const p of groups.values()) {
+      if (p.bones.length === s.bones.length && p.bones.every((bone, i) =>
+        bone === s.bones[i] && p.boneInverses[i].equals(s.boneInverses[i]))) {
+        groups.set(s, p);
+        return;
+      }
+    }
+    groups.set(s, s);
+  });
+  return groups;
+}
+
+// Object3D.clone keeps the source skeleton references. Remap by node identity,
+// not name, so duplicate bone names and independently animated actors are safe.
+// Upload each pose once per actor, even when it drives many garment meshes.
+function cloneBody(template, skeletons) {
+  const source = template.vrm.scene, scene = source.clone();
+  const bones = new Map(), meshes = [];
+  function index(original, copy) {
+    if (original.isBone) bones.set(original, copy);
+    if (original.isSkinnedMesh) meshes.push(copy);
+    for (let i=0; i<original.children.length; i++) index(original.children[i], copy.children[i]);
+  }
+  index(source, scene);
+  for (const mesh of meshes) {
+    const palette = template.groups.get(mesh.skeleton);
+    let local = skeletons.get(palette);
+    if (!local) {
+      local = new T.Skeleton(palette.bones.map(b => bones.get(b)), palette.boneInverses);
+      skeletons.set(palette, local);
+    }
+    mesh.bind(local, mesh.bindMatrix);
+  }
+  return scene;
+}
+
 function prepare(vrm) {
   VRMUtils.rotateVRM0(vrm); // older models face backwards
   vrm.humanoid.autoUpdateHumanBones = false; // we pose the real bones ourselves
@@ -103,7 +145,7 @@ function prepare(vrm) {
   // fingers: the sword hand closes round the grip, the other hangs relaxed
   for (const [s, curl] of [['right', 1.15], ['left', -0.4]]) for (const f of FINGERS) { const n = vrm.humanoid.getRawBoneNode(s + f); if (n) n.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), curl * (f.endsWith('Proximal') ? 0.8 : 1))); }
   const hips = vrm.humanoid.getRawBoneNode('hips'), hipsY = hips.getWorldPosition(new T.Vector3()).y, hipsParentInv = hips.parent.matrixWorld.clone().invert();
-  return { vrm, names, rest, hipsY, headY, hipsParentInv, used: false };
+  return { vrm, groups: paletteGroups(vrm.scene), names, rest, hipsY, headY, hipsParentInv, used: false };
 }
 
 const _scale = new T.Vector3(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _ri = new T.Quaternion(), _v = new T.Vector3(), _m = new T.Matrix4();
@@ -190,7 +232,9 @@ function updateBounds({mesh,parts}) {
 // make a wearable instance. The first one made with prime gets the original (with hair and skirt physics); the rest are clones
 export function makeSkin(id, prime) {
   const t = TPL.get(id); if (!t || !srcRest) return null;
-  const own = prime && !t.used, scene = own ? t.vrm.scene : skClone(t.vrm.scene); if (own) t.used = true;
+  const own = prime && !t.used, skeletons = new Map();
+  const scene = own ? t.vrm.scene : cloneBody(t, skeletons);
+  if (own) t.used = true;
   const root = new T.Group(); root.add(scene);
   const byName = {}, posed = [];
   // The bind-pose mesh bounds miss moving hands. Use one padded body volume,
@@ -238,7 +282,7 @@ export function makeSkin(id, prime) {
     blink(k) { if (own && t.vrm.expressionManager) t.vrm.expressionManager.setValue('blink', k); },
     dispose() { if (root.parent) root.parent.remove(root); if (own) t.used = false;
       // Clones share geometry and materials, but each owns GPU bone textures.
-      else scene.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
+      else for (const skeleton of skeletons.values()) skeleton.dispose();
     } };
   return skin;
 }
