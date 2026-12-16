@@ -67,21 +67,35 @@ export function travelMode(p,skate=false,transit=false) {
 export const directMode = m => ['Fly','Glide','Transit'].includes(m);
 export const routeTolerance = m => modes[m][1];
 export const etaSeconds = (mode,len) => Math.max(1,Math.round(len/modes[mode][0]));
+// A vehicle or movement change usually needs a short route. Fill only
+// rows the search touches, preserving Float32 rounding and mode rules.
+export function routeProfile(base,world,mode,width) {
+  const cost=new Float32Array(base.length);
+  const ready=new Uint8Array(base.length/width);
+  function ensure(y) {
+    if(y<0 || y>=ready.length || ready[y])return;
+    fillCosts(cost,base,world,mode,y*width,(y+1)*width);
+    ready[y]=1;
+  }
+  return {cost,ready,ensure};
+}
 export function profileGrid(base,world,mode) {
-  const c = new Float32Array(base.length);
-  // Switching into a vehicle builds costs for the entire floor. Skip closed
-  // cells before reading roads and keep water/mode checks out of this pass.
+  const c=new Float32Array(base.length);
+  fillCosts(c,base,world,mode,0,c.length);
+  return c;
+}
+function fillCosts(c,base,world,mode,start,end) {
   if(mode==='Drive'||mode==='Bike'){
     const road=world.road, offRoad=mode==='Drive'?4:3;
-    for(let k=0;k<c.length;k++){
+    for(let k=start;k<end;k++){
       const cost=base[k];
       if(!cost) continue;
       const rd=road[k];
       c[k]=(rd===3 ? .45 : rd===1 ? .52 : rd===4 ? 2.4 : rd ? 2 : offRoad)+(cost>=2.6?6:0);
     }
-    return c;
+    return;
   }
-  for(let k=0;k<c.length;k++){
+  for(let k=start;k<end;k++){
     const rd=world.road[k], water=world.tiles[k]<=1;
     if(mode==='Boat'){ c[k]=water?1:0; continue; }
     if(mode==='Swim' && water){ c[k]=1.5; continue; }
@@ -90,5 +104,4 @@ export function profileGrid(base,world,mode) {
     else if(mode==='Skate') c[k]=rd ? .58:base[k]*2;
     else c[k]=rd===4?.7:rd===3?1.3:rd ? .79:base[k];
   }
-  return c;
 }

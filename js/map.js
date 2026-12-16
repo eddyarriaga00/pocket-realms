@@ -262,10 +262,15 @@ export function costGrid(w, bridges, extraBlocked) {
 // A* from tile (si, sj) to (ti, tj); returns tile centres in tile units, smoothed, or null
 // Synchronous searches share the same workspace. Only the result escapes.
 let workspace;
-export function findRoute(cost, si, sj, ti, tj) {
+export function findRoute(grid, si, sj, ti, tj) {
+  const cost=grid.cost || grid, ensure=grid.ensure;
+  // Endpoints can snap up to seven tiles onto nearby passable ground.
+  // Prepare those rows only when the endpoint itself is blocked.
   const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && cost[j * N + i] > 0;
   const near = (i,j) => {
+    if(ensure)ensure(j);
     if(ok(i,j))return [i,j];
+    if(ensure)for(let y=j-7;y<=j+7;y++)ensure(y);
     let best=null,d=64;
     for(let y=j-7;y<=j+7;y++)for(let x=i-7;x<=i+7;x++){
       const dist=(y-j)**2+(x-i)**2;
@@ -284,9 +289,9 @@ export function findRoute(cost, si, sj, ti, tj) {
   // a reroute only resets visited positions, not three full-floor arrays.
   // A tile is never reopened, so the two spans cannot overlap.
   let size=0, closed=heap.length;
-  function offer(k) {
+  function offer(k,col,row) {
     let i=pos[k]<0?size++:pos[k];
-    const x=Math.abs(k%N-t[0]), y=Math.abs(Math.floor(k/N)-t[1]);
+    const x=Math.abs(col-t[0]), y=Math.abs(row-t[1]);
     // Weighted octile distance favours forward progress on long coastal routes.
     score[k]=G[k]+(Math.max(x,y)+.4142*Math.min(x,y))*.83;
     while(i>0){
@@ -313,16 +318,24 @@ export function findRoute(cost, si, sj, ti, tj) {
     return k;
   }
   const sk=s[1]*N+s[0],tk=t[1]*N+t[0];
-  G[sk]=0;offer(sk);
+  let low=s[1],high=low;
+  G[sk]=0;offer(sk,s[0],s[1]);
   while(size){
     const k=pop();if(k===tk) break;
     const x=k%N,y=Math.floor(k/N);
-    for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){
+    // Connected expansion can only enter the next row on either edge.
+    // Fill it before checking passability, including diagonal corners.
+    if(ensure){
+      if(y===low && low>0)ensure(--low);
+      if(y===high && high<N-1)ensure(++high);
+    }
+    const left=x===0?0:-1,right=x===N-1?0:1,bottom=y===N-1?0:1;
+    for(let b=y===0?0:-1;b<=bottom;b++)for(let a=left;a<=right;a++){
       const m=k+b*N+a;
-      if(pos[m]===-2 || !ok(x+a,y+b)) continue;
+      if(pos[m]===-2 || !(cost[m]>0))continue;
       if(a && b && (!cost[k+a] || !cost[k+b*N])) continue;
       const g=Math.fround(G[k]+(a && b ? .70710678 : .5)*(cost[k]+cost[m]));
-      if(pos[m]===-1 || g<G[m]){G[m]=g;from[m]=k;offer(m);}
+      if(pos[m]===-1 || g<G[m]){G[m]=g;from[m]=k;offer(m,x+a,y+b);}
     }
   }
   const found=pos[tk]===-2;

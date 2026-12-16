@@ -7,7 +7,7 @@ import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import { front, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
-import { travelMode, directMode, routeTolerance, etaSeconds, profileGrid, driveInput, advanceRoute, nextTurn } from './navigation.js';
+import { travelMode, directMode, routeTolerance, etaSeconds, routeProfile, driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
@@ -5489,11 +5489,22 @@ const MONEY = initMoney({ P, T, N, world: () => world, floor: () => FLOOR, sfx, 
   busy: () => !!(KON.inside || SUB.inside || HOME.inside || ROOM.inside || P.dead || boss || trial || duel || !started), bagBonus: () => KON.own().bag ? 0.1 : 0, onOpen: () => { closePhone(); closeTalk(); EATS.close(); KON.close(); } });
 const BUS = initBus({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, busy: () => !!(P.dead || boss || raid || trial || duel || WANTED.stars >= 2 || P.car),
   onBoard: () => { P.sit = null; P.target = null; P.riding = false; P.pk = null; closeTalk(); }, onLeave: q => { if (q) float(P.x, P.y - 34, `🚏 ${q.name}`, '#5fe0c8'); } });
+// Vehicle dispatch and the driver's GPS use the same road weights. A new
+// bridge, wall or floor invalidates both, even if a cab requests a route first.
+function navigationProfile(mode) {
+  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size;
+  if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) {
+    MAP.cost = costGrid(world, bridgeSet, wallSet);
+    MAP.costKey = key;
+    MAP.costW = world;
+    MAP.costCar = MAP.profile = null;
+  }
+  if (mode === 'Drive') return MAP.costCar ||= routeProfile(MAP.cost,world,mode,N);
+  return MAP.profile || routeProfile(MAP.cost,world,mode,N);
+}
 // a route for a car between two tile points, keeping to the asphalt
 function carRoute(a, b) {
-  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = MAP.profile = null; }
-  MAP.costCar ||= profileGrid(MAP.cost,world,'Drive');
-  const r = findRoute(MAP.costCar || MAP.cost, a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); if (r) { r[0] = [a[0], a[1]]; r[r.length - 1] = [b[0], b[1]]; } return r;
+  const r = findRoute(navigationProfile('Drive'), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); if (r) { r[0] = [a[0], a[1]]; r[r.length - 1] = [b[0], b[1]]; } return r;
 }
 const CAB = initTaxi({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, float, save, route: carRoute, crime: (n, w) => { WANTED.crime(n, w); FEED.event('cabrun'); },
   busy: () => !!(P.dead || boss || raid || trial || duel || P.car || KON.inside || SUB.inside || HOME.inside || ROOM.inside || BUS.riding || WANTED.stars >= 2), onRide: on => { if (on) { P.sit = null; P.target = null; P.riding = false; P.pk = null; } },
@@ -6015,12 +6026,10 @@ function mapRoute(dt) {
   MAP.goal = { ...m, floor:FLOOR };
   if (m.quest) MAP.routeT = 0.38;
 
-  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = MAP.profile = null; }
-  // Driving and dispatch use the same immutable weights until terrain changes.
-  MAP.profile ||= mode === 'Drive' ? (MAP.costCar ||= profileGrid(MAP.cost,world,mode)) : profileGrid(MAP.cost,world,mode);
+  MAP.profile = navigationProfile(mode);
   const r = findRoute(MAP.profile,px|0,py|0,m.x|0,m.y|0); MAP.routeAt=[px,py];
   if (!r) MAP.routeT = 1.5;
-  if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; if (MAP.profile[(m.y|0)*N+(m.x|0)]) r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
+  if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; if (MAP.profile.cost[(m.y|0)*N+(m.x|0)]) r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
 }
 const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
 function pathOn(x, pts, toC, w, col, dash, off = 0) { if (!pts || pts.length < 2) return; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(p[0], p[1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.lineWidth = w + 3 * (w / 3); x.strokeStyle = 'rgba(12,20,48,.55)'; x.setLineDash([]); x.stroke(); x.lineWidth = w; x.strokeStyle = col; if (dash) { x.setLineDash(dash); x.lineDashOffset = off; } x.stroke(); x.setLineDash([]); }

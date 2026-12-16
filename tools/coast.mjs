@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {genWorld,N,FLOORS} from '../js/world.js';
-import {profileGrid,travelMode} from '../js/navigation.js';
+import {profileGrid,routeProfile,travelMode} from '../js/navigation.js';
 import {costGrid,findRoute} from '../js/map.js';
 // A failed reroute must leave no stale parents or closed nodes for the next trip.
 {
@@ -13,6 +13,20 @@ import {costGrid,findRoute} from '../js/map.js';
   assert.deepEqual(findRoute(cost,7,0,7,0),[[7.5,.5]]);
   cost[3]=1;
   assert.deepEqual(findRoute(cost,0,0,7,0),path);
+}
+// Test snapping, edges and row reuse without paying for an entire floor.
+{
+  const base=new Float32Array(N*N).fill(1);
+  const w={road:new Uint8Array(base.length),tiles:new Uint8Array(base.length).fill(3)};
+  base[2*N+4]=0;
+  for(const mode of ['Drive','Walk','Bike','Ride','Swim','Boat']){
+    if(mode==='Boat')w.tiles.fill(0);
+    const full=profileGrid(base,w,mode), partial=routeProfile(base,w,mode,N);
+    for(const args of [[0,0,4,2],[1,1,10,3],[N-1,N-1,N-4,N-3],[-1,0,0,5]]){
+      assert.deepEqual(findRoute(partial,...args),findRoute(full,...args));
+    }
+    assert.ok(partial.ready.reduce((a,b)=>a+b)<30);
+  }
 }
 const start=[[2984,2920],[3240,3016],[2648,3704],[2520,3304],[2360,3624]];
 let routes=0,slow=0;
@@ -39,10 +53,11 @@ for(const [k,f] of Object.entries(FLOORS)){
     }
   }
   for(const mode of ['Walk','Drive','Bike','Ride','Skate']){
-    const c=profileGrid(cost,w,mode);
+    const c=profileGrid(cost,w,mode), lazy=routeProfile(cost,w,mode,N);
     for(const q of w.coast){
       const t=performance.now(), path=findRoute(c,w.spawn.x>>4,w.spawn.y>>4,q.i,q.j);
       slow=Math.max(slow,performance.now()-t);
+      assert.deepEqual(findRoute(lazy,w.spawn.x>>4,w.spawn.y>>4,q.i,q.j),path);
       assert.ok(path?.length>1,k+' '+q.name+' '+mode);
       for(const [x,y] of path)assert.ok(c[(y|0)*N+(x|0)]>0);
       routes++;
