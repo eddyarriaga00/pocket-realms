@@ -126,7 +126,13 @@
 <div id="buildbar" aria-label="Build pieces"></div>
 <div id="talk" aria-label="Conversation"><div class="thead"><canvas id="talkFace" width="24" height="31"></canvas><div id="talkName"></div></div><p id="talkText"></p><div id="talkQuest"></div><div id="talkBtns"></div></div>
 <div id="pmenu" aria-label="Player"><div class="thead"><canvas id="pFace" width="24" height="31"></canvas><div id="pName"></div><button id="pClose" aria-label="Close">✕</button></div><div id="pBody"></div></div>
-<form id="chatbar" autocomplete="off"><div id="chatHist"></div><div class="crow"><input id="chatIn" maxlength="80" placeholder="Say… or /w name, /p, /wave" enterkeyhint="send" aria-label="Chat message"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></div><div class="cemo"><button type="button" data-emo="wave">👋</button><button type="button" data-emo="cheer">🎉</button><button type="button" data-emo="heart">❤️</button><button type="button" data-emo="laugh">😂</button><button type="button" data-emo="thumbs">👍</button><button type="button" data-emo="dance">💃</button></div></form>
+<form id="chatbar" autocomplete="off"><div id="chatHist"></div><div id="quickChat" aria-label="Quick chat">
+  <button type="button" data-phrase="Anyone want to party up?">Party up</button>
+  <button type="button" data-phrase="I'm lost. Any GPS tips?">Directions</button>
+  <button type="button" data-phrase="Any driving tips?">Driving</button>
+  <button type="button" data-phrase="Where should we eat?">Food</button>
+  <button type="button" data-phrase="GG, nice work!">GG</button>
+</div><div class="crow"><input id="chatIn" maxlength="80" placeholder="Say… or /w name, /p, /wave" enterkeyhint="send" aria-label="Chat message"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></div><div class="cemo"><button type="button" data-emo="wave">👋</button><button type="button" data-emo="cheer">🎉</button><button type="button" data-emo="heart">❤️</button><button type="button" data-emo="laugh">😂</button><button type="button" data-emo="thumbs">👍</button><button type="button" data-emo="dance">💃</button></div></form>
 <div id="jobbox" aria-label="Job board"><header><b>Job board</b><button id="jobClose" aria-label="Close job board">✕</button></header><div id="jobList"></div><small id="jobDone"></small></div>
 <div id="chestbox" aria-label="Chest"><header><b>Chest</b><button id="chestClose" aria-label="Close chest">✕</button></header><small>In the chest · tap to take</small><div id="chestIn" class="cgrid"></div><small>Your bag · tap to store</small><div id="chestBag" class="cgrid"></div></div>
 <div id="hurtfx"></div>
@@ -206,6 +212,9 @@
     <b class="sph">How to play</b>
     <table>
       <tr><td>Move</td><td>drag on the left side; push to the rim, or tap Sprint, to run</td></tr>
+      <tr><td>Drive</td><td>Steer with the stick. Hold Gas or Boost, Brake to stop, keep holding to reverse. Adjust steering in Settings. On a standard gamepad use RT for gas and LT to brake.</td></tr>
+      <tr><td>GPS</td><td>Gold arrows follow quests. Pin a destination for mint arrows and turn instructions.</td></tr>
+      <tr><td>Friends</td><td>Socialize, swap numbers, then open Texts to start a conversation or arrange a meetup.</td></tr>
       <tr><td>Look</td><td>drag on the right side, pinch to zoom, double-tap to look ahead</td></tr>
       <tr><td>Attack</td><td>tap or hold the big round button</td></tr>
       <tr><td>Skills</td><td>the three buttons in the arc; Burst when its ring is full</td></tr>

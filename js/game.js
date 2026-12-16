@@ -1,3 +1,4 @@
+import { driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
@@ -114,7 +115,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.11.5';
+const VERSION_LINE = 'PocketRealms v2.12.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -595,6 +596,7 @@ addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyV') SI
 // controllers (standard mapping): left stick or d-pad moves (push it to the rim to sprint), right stick looks, A attack, B dash (hold to sprint),
 // X use, Y storm, LB/RB/LT the three art slots, RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
 const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+let triggerGas = 0, triggerBrake = 0;
 const padDown = {}; let padStick = [0, 0], padSeen = false, padLook = null, padTilt = 0;
 // stick response, shared by the touch stick and a controller: a radial dead zone, then a gentle curve that reaches full speed a little
 // before the rim, so a light tilt walks with fine control and a firm push runs. Returns [x, y, tilt 0..1]
@@ -604,12 +606,24 @@ function shapeStick(x, y, dz, full = 0.85, pw = 1.25) {
 }
 function pollPad() {
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
-  if (!gp) { padStick = [0, 0]; padLook = null; padTilt = 0; return; }
+  if (!gp) {
+    if (padSeen) {
+      for (const code of PAD_KEYS) if (padDown[code]) {
+        padDown[code] = false;
+        dispatchEvent(new KeyboardEvent('keyup', { code }));
+      }
+      padSeen = false;
+    }
+    triggerGas = triggerBrake = padTilt = 0; padStick = [0,0]; padLook = null; return;
+  }
+  const pedals = P.car && !P.car.air && !P.car.boat && gp.mapping === 'standard';
+  triggerGas = pedals ? gp.buttons[7]?.value || 0 : 0;
+  triggerBrake = pedals ? gp.buttons[6]?.value || 0 : 0;
   if (!padSeen) { padSeen = true; toast('🎮 Controller ready: A attack · B dash (hold to sprint) · X use · right stick looks · Start menu'); }
   const s = shapeStick(gp.axes[0] || 0, gp.axes[1] || 0, 0.16, 0.9, 1.3); padStick = [s[0], s[1]]; padTilt = s[2];
   const l = shapeStick(gp.axes[2] || 0, gp.axes[3] || 0, 0.14, 1, 1.6); padLook = l[2] ? [l[0], l[1]] : null; // a steeper curve on the look stick: small nudges aim finely
   PAD_KEYS.forEach((code, i) => {
-    const b = gp.buttons[i], on = !!b && (b.pressed || b.value > 0.5);
+    const b = gp.buttons[i], on = !(pedals && (i === 6 || i === 7)) && !!b && (b.pressed || b.value > 0.5);
     if (on === !!padDown[code]) return;
     padDown[code] = on; dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code }));
   });
@@ -650,7 +664,7 @@ const touchUI = matchMedia('(pointer: coarse)').matches;
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
-function stickSize() { R = Math.round(50 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
+function stickSize() { R = Math.round(43 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
 function placePad(x, y) { pad.style.left = x + 'px'; pad.style.top = y + 'px'; }
 function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`; }
 function padTick() { // the resting hint, and the sprint glow while you run
@@ -676,7 +690,7 @@ addEventListener('touchmove', e => {
     stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
     let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
     if (m > R * 1.3) { stick.ox += dx / m * (m - R * 1.3); stick.oy += dy / m * (m - R * 1.3); placePad(stick.ox, stick.oy); dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); }
-    const s = shapeStick(dx / R, dy / R, 0.1); input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
+    const s = shapeStick(dx / R, dy / R, P.car ? 0.055 : 0.09, 0.91, P.car ? 1 : 1.18); input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
     const k = Math.min(m, R) / (m || 1); knobAt(dx * k, dy * k);
     pad.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad'); pad.classList.toggle('dir', s[2] > 0);
   }
@@ -729,7 +743,7 @@ function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text,
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
 // settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
 // joystick size and visibility (%), and mouse look (pointer lock) on a computer
-const SET_DEF = { shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, saver: false };
+const SET_DEF = { shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, steering: 100, guidance: true, chatter: true, saver: false };
 const SET = (() => { try { return { ...SET_DEF, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { ...SET_DEF }; } })();
 function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
@@ -781,6 +795,34 @@ function shatter(x, y, cols, n = 22, big = false) {
   for (const s of shards) if (s.max === 1) s.max = s.life;
   rings.push({ x, y, life: big ? 0.6 : 0.35, max: big ? 0.6 : 0.35, r: big ? 40 : 14, col: cols[0] });
   impacts.push({ x, y, life: 0.16, max: 0.16, big: true }); sfx('shatter');
+}
+const cityThreads = [
+  ['Who left a bike by the fountain?', 'If it has a basket full of petals… that’s mine.'],
+  ['I tried to take a shortcut across the roofs.', 'You landed on the bus again, didn’t you?'],
+  ['One more delivery and I can afford dinner.', 'Meet you at Nettle’s. I saved the corner seats.'],
+  ['Best sound in Aozora?', 'The little bell when you walk into the shop.'],
+  ['I can see the whole park from up here.', 'Wave! I’m by the fountain.'],
+  ['My first day, I got lost two streets from the Agency.', 'I still do that. GPS is carrying this team.'],
+  ['Anyone up for a race?', 'After my shift. No shortcuts through the plaza.'],
+  ['Did anyone else see that streak in the sky?', 'I looked down for ONE second.'],
+  ['I finally got the timing right on that jump.', 'Teach me. My knees are begging you.'],
+  ['What do you bring to a gate break?', 'Snacks, friends and a very convincing exit plan.'],
+  ['I found a quiet spot above the tracks.', 'Keep it secret until I get there.'],
+  ['First paycheck! What should I buy?', 'Save a little. Spend the rest on something ridiculous.']
+];
+let threadIndex = 0, nextThread = 12;
+function cityExchange(b) {
+  if (!SET.chatter || FLOOR !== 1 || time < nextThread || boss || P.dead || bots.length < 2) return false;
+  nextThread = time + rand(19,32);
+  const other = pick(bots.filter(q => q !== b));
+  const lines = clock.rain && threadIndex % 3 === 0 ? ['Anyone got a spare umbrella?', 'Come under the awning. We can wait it out.'] :
+    P.car && threadIndex % 2 === 0 ? ['Who’s driving today?', 'I call the window seat. Radio’s yours.'] :
+    clock.night && threadIndex % 3 === 1 ? ['Anyone still awake?', 'Night shift. The city looks different from here.'] :
+    cityThreads[threadIndex % cityThreads.length];
+  threadIndex++;
+  botSay(b, lines[0]);
+  setTimeout(() => { if (started && FLOOR === 1 && !P.dead && !paused && SET.chatter) botSay(other,lines[1]); }, 2300);
+  return true;
 }
 function botSay(b, msg) { b.say = msg; b.sayT = 4; chat(b.name, msg); }
 /* iPhones have no vibrate call. Since iOS 18 a tap on a hidden switch control makes the system haptic tick, so that stands in (one tick, at most every 70 ms) */
@@ -2248,7 +2290,7 @@ function enterCar(o) {
   o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
   P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0, hp: o.hp ?? 100 }; TUNE.fit(P.car, o);
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
-  toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, Sprint to boost.`);
+  toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, hold Boost to accelerate.`);
   radioOn();
 }
 // the Nami jet ski: rides only on open water, drifts wide through the turns, throws spray and leaves a wake. Run it onto
@@ -2285,7 +2327,7 @@ function mountBike() {
   if (P.riding) ride(false); if (PK.flying) PK.fly(false);
   P.car = { model: 'bike', bike: true, paint: P.stats.bikePaint || 'sakura', hue: 0, a: Math.atan2(Math.cos(P.angle), Math.sin(P.angle)), v: 0, steer: 0, max: 360, crashT: 0, hp: P.stats.bikeHp ?? 100, mine: false };
   P.vx = P.vy = 0; closeTalk(); sfx('bikeStart'); burst(P.x, P.y, '#ff4f9a', 10, 40); P.stats.drives = (P.stats.drives || 0) + 1;
-  toast('Kaze 600: steer with the stick, Sprint to boost. Lean in, and watch the walls.'); radioOn();
+  toast('Kaze 600: steer with the stick, hold Boost to accelerate. Lean in, and watch the walls.'); radioOn();
 }
 function radioOn() { setTimeout(() => { if (P.car && !radioNow()) tuneRadio(P.stats.radio === undefined ? 'lofi' : P.stats.radio, true); }, 700); } // the radio comes on with the engine
 // the car radio: three stations, each a little band made live in the browser. R (or the chip under the speedometer) flips through them
@@ -2313,18 +2355,18 @@ function drive(dt) {
   if (c.air) { airTick(c, dt); return; } if (c.boat) { boatDrive(c, dt); return; }
   // proper driving: the stick steers left and right and pushes forward for gas, back to brake and reverse; or the GAS and
   // BRAKE pedals. Steering is eased in and out, gentler at speed, and the throttle and brakes ramp rather than snap.
-  const [kx, ky] = readKeys(), sx = clamp(input.x + kx, -1, 1), sy = clamp(input.y + ky, -1, 1), pedal = (drivePad.gas ? 1 : 0) - (drivePad.brake ? 1 : 0);
-  let thr = clamp(-sy + pedal, -1, 1); if (Math.abs(thr) < 0.12) thr = 0; const mag = Math.max(Math.abs(thr), Math.abs(sx)), boost = sprintWant(dt, mag) || drivePad.boost ? 1.3 : 1, bk = c.bike;
-  const stIn = Math.abs(sx) < 0.1 ? 0 : Math.sign(sx) * Math.pow((Math.abs(sx) - 0.1) / 0.9, 1.4); c.steer += (stIn - c.steer) * Math.min(1, dt * (stIn ? 7 : 9));
+  const [kx, ky] = readKeys(), sx = clamp(input.x + kx, -1, 1), sy = clamp(input.y + ky, -1, 1);
+  const thr = driveInput(c, sx, triggerBrake > 0.14 ? triggerBrake : triggerGas > 0.14 ? -triggerGas : sy, drivePad, dt, (SET.steering || 100) / 100);
+  const boost = thr > 0 && (drivePad.boost || keys.ShiftLeft || keys.ShiftRight || keys.KeyK) ? 1.3 : 1, bk = c.bike;
   let target = 0, brake = false;
   if (thr > 0) { if (c.v < -6) brake = true; else target = c.max * boost * (perk('drive') ? 1.12 : 1) * thr; }
-  else if (thr < 0) { if (c.v > 6) brake = true; else target = -c.max * 0.4 * -thr; }
+  else if (thr < 0) { if (c.v > 4) brake = true; else target = -c.max * 0.4 * -thr; }
   const acc = bk ? 245 : 175, brk = bk ? 520 : 440, coast = 55;
   if (brake) c.v += clamp(-c.v, -brk * dt, brk * dt) * Math.min(1, -thr * Math.sign(c.v) || 1);
   else if (thr === 0) c.v += clamp(-c.v, -coast * dt, coast * dt);
   else c.v += clamp(target - c.v, -(Math.abs(target) < Math.abs(c.v) ? coast * 2 : acc) * dt, acc * boost * dt);
   const sp = Math.abs(c.v), rate = (bk ? 2.7 : 2.2) * Math.min(1, sp / 38) * (1 - 0.5 * Math.min(1, sp / c.max)); // no turning on the spot; a calmer wheel at speed
-  c.a += c.steer * rate * dt * Math.sign(c.v || 1); const target0 = target;
+  c.a -= c.steer * rate * dt * Math.sign(c.v || 1); const target0 = target;
   const fx = Math.sin(c.a), fy = Math.cos(c.a), dx = fx * c.v * dt, dy = fy * c.v * dt, x0 = P.x, y0 = P.y; c.crashT -= dt;
   const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17) || WANTED.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
   if (!r3hit) move(P, dx, dy, bk ? 6 : 9);
@@ -2496,6 +2538,16 @@ function fishTick(dt) {
 /* ---------- other players: tap one to wave, party up, hand over a gift or look them over; chat and emotes for everyone near ---------- */
 const EMOTES = { wave: '👋', cheer: '🎉', heart: '❤️', laugh: '😂', thumbs: '👍', dance: '💃' };
 const REPLY = [
+  [/gps|directions|lost|navigate|route/i, () => ['Pin a spot on the map. Mint arrows lead there, gold ones lead to your quest.', 'Your phone has GPS. Pick a place and watch the next corner.']],
+  [/driv|steer|brake|reverse|boost|\bcar\b/i, () => ['Hold Brake through the stop to reverse. Give it a beat.', 'I brake before the corner and hit Boost after it.', 'Try Soft steering in Settings on the long roads.']],
+  [/ramen|hungry|lunch|eat\b|dinner/i, () => ['Nettle’s! Get a seat by the window.', 'I vote ramen. My lunch was one berry.', 'I was saving a snack for the road. Emphasis on was.']],
+  [/meet|hang out|numbers|text me/i, () => ['Socialize first, then swap numbers. You can make plans in Texts.', 'I like meeting by the fountain. You can hear it from the street.']],
+  [/sad|lonely|rough day|tired|stressed/i, () => ['We can take it slow. No race today.', 'Want some company? Invite me and we can walk.', 'Take a breather. The gates can wait.']],
+  [/money|earn|pay|job/i, () => ['Try the Work app. I started with deliveries.', 'The job board is my first stop when I’m broke.']],
+  [/rain|weather|storm/i, () => [clock.rain ? 'My socks are officially a lost cause.' : 'Dry for now. Time for a walk?', 'I like the way the signs reflect on wet pavement.']],
+  [/music|radio|song/i, () => ['I put the radio on and missed my turn twice.', 'Lo-fi for late drives. What’s yours?']],
+  [/quest|mission|objective/i, () => ['Gold arrows point to your objective. A manual pin takes priority.', 'Check the quest chip. I keep forgetting the last step too.']],
+
   [/\b(hi|hello|hey|yo|sup|hola)\b/i, n => [`hey ${n}!`, 'hi hi', 'o/', 'yo', `welcome ${n}`]],
   [/party|group|lfg|team|join/i, () => ['sure, tap me and hit Invite', 'invite me!', 'im down, send an invite']],
   [/help|how do|where|what do/i, () => ['check the job board by the shrine', 'talk to Ilsa, she has quests', 'build a bed, sleeping in it gives bonus xp', 'a ! over someone = they have a quest']],
@@ -2532,8 +2584,10 @@ function say(msg) {
     setTimeout(() => chat(b.name, pick(hit ? hit[1](P.name) : ['ok', 'got it', 'on it', 'lead the way', 'yep']), 'party'), 800 + Math.random() * 900); return; }
   if (msg[0] === '/') { const e = msg.slice(1).toLowerCase(); if (EMOTES[e]) doEmote(e); else { chat('', 'Commands: /w name message (whisper) · /p message (party) · emotes: /' + Object.keys(EMOTES).join(' /'), 'sys'); } return; }
   P.say = msg; P.sayT = 4; chat(P.name, msg, 'me'); net.post({ t: 'chat', msg });
-  const near = bots.filter(b => b.party || dist(b, P) < 170).sort((a, c) => dist(a, P) - dist(c, P))[0]; if (!near) return;
-  const hit = REPLY.find(([re]) => re.test(msg)), lines = hit ? hit[1](P.name) : Math.random() < 0.4 ? ['lol', 'true', 'same', 'fr', 'haha', 'mhm'] : null;
+  const near = bots.find(b => msg.toLowerCase().includes('@' + b.name.toLowerCase())) ||
+    bots.filter(b => b.party || dist(b, P) < 170).sort((a, c) => dist(a, P) - dist(c, P))[0] ||
+    (SET.chatter ? pick(bots) : null); if (!near) return;
+  const hit = REPLY.find(([re]) => re.test(msg)), lines = hit ? hit[1](P.name) : Math.random() < (SET.chatter ? 0.8 : 0.4) ? ['Tell me more?', 'Wait, what happened next?', 'You and me both.', 'That sounds like a story.', 'I was just thinking about that.', 'Okay, I need the long version.'] : null;
   if (lines) setTimeout(() => botSay(near, pick(lines)), 800 + Math.random() * 900);
 }
 net.on('chat', m => { const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
@@ -2630,6 +2684,10 @@ const partyNear = () => partyBots().filter(b => dist(b, P) < 240).length + [...p
 function openChat() { if (!started || P.dead) return; $('#chatbar').classList.add('open'); $('#chatIn').value = ''; renderHist(); $('#chatIn').focus(); input.x = input.y = 0; for (const k in keys) keys[k] = false; }
 $('#chatHist').addEventListener('click', e => { const b = e.target.closest('[data-hist]'); if (b) { histTab = b.dataset.hist; renderHist(); $('#chatIn').focus(); } });
 function closeChat() { $('#chatbar').classList.remove('open'); $('#chatIn').blur(); }
+$('#quickChat').addEventListener('click', e => {
+  const b = e.target.closest('[data-phrase]');
+  if (b) { say(b.dataset.phrase); closeChat(); }
+});
 $('#chatbar').addEventListener('submit', e => { e.preventDefault(); say($('#chatIn').value); closeChat(); });
 $('#chatbar').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if (b) { doEmote(b.dataset.emo); closeChat(); } else if (e.target.closest('#chatX')) closeChat(); });
 $('#chatIn').addEventListener('keydown', e => { if (e.code === 'Escape') closeChat(); e.stopPropagation(); });
@@ -3415,6 +3473,9 @@ const MENU = {
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Controls <em>touch · mouse · controller</em></div>
+      ${ch('steering', 'Steering response', 'Fine control or quicker turns', [[75,'Soft'],[100,'Normal'],[130,'Quick']])}
+      ${tg('guidance', SET.guidance, 'Quest arrows', 'Guide me when no GPS destination is pinned')}
+      ${tg('chatter', SET.chatter, 'City conversations', 'Extra chatter and more frequent texts')}
       ${ch('sens', 'Camera speed', 'How fast a drag, the mouse or the right stick turns the view', [[60, 'Slow'], [100, 'Normal'], [140, 'Fast'], [190, 'Max']])}
       ${tg('invY', SET.invY, 'Invert look up and down', 'Drag up to look down')}
       ${r3 ? tg('autocam', SET.autocam, 'Camera follows you', 'The view eases round behind you as you run, and waits while you look around yourself. Double-tap the look side (or V) to snap it behind you') : ''}
@@ -3690,7 +3751,7 @@ function updateBots(dt) {
   for (const b of bots) {
     b.t += dt; b.atkT -= dt; b.sayT -= dt; b.chatT -= dt; b.iT = (b.iT || 0) - dt; b.hurtT = (b.hurtT || 0) - dt;
     if (b.hurtT <= 0) b.hp = Math.min(b.max, b.hp + dt * 8);
-    if (b.chatT <= 0) { b.chatT = rand(28, 60); { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
+    if (b.chatT <= 0) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
     const reviving = revive && revive.bot === b;
     let goal = null, swing = null;
     if (reviving) goal = { x: P.x + 8, y: P.y + 2 };
@@ -4076,14 +4137,23 @@ function draw() {
   for (const t of texts) { const [x, y] = toS(t.x, t.y + 14, 14); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
   // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
   if ((qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
-  const qt = qtCache;
-  if (qt && started && !P.dead && !(qt.down || qt.gone || qt.dead)) {
-    const [x, y] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
+  const pin = markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
+  const arrowColor = pin ? '#52ffea' : '#ffda70';
+  if (qt && started && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
+    const [x, y, depth] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
     const W = ui.width, H = ui.height, m = 44 * DPR;
-    if (x > m && x < W - m && y > m * 2 && y < H - m * 3) { const b = Math.sin(time * 6) * 3 * DPR; label(x, y + b, '▼', '#48f5d6', 14); }
+    if (depth > 0 && x > m && x < W - m && y > m * 2 && y < H - m * 3) { const b = Math.sin(time * 6) * 3 * DPR; label(x, y + b, '▼', arrowColor, 16); }
     else {
-      const cx = W / 2, cy = H / 2, a = Math.atan2(y - cy, x - cx), ex = clamp(cx + Math.cos(a) * W, m, W - m), ey = clamp(cy + Math.sin(a) * H, m * 3, H - m * 4);
-      ux.save(); ux.translate(ex, ey); ux.rotate(a); ux.fillStyle = '#48f5d6'; ux.strokeStyle = '#0b1020'; ux.lineWidth = 3 * DPR;
+      // Use the next few metres of the route, even when the destination is behind the camera.
+      const path = MAP.route, next = path?.[Math.min(P.car ? 6 : 3, path.length-1)];
+      const dx = (next ? next[0]*T : qt.x) - P.x, dz = (next ? next[1]*T : qt.y) - P.y;
+      const yaw = r3.cam.yaw, c = Math.cos(yaw), sn = Math.sin(yaw);
+      const a = Math.atan2(dx*sn + dz*c, dx*c - dz*sn);
+      const ex = W/2 + Math.cos(a)*Math.min(W*0.26,112*DPR);
+      const ey = H*0.46 + Math.sin(a)*Math.min(H*0.15,84*DPR);
+      ux.save(); ux.translate(ex, ey); ux.rotate(a);
+      ux.fillStyle = 'rgba(9,18,34,.78)'; ux.beginPath(); ux.arc(0,0,16*DPR,0,Math.PI*2); ux.fill();
+      ux.fillStyle = arrowColor; ux.strokeStyle = '#0b1020'; ux.lineWidth = 3 * DPR;
       ux.beginPath(); ux.moveTo(12 * DPR, 0); ux.lineTo(-6 * DPR, -8 * DPR); ux.lineTo(-6 * DPR, 8 * DPR); ux.closePath(); ux.stroke(); ux.fill(); ux.restore();
     }
   }
@@ -4163,9 +4233,37 @@ $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
 $('#quest').addEventListener('click', () => openJournal('tasks'));
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
-{ const pads = document.createElement('div'); pads.id = 'drivePads'; pads.innerHTML = '<button id="bBrake" aria-label="Brake and reverse"><i>◼</i><b>BRAKE</b></button><button id="bGas" aria-label="Gas"><i>▲</i><b>GAS</b></button>'; document.body.appendChild(pads);
-  for (const [id, k] of [['#bGas', 'gas'], ['#bBrake', 'brake']]) { const b = $(id), on = v => e => { e.preventDefault(); e.stopPropagation(); if (v) unlock(); drivePad[k] = v; b.classList.toggle('down', v); };
-    b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, on(false)); } }
+const pedalPointers = new Map();
+function resetPedals() {
+  pedalPointers.clear();
+  drivePad.gas = drivePad.brake = drivePad.boost = false;
+  document.querySelectorAll('#drivePads .down').forEach(b => b.classList.remove('down'));
+}
+{
+  const pads = document.createElement('div');
+  pads.id = 'drivePads';
+  document.body.appendChild(pads);
+  for (const [id, key, symbol, label] of [['bBoost','boost','»','Boost'], ['bBrake','brake','Ⅱ','Brake'], ['bGas','gas','▲','Gas']]) {
+    const b = document.createElement('button');
+    b.id = id;
+    b.innerHTML = '<i>' + symbol + '</i><b>' + label + '</b>';
+    b.setAttribute('aria-label', key === 'brake' ? 'Brake, hold to reverse' : label);
+    pads.appendChild(b);
+    b.onpointerdown = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (pedalPointers.has(key)) return;
+      unlock(); b.setPointerCapture(e.pointerId);
+      pedalPointers.set(key, e.pointerId);
+      drivePad[key] = true; b.classList.add('down');
+    };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = e => {
+      if (pedalPointers.get(key) !== e.pointerId) return;
+      pedalPointers.delete(key);
+      drivePad[key] = false; b.classList.remove('down');
+    };
+  }
+}
+
 { const zl = () => { if (r3 && r3.zoomLevel) $('#zoomLv s').style.height = (100 - r3.zoomLevel() * 100).toFixed(0) + '%'; }; // zoom: + brings the camera in, − pulls it out; pinch and the mouse wheel still work
   const zb = (id, f) => { let rep = 0; const go = () => { if (r3 && r3.zoomBy) { r3.zoomBy(f); zl(); } }, stop = () => clearInterval(rep);
     $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); go(); clearInterval(rep); rep = setInterval(go, 140); sfx('ui'); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, stop); };
@@ -4223,7 +4321,11 @@ function hud(dt) {
       const rb = document.createElement('button'); rb.id = 'bRadio'; rb.setAttribute('aria-label', 'Car radio: next station (R)'); rb.innerHTML = svgI('radio'); rb.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); nextStation(); }); document.body.appendChild(rb);
       const rc = document.createElement('div'); rc.id = 'radioCard'; document.body.appendChild(rc); }
     { const rb = $('#bRadio'); if (!P.car && radioNow()) radio(null); rb.classList.toggle('on', !!P.car); rb.classList.toggle('off', !!P.car && !P.stats.radio && P.stats.radio !== undefined); }
-    const c = P.car; sp.classList.toggle('on', !!c); document.body.classList.toggle('driving', !!(c && !c.boat && !c.air)); if (!c) drivePad.gas = drivePad.brake = false; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
+    const c = P.car; sp.classList.toggle('on', !!c); document.body.classList.toggle('driving', !!(c && !c.boat && !c.air)); if ((!c || c.air || c.boat || paused) && pedalPointers.size) resetPedals();
+    if (c && !c.boat) {
+      const gear = c.v < -4 ? 'R' : drivePad.brake || triggerBrake > 0.14 ? 'STOP' : drivePad.boost || keys.ShiftLeft || keys.ShiftRight ? 'BOOST' : 'D';
+      if (sp.dataset.gear !== gear) sp.dataset.gear = gear;
+    } else delete sp.dataset.gear; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
@@ -4643,7 +4745,7 @@ LIFE = initLife({ P, sfx, toast, float, burst, save, DISHES, renderInv, chairs: 
 BOND = initBonds({ P, sfx, toast, float, save, gainXP, skill: (k, n) => SK.gain(k, n), lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), life: () => LIFE, day: () => clock.day,
   food: use => { const k = EAT_ORDER.find(k => P.inv[k] > 0); if (k && use) { P.inv[k]--; renderInv(); } return !!k; }, passHour: () => { clock.t = Math.min(0.995, clock.t + 1 / 24); },
   onOpen: () => { closeTalk(); closePhone(); }, onLevel: (n, lv) => FEED.event && FEED.event('bond', n.name + '|' + lv), onNum: n => TX && TX.first(n) });
-TX = initTexts({ P, T, sfx, toast, save, gainXP, day: () => clock.day, hour: () => ((clock.t + 0.25) % 1) * 24, abs: () => (clock.day + clock.t) * 24, floor: () => FLOOR,
+TX = initTexts({ chatter: () => SET.chatter, P, T, sfx, toast, save, gainXP, day: () => clock.day, hour: () => ((clock.t + 0.25) % 1) * 24, abs: () => (clock.day + clock.t) * 24, floor: () => FLOOR,
   busy: () => paused || !started || document.body.classList.contains('cut'), places: () => gpsPlaces(), npcs: () => npcs, skill: (k, n) => SK.gain(k, n), life: () => LIFE,
   mark: m => setMark(m), unmark: nm => { const m = markOf(); if (m && m.label === nm) setMark(null); }, badge: on => phoneBadge('texts', on), open: (n, msg) => BOND.open(n, msg),
   refresh: () => { if (phView === 'texts' && phoneOpen()) renderPhoneApp(); }, party: () => { if (HP.throwIt()) closePhone(); }, partyWhy: () => HP.why() });
@@ -4722,18 +4824,30 @@ function gpsPlaces() {
 // turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
 let gpsT = 0, gpsKey = '';
 function gpsTick(dt) {
-  if ((gpsT -= dt) > 0) return; gpsT = 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = WORK.status();
-  if (!m || !R || R.length < 2 || !started) { if (!el.hidden) { el.hidden = true; gpsKey = ''; } return; }
-  let acc = 0, turn = null; const px = P.x / T, py = P.y / T; let prev = [px, py];
-  for (let i = 1; i < R.length; i++) { const a = R[i], d = Math.hypot(a[0] - prev[0], a[1] - prev[1]); acc += d;
-    if (i < R.length - 1) { const b = R[i + 1], h1 = Math.atan2(a[1] - prev[1], a[0] - prev[0]), h2 = Math.atan2(b[1] - a[1], b[0] - a[0]), dh = Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1));
-      if (Math.abs(dh) > 0.6 && acc > 0.6) { turn = { dir: dh > 0 ? 'right' : 'left', d: acc, sharp: Math.abs(dh) > 2.2, onto: WORK.street(a[0] + Math.cos(h2) * 3, a[1] + Math.sin(h2) * 3) }; break; } }
-    prev = a; }
-  const left = routeLen(R), dm = mapMetres(turn ? turn.d : left), arrive = !turn && left < 10, icon = arrive ? 'arrive' : turn ? (turn.sharp ? 'u' : turn.dir) : 'up';
-  const txt = arrive ? 'Arriving' : turn ? (turn.sharp ? 'Turn back' : `Turn ${turn.dir}`) : 'Continue', sub = turn && turn.onto ? `onto ${turn.onto}` : m.label || WORK.street(m.x, m.y);
-  const key = [icon, dm, txt, sub, st && st.text, st && st.time, st && st.step].join('|'); if (key === gpsKey) return; gpsKey = key; el.hidden = false;
+  if ((gpsT -= dt) > 0) return; gpsT = P.car ? 0.1 : 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = WORK.status();
+  if (!m || !started || G3.indoor) { if (!el.hidden) { el.hidden = true; gpsKey = ''; } return; }
+  if (!R || R.length < 2) {
+    const metres = mapMetres(Math.hypot(m.x-P.x/T,m.y-P.y/T));
+    const key = 'direct' + metres;
+    if (key !== gpsKey) {
+      el.hidden = false;
+      gpsKey = key;
+      el.innerHTML = `<div class="gtop"><b>${metres} m</b><span>Direct distance</span></div><small>Finding a path…</small>`;
+    }
+    return;
+  }
+  const turn = nextTurn(R, P.x / T, P.y / T);
+  const car = P.car, forward = R[Math.min(5,R.length-1)];
+  const dx = forward[0]-P.x/T, dy = forward[1]-P.y/T;
+  const wrongWay = car && !car.boat && car.v > 32 && Math.hypot(dx,dy)>1.5 &&
+    dx*Math.sin(car.a) + dy*Math.cos(car.a) < -0.6*Math.hypot(dx,dy);
+  if (turn) turn.onto = WORK.street(turn.x, turn.y);
+  const left = routeLen(R) - Math.hypot(R[1][0]-R[0][0], R[1][1]-R[0][1]) + Math.hypot(R[1][0]-P.x/T,R[1][1]-P.y/T), dm = mapMetres(turn ? turn.d : left), arrive = !turn && left < 10, icon = wrongWay ? 'u' : arrive ? 'arrive' : turn ? (turn.sharp ? 'u' : turn.dir) : 'up';
+  const txt = wrongWay ? 'Turn around' : arrive ? 'Arriving' : turn ? (turn.sharp ? 'Turn back' : `Turn ${turn.dir}`) : 'Continue', sub = wrongWay ? 'Route behind you' : turn && turn.onto ? `onto ${turn.onto}` : m.label || WORK.street(m.x, m.y);
+  const remaining = mapMetres(left);
+  const key = [icon, dm, txt, sub, remaining, st && st.text, st && st.time, st && st.step].join('|'); if (key === gpsKey) return; gpsKey = key; el.hidden = false;
   const ARW = { up: 'M12 20V5M6 11l6-6 6 6', left: 'M17 20v-7a4 4 0 0 0-4-4H5M10 4 5 9l5 5', right: 'M7 20v-7a4 4 0 0 1 4-4h8M14 4l5 5-5 5', u: 'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4', arrive: 'M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' };
-  el.innerHTML = `<div class="gtop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARW[icon]}"/></svg><div><b>${arrive ? '' : dm + ' m'}</b><span>${esc(txt)}</span></div></div><small>${esc(sub)}</small>${st ? `<div class="gjob" style="--c:${st.col}"><i>${st.ic}</i><span>${esc(st.text)}</span><em>${st.step}</em>${st.time != null ? `<u class="${st.time < 10 || st.late ? 'hot' : ''}">${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}</u>` : ''}</div>` : ''}`;
+  el.innerHTML = `<div class="gtop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARW[icon]}"/></svg><div><b>${arrive || wrongWay ? '' : dm + ' m'}</b><span>${esc(txt)}</span></div></div><small>${esc(sub)} · ${remaining} m left</small>${st ? `<div class="gjob" style="--c:${st.col}"><i>${st.ic}</i><span>${esc(st.text)}</span><em>${st.step}</em>${st.time != null ? `<u class="${st.time < 10 || st.late ? 'hot' : ''}">${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}</u>` : ''}</div>` : ''}`;
 }
 const APPS = {
   map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
@@ -4891,7 +5005,7 @@ $('#phShot').addEventListener('click', () => {
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
-function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; save(); }
+function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
 function mapBase() {
   const has3 = !!(r3 && r3.gy);
   if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base = paintBase(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
@@ -4965,16 +5079,33 @@ function mapPins() {
 }
 // the route to your marker, kept fresh as you walk; arriving clears the marker
 function mapRoute(dt) {
-  const m = markOf(); if (!m) { MAP.route = null; return; }
+  const manual = markOf();
+  const q = SET.guidance && !G3.indoor && !manual && !P.dead && !RACE.on && qtCache;
+  const m = manual || (q && !q.dead && !q.down && !q.gone && Number.isFinite(q.x + q.y)
+    ? { x:q.x/T, y:q.y/T, quest:true } : null);
+  MAP.guide = m;
+  if (!m) { MAP.route = MAP.goal = null; return; }
+  const changed = !MAP.goal || MAP.goal.floor !== FLOOR || !!MAP.goal.quest !== !!m.quest ||
+    Math.hypot(m.x-MAP.goal.x, m.y-MAP.goal.y) > 1.5;
+  if (changed && (!m.quest || !MAP.goal?.quest)) MAP.routeT = 0;
+
+  if (G3.indoor) return;
   if (m.job && !WORK.cur) { setMark(null); return; } // a stop from a shift that ended (or a reload)
-  const px = P.x / T, py = P.y / T; if (!m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
+  const px = P.x / T, py = P.y / T; if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
   if (MAP.carOn !== !!P.car) { MAP.carOn = !!P.car; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
-  if ((MAP.routeT -= dt) > 0) return; MAP.routeT = 0.6;
-  if (MAP.route && MAP.routeAt && Math.hypot(px - MAP.routeAt[0], py - MAP.routeAt[1]) < 1.2) return;
+  if ((MAP.routeT -= dt) > 0) return;
+  MAP.routeT = P.car ? 0.12 : 0.24;
+  if (!changed && MAP.route?.length > 1 && MAP.costW === world &&
+      MAP.costKey === FLOOR + ':' + walls.length + ':' + bridgeSet.size &&
+      advanceRoute(MAP.route, px, py, P.car ? 1.6 : 1.05)) return;
+  MAP.goal = { ...m, floor:FLOOR };
+  if (m.quest) MAP.routeT = 0.38;
+
   const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = null; }
   if (P.car && !MAP.costCar && world.road) { const c = MAP.cost.slice(); for (let k = 0; k < c.length; k++) if (c[k] > 0) c[k] = world.road[k] === 3 ? 0.3 : world.road[k] === 4 ? 1.6 : world.road[k] ? 1 : 3.5; MAP.costCar = c; } // driving: keep to the asphalt
   const r = findRoute(P.car && MAP.costCar ? MAP.costCar : MAP.cost, px | 0, py | 0, m.x | 0, m.y | 0); MAP.routeAt = [px, py];
-  if (r) { r[0] = [px, py]; r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
+  if (!r) MAP.routeT = 1.5;
+  if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
 }
 const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
 function pathOn(x, pts, toC, w, col, dash, off = 0) { if (!pts || pts.length < 2) return; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(p[0], p[1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.lineWidth = w + 3 * (w / 3); x.strokeStyle = 'rgba(12,20,48,.55)'; x.setLineDash([]); x.stroke(); x.lineWidth = w; x.strokeStyle = col; if (dash) { x.setLineDash(dash); x.lineDashOffset = off; } x.stroke(); x.setLineDash([]); }
@@ -4989,7 +5120,7 @@ function drawMini() {
   const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
-  pathOn(x, MAP.route, toC, 2.2 * D, '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
+  pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
   const rs = RACE.state(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
     if (rs.next) { let [X, Y] = toC(rs.next.x / T, rs.next.y / T); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 8 * D; if (dd > R) { X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
@@ -5029,7 +5160,7 @@ function drawBigMap() {
   for (const rg of regions()) { if (!disc.includes(rg.k) || (V.z * RG < 96 && !rg.town)) continue; const [X, Y] = toC((rg.cx + 0.5) * RG, (rg.cy + 0.5) * RG); x.globalAlpha = clamp(1.3 - V.z / 14, 0.25, 0.95);
     x.font = `italic 600 ${Math.round(clamp(V.z * 2.4, 13, 22) * D)}px 'Iowan Old Style', Palatino, Georgia, serif`; x.lineWidth = 4 * D; x.strokeStyle = 'rgba(14,22,50,.55)'; x.strokeText(rg.name, X, Y); x.fillStyle = '#fff'; x.fillText(rg.name, X, Y); }
   x.globalAlpha = 1;
-  pathOn(x, MAP.route, toC, 3.2 * D, '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
+  pathOn(x, MAP.route, toC, 3.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
   // icons, the important ones on top and larger; labels when zoomed in, dodging each other
   const [PX, PY] = toC(P.x / T, P.y / T);
   // the most important first: a pin that would sit on top of a more important one shrinks to a dot until you zoom in
@@ -5292,7 +5423,7 @@ function attract(dt) {
 const shakeNow = [0, 0];
 let redT = 0; function redLight(cop) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (cop && WANTED.stars < 1) { WANTED.crime(0.6, 'You ran a red light right in front of a police car.'); FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
-const G3 = { redLight, route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+const G3 = { redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
@@ -5326,6 +5457,10 @@ let last = performance.now(), acc = 0;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const key of Object.keys(keys)) delete keys[key];
+  resetPedals();
+  triggerGas = triggerBrake = 0;
+  for (const code of PAD_KEYS) padDown[code] = false;
+  setSprint(false);
   holdAtk = mouseAtk = false;
   painting = SIGHT.held = false;
   stick.id = paintId = aimC = bTap = null;
@@ -5364,7 +5499,9 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
-  coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input });
+  coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  driving: P.car ? { speed:P.car.v, heading:P.car.a, steering:P.car.steer, pedals:drivePad } : null,
+  guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 function loop(now) {
   if (failures >= 3) return;
   requestAnimationFrame(loop);
@@ -5384,6 +5521,7 @@ function loop(now) {
   }
 }
 function runFrame(now) {
+  if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
   if (started) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;

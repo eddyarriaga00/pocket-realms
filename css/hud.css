@@ -1511,3 +1511,77 @@ body.r3d #chatHist .htabs { gap: 3px; } body.r3d #chatHist .htabs button { min-w
   body.r3d #btns #bA3 { --y: 112px; }
   body.r3d #btns #bA2 { --y: 104px; }
 }
+
+/* Compact controls. Keep the secondary touch targets at least 44 CSS pixels. */
+body.r3d #btns #bAtk {width:66px;height:66px;--x:10px;--y:10px}
+body.r3d #btns .art,body.r3d #btns :is(#bDash,#bSprint,#bJump){width:44px;height:44px}
+body.r3d #btns #bStorm{width:50px;height:50px}
+body.r3d #btns #bUse{height:44px}
+body.r3d #btns button.down{filter:brightness(1.45);box-shadow:0 0 0 2px #80f9eb}
+@media (orientation:portrait), (min-height:501px) {
+  body.r3d #btns {width:202px;height:260px}
+  #bDash{--x:95px;--y:6px}
+  #bA1{--x:101px;--y:57px} #bA2{--x:62px;--y:96px} #bA3{--x:9px;--y:104px}
+  body.r3d #btns #bStorm{--x:118px;--y:119px}
+  #bJump{--x:10px;--y:161px} #bSprint{--x:64px;--y:154px}
+  body.r3d #btns #bUse{--y:216px}
+  #useMore{bottom:266px}
+  .miniwrap{width:74px;height:74px}
+  #heroes .pty{width:38px;height:38px}
+  body.r3d .tr{gap:7px}
+}
+body.driving #drivePads {bottom:calc(var(--sb) + 86px);gap:8px;align-items:flex-end;touch-action:none}
+body.lefty #drivePads {right:auto;left:calc(var(--sl) + 12px);flex-direction:row-reverse}
+#drivePads #bBoost {width:48px;height:54px;background:linear-gradient(#ffbe5766,#c2742280);border-color:#ffda70}
+#drivePads #bBrake{width:54px;height:66px}
+#drivePads #bGas{width:60px;height:86px}
+#drivePads button{touch-action:none;text-transform:uppercase}
+body.driving.r3d #btns #bAtk{--x:6px;--y:118px;width:48px;height:48px}
+body.driving.r3d #btns #bUse{--x:62px;--y:118px;max-width:136px}
+body.driving #speedo{width:66px;height:66px;top:auto;bottom:calc(var(--sb) + 250px);right:calc(var(--sr) + 12px)}
+body.driving #speedo b{font-size:20px}
+body.driving #speedo[data-gear]::after{content:attr(data-gear);position:absolute;top:-6px;background:#122336;color:#75ffe6;font:800 10px system-ui;padding:2px 6px;border-radius:8px}
+body.driving #bRadio{top:auto;bottom:calc(var(--sb) + 258px);right:calc(var(--sr) + 90px)}
+body.driving.lefty #speedo{right:auto;left:calc(var(--sl) + 12px)}
+body.driving.lefty #bRadio{right:auto;left:calc(var(--sl) + 90px)}
+body.driving #heroes,body.scene #drivePads,body.driving #chat {display:none}
+@media (orientation:landscape) and (max-height:500px) {
+  body.driving #drivePads {bottom:calc(var(--sb) + 12px)}
+  body.driving.r3d #btns #bAtk{--y:62px}
+  body.driving.r3d #btns #bUse{--y:62px}
+  body.driving #speedo{bottom:calc(var(--sb) + 162px)}
+  body.driving #bRadio{bottom:calc(var(--sb) + 174px)}
+  body.driving #hotbar{display:none}
+}
+
+#quickChat,.txCompose {display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;padding:5px 2px;scrollbar-width:thin;flex:none}
+#quickChat button,.txCompose button {flex:none;min-height:40px;padding:0 13px;border:1px solid #83f5dc55;border-radius:20px;color:#acffeb;background:#193544;font:700 12px system-ui}
+#quickChat button:active,.txCompose button:active{background:#2c615f}
+#bondSheet .bdCard{max-height:calc(var(--app-h,100vh) - var(--st) - var(--sb) - 28px);overflow-y:auto;touch-action:pan-y}
+.txApp .txThread{min-height:110px}
+
+body.r3d #chatbar {top:calc(var(--st) + 12px);max-height:calc(var(--app-h,100vh) - var(--st) - var(--sb) - 24px);overflow-y:auto;touch-action:pan-y}
+body.r3d #chatbar #quickChat{min-width:0;max-width:100%}
+body.r3d #chatbar #quickChat button{padding:6px 12px;color:#a5ffea;font:700 12px system-ui}
+body.driving #gps:not([hidden]){margin-top:2px}
+@media (orientation:landscape) and (max-height:500px) {
+  body.driving :is(#clock,#party,#buffs){display:none}
+  body.driving .tl:has(#gps:not([hidden])) #quest{display:none}
+  body.driving #gps{margin:0;width:100%;padding:5px 8px}
+  body.driving #gps .gtop{gap:5px}
+  body.driving #gps .gtop div{display:flex;align-items:center;gap:6px}
+  body.driving #gps .gtop b{font-size:16px}
+  body.driving #gps .gtop svg{width:24px;height:24px}
+  body.driving .miniwrap{width:60px;height:60px}
+  body.driving #speedo{width:58px;height:58px;bottom:calc(var(--sb) + 163px)}
+  body.driving.lefty #speedo{bottom:calc(var(--sb) + 163px)}
+  body.driving #bRadio{bottom:calc(var(--sb) + 170px)}
+  #chatHist .hrows{max-height:65px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  body.r3d .pframe .pmain{min-width:0}
+  body.r3d .pframe .ptop{min-width:0;gap:4px}
+  body.r3d .pframe #pname{max-width:calc(100% - 68px)}
+}
+.txCompose{flex-wrap:wrap;touch-action:pan-y}
+.txCompose button{flex:1 1 auto;min-height:44px}

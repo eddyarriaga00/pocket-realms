@@ -5,6 +5,12 @@
 // friend makes the city feel a bit more like home (XP +2% each, up to five).
 const LV = [[-999, 'Not a fan', '#9aa4b8'], [0, 'Stranger', '#c9d2e4'], [10, 'Acquaintance', '#8fd3ff'], [30, 'Friend', '#5fe0c8'], [55, 'Good Friend', '#c99aff'], [80, 'Best Friend', '#ff6ad5']];
 const ACTS = [
+  ['tip', '🧭', 'Local tips', 'Learn a trick from a local.', 0, 1, [3,3]],
+  ['story', '📖', 'First memories', 'Hear their side of the story.', 10, 1, [6,6]],
+  ['train', '🏃', 'Train together', 'Energy −8, gain 12 XP.', 10, 1, [5,5]],
+  ['music', '🎧', 'Share music', 'Trade songs. Fun +12.', 10, 1, [5,5]],
+  ['dream', '✨', 'Future plans', 'Talk about life after the gates.', 30, 1, [8,8]],
+  ['watch', '🌆', 'Take a walk', 'An hour together. Fun +20, 10 XP.', 30, 1, [9,9]],
   ['chat', '👋', 'Chat', 'Small talk. Always safe.', 0, 1, [4, 4]],
   ['joke', '😂', 'Tell a joke', 'Big if it lands.', 0, 0.55, [9, -5]],
   ['comp', '💐', 'Compliment', 'Say something nice.', 0, 0.65, [7, -3]],
@@ -15,6 +21,12 @@ const ACTS = [
   ['hang', '☕', 'Hang out', 'An hour together. Fun +30.', 30, 1, [14, 14]],
 ];
 const SAY = {
+  tip: ['Pin a place and follow the mint arrows. Clear it to see your quest again.', 'Don’t spend your whole paycheck on wheels. Keep dinner money.', 'A soft turn beats a last-second swerve. Try adjusting steering in Settings.'],
+  story: ['I used to count the trains when I couldn’t sleep.', 'I got lost on my first shift. A stranger walked me all the way home.', 'The first person I met here handed me a snack before asking my name.'],
+  train: ['Again! This time look where you want to land.', 'Good pace. I had to work to keep up.', 'That last lap was yours. Rematch tomorrow?'],
+  music: ['Send me that chorus again. I almost have the words.', 'My turn. Listen for the bass after the second verse.', 'This belongs on a late-night drive.'],
+  dream: ['I want a little shop with a window facing the park.', 'When this is over, I want to take the train to the last stop.', 'I want a full day where nobody needs rescuing.'],
+  watch: ['We took the long way. I’m glad we did.', 'I never noticed how many different trees grow here.', 'Same route next time? I’ll bring lunch.'],
   chat: ['Busy day, huh?', 'The weather\'s been nice.', 'Have you tried Ramen Kaze?', 'Same as always. You?'],
   jokeY: ['Hahaha! Okay, that was good.', 'Pfft. I\'m stealing that.', 'You\'re funny, you know that?'], jokeN: ['…I don\'t get it.', 'Was that a joke?', 'Oof. Tough crowd, huh?'],
   compY: ['Aw, thank you!', 'You\'re sweet.', 'That made my day.'], compN: ['Um. Okay?', 'Smooth. Very smooth.', 'Do you say that to everyone?'],
@@ -56,7 +68,21 @@ export function initBonds(api) {
     float(n.x, n.y - 44, ok ? (k === 'joke' ? '😂' : k === 'comp' ? '😊' : k === 'hug' ? '🥰' : k === 'five' ? '🙌' : '💗') : (k === 'joke' ? '😐' : '😅'), ok ? '#ff6ad5' : '#c9d2e4', true);
     float(n.x + 10, n.y - 30, `${dv > 0 ? '+' : ''}${dv} 💗`, dv > 0 ? '#ff9be3' : '#9aa4b8'); sfx(ok ? (dv >= 9 ? 'quest' : 'coin') : 'deny');
     const now = lvOf(r.p); if (now[0] > was[0]) { sfx('rank'); toast(`💗 You and ${n.name} are now ${now[1]}s!${now[1] === 'Good Friend' ? ' They might bring you gifts.' : now[1] === 'Best Friend' ? ' Best friends make the city feel like home: XP +2%.' : ''}`, 3400); api.onLevel && api.onLevel(n, now[1]); }
-    const line = k === 'chat' ? pick(SAY.chat) : k === 'snack' || k === 'num' || k === 'hang' ? pick(SAY[k]) : pick(SAY[k + (ok ? 'Y' : 'N')]);
+    if (k === 'train') { life().nrg(-8); gainXP(12); }
+    if (k === 'music') life().fun(12);
+    if (k === 'watch') { life().fun(20); api.passHour?.(); gainXP(10); }
+    const memories = {
+      ilsa: ['My first assignment was counting missing personnel. I still remember every name.', 'I want to train a class that never has to hear a gate alarm.'],
+      nettle: ['I served my first bowl in a chipped cup. The customer came back with two friends.', 'A second counter, open all night. Nobody should finish a shift hungry.'],
+      kaji: ['I learned patience fixing the same broken hinge five times.', 'I’d like to teach apprentices. Somebody taught me.'],
+      bram: ['I used to draw the skyline on the backs of delivery slips.', 'A quiet place near the tracks. Somewhere friends can drop in.']
+    };
+    const lines = SAY[k] || SAY[k + (ok ? 'Y' : 'N')];
+    const history = (r.topics ||= {});
+    const index = history[k] || 0;
+    const personal = memories[n.id]?.[k === 'story' ? 0 : k === 'dream' ? 1 : -1];
+    const line = personal && index === 0 ? personal : lines[index % lines.length];
+    history[k] = index + 1;
     save(); render(line);
   }
   // good friends, once a day, have a little something for you when you say hi

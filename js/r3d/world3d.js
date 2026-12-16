@@ -2162,7 +2162,7 @@ export async function createR3D(G) {
     if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
     if (cam.pitchTo != null) { cam.pitch += (cam.pitchTo - cam.pitch) * Math.min(1, dt * 7); if (Math.abs(cam.pitchTo - cam.pitch) < 0.01) cam.pitchTo = null; }
     // behind the wheel: the camera swings round behind the car as it picks up speed (unless you are looking round yourself)
-    { const car = G.P.car; if (car && G.started && !cam.drag && now - cam.manualAt > 1500) { const k = Math.min(1, 0.2 + Math.abs(car.v) / 100); cam.yaw = lerpAng(cam.yaw, car.a + (car.v < -20 ? 0 : Math.PI), Math.min(1, dt * 2.8 * k)); } }
+    { const car = G.P.car; if (car && G.started && !cam.drag && now - cam.manualAt > 1500) { const k = Math.min(1, 0.2 + Math.abs(car.v) / 100); cam.yaw = lerpAng(cam.yaw, car.a + Math.PI, Math.min(1, dt * 4.6 * k)); } }
     cam.dist += (cam.distT - cam.dist) * Math.min(1, dt * 10);
   }
 
@@ -2186,7 +2186,13 @@ export async function createR3D(G) {
       _m4.makeRotationY(Math.atan2(dx, dz)); _m4.setPosition(_wp.x, _wp.y + 0.1, _wp.z); stk.setMatrixAt(n++, _m4); }
     stk.count = n; stk.instanceMatrix.needsUpdate = true; stkMat.opacity = Math.min(1, k);
   }
-  const TRN = 28, trailM = new T.InstancedMesh(new T.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#c8fff6', map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }), TRN);
+  // One instanced mesh for all ground arrows. Local -Z is the tip.
+  const arrowShape = new T.Shape();
+  arrowShape.moveTo(0,0.55);
+  for (const [x,y] of [[0.62,-0.06],[0.62,-0.44],[0,-0.05],[-0.62,-0.44],[-0.62,-0.06],[0,0.55]]) arrowShape.lineTo(x,y);
+  const upAxis = new T.Vector3(0,1,0);
+  const TRN = 28, trailM = new T.InstancedMesh(new T.ShapeGeometry(arrowShape).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({color:0x54ffe2, transparent:true, depthWrite:false, fog:false, side:T.DoubleSide, toneMapped:false}), TRN);
   trailM.frustumCulled = false; trailM.count = 0; trailM.renderOrder = 3; scene.add(trailM);
   const beamTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); return new T.CanvasTexture(c); })();
   const beacon = new T.Group(), beamMat = new T.MeshBasicMaterial({ color: '#9ff7ea', map: beamTex, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false });
@@ -2200,11 +2206,14 @@ export async function createR3D(G) {
     const mx = R.mark.x, mz = R.mark.y, pxT = G.P.x / TS, pzT = G.P.y / TS, md = Math.hypot(mx - pxT, mz - pzT);
     if (md > 2) { beacon.visible = true; beacon.position.set(mx, gy(mx * TS, mz * TS), mz); const pr = (t * 0.7) % 1; ringM.scale.setScalar(0.6 + pr * 1.6); ringM.material.opacity = 0.9 * (1 - pr); beamMat.opacity = 0.55 + Math.sin(t * 3) * 0.12; beam.rotation.y = t * 0.4; }
     const pts = R.pts; if (!pts || pts.length < 2) return;
-    let walked = 0, n = 0; const step = 1.15, start = 1.1, maxD = 26;
+    let walked = 0, n = 0; const driving = !!G.P.car;
+    trailM.material.color.set(R.mark.quest ? 0xffda70 : 0x52ffea);
+    const step = driving ? 2.35 : 1.55, start = driving ? 2.5 : 1.25, maxD = driving ? 55 : 32;
     for (let i = 1; i < pts.length && n < TRN; i++) { const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], L = Math.hypot(bx - ax, bz - az); if (!L) continue;
-      for (let s0 = (walked < start ? start - walked : (step - (walked - start) % step) % step); s0 <= L && n < TRN; s0 += step) { const along = walked + s0; if (along > maxD) break; const f = s0 / L, x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+      for (let s0 = (walked < start ? start - walked : (step - (walked - start) % step) % step); s0 < L && n < TRN; s0 += step) { const along = walked + s0; if (along > maxD) break; const f = s0 / L, x = ax + (bx - ax) * f, z = az + (bz - az) * f;
         const k = along / maxD, wave = 0.5 + 0.5 * Math.sin(t * 5 - along * 0.9), sc = (0.75 + wave * 0.45) * (1 - k * 0.5);
-        tS.setScalar(sc); tV.set(x, gy(x * TS, z * TS) + 0.05, z); tM.compose(tV, tQ, tS); trailM.setMatrixAt(n++, tM); }
+        tQ.setFromAxisAngle(upAxis, Math.atan2(ax-bx, az-bz));
+        tS.setScalar(sc * (driving ? 1.42 : 0.87)); tV.set(x, gy(x * TS, z * TS) + 0.16, z); tM.compose(tV, tQ, tS); trailM.setMatrixAt(n++, tM); }
       walked += L; if (walked > maxD) break; }
     trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
   }
