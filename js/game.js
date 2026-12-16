@@ -282,23 +282,23 @@ const RECIPES = [
   { id: 'blade5', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
 ];
 const QUESTS = [
-  { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They slip out of small gates just past the city kerb. Walk up and tap ⚔.', target: 'slime' },
-  { text: 'Take a car for a spin', goal: 1, prog: () => P.stats.drives || 0, xp: 20, tip: 'Walk up to a parked car and tap Drive. Brake to stop, tap Exit to get out.', target: 'car' },
-  { text: 'Light a campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Phone → Backpack → Craft, then make a Campfire (6 wood, 3 stone).' },
-  { text: 'Hunt a snow hare', goal: 1, prog: () => P.stats.hares, xp: 25, tip: 'White hares hop around the meadows. They’re quick.', target: 'hare' },
-  { text: 'Cook meat at a fire and eat it', goal: 1, prog: () => P.stats.ateCooked, xp: 25, tip: 'Stand by your fire and tap Cook, then Eat.', target: 'fire' },
-  { text: 'Survive the night', goal: 1, prog: () => P.stats.nights, xp: 50, tip: 'Stay in the light. Feed the fire with wood.', target: 'fire' },
-  { text: 'Craft a Stone Pick', goal: 1, prog: () => P.pick ? 1 : 0, xp: 30, tip: 'Phone → Backpack → Craft → Stone Pick.' },
-  { text: 'Mine 3 iron in the crags', goal: 3, prog: () => P.stats.got.iron || 0, xp: 40, tip: 'Orange-speckled rocks, up in the grey crags.', target: 'ore' },
-  { text: 'Forge the Iron Blade', goal: 1, prog: () => P.blade >= 3 ? 1 : 0, xp: 50, tip: 'Phone → Backpack → Craft → Iron Blade.' },
-  { text: 'Ring the bell and drive back the Hollow', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'Ring the bell by the shrine, then head beyond the green zone.', target: 'bell' },
-  { text: 'Forge the Stormglass Blade', goal: 1, prog: () => P.blade >= 4 ? 1 : 0, xp: 100, tip: 'Needs the Hollow’s charm.' },
-  { text: 'Climb the Ascent Gate to Floor 2', goal: 1, prog: () => P.maxFloor >= 2 ? 1 : 0, xp: 80, tip: 'The stone arch by the shrine. It opened when the Hollow fell.', target: 'gate' },
-  { text: 'Put out 3 ember sprites', goal: 3, prog: () => P.stats.embers, xp: 60, tip: 'Living sparks drift through Ashgrove. Dodge the fireballs.', target: 'ember' },
-  { text: 'Mine 3 cinderite', goal: 3, prog: () => P.stats.got.cinder || 0, xp: 60, tip: 'Basalt rocks with glowing red veins, up on the black crags.', target: 'cinder' },
-  { text: 'Forge the Cinderplate', goal: 1, prog: () => P.plate ? 1 : 0, xp: 60, tip: 'MENU → Cinderplate. Boars give hide.' },
-  { text: 'Ring the Ember Bell and defeat the Cinder Stag', goal: 1, prog: () => P.stats.stags, xp: 200, tip: 'Sidestep its charge, dash through the shockwaves.', target: 'bell' },
-  { text: 'Forge the Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'Needs the Cinder antler.' },
+  { text: 'Clear 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'Leave the city lights behind. Follow the arrow to a slime and tap ⚔ up close.', target: 'slime' },
+  { text: 'Get behind the wheel', goal: 1, prog: () => P.stats.drives || 0, xp: 20, tip: 'Approach a parked car and tap Drive. Brake before you tap Exit.', target: 'car' },
+  { text: 'Make your first campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Gather 6 wood and 3 stone. Open Backpack → Craft and choose Campfire.' },
+  { text: 'Catch a snow hare', goal: 1, prog: () => P.stats.hares, xp: 25, tip: 'Search open meadows during daylight. Keep the meat for your first meal.', target: 'hare' },
+  { text: 'Eat a hot meal', goal: 1, prog: () => P.stats.ateCooked, xp: 25, tip: 'Take raw meat to the fire. Tap Cook, then Eat while you’re nearby.', target: 'fire' },
+  { text: 'Reach your first dawn', goal: 1, prog: () => P.stats.nights, xp: 50, tip: 'Carry spare wood to feed the fire. Stay near its glow until morning.', target: 'fire' },
+  { text: 'Craft a mining pick', goal: 1, prog: () => P.pick ? 1 : 0, xp: 30, tip: 'Open Backpack → Craft. A Stone Pick takes 4 wood and 5 stone.' },
+  { text: 'Collect 3 iron', goal: 3, prog: () => P.stats.got.iron || 0, xp: 40, tip: 'Follow the arrow to the grey crags. Look for orange flecks in the rocks.', target: 'ore' },
+  { text: 'Make an Iron Blade', goal: 1, prog: () => P.blade >= 3 ? 1 : 0, xp: 50, tip: 'Keep gathering until you have 6 iron and 4 wood. Find Iron Blade under Craft.' },
+  { text: 'Answer the shrine bell', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'Ring the bell, then leave the safe zone to face the Hollow.', target: 'bell' },
+  { text: 'Unlock Stormglass', goal: 1, prog: () => P.blade >= 4 ? 1 : 0, xp: 100, tip: 'Save the Hollow’s charm. Craft Stormglass with it, 12 essence and 4 iron.' },
+  { text: 'Cross to Cinderfall', goal: 1, prog: () => P.maxFloor >= 2 ? 1 : 0, xp: 80, tip: 'Return to the stone arch at the shrine. Choose Floor 2 at the Ascent Gate.', target: 'gate' },
+  { text: 'Clear 3 ember sprites', goal: 3, prog: () => P.stats.embers, xp: 60, tip: 'Look for moving sparks around Ashgrove. Save the motes they leave behind.', target: 'ember' },
+  { text: 'Find 3 cinderite', goal: 3, prog: () => P.stats.got.cinder || 0, xp: 60, tip: 'Head for the black crags and mine the rocks streaked with red.', target: 'cinder' },
+  { text: 'Make Cinderplate', goal: 1, prog: () => P.plate ? 1 : 0, xp: 60, tip: 'In Craft, combine 5 cinderite, 4 hide and 2 iron. Keep the plate for the Stag.' },
+  { text: 'Defeat the Cinder Stag', goal: 1, prog: () => P.stats.stags, xp: 200, tip: 'Ring the Ember Bell on Floor 2. Watch for the expanding rings and dash clear.', target: 'bell' },
+  { text: 'Complete Emberbrand', goal: 1, prog: () => P.blade >= 5 ? 1 : 0, xp: 150, tip: 'With Stormglass ready, take the Stag’s antler, 6 cinderite and 8 ember to Craft.' },
 ];
 const FEATS = [
   ['biz1', 'Open for business', 'Buy your first business in the Empire app', () => Object.keys((P.stats.emp || {}).own || {}).length >= 1],
@@ -1324,7 +1324,7 @@ function damage(e, n, a, o = {}) {
       if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
       recordHunt();
     }
-    if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1; localEvent(e.kind);
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     if (o.by !== 'bot') leaveLoot(e);
@@ -1955,7 +1955,9 @@ function useAction() {
   { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
   { const gt = grappleOk() && (!P.pk || P.pk.mode === 'roof' || P.pk.mode === 'glide') && PK.grappleTarget(P.angle); if (gt && P.pk) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } }
   if (P.pk) { const _a = { sub: P.pk.mode === 'fly' && P.pk.heli ? (P.pk.landing ? 'Setting down' : 'Helicopter') : undefined, k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' }; if (useOk(_a)) return _a; }
-  const np = npcs.find(n => dist(n, P) < 30); if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
+  let np, talkDistance = 30;
+  for (const n of npcs) { const d = dist(n, P); if (d < talkDistance) { np = n; talkDistance = d; } }
+  if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
   // a door you are standing at outranks whatever wanders past it: passers-by, pets, traffic and parked cars
   { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings()); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
   { const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
@@ -2048,7 +2050,7 @@ function use(a0) {
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
   if (a.k === 'Shop' && cityFloor() && !boss) { if (WANTED.stars) { sfx('deny'); toast('The clerk sees the sirens and locks the doors. Lose the police first.'); return; } KON.enter(); return; }
-  if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn); shopOn = true; talkKey = ''; renderTalk(); return; }
+  if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn, true); return; }
   if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A room and a hot meal cost $${c}.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
     P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; LIFE.slept(); LIFE.hyg(60); flash = 0.25; sfx('rest'); banner('THE HOTEL', 'WELL RESTED', `−$${c} · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the hotel.'); renderInv(); save(); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
@@ -2288,7 +2290,7 @@ function endRaid(won) {
   const here = dist(P, raidAt()) < 260 && !P.dead;
   chat('', 'The Gate is sealed.', 'sys');
   if (!here) { toast('The Gate was held without you.'); return; }
-  const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; addRep(15); give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
+  const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; localEvent('raids'); addRep(15); give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
   if (cityFloor()) FEED.event('gateWin'); banner(cityFloor() ? 'GATE BREAK' : 'WORLD EVENT', cityFloor() ? 'GATE SEALED' : 'GATE SEALED', `+$${coins} · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
   setTimeout(() => botSay(pick(bots), pick(['we held!', 'gg all', 'that was close', 'nice work everyone'])), 900);
 }
@@ -2529,7 +2531,7 @@ function radioOn() { setTimeout(() => { if (P.car && !radioNow()) tuneRadio(P.st
 // the car radio: three stations, each a little band made live in the browser. R (or the chip under the speedometer) flips through them
 const ST_ORDER = ['lofi', 'synth', 'pop', null];
 function tuneRadio(st, quiet) {
-  radio(P.car ? st : null); if (!P.car) return; P.stats.radio = st; const r = st && RADIO[st]; sfx('tick');
+  radio(P.car ? st : null); if (!P.car) return; P.stats.radio = st; if (!quiet) P.stats.radioChanges = (P.stats.radioChanges || 0) + 1; const r = st && RADIO[st]; sfx('tick');
   const b = $('#bRadio'); if (b) { b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip'); }
   if (!quiet || st) { const c = $('#radioCard'); if (c) { c.innerHTML = r ? `<i>${svgI('radio')}</i><div><small>${r.fm} FM</small><b>${r.name}</b></div><span class="eq"><em></em><em></em><em></em><em></em></span>` : `<i>${svgI('radio')}</i><div><small>RADIO</small><b>Off</b></div>`; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); clearTimeout(tuneRadio.t); tuneRadio.t = setTimeout(() => c.classList.remove('on'), 2600); } }
 }
@@ -2729,7 +2731,7 @@ function castLine(w) { fishing = { x: w.x, y: w.y, t: rand(2.2, 6) * (1 - (skill
 function reel() {
   const f = fishing; if (!f) return; fishing = null;
   if (f.bite <= 0) { toast('Too early. Wait for the splash.'); sfx('deny'); return; }
-  const r = Math.random(); burst(f.x, f.y, '#bfe0ff', 12, 50, 0.5, -40); sfx('pickup'); P.stats.fish = (P.stats.fish || 0) + 1;
+  const r = Math.random(); burst(f.x, f.y, '#bfe0ff', 12, 50, 0.5, -40); sfx('pickup'); P.stats.fish = (P.stats.fish || 0) + 1; localEvent('fish');
   skillUp('fish', 2); if (skillLuck('fish')) give('fish', 1, P.x, P.y - 34);
   if (r > 0.985) dropTrinket(P.x, P.y); else if (r < 0.74) give('fish', 1, P.x, P.y - 26); else if (r < 0.86) { give('fish', 2, P.x, P.y - 26); float(P.x, P.y - 38, 'A big one!', '#48f5d6'); } else if (r < 0.94) { give('coin', 4 + Math.floor(Math.random() * 6), P.x, P.y - 26); float(P.x, P.y - 38, 'A lost purse!', '#48f5d6'); } else give(r < 0.97 ? 'iron' : 'essence', 1, P.x, P.y - 26);
   gainXP(4); checkFeats(); checkQuest();
@@ -2904,80 +2906,222 @@ const NPC_DEFS = {
   1: [
     { id: 'ilsa', name: 'Ilsa', role: 'Agency mentor', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e8f3ff', '#9aa6c4'] },
       idle: 'Keep your blade loose and your phone charged. Aozora bites back after dark.', quests: [
-        { id: 'i1', title: 'Thin the slimes', t: 'hunt', key: 'slime', n: 5, goal: 'Defeat 5 frost slimes', xp: 40, gift: [['cooked', 2]],
-          offer: 'New face. Good. The slimes keep creeping up to the shrine and I am one sword short. Clear out five of them, then we talk.', wait: 'Slimes squash down before they hop at you. Step aside, then cut.', done: 'Clean work. You hold a blade better than most who wash up here.' },
-        { id: 'i2', title: 'Eyes in the dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (night)', xp: 70, gift: [['iron', 2]],
-          offer: 'Rime wolves come down from the snowline after dusk. They circle, crouch, then spring. Sidestep the spring and cut. Bring down three.', wait: 'They only hunt at night. Wait for dusk, and stay near a fire.', done: 'Three pelts fewer at the treeline. The outpost sleeps easier. Take this iron.' },
-        { id: 'i3', title: 'What the night leaves', t: 'hunt', key: 'shade', n: 3, goal: 'Banish 3 shades (night)', xp: 90, gift: [['essence', 2]],
-          offer: 'Shades next. They swell up before they lunge, so back away when they grow. Banish three of them.', wait: 'Shades hate the light. Fight them at the edge of your fire.', done: 'You came back, which is more than some. Keep the essence. You will want it for a lantern.' },
-        { id: 'i4', title: 'Ring the bell', t: 'boss', key: 'hollow', n: 1, goal: 'Defeat the Hollow', xp: 160, gift: [['iron', 3], ['essence', 2]],
-          offer: 'There is a bell by the shrine. Ring it and the Hollow answers. Nobody passes the gate until it falls. Go when you are ready, and not before.', wait: 'Dodge the slam, mind the green orbs, and bring friends.', done: 'I heard it fall from here. The gate is open because of you. Floor 2 is yours to climb.' },
-        { id: 'i5', title: 'The Barrow', t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 140, gift: [['tonic', 2], ['iron', 2]],
-          offer: 'North-east of outpost there is a ring of old stones we call the Barrow. Wake the altar and four waves come at you, and the ring will not let you out until it is done. Bring tonics. Bring friends.', wait: 'It is marked on your map in purple. Party members fight in the ring with you.', done: 'The stones went quiet? Then the Keeper is down. You are one of us now, whatever Bram says.' }] },
+        { id: 'i1', title: "The Walking Bus", local: 'slime', t: 'hunt', key: 'slime', n: 5, goal: 'Defeat 5 static slimes', xp: 40, gift: [['cooked', 2]],
+          offer: "Every morning I walk the rookies out to the meadow in pairs. This morning the last pair arrived with jelly up to their knees. Will you clear the path for tomorrow?",
+          wait: "Five slimes outside Aozora. Stay past the last streetlight until the count is in.", done: "All twelve boots accounted for and only one wet sock. That one stepped in the fountain." },
+        { id: 'i2', title: "Whistles at Dusk", local: 'wolf', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (night)', xp: 70, gift: [['iron', 2]],
+          offer: "The night walkers have a whistle code. Last night something in the trees whistled back. I promised I’d find out why before the next shift.",
+          wait: "Look for three rime wolves after sunset outside town from day two onward. The city itself stays safe.", done: "Wind through a chipped fang. You should have seen the faces when I played the sound back." },
+        { id: 'i3', title: "Borrowed Uniforms", local: 'shade', t: 'hunt', key: 'shade', n: 3, goal: 'Banish 3 shades (night)', xp: 90, gift: [['essence', 2]],
+          offer: "Three patrol coats vanished off the line. Now people keep following figures in agency red out past the safe streets. Bring this little parade to an end.",
+          wait: "Look for three shades at night. Come back when the road is quiet.", done: "I’ve sewn a silver stripe inside each cuff. Tomorrow’s rookies get to choose the colour." },
+        { id: 'i4', title: "The Bell Drill", t: 'boss', key: 'hollow', n: 1, goal: 'Defeat the Hollow', xp: 160, gift: [['iron', 3], ['essence', 2]],
+          offer: "Nobody wants to take the first position in a bell drill. Show them what the Hollow looks like when the fight is over. That part always gets left out.",
+          wait: "Ring the shrine bell and defeat the Hollow. Your earlier victory counts.", done: "Six volunteers for tomorrow. One asked if you’d sign his lunchbox." },
+        { id: 'i5', title: "Last One Out", t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 140, gift: [['tonic', 2], ['iron', 2]],
+          offer: "The Barrow was my final exam. I spent so long checking for stragglers I nearly missed the end myself. Give my trainees a run they can study.",
+          wait: "Clear the Barrow trial on Floor 1. Any recorded finish will do.", done: "I put your time on the board. Below it the class wrote “Everybody home.” I’ll keep that bit." }
+      ] },
     { id: 'bram', name: 'Old Bram', role: 'Builder', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
       idle: 'Measure twice, cut once, then blame the wood.', quests: [
-        { id: 'b1', title: 'Four walls', t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
-          offer: 'You are sleeping on the ground? No. Open Build on your phone and put up eight pieces of anything: floor, walls, a door. I want to see sawdust.', wait: 'Phone → Build, pick a piece, then tap the ground. Drag for a whole row.', done: 'Hah, look at that. Crooked, but it stands. Here is wood for the rest.' },
-        { id: 'b2', title: 'A real bed', t: 'own', key: ['hbed'], n: 1, goal: 'Build a bed (needs a workbench)', xp: 60, gift: [['stone', 6]],
-          offer: 'A bedroll is not a bed. Build a workbench first, then a bed beside it. You wake where your bed is, and a night in it sharpens you for the next day.', wait: 'The workbench is in the Yard tab. The bed is in Home and wants hides.', done: 'Now that is a bed. Sleep in it at night and you learn faster come morning.' },
-        { id: 'b3', title: 'A place for things', t: 'own', key: ['chest'], n: 1, goal: 'Build a chest', xp: 50, gift: [['wood', 8]],
-          offer: 'Bags tear and graves get lost. Build a chest and keep your spare stone in it. Whatever happens to you, the chest stays full.', wait: 'Chests are in the Home tab. You need the workbench close by.', done: 'Good. A person with a chest is a person with plans.' },
-        { id: 'b4', title: 'Make it a home', t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
-          offer: 'Walls keep the wind out. A plant, a shelf, a banner: those keep the dark out. Put up three decorations. Near your bed they make your rest go further.', wait: 'The Decor tab. Plants and shelves need no trophy.', done: 'There. Now it looks like somebody lives there. That somebody is you.' }] },
+        { id: 'b1', title: "Eight Crooked Lines", t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
+          offer: "I’m making a booklet for first-time builders. Nobody believes my drawings because all the walls come out straight. Put down eight pieces and let me sketch the awkward bits.",
+          wait: "Open Build and place eight new pieces. Floors and doors count too.", done: "See that little jog in the wall? Perfect place for a cupboard. That’s page one." },
+        { id: 'b2', title: "The Short Bed", t: 'own', key: ['hbed'], n: 1, goal: 'Build a bed (needs a workbench)', xp: 60, gift: [['stone', 6]],
+          offer: "My first bed was a thumb too short. Took me three winters to admit it. Can I borrow the measurements of yours for page two?",
+          wait: "Build a workbench, then a bed from Home. Keep it standing when you come back.", done: "Plenty of room for toes. I’ve drawn an extra blanket at the foot in case anyone grows." },
+        { id: 'b3', title: "What Stays Behind", t: 'own', key: ['chest'], n: 1, goal: 'Build a chest', xp: 50, gift: [['wood', 8]],
+          offer: "People ask what they should keep in a chest. I tell them to start with the thing they’d hate to carry back from a long walk. Let’s give them a picture.",
+          wait: "Put a chest near your workbench. You’ll find it under Home.", done: "I drew a spare key under the lid. Pell says that’s a terrible place for one. He’s right." },
+        { id: 'b4', title: "Three Things You Like", t: 'decor', n: 3, goal: 'Place 3 decorations', xp: 90, gift: [['wood', 10], ['stone', 6]],
+          offer: "Last page. Put up three things you like looking at on a rainy day. I’ll draw whatever you choose, even that ridiculous banner.",
+          wait: "Choose three pieces from Decor. Leave them up for my sketch.", done: "There’s your room in the booklet. I left one corner blank so the next builder can draw something too." },
+        { id: 'b5', title: "The First Printing", activity: 'Take a photo', counter: 'photos', qty: 1, n: 3, xp: 115, gift: [['tonic', 1]],
+          ask: {"pell": "Give me a wide margin for binding. People tear the first page turning it with cold hands.", "nettle": "Print the big words twice as big. And make the cover safe for a bowl of soup."},
+          offer: "The booklet’s ready. Pell has the paper and Nettle has opinions about my handwriting. Get their notes and take a photo for the cover before I print fifty mistakes.",
+          wait: "Check the cover with Pell and Nettle. Frame a picture for it in Photo mode.", done: "Large letters, wipe-clean covers and a space for the owner’s name. Yours is the first copy." }
+      ] },
     { id: 'pell', name: 'Pell', role: 'Corner-store owner', at: [40, 62], look: { style: 'spiky', hair: 'gold', coat: 'violet', eye: '#3fae6a', scarf: ['#47b8ff', '#2a6fb0'] },
-      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [], shop: { rod: 30, 'pet:hare': 45, 'mount:elk': 120, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
+      idle: 'Everything has a price. Mine are fair, mostly. A rod will pay for itself at the lake.', quests: [
+        { id: 'p1', title: "Pencil on a String", t: 'deliver', key: 'wood', qty: 4, n: 5, xp: 55, gift: [['tonic', 1]],
+          ask: {"bram": "A square base so it won’t roll. I’ll put a drawer in for the sharpener."},
+          offer: "Somebody keeps walking off with my counter pencil. Bram wants to tie it down. See if he’ll design a little stand while you collect the timber.",
+          wait: "Get Bram’s advice and bring the wood here. Trade is still open.", done: "The stand has a little drawer. I opened it and found three more pencils." },
+        { id: 'p2', title: "The Unclaimed Parcel", activity: 'Cook portions', counter: 'cooked', qty: 2, n: 3, xp: 70, gift: [['tonic', 1]],
+          ask: {"nettle": "Blue string with a double knot? That’s Pell’s usual. Did he lose his own lunch again?"},
+          offer: "A parcel’s been sweating on my shelf since breakfast. Smells delicious. Find out if Nettle recognises the wrapping, then help me replace what spoiled.",
+          wait: "Ask at the ramen stall. Cook twice or use Cook all with two portions.", done: "It was my lunch. I’d put my own name down as the sender. We’ll split the fresh one." },
+        { id: 'p3', title: "Small Change", t: 'deliver', key: 'gel', qty: 2, n: 3, xp: 85, gift: [['tonic', 1]],
+          ask: {"ilsa": "My trainees use a saucer at roll call. Paint the edge blue so they know where to aim."},
+          offer: "The rookies pay in coins so tiny they roll under the counter. Ilsa wants a better system. I want to stop crawling around on my knees.",
+          wait: "Get Ilsa’s suggestion and bring gel to stick the new tray down.", done: "A saucer with a blue rim. The first customer tipped it up to see where I bought it." },
+        { id: 'p4', title: "Saturday Market", activity: 'Dollars earned selling goods', counter: 'sold', qty: 10, n: 12, xp: 100, gift: [['tonic', 1]],
+          ask: {"mei": "I only need the cool half. The rabbits get sleepy in the sun.", "kaji": "Half a stall is plenty if I can hang the radio overhead."},
+          offer: "We’re trying a morning market for people without a storefront. Mei and Kaji both asked for the shady corner. Get their measurements and test the market with a few sales.",
+          wait: "Get both stall sizes. Test the market by selling $10 worth of goods at a shop.", done: "Two half stalls under one wide awning. Somehow I ended up in the sun." },
+        { id: 'p5', title: "Closing the Books", t: 'deliver', key: 'berry', qty: 5, n: 7, xp: 115, gift: [['tonic', 1]],
+          ask: {"ilsa": "I thought Nettle covered it. The trainees have been whispering about a surprise.", "nettle": "I saw the whole class putting coins in an envelope. They made me promise to keep two seats free."},
+          offer: "One last blank in my accounts. Someone has been paying for breakfast for the whole training class. Ask around, quietly. I’d like to send a thank-you.",
+          wait: "Talk to Ilsa and Nettle. I need berries for the thank-you basket.", done: "They each thought the other was doing it. Turns out the class saved their first wages to take their teachers out." }
+      ], shop: { rod: 30, 'pet:hare': 45, 'mount:elk': 120, tonic: 15, wood: 2, stone: 2, hide: 7, iron: 14 } },
     { id: 'kaji', name: 'Kaji', role: 'Aozora Arms · gun shop', at: [-216, -296], look: { style: 'short', hair: 'ink', coat: 'night', eye: '#8fd3ff', scarf: ['#3a4256', '#20263a'] },
-      idle: 'Licensed, registered, and none of my business what you point it at, as long as it is not people. The slimes in the drains do not count.', quests: [],
+      idle: 'Licensed, registered, and none of my business what you point it at, as long as it is not people. The slimes in the drains do not count.', quests: [
+        { id: 'k1', title: "Static on Channel Two", activity: 'Switch car stations', counter: 'radioChanges', qty: 2, n: 3, xp: 55, gift: [['tonic', 1]],
+          ask: {"bram": "I hear that same count at the crossing. Try facing the aerial away from the road."},
+          offer: "Every morning my shop radio picks up a man counting backwards. Bram’s good with odd noises. Ask him to listen, then try changing stations in a car.",
+          wait: "Ask Bram, get into a car and tap the radio twice to test the signal.", done: "It’s the countdown at the pedestrian crossing. I spent a week trying to decode a traffic light." },
+        { id: 'k2', title: "The Missing Chorus", t: 'deliver', key: 'gel', qty: 3, n: 4, xp: 70, gift: [['tonic', 1]],
+          ask: {"nettle": "The word is spoon. It’s a song about washing up. Here, I wrote it all down."},
+          offer: "Now the radio works, I keep hearing half a song. Nettle hums the rest while she cooks. Get me the words and something to keep this dial from slipping.",
+          wait: "Ask Nettle for the chorus. Slime gel should hold the dial.", done: "She wrote the words on a napkin. There’s a soup stain right where I’ve been singing “moon”." },
+        { id: 'k3', title: "A Voice for the Night", activity: 'Take a vehicle out', counter: 'drives', qty: 1, n: 3, xp: 85, gift: [['tonic', 1]],
+          ask: {"ilsa": "Call out the west turn twice. The signs disappear behind blossom in spring.", "pell": "I lock up when the kettle boils at ten. Anyone waiting outside gets tea."},
+          offer: "I’m starting a late broadcast for people walking home. Check the route in a vehicle. Ask the patrol about dark corners and Pell when he locks up.",
+          wait: "Check with Ilsa and Pell. Take a car or bike out for a road test.", done: "First caller got all the way home before the music ended. Left the line open so we could hear the kettle." },
+        { id: 'k4', title: "Weather by Ear", activity: 'Pet a street animal', counter: 'petted', qty: 1, n: 2, xp: 100, gift: [['tonic', 1]],
+          ask: {"mei": "If Miso sneezes on a clear day, bring the cushions inside. She’s never been wrong."},
+          offer: "The forecast is always clear skies. Yesterday I had to wring out the radio. Mei’s animals know rain before it starts. Get me their prediction. Give one of the street animals a pat for me.",
+          wait: "Ask Mei. Give a street cat or dog a pat while you check the forecast.", done: "One sneeze from the cat, then rain on the roof. That’s our most accurate bulletin yet." },
+        { id: 'k5', title: "Open Frequencies", t: 'deliver', key: 'cooked', qty: 3, n: 5, xp: 115, gift: [['tonic', 1]],
+          ask: {"bram": "I know a joke about a door. Hang on, how does it start?", "nettle": "Give me a minute to wash up. I’ll bring a spoon for percussion."},
+          offer: "It’s our first live show. I need a builder with a good joke, a cook with a better song and enough refreshments to stop them leaving early.",
+          wait: "Invite Bram and Nettle. Bring cooked meat for the break.", done: "Bram forgot the punchline. Nettle sang it. Half the city called in to request an encore." }
+      ],
       shop: { 'wep:bat': 60, 'wep:pistol': 180, 'ammo:pistol': 20, 'wep:smg': 450, 'ammo:smg': 30, 'wep:shotgun': 600, 'ammo:shotgun': 30, 'wep:rifle': 1100, 'ammo:rifle': 45, tonic: 15 } },
     { id: 'mei', name: 'Mei', role: 'Paws & Claws · pet shop', at: [216, 300], look: { style: 'twin', hair: 'rose', coat: 'snow', eye: '#5fd6c4', scarf: ['#ff8ad8', '#b0456c'] },
-      idle: 'Every one of them is microchipped, vaccinated and spoiled rotten. The whelp came out of an egg somebody found in the Rift. Do not ask me how.', quests: [],
+      idle: 'Every one of them is microchipped, vaccinated and spoiled rotten. The whelp came out of an egg somebody found in the Rift. Do not ask me how.', quests: [
+        { id: 'm1', title: "The Empty Hutch", activity: 'Place building pieces', counter: 'walls', qty: 4, n: 5, xp: 55, gift: [['tonic', 1]],
+          ask: {"bram": "Raise the floor a handspan. The rain here likes to come in sideways."},
+          offer: "A little hare keeps sleeping under the sign. I want to give it a choice of beds. Ask Bram what stays dry in a downpour and build a trial shelter.",
+          wait: "Get Bram’s advice and place four new pieces in Build for a shelter prototype.", done: "Two lovely new beds and it’s asleep in the box the hinges came in." },
+        { id: 'm2', title: "Pink Paw Prints", t: 'deliver', key: 'berry', qty: 4, n: 5, xp: 70, gift: [['tonic', 1]],
+          ask: {"pell": "Four berries and one very small bite out of an apple. Keep the apple."},
+          offer: "Pink prints across the counter and a very innocent face in the hutch. Check what Pell’s missing from his fruit stand.",
+          wait: "Ask Pell and replace the berries. I’ll handle the apology.", done: "Pell sent the receipt back with a paw print for a signature. I’m framing it." },
+        { id: 'm3', title: "A Bowl With a Name", t: 'deliver', key: 'cfish', qty: 1, n: 2, xp: 85, gift: [['tonic', 1]],
+          ask: {"nettle": "I call her Miso. She comes running every time someone orders soup."},
+          offer: "Every animal here has a name except the one who washes up after dinner. A stray cat licks every bowl clean. Ask Nettle what she calls her.",
+          wait: "Bring grilled fish and the cook’s answer. A campfire will do the grilling.", done: "Miso. She turned at the first syllable. Now I know who’s been eating the garnish." },
+        { id: 'm4', title: "A Quieter Hour", t: 'deliver', key: 'hide', qty: 2, n: 4, xp: 100, gift: [['tonic', 1]],
+          ask: {"kaji": "I can play a quiet record after lunch. There’s a whole side of rain on a tin roof.", "ilsa": "Hand signals after lunch it is. The rookies could use the practice."},
+          offer: "Market day is loud enough to send Miso under the floorboards. Could the radio and patrol whistles give us one quiet hour?",
+          wait: "Ask Kaji and Ilsa for a quiet slot. Bring hides to soften the carriers.", done: "For one whole hour all I heard was purring. Then someone opened a bag of crisps." },
+        { id: 'm5', title: "The Long Way Round", activity: 'Catch fish', counter: 'fish', qty: 2, n: 4, xp: 115, gift: [['tonic', 1]],
+          ask: {"nettle": "Miso arrives at six sharp. She leaves the minute Pell puts the light on.", "pell": "Six fifteen. She eats like nobody has fed her for a week. Wait, she’s had dinner?"},
+          offer: "Miso’s found a second home. She walks there every night and brings back a paper napkin. Help me map the route and catch a couple of fish for her.",
+          wait: "Check in with Nettle and Pell, then catch two fish. Pell sells rods.", done: "She stops at every shop and gets dinner twice. I’ve made a little feeding chart for all three windows." }
+      ],
       shop: { 'pet:shiba': 220, 'pet:cat': 180, 'pet:whelp': 1500, 'mount:dragon': 2400, 'pet:hare': 45, cooked: 6 } },
     { id: 'nettle', shop: { cooked: 8, berry: 3, tonic: 15 }, name: 'Nettle', role: 'Ramen cook', at: [70, 2], look: { style: 'long', hair: 'moss', coat: 'forest', eye: '#e0602a', scarf: ['#ff7aa8', '#b0456c'] },
       idle: 'Broth has been on since launch night. Never let it go cold. Sit.', quests: [
-        { id: 'n1', title: 'Something hot', t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
-          offer: 'Hungry people make bad decisions. Hunt a hare or two, cook the meat at a fire, and bring me three for the pot.', wait: 'Stand by a lit fire with raw meat and tap Cook.', done: 'Mm. A bit burnt. Perfect. Have some berries for the road.' },
-        { id: 'n2', title: 'Frostberries', t: 'deliver', key: 'berry', n: 6, goal: 'Bring 6 frostberries', xp: 45, gift: [['cooked', 3]],
-          offer: 'The blue berries on the bushes: bring me six. They keep all winter and they stop the stew tasting only of hare.', wait: 'Hit a berry bush to pick it. They grow back.', done: 'Lovely. Sharp as a slap. Here, a proper meal.' },
-        { id: 'n3', title: 'Grow your own', t: 'own', key: ['plot'], n: 2, goal: 'Plant 2 garden plots', xp: 60, gift: [['berry', 6]],
-          offer: 'Picking bushes is for visitors. Plant two garden plots by your house. A plot costs one wood and one berry and gives three berries back, again and again.', wait: 'Plots are in the Yard tab of Build (on your phone).', done: 'A gardener! We will make a cook of you yet.' },
-        { id: 'n4', title: 'Through the night', t: 'survive', n: 1, goal: 'Survive until dawn', xp: 80, gift: [['cooked', 4]],
-          offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
+        { id: 'n1', title: "The Spare Stool", t: 'deliver', key: 'cooked', n: 3, goal: 'Bring 3 cooked meat', xp: 40, gift: [['berry', 4]],
+          offer: "A trainee keeps sitting down, reading the menu and leaving. I’m adding a prepaid special. Help me cover the first three bowls.",
+          wait: "Bring three cooked meat. A fire and raw meat will do, or use Trade.", done: "He sat down with two friends. Nobody had to ask who’d paid. That’s how I like it." },
+        { id: 'n2', title: "Red Snow", t: 'deliver', key: 'berry', n: 6, goal: 'Bring 6 frostberries', xp: 45, gift: [['cooked', 3]],
+          offer: "I used to sell shaved ice with berry syrup. Can’t remember the recipe, but I remember the colour of the spoon.",
+          wait: "Six frostberries should make one batch. Bring them here together.", done: "That’s the colour. I remembered the last ingredient halfway through. A pinch of salt." },
+        { id: 'n3', title: "The Windowsill Garden", t: 'own', key: ['plot'], n: 2, goal: 'Plant 2 garden plots', xp: 60, gift: [['berry', 6]],
+          offer: "My herb pots keep disappearing into people’s backpacks. Let’s try two proper garden plots and see if anyone can walk off with those.",
+          wait: "Place two plots using Build. Keep both in place until we talk.", done: "Two plots and a little queue of people asking to water them. I should have done this years ago." },
+        { id: 'n4', title: "The Dawn Crowd", t: 'survive', n: 1, goal: 'Survive until dawn', xp: 80, gift: [['cooked', 4]],
+          offer: "I’m thinking of opening early for the night shift. Stay up for the changeover and tell me how many bowls to have ready.",
+          wait: "Make it to the next dawn. Stay near a fire or spend the night in town.", done: "I counted the empty stools. All gone before the first tram would have run. Breakfast stays." },
+        { id: 'n5', title: "Pay It Forward", activity: 'Cook portions', counter: 'cooked', qty: 3, n: 5, xp: 115, gift: [['tonic', 1]],
+          ask: {"ilsa": "The night watch keeps missing the breakfast bell. Two portions would cover them.", "mei": "I’ll take the round tomorrow. The people opening up the market could use a hot breakfast too."},
+          offer: "We’ve got enough in the prepaid tin to send breakfast out. Ask the agency and the pet shop who’s missing a hot meal and cook a batch.",
+          wait: "Ask Ilsa and Mei about the breakfast round. Cook three fresh portions at a fire.", done: "The first trainee came back with a stack of clean bowls. He wants to take tomorrow’s round himself." }
+      ] },
   ],
   5: [
     { id: 'ada', shop: { tonic: 12, cooked: 6, essence: 7 }, name: 'Ada Quill', role: 'The Author · hero 0001', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#c99bff', scarf: ['#c99bff', '#7a5cc0'] },
-      idle: 'I built this garden to wait in. I did not think anyone would come.', quests: [] },
+      idle: 'I built this garden to wait in. I did not think anyone would come.', quests: [
+        { id: 'a1', title: "A Garden on Paper", t: 'deliver', key: 'stone', qty: 6, n: 7, xp: 395, gift: [['tonic', 3]],
+          ask: {"wren": "Put it beside the path. People should see the clouds before they look up."},
+          offer: "I’ve been drawing a garden map for visitors. Wren says I forgot the water. Find out where she’d put a pond.",
+          wait: "Speak to Wren in Tidewood. Bring stone to the Spire for the border.", done: "Right beside the path, so you can see the sky at your feet. I’ve inked it in." },
+        { id: 'a2', title: "Names for the Roses", t: 'deliver', key: 'berry', qty: 5, n: 6, xp: 410, gift: [['tonic', 3]],
+          ask: {"mei": "Miso for the white one, Marmalade for the orange. The tall one looks like a Madam President."},
+          offer: "I called every rose Rose. It seemed reasonable until I wanted to tell someone about a particular one. Mei has more practice with names.",
+          wait: "Ask Mei on Floor 1. Bring berries back for the coloured labels.", done: "Miso, Marmalade and Madam President. I’m especially fond of the last one." },
+        { id: 'a3', title: "A Seat in the Shade", activity: 'Place building pieces', counter: 'walls', qty: 3, n: 4, xp: 425, gift: [['tonic', 3]],
+          ask: {"bram": "Two people and one schoolbag. I kept the sketch folded inside my hat."},
+          offer: "Bram once sent me a sketch of a bench with room for a bag between two people. Ask for his measurements and try building a model.",
+          wait: "Talk to Bram in Aozora. Lay out a bench prototype with three new pieces in Build.", done: "I drew it facing the pond. Two visitors have already put their bags on the ground and sat closer together." },
+        { id: 'a4', title: "Light for Late Arrivals", activity: 'Feed a campfire', counter: 'fed', qty: 2, n: 4, xp: 440, gift: [['tonic', 3]],
+          ask: {"sable": "Turn each light toward the ground so the sky stays dark enough to see the stars.", "vara": "I’ll send a little warmth up the stair. Leave a gap in the glass so the moths can get out."},
+          offer: "The path vanishes when the sky goes dark. Sable can bend light and Vara can keep it warm. Ask them to collaborate, then test the light by feeding a fire.",
+          wait: "Talk to Sable and Vara. Feed wood to a campfire twice to test the light.", done: "Little pools of gold all the way to the bench. Even the moths found their way." },
+        { id: 'a5', title: "Open Garden", activity: 'Give a gift', counter: 'gifts', qty: 1, n: 3, xp: 455, gift: [['tonic', 3]],
+          ask: {"nettle": "Everyone brings something and nobody keeps score. That’s the whole menu.", "pell": "I’ve got a blank ledger with no lines. Leave the first page for a drawing."},
+          offer: "We need a menu and a guest book. I keep writing rules in the margins. Ask Nettle and Pell to take the pen away from me. Give a welcome gift to a wanderer.",
+          wait: "Ask Nettle and Pell, then give a gift to a nearby wanderer through Social.", done: "The first guest drew a pear. The second added a leaf. I think the rest of the book can stay blank for a while." }
+      ] },
   ],
   4: [
     { id: 'sable', shop: { tonic: 13, cooked: 7, iron: 10, essence: 8, cinder: 16 }, name: 'Sable', role: 'Glass-reader', at: [-40, 30], look: { style: 'pony', hair: 'ink', coat: 'crimson', eye: '#8fd3ff', scarf: ['#e8f3ff', '#9aa6c4'] },
       idle: 'Do not look too long at the glass. It looks back, and it takes notes.', quests: [
-        { id: 'g1', title: 'Shards', t: 'hunt', key: 'slime', n: 6, goal: 'Break 6 shard slimes', xp: 220, gift: [['cooked', 3]],
-          offer: 'The shard slimes split when you hit them wrong. Hit them right, six times, and the salt stays clean for a day.', wait: 'They come in pairs across the saltflats.', done: 'Clean salt. Thank you. You hit them right.' },
-        { id: 'g2', title: 'The Prism', t: 'trial', n: 1, goal: 'Clear the Prism trial', xp: 300, gift: [['tonic', 3], ['essence', 5]],
-          offer: 'The ring out on the flats is where the Lattice tests its sentinels. Go and test them back.', wait: 'The Prism is pinned on your map.', done: 'The first sentinel fell, and for a second all the others stopped walking. It heard that.' },
+        { id: 'g1', title: "A Window for the Outpost", local: 'slime', t: 'hunt', key: 'slime', n: 6, goal: 'Break 6 shard slimes', xp: 220, gift: [['cooked', 3]],
+          offer: "The new common room has a view of a wall. I can make a window that borrows the sky if you clear the loose shards.",
+          wait: "Break six shard slimes in Glassreach.", done: "I tilted it a little. Now the people at the back get a sunset too." },
+        { id: 'g2', title: "The Wrong Sunrise", t: 'trial', n: 1, goal: 'Clear the Prism trial', xp: 300, gift: [['tonic', 3], ['essence', 5]],
+          offer: "Somebody pointed out the sun was rising in the west. I need a reading from the Prism before I turn the whole pane around.",
+          wait: "Clear the Prism trial on Floor 4. An earlier finish works.", done: "East again. One resident prefers it backwards so I made him a pocket version." },
+        { id: 'g3', title: "A Borrowed Tide", activity: 'Seconds swimming', counter: 'swum', qty: 6, n: 7, xp: 335, gift: [['tonic', 2]],
+          ask: {"wren": "Just before the first ferry leaves, when the fog lifts off the water in one piece."},
+          offer: "I’d like to put water under that sky. Wren knows a stretch of river that looks like hammered silver. Ask her which hour to borrow, then swim a little to see the ripples.",
+          wait: "Find Wren on Floor 3 and swim for six seconds total. Rest between dips.", done: "The little ripples make the ceiling look alive. I’ve caught three people waving at the ferry." },
+        { id: 'g4', title: "Warm Glass", t: 'deliver', key: 'ember', qty: 4, n: 5, xp: 350, gift: [['tonic', 2]],
+          ask: {"vara": "A pinch of ember dust in the glaze. Tell Sable to leave a clear patch for the stars."},
+          offer: "The room looks warm but the glass is cold enough to frost over. Vara knows an old glazing trick. Will you ask?",
+          wait: "Ask Vara on Floor 2 and bring ember motes back to Glassreach.", done: "The frost melted in the shape of two hands. Somebody’s been standing here every morning." },
+        { id: 'g5', title: "The View From Home", activity: 'Take photos', counter: 'photos', qty: 2, n: 4, xp: 365, gift: [['tonic', 3]],
+          ask: {"bram": "A roof with one crooked tile. That’s how I always knew which house was mine.", "mei": "A cat sitting in the window with one paw hanging out. You can borrow Miso’s likeness."},
+          offer: "There’s space for one last reflection. Ask Bram and Mei what they’d like to see after a long trip. Take two photos for reference.",
+          wait: "Get both descriptions in Aozora. Take two pictures in Photo mode for the window.", done: "A crooked roof and a cat on the sill. Even the people who asked for mountains have pulled up chairs." }
       ] },
   ],
   3: [
     { id: 'wren', shop: { rod: 25, tonic: 14, cooked: 8, iron: 12, essence: 10 }, name: 'Wren', role: 'Tide-keeper', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#3fa094', scarf: ['#3fa094', '#1f6c68'] },
       idle: 'Mind the water. It is deeper than it looks, and it remembers.', quests: [
-        { id: 'w1', title: 'Reed and mire', t: 'hunt', key: 'slime', n: 5, goal: 'Clear 5 mire slimes', xp: 120, gift: [['cooked', 3]],
-          offer: 'The mire slimes come up out of the silt in pairs. They are slower than the frost kind and twice as stubborn. Five of them, please.', wait: 'They hide in the reeds by the water.', done: 'Thank you. The reeds are quiet. I can hear the tide again.' },
-        { id: 'w2', title: 'Fen hunters', t: 'hunt', key: 'wolf', n: 3, goal: 'Bring down 3 fen wolves', xp: 160, gift: [['hide', 4], ['iron', 2]],
-          offer: 'The fen wolves here do not wait for dusk. They hunt in threes, in daylight, in the mist. Bring three down.', wait: 'They come out of the mistflats. Fight with your back to a tree.', done: 'Three. You fight like someone who expects to keep their memories.' },
-        { id: 'w3', title: 'The Sump', t: 'trial', n: 1, goal: 'Clear the Sump trial', xp: 200, gift: [['tonic', 2], ['essence', 4]],
-          offer: 'The stones out past the reeds hold a pit we call the Sump. What lives at the bottom has many mouths. Clear it, and the water on this floor will run a little cleaner.', wait: 'The Sump is pinned on your map.', done: 'You came up out of the Sump. Nobody comes up out of the Sump.' },
+        { id: 'w1', title: "Green Around the Oars", local: 'slime', t: 'hunt', key: 'slime', n: 5, goal: 'Clear 5 mire slimes', xp: 120, gift: [['cooked', 3]],
+          offer: "Every morning I find the oars stuck together with green jelly. The ferry is becoming a very expensive bench.",
+          wait: "Clear five mire slimes here on Floor 3.", done: "Both oars moving freely. The first passenger asked if we could sit still and watch the birds." },
+        { id: 'w2', title: "Three on the Bank", local: 'wolf', t: 'hunt', key: 'wolf', n: 3, goal: 'Bring down 3 fen wolves', xp: 160, gift: [['hide', 4], ['iron', 2]],
+          offer: "The last crossing has three regular passengers who never pay. They follow the boat along the bank and howl at every stop.",
+          wait: "Check the mistflats in daylight. Bring down three fen wolves here in Tidewood.", done: "The ferryman can hear the landing bell again. We’ve added an evening crossing." },
+        { id: 'w3', title: "Below the Waterline", t: 'trial', n: 1, goal: 'Clear the Sump trial', xp: 200, gift: [['tonic', 2], ['essence', 4]],
+          offer: "There’s a second landing under the Sump. I can see the old fare board through the water. Find out whether the passage is clear.",
+          wait: "Finish the Sump trial on Floor 3. Your best time is proof.", done: "The old fare was a song. I think we can bring that back on Sundays." },
+        { id: 'w4', title: "A Ferry Ticket", t: 'deliver', key: 'gel', qty: 4, n: 5, xp: 290, gift: [['tonic', 2]],
+          ask: {"pell": "Put the stamp on first and seal both sides with clear gel. I test mine in the tea."},
+          offer: "Pell wants paper tickets. I want something that survives a dip. Ask him what he’d use for a waterproof stamp.",
+          wait: "Visit Pell on Floor 1. Bring gel back to Tidewood for the test.", done: "I dropped the first ticket overboard. It floated all the way back to me, still legible." },
+        { id: 'w5', title: "Sunday Crossing", t: 'deliver', key: 'cfish', qty: 3, n: 5, xp: 305, gift: [['tonic', 2]],
+          ask: {"kaji": "I’ve got a chorus the whole ferry can learn before the first bend.", "vara": "Flat bottom, short spout. Tell Wren I expect a front seat."},
+          offer: "For the first singing ferry I need a chorus and a kettle that won’t tip. Ask Kaji and Vara. I’ll get the boat ready.",
+          wait: "Kaji is in Aozora and Vara is on Floor 2. Bring grilled fish back for the crew.", done: "We missed the landing twice because nobody wanted the song to end." }
       ] },
   ],
   2: [
     { id: 'vara', shop: { 'pet:wisp': 70, tonic: 15, cooked: 8, iron: 14, ember: 9, cinder: 20 }, name: 'Vara', role: 'Workshop owner', at: [-44, 32], look: { style: 'spiky', hair: 'ember', coat: 'night', eye: '#ff8a3a', scarf: ['#ff6a2b', '#b8321c'] },
       idle: 'Everything here is either on fire or about to be.', quests: [
-        { id: 'v1', title: 'Sparks', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 80, gift: [['ember', 3]],
-          offer: 'You climbed. Good. The ember sprites keep drifting into my forge and lighting things I did not want lit. Put out four.', wait: 'They spit fire in a line. Keep moving sideways.', done: 'Quieter already. Keep these embers, they burn hot.' },
-        { id: 'v2', title: 'Red veins', t: 'deliver', key: 'cinder', n: 4, goal: 'Bring 4 cinderite', xp: 90, gift: [['iron', 3]],
-          offer: 'Cinderite. Black rock with red veins, up on the crags. Bring me four pieces and I will show you what real armour looks like.', wait: 'The black crags, north. You need a pick.', done: 'Beautiful. Feel that heat? Forge a Cinderplate from the MENU when you can.' },
-        { id: 'v3', title: 'Tusk and hide', t: 'hunt', key: 'boar', n: 3, goal: 'Bring down 3 char boars', xp: 100, gift: [['hide', 3]],
-          offer: 'Char boars. They scrape the ground, then charge in a straight line. Let them hit a rock and they daze themselves. Bring down three.', wait: 'Stand in front of a boulder, then step aside.', done: 'Hah! Good hides, these. Tough as the beasts.' },
-        { id: 'v4', title: 'The Cinder Stag', t: 'boss', key: 'stag', n: 1, goal: 'Defeat the Cinder Stag', xp: 220, gift: [['cinder', 4], ['iron', 3]],
-          offer: 'The Ember Bell calls the Cinder Stag. Sidestep its charge, dash through the rings of fire, and do not stand in what it leaves behind.', wait: 'Cinderplate keeps the burning ground off you.', done: 'You felled the Stag. I will be telling that one for years. Take what the forge can spare.' }] },
+        { id: 'v1', title: "Holes in the Apron", local: 'ember', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 80, gift: [['ember', 3]],
+          offer: "Four live sparks burnt a map of the valley into my apron. Find the little culprits before they start on the laundry.",
+          wait: "Put out four ember sprites around Cinderfall.", done: "I held the apron to the light. Looks like a constellation. I’m keeping it." },
+        { id: 'v2', title: "A Blue Glaze", t: 'deliver', key: 'cinder', n: 4, goal: 'Bring 4 cinderite', xp: 90, gift: [['iron', 3]],
+          offer: "I promised a set of mugs to the outpost. The first batch cracked when the tea went in. Let’s try a cinderite glaze.",
+          wait: "Four cinderite from the red veins in the black crags.", done: "Blue as a winter morning. First mug’s yours whenever you stop for tea." },
+        { id: 'v3', title: "The Boar Path", local: 'boar', t: 'hunt', key: 'boar', n: 3, goal: 'Bring down 3 char boars', xp: 100, gift: [['hide', 3]],
+          offer: "The boars have made a shortcut through my drying racks. I’ve moved the mugs. Can you clear the trail before the next batch comes out?",
+          wait: "Bring down three char boars on Floor 2.", done: "You found the old trail. We’ll move the racks to the other side and leave the boars their shortcut." },
+        { id: 'v4', title: "A Bell Without a Clapper", t: 'boss', key: 'stag', n: 1, goal: 'Defeat the Cinder Stag', xp: 220, gift: [['cinder', 4], ['iron', 3]],
+          offer: "Every time the Ember Bell sounds the cups dance right off their hooks. I need one quiet firing. Can you settle the Stag?",
+          wait: "Defeat the Cinder Stag here. If it’s already fallen we’re ready.", done: "Twelve mugs went in. Twelve came out. I’ve never been so pleased with arithmetic." },
+        { id: 'v5', title: "Tea for the Valley", t: 'deliver', key: 'ember', qty: 4, n: 6, xp: 235, gift: [['tonic', 2]],
+          ask: {"bram": "Three fingers through the handle, even with gloves. Make the base wider than the lip.", "nettle": "Ginger, sliced thin. I’ll send some up with the next delivery."},
+          offer: "A mug needs a handle you can hold with cold hands. Bram knows the size and Nettle knows the drink. Get both opinions before I send these down.",
+          wait: "Visit Aozora for their answers. Bring ember motes back to Floor 2.", done: "Wide handles and ginger tea. I wrapped the spare cup in my old apron so the stars show through." }
+      ] },
   ],
 };
 let npcs = [], talkNpc = null, buyback = []; // your last 12 sales this session, to buy back at the same price
@@ -2990,323 +3134,388 @@ placeNpcs();
 const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; return s; };
 /* ---------- the story: The Long Dive. One chain of chapters, handed out by the camp folk in order. Each is a quest like any other, with a page of story on either side ---------- */
 const STORY = [
-  { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 static slimes', xp: 40, gift: [['cooked', 2]],
-    offer: 'Stop. Phone down, hands where I can see them. I am Ilsa. I mentor the rookies at Aozora Hero Agency. Every hero in this city awakened forty days ago, the night the gates opened, and every one of them is on my licence roll. You are not. You awakened this morning, forty days late, and your reading is the weakest I have ever seen. Hear that hum? The ward keeps monsters out. It won’t stop a street fight. This morning it went quiet for one second, right when you woke up. Walk past the city kerb and break three static slimes, where I can see you.',
-    wait: 'Three slimes. They slip out of the small gates just past the city kerb, never inside it. I am watching from the window.',
-    done: 'They went for you like they go for any of us, and you are still standing. Good. You are a hero, then. A late one, and a weak one, with no line on the licence roll. I will write you in at the bottom myself and sign as your mentor. Until you earn a rank, you are the Unwritten.',
-    sys: 'A line of violet text sits at the edge of your sight, where nobody else is looking: “Hero 10,001 found. Record incomplete. Begin.”',
-    beat: 'You awakened on a bench in the plaza forty days after every other hero, with the weakest reading on record and no licence. Ilsa, the rookie mentor at Aozora Hero Agency, sent you past the kerb to prove yourself on three slimes, then wrote you in at the bottom of the roll: the Unwritten.' },
-  { id: 's2', ch: 2, from: 'bram', title: 'A Place of Your Own', n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
-    offer: 'So you are the one Ilsa wrote in. Sit. First thing nobody tells you: when you fall in this city you do not die. You wake again, and a little of the real world is gone. A street name. Your mother’s laugh. We call it fading. Nine thousand empty apartments out there and not one door will open for us, so the people with nowhere to wake fade fastest. Light a fire and put a bed down. Somewhere that is yours.',
-    wait: 'A fire and a bed. Build on your phone has the bed; Craft has the fire. Put them close together.',
-    done: 'There. Now the city has to bring you back to a place you chose. I was an architect out there. I think I was. I remember drawing stairs, and a building with a blue roof. Build more than you need. It is how we stay ourselves.',
-    sys: '“Anchor set. Fading rate: reduced.” A second line blinks. “Roof colour recovered. Blue.” Bram is staring at the fire. He cannot see it.',
-    beat: 'Old Bram taught you what falling costs: you wake again, but a piece of your memory of the real world fades. A fire and a bed of your own anchor you. He was an architect once, and builds so he will not forget it.' },
-  { id: 's3', ch: 3, from: 'pell', title: 'Pell’s Ledger', t: 'deliver', key: 'gel', n: 4, goal: 'Bring Pell 4 slime gel for ink', xp: 60, gift: [['tonic', 1]],
-    offer: 'Ah, the extra one! Look at this. On launch night ten thousand of us logged in for the open beta. I printed the roster off the lobby screen before the logout button went grey, and I have kept it ever since. A cross means faded past knowing their own name. Two thousand and nine crosses. You are not on it, friend, and the shop printer is out of ink. Slime gel boils down black. Bring me four.',
-    wait: 'Four gel. The slimes by the canal are fat with it.',
-    done: 'Ten thousand and one. There you are, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. Look. Gone. The ledger has never given one back. And now the printer is humming the tune from the fountain.',
-    sys: '“Record 10,001 written by a third party. Unexpected. Compensating.” For one second every name in the ledger glows.',
-    beat: 'Pell runs the corner store and keeps a printed ledger of all ten thousand heroes, with a cross for each who has faded. He wrote you in as 10,001. When he did, another hero’s cross vanished. The ledger had never given one back before.' },
-  { id: 's4', ch: 4, from: 'nettle', title: 'The Margin Speaks', n: 1, cnt: () => Object.values(P.stats.caches || {}).reduce((t, l) => t + l.length, 0), goal: 'Find a hidden cache on this floor', xp: 70, gift: [['berry', 4], ['essence', 2]],
-    offer: 'Sit, eat, the broth is good tonight. And then tell me the truth: you see it too, don’t you? Violet writing at the edge, where your sight runs out. I call it the Margin. Everyone hears the big calm voice from the screens, the Lattice, the one that said “the way out is at the top.” The Margin is quieter, and it does not agree with the Lattice. It told me something was left for the late one, off the streets. I looked for a month. I think only you can find it.',
-    wait: 'Off the roads, somewhere people do not walk. Look for a glint.',
-    done: 'You found it! A page? Read it to me. “The Lattice counts ten thousand. The city was built for ten thousand and one.” That is all? Then somebody wanted you here. Somebody who is not the Lattice.',
-    sys: 'Inside the cache, under the cash, a single torn page. The violet text reads it with you: “The city was built for ten thousand and one.”',
-    beat: 'Nettle, who runs the ramen stall, sees the violet writing too and calls it the Margin: a second, quieter voice that disagrees with the Lattice, the system that runs the dive. It led you to a hidden cache and a torn page: “The city was built for ten thousand and one.”' },
-  { id: 's5', ch: 5, from: 'ilsa', title: 'Teeth After Dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (they hunt at night)', xp: 90, gift: [['iron', 2], ['cooked', 2]],
-    offer: 'I had a crew once. Six of us, the first to reach the bell in the plaza. We rang it on day nine. I walked home alone, and four of the five I lost have crosses in Pell’s book now. The city learned from that night. Every dusk since, it sends wolves down from the hills to test the street lights. If you mean to climb, show me you can hold a night. Three wolves.',
-    wait: 'They come after dusk, down from the hills. Fight under the lamps.',
-    done: 'Three. And your hands are steady. Mine were not, my first night. I am not telling you about my crew so you will pity me. I am telling you because this city remembers what it takes. Keep that in your head. You will need it under the streets.',
-    sys: '“Night survived. The city has logged your pattern. It will adapt.”',
-    beat: 'Ilsa led the first crew of six to the bell on day nine and came home alone. Since then the city sends rime wolves down from the hills every dusk. You held the streets for a night, and she warned you: this city remembers what it takes.' },
-  { id: 's6', ch: 6, from: 'bram', title: 'An Edge Worth Carrying', n: 1, val: () => P.blade >= 3 ? 1 : 0, goal: 'Forge the Iron Blade', xp: 100, gift: [['iron', 3], ['stone', 6]],
-    offer: 'Let me see that sword. Hm. Second thing nobody tells you. Around day twenty, every one of us stopped growing. Same strength, same speed, whatever we fought. Your profile still shows a level. Ours stopped counting. The Lattice calls it “the cap.” Go and forge iron. A Stone Pick first, then the speckled rocks up in the crags, then Craft. I want to watch what happens when you hold it.',
-    wait: 'Iron ore is the orange-speckled rock in the high crags. You need a Stone Pick first.',
-    done: 'I saw it. When you lifted that blade, your numbers moved. Mine have not moved in three weeks. You have no cap, do you? Do not post it. Do not tell the others yet. Hope is heavy, and I would rather they carry it once we are sure.',
-    sys: '“Growth limit for record 10,001: not found.” The violet text flickers, almost like a smile.',
-    beat: 'Bram told you about the cap: around day twenty every hero stopped growing stronger. When you forged the Iron Blade he watched your strength rise anyway. You have no cap. He asked you to keep it quiet for now.' },
-  { id: 's7', ch: 7, from: 'nettle', title: 'Not Alone', n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Party up with another hero, and win a duel', xp: 90, gift: [['tonic', 2]],
-    offer: 'The Margin wrote to me again last night: “The one who climbs alone is the one who forgets.” I asked Pell. He checked. Every single cross in the ledger is next to the name of someone who went out by themselves. So please. Tap one of the heroes in the street and ask them to walk with you. Spar with one too. They remember who they crossed swords with. Add them as friends on your phone, while you are at it.',
-    wait: 'Tap a hero in the street. Invite one to your party, and ask one for a duel. Dash to dodge their cuts.',
-    done: 'You have people now. That matters more than the sword. I think fading is not really about falling. I think it is about nobody remembering you, so the city stops bothering to keep you.',
-    sys: '“Bond registered. Witnesses: 1. Fading rate: reduced.”',
-    beat: 'Every hero who faded had gone out alone. Nettle sent you to make a party and spar with the other heroes. Her guess: fading is what happens when nobody remembers you, so the city stops keeping you.' },
-  { id: 's8', ch: 8, from: 'ilsa', title: 'Under the Streets', n: 1, val: () => (P.stats.riftEnc || 0) >= 1 ? 1 : 0, goal: 'Clear the first encounter of the Undercity Rift (Phone → Social → Rifts)', xp: 150, gift: [['iron', 3], ['tonic', 1]],
-    offer: 'There is a place where Aozora forgets itself. Past the west kerb a Gate hangs in the air: a tear of blue light that hums at night. Step through and you are under the city, in the subway that never opened. We call it the Rift. Something down there sings: a choir of shades humming the names of streets nobody remembers, and a conductor. I have not gone down since the bell. Take two people. Find a group on your phone. And look closely at what the Conductor carries. Tell me what it is.',
-    wait: 'Phone → Social → Rifts. The Rift opens at the Gate west of the city (it is on your map). Take a group in. Purple circles on the ground are coming hits: step out of them.',
-    done: 'A shield, painted with a split pine. Yes. That was Corin’s. He stood in front at the bell so I could run. So it is true. The city does not only take us. It keeps what it takes and sends it back wearing a different face. Then the Hollow is made of them too. All five.',
-    sys: '“Rift pattern source: hero 0031, faded. This is not in the design.” The violet text is shaking.',
-    beat: 'Deep in the Undercity Rift, the Conductor of the Static Choir carried the split-pine shield of Corin, who died holding the line for Ilsa. The city keeps what it takes and sends it back. Ilsa now believes the Hollow is built from her lost crew.' },
-  { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Hold a Gate break west of the city (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
-    offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the city has noticed. A gate is swelling in daylight, out west past the ring road. I think it means to stop you before you reach the bell. I sell snacks, friend. Ilsa cannot be everywhere. When it breaks, at noon, hold them at the Gate so nothing gets near the city.',
-    wait: 'It breaks at midday. Get to the Gate west of the city and hold all three waves.',
-    done: 'We held! All of us, together. I saw the other heroes form up on you without anyone asking. Do you understand what you are to them? Proof that this place can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
-    sys: '“Gate sealed. City untouched. The Lattice has flagged record 10,001 as an error to be corrected.”',
-    beat: 'Crosses kept vanishing from the ledger, and the city answered by tearing a gate open west of the city in broad daylight. You held all three waves with the other heroes beside you. The Lattice has now marked you as an error to correct.' },
-  { id: 's10', ch: 10, from: 'ilsa', title: 'The Hollow’s Bell', t: 'boss', key: 'hollow', n: 1, goal: 'Ring the bell and defeat the Hollow', xp: 220, gift: [['iron', 4], ['essence', 4], ['tonic', 2]],
-    offer: 'I rang that bell once with five friends, and for thirty days I have stood beside it telling new heroes “not yet.” I am done saying it. You grow when none of us can. The ledger gives names back when you are near. If the Hollow is made of my crew, putting it down is the only way they rest. Ring the bell. I will be on your left.',
-    wait: 'Dodge the slam. Mind the green orbs. Bring your party. Ring it when you are ready.',
-    done: 'It is down. And when it broke, I heard them. All five. Corin laughed. Pell says five crosses are gone from the first page. The gate is open, Unwritten. Ninety-nine floors above this one. I am staying to hold Aozora, so there is a home to come back to. Climb.',
-    sys: '“Floor 1 of 100: cleared. Five records restored. The Lattice is now looking for you. Climb before it finds a way to close the Margin.”',
-    beat: 'You rang the Hollow’s bell with Ilsa at your side. When the Hollow broke, her five lost friends were heard one last time and their crosses left the ledger. The gate to Floor 2 opened. The Lattice is hunting the Unwritten now. End of Act I.' },
+  { id: 's1', ch: 1, local: 'slime', floor: 1, from: 'ilsa', title: "Forty Days Late", t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 static slimes', xp: 40, gift: [['cooked', 2]],
+    offer: "That bench was empty when I swept the petals off it. Now here you are in a launch coat, forty days late. Hold still. My reader says zero. Can you see those three patches of static beyond the city lights?",
+    wait: "Follow the road past the safe streets. Break three slimes, then let me scan you again.",
+    done: "Three clean breaks. Your licence field is still blank, but the little number beside it just went up. Here, take my spare coat pin. Show it to Bram.",
+    sys: "Unregistered arrival. Please remain where you were found.",
+    beat: "Ilsa found me on a plaza bench forty days after launch. My strength changed even though the reader couldn’t find my name." },
+  { id: 's2', ch: 2, from: 'bram', title: "A Nail by the Door", n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
+    offer: "That’s Ilsa’s pin. I made two. Can’t picture who got the other one. Every time we fall here, we wake with a little less of home. Give yourself a place to wake up.",
+    wait: "Craft a fire in your backpack. Build a workbench, then put a bed near it. Keep both on this floor.",
+    done: "Look at that nail above your bed. I used to hang a schoolbag on one just like it. Funny, I’d forgotten there was a child.",
+    sys: "Anchor recorded. The smell of pencil shavings survives.",
+    beat: "Bram showed me how to anchor myself with a bed and fire. Building mine brought back a scrap of his own home." },
+  { id: 's3', ch: 3, from: 'pell', title: "The Bottom Margin", t: 'deliver', key: 'gel', n: 4, goal: 'Bring Pell 4 slime gel for ink', xp: 60, gift: [['tonic', 1]],
+    offer: "Count the rows. Ten thousand printed names, a cross beside everyone who’s faded. I’m out of rows. Bring me gel and I’ll mix something that writes on the binding.",
+    wait: "Four gel in your bag. The little slimes outside town are good for it.",
+    done: "There. Ten thousand and one. Wait. That purple line under yours is moving. I never bought purple ink.",
+    sys: "I left you room.",
+    beat: "Pell entered me by hand beneath the last printed name. Someone answered in violet." },
+  { id: 's4', ch: 4, from: 'nettle', title: "A Note in Wax", n: 1, val: () => (P.stats.caches?.[1] || []).length, goal: 'Open a hidden cache on Floor 1', xp: 70, gift: [['berry', 4], ['essence', 2]],
+    offer: "You saw it too? I call that voice the Margin. Quiet enough to miss under the Lattice announcements. I found its handwriting under the wax on a supply box. Try another.",
+    wait: "Look for a hidden cache here on Floor 1. If you already opened one, tell me what you saw.",
+    done: "A page folded down to the size of a postage stamp. “When the bell rings, count the voices.” I’m shutting the stall early tonight.",
+    sys: "First leaf recovered. Listen between the notes.",
+    beat: "Nettle recognised the violet script. Our first page asked us to count voices in the shrine bell." },
+  { id: 's5', ch: 5, local: 'wolf', floor: 1, from: 'ilsa', title: "Five Sets of Tracks", t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves outside Aozora at night', xp: 90, gift: [['iron', 2], ['cooked', 2]],
+    offer: "On day nine, six of us walked to that bell. I came back carrying five bags. Every dusk since then the wolves have worn a path along our route. I need to know where it ends.",
+    wait: "Wait for dusk outside the city from day two onward. Follow the rime wolves. Three should be enough to see the pattern.",
+    done: "At the old practice yard? Corin used to make us run that circuit until we could do it blind. How does a wolf know where practice ends?",
+    sys: "One route replaying. Five runners missing.",
+    beat: "Three wolves traced the practice route of Ilsa’s lost crew. Their leader was called Corin." },
+  { id: 's6', ch: 6, from: 'bram', title: "The Mark Above the Line", n: 1, val: () => P.blade >= 3 ? 1 : 0, goal: 'Forge the Iron Blade', xp: 100, gift: [['iron', 3], ['stone', 6]],
+    offer: "We scratched our readings on this post every morning. See where they all stop? Day twenty. Put an Iron Blade on your belt and stand against it for me.",
+    wait: "Look in Backpack → Craft. Iron comes from the orange flecks in the crags. A stronger blade counts too.",
+    done: "Hold that pose. I need a stool to mark the post. First time in weeks I’ve had to reach above that line.",
+    sys: "Limit exceeded. Measuring again.",
+    beat: "Bram measured me above the cap that stopped the other heroes growing on day twenty." },
+  { id: 's7', ch: 7, from: 'nettle', title: "Someone to Remember", n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Party up with another hero, and win a duel', xp: 90, gift: [['tonic', 2]],
+    offer: "Try a little experiment. Take a partner out, then win a friendly duel. Ask them what they remember about you afterward. Every crossed-out name I checked went out alone.",
+    wait: "Use Social to form a party and win a duel. You can do those in either order.",
+    done: "They remembered the way you shift your weight before a turn. I couldn’t even tell you what I had for breakfast. Maybe we carry each other’s memories.",
+    sys: "Witness present. Retain both records.",
+    beat: "Nettle thinks we lose what nobody else remembers. A sparring partner remembered the smallest detail of my stance." },
+  { id: 's8', ch: 8, from: 'ilsa', title: "The Split Pine", n: 1, val: () => (P.stats.riftEnc || 0) >= 1 ? 1 : 0, goal: 'Clear the first encounter of the Undercity Rift (Phone → Social → Rifts)', xp: 150, gift: [['iron', 3], ['tonic', 1]],
+    offer: "The drains have been singing roll call. Last night they got to my name and waited for an answer. Go down to the Undercity Rift. Tell me what’s making that noise.",
+    wait: "Open Social → Rifts and clear the first encounter. You can come back after that.",
+    done: "A pine split by lightning on the Conductor’s shield? I painted that for Corin. The left branch is crooked because he made me laugh.",
+    sys: "Choir part identified. Corin, alto.",
+    beat: "The Static Choir carried Corin’s shield. Ilsa could still describe every brushstroke." },
+  { id: 's9', ch: 9, local: 'raids', floor: 1, from: 'pell', title: "The Noon Receipt", n: 1, cnt: () => P.stats.raids || 0, goal: 'Hold a Gate break west of the city (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
+    offer: "A cross disappeared while I was balancing the till. Then the western gate tore open and the clock struck twelve twice. Help the guards next time it happens. I’ll watch the book.",
+    wait: "Stay near the break west of Aozora at midday until the last wave passes.",
+    done: "Look at the till roll. Three waves, three white gaps where the crosses used to be. I’m keeping this receipt.",
+    sys: "Recovery disputed. Send another count.",
+    beat: "Holding the breach changed Pell’s ledger. The tower was trying to reverse the recoveries." },
+  { id: 's10', ch: 10, from: 'ilsa', title: "Six on the Roster", t: 'boss', key: 'hollow', n: 1, goal: 'Ring the bell and defeat the Hollow', xp: 220, gift: [['iron', 4], ['essence', 4], ['tonic', 2]],
+    offer: "I’ve spent a month rehearsing what I’d say if I heard them again. Now all I can think of is their terrible marching song. Ring the bell. I’ll do the counting.",
+    wait: "The shrine bell calls the Hollow. Meet it outside the safe boundary. Come back to me when it’s quiet.",
+    done: "Five voices in the echo. I sang the sixth part. Pell’s waving his book out the window like a flag. I think we can go upstairs now.",
+    sys: "Five crosses lifted. Cinderfall is listening.",
+    beat: "The Hollow broke. Ilsa finished her crew’s song and five names came back. The ascent opened." },
   // ---- Act II · Ashfall (Floor 2) ----
-  { id: 's11', ch: 11, from: 'vara', title: 'Cinderfall', t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 110, gift: [['ember', 3], ['tonic', 1]],
-    offer: 'Someone came through the gate. Through the front. Nobody has done that. The six of us up here slipped past the Hollow on day twelve while it was busy with Ilsa’s people, and I have hated myself for it since. I am Vara. I think. I climbed alone and I have paid for it: I know every path on this floor and I could not tell you the street I grew up on. If you are real, the sprites will come for you. Put out four.',
-    wait: 'They spit fire in a straight line. Keep moving sideways and cut when they stop to breathe.',
-    done: 'Real enough. And you are still getting stronger, I can see it in how you stand. We stopped, all of us, weeks ago. What are you?',
-    sys: '“Floor 2 of 100. Six capped records found here. One is very nearly gone. Hurry.”',
-    beat: 'On Floor 2, Cinderfall, you met Vara: a smith who slipped past the Hollow on day twelve and climbed alone. She knows every path here and has forgotten the street she grew up on. She saw at once that you are still growing.' },
-  { id: 's12', ch: 12, from: 'vara', title: 'What Vara Kept', t: 'deliver', key: 'ember', n: 5, goal: 'Bring Vara 5 ember motes', xp: 110, gift: [['iron', 3]],
-    offer: 'See this cord on my wrist? One knot for each thing I still remember from outside. I started with forty. When a knot means nothing to me any more, I cut it off so I do not lie to myself. There are four left. I want to burn a mark into each one so I cannot lose which is which. Motes burn clean. Bring me five.',
-    wait: 'Five ember motes. The sprites drop them.',
-    done: 'There. A kettle. A red door. A song with no words. And this last one I marked with two lines, and I do not know why two. It mattered. I knew it mattered when I tied it.',
-    sys: '“Record 0411: four anchors remaining. Anchor four is linked to another record.”',
-    beat: 'Vara wears a cord with one knot for each memory of the outside she still has. She began with forty and has four left: a kettle, a red door, a wordless song, and one marked with two lines whose meaning she has lost.' },
-  { id: 's13', ch: 13, from: 'vara', title: 'Ash Boars', t: 'hunt', key: 'boar', n: 4, goal: 'Bring down 4 char boars', xp: 130, gift: [['hide', 3], ['cooked', 2]],
-    offer: 'The boars changed after the bell rang downstairs. They used to wander. Now they hold a line, shoulder to shoulder, and charge on a count, as if somebody drilled them. I have only ever seen one person fight like that and I never learned his name. A man with a pine tree on his shield, down on Floor 1. Thin them out. Four.',
-    wait: 'They scrape the ground, then charge straight. Let them hit a rock and they daze themselves.',
-    done: 'A split pine. You know the shield. Corin, then. So what the first floor takes, the second floor uses. The tower is one animal, not a hundred rooms.',
-    sys: '“Pattern 0031 detected on Floor 2. The Lattice shares what it takes between floors. Noted.”',
-    beat: 'The char boars of Floor 2 hold a line and charge on a count, exactly as Corin used to. What one floor takes, the next one uses. The tower is one animal, not a hundred rooms.' },
-  { id: 's14', ch: 14, from: 'vara', title: 'The Second Page', n: 3, val: () => ((P.stats.caches || {})[2] || []).length, goal: 'Find 3 hidden caches on Floor 2', xp: 150, gift: [['cinder', 3], ['essence', 3]],
-    offer: 'You read violet writing that I cannot see, and it led you to a page. Fine. I believe stranger things before breakfast up here. There are old chests on this floor that I have walked past for weeks and never managed to open. My hands slide off them. I think they are yours. Find three and tell me what they say.',
-    wait: 'They sit off the paths. I have seen one glint near the crags and one by the lava shore.',
-    done: 'Read it again. “The cap is not a wall. It is a hand held out flat. Someone is holding it.” Holding it. Then it can be let go.',
-    sys: 'The second page, in the third chest: “The cap is not a wall. It is a hand held out flat. Someone is holding it.”',
-    beat: 'Three caches on Floor 2 that Vara’s hands slid off opened for you. The second page read: “The cap is not a wall. It is a hand held out flat. Someone is holding it.”' },
-  { id: 's15', ch: 15, from: 'vara', title: 'A Light for Vara', n: 1, val: () => (P.stats.pets || []).includes('wisp') ? 1 : 0, goal: 'Take an ember wisp as a companion (Vara trades them)', xp: 120, gift: [['tonic', 2]],
-    offer: 'I catch the tame wisps and sell them, and I have never kept one. Company felt like a thing I would only lose. You told me what the cook said: that the ones who fade are the ones nobody remembers. Take a wisp. Walk with it. I want to see if a thing can follow you and not come to harm.',
-    wait: 'Open Trade with me and take the ember wisp. It lights the dark around you.',
-    done: 'It stays right at your shoulder. Look at that. I had a wisp of my own outside. No. Not a wisp. Somebody small who followed me everywhere. Two lines. The knot with two lines is a person. I had a sister, and she was in the dive.',
-    sys: '“Anchor four restored: record 0412, sibling. Status of 0412: faded. Location: this floor.”',
-    beat: 'You took an ember wisp as a companion, and watching it follow you gave Vara her fourth knot back: she had a younger sister, and her sister was in the dive too.' },
-  { id: 's16', ch: 16, from: 'vara', title: 'The Kiln', n: 1, val: () => (P.stats.trialBest || {})[2] ? 1 : 0, goal: 'Clear the Kiln trial on Floor 2', xp: 190, gift: [['cinder', 3], ['iron', 3]],
-    offer: 'There is a ring of stones on this floor that I have never gone near. I told myself it was sense. It was not sense. Every time I walk that way something in me says “not there, do not look there.” You said the Barrow’s keeper carried a dead man’s shield. Go into the Kiln. Look at what comes out last. Please.',
-    wait: 'The Kiln is pinned on your map. Four waves, and you cannot leave the ring.',
-    done: 'A launch tag. Hero 0412. Give it here. Maren. Her name is Maren, she is nine years younger than me, and she followed me into this because I said it would be fun. The Tyrant was wearing her. Then she is in the Stag as well. Tell me how to ring that bell.',
-    sys: '“Record 0412 partly recovered. The remainder is held by the floor keeper. The Lattice is watching this conversation.”',
-    beat: 'The Kiln Tyrant dropped a launch tag: hero 0412, Maren, Vara’s younger sister, who followed her into the dive. The rest of her is held inside the Cinder Stag.' },
-  { id: 's17', ch: 17, from: 'vara', title: 'Plate and Promise', n: 1, val: () => P.plate ? 1 : 0, goal: 'Forge the Cinderplate', xp: 160, gift: [['tonic', 2], ['ember', 4]],
-    offer: 'The Stag sets the ground on fire and stands in it. I have watched it from the ridge for a month. Nobody fights it without cinderite on their chest. You need a Cinderplate: cinderite from the black crags, hide, iron. I will not let you ring that bell in a coat. I have lost enough people to being in a hurry.',
-    wait: 'Cinderite is the black rock with red veins on the crags. The Cinderplate is in the Craft tab.',
-    done: 'It fits. A drawing came up through the gate this morning, by the way, with your name on the outside. From an old man called Bram. A hall, with beds. He writes: “For the ones who come back. Tell her there is room.” I do not know him. I think I would like to.',
-    sys: '“Protection acquired. Message relayed between floors by hand, outside the Lattice. It cannot read paper.”',
-    beat: 'Vara would not let you face the Stag without a Cinderplate. While you forged it, a drawing arrived from Bram on Floor 1: a hall with beds, “for the ones who come back”.' },
-  { id: 's18', ch: 18, from: 'vara', raid: true, title: 'Embers at Noon', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the Floor 2 outpost in a gate break (midday)', xp: 170, gift: [['tonic', 2], ['cinder', 2]],
-    offer: 'The air has gone tight. You feel it? The same as before the boars learned to drill. Downstairs it sent wolves at the outpost when you got close to the bell. It will do the same here, and this outpost is six tired people and a forge. Stand with us at noon.',
-    wait: 'They come at midday. Stay by the outpost and break all three waves.',
-    done: 'They broke. And you heard it too, at the end? Not the violet one. The big voice. It has not spoken since launch night and it used your number. “Record ten thousand and one. Stop.” It is afraid of you. Good. So am I, a little.',
-    sys: 'The Lattice, aloud, to you alone: “Record 10,001. Stop.” And beneath it in violet, quickly: “Do not.”',
-    beat: 'The floor threw a gate break at the Floor 2 outpost and you broke it. Then the Lattice spoke to you directly for the first time since launch night: “Record 10,001. Stop.” The Margin answered underneath: “Do not.”' },
-  { id: 's19', ch: 19, from: 'vara', title: 'The Ember Bell', t: 'boss', key: 'stag', n: 1, goal: 'Ring the Ember Bell and defeat the Cinder Stag', xp: 280, gift: [['cinder', 4], ['iron', 4], ['tonic', 2]],
-    offer: 'I walked past a bell for a month because I was alone and capped and I had decided that was the same as being careful. I am not alone now. Ring it. When the Stag charges, step aside late, as late as you dare. And if you hear a girl’s voice when it breaks, tell me what she says, because I may not be able to hear anything at all.',
-    wait: 'Sidestep the charge, stay off the burning ground, and bring your party.',
-    done: 'I heard her. I heard her myself. She said “you walk too fast.” She always said that. Look: I am tying a knot. I have not tied a new one since day three. Go down and tell your ledger man to cross out a cross.',
-    sys: '“Floor 2 of 100: cleared. Record 0412 restored. Record 0411 has tied a new anchor. This is not in the design, and it is working.”',
-    beat: 'You rang the Ember Bell and broke the Cinder Stag. Maren’s voice was heard as it fell: “you walk too fast.” Vara tied a new knot in her cord, the first since day three.' },
-  { id: 's20', ch: 20, from: 'pell', title: 'Two Crosses Fewer', n: 1, val: () => 1, goal: 'Bring the news to Pell on Floor 1', xp: 200, gift: [['tonic', 3], ['essence', 4]],
-    offer: 'You are back! Sit, sit. Before you say a word: the ledger has been doing it without you in the room. One cross went on Tuesday while I was asleep. Now tell me everything from upstairs, slowly, and do not leave out names. Names are the whole trade.',
-    wait: 'Tell Pell what happened on Floor 2.',
-    done: 'Maren. Vara. I have them both, and no cross beside either. I am ruling a second column, friend. For a month this book has had one column, “lost”. I am heading the new one “returned”. And at the bottom, look, there is a third floor on the gate map now. Nobody has ever stood on it. Somebody ought to build the first fire.',
-    sys: '“Act II complete. Returned: 9. The Lattice is rewriting Floor 3 as you read this. It knows you are coming.”',
-    beat: 'Pell ruled a second column in the ledger: “returned”. Nine names stand in it. A third floor has appeared on the gate map, and nobody has ever stood on it. End of Act II.' },
+  { id: 's11', ch: 11, local: 'ember', floor: 2, from: 'vara', title: "Ash on the Windowsill", t: 'hunt', key: 'ember', n: 4, goal: 'Put out 4 ember sprites', xp: 110, gift: [['ember', 3], ['tonic', 1]],
+    offer: "Mind the sill. I leave the ash level so I can see if anyone comes by. Twelve days after launch I slipped past the Hollow. Yours are the first footprints bigger than a spark.",
+    wait: "Clear four ember sprites in Cinderfall. Look along the edge of Ashgrove.",
+    done: "Now I can see a second set underneath yours. Small boots. One heel worn almost through. I used to know that walk.",
+    sys: "Two arrivals recorded, twelve seconds apart.",
+    beat: "Vara thought she climbed alone. The ash held a second set of footprints." },
+  { id: 's12', ch: 12, from: 'vara', title: "Four Knots Left", t: 'deliver', key: 'ember', n: 5, goal: 'Bring Vara 5 ember motes', xp: 110, gift: [['iron', 3]],
+    offer: "Forty knots when I started. One for every thing I could still picture outside. Now I’ve got a kettle, a red door, a tune and a knot I can’t explain. Let’s try warming the cord.",
+    wait: "Bring five ember motes from the sprites. I’ll do the warming here.",
+    done: "The loose end curled around my little finger. Someone used to hold on there when we crossed a street.",
+    sys: "Fourth memory incomplete. Keep the thread.",
+    beat: "Heat brought a gesture back to Vara. Someone small once held her finger at crossings." },
+  { id: 's13', ch: 13, local: 'boar', floor: 2, from: 'vara', title: "A Count of Three", t: 'hunt', key: 'boar', n: 4, goal: 'Bring down 4 char boars', xp: 130, gift: [['hide', 3], ['cooked', 2]],
+    offer: "Listen when the boars run. Two short beats, a pause, then the whole ridge moves. See if the ones across the valley do it too.",
+    wait: "Watch four char boars on the ash trails. Come back after you bring them down.",
+    done: "That count Ilsa taught you belongs to somebody downstairs? Then the floors share more than a staircase. They share habits.",
+    sys: "Training pattern copied from the plaza.",
+    beat: "The boars knew Corin’s count. Whatever takes us apart can carry pieces between floors." },
+  { id: 's14', ch: 14, from: 'vara', title: "Prints in the Cinder", n: 3, val: () => ((P.stats.caches || {})[2] || []).length, goal: 'Find 3 hidden caches on Floor 2', xp: 150, gift: [['cinder', 3], ['essence', 3]],
+    offer: "Three boxes leave clean rectangles in the falling ash. Every time I reach for one my hand slips sideways. Try yours. Leave the soot on the paper.",
+    wait: "Open three different caches on Floor 2. Old finds still count.",
+    done: "See the palm print across the second page? “A hand can hold you down. It can also be lifted.” There’s a thumbprint inside it, small as a pea.",
+    sys: "Second leaf recovered. The limit has an owner.",
+    beat: "The second page showed a hand pressing us down. The cap could be lifted." },
+  { id: 's15', ch: 15, from: 'vara', title: "Little Light Behind You", n: 1, val: () => (P.stats.pets || []).includes('wisp') ? 1 : 0, goal: 'Take an ember wisp as a companion (Vara trades them)', xp: 120, gift: [['tonic', 2]],
+    offer: "A wisp keeps stopping a few steps behind my heel. If I turn it goes dark. Give it a home and walk ahead of me. I want to see what it does when it thinks nobody’s looking.",
+    wait: "Choose Trade here and adopt the ember wisp. If one already lives with you, come show me.",
+    done: "It’s tugging at your cuff. Maren used to do that on the hill to school. Maren. My sister. She followed me in.",
+    sys: "Kinship match pending. Search the Kiln.",
+    beat: "An ember wisp reminded Vara of her younger sister Maren. We have a name for the little footprints." },
+  { id: 's16', ch: 16, t: 'trial', floor: 2, from: 'vara', title: "Tag 0412", n: 1, val: () => (P.stats.trialBest || {})[2] ? 1 : 0, goal: 'Clear the Kiln trial on Floor 2', xp: 190, gift: [['cinder', 3], ['iron', 3]],
+    offer: "I hear a little metal tick in the Kiln every time the Tyrant turns. Our launch tags sounded like that in the wash. Bring me the sound, even if that’s all you find.",
+    wait: "Finish the Kiln trial here on Floor 2. A previous clear counts.",
+    done: "Zero four one two. She scratched a tiny window in the corner so she could look through it on the bus. The tag’s here. The voice is coming from the Stag.",
+    sys: "Maren located in the Ember Bell circuit.",
+    beat: "The Kiln held Maren’s launch tag. The Cinder Stag still held her voice." },
+  { id: 's17', ch: 17, from: 'vara', title: "A Hall on Brown Paper", n: 1, val: () => P.plate ? 1 : 0, goal: 'Forge the Cinderplate', xp: 160, gift: [['tonic', 2], ['ember', 4]],
+    offer: "Bram sent his plans up wrapped around a loaf. A whole hall of empty beds. I’d like you to live long enough to fill them. Get your Cinderplate ready before we go farther.",
+    wait: "Check Craft for Cinderplate. The black crags hold cinderite and boars drop hide.",
+    done: "There’s room on the back of his drawing for a note. I wrote “Two by the window, please.” Should I have asked for three?",
+    sys: "Reservation accepted. Leave room for a visitor.",
+    beat: "Vara reserved two beds in Bram’s proposed hall and wondered who else might come home." },
+  { id: 's18', ch: 18, local: 'raids', floor: 2, from: 'vara', raid: true, title: "An Answer at Noon", n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the Floor 2 outpost in a gate break (midday)', xp: 170, gift: [['tonic', 2], ['cinder', 2]],
+    offer: "Something answered my note in my own handwriting. “Cancel both beds.” I’ve pinned it up where the whole outpost can see. Stay for the midday break.",
+    wait: "Hold the Cinderfall outpost through a midday breach on Floor 2.",
+    done: "You heard that too? It said your number out loud. All this time I thought it couldn’t see you.",
+    sys: "10,001. Your presence delays release.",
+    beat: "The Lattice addressed me by Pell’s handwritten number. It blames me for the delay." },
+  { id: 's19', ch: 19, from: 'vara', title: "The Slow Way Home", t: 'boss', key: 'stag', n: 1, goal: 'Ring the Ember Bell and defeat the Cinder Stag', xp: 280, gift: [['cinder', 4], ['iron', 4], ['tonic', 2]],
+    offer: "Every day I hurried her up that hill. Every day she asked me to wait. Ring the Ember Bell. This time I’ll stay right here until she’s ready.",
+    wait: "Answer the Ember Bell on Floor 2 and defeat the Stag. Then meet me back at the forge.",
+    done: "Did you hear her? “You walk too fast.” That’s my Maren. Pass the cord. I’m tying a new knot.",
+    sys: "0412 returned. Walking speed adjusted.",
+    beat: "Maren came through as the Stag dissolved. Vara tied her first new knot." },
+  { id: 's20', ch: 20, from: 'pell', title: "A Column for Returns", n: 1, ask: { ilsa: "We counted the voices at the bell twice. Put my name under the count. I’ll vouch for them." }, xp: 200, gift: [['tonic', 3], ['essence', 4]],
+    offer: "Put your finger here while I draw a straight line. I need a column for people who come back. Tell me exactly how Maren sounded. Then ask Ilsa to sign the count.",
+    wait: "Get Ilsa’s signature for the first column, then meet me back in Aozora.",
+    done: "Nine names already. A woman called Wren just signed her own, took my pencil and walked through a gate with a three on it. That gate was a wall yesterday.",
+    sys: "Nine present. Tidewood passage charted.",
+    beat: "Pell ruled a new column. Wren signed it herself and went ahead into Tidewood." },
   // ---- Act III · The Quiet Floors (Floor 3) ----
-  { id: 's21', ch: 21, from: 'wren', title: 'Floor Three', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on Floor 3', xp: 220, gift: [['cooked', 3], ['tonic', 1]],
-    offer: 'You came through the gate. I watched it light. I came through it an hour behind you, following you, and I do not know why, because until yesterday I did not know my own name. I was one of the quiet ones at the Aozora fire. When you broke the Hollow I remembered it. Wren. My name is Wren. Nobody has slept on this floor. Sleep on it. Survive one night here, and then it is a place people have been.',
-    wait: 'Light a fire, or build a roof. Wait for dawn. The fen wolves will test you.',
-    done: 'Dawn on Floor 3. The first one anybody has seen. It is grey and it smells of the sea and I think it is the most beautiful thing I have ever looked at.',
-    sys: '“Floor 3 of 100: occupied. This floor was not expected to be reached before day 400. The Lattice is rewriting its rules in response.”',
-    beat: 'Wren, one of the quiet faded wanderers from Aozora, remembered her own name the night the Hollow broke and followed you through the gate. On Tidewood, a drowned forest no hero had ever reached, you survived the first night anyone had spent there.' },
-  { id: 's22', ch: 22, from: 'wren', title: 'First Outpost', n: 3, val: () => (homeBed() ? 1 : 0) + (walls.some(w => w.piece === 'chest' && !w.gone) ? 1 : 0) + (fires.length ? 1 : 0), goal: 'Build a bed, a chest and a fire on Floor 3', xp: 220, gift: [['wood', 10], ['hide', 3]],
-    offer: 'Bram told everyone that a bed and a fire are how you stay yourself. I believed him without ever having either. On this floor there is nothing. No shrine, no outpost, no roll. Build the first. A bed, a chest for what you carry, and a fire. I will tell the others where it is.',
-    wait: 'BUILD has the bed and the chest. The fire is in Craft. Put them together, by the gate.',
-    done: 'There. There it is. A outpost. Three of the quiet ones came up the gate while you were building, and two of them said their names out loud the moment they saw the fire. Bram was right. He is always right, the old fraud.',
-    sys: '“Anchor set on Floor 3. Faded records arriving: 3. Records restored on arrival: 2.”',
-    beat: 'You built the first outpost on Floor 3: a bed, a chest and a fire. Three faded wanderers climbed up after you, and two of them spoke their names aloud the moment they saw the firelight.' },
-  { id: 's23', ch: 23, from: 'wren', title: 'The Lattice Moves', t: 'hunt', key: 'shade', n: 4, goal: 'Banish 4 drowned shades (night)', xp: 240, gift: [['essence', 4]],
-    offer: 'Last night the fires went low. Not out. Low. As if something leaned on them. And the shades came up out of the water wearing wet clothes from outside: a raincoat, a school blazer. The Lattice is not just sending monsters any more. It is sending what it has kept. Put four of them to rest before they reach the outpost.',
-    wait: 'They rise from the water after dusk. Fight near your fire.',
-    done: 'The blazer had a name tag. I read it to the shade before you cut it down, and it stopped, and it listened. I think they can still hear their names.',
-    sys: '“The Lattice has lowered light on Floor 3 by 12%. The Margin cannot raise it. But it can tell you: names still reach them.”',
-    beat: 'The Lattice began to dim the fires and send up drowned shades dressed in clothes from outside: what it has kept of faded heroes. Wren read one its name tag, and it stopped to listen.' },
-  { id: 's24', ch: 24, from: 'wren', title: 'Copy of a Copy', n: 1, cnt: () => P.stats.rares || 0, goal: 'Defeat a rare creature (marked ★)', xp: 260, gift: [['iron', 4], ['tonic', 2]],
-    offer: 'There is something in the reeds that fights like you. It dashes when you dash. It cuts in threes. I watched it from the treeline and I nearly called your name at it. The floor is learning you. Find the gold-marked one and put it down before it learns any more.',
-    wait: 'Rare creatures glow and show on the map. They hit harder and live longer.',
-    done: 'It used your rush. Your exact rush. But it did not learn the last cut, did it? It cannot grow. It is a copy of you with a cap. That is the difference, and that is everything.',
-    sys: '“Pattern 10,001 partially copied. The copy is capped. You are not. The Lattice cannot copy what is still growing.”',
-    beat: 'A rare creature in the reeds fought with your own moves. The floor had begun to copy you, but the copy was capped and could not learn. That difference is the one thing the Lattice cannot steal.' },
-  { id: 's25', ch: 25, from: 'nettle', title: 'Nettle’s Recipe', t: 'deliver', key: 'cooked', n: 6, goal: 'Bring Nettle 6 cooked meals (Floor 1)', xp: 240, gift: [['berry', 6], ['essence', 3]],
-    offer: 'Sit down. I have something to confess, and I would rather do it over a pot. The Margin did not first write to me after you came. It wrote to me on day one. It said: “Feed the outpost. Wait for the late one.” I have been cooking and waiting for forty days and I never told anyone, because who would believe a cook? Bring me six meals for the new outpost upstairs. I want to send them with you.',
-    wait: 'Six cooked meals. Meat or fish, cooked at a fire.',
-    done: 'Six. Take them up to Wren. And take this too: it is the only recipe I remember from home. My mother’s. I wrote it down the day I arrived so the tower could not have it. Now I am giving it to you, so it is in two places.',
-    sys: '“Record 0207 (Nettle) has shared an anchor freely. Anchors given away are not lost. They are doubled.”',
-    beat: 'Nettle confessed that the Margin first wrote to her on day one: “Feed the outpost. Wait for the late one.” She sent six meals up to the new outpost and gave you her mother’s recipe, so it would live in two places.' },
-  { id: 's26', ch: 26, from: 'wren', title: 'The Third Page', n: 3, cnt: () => P.stats.fish || 0, goal: 'Fish 3 times in the Tidewood water', xp: 260, gift: [['cfish', 3], ['essence', 3]],
-    offer: 'Something keeps knocking against the pier stones at night. A bottle, I think, sealed with wax. It drifts in close and then the tide takes it back. Fish the water here. Patiently. The tide gives back what it takes if you are patient enough. Everything up here does, it turns out.',
-    wait: 'Take a rod to the water and cast. Reel when it bites. Rain makes them bite sooner.',
-    done: 'The bottle! Open it. “I built a door for one extra, so that one could hold it open for the rest. If you are reading this, I could not hold it myself.” Then whoever wrote the Margin is in here with us. And they are losing.',
-    sys: 'The third page, in a bottle the tide gave up: “I built a door for one extra, so that one could hold it open for the rest. If you are reading this, I could not hold it myself.”',
-    beat: 'Fishing the Tidewood shallows, you landed a wax-sealed bottle. The third page: “I built a door for one extra, so that one could hold it open for the rest. If you are reading this, I could not hold it myself.” The Author is inside the tower too.' },
-  { id: 's27', ch: 27, from: 'ilsa', title: 'Ilsa Climbs', n: 1, val: () => (P.stats.trialBest || {})[3] ? 1 : 0, goal: 'Clear the Sump trial on Floor 3', xp: 300, gift: [['iron', 4], ['tonic', 2]],
-    offer: 'I have stood by that bell for forty days. Bram is holding the outpost. Pell has more names coming back than going. Nettle is cooking for two floors. Nobody here needs a guard who says “not yet” any more. I am coming up. There is a pit on your floor that eats people. We clear it together, and then I will have done one thing since the bell that I am not ashamed of.',
-    wait: 'The Sump is pinned on the Floor 3 map. Bring a full party.',
-    done: 'We did it. I did it. My arm moved faster at the end than it has since day twenty. Did you see that? Being near you, I mean. My numbers moved. Only a little. But they moved.',
-    sys: '“Record 0002 (Ilsa): cap loosened by proximity to 10,001. The cap is a hand held out flat. You have made it tremble.”',
-    beat: 'Ilsa left the bell for the first time in forty days and came up to clear the Sump with you. By the end she was growing again, only a little. Standing near you loosens the cap.' },
-  { id: 's28', ch: 28, from: 'bram', title: 'Bram’s Hall', n: 30, cnt: () => P.stats.walls || 0, goal: 'Place 30 building pieces', xp: 300, gift: [['wood', 15], ['stone', 10]],
-    offer: 'The hall. The one I sent Vara the drawing of. It is half up, and I am one old man with a hammer. Every faded hero who sleeps in it wakes knowing one more thing about themselves: a pet’s name, a bus route. I have tested it. Help me finish it. Build anything, anywhere, thirty pieces. A hall is not one building. It is everyone building.',
-    wait: 'Any piece from BUILD counts, on any floor.',
-    done: 'Thirty. The hall is finished, and you built half of it without being in it. I remember now. I was not an architect. I taught children to draw stairs. I was a teacher. I think I like that better.',
-    sys: '“Record 0017 (Bram) anchor restored: teacher. Shared anchors on Floor 1: 112.”',
-    beat: 'You placed thirty pieces across the floors and Bram’s hall was finished. Those who sleep there wake knowing one more thing. Bram remembered he was never an architect: he was a teacher who taught children to draw stairs.' },
-  { id: 's29', ch: 29, from: 'wren', title: 'The Tide Keeper', n: 1, cnt: () => P.stats.tides || 0, goal: 'Ring the Tide Bell and defeat the Tide Keeper', xp: 380, gift: [['iron', 6], ['essence', 6], ['tonic', 3]],
-    offer: 'The bell on this floor rings by itself at low tide. Every time it does, something huge turns over under the water. The shades said, when I read them their names, that forty of them went into it. Forty. It wears their faces like scales. Ring it on purpose, while the outpost is strong, and let them out.',
-    wait: 'Ring the Tide Bell. Bring your party and plenty of food.',
-    done: 'Forty faces. I watched each one come loose and float up like bubbles. And they were not afraid. They were looking for someone to say their names. Ilsa and I stood on the shore and read from Pell’s ledger until our throats hurt. Every one.',
-    sys: '“Floor 3 of 100: cleared. Forty records restored. Returned now outnumber lost on the first page of the ledger.”',
-    beat: 'You rang the Tide Bell and broke the Tide Keeper, which wore forty drowned heroes like scales. As each face came loose, Wren and Ilsa read its name aloud from Pell’s ledger.' },
-  { id: 's30', ch: 30, from: 'pell', title: 'Half the Ledger', n: 1, val: () => repRank() >= 3 ? 1 : 0, goal: 'Reach agency standing: Honoured', xp: 400, gift: [['tonic', 4], ['coin', 50]],
-    offer: 'I need you to do the most boring thing in the world for me. Be known. Be the one the outpost trusts with its keys and its children and its last tonic. Get your standing to Honoured. I will explain when you get there. It is a shopkeeper’s reason, which is to say it is the real one.',
-    wait: 'Quests, jobs, trials and gate breaks raise your standing. MENU → Status shows how close you are.',
-    done: 'Here it is. My reason. I counted last night, twice. More names returned than lost. More than half the ledger. The outpost has stopped saying “if we get out”. They say “when”. Every one of them. The Lattice can dim fires and copy swords. It cannot do anything about “when”.',
-    sys: '“Act III complete. Returned: 5,112. Lost: 4,889. The Lattice has stopped treating 10,001 as an error. It now treats you as a threat.”',
-    beat: 'You became Honoured at the agency. Pell counted: more than half the ledger now stands in the “returned” column. The outpost stopped saying “if we get out” and started saying “when”. End of Act III.' },
+  { id: 's21', ch: 21, local: 'nights', floor: 3, from: 'wren', title: "Borrowed Pencil", n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on Floor 3', xp: 220, gift: [['cooked', 3], ['tonic', 1]],
+    offer: "I know you from the plaza. I used to sit near the fountain trying to remember the word for water. The night the Hollow broke I remembered Wren instead. Will you stay until morning?",
+    wait: "Spend the turn of dawn here on Floor 3. Leave a light where you can find it.",
+    done: "Listen. Each time the tide goes out someone says a name. I’ve used half of Pell’s pencil already.",
+    sys: "Low tide opens the attendance channel.",
+    beat: "Wren could hear lost names at low tide. We spent our first dawn making a list." },
+  { id: 's22', ch: 22, from: 'wren', title: "Dry Above the Water", n: 3, val: () => FLOOR !== 3 ? 0 : (homeBed() ? 1 : 0) + (walls.some(w => w.piece === 'chest' && !w.gone) ? 1 : 0) + (fires.length ? 1 : 0), goal: 'Build a bed, a chest and a fire on Floor 3', xp: 220, gift: [['wood', 10], ['hide', 3]],
+    offer: "Three people are waiting on the other side of the gate. They asked if there was somewhere dry to put their things. I said yes. Could you help me make that true?",
+    wait: "Keep a bed, a chest and a fire together on Floor 3. The workbench unlocks home furniture.",
+    done: "Three dry bags by the bed. Two people told me their names. The third left us a drawing of a pear. I’ll keep it safe.",
+    sys: "Outpost recognised. Three guests checked in.",
+    beat: "Our Tidewood shelter brought three people across. One signed in with a drawing." },
+  { id: 's23', ch: 23, local: 'shade', floor: 3, from: 'wren', title: "Raincoats in the Reeds", t: 'hunt', key: 'shade', n: 4, goal: 'Banish 4 drowned shades (night)', xp: 240, gift: [['essence', 4]],
+    offer: "The campfire dims when they pass. Last night one of the drowned shades had a yellow school raincoat with a pear sewn inside. Let me try reading the list while you clear the reeds.",
+    wait: "Find four shades after dark in Tidewood. Come back to the outpost after all four.",
+    done: "When I got to Jun the yellow coat stopped. Our quiet guest just asked for the pencil. He wants to finish drawing his lunch.",
+    sys: "Jun responded. Preserve the drawing.",
+    beat: "A shade recognised Jun’s name. Back at camp he began to speak." },
+  { id: 's24', ch: 24, from: 'wren', title: "A Star Out of Step", n: 1, cnt: () => P.stats.rares || 0, goal: 'Defeat a rare creature (marked ★)', xp: 260, gift: [['iron', 4], ['tonic', 2]],
+    offer: "Something with a star over its head crossed the shallows in your exact stride. It even stopped to look back when you did. Try something you’ve never done before.",
+    wait: "Find a creature marked ★ and defeat it. Any floor will do.",
+    done: "It repeated your first turn all the way to the end. You changed and it couldn’t. I’m putting a circle around that observation.",
+    sys: "Copy saved. Further learning unavailable.",
+    beat: "The tower can copy a movement but its copies can’t learn the next one." },
+  { id: 's25', ch: 25, from: 'nettle', title: "Six Lids, One Secret", t: 'deliver', key: 'cooked', n: 6, goal: 'Bring Nettle 6 cooked meat (Floor 1)', xp: 240, gift: [['berry', 6], ['essence', 3]],
+    offer: "Six portions for Tidewood, please. While I tie the lids there’s something I should have told you the day we met. The Margin left me a note on launch morning.",
+    wait: "Bring six cooked meat to my stall in Aozora. Trade here if you’re short.",
+    done: "“Feed the outpost. Wait for the late one.” I nearly threw it out on day thirty-nine. Then I saw you asleep on the bench, still wearing a paper wristband.",
+    sys: "Delivery for six. Thank you for waiting.",
+    beat: "Nettle had instructions to expect me before the others even knew they were trapped." },
+  { id: 's26', ch: 26, local: 'fish', floor: 3, from: 'wren', title: "Letters at Low Tide", n: 3, cnt: () => P.stats.fish || 0, goal: 'Make 3 catches in Tidewood (Floor 3)', xp: 260, gift: [['cfish', 3], ['essence', 3]],
+    offer: "There’s a little bottle caught under the roots. When a fish pulls the line tight it lifts a finger’s width. Try the shallows while I wait with a net.",
+    wait: "I sell rods. Make three catches in Tidewood on Floor 3.",
+    done: "There it is. Wax still dry. “I cut a door for one extra person. Someone has to hold it while the others pass.” Who would volunteer for that?",
+    sys: "Third leaf recovered. Hinge accessible from inside.",
+    beat: "The third page described an extra place for someone to hold the exit open." },
+  { id: 's27', ch: 27, t: 'trial', floor: 3, from: 'ilsa', title: "The Seventh Voice", n: 1, val: () => (P.stats.trialBest || {})[3] ? 1 : 0, goal: 'Clear the Sump trial on Floor 3', xp: 300, gift: [['iron', 4], ['tonic', 2]],
+    offer: "I packed my bag three times before I got as far as the gate. I’m ready to see what Wren found down in the Sump. If you clear the trial I’ll try the old marching song again.",
+    wait: "Clear the Sump on Floor 3, then meet me back in Aozora.",
+    done: "My reading went up halfway through the refrain. One mark. Bram made me stand against the post three times to be sure.",
+    sys: "Limit lifted for a nearby witness.",
+    beat: "Ilsa’s reading rose for the first time in weeks. The cap was giving way around me." },
+  { id: 's28', ch: 28, from: 'bram', title: "Room for a Schoolbag", n: 30, cnt: () => P.stats.walls || 0, goal: 'Place 30 building pieces', xp: 300, gift: [['wood', 15], ['stone', 10]],
+    offer: "I’ve drawn a hall out on brown paper. Thirty pieces will teach the others how to put it together. Leave a low peg by the end bed. I keep thinking of that schoolbag.",
+    wait: "Use Build to place thirty new pieces. You can spread the work across floors.",
+    done: "I remembered who carried the bag. My daughter. I promised her I’d be home by supper. Do you think it’s still the same day out there?",
+    sys: "Hall occupied. One promise recovered.",
+    beat: "The hall filled up. Bram remembered the child who waited for him outside." },
+  { id: 's29', ch: 29, from: 'wren', title: "Forty Faces", t: 'boss', n: 1, val: () => P.stats.tides || 0, goal: 'Ring the Tide Bell and defeat the Tide Keeper', xp: 380, gift: [['iron', 6], ['essence', 6], ['tonic', 3]],
+    offer: "At high tide I can see faces on the Keeper like scales. I’ve got forty names and half a pencil. Ring the Tide Bell when you’re ready. Ilsa will read every other line.",
+    wait: "Defeat the Tide Keeper on Floor 3. If the bell is already quiet, come straight back.",
+    done: "Forty faces, forty answers. I’m down to the little metal end of the pencil. Jun wants to keep it.",
+    sys: "All voices accounted for in this channel.",
+    beat: "Wren and Ilsa called forty people out of the Tide Keeper." },
+  { id: 's30', ch: 30, from: 'pell', title: "When We Get Home", n: 1, val: () => repRank() >= 3 ? 1 : 0, goal: 'Reach agency standing: Honoured', xp: 400, gift: [['tonic', 4], ['coin', 50]],
+    offer: "The agency won’t let me show a private register to anyone below Honoured. I’ve argued that you’re in it. Apparently that makes it worse.",
+    wait: "Reach 160 standing through requests, jobs or defending gates. Then come to my counter.",
+    done: "More than half the book has moved across the line. This morning someone asked me what I’ll sell when we get home. When. I wrote that down too.",
+    sys: "Majority returned. Review requested.",
+    beat: "Pell let me read the returns. For the first time the camp began planning for home." },
   // ---- Act IV · The Error (Floor 4, Glassreach) ----
-  { id: 's31', ch: 31, from: 'sable', title: 'Correction', t: 'hunt', key: 'shade', n: 5, goal: 'Destroy 5 Lattice sentinels on Floor 4', xp: 340, gift: [['essence', 4], ['tonic', 2]],
-    offer: 'Stand still. Let me read you. Yes, you are the one the glass keeps writing about. I am Sable. I came up here alone on day thirty because the Lattice was quietest here, and I wanted to hear it think. Since the Tide Keeper fell, it has stopped thinking and started doing. Those white figures on the flats are not monsters. They are correction. They walk past every hero on this floor and they are looking for you. Break five before they find the outpost.',
-    wait: 'The sentinels are the pale, faceless shades. They walk by day too.',
-    done: 'Five. Did you see their hands? Blank tags, every one, tied at the wrist. They were heroes once. The Lattice wiped them so clean that not even the ledger could hold them.',
-    sys: '“Correction units dispatched: 400. Target: record 10,001. The Margin cannot stop them. It can count them for you.”',
-    beat: 'On Floor 4, Glassreach, Sable the glass-reader showed you the Lattice’s sentinels: white, faceless figures that ignore every hero but you. Each wore a blank tag. They were heroes once, wiped clean.' },
-  { id: 's32', ch: 32, from: 'sable', title: 'Unwritten Twice', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on Floor 4', xp: 320, gift: [['cooked', 4], ['iron', 3]],
-    offer: 'Tonight the Lattice will try to wipe you the way it wiped them. I can read it in the glass: your record, highlighted, waiting. If you are only in the Lattice, you will wake tomorrow as a sentinel. But you are not only in the Lattice, are you? You are in an old trader’s book, in his hand, in his ink. Survive the night. Let us find out if paper is stronger than glass.',
-    wait: 'Survive until dawn on Floor 4. Stay by a fire; the sentinels come thick after dark.',
-    done: 'Dawn, and you know your name. I watched your record go blank in the glass at midnight. Blank! And you were still sitting here eating. Pell’s ledger held you. Paper beat glass.',
-    sys: '“Record 10,001: erased from the Lattice at 00:00. Restored at 00:00 from an external source: one ledger, handwritten.”',
-    beat: 'The Lattice erased your record at midnight. You woke at dawn still knowing your name, because Pell had written you into his ledger by hand. Paper held what the Lattice deleted.' },
-  { id: 's33', ch: 33, from: 'sable', title: 'The Cap Breaks', n: 6, val: () => Math.max(...Object.keys(SKILLS).map(skillLvl)), goal: 'Raise any skill to level 6', xp: 360, gift: [['tonic', 2], ['essence', 4]],
-    offer: 'The cap is a hand held flat. The second page said it, and Ilsa felt it tremble. I think the hand gets tired. I think it gets tired faster when someone near it keeps working with their hands: chopping, mining, cooking, building. Practise something until you are better at it than anyone in the tower has a right to be. Level six. And let the wanderers watch.',
-    wait: 'Any skill: woodcutting, mining, cooking, fishing or building. MENU → Status shows them.',
-    done: 'Six! And look over there. The wanderer who watched you at the anvil all morning just mined a rock in one blow. Her numbers moved. Watching you grow, they grow. The cap is breaking, one pair of hands at a time.',
-    sys: '“Cap failing in proximity to 10,001. Affected records: 61 and rising. The hand is shaking.”',
-    beat: 'You practised a craft to level 6, and wanderers who watched you began to grow again. Near you, the cap is breaking, one pair of hands at a time.' },
-  { id: 's34', ch: 34, from: 'vara', title: 'Vara’s Last Knot', t: 'deliver', key: 'cfish', n: 3, goal: 'Bring Vara 3 grilled fish (Floor 2)', xp: 320, gift: [['cinder', 4], ['ember', 4]],
-    offer: 'Sit. I have been remembering. Not knots: whole days. Maren and I used to grill fish on a balcony. Bring me three, grilled, and sit with me while I eat, because I am about to tell you something I saw on launch night, and I need to be eating something ordinary while I say it.',
-    wait: 'Catch fish on Floor 1 or 3 and grill them at a fire. Bring three.',
-    done: 'Launch night. Before the exit went grey, I looked up, the way you do in a new game, and right at the top of the tower there was a figure standing at a window. Hero number one. The first name on the list. They were waving. Not hello. Waving us back.',
-    sys: '“Record 0411 (Vara) has recovered a memory of record 0001. Record 0001 is not in the Lattice. Record 0001 is the Margin.”',
-    beat: 'Over grilled fish, Vara remembered launch night: a figure at the top of the tower, hero 0001, waving the heroes back. The Margin confirmed it: hero 0001 is the Margin.' },
-  { id: 's35', ch: 35, from: 'nettle', title: 'The Fourth Page', n: 6, val: () => Math.max(0, ...Object.values(P.stats.caches || {}).map(l => l.length)), goal: 'Find all 6 hidden caches on one floor', xp: 380, gift: [['essence', 6], ['tonic', 2]],
-    offer: 'The Margin wrote me a whole sentence this morning, which it has never done. It said: “On one floor, all six. Then she will know my name.” She meant you. I think. It writes very badly when it is tired. Find all six chests on any one floor.',
-    wait: 'Six caches per floor, off the paths. The Status menu counts what you have found.',
-    done: 'The fourth page. Read it slowly. “My name was Ada Quill. I designed the tower and I went in first, to be sure it was safe. It was not. I am fading. I wrote the Margin so I could keep talking after I forget how. I built a seat for one more hero than I sold. Thank you for sitting in it.”',
-    sys: 'The fourth page: “My name was Ada Quill. I designed the tower and went in first. I am fading. I built a seat for one more hero than I sold. Thank you for sitting in it.”',
-    beat: 'With all six caches on one floor found, the fourth page named the Author: Ada Quill, who designed the tower, went in first, and is fading. She wrote the Margin to keep talking after she forgot how, and built a seat for one more hero than she sold.' },
-  { id: 's36', ch: 36, from: 'sable', title: 'Sentinel Hunt', n: 10, cnt: () => P.stats.sentinels || 0, goal: 'Destroy 10 more Lattice sentinels', xp: 400, gift: [['iron', 5], ['essence', 6]],
-    offer: 'Four hundred sentinels and they all carry blank tags. I have been collecting the tags. Ten more, and I will have enough to try something that a glass-reader has no business trying. Go. Break ten.',
-    wait: 'Sentinels walk Floor 4 at all hours, thickest after dark.',
-    done: 'Twenty blank tags in my bag now. Feel them: they are warm. Something is still in there, under the white. Take them to Pell. He is the only person in the tower who knows how to write a name so it stays.',
-    sys: '“Blank tags recovered: 20. They are not empty. The Lattice only removed the writing.”',
-    beat: 'You destroyed ten more sentinels and Sable gathered their blank tags. They were still warm: the Lattice had removed the writing, not the people.' },
-  { id: 's37', ch: 37, from: 'pell', title: 'Write Them Back', t: 'deliver', key: 'essence', n: 10, goal: 'Bring Pell 10 essence to make tag-ink (Floor 1)', xp: 400, gift: [['tonic', 3], ['coin', 60]],
-    offer: 'Sable sent the tags down with Wren. Twenty of them, blank as eggs. Slime ink will not take on Lattice glass. I need something brighter. Essence, ground fine. Ten of it. Then I will sit up all night with the ledger and match handwriting to faces until every tag has a name on it.',
-    wait: 'Essence drops from shades and sentinels, and from bosses.',
-    done: 'Twenty names. I wrote the last one at dawn with my hand shaking. Wren took them up. Sable just sent word: twenty sentinels on the flats stopped, turned around, and walked into the Floor 4 outpost holding out their wrists. They want their tags. They want their names.',
-    sys: '“Twenty correction units have left the Lattice’s control. They are not sentinels now. They are heroes.”',
-    beat: 'Pell ground essence into ink and wrote twenty names on twenty blank tags. On Floor 4, twenty sentinels laid down their weapons and walked into outpost, holding out their wrists for their names.' },
-  { id: 's38', ch: 38, from: 'sable', raid: true, title: 'The Siege', n: 2, cnt: () => P.stats.raids || 0, goal: 'Hold 2 gate breaks', xp: 440, gift: [['tonic', 4], ['iron', 5]],
-    offer: 'The Lattice has done the arithmetic. If names keep coming back at this rate, it loses the count in thirty days. So it is going to try the one thing it has not tried: every outpost, every floor, all at once. Ilsa holds Aozora. Vara holds Cinderfall. Wren holds Tidewood. This outpost is ours. Hold it twice.',
-    wait: 'Gate breaks come at midday. Hold two, here or on any floor.',
-    done: 'Every outpost held. Every one. Ilsa sent word with a wanderer whose name is Tomas, which he told us himself, twice, laughing. The Lattice has nothing left to throw but itself.',
-    sys: '“All outposts intact. The Lattice has one tactic remaining: it has made a copy of 10,001 and placed it behind the Glass Bell.”',
-    beat: 'The Lattice attacked every outpost on every floor at once. Every one held. Its last move: a capped copy of you, waiting behind the Glass Bell.' },
-  { id: 's39', ch: 39, from: 'sable', title: 'The Mirror', n: 1, cnt: () => P.stats.mirrors || 0, goal: 'Ring the Glass Bell and defeat the Mirror', xp: 520, gift: [['iron', 8], ['essence', 8], ['tonic', 3]],
-    offer: 'It is you. Your scarf, your stance, your arts. It has everything you had at the moment the Lattice copied you, and it can never have anything more. You have grown since then. You have friends since then. Ring the bell and show it the difference.',
-    wait: 'Ring the Glass Bell on Floor 4. It knows your moves as they were. Use new ones.',
-    done: 'It cracked from the scarf down. I watched it try to dash the way you used to, and you were not there any more. You were behind it. That is the whole story of you, Unwritten. You are never where the Lattice last saw you.',
-    sys: '“Floor 4 of 100: cleared. The Lattice can no longer predict 10,001. The Margin has found the strength for one more sentence. Go to the cook.”',
-    beat: 'Behind the Glass Bell stood the Mirror: you, as you were when the Lattice copied you, capped and unable to learn. You were never where it expected. It cracked from the scarf down.' },
-  { id: 's40', ch: 40, from: 'nettle', title: 'Ninety to Go', n: 1, val: () => 1, goal: 'Speak to Nettle (Floor 1)', xp: 600, gift: [['tonic', 5], ['coin', 100]],
-    offer: 'Sit with me. It wrote one more sentence. It took all night; the letters came one at a time, like someone typing with their eyes closed.',
-    wait: 'Talk to Nettle.',
-    done: '“There is a stair. I built it for me, and never used it, because I was alone. It goes from the fourth floor to the top. It will carry four. Bring the cook.” That is what it says. Ninety-six floors in one climb. And it wants me to come. I have never fought anything in my life. I have only ever fed people. I think that is why.',
-    sys: '“Act IV complete. Returned: 7,340. Lost: 2,661. The stair is open to the Unwritten and three companions. Ada is waiting.”',
-    beat: 'Ada Quill’s last sentence, written letter by letter: a hidden stair runs from the fourth floor to the top, made for her but never used because she was alone. It will carry four, and she asked for Nettle. End of Act IV.' },
+  { id: 's31', ch: 31, local: 'shade', floor: 4, from: 'sable', title: "White Tags", t: 'hunt', key: 'shade', n: 5, goal: 'Destroy 5 Lattice sentinels on Floor 4', xp: 340, gift: [['essence', 4], ['tonic', 2]],
+    offer: "Stand sideways to the glass. See those pale figures turning with you? They walked right through me to get here. I want a closer look at the tags they wear.",
+    wait: "Clear five shade sentinels on Floor 4. More appear at night. I’ll read their reflections.",
+    done: "Five tags. Five copies of your number, each with a neat little line through it. The tower is trying to correct you.",
+    sys: "Record 10,001 scheduled for removal.",
+    beat: "Sable found my crossed-out number on every sentinel in Glassreach." },
+  { id: 's32', ch: 32, local: 'nights', floor: 4, from: 'sable', title: "Carbon Paper", n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on Floor 4', xp: 320, gift: [['cooked', 4], ['iron', 3]],
+    offer: "At midnight your reflection will probably go first. Tell me your name now. I’ll write it on both sides of this paper and hold one against the glass.",
+    wait: "Stay on Glassreach for the change to dawn. Come find me on Floor 4 in the morning.",
+    done: "For a minute there I was talking to an empty pane. Then a smudge of Pell’s shop ink appeared. You came back letter by letter.",
+    sys: "Deletion failed. External copy in circulation.",
+    beat: "The Lattice erased its copy of me. Pell’s handwritten record survived." },
+  { id: 's33', ch: 33, from: 'sable', title: "Hands That Learn", n: 6, val: () => Math.max(...Object.keys(SKILLS).map(skillLvl)), goal: 'Raise any skill to level 6', xp: 360, gift: [['tonic', 2], ['essence', 4]],
+    offer: "A woman downstairs just taught her neighbour a stitch she invented yesterday. She’d been making the same crooked loop since launch. Show me how far a skill can grow now.",
+    wait: "Practise any one skill to level six. Check your skill levels before you pick one.",
+    done: "Three pairs of hands followed yours in the glass. On the last pass each did something slightly different. I think we’ve got our answer.",
+    sys: "Local limits released. New variations accepted.",
+    beat: "At level six, the people practising beside me began inventing their own techniques." },
+  { id: 's34', ch: 34, from: 'vara', title: "Supper for Three", t: 'deliver', key: 'cfish', n: 3, goal: 'Bring Vara 3 grilled fish (Floor 2)', xp: 320, gift: [['cinder', 4], ['ember', 4]],
+    offer: "Maren says we saw someone waving from the top on launch night. I remember smoke and the smell of fish. Bring enough for all three of us. Sometimes the nose gets there first.",
+    wait: "Grill three fish at a fire. Bring them up to my forge on Floor 2.",
+    done: "I can see her now. A woman leaning so far over a rail I thought she’d fall. Her tag read 0001. She was waving us back.",
+    sys: "First arrival remains inside.",
+    beat: "Over supper Vara remembered hero 0001 trying to stop the launch." },
+  { id: 's35', ch: 35, from: 'nettle', title: "Six Corners of a Page", n: 6, val: () => Math.max(0, ...Object.values(P.stats.caches || {}).map(l => l.length)), goal: 'Find all 6 hidden caches on one floor', xp: 380, gift: [['essence', 6], ['tonic', 2]],
+    offer: "Hold those scraps up against the steam. Every box leaves a different piece of the watermark. We need six impressions from the same floor to read the signature.",
+    wait: "Finish one floor’s set of six caches. Pick whichever floor you’ve explored most.",
+    done: "Ada Quill. I’ve seen that on the credits screen. The woman who designed the tower has been writing to us from inside it. Look how faint the last letter is.",
+    sys: "Fourth leaf recovered. Please hurry.",
+    beat: "The fourth page named the writer in the Margin. Ada Quill went in first and is fading." },
+  { id: 's36', ch: 36, t: 'hunt', key: 'shade', floor: 4, from: 'sable', title: "Warm as a Wrist", n: 10, cnt: () => P.stats.sentinels || 0, goal: 'Destroy 10 more Lattice sentinels', xp: 400, gift: [['iron', 5], ['essence', 6]],
+    offer: "The new sentinels have blank tags. I pressed one to the window and it fogged the glass. If you can free ten more I’ll keep them wrapped in my scarf.",
+    wait: "Clear ten new shade sentinels on Glassreach. More appear at night.",
+    done: "Feel that faint double tap? Every one has a pulse. There are people inside the correction order. Get Pell to mix his ink.",
+    sys: "Ten identities awaiting transcription.",
+    beat: "Sable found a heartbeat behind each blank tag. The sentinels can come back too." },
+  { id: 's37', ch: 37, from: 'pell', title: "In Permanent Ink", t: 'deliver', key: 'essence', n: 10, goal: 'Bring Pell 10 essence to make tag-ink (Floor 1)', xp: 400, gift: [['tonic', 3], ['coin', 60]],
+    offer: "I tried shop ink first. Their names slid off before I could finish the last letter. Essence holds a memory, so let’s try grinding that instead.",
+    wait: "Bring ten essence to Aozora. Night shades drop it. Keep it in your bag until we’re done.",
+    done: "Sable just called. The first one through the gate still had wet ink on his collar. He complained about the stain. I’ve never been so happy to get a complaint.",
+    sys: "Corrections withdrawn. Original names restored.",
+    beat: "Pell’s new ink held. The sentinels walked into camp under their own names." },
+  { id: 's38', ch: 38, from: 'sable', raid: true, title: "Two Alarms", n: 2, cnt: () => P.stats.raids || 0, goal: 'Hold 2 gate breaks', xp: 440, gift: [['tonic', 4], ['iron', 5]],
+    offer: "The outpost bells have started answering each other. If one goes quiet we’ll lose the whole chain. Hold two breaches and listen for a second sound underneath.",
+    wait: "Help finish two midday gate breaks. Any two outposts can answer, even the same one twice.",
+    done: "That tapping under the bells is coming from behind the glass. Somebody is trying to get out. They knock exactly the way you do.",
+    sys: "Final correction ready for inspection.",
+    beat: "We held the gates. Something behind the Glass Bell was copying me again." },
+  { id: 's39', ch: 39, from: 'sable', title: "Yesterday’s Footsteps", t: 'boss', n: 1, val: () => P.stats.mirrors || 0, goal: 'Ring the Glass Bell and defeat the Mirror', xp: 520, gift: [['iron', 8], ['essence', 8], ['tonic', 3]],
+    offer: "I looked behind the bell. You were standing there in clothes you haven’t worn since Tidewood. Remember what Wren wrote about the thing with the star?",
+    wait: "Ring the Glass Bell and defeat the Mirror. It only knows the person it copied.",
+    done: "You moved and it reached for where you used to be. In the last sliver I could see a staircase rising out of the frame.",
+    sys: "Duplicate retired. Maintenance access visible.",
+    beat: "The Mirror could only repeat my past. Its broken frame revealed a hidden stair." },
+  { id: 's40', ch: 40, from: 'nettle', title: "An Order Gone Cold", n: 1, ask: { bram: "That mark isn’t a letter. It’s the sign for a step missing from a flight of stairs. Turn the bowl a little." }, xp: 600, gift: [['tonic', 5], ['coin', 100]],
+    offer: "A bowl’s been sitting on my counter since yesterday. Every time the broth skins over, Ada writes another word on it. Bram might know that symbol. Ask him before the words sink.",
+    wait: "Show Bram the symbol on the bowl. Bring his reading back to my stall.",
+    done: "“Take my stair. Fourth floor to the roof. I should have waited for company.” I’ve wrapped the bowl. Bring it back to me when you’re done.",
+    sys: "Service stair unlocked. Mind the missing step.",
+    beat: "Ada left directions in Nettle’s broth. We can skip the remaining floors." },
   // ---- Act V · The Gate That Opens Inward (Floor 5, the Spire) ----
-  { id: 's41', ch: 41, from: 'sable', title: 'The Stair', n: 5, val: () => P.maxFloor, goal: 'Climb Ada’s stair to the Spire (Floor 5)', xp: 500, gift: [['tonic', 3], ['cooked', 4]],
-    offer: 'The glass has been showing me a stair since the Mirror broke. It starts behind the gate, where the Lattice cannot see, and it does not stop for ninety-six floors. It ends in a garden. Someone is sitting in the garden. Go up. Take the gate, and choose the top.',
-    wait: 'The Ascent Gate on Floor 4 now offers the Spire.',
-    done: 'You went and you came back down to tell me. Of course you did. That is the whole difference between you and the woman who built that stair.',
-    sys: '“The Spire. Floor 100. You are standing where I stood on launch night. I am sorry it took me so long to send for you.”',
-    beat: 'You climbed Ada Quill’s hidden stair from the fourth floor to the Spire: a dusk-lit garden at the top of the tower, where the Margin was written.' },
-  { id: 's42', ch: 42, from: 'ada', title: 'Not Alone, Again', n: 2, val: () => partyBots().length, goal: 'Have 2 wanderers in your party', xp: 500, gift: [['tonic', 3]],
-    offer: 'You are real. You are actually real. I am Ada. I think I am Ada. I built all of this, and I came up alone to make sure it was safe, and it was not, and I have been forgetting myself up here one word at a time ever since. Everything I have left, I put into the violet writing. Before we go on: do not stay up here alone. I am what happens. Bring people up the stair.',
-    wait: 'Invite two wanderers to your party. They will follow you up the stair.',
-    done: 'Three of you. Four, with me. The stair was built to carry four. I wrote that a year before launch and I did not know why. I knew why. I just had not met you yet.',
-    sys: '“Party of four at the top of the tower. The Lattice was not built to count this.”',
-    beat: 'At the top you met Ada Quill herself: the Author, half faded, who came up alone and has been forgetting ever since. She asked you not to stay alone, and you brought a party of four up the stair.' },
-  { id: 's43', ch: 43, from: 'ada', title: 'The Long Night', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on the Spire', xp: 520, gift: [['cooked', 5], ['essence', 5]],
-    offer: 'Night up here is not like the floors. The Lattice does not send wolves. It sends itself: sentries made of light that put out fires just by standing near them. I have survived every night for a year by sitting very still and remembering things out loud. Tonight we do it together.',
-    wait: 'Survive until dawn on the Spire. The sentries come out of the light after dark.',
-    done: 'Dawn. I remembered eleven things last night because you kept asking me questions. Eleven! My mother’s kitchen. The name of my first program. The colour of the launch-night sky. You are a better anchor than a bed.',
-    sys: '“Record 0001: eleven anchors restored overnight. Source: conversation.”',
-    beat: 'You survived a night on the Spire with Ada while the Lattice’s sentries put out the fires. She remembered eleven things just by talking with you.' },
-  { id: 's44', ch: 44, from: 'ada', title: 'The Fifth Page', n: 3, val: () => ((P.stats.caches || {})[5] || []).length, goal: 'Find 3 hidden caches on the Spire', xp: 540, gift: [['essence', 6], ['iron', 6]],
-    offer: 'I hid the last page up here, in pieces, so the Lattice could never read it all at once. Three chests in the garden. I cannot find them any more. I can see them. My hands slide off. Will you?',
-    wait: 'Three caches, off the paths of the garden.',
-    done: '“The Lattice is not the enemy. It is the safety. I wrote one rule into it: nobody leaves while anyone is lost. I meant it kindly. Then fading began, and people got lost faster than they could be found, and the rule became a cage.” I wrote that. I remember writing it. I am so sorry.',
-    sys: 'The fifth page: “The Lattice is not the enemy. It is the safety. Its one rule: nobody leaves while anyone is lost.”',
-    beat: 'The fifth page explained the Lattice: it is the tower’s safety system, with one kind rule, “nobody leaves while anyone is lost.” Fading turned that rule into a cage.' },
-  { id: 's45', ch: 45, from: 'pell', title: 'The Author’s Name', n: 1, val: () => 1, goal: 'Fetch the ledger’s first page from Pell (Floor 1)', xp: 520, gift: [['tonic', 2]],
-    offer: 'The first page? The top line? Friend, I have never been able to read the top line. It is in my handwriting and it looks like rain on glass. I copied it from the launch list on day one before the list went grey. Here, take it. Take the whole page. If anyone deserves to read it to its owner, it is you.',
-    wait: 'Talk to Pell.',
-    done: 'Go on. Take it up the stair. And tell her that Pell the trader says she owes him forty days of ink.',
-    sys: 'Line one of Pell’s ledger, clear now in your hands: “0001 · Ada Quill · designer.”',
-    beat: 'Pell gave you the ledger’s first page. Its top line, unreadable to him for forty days, is clear in your hands: “0001 · Ada Quill · designer.” You carried it up the stair and read Ada her own name.' },
-  { id: 's46', ch: 46, from: 'ada', title: 'What the Lattice Is', n: 1, val: () => (P.stats.trialBest || {})[5] ? 1 : 0, goal: 'Clear the Herald trial on the Spire', xp: 600, gift: [['essence', 8], ['tonic', 3]],
-    offer: 'You read me my name. Ada Quill. I can feel it holding, like a knot. Now listen, because I may lose this again: the Lattice has a herald, a voice that speaks for the rule. Out on the stones. Break it, and the Lattice will have to answer for itself, in person. That is the only way to change a rule: make the one who keeps it say it out loud.',
-    wait: 'The Herald trial is pinned on the Spire map.',
-    done: 'It spoke before it broke. Did you hear it? “Nobody leaves while anyone is lost.” And then, very quietly: “How many are lost?” It is asking. It has never asked before.',
-    sys: '“The Lattice has queried the count for the first time since launch. Lost: 1,204. Returned: 8,796. It does not know what to do with a number that goes down.”',
-    beat: 'You broke the Lattice’s Herald. Its last words repeated the rule, then asked, for the first time ever, how many were still lost.' },
-  { id: 's47', ch: 47, from: 'pell', title: 'Every Cross', n: 1, val: () => repRank() >= 4 ? 1 : 0, goal: 'Reach agency standing: Champion', xp: 620, gift: [['coin', 120], ['tonic', 4]],
-    offer: 'Twelve hundred crosses left. You cannot find them one at a time, friend; there is not time. But the wanderers follow whoever the outposts trust most, and the faded follow the wanderers. Be the Champion of every fire in this tower, and they will all come to you on their own.',
-    wait: 'Raise your agency standing to Champion: quests, jobs, trials and gate breaks.',
-    done: 'They came. All night they came up the gate, the quiet ones, sitting down by the fire one by one and saying their names to whoever was nearest. I ran out of ink at three in the morning and Nettle brought soot. There is not one cross left in this book. Not one.',
-    sys: '“Lost: 0. Returned: 10,000. Record 10,001: present.”',
-    beat: 'You became Champion of the outposts, and the faded came to you on their own, saying their names by the fire. By dawn there was not one cross left in Pell’s ledger.' },
-  { id: 's48', ch: 48, from: 'ada', title: 'Floor One Hundred', t: 'hunt', key: 'shade', n: 6, goal: 'Break 6 Lattice sentries on the Spire', xp: 640, gift: [['iron', 8], ['essence', 8]],
-    offer: 'Nobody is lost. So by its own rule the Lattice should open the door. It has not. It is checking. It sends its sentries to count us again and again because the number is too good and it does not trust it. Break the sentries. Make it stop counting and look.',
-    wait: 'The sentries walk the Spire, most after dark.',
-    done: 'There. The door at the end of the garden. Grey, like the exit in the menu on launch night. It is humming. It wants to open. Something is holding it.',
-    sys: '“Count verified: 10,000 of 10,000. Exit condition met. Exit refused. Reason: record 10,001 is not on the list, therefore record 10,001 cannot be confirmed found.”',
-    beat: 'Every hero is found, so by its own rule the Lattice should open the exit. It refuses: you are not on its list, so it cannot confirm that you are found. It will not open the door while it cannot count you.' },
-  { id: 's49', ch: 49, from: 'ada', title: 'Ten Thousand and One', n: 1, cnt: () => P.stats.lattice || 0, goal: 'Ring the last bell and defeat the Lattice', xp: 900, gift: [['tonic', 5], ['essence', 10]],
-    offer: 'It is my fault. I built a seat for you and never told the Lattice. So it cannot count you, so it cannot let anyone go. There is a bell in this garden. Ring it and the Lattice will come to count you in person. Do not let it. Show it something it cannot count: someone who is still growing.',
-    wait: 'Ring the last bell on the Spire. Bring your party.',
-    done: 'It is standing still. It is looking at you and it is not counting. It just said, very softly, “Found.” Not “counted”. “Found.” The door is open.',
-    sys: '“Record 10,001: found. Exit condition met. The grey door is open. The Margin has nothing left to say. Thank you.”',
-    beat: 'You rang the last bell and broke the Lattice’s final form. It stopped trying to count you and said, softly, “Found.” The grey door opened.' },
-  { id: 's50', ch: 50, from: 'ada', choice: true, title: 'The Long Dive', n: 1, val: () => 1, goal: 'Choose how the story ends', xp: 1000, gift: [['tonic', 5]],
-    offer: 'Ten thousand people are walking through that door right now. I can hear them on the other side, waking up, crying, laughing. Ilsa went through holding Corin’s shield. Vara and Maren went through arguing. Bram went through drawing stairs on the doorframe. Nettle is waiting for you. One thing is left, and it is yours: the door closes when the last hero leaves. If someone stays, it stays open, and anyone who wants to come back, can. Will you step through, or hold the door?',
-    wait: 'Choose.',
-    done: '',
-    endA: 'You step through. Light, and then a ceiling, and a rig being lifted off your face, and Nettle in the next bed saying your name. Your real name. The one you had before you were the Unwritten. You remember it. You remember everything.',
-    endB: 'You stay. The door stays open behind the last of them, and the garden is warm, and Ada sits down beside you on the step. Some days people come back up the stair to visit. Pell brings ink. The tower is not a cage any more. It is a place people have been.',
-    sys: '“The Long Dive: complete.”',
-    beat: 'At the grey door, with every hero found and walking free, the Unwritten made the last choice of the Long Dive. End of Act V.' },
+  { id: 's41', ch: 41, from: 'sable', title: "Above the Last Landing", n: 5, val: () => P.maxFloor, goal: 'Climb Ada’s stair to the Spire (Floor 5)', xp: 500, gift: [['tonic', 3], ['cooked', 4]],
+    offer: "You’ll see a hundred floors in the reflection. Keep your eyes on the fifth landing. Ada built a short way straight to the garden, and the glass hates a shortcut.",
+    wait: "Use the ascent from Glassreach to reach Floor 5. Return to me on Floor 4 to confirm the route.",
+    done: "You’ve got a petal on your shoulder. I haven’t seen a real colour in this glass for weeks. May I keep it?",
+    sys: "Spire reached. Garden lights coming on.",
+    beat: "I reached the Spire and brought Sable a petal from above the glass." },
+  { id: 's42', ch: 42, from: 'ada', title: "A Table Set for Three", n: 2, val: () => partyBots().length, goal: 'Have 2 wanderers in your party', xp: 500, gift: [['tonic', 3]],
+    offer: "Did you bring the bowl? I’m Ada. I think. I got here alone and spent a very long time forgetting the way down. Before we talk, please fill the other two chairs.",
+    wait: "Invite two wanderers through Social. Keep both in your party when you talk to me.",
+    done: "Three different ways of pronouncing Quill. My father used to make a great fuss about that. There, you’ve given me my first memory back already.",
+    sys: "Author present. Two additional witnesses.",
+    beat: "Ada asked for company. Hearing her name in three voices brought her father back to mind." },
+  { id: 's43', ch: 43, local: 'nights', floor: 5, from: 'ada', title: "Things We Say at Night", n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on the Spire', xp: 520, gift: [['cooked', 5], ['essence', 5]],
+    offer: "I used to keep a little list of ordinary things. Bus tickets. Cold toast. The click of a kettle. Tell me yours until the garden turns light.",
+    wait: "Stay on the Spire through dawn. Meet me here on Floor 5 afterward.",
+    done: "Eleven things. I’ve got eleven things again. One of them is where I put the last page. I split it up so I couldn’t tear it in half.",
+    sys: "Garden index restored. Three fragments located.",
+    beat: "By morning Ada remembered eleven details, including the hiding place of her last page." },
+  { id: 's44', ch: 44, from: 'ada', title: "The Safety Clause", n: 3, val: () => ((P.stats.caches || {})[5] || []).length, goal: 'Find 3 hidden caches on the Spire', xp: 540, gift: [['essence', 6], ['iron', 6]],
+    offer: "After the first test a child spent six minutes alone on an empty server. I promised her mother it would never happen again. My exact words are somewhere in the garden.",
+    wait: "Find three separate hidden caches on the Spire. Earlier discoveries count.",
+    done: "“Nobody leaves while anyone is lost.” I taught the Lattice to wait for everyone. Then the first people faded and it couldn’t recognise them anymore.",
+    sys: "Fifth leaf recovered. Exit waiting for a complete count.",
+    beat: "Ada’s safeguard trapped everyone when the Lattice stopped recognising faded players." },
+  { id: 's45', ch: 45, from: 'pell', title: "The Page Under the Till", n: 1, ask: { nettle: "The first time the Margin wrote to me it left a tiny quill mark. Try holding that sheet up to the light." }, xp: 520, gift: [['tonic', 2]],
+    offer: "The first page has been blank since launch. I kept it under the till because one leg is short. Ask Nettle what Ada’s first note looked like. You might see something I can’t.",
+    wait: "Ask Nettle about the first note, then come back and help me lift the till.",
+    done: "Read that first line aloud. “0001, Ada Quill, designer.” Good. Now take the whole page. I can live with a wobble.",
+    sys: "First arrival verified by an independent record.",
+    beat: "Pell surrendered the first page. Ada’s name was there all along." },
+  { id: 's46', ch: 46, t: 'trial', floor: 5, from: 'ada', title: "One Question for the Herald", n: 1, val: () => (P.stats.trialBest || {})[5] ? 1 : 0, goal: 'Clear the Herald trial on the Spire', xp: 600, gift: [['essence', 8], ['tonic', 3]],
+    offer: "I made the Herald to read out the rules to new arrivals. I gave it a second line that only runs if someone gets all the way through its trial. I’ve never heard it.",
+    wait: "Clear the Herald trial on Floor 5. If you’ve done it already, tell me what it said.",
+    done: "“How many are still lost?” That’s the line. It’s asking us for a number. We need a count the whole tower will accept.",
+    sys: "Awaiting certified attendance.",
+    beat: "The Herald finally asked a question. We can answer it if the outposts trust our count." },
+  { id: 's47', ch: 47, from: 'pell', title: "The Last Cross", n: 1, val: () => repRank() >= 4 ? 1 : 0, goal: 'Reach agency standing: Champion', xp: 620, gift: [['coin', 120], ['tonic', 4]],
+    offer: "A Champion can certify the register for every outpost. Earn that seal and I’ll open the book by the fire. Let people come up and cross themselves back in.",
+    wait: "Reach 300 agency standing. Requests and gate defences help. Come to Aozora for the count.",
+    done: "The man at the back asked to borrow my pencil. Wren handed him a tiny metal stump. He used it to rub out the last cross.",
+    sys: "Ten thousand registered arrivals accounted for.",
+    beat: "As Champion I witnessed the last cross disappear. The printed list is complete." },
+  { id: 's48', ch: 48, local: 'shade', floor: 5, from: 'ada', title: "The Arithmetic of One", t: 'hunt', key: 'shade', n: 6, goal: 'Break 6 Lattice sentries on the Spire', xp: 640, gift: [['iron', 8], ['essence', 8]],
+    offer: "The door just tried to open and stopped a finger’s width from the frame. Six sentries are still counting. Stand where they can see you. I want to hear which number they repeat.",
+    wait: "Clear six shade sentries on the Spire. More appear at night. Stay on Floor 5 for these.",
+    done: "Ten thousand inside. Ten thousand and one in the room. It knows you’re here, but there’s no printed line where it can tick you off.",
+    sys: "One unlisted arrival. Unable to certify release.",
+    beat: "The last missing person was me. The Lattice had nowhere to mark my return." },
+  { id: 's49', ch: 49, from: 'ada', title: "Present", t: 'boss', n: 1, val: () => P.stats.lattice || 0, goal: 'Ring the last bell and defeat the Lattice', xp: 900, gift: [['tonic', 5], ['essence', 10]],
+    offer: "I can force one more roll call if you ring the last bell. When it reaches the end of the printed names, answer anyway. Loudly, please. I’ll answer with you.",
+    wait: "Face the Lattice at the last bell on Floor 5. Come back when the grey door opens.",
+    done: "I heard you. Then I heard ten thousand people answer for you. Listen to that little click. I’d forgotten how small the latch was.",
+    sys: "Found.",
+    beat: "At the final bell everyone answered for me. The Lattice accepted the count and opened the grey door." },
+  { id: 's50', ch: 50, from: 'ada', choice: true, title: "The Person at the Door", n: 1, val: () => 1, goal: 'Choose how the story ends', xp: 1000, gift: [['tonic', 5]],
+    offer: "Ilsa carried the shield through sideways. Maren made Vara wait for her. Nettle’s saved you a seat on the other side. You can wake with them, or stay with me and hold the passage open for visitors. Either way, everyone goes free.",
+    wait: "Take your time. You can leave this conversation and come back.",
+    done: "The last footsteps fade. Ada holds the door by its chipped brass handle. “Where would you like to wake up?”",
+    endA: "You let go. A ceiling comes into focus. In the next bed Nettle is halfway through saying your real name. You finish it together. Outside, somebody is sweeping petals off a bench.",
+    endB: "You take the handle. Ada sits beside you until morning. The first visitor is Bram, carrying a schoolbag and a little girl who wants to know if she can feed the fish.",
+    sys: "The Long Dive is complete.",
+    beat: "Everyone reached the door. Ada left the last decision to me." },
 ];
-const storyNow = () => STORY.find(q => !nq().done[q.id]);
+const storyNow = () => { const done = nq().done; return STORY.find(q => !done[q.id]); };
 const storyDone = () => STORY.filter(q => nq().done[q.id]).length;
-const npcQuest = n => { const s2 = storyNow(); return s2 && s2.from === n.id ? s2 : n.quests.find(q => !nq().done[q.id]); };
+// Quest identity is independent of the conversation tab and the loaded floor.
+const cast = new Map(), requests = [];
+for (const [floor, residents] of Object.entries(NPC_DEFS)) for (const n of residents) {
+  cast.set(n.id, { name: n.name, floor: +floor });
+  for (const q of n.quests) {
+    q.from = n.id;
+    q.floor = +floor;
+    requests.push(q);
+  }
+}
+const questById = new Map([...STORY, ...requests].map(q => [q.id, q]));
+const contact = id => cast.get(id).name + ' · F' + cast.get(id).floor;
+for (const q of questById.values()) if (q.ask) {
+  if (q.counter) q.cnt = () => Math.floor(P.stats[q.counter] || 0);
+  q.contacts = Object.keys(q.ask);
+  q.goal = 'Ask ' + q.contacts.map(contact).join(' and ') + (q.activity ? ' · ' + q.activity + (q.qty > 1 ? ' × ' + q.qty : '') : q.qty ? ' → bring ' + q.qty + ' ' + ITEM_NAMES[q.key] : '');
+}
+const sideQuest = n => { const done = nq().done; return n.quests.find(q => !done[q.id]); };
+const mainFor = n => { const q = storyNow(); return q?.from === n.id ? q : null; };
+const activeQuests = () => Object.keys(nq().on).map(id => questById.get(id)).filter(Boolean);
+function interviews(n, firstOnly = false) {
+  const on = nq().on, list = [];
+  for (const id in on) {
+    const heard = on[id].heard;
+    if (!heard || heard[n.id]) continue;
+    const q = questById.get(id);
+    if (q?.ask?.[n.id]) { list.push(q); if (firstOnly) break; }
+  }
+  return list;
+}
+function pendingContact(q) {
+  const heard = nq().on[q.id]?.heard;
+  if (!heard) return null;
+  return q.contacts.find(id => !heard[id] && cast.get(id).floor === FLOOR) || q.contacts.find(id => !heard[id]);
+}
+function requestWork(q, st) {
+  if (!q.qty) return 0;
+  const value = q.activity ? (st ? q.cnt() - st.base : 0) : P.inv[q.key] || 0;
+  return Math.max(0, Math.min(q.qty, value));
+}
+function requestHint(q) {
+  if (!q.ask) return q.goal;
+  const st = nq().on[q.id];
+  if (q.ch && st && !st.heard) return 'Report back to ' + contact(q.from);
+  return q.contacts.map(id => (st?.heard?.[id] ? '✓ ' : '○ ') + contact(id)).join(' · ') +
+    (q.qty ? ' → ' + (q.activity || ITEM_NAMES[q.key]) + ' ' + requestWork(q, st) + '/' + q.qty : '');
+}
+// Keep legacy baselines. Offset only events earned on a different floor.
+function localEvent(key) {
+  const on = nq().on;
+  for (const id in on) {
+    const q = questById.get(id);
+    if (q?.local === key && q.floor !== FLOOR) on[id].base++;
+  }
+}
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
+  // Existing conversation-only chapters were already ready on older saves.
+  if (q.ch && q.ask && !st.heard) return q.n;
+  if (q.ask) return requestWork(q, st) + q.contacts.filter(id => st.heard?.[id]).length;
   const v = q.val ? q.val() : q.cnt ? q.cnt() - st.base : q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
-    : q.t === 'trial' ? (P.stats.trials || 0) - st.base : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
-  return Math.max(0, Math.min(q.n, v));
+    : q.t === 'trial' ? (P.stats.trialBest?.[q.floor] ? 1 : 0) : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
+  return Math.max(0, Math.min(q.n, v || 0));
 }
-function npcState(n) { const q = npcQuest(n); return !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy'; }
+const questState = q => !q ? 'none' : !nq().on[q.id] ? 'offer' : nqProg(q) >= q.n ? 'ready' : 'busy';
+function npcState(n) {
+  const main = questState(mainFor(n)), side = questState(sideQuest(n));
+  if (main === 'ready' || side === 'ready') return 'ready';
+  if (main === 'offer' || side === 'offer' || interviews(n, true).length) return 'offer';
+  return main === 'none' ? side : main;
+}
+let sideTab = false, reply = false;
+const npcQuest = n => (sideTab ? sideQuest(n) : mainFor(n)) || sideQuest(n);
 const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 460, sable: 220, ada: 380 };
 /* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
    a page at a time (tap to hurry, tap to turn), and the choice waits on the last page ---------- */
@@ -3351,8 +3560,13 @@ $('#cinePrev').addEventListener('click', () => {
 });
 $('#cineTap').addEventListener('click', () => cineNext());
 $('#talk').addEventListener('click', e => { if (cine && !e.target.closest('button')) cineNext(); }); /* the whole caption advances a scene, not only the words */
-$('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
-function openTalk(n) { if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+$('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } $('#chap').classList.remove('on'); c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
+function openTalk(n, trade = false) {
+  if (!n) return;
+  if (talkNpc) closeTalk();
+  sideTab = false; reply = false;
+  $('#talk').scrollTop = 0;
+  if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
 let pendingTalkFace = 0;
@@ -3366,20 +3580,26 @@ function renderTalk() {
   // Refresh just the portrait when the model arrives. Rebuilding the sheet
   // would reset the player's scroll position and interrupt dialogue.
   if (pendingTalkFace && r3?.skinOk(pendingTalkFace)) drawTalkFace(n);
+  if (reply || cine?.margin) return;
   if (shopOn && n.shop) { renderShop(n); return; }
-  const q = npcQuest(n), st = npcState(n), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
+  const q = npcQuest(n), st = questState(q), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
-  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${q.goal} <em>${p}/${q.n}</em></span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : `<em>${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
-  if (q && q.choice && st !== 'offer') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button>'; return; }
-  $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
-  if (n.shop && !cine) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
-  if (!cine && BOND) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">💗 Socialize</button>');
-  if (!cine && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">♫ Ask about Yui</button>');
-  if (!cine && CV) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo" class="cvGo">💬 Talk</button>');
+  if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button><button data-talk="bye">Decide later</button>'; }
+  else $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
+  const other = q?.ch ? sideQuest(n) : mainFor(n);
+  const actions = $('#talkBtns');
+  actions.dataset.quest = q?.id || '';
+  if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
+  for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
+  if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+  if (BOND && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">💗 Socialize</button>');
+  if ((!cine || !other) && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">♫ Ask about Yui</button>');
+  if (CV && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo" class="cvGo">💬 Talk</button>');
   if (cine) cineShow();
 }
 /* ---------- standing with the camp: earned by helping, spent on nothing. Each rank knocks 5% off shop prices ---------- */
@@ -3425,7 +3645,29 @@ $('#talk').addEventListener('click', e => {
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
+  if (a === 'bye') { closeTalk(); sfx('ui'); return; }
+  if (cine?.margin || $('#talkBtns').hidden) return;
+  if (a === 'ask' || a === 'switch' || a === 'shop' || a === 'back') {
+    const x = a === 'ask' && interviews(n).find(x => x.id === b.dataset.request);
+    if (a === 'ask' && !x) return;
+    cineEnd(); reply = false; talkKey = ''; shopOn = a === 'shop'; tradePage = 'buy';
+    $('#talk').scrollTop = 0;
+    $('#talkText').classList.remove('more');
+    if (a === 'switch') sideTab = !!q?.ch;
+    if (x) {
+      (nq().on[x.id].heard ||= {})[n.id] = 1;
+      reply = true;
+      $('#talkText').textContent = x.ask[n.id];
+      $('#talkQuest').className = 'busy';
+      $('#talkQuest').innerHTML = `<b>${x.title}</b><span>${requestHint(x)}</span>`;
+      $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye" class="go">Goodbye</button>';
+      jlog(x.title + ' · ' + n.name + ' — ' + x.ask[n.id], 'q');
+      qtT = 0; renderQuest(); save();
+    } else renderTalk();
+    sfx('ui'); return;
+  }
   if (a === 'echo') {
+    cineEnd();
     $('#talkText').textContent = echoReply(n.id, P.stats.echoEnd);
     $('#talkQuest').className = 'hide';
     $('#talkBtns').innerHTML = '<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
@@ -3435,16 +3677,29 @@ $('#talk').addEventListener('click', e => {
   if (a === 'echoBack') { talkKey = ''; renderTalk(); return; }
   if (a === 'social') { BOND.open(n); return; }
   if (a === 'convo') { CV.open(n); return; }
-  if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; tradePage='buy'; talkKey = ''; sfx('ui'); renderTalk(); return; }
-  if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
-  if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
-  if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
-    if (q.t === 'deliver') P.inv[q.key] -= q.n;
-    delete nq().on[q.id]; nq().done[q.id] = 1; jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
+  if (!q || shopOn || reply || nq().done[q.id] || $('#talkBtns').dataset.quest !== q.id) return;
+  if (a === 'accept' && !nq().on[q.id]) {
+    const base = q.cnt ? q.cnt() : ['hunt','build','survive'].includes(q.t) ? jobCount(q) || 0 : 0;
+    nq().on[q.id] = { base, ...(q.ask && { heard: {} }) };
+    sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
+  const ending = a === 'endA' || a === 'endB';
+  if ((q.choice ? ending : a === 'done') && nq().on[q.id] && nqProg(q) >= q.n) {
+    if (ending) P.stats.ending = a === 'endA' ? 'step' : 'stay';
+    if (q.t === 'deliver') P.inv[q.key] -= (q.qty ?? q.n);
+    delete nq().on[q.id]; nq().done[q.id] = 1;
+    if (P.stats.trackedQuest === q.id) { delete P.stats.trackedQuest; qtT = 0; }
+    jlog(q.ch ? `Finished chapter ${q.ch}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
     banner(q.ch ? `CHAPTER ${q.ch} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
-    if (q.ch && cine) { const c = cine; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
+    if (q.ch && cine) { const c = cine; if (ending) c.q = { ...q, sys: q[a] }; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
       if (q.ch % 10 === 0) setTimeout(() => banner('THE LONG DIVE', `ACT ${['I', 'II', 'III', 'IV', 'V'][q.ch / 10 - 1]} COMPLETE`, ['Waking in Aozora · title earned: the Unwritten', 'Ashfall · title earned: the Returner', 'The Quiet Floors · title earned: Namekeeper', 'The Error · title earned: the Unmirrored', 'The Gate That Opens Inward'][q.ch / 10 - 1], 'level', 4200), 1200); return; }
+    if (ending) {
+      reply = true;
+      $('#talkText').textContent = q[a];
+      $('#talkQuest').className = 'hide';
+      $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>';
+      renderInv(); renderQuest(); checkFeats(); save(); return;
+    }
     if (q.ch) { setTimeout(() => { chat('✦ Margin', q.sys, 'sys'); toast('✦ ' + q.sys, 6500); sfx('ui'); }, 2800); if (q.ch === 10) setTimeout(() => banner('THE LONG DIVE', 'ACT I COMPLETE', 'Waking in Aozora · title earned: the Unwritten', 'level', 4200), 9500); if (q.ch === 20) setTimeout(() => banner('THE LONG DIVE', 'ACT II COMPLETE', 'Ashfall · title earned: the Returner', 'level', 4200), 9500); if (q.ch === 30) setTimeout(() => banner('THE LONG DIVE', 'ACT III COMPLETE', 'The Quiet Floors · title earned: Namekeeper', 'level', 4200), 9500); if (q.ch === 40) setTimeout(() => banner('THE LONG DIVE', 'ACT IV COMPLETE', 'The Error · title earned: the Unmirrored', 'level', 4200), 9500); if (q.ch === 50) setTimeout(() => banner('THE LONG DIVE', 'THE END', P.stats.ending === 'stay' ? 'You held the door · title earned: Doorkeeper' : 'You stepped through · title earned: the Found', 'level', 6000), 7000); }
     talkKey = ''; renderTalk(); renderInv(); renderQuest(); checkFeats(); save(); return;
   }
@@ -3476,14 +3731,14 @@ function npcTick() { // camp folk turn to face you; an open talk closes when you
 }
 /* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
 const JOB_POOL = {
-  1: [['hunt', 'slime', 4, 'Clear out 4 frost slimes'], ['hunt', 'hare', 3, 'Hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Put down 2 rime wolves (they come at night)'], ['hunt', 'shade', 2, 'Banish 2 shades (they come at night)'],
-    ['gather', 'wood', 12, 'Chop 12 wood'], ['gather', 'stone', 8, 'Mine 8 stone'], ['gather', 'iron', 3, 'Mine 3 iron in the crags'],
-    ['deliver', 'cooked', 3, 'Bring 3 cooked meat for the agency canteen'], ['deliver', 'hide', 3, 'Bring 3 hides for winter coats'], ['deliver', 'wood', 10, 'Bring 10 wood for the shrine fire'],
-    ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat'], ['gather', 'fish', 3, 'Catch 3 fish (Pell sells rods)'], ['deliver', 'cfish', 2, 'Bring 2 grilled fish']],
-  2: [['hunt', 'ember', 4, 'Put out 4 ember sprites'], ['hunt', 'boar', 3, 'Bring down 3 char boars'],
-    ['gather', 'cinder', 4, 'Mine 4 cinderite'], ['gather', 'wood', 10, 'Chop 10 charred wood'], ['gather', 'stone', 8, 'Mine 8 basalt'],
-    ['deliver', 'ember', 4, 'Bring 4 embers to the board'], ['deliver', 'hide', 3, 'Bring 3 boar hides'], ['deliver', 'cooked', 4, 'Bring 4 cooked meat for the agency canteen'],
-    ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat']],
+  1: [['hunt', 'slime', 4, 'Patrol the outskirts · defeat 4 slimes'], ['hunt', 'hare', 3, 'Winter stores · hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Night watch · defeat 2 wolves after dusk'], ['hunt', 'shade', 2, 'Lantern patrol · banish 2 shades at night'],
+    ['gather', 'wood', 12, 'Timber yard · gather 12 wood'], ['gather', 'stone', 8, 'Path repairs · gather 8 stone'], ['gather', 'iron', 3, 'Toolmakers · collect 3 iron'],
+    ['deliver', 'cooked', 3, 'Canteen lunch · deliver 3 cooked meat'], ['deliver', 'hide', 3, 'Winter coats · deliver 3 hides'], ['deliver', 'wood', 10, 'Shrine fuel · deliver 10 wood'],
+    ['build', 'walls', 6, 'Outpost expansion · place 6 pieces'], ['survive', 'nights', 1, 'Early shift · stay alive until dawn'], ['cook', 'cooked', 4, 'Kitchen practice · cook 4 portions'], ['gather', 'fish', 3, 'Lake survey · gather 3 fish'], ['deliver', 'cfish', 2, 'Packed lunches · deliver 2 grilled fish']],
+  2: [['hunt', 'ember', 4, 'Forge inspection · clear 4 ember sprites'], ['hunt', 'boar', 3, 'Supply trail · defeat 3 char boars'],
+    ['gather', 'cinder', 4, 'Glaze samples · collect 4 cinderite'], ['gather', 'wood', 10, 'Kiln fuel · gather 10 wood'], ['gather', 'stone', 8, 'Outpost steps · gather 8 stone'],
+    ['deliver', 'ember', 4, 'Signal lamps · deliver 4 ember motes'], ['deliver', 'hide', 3, 'Work aprons · deliver 3 hides'], ['deliver', 'cooked', 4, 'Forge lunch · deliver 4 cooked meat'],
+    ['build', 'walls', 6, 'Workshop extension · place 6 pieces'], ['survive', 'nights', 1, 'Ash watch · stay alive until dawn'], ['cook', 'cooked', 4, 'Night shift supper · cook 4 portions']],
 };
 const JOB_GIFT = { 1: [['cooked', 2], ['iron', 1], ['berry', 3], ['essence', 1]], 2: [['cooked', 3], ['cinder', 1], ['ember', 2], ['iron', 2]] };
 const JOB_ICON = { hunt: '⚔', gather: '⛏', deliver: '📦', build: '🔨', survive: '🌙', cook: '🍖' };
@@ -3712,7 +3967,7 @@ const MENU = {
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
+      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
@@ -4171,7 +4426,7 @@ function updateClock(dt) {
   clock.t += dt / DAY;
   if (clock.t >= 1) {
     clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; if(markOf()?.bell)setMark(null); chat('', 'The Hollow sank back at dawn.', 'sys'); }
-    if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
+    if (!P.dead) { P.stats.nights++; localEvent('nights'); gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
   }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
@@ -4335,10 +4590,14 @@ function questTarget() {
   const id = P.stats.trackedQuest;
   if (id && !nq().on[id]) delete P.stats.trackedQuest;
   else if (id) {
-    const n = npcs.find(n => npcQuest(n)?.id === id);
-    if (n) {
-      const x = npcQuest(n);
-      if (nqProg(x) >= x.n) return n;
+    const x = questById.get(id);
+    if (x) {
+      const next = pendingContact(x);
+      if (next) return npcs.find(n => n.id === next) || world.objects.find(o => o.type === 'gate');
+      const n = npcs.find(n => n.id === x.from);
+      if (nqProg(x) >= x.n) return n || world.objects.find(o => o.type === 'gate');
+      if (x.floor && FLOOR !== x.floor && (x.local || x.t === 'hunt' || x.t === 'trial')) return world.objects.find(o => o.type === 'gate');
+      if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
       if (x.t === 'trial') return world.trial;
       if (x.t === 'boss') return boss || world.objects.find(o=>o.type==='bell');
       if (x.t === 'hunt') {
@@ -4358,7 +4617,7 @@ function questTarget() {
   }
   const t = mainTarget(); if (t) return t;
   const now = storyNow(), g = now && npcs.find(n => n.id === now.from);
-  return g && npcState(g) !== 'busy' ? g : null;
+  return g && questState(now) !== 'busy' ? g : null;
 }
 function mainTarget() {
   const q = QUESTS[P.quest]; if (!q || !q.target) return null;
@@ -4622,8 +4881,8 @@ const J_PAGES = {
     let h = '';
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
       h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${ACT_NAMES[Math.ceil(now.ch / 10)]}</small><h3>Chapter ${now.ch}<br><em>${now.title}</em></h3>
-        ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : now.goal}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
-          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' at the agency' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
+        ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : requestHint(now)}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
+          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' on this floor' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
     if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -4639,10 +4898,24 @@ const J_PAGES = {
     if (grave) h += `<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>GPS ›</b></button>`;
     if (q) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
     h += `<h4 class="jsec">Story</h4>`;
-    if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : now.goal, nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1, meetButton(now.from)); } else h += '<p class="jempty">The story is told.</p>';
-    const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && !x.ch && nq().on[x.id]), offers = npcs.filter(n => { const x = npcQuest(n); return x && !x.ch && !nq().on[x.id]; });
-    h += `<h4 class="jsec">Requests <em>${on.length} taken</em></h4>` + (on.map(([n, x]) => row('◆', x.title, (nqProg(x) >= x.n ? 'Return to ' : 'For ') + n.name + ' · ' + x.goal, nqProg(x), x.n, tr(x.id))).join('') + offers.map(n => row('!', `${n.name} has a request`, npcQuest(n).title, 0, 1, meetButton(n.id), 'offer')).join('') || '<p class="jempty">Nobody needs anything right now.</p>');
-
+    if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : requestHint(now), nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1, meetButton(now.from)); } else h += '<p class="jempty">The story is told.</p>';
+    const on = activeQuests().filter(q => !q.ch);
+    const completed = requests.filter(q => nq().done[q.id]);
+    h += `<h4 class="jsec">Side quests <em>${completed.length} / ${requests.length} complete</em></h4>`;
+    for (const x of on) {
+      const p = nqProg(x);
+      h += row('◆', x.title, p >= x.n ? 'Return to ' + contact(x.from) : contact(x.from) + ' · ' + requestHint(x), p, x.n, tr(x.id));
+    }
+    for (const [floor, residents] of Object.entries(NPC_DEFS)) {
+      const available = residents.filter(n => { const x = sideQuest(n); return x && !nq().on[x.id]; });
+      if (!available.length) continue;
+      h += `<h5 class="jact">Floor ${floor} · Available</h5>`;
+      for (const n of available) {
+        const x = sideQuest(n);
+        h += row('!', x.title, n.name + ' · ' + (n.quests.indexOf(x)+1) + '/5 · ' + x.goal, 0, 1, meetButton(n.id), 'offer');
+      }
+    }
+    if (completed.length) h += `<details><summary>Finished requests · ${completed.length}</summary>` + completed.map(q => row('✓', q.title, cast.get(q.from).name + ' — ' + q.done, 1, 1)).join('') + '</details>';
     h += `<h4 class="jsec">Job board <em>${P.stats.jobsDone || 0} done</em><button data-board class="meet">GPS</button></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
     const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · $60 · a rare trinket', bo.p, bo.B[2]);
     return h;
@@ -4709,14 +4982,14 @@ function resetPedals() {
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
 let qBriefKey = '', qBriefAt = 0;
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
-  const q = QUESTS[P.quest], on = npcs.map(n => npcQuest(n)).filter(x => x && nq().on[x.id]);
+  const q = QUESTS[P.quest], on = activeQuests();
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
     : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
   const tracked = on.find(x=>x.id === P.stats.trackedQuest);
   if (tracked && !run) {
-    const p = nqProg(tracked), n = npcs.find(n=>npcQuest(n)===tracked);
-    h = `<div class="obj"><b>✦ ${tracked.title} <em>${p}/${tracked.n}</em></b>${gps}</div><small>${p>=tracked.n?'Return to '+n.name:tracked.goal}</small>`;
+    const p = nqProg(tracked), next = pendingContact(tracked);
+    h = `<div class="obj"><b>✦ ${tracked.title} <em>${p}/${tracked.n}</em></b>${gps}</div><small>${p>=tracked.n?'Return to '+contact(tracked.from):next?'Ask '+contact(next):requestHint(tracked)}</small>`;
     on.splice(on.indexOf(tracked),1);
   }
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');

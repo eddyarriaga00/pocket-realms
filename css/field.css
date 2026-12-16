@@ -223,3 +223,30 @@ body.r3d #buildbar .bgroups button {width:100%;padding:4px 0;letter-spacing:0}
   body.r3d:not(.scene) #talkBtns button {padding-inline:6px}
   body.r3d:not(.scene):has(#talk.open) #banner:not(.warn) {top:var(--st)}
 }
+
+/* Chapter actions share the sheet with requests and local interviews. */
+body.scene.r3d #talk.open {
+  max-height:calc(var(--app-h) - var(--st) - var(--sb) - 66px);
+  overflow-y:auto;
+  touch-action:pan-y;
+}
+body.scene #talkBtns {flex-wrap:wrap;gap:7px}
+body.scene #talkBtns button {padding-inline:14px}
+#talkBtns [data-talk="ask"],#talkBtns [data-talk="switch"] {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  color:#a4f7e8;
+  border:1px solid #7ddcca80;
+  background:#102840;
+}
+#talkBtns [data-talk="ask"] {flex-basis:100%;grid-column:1/-1}
+#jBody details summary {padding:14px 0;color:#a4f7e8;cursor:pointer}
+@media (max-height:680px) {
+  body.scene.r3d #talk.open {
+    padding:14px 12px 10px;
+    background:linear-gradient(180deg,#060d21d9,#060b18fa 55%);
+    border-radius:18px 18px 0 0;
+  }
+  body.scene #talkText {font-size:14px;line-height:1.4;min-height:0}
+  body.scene #talkBtns button {padding-inline:10px;font-size:13px}
+}
