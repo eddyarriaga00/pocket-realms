@@ -18,6 +18,19 @@ const assert = require('node:assert/strict');
     await p.waitForTimeout(800);
     if (await p.isVisible('body.cut #cutSkip')) await p.tap('#cutSkip');
     await p.waitForFunction(()=>window.__r3?.heroReady() && JSON.parse(render_game_to_text()).cityTraffic?.moving>0);
+    // Simulate WebKit losing one pending game frame while timers still run.
+    await p.evaluate(()=>{
+      const raf=window.requestAnimationFrame;
+      window.requestAnimationFrame=function(callback){
+        if(callback.name!=='loop') return raf.call(window,callback);
+        window.requestAnimationFrame=raf;
+        window.dropped=true;
+        return 0;
+      };
+    });
+    await p.waitForFunction(()=>window.dropped && JSON.parse(render_game_to_text()).restarts===1,null,{timeout:8000});
+    const recovered=await p.evaluate(()=>__r3.R.info.render.frame);
+    await p.waitForFunction(before=>__r3.R.info.render.frame>before+2,recovered,{timeout:5000});
     const stats = await p.evaluate(async()=>{
       const r=__r3, frame=()=>new Promise(requestAnimationFrame);
       r.postOn(); await frame(); await frame();

@@ -1843,7 +1843,10 @@ export async function createR3D(G) {
     const sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
     const descent = cy - tgt.y;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const cell = world.grid[j * N + i]; if (!cell.length || (chunks && !chunks.flag(i, j)) || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
+      // Skip an entire hidden chunk row without touching its grid cells.
+      // Preserve row order for instance limits and transparent foliage.
+      if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
+      const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
         if (o.gone) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2); } }
@@ -1886,9 +1889,10 @@ export async function createR3D(G) {
     }
   }
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ba65ff', '#ff3989', '#63eaff', '#ffb51b'];
+  const grassRadius = 18, grassStep = 2.2;
   function fillGrass() {
-    const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
-    const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
+    const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
+    const RG = grassRadius, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
@@ -1922,7 +1926,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- built things and landmarks ---------- */
-  const props = new Map(), structs = [], tileMap = new Map(); let scanI = 0, built = 0;
+  const props = new Map(), structs = [], tileMap = new Map(); let scanI = 0, built = 0, structX = Infinity, structZ = Infinity;
   const LENS = { car: 1.05, lamppost: 0.5, tlight: 0.5, furn: 0.65, stall: 1.25 };
   const NATK = { tree: 1, rock: 1, bush: 1 }, isWall = o => o && !o.gone && (o.type === 'wall' || o.piece === 'fence' || o.piece === 'fgate');
   // hipped, shingled roofs over every closed room; each fades away when you step inside (or pick up the hammer)
@@ -2308,6 +2312,20 @@ export async function createR3D(G) {
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
     const P = G.P, want = o.yaw !== undefined ? o.yaw : v > 0.5 ? Math.atan2(dx, dy) : Math.hypot(P.x - x, P.y - y) < 160 ? Math.atan2(P.x - x, P.y - y) : c.yaw; c.yaw = lerpAng(c.yaw, want, Math.min(1, dt * 8));
     const r = c.outer, s = o.scale || 1; r.position.set(x / TS, gy(x, y) + (o.lift || 0), y / TS); r.rotation.y = c.yaw; r.scale.setScalar(s);
+    if (e === G.pet) {
+      if (c.tint !== e.tint) {
+        c.tint = e.tint;
+        if (c.cr.tint) c.cr.tint(e.tint);
+        else if (c.cr.mats[0]) {
+          const coat = c.cr.mats[0].color;
+          c.original ||= coat.clone();
+          if (e.tint) coat.set(e.tint); else coat.copy(c.original);
+        }
+      }
+      const joy = G.gentle ? 0 : e.joy || 0;
+      r.rotation.z = joy ? Math.sin(joy*8)*.12 : 0;
+      if (joy && e.reaction === 'play') r.position.y += .18*Math.abs(Math.sin(joy*Math.PI*2.5));
+    }
     c.cr.tick(e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = e.hit > 0;
     for (const m of c.cr.mats) { m.emissive.setScalar(hit ? 0.75 : 0); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
@@ -2693,6 +2711,7 @@ export async function createR3D(G) {
       const yy = look(dx, dy, 0.0075), ms = Math.max(8, e.timeStamp - cam.lt) / 1000; cam.lt = e.timeStamp; cam.vY = cam.vY * 0.5 + (yy / ms) * 0.5; } }, { passive: true });
   api.resetInput = () => {
     cam.tid = cam.drag = cam.pinch = null;
+    cam.pY = cam.pP = 0;
     cam.kq = cam.ke = cam.spin = cam.vY = cam.lastTap = 0;
   };
   const endT = e => { if (e.type === 'touchcancel' && !e.touches.length) return api.resetInput(); if (cam.pinch && !pinchOf(e)) cam.pinch = null;
@@ -3104,9 +3123,17 @@ export async function createR3D(G) {
     sigFx?.body.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
     if (farMesh?.visible) for (const peak of farMesh.children)
       peak.visible = viewFrustum.intersectsBox(peak.geometry.boundingBox);
-    const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
+    const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false;
+    // A turn at the fog boundary cannot affect the existing grass patch.
+    if (turned && chunks.closestChange <= grassRadius + grassStep + 2) lastGrass.x = 1e9;
     syncArrival();
-    if (turned || frame % 3 === 1) fillNature(); if (turned || frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
+    if (turned || frame % 3 === 1) fillNature();
+    // Structure preloading depends on position, never viewing direction.
+    if (frame % 8 === 2 || scanI !== world.objects.length ||
+        Math.abs(px - structX) + Math.abs(pz - structZ) >= 8) {
+      syncStructs(); structX = px; structZ = pz;
+    }
+    syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     // Resolve fog and camera obstructions together, including newly streamed
     // props. No second scene scan or retained references to removed meshes.
     const speaker = !show && G.cine;

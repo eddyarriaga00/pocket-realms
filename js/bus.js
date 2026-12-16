@@ -56,7 +56,7 @@ export function initBus(api) {
   function seat() { const b = riding, p = at(b.s); P.x = (p.x - p.fx * 0.6) * T; P.y = (p.z - p.fz * 0.6) * T; P.angle = Math.atan2(p.fz, p.fx); }
   function leave() {
     const b = riding; if (!b) return; const q = stops[b.at ?? b.next]; riding = null; want = false;
-    const p = at(b.s), rx = -p.fz, rz = p.fx; P.x = (p.x + p.fx * 1.8 + rx * 2.3) * T; P.y = (p.z + p.fz * 1.8 + rz * 2.3) * T; if (q) { P.x = q.x * T; P.y = q.z * T; }
+    const p = at(b.s), rx = -p.fz, rz = p.fx; P.x = (p.x + p.fx * 1.8 + rx * 2.3) * T; P.y = (p.z + p.fz * 1.8 + rz * 2.3) * T; if (q) { P.x = (q.x + Math.sin(q.yaw)*.48) * T; P.y = (q.z + Math.cos(q.yaw)*.48) * T; }
     P.angle = Math.atan2(rz, rx); sfx('door'); renderCard(); onLeave && onLeave(q); save();
   }
   function request() { if (!riding) return; if (riding.dwell > 0) { leave(); return; } want = !want; sfx(want ? 'bell' : 'tick'); renderCard(); }

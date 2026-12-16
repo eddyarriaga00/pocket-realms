@@ -525,10 +525,12 @@ export const CREATURE = {
       body.rotation.x = Math.min(0.35, sp * 0.08) + (tell ? -0.15 : 0); body.rotation.z = Math.sin(t * 2 + e.max) * 0.06; } };
   },
   ember() {
-    const k = kit(), core = mesh(new T.IcosahedronGeometry(0.2, 1), gm('#fff1b8')), shell = mesh(new T.IcosahedronGeometry(0.3, 0), gm('#ff8a3a', 0.75)), halo = sph(0.5, gm('#ff6a2b', 0.2, true), 0, 0, 0), fl = grp();
+    const k = kit(), core = mesh(geo('emberCore', () => new T.IcosahedronGeometry(0.2, 1)), gm('#fff1b8')), shell = mesh(geo('emberShell', () => new T.IcosahedronGeometry(0.3, 0)), gm('#ff8a3a', 0.75)), halo = sph(0.5, gm('#ff6a2b', 0.2, true), 0, 0, 0), fl = grp();
     for (let i = 0; i < 5; i++) { const a = i * 1.256; fl.add(rot(cone(0.09, 0.4, gm(i % 2 ? '#ff6a2b' : '#ffb347', 0.9), Math.cos(a) * 0.2, 0.22, Math.sin(a) * 0.2, 5), Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); }
     const body = grp(core, shell, halo, fl, eye(-0.08, 0.03, 0.27, 0.035), eye(0.08, 0.03, 0.27, 0.035)), root = grp(body);
-    return { root, mats: k.mats, glow: true, tick(e, dt, t) { body.position.y = 0.95 + (e.h || 0) * 0.064 + Math.sin(t * 4 + e.max) * 0.08; shell.rotation.set(t * 1.3, t * 1.7, 0); const tell = e.state === 'tell' ? 1.35 + Math.sin(t * 40) * 0.12 : 1; body.scale.setScalar(tell); fl.rotation.y = -t * 2; fl.children.forEach((c, i) => { c.scale.y = 1 + Math.sin(t * 12 + i * 2) * 0.3; }); } };
+    return { root, mats: k.mats, glow: true,
+      tint(color) { shell.material = gm(color || '#ff8a3a', .75); halo.material = gm(color || '#ff6a2b', .2, true); },
+      tick(e, dt, t) { body.position.y = 0.95 + (e.h || 0) * 0.064 + Math.sin(t * 4 + (e.max ?? 0)) * 0.08; shell.rotation.set(t * 1.3, t * 1.7, 0); const tell = e.state === 'tell' ? 1.35 + Math.sin(t * 40) * 0.12 : 1; body.scale.setScalar(tell); fl.rotation.y = -t * 2; fl.children.forEach((c, i) => { c.scale.y = 1 + Math.sin(t * 12 + i * 2) * 0.3; }); } };
   },
 };
 // the city's animals. Each faces +z, stands on y = 0 and reads its state from the entity: sit, wag, joy, fly, z

@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');
 (async()=>{
  const b=await webkit.launch();
  try{
- const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const p=await b.newPage({viewport:process.env.SPIN?{width:440,height:956}:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
  let loads=0;
  p.on('framenavigated',f=>{if(f===p.mainFrame())loads++});
- const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
+ const errors=[];p.on('crash',()=>errors.push('Renderer crashed'));p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost|Game frame failed/i.test(m.text()))errors.push(m.text())});
  p.setDefaultTimeout(120000);
  // Count actual WebGL updates, including partial typed-array uploads.
  await p.addInitScript(()=>{
@@ -51,7 +51,7 @@ const assert=require('node:assert/strict');
  await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  p.on("console",m=>{if(m.text().startsWith("Slow drive")) console.log(m.text())});
- const report=await p.evaluate(async laps=>{
+ const report=await p.evaluate(async ([laps,spin])=>{
    const {world,P,enterCar}=__game, {si,sj,EXT,streets}=world.town.city;
    const x=(si+streets[Math.floor(streets.length/2)]+.5)*16;
    const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
@@ -59,6 +59,13 @@ const assert=require('node:assert/strict');
    const samples=[], frames=[], rigs=new WeakSet(); let actions=0;
    window.driveStats={boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
    // Force a repeatable path through traffic independent of collisions.
+   function swipe(type,x,y){
+     const target=__r3.canvas;
+     const touch={target,identifier:9,clientX:x,clientY:y};
+     const event=new Event(type,{bubbles:true,cancelable:true});
+     Object.assign(event,{changedTouches:[touch],touches:type==='touchend'?[]:[touch]});
+     target.dispatchEvent(event);
+   }
    let last=performance.now();
    for(let lap=0;lap<laps;lap++){
      if(lap){
@@ -75,6 +82,13 @@ const assert=require('node:assert/strict');
      for(const dir of [1,-1]){
        for(let y=dir===1?start:end;y>=start && y<=end;y+=dir*11){
          P.x=x; P.y=y; P.car.a=dir===1?0:Math.PI; P.car.v=330;
+         if(spin==='touch'){
+           const n=frames.length%8;
+           if(!n || __r3.cam.tid!==9)swipe('touchstart',415,330);
+           swipe('touchmove',415-(n+1)*29,330+(n+1)*Math.sin(frames.length*.06)*8);
+           if(__r3.cam.tid!==9)throw Error('Look input lost');
+           if(n===7)swipe('touchend',183,330);
+         } else if(spin){const cam=__r3.cam;cam.yaw+=.22;cam.manualAt=performance.now();cam.pitch=.42+.26*Math.sin(frames.length*.09);}
          await new Promise(requestAnimationFrame);
          const now=performance.now();
          frames.push(now-last);
@@ -86,6 +100,7 @@ const assert=require('node:assert/strict');
          }
        }
      }
+     if(spin==='touch' && __r3.cam.tid===9)swipe('touchend',183,330);
      const {geo,tex,progs}=__r3.perf();
      samples.push({geo,tex,progs,actors:__r3.chars.size});
    }
@@ -94,7 +109,7 @@ const assert=require('node:assert/strict');
 
    return {...driveStats,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
      max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
- },Number(process.env.LAPS||1));
+ },[Number(process.env.LAPS||1),process.env.SPIN]);
  console.log(report);
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
  assert.equal(report.boundsScans,0,'Newly visible actors should not skin vertices for draw sorting');
@@ -104,6 +119,7 @@ const assert=require('node:assert/strict');
  await p.screenshot({path:'/tmp/'+(process.env.LABEL||'city')+'-drive.png'});
  assert.equal(loads,1,'Unexpected navigation during drive');
  assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
+ assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).restarts),0);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

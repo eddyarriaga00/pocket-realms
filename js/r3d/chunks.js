@@ -20,13 +20,18 @@ export class Chunks {
   // ground: how far the ground itself is drawn (out to the fog); the renderer's own culling drops squares of ground off screen
   update(camera, fx, fz, view, ground = 1e9, margin = 4, always = 9) {
     PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
+    this.closestChange = Infinity;
     let changed = this.initial, seen = 0, near = 0;
     for (let k = 0; k < this.list.length; k++) { const c = this.list[k];
       const dx = Math.max(c.i0 - fx, 0, fx - c.i1), dz = Math.max(c.j0 - fz, 0, fz - c.j1); c.d = Math.hypot(dx, dz);
       c.near = c.d < view; // the nearest point of the square is within the view distance
       BX.min.set(c.i0 - margin, c.lo - 1 - margin, c.j0 - margin); BX.max.set(c.i1 + margin, c.hi + 8 + margin, c.j1 + margin);
       c.vis = c.near && (c.d < always || FR.intersectsBox(BX)); // squares right round you always count: their shadows fall in view
-      if (this.flags[k] !== +c.vis) changed = true; this.flags[k] = +c.vis; if (c.vis) seen++; if (c.near) near++;
+      if (this.flags[k] !== +c.vis) {
+        changed = true;
+        this.closestChange = Math.min(this.closestChange, c.d);
+      }
+      this.flags[k] = +c.vis; if (c.vis) seen++; if (c.near) near++;
     }
     if (this.ground) for (const g of this.ground) {
       const geo = g.m.geometry;

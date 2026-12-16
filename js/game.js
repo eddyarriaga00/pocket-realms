@@ -1,3 +1,4 @@
+import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
 import { choice, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
 import { openAccount, openLobby } from './pocket.js';
@@ -458,19 +459,40 @@ let pMove = false; function bodyAt(x, y, r) {
   for (const a of FAUNA.list || []) if (a && (a.kind === 'dog' || a.kind === 'cat') && hit(a, 4)) return true;
   return false;
 }
+let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
   if (HOME.inside) { const hb = HOME.blocked(x, y, r); if (hb !== null) return hb; } // at home
   if (ROOM.inside) { const rb = ROOM.blocked(x, y, r); if (rb !== null) return rb; } // inside a building downtown
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
+  if (FLOOR === 1 && siteWorld === world && siteHit?.(x/T,y/T,r/T)) return true;
   if (FLOOR === 1) for (const [px, py] of cityPoles()) if (Math.abs(px - x) < 8 && Math.abs(py - y) < 8 && Math.hypot(px - x, py - y) < 2.2 + r) return true;
   if (pMove && !P.car && bodyAt(x, y, r)) return true;
   let hit = false;
-  nearObjects(x, y, 24, o => { if (!hit && o.solid && !o.down && !o.gone && !(hop && LOW.has(o.type)) && (o.type === 'block' ? Math.abs(o.x - x) < 8 + r * 0.8 && Math.abs(o.y - y) < 8 + r * 0.6 : (o.x - x) ** 2 + ((o.y - y) * 1.4) ** 2 < (o.r + r) ** 2)) hit = true; }); // building tiles are square, so walls are flat to slide along and leave no pockets
+  nearObjects(x, y, Math.max(24, 1.6*T+r), o => {
+    if (hit || o.down || o.gone) return;
+    if (!o.solid && o.type !== 'car' && !(o.type === 'furn' && o.kind === 'bus')) return;
+    if (hop && LOW.has(o.type) && !o.truck) return;
+    hit = objectHit(o,x,y,r,T);
+  });
   return hit;
 }
 function move(e, dx, dy, r = 4) {
+  // Sample long steps along the path, retaining the usual wall slide.
+  if (e === P && Math.max(Math.abs(dx),Math.abs(dy)) > r) {
+    const steps = Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)) / r);
+    if (!Number.isFinite(steps)) return false;
+    let advanced = false;
+    for (let i=0;i<steps;i++) {
+      if (!moveStep(e,dx/steps,dy/steps,r)) break;
+      advanced = true;
+    }
+    return advanced;
+  }
+  return moveStep(e,dx,dy,r);
+}
+function moveStep(e,dx,dy,r) {
   let moved = false;
   if (!blocked(e.x + dx, e.y, r)) { e.x += dx; moved = true; }
   if (!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
@@ -2417,6 +2439,49 @@ let pet = null;
 const petXp = k => ((P.stats.petXp || {})[k] || 0);
 const petLvl = k => Math.min(10, 1 + Math.floor(Math.sqrt(petXp(k) / 4)));
 const petName = k => ((P.stats.petNames || {})[k]) || PETS[k][0];
+const petColors = { Original: '', Sakura: '#ff94b8', Lagoon: '#53dccf', Honey: '#ffbe49', Iris: '#ad97ff' };
+const petCalls = { shiba:'Woof!', cat:'Prrr…', wisp:'Fwoosh!', hare:'Thump!', whelp:'Chirr!' };
+function companionCard() {
+  const owned = P.stats.pets;
+  if (!owned?.length) return '';
+  const k = P.stats.pet;
+  const chips = ['', ...owned].map(id => `<button class="chip ${(k || '') === id ? 'on' : ''}" data-pet="${id}">${id ? esc(petName(id)) : 'None'}</button>`).join('');
+  const head = `<div class="sec">Companions</div><div class="titles pet-picks">${chips}</div>`;
+  if (!k) return head;
+  const level = petLvl(k), next = 4*level*level, prev = 4*(level-1)**2;
+  const color = P.stats.petColors?.[k] || 'Original', fed = P.stats.petTreat?.[k] === clock.day;
+  return head + `<div class="qcard box pet-card">
+    <b>${esc(petName(k))} <em>Lv ${level} · ${PETS[k][0]}</em></b>
+    <small>${PETS[k][1]}${k === 'hare' ? ' · digs '+(level-1)*12+'% faster' : ''}</small>
+    ${level < 10 ? `<div class="qbar"><i style="width:${pct(petXp(k)-prev,next-prev)}"></i></div><small>${petXp(k)} / ${next} bond XP · Earn XP together in combat or with daily treats</small>` : '<small>Max level</small>'}
+    <div class="titles qbtns">
+      <button class="chip" data-petname="${k}">Rename</button>
+      <button class="chip" data-care="pet">Pet ♥</button>
+      <button class="chip" data-care="play">Play</button>
+      <button class="chip" data-care="feed" ${fed || !P.inv.berry ? 'disabled' : ''}>${fed ? 'Fed today' : 'Feed · 1 berry'}</button>
+    </div>
+    <small>${k === 'wisp' ? 'Glow' : k === 'whelp' ? 'Scales' : 'Coat'} · ${esc(color)}</small>
+    <div class="titles qbtns">${Object.entries(petColors).map(([name,tint]) => `<button class="chip ${name === color ? 'on' : ''}" aria-pressed="${name === color}" data-tint="${name}">${tint ? '<span style="color:'+tint+'">●</span> ' : ''}${name}</button>`).join('')}</div>
+    </div>`;
+}
+function careForPet(action) {
+  const k = P.stats.pet;
+  if (!k || P.dead) return;
+  preparePet(k);
+  if (action === 'feed') {
+    if (!(P.inv.berry > 0) || P.stats.petTreat?.[k] === clock.day) return;
+    P.inv.berry--;
+    (P.stats.petTreat ||= {})[k] = clock.day;
+    petGain(); renderInv(); save();
+  }
+  toggleBag(false);
+  pet.reaction = action;
+  pet.joy = 1.6;
+  float(pet.x,pet.y-18,action === 'pet' ? '♥' : petCalls[k],pet.tint || '#ffb1ce');
+  toast(petName(k) + (action === 'feed' ? ' enjoyed a frostberry. +1 bond XP' :
+    action === 'play' ? ' wants to play!' : ' leans in for more.'));
+  sfx('quest');
+}
 function petGain() {
   const k = P.stats.pet; if (!k) return; const before = petLvl(k); (P.stats.petXp ||= {})[k] = petXp(k) + 1;
   if (petLvl(k) > before && pet) { float(pet.x, pet.y - 18, `${petName(k)} Lv ${petLvl(k)}!`, '#48f5d6'); burst(pet.x, pet.y - 6, '#48f5d6', 10, 30); sfx('quest'); chat('', `${petName(k)} grew to level ${petLvl(k)}.`, 'sys'); }
@@ -2626,10 +2691,18 @@ function updateRun() {
   }
 }
 { const k = document.createElement('canvas'); k.width = k.height = 34; drawElk(k.getContext('2d'), 15, 33, 1, 0, false); ICON_URL['mount:elk'] = k.toDataURL(); ITEM_NAMES['mount:elk'] = 'Mount: frost elk'; ITEM_NAMES['mount:dragon'] = 'Mount: sky dragon'; ICON_URL['mount:dragon'] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34"><text x="12" y="18" font-size="17" text-anchor="middle">🐉</text></svg>'); }
+function preparePet(kind) {
+  if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
+  pet.tint = petColors[P.stats.petColors?.[kind]] || '';
+}
 function petTick(dt) {
   const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
-  if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
-  const tx = P.x - Math.cos(P.angle) * 15, ty = P.y - Math.sin(P.angle) * 9 + 4, d = Math.hypot(tx - pet.x, ty - pet.y);
+  preparePet(kind);
+  pet.joy = Math.max(0,(pet.joy || 0)-dt);
+  const playing = pet.joy && pet.reaction === 'play' && !SET.reduceMotion && !SET.calm;
+  const angle = P.angle + (playing ? (1-pet.joy/1.6)*Math.PI*2 : 0);
+  const tx = P.x - Math.cos(angle)*15, ty = P.y - Math.sin(angle)*9 + 4;
+  const d = Math.hypot(tx - pet.x, ty - pet.y);
   pet.t += dt; pet.moving = d > 7;
   if (d > 220) { pet.x = tx; pet.y = ty; burst(pet.x, pet.y - 6, '#ffffff', 8, 30); }
   else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
@@ -3973,7 +4046,7 @@ const MENU = {
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length;
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
-    return `${selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['food','Food'],['parts','Materials']])}${recipeCard()}${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? petName(k) : 'None'}</button>`).join('')}</div>${P.stats.pet ? (() => { const k = P.stats.pet, l = petLvl(k), nx = l < 10 ? 4 * l * l : 0; return `<div class="qcard box pet-card"><b>${petName(k)} <em>Lv ${l} ${PETS[k][0] !== petName(k) ? '· ' + PETS[k][0] : ''}</em></b><small>${PETS[k][1]}${k === 'hare' ? ` · digs ${Math.round((l - 1) * 12)}% faster` : ` · light +${(l - 1) * 5}`}</small>${l < 10 ? `<div class="qbar"><i style="width:${pct(petXp(k) - 4 * (l - 1) ** 2, nx - 4 * (l - 1) ** 2)}"></i></div><small>${petXp(k)} / ${nx} slain together</small>` : '<small>Max level</small>'}<div class="titles qbtns"><button class="chip" data-petname="${k}">✎ Rename</button></div></div>`; })() : ''}` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
+    return `${selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['food','Food'],['parts','Materials']])}${recipeCard()}${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -4103,6 +4176,13 @@ $('#tabbody').addEventListener('click', e => {
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; $('#tabbody').scrollTop = 0; sfx('ui'); renderBag(); return; }
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
+  const tint = t.closest('[data-tint]');
+  if (tint && P.stats.pet && Object.hasOwn(petColors,tint.dataset.tint)) {
+    (P.stats.petColors ||= {})[P.stats.pet] = tint.dataset.tint;
+    sfx('ui'); renderBag(); save(); return;
+  }
+  const care = t.closest('[data-care]');
+  if (care) { careForPet(care.dataset.care); return; }
   const pn = t.closest('[data-petname]'); if (pn) { const k = pn.dataset.petname, v = (prompt(`Name your ${PETS[k][0].toLowerCase()}:`, petName(k)) || '').trim().replace(/[<>]/g, '').slice(0, 14); if (v) { (P.stats.petNames ||= {})[k] = v; sfx('quest'); toast(`${PETS[k][0]} is now called ${v}.`); renderBag(); save(); } return; }
   const pt = t.closest('[data-pet]'); if (pt) { P.stats.pet = pt.dataset.pet || null; sfx('ui'); renderBag(); save(); return; }
   if (t.closest('[data-ride]')) { ride(); renderBag(); return; }
@@ -6497,13 +6577,15 @@ document.addEventListener('webglcontextrestored', e => {
   recovery.hidden = true;
   resetTiming();
 }, true);
-window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
+window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
   safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
+let animationId, lastCallback = performance.now(), restarts = 0;
 function loop(now) {
   if (failures >= 3) return;
-  requestAnimationFrame(loop);
+  lastCallback = performance.now();
+  animationId = requestAnimationFrame(loop);
   // The GPU can stop responding before the browser delivers webglcontextlost.
   if (lost || document.hidden || r3?.renderer.getContext().isContextLost()) return;
   try {
@@ -6571,7 +6653,18 @@ function runFrame(now) {
     drawBigMap(); mapAt = now + (MAP.ptr.size ? 32 : 125);
   }
 }
-requestAnimationFrame(loop);
+animationId = requestAnimationFrame(loop);
+// Recover a dropped animation callback without reloading the document,
+// duplicating the simulation or replaying several seconds of held throttle.
+setInterval(() => {
+  if (document.hidden || lost || failures >= 3 || performance.now()-lastCallback < 2500) return;
+  cancelAnimationFrame(animationId);
+  releaseControls();
+  resetTiming();
+  lastCallback = performance.now();
+  restarts++;
+  animationId = requestAnimationFrame(loop);
+}, 1500);
 $('#civic').addEventListener('click', e => CIVIC.click(e));
 addEventListener('keydown', e => { if (e.code === 'Escape' && CIVIC.open) CIVIC.close(); });
 // The helipads, courts, stations, yards and the rest are set down after the island has grown, so whatever grew on the
@@ -6589,6 +6682,10 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   each(() => { const b = BALLOON.view(); if (b && b.pad) wipe(b.pad.x, b.pad.y, 3.8); }); each(() => { const g = GOLF.view(); if (g) wipe(g.x, g.y, 4); }); each(() => { const w = WHEEL.view(); if (w) wipe(w.x, w.y, 6); });
   each(() => { for (const q of WP.all()) wipe(q.x, q.y, 1.8); }); each(() => { for (const q of STUNT.all()) wipe(q.x, q.y, 2.4); }); each(() => { const t = TUNE.where(); if (t) wipe(t.x, t.y, 3); });
   each(() => { if (WB.site) wipe(WB.site.x / T, WB.site.y / T, 6); }); each(() => { for (const a of MONEY.list(() => METRO.all())) wipe(a.x, a.y, 1.2); });
+  each(() => {
+    siteHit = siteIndex(BUS.stops, MONEY.list(() => METRO.all()), WORK.roadside());
+    siteWorld = world;
+  });
   world.sitesCleared = n; }
 clearSites();
 window.__game = { RELAY, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
