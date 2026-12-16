@@ -1170,7 +1170,21 @@ function breed(e) {
 // what each biome sends at you beyond the floor's usual creatures: [kind, how many nearby at most, the level you need on Floor 1]
 const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 6: ['ember', 2, 3], 7: ['slime', 4, 1], 9: ['wolf', 2, 4], 10: ['boar', 1, 5], 11: ['wolf', 2, 4] };
 let biomeNow = 0, biomeT = 0, biomeCd = 0;
-function biomeTick(dt) { const b = world.biomeAt(P.x, P.y); biomeCd -= dt; if (b === biomeNow || b < 2) { biomeT = 0; return; } if ((biomeT += dt) > 1.6) { biomeNow = b; biomeT = 0; if (biomeCd <= 0 && started && !P.dead) { toast(`◈ ${BIOME_NAMES[b]}`, 1900); biomeCd = 14; } } }
+function biomeTick(dt) {
+  biomeCd -= dt;
+  // Hold the area label during dialogue. Recheck the current biome after
+  // closing so a conversation or teleport cannot queue stale labels.
+  if (talkNpc) { biomeT = 0; return; }
+  const b = world.biomeAt(P.x, P.y);
+  if (b === biomeNow || b < 2) { biomeT = 0; return; }
+  if ((biomeT += dt) <= 1.6) return;
+  biomeNow = b;
+  biomeT = 0;
+  if (biomeCd <= 0 && started && !P.dead) {
+    toast(`◈ ${BIOME_NAMES[b]}`, 1900);
+    biomeCd = 14;
+  }
+}
 const kName = e => e.gname ? e.gname : e.wb || e.wbPart ? KIND[e.kind].name : eVar(e) ? eVar(e).n : FLOOR === 1 && e.kind === 'slime' ? 'Static Slime' : FLOOR === 3 ? NAME3[e.kind] : FLOOR === 4 ? NAME4[e.kind] : FLOOR === 5 ? NAME5[e.kind] : KIND[e.kind].name;
 // elemental shields: a bubble on some pack leaders that soaks every hit. Its counter element cracks it three times as fast,
 // its own element barely scratches it, and plain steel does half. Breaking it stuns the foe and pays a little extra

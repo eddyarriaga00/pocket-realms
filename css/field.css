@@ -210,6 +210,11 @@ body.r3d #buildbar .bgroups button {width:100%;padding:4px 0;letter-spacing:0}
     gap:4px;
     grid-auto-rows:max-content;
   }
+  /* Make room for wrapped dialogue without shrinking large type or clipping
+     the second row of choices. Long exchanges still scroll as a sheet. */
+  body.r3d.largeText:not(.scene) #talk.open:not(:has(.shop)) {
+    max-height:calc(var(--app-h) - var(--st) - var(--sb) - 92px);
+  }
   body.r3d:not(.scene) #talkFace {width:32px;height:42px;border-radius:9px}
   body.r3d:not(.scene) #talkBtns:has([data-talk="convo"]) {
     display:grid;

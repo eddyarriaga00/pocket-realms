@@ -3,33 +3,59 @@ const assert=require('node:assert/strict');
 (async()=>{
  const b=await webkit.launch();
  try{
- const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const compact=process.env.COMPACT_ACCESS==='1';
+ const viewport=compact ? {width:320,height:568} : {width:390,height:844};
+ const p=await b.newPage({viewport,deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
  p.setDefaultTimeout(120000);
+ if(compact)await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',
+   JSON.stringify({largeText:true,reduceMotion:true})));
  await p.goto('http://127.0.0.1:8175/play.html?nodive');
  await p.waitForSelector('#start.ready');
  await p.tap('#tapGo');await p.tap('#enter');
  await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
- await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
+ await p.waitForSelector('#talk.open');
+ if(await p.isVisible('#cineSkip'))await p.tap('#cineSkip');
+ await p.tap('[data-talk=accept]');
  await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  // Face away from the shrine NPC, then start a normal touch conversation.
  await p.evaluate(()=>{__game.P.angle=-Math.PI/2;});
  await p.waitForFunction(()=>document.querySelector('#bUse b').textContent==='Talk');
  await p.tap('#bUse');
- await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.listenWeight>.95,null,{timeout:6000});
- const chat=await p.evaluate(()=>{
-   const {P,G3}=__game,n=G3.talkNpc,hero=__r3.chars.get(P);
-   const delta=hero.yaw-Math.atan2(n.x-P.x,n.y-P.y);
-   const head=__r3.chars.get(n).ch.root.position.clone();
-   head.y+=1;
-   head.project(__r3.camera);
-   const faceY=(1-head.y)*innerHeight/2;
-   return {clearance:document.querySelector('#talk').getBoundingClientRect().top-faceY,alignment:Math.cos(delta),angle:P.angle,speaking:__r3.chars.get(n).ch.w.Idle_Talking_Loop};
- });
- console.log('Listening',chat);
- assert.ok(chat.clearance>30);
- assert.ok(chat.alignment>.99 && chat.angle===-Math.PI/2 && chat.speaking>.9);
+ if(compact){
+   await p.waitForSelector('#talk.open [data-talk=bye]');
+   await p.waitForTimeout(1800);
+   const view=await p.evaluate(()=>{
+     const sheet=document.querySelector('#talk'), bounds=sheet.getBoundingClientRect();
+     const choices=[...sheet.querySelectorAll('#talkBtns button')].filter(b=>b.offsetWidth);
+     return {
+       gentle:__game.G3.gentle, listening:!!__r3.chars.get(__game.P).ch.listenWeight,
+       size:parseFloat(getComputedStyle(document.querySelector('#talkText')).fontSize),
+       fits:sheet.scrollWidth<=sheet.clientWidth && choices.length>0 && choices.every(b=>{
+         const rect=b.getBoundingClientRect();
+         return rect.top>=bounds.top && rect.bottom<=bounds.bottom && rect.height>=42;
+       })
+     };
+   });
+   console.log('Compact dialogue',view);
+   await p.screenshot({path:'/tmp/compact-dialogue.png'});
+   assert.ok(view.gentle && !view.listening && view.size>=19 && view.fits);
+ }else{
+   await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.listenWeight>.95,null,{timeout:6000});
+   const chat=await p.evaluate(()=>{
+     const {P,G3}=__game,n=G3.talkNpc,hero=__r3.chars.get(P);
+     const delta=hero.yaw-Math.atan2(n.x-P.x,n.y-P.y);
+     const head=__r3.chars.get(n).ch.root.position.clone();
+     head.y+=1;
+     head.project(__r3.camera);
+     const faceY=(1-head.y)*innerHeight/2;
+     return {clearance:document.querySelector('#talk').getBoundingClientRect().top-faceY,alignment:Math.cos(delta),angle:P.angle,speaking:__r3.chars.get(n).ch.w.Idle_Talking_Loop};
+   });
+   console.log('Listening',chat);
+   assert.ok(chat.clearance>30);
+   assert.ok(chat.alignment>.99 && chat.angle===-Math.PI/2 && chat.speaking>.9);
+ }
  await p.tap('[data-talk=bye]');
  await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.listenWeight,null,{timeout:6000});
  async function jump(){
