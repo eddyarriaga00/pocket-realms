@@ -121,7 +121,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.20.0';
+const VERSION_LINE = 'PocketRealms v2.21.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -208,6 +208,8 @@ function saveSet() {
   catch { return false; }
 }
 const options = installOptions(SET, VERSION_LINE, saveSet);
+import { openAccount, openLobby } from './pocket.js';
+$('#pocketLogin').onclick = openAccount;
 const journey = await chooseJourney(initialSlot, slotKey, VAULT, VERSION_LINE, FLOORS, BLADES);
 const SLOT = journey.slot, SAVE_KEY = slotKey(SLOT);
 const sessionKey = SAVE_KEY + '.active';
@@ -5182,7 +5184,10 @@ function gpsTick(dt) {
   const ARW = { up: 'M12 20V5M6 11l6-6 6 6', left: 'M17 20v-7a4 4 0 0 0-4-4H5M10 4 5 9l5 5', right: 'M7 20v-7a4 4 0 0 1 4-4h8M14 4l5 5-5 5', u: 'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4', arrive: 'M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' };
   el.innerHTML = `<div class="gtop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARW[icon]}"/></svg><div><b>${arrive || wrongWay ? '' : dm + ' m'}</b><span>${esc(txt)}</span></div></div><small>${mobility()} · ${esc(sub)} · ${remaining} m left</small>${st ? `<div class="gjob" style="--c:${st.col}"><i>${st.ic}</i><span>${esc(st.text)}</span><em>${st.step}</em>${st.time != null ? `<u class="${st.time < 10 || st.late ? 'hot' : ''}">${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}</u>` : ''}</div>` : ''}`;
 }
+let leaveLobby;
 const APPS = {
+  lobby: ['Public Chat','chat','#48dbe6,#5362e6',null],
+  account: ['Account','me','#ffac70,#d5569c',null],
   relay:['Relay','car','#ffa85e,#ff507d',null],
   map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
   bag: ['Backpack', 'bag', '#ff7aa8,#b05cf0', () => { toggleBag(true); setTab('items'); }], set: ['Settings', 'set', '#7d8aa8,#3d4762', () => { toggleBag(true); setTab('system'); }],
@@ -5196,7 +5201,7 @@ const APPS = {
   echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
 const HOME_APPS = ['shop', 'daily', 'pass', 'spire', 'feed', 'texts', 'gliders', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'guide', 'work', 'biz', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
-const PHONE_GROUPS = [['Today', ['relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
+const PHONE_GROUPS = [['Today', ['lobby','account','relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
 const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]).slice(0, 4); } catch { return []; } };
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
@@ -5213,8 +5218,8 @@ function phoneBadge(k, on) { // a dot on an app (and on the phone button) when s
 function renderPhone() {
   if (!$('#phone')) return; const t = gameTime();
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
-  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'], here = 1 + bots.length + net.peers.size;
-  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><span>● ${here} online</span></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
+  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
+  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="lobby">Public Chat ›</button></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
   $('#phone [data-app="build"]').classList.toggle('on', buildOn);
@@ -5243,12 +5248,14 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; phoneView(null); $('#phone').classList.remove('open'); resetTiming(); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui'); if (k !== 'snd' && !DOCK_APPS.includes(k)) { try { localStorage.setItem('pocketrealms.phrecent', JSON.stringify([k, ...phRecent().filter(q => q !== k)].slice(0, 4))); } catch {} }
-  if (k === 'relay' || k === 'echo' || k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'account') { openAccount(); return; }
+  if (k === 'lobby' || k === 'relay' || k === 'echo' || k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
 function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
 function phoneView(v) {
+  leaveLobby?.(); leaveLobby = null;
   clearTimeout(renderPhoneApp.t);
   if (v !== 'beat') BEAT.halt();
   if (!v && phView) $('#phBody').replaceChildren();
@@ -5264,6 +5271,11 @@ const { recordHunt, echoView, echoAct, echoTick } = initEcho({
   P, T, npcs: () => npcs, floor: () => FLOOR, markOf: () => markOf(), setMark, save, gainXP, toast, sfx
 });
 function renderPhoneApp() {
+  if (phView === 'lobby') {
+    $('#phTitle').textContent = 'Public Chat';
+    leaveLobby ||= openLobby($('#phBody'));
+    return;
+  }
   if(phView==='relay'){
     $('#phTitle').textContent='Relay';
     $('#phBody').innerHTML=RELAY.view();$('#phBody').scrollTop=0;return;

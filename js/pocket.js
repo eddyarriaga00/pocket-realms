@@ -1,0 +1,347 @@
+// Shared public client config, pinned SDK loader and word filter from PocketBasketball/js/online.js.
+const FIREBASE = {
+  apiKey: 'AIzaSyC1TuSiIplRT4FeNyIZ3EoHzAJ4PM1dFxY',
+  authDomain: 'blockfootball-a13c9.firebaseapp.com',
+  databaseURL: 'https://blockfootball-a13c9-default-rtdb.firebaseio.com',
+  projectId: 'blockfootball-a13c9',
+  storageBucket: 'blockfootball-a13c9.firebasestorage.app',
+  messagingSenderId: '884284719107',
+  appId: '1:884284719107:web:ebc6b62de8d3392f974e36'
+};
+
+const NAME_MAX = 16, TEXT_MAX = 140, EVERY = 2500, KEEP = 50;
+
+/* ---------- libraries, loaded on first use ---------- */
+const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/';
+const LIBS = {
+  fb: [
+    ['firebase/13.3.0/firebase-app-compat.min.js', 'sha512-oHf9Mxpj4w5nAfX1hYuR7S/0Lej2ss39sFE1Xf24qW3sv8S7/4zEM+OyHehoTi1WgvRFNiDcsAyw6RUVHAksVw=='],
+    ['firebase/13.3.0/firebase-auth-compat.min.js', 'sha512-8vw8IBHALgT6QTxD2B51SnqO3SvxZHyhkBQjFlJno/anAWikb6/9qHg3OvuIXbSPNLFT/r0FunXFllMMYlUfSA=='],
+    ['firebase/13.3.0/firebase-database-compat.min.js', 'sha512-SC1sn3CB7/UoeTW2YolbaA3c1yW739R1jbHLsiLIrvSadZKgUa8ZaOKU3Qqczs4ctuKXVr3zozZ/k1Hi5MhfZg==']
+  ]
+};
+const loaded = {}, scripts = new Map();
+const script = ([path, sri]) => new Promise((ok, no) => {
+  const s = document.createElement('script');
+  s.src = CDN + path;
+  s.integrity = sri;
+  s.crossOrigin = 'anonymous';
+  s.referrerPolicy = 'no-referrer';
+  s.onload = ok;
+  s.onerror = () => no(new Error('could not load ' + path));
+  document.head.appendChild(s);
+});
+const libs = k => (loaded[k] = loaded[k] || LIBS[k].reduce((p, f) => p.then(() => {
+  if (!scripts.has(f[0])) scripts.set(f[0],script(f).catch(e=>{ scripts.delete(f[0]); throw e; }));
+  return scripts.get(f[0]);
+}), Promise.resolve()).catch(e => {
+  loaded[k] = null;  // try again next time
+  throw e;
+}));
+
+/* ---------- the word filter ----------
+   Words are matched whole after undoing the usual disguises (a 3 for an e, a $ for an s, letters held down);
+   a short list is also looked for inside the line with the spaces taken out ("f u c k"), only words that do not
+   turn up inside ordinary ones. The list is kept encoded so the file does not read as a wall of slurs. */
+const [BAD, JOINED] = JSON.parse(atob('W1siZnVjayIsICJmdWNrZXIiLCAiZnVja2VycyIsICJmdWNraW5nIiwgImZ1Y2tlZCIsICJtb3RoZXJmdWNrZXIiLCAic2hpdCIsICJzaGl0cyIsICJzaGl0dHkiLCAiYnVsbHNoaXQiLCAiYml0Y2giLCAiYml0Y2hlcyIsICJiYXN0YXJkIiwgImFzc2hvbGUiLCAiYXNzaG9sZXMiLCAiYXNzIiwgImRpY2siLCAiZGlja3MiLCAiZGlja2hlYWQiLCAiY29jayIsICJjb2NrcyIsICJwdXNzeSIsICJjdW50IiwgImN1bnRzIiwgInR3YXQiLCAid2Fua2VyIiwgInNsdXQiLCAic2x1dHMiLCAid2hvcmUiLCAid2hvcmVzIiwgInBpc3MiLCAicHJpY2siLCAiZG91Y2hlIiwgImRvdWNoZWJhZyIsICJuaWdnZXIiLCAibmlnZ2VycyIsICJuaWdnYSIsICJuaWdnYXMiLCAiZmFnZ290IiwgImZhZ2dvdHMiLCAiZmFnIiwgImZhZ3MiLCAicmV0YXJkIiwgInJldGFyZHMiLCAicmV0YXJkZWQiLCAic3BpYyIsICJzcGljcyIsICJjaGluayIsICJjaGlua3MiLCAia2lrZSIsICJraWtlcyIsICJ3ZXRiYWNrIiwgIndldGJhY2tzIiwgInRyYW5ueSIsICJ0cmFubmllcyIsICJkeWtlIiwgImR5a2VzIiwgImdvb2siLCAiZ29va3MiLCAiY29vbiIsICJjb29ucyIsICJiZWFuZXIiLCAiYmVhbmVycyIsICJyYWdoZWFkIiwgInRvd2VsaGVhZCIsICJwYWtpIiwgInJhcGUiLCAicmFwZWQiLCAicmFwaXN0IiwgInBvcm4iLCAicG9ybm8iLCAiY3VtIiwgImppenoiLCAiZGlsZG8iLCAiYmxvd2pvYiIsICJoYW5kam9iIiwgImt5cyIsICJuYXppIl0sIFsiZnVjayIsICJjdW50IiwgIm5pZ2ciLCAiZmFnZ290IiwgImtpbGx5b3Vyc2VsZiIsICJraWxsdXJzZWxmIiwgIm1vdGhlcmYiLCAicmFwaXN0Il1d'));
+const BADSET = new Set(BAD);
+const unmask = s => s.toLowerCase().replace(/[@4]/g, 'a').replace(/3/g, 'e').replace(/[1!|]/g, 'i').replace(/0/g, 'o').replace(/[$5]/g, 's').replace(/7/g, 't');
+const squeeze = w => w.replace(/(.)\1+/g, '$1');  // "shiiit" and "fuuuck"
+const badWord = w => {
+  if (!w) return false;
+  for (const v of [w, squeeze(w)]) if (BADSET.has(v) || BADSET.has(v.replace(/(?:es|s|ed|ing|er|ers)$/, ''))) return true;
+  return false;
+};
+/* one word as typed, its punctuation dropped ("sh!t", "f.u.c.k"); a hyphenated word is one word ("ass-istant" is fine) */
+const badTok = w => {
+  const t = unmask(w).replace(/[^a-z]/g, '');
+  return badWord(t) || JOINED.some(j => t.includes(j) || squeeze(t).includes(squeeze(j)));
+};
+const SPACED = /\b([a-z])[\s._*-]+(?=[a-z]\b)/g;  // letters typed apart, "f u c k", are put back together first
+const PHRASE = /k+i+l+\s*(?:y+o+u+r+|u+r+)\s*s+e+l+f/;
+const dirty = s => {
+  const t = unmask(s).replace(SPACED, '$1');
+  return PHRASE.test(t) || t.split(/\s+/).some(badTok);
+};
+
+let ready;
+function connect() {
+  return ready ||= libs('fb').then(async () => {
+    const fb = window.firebase;
+    const app = fb.apps.length ? fb.app() : fb.initializeApp(FIREBASE);
+    const auth = app.auth();
+    await new Promise((resolve,reject) => {
+      const off = auth.onAuthStateChanged(() => { off(); resolve(); },reject);
+    });
+    return auth;
+  }).catch(e => { ready = null; throw e; });
+}
+
+function errorText(e) {
+  return ({
+    'auth/popup-blocked':'Allow pop-ups for this site and try again.',
+    'auth/popup-closed-by-user':'Sign-in cancelled. You can still play.',
+    'auth/unauthorized-domain':'Open the game on GitHub Pages to sign in.',
+    'auth/account-exists-with-different-credential':'That address already has another sign-in method in a Pocket game.',
+    'auth/too-many-requests':'Too many attempts. Try again later.'
+  })[e.code] || 'Can’t connect. Check your connection and try again.';
+}
+function read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem('pocketrealms.'+key)) ?? fallback; } catch { return fallback; }
+}
+function write(key,value) {
+  try { localStorage.setItem('pocketrealms.'+key,JSON.stringify(value)); } catch {}
+}
+const plain = (s,n) => String(s).replace(/[\x00-\x1f\x7f<>\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
+const blocked = s => dirty(s) || /https?:|www\.|@\S+\.|\b\S+\.(com|net|org|gg|io)\b/i.test(s);
+const account = document.createElement('dialog');
+account.className = 'pocket';
+account.id = 'pocketAccount';
+account.setAttribute('aria-labelledby','pocketHeading');
+account.innerHTML = `
+  <button class="dismiss" aria-label="Close account" autofocus>×</button>
+  <small>✦ &nbsp; POCKET GAMES</small><h2 id="pocketHeading">Your account</h2>
+  <p>Use the same login as Pocket Basketball and Pocket Football. Your Realms saves stay on this device.</p>
+  <div role="status"></div><button class="main"></button>
+  <p>Public Chat uses a nickname you choose. Your email stays private.</p>`;
+document.body.append(account);
+account.querySelector('.dismiss').onclick = () => account.close();
+for (const type of ['keydown','keyup']) window.addEventListener(type,e=>{
+  if (account.open) e.stopImmediatePropagation();
+},true);
+
+export async function openAccount() {
+  if (!account.open) account.showModal();
+  const status = account.querySelector('[role=status]'), action = account.querySelector('.main');
+  status.textContent = 'Checking your session…';
+  action.hidden = true;
+  try {
+    const auth = await connect();
+    const show = user => {
+      const signed = user && !user.isAnonymous;
+      status.textContent = signed ? 'Signed in · '+(user.email || 'Pocket player') : 'Playing as a guest';
+      action.hidden = false;
+      action.disabled = false;
+      action.textContent = signed ? 'Sign out of Pocket games' : 'Continue with Google';
+      action.onclick = async () => {
+        action.disabled = true;
+        try {
+          if (signed) await auth.signOut();
+          else {
+            const provider = new window.firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({prompt:'select_account'});
+            await auth.signInWithPopup(provider);
+          }
+        } catch(e) { status.textContent = errorText(e); }
+        finally { action.disabled = false; }
+      };
+    };
+    const off = auth.onAuthStateChanged(show);
+    account.addEventListener('close',off,{once:true});
+    if (!account.open) off();
+  } catch(e) {
+    status.textContent = errorText(e);
+    action.hidden = action.disabled = false;
+    action.textContent = 'Retry';
+    action.onclick = openAccount;
+  }
+}
+
+let lastPost = 0;
+export function openLobby(host) {
+  const root = document.createElement('div');
+  root.className = 'pocket lobby';
+  host.replaceChildren(root);
+  host.parentElement.scrollTop = 0;
+  const find = s => root.querySelector(s);
+  let closed = false, disconnect;
+  root.innerHTML = `<section><small>✦ &nbsp; POCKET GAMES</small><h2>Global lounge</h2>
+    <p>Meet players from Pocket Realms, Basketball and Football. Everyone in the room can read your posts.</p>
+    <p>Keep it kind. Leave out links, contact details and real names. Tap a message to mute or report.</p>
+    <button class="main" disabled>Connecting…</button><button class="login">Account</button>
+    <p role="status"></p></section>`;
+  const join = find('.main'), status = find('[role=status]');
+  find('.login').onclick = openAccount;
+  async function start() {
+    join.disabled = true;
+    status.textContent = '';
+    try {
+      const auth = await connect();
+      if (closed) return;
+      const off = auth.onAuthStateChanged(user=>{
+        if (closed) return;
+        join.textContent = user && !user.isAnonymous ? 'Join with Pocket account' : 'Join as guest';
+        join.disabled = false;
+      });
+      disconnect = off;
+      join.onclick = async () => {
+        join.disabled = true;
+        try {
+          const user = auth.currentUser || (await auth.signInAnonymously()).user;
+          if (closed) return;
+          off();
+          disconnect = room(root,auth,user.uid);
+        } catch(e) { status.textContent = errorText(e); join.disabled = false; }
+      };
+    } catch(e) {
+      status.textContent = errorText(e);
+      join.disabled = false;
+      join.textContent = 'Retry';
+      join.onclick = start;
+    }
+  }
+  start();
+  return () => { closed = true; disconnect?.(); root.remove(); };
+}
+
+function room(root, auth, uid) {
+  const db = window.firebase.database(), at = window.firebase.database.ServerValue.TIMESTAMP;
+  const nickKey = 'alias.'+uid, muteKey = 'muted.'+uid;
+  const muted = new Map(read(muteKey,[]));
+  root.innerHTML = `
+    <div class="roomBar"><b>Global</b><small role="status">Connecting…</small><button class="edit">Profile</button></div>
+    <section hidden><label>Public nickname<input maxlength="16" autocomplete="off" placeholder="Pick a nickname"></label>
+    <button class="main">Done</button><div class="muted"></div></section>
+    <div class="posts" role="log" aria-label="Public messages"></div>
+    <output aria-live="polite"></output>
+    <form><input maxlength="140" aria-label="Public message" placeholder="Message everyone" enterkeyhint="send" autocomplete="off"><button disabled>Send</button></form>`;
+  root.classList.add('joined');
+  const find = s=>root.querySelector(s);
+  const posts = find('.posts'), form = find('form'), line = find('form input'), panel = find('section');
+  const nick = find('section input'), send = find('form button'), info = find('small');
+  let name = read(nickKey,''), online = false, loaded = false, busy = false, stopped = false;
+  const tell = text => { find('output').textContent = text; };
+  const update = () => {
+    send.disabled = !online || !loaded || busy || !name;
+    info.textContent = online && loaded ? '● Live' : 'Connecting…';
+  };
+  function profile(open) {
+    panel.hidden = !open;
+    posts.hidden = form.hidden = open;
+    find('.edit').textContent = open ? 'Read chat' : name || 'Nickname';
+    nick.value = name;
+    tell('');
+    const list = find('.muted');
+    list.replaceChildren();
+    muted.forEach((label,id)=>{
+      const b = document.createElement('button');
+      b.textContent = 'Unmute '+label;
+      b.onclick = () => { muted.delete(id); write(muteKey,[...muted]); b.remove(); draw(); };
+      list.append(b);
+    });
+    update();
+    if (!open) posts.scrollTop = posts.scrollHeight;
+  }
+  find('.edit').onclick = () => profile(panel.hidden);
+  find('.main').onclick = () => {
+    const value = plain(nick.value,NAME_MAX);
+    if (!value || blocked(value)) return tell('Choose another nickname without links or profanity.');
+    name = value;
+    write(nickKey,name);
+    profile(false);
+  };
+  line.onfocus = () => { if (!name) { line.blur(); profile(true); nick.focus(); } };
+  profile(!name);
+
+  const query = db.ref('chat/global').orderByChild('at').limitToLast(KEEP);
+  const conn = db.ref('.info/connected');
+  let rows = [];
+  function draw() {
+    const bottom = posts.scrollHeight - posts.scrollTop - posts.clientHeight < 45;
+    const visible = new Set();
+    const items = new Map([...posts.children].map(el=>[el.dataset.key,el]));
+    for (const m of rows) {
+      if (muted.has(m.uid)) continue;
+      visible.add(m.key);
+      if (items.has(m.key)) continue;
+      const item = document.createElement('details');
+      item.dataset.key = m.key;
+      const mine = m.uid===uid;
+      item.classList.toggle('mine',mine);
+      const label = plain(m.name,NAME_MAX), text = plain(m.text,TEXT_MAX);
+      const author = blocked(label) ? 'Player' : label;
+      item.innerHTML = '<summary><b></b><time></time><span></span></summary>';
+      item.querySelector('b').textContent = mine ? 'You · '+author : author;
+      item.querySelector('time').textContent = new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+      item.querySelector('span').textContent = blocked(text) ? 'Message filtered' : text;
+      if (!mine) {
+        const mute = document.createElement('button'), report = document.createElement('button');
+        mute.textContent = 'Mute';
+        mute.onclick = () => { muted.set(m.uid,author); write(muteKey,[...muted]); draw(); tell('Muted. Tap your nickname to undo.'); };
+        report.textContent = 'Report';
+        report.onclick = async () => {
+          if (!online || !confirm('Send this message to the Pocket moderation team for review?')) return;
+          report.disabled = true;
+          try {
+            await db.ref('reports').push({by:uid,uid:m.uid,msg:m.key,text:m.text,at});
+            report.textContent = 'Reported';
+            tell('Report submitted.');
+          } catch { report.disabled = false; tell('Report failed. Try again later.'); }
+        };
+        item.append(mute,report);
+      }
+      posts.insertBefore(item,posts.children[visible.size-1] || null);
+    }
+    for (const item of [...posts.children]) if (!visible.has(item.dataset.key)) item.remove();
+    if (bottom) posts.scrollTop = posts.scrollHeight;
+  }
+  function messages(snap) {
+    rows = [];
+    snap.forEach(s=>{ rows.push({...s.val(),key:s.key}); });
+    loaded = true;
+    draw(); update();
+  }
+  function connected(s) { online = !!s.val(); update(); }
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const text = plain(line.value,TEXT_MAX);
+    if (!name) return profile(true);
+    if (!text || send.disabled || auth.currentUser?.uid !== uid) return;
+    if (blocked(text)) return tell('Remove links or offensive language first.');
+    if (Date.now()-lastPost < EVERY) return tell('Give it a moment between messages.');
+    busy = true; lastPost = Date.now(); update(); tell('Sending…');
+    const draft = line.value, key = db.ref('chat/global').push().key;
+    try {
+      await db.ref().update({['chat/global/'+key]:{uid,name,text,at},['last/'+uid]:at});
+      if (line.value === draft) line.value = '';
+      tell(''); posts.scrollTop = posts.scrollHeight;
+    } catch { tell('Couldn’t post. Wait a moment and try again.'); }
+    finally { busy = false; update(); }
+  };
+  // Fit the composer above the iOS keyboard without resizing the game canvas.
+  const phone = root.closest('#phone'), viewport = window.visualViewport;
+  function fit() {
+    if (!viewport || !phone) return;
+    phone.style.setProperty('--room-top', viewport.offsetTop+'px');
+    phone.style.setProperty('--room-height',viewport.height+'px');
+    phone.classList.toggle('shortRoom', viewport.height < 480);
+  }
+  fit();
+  viewport?.addEventListener('resize',fit);
+  viewport?.addEventListener('scroll',fit);
+  const visibility = () => document.hidden ? db.goOffline() : db.goOnline();
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    viewport?.removeEventListener('resize',fit);
+    viewport?.removeEventListener('scroll',fit);
+    phone?.classList.remove('shortRoom');
+    phone?.style.removeProperty('--room-height');
+    phone?.style.removeProperty('--room-top');
+    document.removeEventListener('visibilitychange',visibility);
+    off(); query.off('value',messages); conn.off('value',connected);
+    db.goOffline();
+  }
+  function unavailable(message) {
+    stop();
+    if (root.isConnected) root.textContent = message;
+  }
+  const off = auth.onAuthStateChanged(u=>{
+    if (u?.uid!==uid) unavailable('Account changed. Reopen Public Chat to join again.');
+  });
+  document.addEventListener('visibilitychange',visibility);
+  visibility();
+  conn.on('value',connected);
+  query.on('value',messages,()=>unavailable('Room unavailable. Reopen Public Chat to retry.'));
+  return stop;
+}
