@@ -5259,15 +5259,20 @@ function ttHud() { const h = TTR.hud(); if (!ttEl) { ttEl = document.createEleme
   ttEl.className = h.count ? 'count' : h.left < 8 ? 'low' : ''; ttEl.innerHTML = h.count ? `<b>${h.count}</b>` : `<small>${h.kind}</small><b>${h.left.toFixed(1)}<i>s</i></b><span>${h.n} / ${h.of}</span>`; }
 const WP = initWaypoints({ glass: n => earnGlass(n), P, T, N, sfx, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r) || SITE.lane(x / T, y / T) || SITE.inB(x / T, y / T, 0.6), solid: t => solidTile(t) });
 // warping to a waypoint: the screen washes out in light and you arrive on the step of the anchor
-let warpAt = 0;
+let warpAt = 0, warpTarget = null;
 function warpTo(id) {
   const q = WP.byId(id); if (!q || !WP.attuned(id)) return;
   if (boss || trial || duel || raid || P.dead) { toast('Not now. Finish the fight first.'); sfx('deny'); return; }
   if (WANTED.stars > 0) { toast('The anchors will not carry you while the police are on you.'); sfx('deny'); return; }
   if (WORK.status()) { toast('Finish or quit your shift first.'); sfx('deny'); return; }
   toggleMap(false); closePhone(); const el = $('#warp'); el.classList.remove('out'); el.classList.add('on'); sfx('warp'); warpAt = time;
-  setTimeout(() => { if (P.car) { P.car.v = 0; exitCar(); } P.riding = false; if (PK.flying) PK.fly(false); P.pk = null; P.jz = 0;
-    P.x = q.x * T; P.y = (q.y + 1.6) * T; P.angle = -Math.PI / 2; P.face = faceAngle(P.angle); camRecentre(); P.stats.warps = (P.stats.warps || 0) + 1;
+  // Use the existing transition to prepare the landing area in small pieces.
+  const landing = { x:q.x, y:q.y+1.6, world };
+  warpTarget = landing;
+  setTimeout(() => {
+    if (warpTarget === landing) warpTarget = null;
+    if (P.car) { P.car.v = 0; exitCar(); } P.riding = false; if (PK.flying) PK.fly(false); P.pk = null; P.jz = 0;
+    P.x = landing.x * T; P.y = landing.y * T; P.angle = -Math.PI / 2; P.face = faceAngle(P.angle); camRecentre(); P.stats.warps = (P.stats.warps || 0) + 1;
     burst(P.x, P.y - 10, WP_COL, 24, 90, 0.7, -50); float(P.x, P.y - 40, q.name, WP_COL, true); el.classList.add('out'); setTimeout(() => el.classList.remove('on', 'out'), 700); }, 520);
 }
 function gpsPlaces() {
@@ -5706,7 +5711,12 @@ function drawMini() {
   const cx=P.x/T, cy=P.y/T, car=P.car;
   const ahead=car && !SET.saver && Math.abs(car.v)>80 ? car.v*.4/T : 0;
   const heading=ahead ? car.a-(car.drift || 0) : 0;
-  const base=mapBase(cx,cy,20,20,ahead*Math.sin(heading),ahead*Math.cos(heading));
+  // Prefer the confirmed waypoint over the car prediction. The same atlas
+  // paints at most one upcoming block on a frame with a fully cached view.
+  const target=warpTarget?.world===world ? warpTarget : null;
+  const dx=target ? target.x-cx : ahead*Math.sin(heading);
+  const dy=target ? target.y-cy : ahead*Math.cos(heading);
+  const base=mapBase(cx,cy,20,20,dx,dy);
   const x = mx, z = W / 40, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
