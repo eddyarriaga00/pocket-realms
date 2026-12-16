@@ -77,6 +77,10 @@ const assert=require('node:assert/strict');
    const {world,P,enterCar}=__game, {si,sj,EXT,streets}=world.town.city;
    const x=(si+streets[Math.floor(streets.length/2)]+.5)*16;
    const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
+   const mini=document.querySelector('#mini');
+   const width=Object.getOwnPropertyDescriptor(Element.prototype,'clientWidth').get;
+   let layoutReads=0;
+   Object.defineProperty(mini,'clientWidth',{configurable:true,get(){layoutReads++;return width.call(this)}});
    enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
    const actor=window.knockout && {x:x+32,y:start+32,ty:'punk',i:2,look:{},dead:true};
    if(actor)window.knockout(actor);
@@ -138,12 +142,14 @@ const assert=require('node:assert/strict');
    const departure=frames[0],worstFrame=frames.indexOf(Math.max(...frames))+1;
    frames.sort((a,b)=>a-b);
 
-   return {...driveStats,downed:actor?{seen,hidden,returned}:undefined,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
+   delete mini.clientWidth;
+   return {...driveStats,layoutReads,downed:actor?{seen,hidden,returned}:undefined,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
      max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
  },[Number(process.env.LAPS||1),process.env.SPIN]);
  console.log(report);
  if(process.env.DOWNED==='1')assert.deepEqual(report.downed,{seen:true,hidden:true,returned:true});
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
+ assert.ok(report.layoutReads<3,'Minimap is forcing layout during travel');
  assert.ok(report.looks>=report.frames,'Missing appearance samples');
  assert.ok(report.lookKeys>0 && report.lookKeys<report.frames,'Repeated appearance serialization');
  assert.equal(report.boundsScans,0,'Newly visible actors should not skin vertices for draw sorting');
@@ -151,6 +157,20 @@ const assert=require('node:assert/strict');
  assert.ok(report.transferred>0 && report.transferred<report.capacity/2, "Expected partial GPU uploads during travel");
  assert.ok(!report.perf.lean && report.perf.shadows && report.perf.post);
  await p.screenshot({path:'/tmp/'+(process.env.LABEL||'city')+'-drive.png'});
+ if(process.env.RESIZE){
+   for(const [width,height] of [[844,390],[320,568],[440,956]]){
+     await p.setViewportSize({width,height});
+     await p.evaluate(async()=>{
+       for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+     });
+     const sizes=await p.evaluate(()=>{
+       const mini=document.querySelector('#mini');
+       return [mini.width,mini.height,Math.round(mini.clientWidth*Math.min(2,devicePixelRatio))];
+     });
+     console.log('Minimap',width,height,sizes);
+     assert.ok(sizes[2]>0 && sizes[0]===sizes[2] && sizes[1]===sizes[2]);
+   }
+ }
  assert.equal(loads,1,'Unexpected navigation during drive');
  assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
  assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).restarts),0);

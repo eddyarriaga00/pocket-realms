@@ -5071,6 +5071,16 @@ function bubble(x, y, txt) {
 
 /* ---------- HUD ---------- */
 const mini = $('#mini'), mx = mini.getContext('2d');
+// HUD and driving class changes invalidate layout immediately before the
+// minimap paints. Pick up size changes after layout instead of forcing it
+// synchronously every frame. Keep the last visible size while menus cover it.
+let miniWidth = 0;
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    if (width > 0) miniWidth = width;
+  }).observe(mini);
+}
 let hudT = 0, lastUse = '', partyHtml = '';
 const artBtns = [...document.querySelectorAll('#btns .art')];
 let questHtml = '';
@@ -6309,7 +6319,7 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
-  const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
+  const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
     drawInterior(mx,W,P,T,view,HOME.inside,storageLoot,playerMark);
