@@ -21,3 +21,50 @@ body:has(#banner.on) #radioCard{visibility:hidden;pointer-events:none}
 body.driving #speedo{background:#08152cde}
 body.driving #speedo[data-alert="2"] .tr{stroke:#ff7839}
 body.driving #speedo[data-alert="3"] small{background:#aa243c;padding:0 4px;border-radius:5px}
+
+/* Put the combo opposite the speedometer, clear of the road and alerts. */
+@media (orientation:portrait) {
+  body.driving #styleHud {
+    top:auto;bottom:calc(var(--sb) + 258px);left:calc(var(--sl) + 12px);
+    box-sizing:border-box;width:min(144px,44vw);padding:6px 8px 8px;
+    background:linear-gradient(120deg,#142744f5,#241633ed);
+    border:1px solid #fface76b;border-radius:13px;
+    transform:translateY(4px);font-variant-numeric:tabular-nums;
+  }
+  body.driving.lefty #styleHud {left:auto;right:calc(var(--sr) + 12px)}
+  body.driving #styleHud.on {transform:none}
+  body.driving #styleHud b {font-size:11px;letter-spacing:.055em;color:#ffb8ec}
+  body.driving #styleHud span {font-size:20px}
+  body.driving #styleHud i {width:100%;margin-top:4px;height:3px}
+  body.driving #styleHud u {width:100%;transform-origin:left}
+  body.driving #styleHud.lost i {display:none}
+  body.driving.largeText #styleHud b {font-size:13px}
+  body.driving.contrast #styleHud {background:#020815;border-color:#fff}
+}
+body:is(.photo,.menu-open) #styleHud {display:none}
+@media (orientation:portrait) and (max-height:740px) {
+  /* Leave the current objective and direction visible during alerts. */
+  body.driving .tl:has(#noticeStack .on) #quest > :not(:first-child) {display:none}
+  body.driving.r3d #noticeStack:has(.on) {
+    width:calc(100vw - var(--sl) - var(--sr) - 20px);
+    max-width:none;grid-template-columns:1fr;align-items:start;
+  }
+  body.driving.r3d #noticeStack:has(#banner.on):has(#toast.on) {
+    grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+  }
+  body.driving.r3d #hud #noticeStack > :is(#banner,#toast) {padding:4px 6px}
+  body.driving.r3d #hud #noticeStack > #banner b {font-size:13px}
+  body.driving.largeText #hud #noticeStack > #banner b {font-size:15px}
+}
+@media (orientation:portrait) and (max-height:740px) {
+  body.driving .tl:has(#noticeStack .on) #quest,
+  body.driving #hud .tl #noticeStack:has(.on) {flex-basis:calc(100vw - var(--sl) - var(--sr) - 20px)}
+  body.driving .tl:has(#noticeStack .on):has(#gps:not([hidden])) #quest {display:none}
+}
+@media (orientation:portrait) and (max-height:620px) {
+  body.driving .tl:has(#noticeStack .on) :is(#clock,#buffs) {display:none}
+  body.driving .tl:has(#noticeStack .on) #quest {flex-basis:calc(100vw - 102px)}
+  body.driving .tl:has(#patrolNotice:not([hidden])):has(#noticeStack .on) :is(#party,#quest) {display:none}
+  body.driving #patrolNotice {flex-basis:calc(100vw - 102px);padding:4px 8px}
+  body.driving #styleHud {bottom:calc(var(--sb) + 242px)}
+}

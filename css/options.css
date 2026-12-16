@@ -101,29 +101,29 @@ body.contrast #banner.on {background:#020815f5}
 body:is(.photo,.tuning,.stunt,.bursting) #noticeStack #toast,
 body:is(.tuning,.stunt,.bursting) #noticeStack #banner {visibility:visible}
 @media (orientation:portrait) {
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack {
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack {
     display:grid;gap:4px;justify-items:start;
     width:100%;pointer-events:none;grid-template-columns:minmax(0,1fr);
   }
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack:not(:has(.on)) {display:none}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > :not(.on) {display:none}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #toast, body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner {
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack:not(:has(.on)) {display:none}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > :not(.on) {display:none}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #toast, body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner {
       position:static;transform:none;width:fit-content;max-width:100%;
       margin:0;padding:7px 9px;text-align:left;line-height:1.25;
       border-radius:12px;overflow-wrap:anywhere;box-sizing:border-box;
       background:#081528ed;border:1px solid #a5eaff52;
     }
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner {justify-items:start;gap:3px;border-left:3px solid var(--acc)}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner.warn {border-left-color:var(--pink)}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner::before, body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner::after {display:none}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner small {font-size:10px;letter-spacing:.11em}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner {justify-items:start;gap:3px;border-left:3px solid var(--acc)}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner.warn {border-left-color:var(--pink)}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner::before, body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner::after {display:none}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner small {font-size:10px;letter-spacing:.11em}
   /* Keep long titles on the same lines throughout entry so the toast and
      chat below them don't jump when the tracking contracts. */
   @keyframes noticeTitleIn {from {opacity:.82;transform:translateY(2px)}}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner b {font-size:15px;letter-spacing:.035em}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner.on b {animation:noticeTitleIn .22s ease-out}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner span {font-size:12px}
-  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner :is(b,span,small) {padding:0;text-align:left;max-width:100%}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner b {font-size:15px;letter-spacing:.035em}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner.on b {animation:noticeTitleIn .22s ease-out}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner span {font-size:12px}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting):not(:has(#talk.open)) #noticeStack > #banner :is(b,span,small) {padding:0;text-align:left;max-width:100%}
   body.r3d.largeText #noticeStack #banner.on b {font-size:17px}
   body.r3d.largeText #noticeStack #banner.on span {font-size:14px}
   body.r3d.contrast #noticeStack #banner.on {background:#020815!important}

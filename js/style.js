@@ -13,7 +13,7 @@ export function initStyle(api) {
   function lose() { if (pot >= 120) { toast(`💥 Crashed: ${Math.round(pot).toLocaleString()} style points lost.`, 2200); flashT = 0.6; } pot = 0; mult = 1; seen.clear(); label = ''; }
   function draw() { const on = pot >= 40 || flashT > 0; const key = on ? `${label}|${mult}|${Math.round(pot / 10)}|${flashT > 0}` : ''; if (key !== shown) { shown = key; el.classList.toggle('on', on); el.classList.toggle('lost', flashT > 0 && pot < 40);
       if (on) { eB.textContent = pot < 40 ? 'CRASHED' : label + (mult > 1 ? ' ×' + mult : ''); eS.textContent = pot < 40 ? '' : Math.round(pot).toLocaleString(); } }
-    if (on) eU.style.width = Math.max(0, 100 - quiet / HOLD * 100) + '%'; }
+    if (on) eU.style.transform = `scaleX(${Math.max(0, 1 - quiet / HOLD)})`; }
   function tick(dt, T) { const c = P.car; nearCd = Math.max(0, nearCd - dt); flashT = Math.max(0, flashT - dt); const cr = crashes(); if (lastCr < 0) lastCr = cr;
     if (!c || P.dead) { if (pot > 0) bank(); wasNear = false; lastCr = cr; draw(); return; }
     if (cr !== lastCr) { lastCr = cr; lose(); draw(); return; }
