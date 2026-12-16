@@ -68,7 +68,34 @@ const assert=require('node:assert/strict');
     });
     console.log('Retained geometries after eight classic portraits:',retained);
     assert.equal(retained,0);
-    const recovered=await p.evaluate(()=>{
+    const studio=await p.evaluate(async()=>{
+      const {CAMFADE,HAIR_T}=await import('/js/r3d/character.js');
+      const previous=CAMFADE.value, wind=HAIR_T.value;
+      try {
+        return [0,4].map(avatar=>{
+          // Explicit default height forces a second render of the same pose.
+          const draw=height=>__r3.portrait({avatar,style:'short'},{bust:1,yaw:.27,extra:{height}});
+          CAMFADE.value=0;
+          const a=draw(undefined);
+          CAMFADE.value=1.5; HAIR_T.value=12;
+          const b=draw(1.78);
+          if(a===b)throw Error('Expected two independent studio renders');
+          const pixels=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          const left=pixels(a),right=pixels(b);
+          let changed=0;
+          for(let i=0;i<left.length;i+=4){
+            if(left[i]!==right[i] || left[i+1]!==right[i+1] ||
+               left[i+2]!==right[i+2] || left[i+3]!==right[i+3])changed++;
+          }
+          return {avatar,changed,restored:CAMFADE.value===1.5 && HAIR_T.value===12};
+        });
+      } finally {CAMFADE.value=previous; HAIR_T.value=wind;}
+    });
+    console.log('World fade vs clear studio',studio);
+    assert.ok(studio.every(s=>s.changed===0 && s.restored));
+    const recovered=await p.evaluate(async()=>{
+      const {CAMFADE,HAIR_T}=await import('/js/r3d/character.js');
+      const fade=CAMFADE.value,wind=HAIR_T.value;
       const {portrait,renderer:r}=__r3;
       const target=r.getRenderTarget(), read=r.readRenderTargetPixels;
       const count=r.info.memory.geometries;
@@ -77,7 +104,7 @@ const assert=require('node:assert/strict');
       try { portrait({style:'spiky'},{yaw:.71}); }
       catch(e){failed=e.message==='test readback';}
       finally {r.readRenderTargetPixels=read;}
-      return failed && target===r.getRenderTarget() && count===r.info.memory.geometries &&
+      return failed && HAIR_T.value===wind && CAMFADE.value===fade && target===r.getRenderTarget() && count===r.info.memory.geometries &&
         !!portrait({style:'spiky'},{yaw:.71});
     });
     assert.ok(recovered);

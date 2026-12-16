@@ -9,7 +9,7 @@ import { coastLights } from './coast.js';
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
+import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { loadSkin, makeSkin, skinReady, skinBusy, skinFailed, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -2937,6 +2937,7 @@ export async function createR3D(G) {
     if (av && !avOk) loadSkin(av);
     const sk = avOk ? makeSkin(av, false) : null;
     const ch = makeCharacter(look, !!sk);
+    const worldFade = CAMFADE.value, worldHairTime = HAIR_T.value;
     ch.root.rotation.y = yaw;
     ch.t = 0;
     for (let k = 0; k < 4; k++) animate(ch, .2, { speed: 0 });
@@ -2954,6 +2955,10 @@ export async function createR3D(G) {
     if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     let px;
     try {
+      // Cached portraits share shaders with the live scene. Keep camera
+      // occlusion and wind out of the studio, including during close-ups.
+      CAMFADE.value = 0;
+      HAIR_T.value = 0;
       R.setRenderTarget(pRT);
       R.setClearColor(0x000000, 0);
       R.clear();
@@ -2961,6 +2966,8 @@ export async function createR3D(G) {
       px = new Uint8Array(W * H * 4);
       R.readRenderTargetPixels(pRT, 0, 0, W, H, px);
     } finally {
+      CAMFADE.value = worldFade;
+      HAIR_T.value = worldHairTime;
       pScene.remove(model);
       ch.dispose();
       if (sk) sk.dispose();
