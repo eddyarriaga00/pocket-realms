@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import {genWorld,N,FLOORS} from '../js/world.js';
+import {genWorld,N,T,FLOORS} from '../js/world.js';
 import {profileGrid,routeProfile,travelMode} from '../js/navigation.js';
+import {buildingDoor} from '../js/footprints.js';
 import {costGrid,createRoutePlanner,findRoute} from '../js/map.js';
 // A failed reroute must leave no stale parents or closed nodes for the next trip.
 {
@@ -46,7 +47,19 @@ import {costGrid,createRoutePlanner,findRoute} from '../js/map.js';
   assert.notEqual(grid(6),grid(6,'Walk',2));
 }
 const start=[[2984,2920],[3240,3016],[2648,3704],[2520,3304],[2360,3624]];
-let routes=0,slow=0;
+// Checking points alone misses lines that pass through the inside of a
+// blocked corner. Every tile in an adjacent step's rectangle must be open.
+function checkSteps(path,cost){
+  assert.ok(path?.length && cost[Math.floor(path[0][1])*N+Math.floor(path[0][0])]>0);
+  for(let i=1;i<path.length;i++){
+    const [a,b]=path[i-1], [x,y]=path[i];
+    assert.ok(Math.abs(Math.floor(a)-Math.floor(x))<=1 && Math.abs(Math.floor(b)-Math.floor(y))<=1);
+    assert.ok(cost[Math.floor(b)*N+Math.floor(x)]>0 && cost[Math.floor(y)*N+Math.floor(a)]>0,
+      'Corner cut between '+path[i-1]+' and '+path[i]);
+    assert.ok(cost[Math.floor(y)*N+Math.floor(x)]>0);
+  }
+}
+let routes=0,slow=0,approaches=0;
 for(const [k,f] of Object.entries(FLOORS)){
   const w=genWorld(f.seed,+k);
   assert.deepEqual([w.spawn.x,w.spawn.y],start[k-1]);
@@ -55,6 +68,20 @@ for(const [k,f] of Object.entries(FLOORS)){
   for(const q of w.coast){
     const center=(q.ty|0)*N+(q.tx|0);
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)assert.equal(w.road[center+i+j*N],0,q.name);
+  }
+  // Verify road connectivity independently of GPS's off-road fallback.
+  const {si,sj,streets}=w.town.city;
+  const reached=new Set([(sj+streets[1])*N+si+streets[1]]);
+  for(const cell of reached)for(const d of [-1,1,-N,N]){
+    const type=w.road[cell+d];
+    if(type===1||type===3)reached.add(cell+d);
+  }
+  const towns=[...w.town.hamlets,...w.coast];
+  for(const town of towns)assert.ok(reached.has(town.j*N+town.i),town.name+' disconnected');
+  const targets=towns.map(q=>[q.i,q.j]);
+  for(const o of w.buildings){
+    const door=buildingDoor(o,T);
+    targets.push([Math.floor(door.x/T),Math.floor(door.y/T)]);
   }
   const cost=costGrid(w);
   if(+k===1){
@@ -76,11 +103,15 @@ for(const [k,f] of Object.entries(FLOORS)){
       slow=Math.max(slow,performance.now()-t);
       assert.deepEqual(findRoute(lazy,w.spawn.x>>4,w.spawn.y>>4,q.i,q.j),path);
       assert.ok(path?.length>1,k+' '+q.name+' '+mode);
-      for(const [x,y] of path)assert.ok(c[(y|0)*N+(x|0)]>0);
+      checkSteps(path,c);
       routes++;
+    }
+    for(const [x,y] of targets){
+      checkSteps(findRoute(lazy,si,sj,x,y),c);
+      approaches++;
     }
   }
 }
 for(const [p,m] of [[{},'Walk'],[{swim:true},'Swim'],[{car:{v:0}},'Drive'],[{car:{bike:true}},'Bike'],[{car:{boat:true}},'Boat'],[{pk:{mode:'fly'}},'Fly'],[{pk:{mode:'glide'}},'Glide'],[{riding:true},'Ride']]) assert.equal(travelMode(p),m);
 assert.equal(travelMode({},true),'Skate');assert.equal(travelMode({},false,true),'Transit');
-console.log(routes+' routes, 10 modes, 5 original spawns. Slowest route '+slow.toFixed(1)+' ms.');
+console.log(approaches+' checked approaches, '+routes+' routes, 10 modes, 5 original spawns. Slowest route '+slow.toFixed(1)+' ms.');

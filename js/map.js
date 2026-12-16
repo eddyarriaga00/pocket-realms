@@ -414,8 +414,17 @@ export function findRoute(grid, si, sj, ti, tj) {
   for(let i=closed;i<heap.length;i++)pos[heap[i]]=-1;
   if (!found) return null;
   const pts = []; for (let k = tk; k >= 0; k = from[k]) { pts.push([k % N + 0.5, ((k / N) | 0) + 0.5]); if (k === sk) break; } pts.reverse();
-  // smooth the stair-steps: a few passes of averaging, the ends held
-  for (let p = 0; p < 3; p++) for (let i = 1; i < pts.length - 1; i++) { const next = [(pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4]; if(ok(Math.floor(next[0]),Math.floor(next[1])))pts[i]=next; }
+  // A* only permits diagonal steps if both side tiles are open. Keep
+  // each smoothed point inside its original tile so the segment between
+  // points cannot cut across a blocked corner. Leave a walking radius
+  // (4 of 16 pixels) at the edges and reuse the output pairs in place.
+  for(let pass=0;pass<3;pass++)for(let i=1;i<pts.length-1;i++){
+    const prev=pts[i-1], point=pts[i], next=pts[i+1];
+    for(let axis=0;axis<2;axis++){
+      const v=point[axis], tile=Math.floor(v);
+      point[axis]=clamp((prev[axis]+2*v+next[axis])*.25,tile+.25,tile+.75);
+    }
+  }
   return pts;
 }
 export const routeLen = pts => { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return d; };
