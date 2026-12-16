@@ -51,9 +51,8 @@ export function patchAnime(sh) {
   float aNdl = dot(aN, aL), aSh = getShadowMask(), aLit = smoothstep(-0.03, 0.03, aNdl + (gSkin > 1.5 ? 0.28 : 0.0)) * mix(1.0, smoothstep(0.25, 0.6, aSh), gSkin > 1.5 ? 0.55 : 1.0);
   vec3 aSun = aLc * aBase * RECIPROCAL_PI, aTint = gSkin > 0.5 ? vec3(0.98, 0.66, 0.62) : mix(vec3(0.62, 0.58, 0.86), aBase / max(max(aBase.r, max(aBase.g, aBase.b)), 0.05), 0.35);
   vec3 outgoingLight = reflectedLight.indirectDiffuse * 1.12 + aSun * mix(aTint * 0.42, vec3(1.0), aLit) + max(reflectedLight.directDiffuse - aSun, 0.0) + totalEmissiveRadiance;
-  // Preserve silver and pastel lock detail before highlights are added.
-  // Keep the original response on skin, clothing and metal.
-  if (gHair < 0.5) outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(0.97)), 0.8);
+  // Skin and hair roll off after the rim light, using one scale for RGB.
+  if (gHair < 0.5 && gSkin < 0.5) outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(0.97)), 0.8);
   float edge = 1.0 - clamp(dot(normal, aV), 0.0, 1.0);
   float rim = edge * edge * edge;
   float sunSide = smoothstep(-0.15, 0.5, dot(normal, aL));
@@ -64,12 +63,14 @@ export function patchAnime(sh) {
     float aBand = gMetal > 0.5 ? smoothstep(0.9, 0.93, aNh) : smoothstep(0.78, 0.83, aNh) * (1.0 - smoothstep(0.93, 0.97, aNh));
     outgoingLight += aLc * RECIPROCAL_PI * mix(aBase, vec3(1.0), 0.55) * aBand * aLit * (gMetal > 0.5 ? 0.6 : 0.42);
   }
-  if (gHair > 0.5) {
-    // Compress the brightest channel and scale all three together to retain hue.
+  if (gHair > 0.5 || gSkin > 0.5) {
+    // Retain skin undertones under nearby lamps, including in LDR portraits.
+    bool hair = gHair > 0.5;
     float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
-    float excess = max(peak - 0.58, 0.0);
-    outgoingLight *= 1.0 - excess * excess / ((0.54 + excess) * max(peak, 0.001));
-    outgoingLight *= mix(vec3(0.83, 0.89, 1.0), vec3(1.0), smoothstep(0.6, 1.55, peak));
+    float excess = max(peak - (hair ? 0.58 : 0.76), 0.0);
+    float shoulder = hair ? 0.54 : 0.23;
+    outgoingLight *= 1.0 - excess * excess / ((shoulder + excess) * max(peak, 0.001));
+    if (hair) outgoingLight *= mix(vec3(0.83, 0.89, 1.0), vec3(1.0), smoothstep(0.6, 1.55, peak));
   }
 `);
 }
