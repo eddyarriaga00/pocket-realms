@@ -1,3 +1,4 @@
+import {kitbag} from './kitbag.js';
 import { installOptions } from './options.js';
 import { chooseJourney } from './title.js';
 import {cityWatch} from './watch.js';
@@ -123,7 +124,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.26.0';
+const VERSION_LINE = 'PocketRealms v2.27.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -735,7 +736,22 @@ const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down')
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('phone'); $('#phShot').innerHTML = '<i></i>';
 { const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
-  hb.addEventListener('touchstart', pick, { passive: false }); hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
+  let swipe;
+  hb.addEventListener('touchstart',e=>{
+    if(hb.scrollWidth<=hb.clientWidth){pick(e);return;}
+    e.preventDefault();e.stopPropagation();
+    swipe={x:e.changedTouches[0].clientX,start:hb.scrollLeft,moved:false};
+  },{passive:false});
+  hb.addEventListener('touchmove',e=>{
+    if(!swipe)return;
+    e.preventDefault();e.stopPropagation();
+    const dx=e.changedTouches[0].clientX-swipe.x;
+    if(Math.abs(dx)>6)swipe.moved=true;
+    if(swipe.moved)hb.scrollLeft=swipe.start-dx;
+  },{passive:false});
+  hb.addEventListener('touchend',e=>{if(swipe && !swipe.moved)pick(e);swipe=null;},{passive:false});
+  hb.addEventListener('touchcancel',()=>{swipe=null;});
+  hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 $('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
@@ -913,6 +929,8 @@ function aimTarget() {
 }
 /* ---------- weapons and the hotbar: fists, blades, a bat and guns; tap a slot to hold it, tap it again to put it away ---------- */
 const WEP = {
+  luna:{name:'Moonbell',melee:1,dmg:3,reach:16,cd:[.18,.22,.29],kb:.8,note:'A little moon that sings.'},
+  nova:{name:'Nova Bloom',melee:1,dmg:6,reach:21,cd:[.41,.46,.62],kb:1.5,note:'A star from the outer gardens.'},
   fist: { name: 'Fists', melee: 1, dmg: 2, reach: 13, cd: [0.2, 0.22, 0.34], note: 'Hands free. Quick jabs.' },
   blade: { name: 'Blade', melee: 1, note: 'Your sword, and the only thing that can use arts.' },
   bat: { name: 'Bat', melee: 1, dmg: 5, reach: 19, cd: [0.34, 0.38, 0.52], kb: 1.7, cost: 60, note: 'Heavy swings that knock foes flat.' },
@@ -922,6 +940,8 @@ const WEP = {
   rifle: { name: 'Rifle', gun: 1, dmg: 8, rate: 0.14, mag: 24, range: 270, spread: 0.035, reload: 1.8, cost: 1100, box: [48, 45], note: 'Long reach, hard hits, full auto.' },
 };
 const WEP_SVG = {
+  luna:'<path d="M3 21 14 10M19 3a6 6 0 1 0 2 8 5 5 0 0 1-2-8Z"/>',
+  nova:'<path d="M3 21 13 11M16 2l2 4 4 1-3 3 1 5-4-2-4 2 1-5-3-3 4-1Z"/>',
   fist: '<path d="M7 11V7.5a1.5 1.5 0 0 1 3 0V10M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7.5a1.5 1.5 0 0 1 3 0V11M16 10.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-1.5A2.5 2.5 0 0 1 8.5 10H11"/>',
   bat: '<path class="f" d="M3.6 19 16.2 4.2a2.6 2.6 0 0 1 3.6 3.6L5 20.4z"/><circle class="f" cx="3.9" cy="20.1" r="1.7"/><path d="M6.8 16.2l1.2 1.2" stroke="#121828" stroke-width="1.2"/>',
   pistol: '<path class="f" d="M3 7.5h16.5l.8-1h1.7v3.6h-2.4l-.6.9h-6.3l-.9.9v1.4l-1.1 5.2H5.9l1.2-5.4-.5-.6H3z"/><path d="M11.3 11.3c0 1.6.8 2.4 2.2 2.4"/>',
@@ -930,7 +950,7 @@ const WEP_SVG = {
   rifle: '<path class="f" d="M.8 10.2h5L7 8.2h11.4v.9h4.8v2.1h-4.8v1.3h-4l-.9 1v3.6h-2.1l-.5-3.4H9.2l-2.4 5H3.7l1.9-5H.8z"/>',
 };
 const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WEP_SVG[k]}</svg>`;
-const WEP_ORDER = ['fist', 'blade', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
+const WEP_ORDER = ['fist', 'blade', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
 const wepName = id => id === 'blade' ? (BLADES[P.blade] || 'Blade') : WEP[id].name;
@@ -992,7 +1012,7 @@ function shoot() {
 // it, tap it again to put it away, double-tap a gun to reload), then food and a tonic. The name rises above it when you switch.
 const WRAR = [['Common', '#8f9cba', '#46506e', '#b8c4e0'], ['Uncommon', '#45cf9c', '#17705a', '#7ff5c8'], ['Rare', '#4f9dff', '#2146b0', '#93c4ff'], ['Epic', '#b977ff', '#5a2bb0', '#d9b0ff'], ['Legendary', '#ff7aa4', '#a02c5a', '#ffb3cb']];
 const BLADE_COLS = ['#c9d2de', '#dfe9f5', '#bfe2ff', '#9fd8ff', '#d9b6ff'];
-const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
+const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { luna:2,nova:3,bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
 const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)]) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
 let hbKey = '', hbNameT = 0;
 function hotbar(force = false) {
@@ -1002,6 +1022,10 @@ function hotbar(force = false) {
   const box = $('#hbW'); if (!box) return;
   box.innerHTML = s.own.filter(k => k !== 'fist').map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
     return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
+  if(s.own.length>4 && box.scrollWidth>box.clientWidth){
+    const slot=box.querySelector('.cur');
+    if(slot)box.scrollLeft=slot.offsetLeft-box.offsetLeft-(box.clientWidth-slot.offsetWidth)/2;
+  }
   if (changed) { const n = $('#hbName'), R = WRAR[wepRar(id)]; n.style.setProperty('--gl', id === 'fist' ? '#e8f3ff' : R[3]); n.innerHTML = id === 'fist' ? '<b>Hands free</b>' : `<b>${wepName(id)}</b><small>${R[0]}${W.gun ? ` · ${s.mag[id] || 0}/${s.res[id] || 0}` : ''}</small>`;
     n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1500); }
 }
@@ -1116,8 +1140,19 @@ const VARIANT = {
   10: { boar: { n: 'Stone Boar', c: '#7a8090', hp: 1.6, s: 1.1 }, shade: { n: 'Crag Shade', c: '#5a5a78' }, ember: { n: 'Crystal Wisp', c: '#6ae8ff' } },
   11: { boar: { n: 'Dust Boar', c: '#c8a05a' }, wolf: { n: 'Jackal', c: '#c8a878', hp: 0.9, s: 0.85 }, slime: { n: 'Sand Slime', c: '#e0c870' } },
 };
-const eVar = e => e.vb ? (VARIANT[e.vb] || {})[e.kind] : null;
-function breed(e) { const b = world.biomeAt(e.x, e.y), v = (VARIANT[b] || {})[e.kind]; if (v) { e.vb = b; if (v.hp) e.hp = e.max = Math.max(1, Math.round(e.max * v.hp)); } return e; }
+const WILD_FORMS={
+  slime:{n:'Skip Jelly',c:'#d393ff',s:.82,hp:.9},
+  wolf:{n:'Moonveil Wolf',c:'#3ba7bc',s:1.12,hp:1.12},
+  ember:{n:'Spiral Wisp',c:'#83ff9c',s:1.18,hp:1.15}
+};
+const eVar = e => e.wildForm ? WILD_FORMS[e.kind] : e.vb ? (VARIANT[e.vb] || {})[e.kind] : null;
+function breed(e) {
+  if(WILD_FORMS[e.kind] && !e.fromBoss && !nearWard(e.x,e.y,4) && Math.random()<.22){
+    e.wildForm=true;
+    e.hp=e.max=Math.max(1,Math.round(e.hp*WILD_FORMS[e.kind].hp));
+    return e;
+  }
+  const b = world.biomeAt(e.x, e.y), v = (VARIANT[b] || {})[e.kind]; if (v) { e.vb = b; if (v.hp) e.hp = e.max = Math.max(1, Math.round(e.max * v.hp)); } return e; }
 // what each biome sends at you beyond the floor's usual creatures: [kind, how many nearby at most, the level you need on Floor 1]
 const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 6: ['ember', 2, 3], 7: ['slime', 4, 1], 9: ['wolf', 2, 4], 10: ['boar', 1, 5], 11: ['wolf', 2, 4] };
 let biomeNow = 0, biomeT = 0, biomeCd = 0;
@@ -3868,7 +3903,7 @@ function updateEnemies(dt) {
     for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
       e.hop -= dt; e.aim = !!(tgt && td < 110);
-      if (e.hop <= 0) { e.hop = rand(0.9, 1.4); const a = tgt && td < 110 ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : rand(0, 7); e.vx = Math.cos(a) * 42; e.vy = Math.sin(a) * 42; e.air = 0.35; }
+      if (e.hop <= 0) { e.hop = e.wildForm && (e.quickHop=!e.quickHop) ? .41 : rand(.9,1.4); const a = tgt && td < 110 ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : rand(0, 7); e.vx = Math.cos(a) * 42; e.vy = Math.sin(a) * 42; e.air = 0.35; }
       if (e.air > 0) { e.air -= dt; move(e, e.vx * dt, e.vy * dt, 3); }
       if (tgt === P && td < 7) (e.ramp ? hurt : wildHit)(7, e.x, e.y); else if (tgt && tgt.bot && td < 7) botHurt(tgt, 6);
     } else if (e.kind === 'hare') {
@@ -3887,7 +3922,7 @@ function updateEnemies(dt) {
       if (!tgt) continue;
       const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
       if (e.state === 'stalk') {
-        const ca = a + Math.PI + Math.sin(e.t * 0.8 + e.max) * 1.2, gx = tgt.x + Math.cos(ca) * 46, gy = tgt.y + Math.sin(ca) * 34;
+        const ca = a + Math.PI + Math.sin(e.t * (e.wildForm ? 1.65 : .8) + e.max) * 1.2, gx = tgt.x + Math.cos(ca) * 46, gy = tgt.y + Math.sin(ca) * 34;
         const ga = Math.atan2(gy - e.y, gx - e.x), sp = 46;
         const nx = e.x + Math.cos(ga) * sp * dt, ny = e.y + Math.sin(ga) * sp * dt;
         if (!nearFire(nx, ny, 4) && !wallAt(nx, ny)) move(e, nx - e.x, ny - e.y, 4);
@@ -3904,7 +3939,7 @@ function updateEnemies(dt) {
     } else if (e.kind === 'ember') { // drifts at a distance, glows white for half a second, then spits a fireball
       e.h = 7 + Math.sin(e.t * 3) * 2;
       if (tgt && td < 230) {
-        const a = Math.atan2(tgt.y - e.y, tgt.x - e.x), want = td > 75 ? 1 : td < 42 ? -1 : 0, wob = Math.sin(e.t * 2.3 + e.max * 7) * 1.2;
+        const a = Math.atan2(tgt.y - e.y, tgt.x - e.x), want = td > 75 ? 1 : td < 42 ? -1 : 0, wob = e.wildForm ? Math.cos(e.t*1.6)*1.95 : Math.sin(e.t * 2.3 + e.max * 7) * 1.2;
         const nx = e.x + (Math.cos(a) * want * 32 - Math.sin(a) * wob * 22) * dt, ny = e.y + (Math.sin(a) * want * 32 + Math.cos(a) * wob * 22) * dt;
         if (walkable(nx, ny) && !wallAt(nx, ny)) { e.x = nx; e.y = ny; }
         e.face = Math.cos(a) > 0 ? 1 : -1; e.sh -= dt;
@@ -5227,6 +5262,7 @@ function gpsTick(dt) {
 }
 let leaveLobby;
 const APPS = {
+  kitbag:['Pocket Kit','bag','#ff8766,#8645ce',null],
   streets:['City Watch','map','#5196ff,#4251be',null],
   lobby: ['Public Chat','chat','#48dbe6,#5362e6',null],
   account: ['Account','me','#ffac70,#d5569c',null],
@@ -5243,7 +5279,7 @@ const APPS = {
   echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
 const HOME_APPS = ['shop', 'daily', 'pass', 'spire', 'feed', 'texts', 'gliders', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'guide', 'work', 'biz', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
-const PHONE_GROUPS = [['Today', ['lobby','account','relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['streets','shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
+const PHONE_GROUPS = [['Today', ['lobby','account','relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['kitbag','streets','shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
 const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]).slice(0, 4); } catch { return []; } };
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
@@ -5290,6 +5326,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; phoneView(null); $('#phone').classList.remove('open'); resetTiming(); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui'); if (k !== 'snd' && !DOCK_APPS.includes(k)) { try { localStorage.setItem('pocketrealms.phrecent', JSON.stringify([k, ...phRecent().filter(q => q !== k)].slice(0, 4))); } catch {} }
+  if(k==='kitbag'){phoneView(k);return;}
   if (k==='streets') {WATCH.open(null);phoneView(k);return;}
   if (k === 'account') { openAccount(); return; }
   if (k === 'lobby' || k === 'relay' || k === 'echo' || k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
@@ -5313,7 +5350,26 @@ SHOP = initShop({ P, sfx, toast, save, kitems: () => Object.values(KITEM), kowne
 const { recordHunt, echoView, echoAct, echoTick } = initEcho({
   P, T, npcs: () => npcs, floor: () => FLOOR, markOf: () => markOf(), setMark, save, gainXP, toast, sfx
 });
+const everyday=kitbag({
+  P,save,sfx,toast,time:gameTime,mark:setMark,give:giveWep,equip,owned:k=>WS().own.includes(k),
+  nearest:()=>{
+    if(G3.indoor || FLOOR!==1)return;
+    return MONEY.list(()=>METRO.all()).map(a=>({...a,d:mapMetres(Math.hypot(a.x-P.x/T,a.y-P.y/T))})).sort((a,b)=>a.d-b.d)[0];
+  },
+  launch:id=>{
+    if(!r3?.playBall || P.dead || P.car || P.riding || P.pk || G3.indoor || traveling || !started){
+      toast('Stand outside on foot to play.');return false;
+    }
+    r3.playBall(id);sfx('ui');return true;
+  }
+});
 function renderPhoneApp() {
+  if(phView==='kitbag'){
+    $('#phTitle').textContent='Pocket Kit';
+    $('#phBody').innerHTML=everyday.view();
+    $('#phApp').scrollTop=0;
+    return;
+  }
   if(phView==='streets'){
     $('#phTitle').textContent='City Watch';
     $('#phBody').innerHTML=WATCH.view();
@@ -5364,6 +5420,12 @@ $('#phone').addEventListener('click', e => {
   const echo = t.closest('[data-echo]');
   if (phView === 'echo' && echo) { if (echoAct(echo.dataset.echo)) closePhone(); else renderPhoneApp(); return; }
   const tx = t.closest('[data-tx]'); if (tx) { TX.act(tx.dataset.tx); renderPhoneApp(); return; }
+  if(phView==='kitbag' && t.closest('[data-kit]')){
+    const scroll=$('#phApp').scrollTop, result=everyday.click(t.closest('[data-kit]').dataset.kit);
+    if(result==='close')closePhone();
+    else {renderPhoneApp();if(result!=='tab')$('#phApp').scrollTop=scroll;}
+    return;
+  }
   if(phView==='streets' && t.closest('[data-watch]')){
     sfx('ui');
     if(WATCH.click(t.closest('[data-watch]').dataset.watch))closePhone();else renderPhoneApp();
@@ -5895,6 +5957,7 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  ballBlocked:(x,y)=>blocked(x,y,1,false),
   get streetPaused(){return paused || traveling || !started || P.dead;},
   get footBeat(){return WATCH.officers;},
   get trafficStop(){return !!WATCH.stop;},

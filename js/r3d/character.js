@@ -384,6 +384,19 @@ function gunModels() {
 }
 // one weapon on its own, for icons: the same models the hero holds (the sword with a cool steel guard)
 export function weaponModel(id, bladeCol = '#dfe9f5') {
+  if(id==='luna'||id==='nova'){
+    const g=new T.Group(),moon=id==='luna',h=moon ? .62 : .87;
+    const add=(geo,col,y)=>{const o=new T.Mesh(geo,new T.MeshBasicMaterial({color:col}));o.position.y=y;g.add(o);return o;};
+    add(new T.CylinderGeometry(.022,.017,h+.1,8),'#6650a9',h*.5-.05);
+    add(new T.TorusGeometry(.122,.022,7,20,moon?4.6:Math.PI*2),'#ffce63',h).rotation.z=.72;
+    add(new T.OctahedronGeometry(moon ? .066 : .108),moon?'#76f7ff':'#ff73d4',h);
+    if(!moon)for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      const ray=add(new T.ConeGeometry(.043,.11,5),'#ffc755',h+.166*Math.cos(a));
+      ray.position.x=.166*Math.sin(a);ray.rotation.z=-a;
+    }
+    return g;
+  }
   if (id === 'blade') { const g = new T.Group(), steel = animeMat(bladeCol, {}, 2), dark = animeMat('#2a3148'), guardM = animeMat('#b9a6ff', {}, 2);
     const add = (geo, m, y) => { const o = new T.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
     add(new T.BoxGeometry(0.05, 0.82, 0.014), steel, 0.5); const tip = add(new T.ConeGeometry(0.025, 0.1, 4), steel, 0.96); tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4;
@@ -431,7 +444,9 @@ export function makeCharacter(look = {}) {
     const edge = new T.Mesh(new T.BoxGeometry(0.058, 0.84, 0.02), inkMaterial(0, 0x161a2a)); edge.position.y = 0.5; bladeG.add(edge);
     // the rest of the hotbar, built only for the hero (look.arms): each hangs in the same hand and shows when held
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
-    ch.wep = 'blade'; ch.setWep = id => { if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; };
+    ch.wep = 'blade'; ch.setWep = id => {
+      if(look.arms && !weps[id] && (id==='luna'||id==='nova')){weps[id]=weaponModel(id);sw.add(weps[id]);}
+      if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
     sw.userData.rest = () => { sw.position.set(0, 0.09, 0.02); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;

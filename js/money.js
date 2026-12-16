@@ -20,6 +20,17 @@ export function initMoney(api) {
         best = { id: 'atm-' + s.id, name: s.name, x: i + 0.5 - s.kx * 0.32, y: j + 0.5 - s.ky * 0.32, fx: s.kx, fy: s.ky }; break; }
       if (best) atms.push(best);
     }
+    // Additional neighbourhood cashpoints on clear sidewalk tiles.
+    const {si,sj,PITCH}=W.town.city;
+    for(const [dx,dz,name] of [[-1,-1,'Northwest'],[1,-1,'Northeast'],[-1,1,'Southwest'],[1,1,'Southeast']]){
+      for(const shift of [0,2,-2,4,-4,1,-1,3,-3]){
+        const i=si+dx*PITCH+shift,j=sj+dz*(PITCH+6);
+        if(road(i,j)!==4 || solidAt(i,j) || solidAt(i,j+dz))continue;
+        const x=i+.5,y=j+.5-dz*.28;
+        if(atms.some(a=>Math.hypot(a.x-x,a.y-y)<5))continue;
+        atms.push({id:'bank-'+name,name:name+' Arcade',x,y,fx:0,fy:dz});break;
+      }
+    }
   }
   function list(stops) { if (floor() !== 1) return []; if (forW !== world() || !atms) gen(stops()); return atms; }
   function near(stops) { for (const a of list(stops)) if (Math.hypot(a.x * T - P.x, a.y * T - P.y) < 26) return a; return null; }

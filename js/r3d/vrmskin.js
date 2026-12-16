@@ -124,7 +124,9 @@ export function makeSkin(id, prime) {
   const charQ = (node, out) => { if (node === scene) return out.copy(sceneQ); const b = mapped.get(node); if (b) return out.copy(b.cq); charQ(node.parent, out); return out.multiply(node.quaternion); };
   const hips = byName[t.names.hips], scale = 1 + (1.42 / t.headY - 1) * 0.7; root.scale.setScalar(scale);
   const expression=own?null:cloneFace(scene,t.vrm.expressionManager);
-  const skin = { id, root, scene, scale, own, head: byName[t.names.head], headK: t.rest.head ? t.rest.head.clone().invert() : null, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
+  const anchors={};
+  for(const bone of list)anchors[bone.src]=bone.node;
+  const skin = { id, root, scene, scale, own, anchors, head: byName[t.names.head], headK: t.rest.head ? t.rest.head.clone().invert() : null, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
     update(ch, dt, talk=false, panic=false, gentle=false) {
       const sr = ch.root; root.scale.setScalar(scale * sr.scale.x); root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
       // Read the refreshed pose directly. getWorldQuaternion() on every

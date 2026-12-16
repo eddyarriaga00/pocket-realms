@@ -1,0 +1,17 @@
+#phone .kitbag{font:600 14px/1.35 system-ui;color:#f1faff;padding:0 0 20px}
+.kitbag .kitSky{display:grid;gap:3px;padding:15px;border-radius:18px;background:radial-gradient(circle at 95% 15%,#ffb36960,transparent 50%),linear-gradient(125deg,#1a5263,#643666);border:1px solid #ffffff32}
+.kitbag strong{font-size:23px;letter-spacing:-.6px}
+.kitbag .kitSky small{font:800 10px system-ui;letter-spacing:.12em;color:#c2fff4}
+.kitbag nav{display:flex;gap:4px;margin:10px 0}
+#phone .kitbag button{color:inherit;font:inherit;background:#162a49;border:1px solid #97cef933;border-radius:13px;padding:10px;min-height:44px}
+#phone .kitbag nav button{font-size:12px;flex:1;padding:5px 2px}
+#phone .kitbag>button{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;margin-bottom:6px;gap:4px}
+#phone .kitbag button[aria-pressed=true]{border-color:#73edd6;background:#154750}
+#phone .kitbag nav button[aria-pressed=true]{background:#9cffe7;color:#091f31}
+.kitbag button small{display:block;font:500 12px/1.45 system-ui;color:#c9d7ed}
+.kitbag b{color:#9affea;font-size:13px}
+.kitbag i{display:inline-block;width:12px;height:12px;border-radius:50%}
+.kitbag p{font-weight:500;color:#cfdef5;margin:10px 3px}
+body.largeText #phone .kitbag,body.largeText .kitbag button small{font-size:16px}
+
+#hotbar #hbW:has(:nth-child(4)){min-width:0;overflow-x:auto;scrollbar-width:none;padding:10px 3px 4px;margin:-10px -3px -4px;overscroll-behavior:contain}

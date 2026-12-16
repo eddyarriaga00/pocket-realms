@@ -1,3 +1,4 @@
+import {deskKit} from './kitbag.js';
 // Your Place, inside: one group in room units (1 = a tile; x east, z south from the north-west corner, y up from the
 // floor). A warm studio: oak floor, a wide window over the city skyline (lit windows at night), a bed with a pink duvet,
 // a wardrobe, a desk with a monitor, a teal couch facing the TV, a kitchen run with a fridge, a genkan by the door with
@@ -44,7 +45,8 @@ export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for ste
   // the wardrobe
   box(0.8, 2.05, 2.4, 0.65, 1.025, 1.6, tm('#e8e2d8'), true); box(0.02, 1.9, 0.02, 1.06, 1.05, 1.6, lam('#9aa4b8')); for (const z of [1.45, 1.75]) box(0.04, 0.28, 0.04, 1.08, 1.1, z, lam('#2a2f3c'));
   // the desk: top, a monitor and (once you own one) a laptop, a pink gaming chair
-  box(0.9, 0.05, 2.2, 0.7, 0.74, 5.2, tm('#d8c2a8'), true); for (const z of [4.2, 6.2]) box(0.8, 0.72, 0.06, 0.7, 0.36, z, lam('#3a4152'));
+  const desktop=tm('#d8c2a8').clone();
+  box(0.9, 0.05, 2.2, 0.7, 0.74, 5.2, desktop, true); for (const z of [4.2, 6.2]) box(0.8, 0.72, 0.06, 0.7, 0.36, z, lam('#3a4152'));
   box(0.08, 0.6, 1.0, 0.4, 1.12, 5.0, tm('#1c2030'), true); const mon = box(0.01, 0.52, 0.92, 0.45, 1.12, 5.0, basic('#2a3150')); mon.receiveShadow = false; box(0.12, 0.3, 0.1, 0.4, 0.88, 5.0, lam('#3a4152'));
   const lap = new T.Group(); { const b = new T.Mesh(new T.BoxGeometry(0.3, 0.02, 0.42), tm('#c9d2e4')); lap.add(b); const l = new T.Mesh(new T.BoxGeometry(0.02, 0.28, 0.42), tm('#c9d2e4')); l.position.set(-0.15, 0.14, 0); l.rotation.z = -0.2; lap.add(l); const sc = new T.Mesh(new T.PlaneGeometry(0.38, 0.24), basic('#5fe0c8')); sc.position.set(-0.13, 0.14, 0); sc.rotation.y = Math.PI / 2; sc.rotation.x = 0; sc.rotateOnAxis(new T.Vector3(1, 0, 0), 0); lap.add(sc); lap.userData.sc = sc; } lap.position.set(0.85, 0.78, 5.85); g.add(lap);
   { const ch = new T.Group(); const seat = new T.Mesh(new T.BoxGeometry(0.5, 0.1, 0.5), tm('#ff6ad5')); seat.position.y = 0.48; ch.add(seat); const back = new T.Mesh(new T.BoxGeometry(0.1, 0.7, 0.48), tm('#ff6ad5')); back.position.set(0.24, 0.85, 0); ch.add(back); const st = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.42, 8), lam('#2a2f3c')); st.position.y = 0.22; ch.add(st); const base = new T.Mesh(new T.CylinderGeometry(0.25, 0.25, 0.04, 12), lam('#2a2f3c')); base.position.y = 0.03; ch.add(base); ch.position.set(1.65, 0, 5.2); ch.rotation.y = 0.2; ch.traverse(o => { o.castShadow = true; }); g.add(ch); }
@@ -110,7 +112,7 @@ export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for ste
     K.poster(10.9, 0.02, { kind: 'idol', w: 0.6, y: 1.55 }); K.poster(12.3, 0.02, { kind: 'anime', w: 0.6, y: 1.55 }); K.poster(0.02, 7.2, { side: 'w', kind: 'band', w: 0.55, y: 1.6 });
     K.bulbs(3.7, 5.75, { n: 1, shade: '#ff9ab8' }); K.cables(12.85, 4.0, { to: [13.3, 4.6], more: [[12.95, 3.3]] }); K.cables(1.3, 6.45, { to: [0.55, 5.9], more: [[0.6, 4.3]] });
     K.shoes(6.0, 8.6, { w: 0.6 }); K.finish(); }
-  return { g, view, dayT, nightT, tv, tvTex, lap, mon, trophies, W, H, WH, water, steam, plate, hob, pan };
+  return { deskKit:deskKit(g,desktop), g, view, dayT, nightT, tv, tvTex, lap, mon, trophies, W, H, WH, water, steam, plate, hob, pan };
 }
 export function paintTv(tex, t, on) { const c = tex.userData.c, x = c.getContext('2d'), w = c.width, h = c.height;
   if (!on) { x.fillStyle = '#0a0c14'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(20, 10, 60, 120); tex.needsUpdate = true; return; }
