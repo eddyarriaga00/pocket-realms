@@ -422,6 +422,7 @@ export function makeCharacter(look = {}, poseOnly = false) {
   for (const [name, clip] of Object.entries(TPL.clips)) { const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[name] = a; }
   for (const n of ['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']) if (acts[n]) { acts[n].setLoop(T.LoopOnce, 1); acts[n].clampWhenFinished = true; }
   const ch = { root, body, mesh, bones, mixer, acts, cur: null, w: {}, look, gear: {}, blinkT: 2 + Math.random() * 3, swingT: 0, swingK: 0, t: Math.random() * 10 };
+  ch.hairStyle = style;
   // A full-model studio portrait only needs this skeleton for retargeting.
   if (poseOnly) { ch.blinkT = Infinity; return ch; }
   const toon = (color, o = {}, kind = 0) => animeMat(color, o, kind);

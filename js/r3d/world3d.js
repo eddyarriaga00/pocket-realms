@@ -2898,6 +2898,14 @@ export async function createR3D(G) {
   // portraits: the same 3D body, posed and lit in a tiny studio, painted onto a 2D canvas for the menus
   const pScene = new T.Scene(), pCam = new T.PerspectiveCamera(26, 96 / 124, 0.1, 20), pCache = new Map(); let pRT = null;
   { pScene.add(new T.HemisphereLight(0xffffff, 0x9aa4c8, 2.1)); const k = new T.DirectionalLight(0xfff4e0, 2.2); k.position.set(1.4, 2.6, 3); pScene.add(k); }
+  // Height and distance for silhouettes that extend beyond the usual crop.
+  // Use the resolved hair style so saved aliases get the same framing.
+  const bustFrames = {
+    high: [1.62, 1.57], afro: [1.55, 1.5],
+    ponytail: [1.54, 1.5], long: [1.54, 1.5], bob: [1.54, 1.5],
+    spiky: [1.49, 1.91, .07], twin: [1.44, 2.02, .14], wild: [1.55, 2.35, .13]
+  };
+  const classicFrame = [1.51, 1.5], avatarFrame = [1.5, 1.5];
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
     const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248;
     const look = look3(rawLook || {}, o.extra || {}), av = look.avatar;
@@ -2924,7 +2932,13 @@ export async function createR3D(G) {
     const model = sk ? sk.root : ch.root;
     pScene.add(model);
     model.updateMatrixWorld(true);
-    if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
+    if (o.bust) {
+      const [y, distance, depth = 0] = sk ? avatarFrame : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
+      // Wide locks sweep behind the head and shift sideways as it turns.
+      const x = -depth * Math.sin(yaw);
+      pCam.position.set(x, y + .02, distance);
+      pCam.lookAt(x, y, 0);
+    } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
     if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);

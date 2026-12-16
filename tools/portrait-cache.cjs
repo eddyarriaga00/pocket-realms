@@ -40,6 +40,23 @@ const assert=require('node:assert/strict');
     await p.screenshot({path:'/tmp/portraits.png',clip:{x:0,y:0,width:390,height:330}});
     assert.ok(report.same && report.distinct && report.front && report.defaultYaw);
     assert.ok(report.classic && report.full && report.growth===0);
+    // Inspect alpha in the upper half. Shoulder cropping is intentional.
+    const clipped=await p.evaluate(()=>{
+      const styles='short buzz high afro twists fade cornrows bun mohawk locs curly ponytail long spiky braids twin bob wild'.split(' ');
+      return styles.filter(style=>{
+        const c=__r3.portrait({style},{bust:true});
+        const {width:w,height:h}=c;
+        const pixels=c.getContext('2d').getImageData(0,0,w,h/2).data;
+        let top=h;
+        for(let y=0;y<h/2;y++)for(let x=0;x<w;x++){
+          if(pixels[(y*w+x)*4+3]<30)continue;
+          if(x<5 || x>=w-5)return true;
+          top=Math.min(top,y);
+        }
+        return top<5 || top>h*.2;
+      });
+    });
+    assert.deepEqual(clipped,[]);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })();
