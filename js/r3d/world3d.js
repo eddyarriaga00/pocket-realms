@@ -417,6 +417,35 @@ export async function createR3D(G) {
     cityG?.material.map.userData.restore();
     R.shadowMap.needsUpdate = true;
   });
+  // Bake little drifts into the existing city layer. Seed by trunk position
+  // so a context restore or a different object order keeps each pattern.
+  function fallenBlossoms(ctx, C, px, toX, toZ, road, lot) {
+    const colors = ['#ff91b7', '#ffbad4', '#ffe4eb'];
+    ctx.save();
+    for (const tree of world.objects) {
+      if (tree.type !== 'tree' || tree.kind !== 'blossom') continue;
+      const x = tree.x / TS, z = tree.y / TS;
+      if (Math.max(Math.abs(x-C.si), Math.abs(z-C.sj)) > C.EXT) continue;
+      const random = rnd(world.seed ^ (tree.x * 65537) ^ tree.y);
+      for (let k = 0; k < 36; k++) {
+        const angle = random() * Math.PI * 2, r = .35 + random() * 1.65;
+        const a = x + Math.cos(angle)*r + .28*r, b = z + Math.sin(angle)*r*.76;
+        const tilt = random()*Math.PI, size = px*(.069 + .045*random());
+        const i = Math.floor(a), j = Math.floor(b);
+        if (road(i,j) === 3 || lot(i,j) === 2) continue;
+        const u = toX(a), v = toZ(b);
+        ctx.fillStyle = 'rgba(70,23,61,.42)';
+        ctx.beginPath();
+        ctx.ellipse(u, v+size*.33, size, size*.58, tilt, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = colors[k%3];
+        ctx.beginPath();
+        ctx.ellipse(u, v, size, size*.58, tilt, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   function cityGround(C) {
     const cv = document.createElement('canvas');
     // The GPU keeps the full-resolution street texture. Repaint the source
@@ -447,6 +476,7 @@ export async function createR3D(G) {
       for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { // stop lines
         mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2 * sp, PX * 2.8, 4 * sp); mark(toX(C.si + cc + sg * 3.15) - 2 * sp, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4 * sp, PX * 2.8); }
       for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (!at(i, j) && !lt(i, j)) x.clearRect(a * PX, b * PX, PX, PX); } // paint only where there is pavement
+      if (FL === 1) fallenBlossoms(x, C, PX, toX, toZ, at, lt);
       // the plaza: a ring of darker stone round the shrine
       x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
     }
