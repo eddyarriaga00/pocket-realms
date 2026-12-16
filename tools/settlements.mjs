@@ -1,7 +1,26 @@
 import assert from 'node:assert/strict';
 import {genWorld,FLOORS,N,T} from '../js/world.js';
 import {roadPath} from '../js/settlements.js';
-let count=0,paths=0;
+import {objectHit} from '../js/footprints.js';
+let count=0,paths=0,checks=0;
+// Both moving traffic and the player's car should clear the two lanes.
+// Match the half-tile offset and nine-pixel driving collision radius.
+function lanes(w,pts){
+  for(let n=1;n<pts.length-2;n++){
+    const [x,y]=pts[n], [a,b]=pts[n+1];
+    const dx=a-x,dy=b-y,len=Math.hypot(dx,dy)||1;
+    for(let step=0;step<8;step++)for(const side of [-.5,0,.5]){
+      const u=x+dx*step/8-dy*side/len, v=y+dy*step/8+dx*side/len;
+      const k=Math.floor(v)*N+Math.floor(u);
+      assert.ok(w.tiles[k]>=2);
+      for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)for(const o of w.grid[k+j*N+i]){
+        if(o.gone || (!o.solid && o.type!=='car' && o.kind!=='bus'))continue;
+        if(objectHit(o,u*T,v*T,9,T))throw Error('Blocked lane '+[w.floor,u,v,o.type,o.x,o.y]);
+      }
+      checks++;
+    }
+  }
+}
 for(const [floor,f] of Object.entries(FLOORS)){
   const w=genWorld(f.seed,+floor);
   const buildings=w.objects.filter(o=>o.rect);
@@ -19,6 +38,7 @@ for(const [floor,f] of Object.entries(FLOORS)){
   for(const [index,h] of [...w.coastRoads,...w.town.hamlets].entries()){
     if(!h.road)continue;
     const pts=roadPath(h.road,N);paths++;
+    lanes(w,pts);
     for(const o of buildings){
       const [x,y,a,b]=o.rect;
       let min=Infinity;
@@ -30,4 +50,4 @@ for(const [floor,f] of Object.entries(FLOORS)){
     }
   }
 }
-console.log(count+' protected buildings and '+paths+' road paths clear.');
+console.log(count+' protected buildings and '+paths+' road paths clear at '+checks+' samples.');

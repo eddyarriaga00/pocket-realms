@@ -440,7 +440,33 @@ export function genWorld(seed, floor = 1) {
     }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
   }
   const sites=floor===1?buildSites({town,coast,grid,tiles,road,lot},N,T,add):[];
-  const buildings=objects.filter(o=>o.rect);
+  // The road ribbon is wider than two tiles and rounds the inside of
+  // bends. Set wild resources back within their original cells, after
+  // seeded placement and clearing, so no ore or vegetation is removed.
+  const buildings=[];
+  const wild = o => !o.gone && !o.street && (o.type==='tree' || o.type==='rock' || o.type==='bush');
+  for (const o of objects) {
+    if (o.rect) buildings.push(o);
+    if (!wild(o)) continue;
+    const k = Math.floor(o.y/T)*N + Math.floor(o.x/T);
+    if (road[k]) continue;
+    const dx = road[k-1]===3 ? 1 : road[k+1]===3 ? -1 : 0;
+    const dy = road[k-N]===3 ? 1 : road[k+N]===3 ? -1 : 0;
+    if (!dx && !dy) continue;
+    const x = (k % N + .5) * T, y = (Math.floor(k / N) + .5) * T;
+    const corner = dx && dy ? 6 : 0;
+    if (dx) o.x = x + dx*Math.max(corner,dx*(o.x-x));
+    if (dy) o.y = y + dy*Math.max(corner,dy*(o.y-y));
+    if (!corner) continue;
+    // A tight bend can push two trunks together. Give the second one
+    // space on the same shoulder without changing its spatial index.
+    for(const d of [dx,dy*N,dx+dy*N])for(const q of grid[k+d]){
+      if(!wild(q)) continue;
+      if(Math.hypot(o.x-q.x,o.y-q.y)>=o.r+q.r)continue;
+      if(d===dx || d===dx+dy*N)q.x=x+dx*T;
+      if(d===dy*N || d===dx+dy*N)q.y=y+dy*T;
+    }
+  }
   const wards=settlements(town,coast,sites,N);
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
   return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,wards,buildings,

@@ -621,6 +621,13 @@ export async function createR3D(G) {
     l.normal=l.tail.material;
     return l;
   }
+  // The road mesh and its cars use identical, immutable bend samples.
+  // Keep town paths only as long as the associated road exists.
+  const highwayPaths = new WeakMap();
+  function highwayPath(rd) {
+    if (!highwayPaths.has(rd)) highwayPaths.set(rd,roadPath(rd,N));
+    return highwayPaths.get(rd);
+  }
   function makeTraffic() {
     for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
     const R = rnd(world.seed + 9), n = G.saver ? 9 : G.interrupted ? 13 : 20, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
@@ -632,13 +639,13 @@ export async function createR3D(G) {
         pos=span[0]+R()*(span[1]-span[0]);
       traffic.push({ m, lamps, model, hue, vert, dir, line, pos, v:0, yaw:0, top:(model==='truck'?3:3.8)+R()*1.65 }); }
     // and out on the country roads: a few cars running each road between the city's edge and the town (v0.94)
-    for (const H of (world.town.hamlets || [])) { const rd = H.road; if (!rd || rd.length < 60) continue; const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]), path = raw.map((p, i) => { let x = 0, z = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(raw.length - 1, i + 3); q++) { x += raw[q][0]; z += raw[q][1]; c++; } return [x / c, z / c]; });
+    for (const H of (world.town.hamlets || [])) { const rd = H.road; if (!rd || rd.length < 60) continue; const path = highwayPath(rd);
       const cnt = lean ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); m.visible = false; scene.add(m);
         traffic.push({ m, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
   // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
   function countryRoads() { const Hs = world.town && world.town.hamlets; if (!Hs || !Hs.length) return null; const pos = [], uv = [], idx = []; let vi = 0;
-    for (const H of [...Hs,...world.coastRoads]) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = roadPath(rd,N), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
+    for (const H of [...Hs,...world.coastRoads]) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = Hs.includes(H) && rd.length >= 60 ? highwayPath(rd) : roadPath(rd,N), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
       let len = 0, first = true; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
         for (const s of [-1.3, -0.45, 0.45, 1.3]) { const x = pts[i][0] - tz * s, z = pts[i][1] + tx * s; pos.push(x, hRaw(x, z) + 0.06, z); uv.push((s + 1.3) / 2.6, len / 4); }
         if (!first) { const o = vi - 4; for (let q = 0; q < 3; q++) idx.push(o + q, o + q + 1, vi + q, o + q + 1, vi + q + 1, vi + q); } first = false; vi += 4; } }
