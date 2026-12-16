@@ -83,6 +83,32 @@ const assert=require('node:assert/strict');
  console.log('Obstructing foliage',ghost);
  await p.screenshot({path:'/tmp/sakura-through.png'});
  assert.ok(ghost && ghost.opacity>ghost.alphaTest && !ghost.depthWrite && ghost.forceSinglePass);
+ // Approximate the mip chain using box filtering at the material cutoff.
+ // Tiny sprays should retain about half their area until the last texel.
+ const coverage=await p.evaluate(async()=>{
+   const {cherryFlowers}=await import('/js/r3d/sakura.js');
+   const canvas=cherryFlowers().image;
+   let w=canvas.width;
+   let alpha=canvas.getContext('2d').getImageData(0,0,w,w).data.filter((_,i)=>i%4===3);
+   const levels={};
+   while(w>=1){
+     levels[w]=alpha.filter(a=>a>=128).length/(w*w);
+     if(w===1)break;
+     const next=new Uint8Array(w*w/4);
+     for(let y=0;y<w;y+=2)for(let x=0;x<w;x+=2){
+       const k=y*w+x;
+       next[(y*w+2*x)/4]=Math.round((alpha[k]+alpha[k+1]+alpha[k+w]+alpha[k+w+1])/4);
+     }
+     alpha=next;w/=2;
+   }
+   return levels;
+ });
+ console.log('Estimated canopy coverage',coverage);
+ assert.equal(coverage[1],1);
+ for(const size of [4,8,16,32,64,128])assert.ok(Math.abs(coverage[size]-coverage[256])<.09);
+ await p.evaluate(()=>{__r3.cam.yaw=Math.PI;__r3.cam.pitch=.85;__r3.zoom(22)});
+ await p.waitForTimeout(650);
+ await p.screenshot({path:'/tmp/sakura-wide.png'});
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

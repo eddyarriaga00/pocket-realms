@@ -58,8 +58,14 @@ export function cherryFlowers() {
     ctx.restore();
   }
 
+  // Small rear blooms keep the outer sprays connected as the alpha mask
+  // shrinks to four texels across in distant views.
+  blossom(50,-72,15,.2,'#ffdee9');
+  blossom(-91,43,15,.7,'#ffd8e7');
+  blossom(-36,101,17,-.3,'#ffdae7');
+
   // Offset sprays break up the silhouette even on distant, smaller trees.
-  for(const [x,y,r] of [[-55,-49,39],[14,-72,37],[66,-20,44],[-76,14,32],[-46,64,36],[27,59,43],[77,47,23]]) {
+  for(const [x,y,r] of [[-55,-49,39],[14,-72,37],[66,-20,44],[-76,14,32],[-46,64,36],[27,59,43],[77,47,20]]) {
     ctx.strokeStyle='#944257';
     ctx.lineWidth=4;
     ctx.beginPath();
