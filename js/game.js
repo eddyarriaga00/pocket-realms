@@ -5569,7 +5569,13 @@ function mapFog() {
   }
   return MAP.fog;
 }
+function releaseMapCanvas() {
+  const canvas = $('#bigmap');
+  if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
+  mapAt = 0;
+}
 function releaseAtlas() {
+  releaseMapCanvas();
   releaseFog();
   MAP.base?.release();
   MAP.base = MAP.baseW = null;
@@ -5730,8 +5736,7 @@ function toggleMap(open) {
   $('#mFind').setAttribute('aria-expanded','false');
   if (!on) {
     MAP.ptr.clear(); MAP.pinch = MAP.down = null;
-    const canvas = $('#bigmap');
-    if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
+    releaseMapCanvas();
   }
   if (on) {
     MAP.pins=null; MAP.vis=null;
@@ -5742,7 +5747,7 @@ function toggleMap(open) {
       const c=$('#bigmap');
       MAP.view=fitPath(world.coast.map(q=>[q.i,q.j]),c.clientWidth,c.clientHeight);
     }
-    MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
+    MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); mapAt = performance.now() + 125; }
 }
 
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
@@ -5806,6 +5811,7 @@ function drawBigMap() {
 }
 // the card along the bottom: what you tapped, how far, and what you can do with it
 function mapCard(pin) {
+  mapAt = 0;
   const el = $('#mcard'), m = markOf();
   if (!pin && MAP.cat==='coast' && !m) {
     el.innerHTML='<div class="mci hint">The Lantern Coast<small>Visit eight beacons to collect stamps. Tap one to plot a route.</small></div>';
@@ -5820,7 +5826,7 @@ function mapCard(pin) {
   el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail　 Gold · quest　 Mint line · GPS　 Green border · safe</small></div>`; el.hidden = false;
 }
 { const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
-  const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; };
+  const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; mapAt = 0; };
   c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); if (MAP.ptr.size === 1) MAP.down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; else { MAP.down = null; const [a, b] = [...MAP.ptr.values()]; MAP.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; } });
   c.addEventListener('pointermove', e => { const was = MAP.ptr.get(e.pointerId); if (!was) return; const V = MAP.view;
     mapAt = 0;

@@ -46,12 +46,27 @@ const assert = require('node:assert/strict');
     console.log(stats);
     await p.tap('#mini');
     await p.waitForSelector('#map.open');
-    await p.evaluate(()=>{
-      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
-      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    const atlas=await p.evaluate(async()=>{
+      const canvas=document.querySelector('#bigmap');
+      const pixels=()=>canvas.width*canvas.height;
+      const ctx=canvas.getContext('2d');
+      const samples=[];
+      for(let i=0;i<3;i++){
+        const before=pixels();
+        window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+        const hidden=pixels();
+        window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+        for(let j=0;j<4;j++)await new Promise(requestAnimationFrame);
+        const opaque=ctx.getImageData(canvas.width>>1,canvas.height>>1,1,1).data[3];
+        samples.push({before,hidden,after:pixels(),opaque});
+      }
+      return samples;
     });
-    await p.waitForTimeout(350);
+    console.log('Atlas suspend',atlas);
+    assert.ok(atlas.every(a=>a.before>1 && a.hidden===1 && a.after===a.before && a.opaque===255));
+    await p.screenshot({path:'/tmp/atlas-'+(chrome?'chrome':'webkit')+'.png'});
     await p.tap('#mapClose');
+    assert.equal(await p.evaluate(()=>document.querySelector('#bigmap').width),1);
     await p.tap('#bPhone');
     await p.waitForTimeout(1600);
     assert.ok(await p.evaluate(()=>JSON.parse(render_game_to_text()).phone));
