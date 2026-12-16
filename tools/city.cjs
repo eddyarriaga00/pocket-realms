@@ -138,6 +138,20 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
    await p.evaluate(()=>{__game.clock.rain=true;__game.clock.intensity=.8;});
    await p.waitForTimeout(1300);
    await p.screenshot({path:'/tmp/rain3d.png'});
+   // The old horizon crossed the western town at head height.
+   const clearance=await p.evaluate(async()=>{
+     const {P,world}=__game,h=world.town.hamlets[0];
+     const {camera,scene,cam}=__r3;
+     P.x=h.x-3*16;P.y=h.y;cam.yaw=-Math.PI/2;cam.pitch=.31;
+     for(let i=0;i<45;i++)await new Promise(requestAnimationFrame);
+     const peaks=scene.children.flatMap(o=>o.children).find(o=>o.userData.far);
+     if(peaks?.children.length!==13 || Math.abs(camera.position.x-P.x/16)>12)
+       throw Error('Missing mountains or camera did not reach town');
+     return Math.min(...peaks.children.map(o=>o.geometry.boundingBox.clone()
+       .applyMatrix4(o.matrixWorld).distanceToPoint(camera.position)));
+   });
+   assert.ok(clearance>60,'Distant peaks obstruct the town');
+   await p.screenshot({path:'/tmp/town3d.png'});
  }
  await p.tap('#bPhone');await p.tap('[data-app=streets]');
  await p.waitForSelector('.cityDesk');

@@ -440,6 +440,12 @@ export function genWorld(seed, floor = 1) {
     }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
   }
   const sites=floor===1?buildSites({town,coast,grid,tiles,road,lot},N,T,add):[];
+  // Extend the paved walk behind the curb fixtures up to the shop fronts.
+  // Do this after placement so terrain, lots and loot stay deterministic.
+  for(const h of hamlets)for(const side of [-3,3])for(let a=-10;a<=10;a++){
+    const k=(h.j+side)*N+h.i+a;
+    if(!road[k] && lot[k]===1)road[k]=4;
+  }
   // The road ribbon is wider than two tiles and rounds the inside of
   // bends. Set wild resources back within their original cells, after
   // seeded placement and clearing, so no ore or vegetation is removed.

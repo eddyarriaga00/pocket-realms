@@ -2,6 +2,26 @@ import assert from 'node:assert/strict';
 import {genWorld,FLOORS,N,T} from '../js/world.js';
 import {roadPath} from '../js/settlements.js';
 import {objectHit} from '../js/footprints.js';
+import {townWalk,townLoopLength} from '../js/town-walk.js';
+let samples=0;
+function sidewalks(w,ham){
+  const walker={ham},step=.025;
+  townWalk(walker,-step);
+  for(let s=0;s<townLoopLength+step;s+=step){
+    const {x,z}=walker;
+    townWalk(walker,s);
+    const {x:u,z:v}=walker;
+    assert.ok(Math.hypot(u-x,v-z)<=step+1e-8,'jump at a town corner or wrap');
+    const k=Math.floor(v)*N+Math.floor(u);
+    assert.ok(w.road[k]===4 || (w.road[k]===3 && Math.abs(u-ham.i-.5)>8),
+      'off sidewalk '+[ham.name,u,v,w.road[k]]);
+    for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)for(const o of w.grid[k+j*N+i]){
+      if(o.gone || (!o.solid && o.type!=='car'))continue;
+      if(objectHit(o,u*T,v*T,.28*T,T))throw Error('Blocked walk '+[ham.name,u,v,o.type,o.x,o.y]);
+    }
+    samples++;
+  }
+}
 let count=0,paths=0,checks=0;
 // Both moving traffic and the player's car should clear the two lanes.
 // Match the half-tile offset and nine-pixel driving collision radius.
@@ -23,6 +43,7 @@ function lanes(w,pts){
 }
 for(const [floor,f] of Object.entries(FLOORS)){
   const w=genWorld(f.seed,+floor);
+  for(const h of w.town.hamlets)sidewalks(w,h);
   const buildings=w.objects.filter(o=>o.rect);
   const occupied=new Set();
   for(const o of buildings){
@@ -51,3 +72,4 @@ for(const [floor,f] of Object.entries(FLOORS)){
   }
 }
 console.log(count+' protected buildings and '+paths+' road paths clear at '+checks+' samples.');
+console.log(samples+' pedestrian samples clear.');

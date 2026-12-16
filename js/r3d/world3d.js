@@ -4,6 +4,7 @@ import { streetBatch } from './street-batch.js';
 import { createSky, reflection } from './atmosphere.js';
 import {sports,accessories} from './kitbag.js';
 import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
+import {townWalk,townLoopLength} from '../town-walk.js';
 import {roadPath} from '../settlements.js';
 import { coastLights } from './coast.js';
 // PocketRealms 3D: the world renderer. The game still runs as it always did (positions in pixels on a flat map);
@@ -1756,18 +1757,25 @@ export async function createR3D(G) {
         look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false, avatar: 1 + ((R() * 6) | 0) } }); }
     // the towns out on the island have their own people: a few on each main street, round and round its two sidewalks
     for (const [hn, H] of ((world.town && world.town.hamlets) || []).entries()) for (let k = 0; k < 3; k++) { const pick = a => a[(R() * a.length) | 0];
-      walkers.push({ ham: H, hn, bx: 0, by: 0, s: R() * 56, dir: R() < 0.5 ? 1 : -1, sp: 0.7 + R() * 0.4, x: H.i + 0.5, z: H.j + 0.5, cross: null, pause: 0,
-        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#2a2a30', '#3a4a6a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.3 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a']) : null, pin: false, avatar: 1 + ((R() * 6) | 0) } }); }
+      const w = { ham: H, hn, bx: 0, by: 0, s: R() * townLoopLength, dir: R() < 0.5 ? 1 : -1, sp: 0.7 + R() * 0.4, x: H.i + 0.5, z: H.j + 0.5, cross: null, pause: 0,
+        look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#2a2a30', '#3a4a6a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.3 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a']) : null, pin: false, avatar: 1 + ((R() * 6) | 0) } };
+      townWalk(w,w.s);
+      walkers.push(w);
+    }
   }
-  // a town's loop: east along the north sidewalk, over the street at the end, west along the south one, and back over
-  const hamAt = (H, s) => { s = ((s % 56) + 56) % 56; const x0 = H.i - 11.5, x1 = H.i + 12.5, zn = H.j - 1.5, zs = H.j + 2.5; return s < 24 ? [x0 + s, zn] : s < 28 ? [x1, zn + (s - 24)] : s < 52 ? [x1 - (s - 28), zs] : [x0, zs - (s - 52)]; };
   const chatter=['That smells incredible.','I love that window display.','Just checking the time.','Did the bus go already?','I could use a coffee.'];
   function tickWalkers(dt) {
     const C = world.town && world.town.city; if (!C) return;
     const P = G.P, px = P.x / TS, pz = P.y / TS; if (P.shotT > 0) for (const w of walkers) if (Math.hypot(w.x - px, w.z - pz) < 16) w.panic = 5 + h2(w.s, 7) * 3; // gunfire: everyone near runs
     for (const w of walkers) {
       if (w.ham) { if (Math.abs(w.ham.i - px) > 60 || Math.abs(w.ham.j - pz) > 60) continue; if (w.panic > 0) { w.panic -= dt; w.pause = 0; } else if (w.pause > 0) { w.pause -= dt; continue; }
-        w.s += w.dir * w.sp * (w.panic > 0 ? 4 : 1) * dt; [w.x, w.z] = hamAt(w.ham, w.s); if (h2(Math.floor(performance.now() / 4000) + w.sp * 50, w.hn * 3 + w.s) > 0.994) w.pause = 2 + h2(w.s, 1) * 4; continue; }
+        w.s += w.dir * w.sp * (w.panic > 0 ? 4 : 1) * dt;
+        townWalk(w,w.s);
+        // Never start an idle break in a crossing or while fleeing.
+        if (!(w.panic>0) && Math.abs(w.z-w.ham.j-.5)>1.8 &&
+            h2(Math.floor(cityTime/4)+w.sp*50,w.hn*3+w.s)>.994) w.pause=2+h2(w.s,1)*4;
+        continue;
+      }
       if (!w.ready) { [w.x,w.z]=ringAt(C,w.bx,w.by,w.s);w.ready=true; }
       sidewalk(w,walkers,cityTime,P,TS,conditions.wet);
       if (w.panic > 0 && !w.cross) { w.panic -= dt; w.pause = 0; const [ax, az] = ringAt(C, w.bx, w.by, w.s + 0.5), [bx, bz] = ringAt(C, w.bx, w.by, w.s - 0.5); w.dir = Math.hypot(ax - px, az - pz) > Math.hypot(bx - px, bz - pz) ? 1 : -1;
@@ -2079,7 +2087,7 @@ export async function createR3D(G) {
   };
   // A padded volume for the actor and the ground its shadow can reach.
   // Reused for every test. The simulation still runs for off-camera actors.
-  const viewFrustum=new T.Frustum(), viewMatrix=new T.Matrix4(), actorBox=new T.Box3();
+  const peakBox=new T.Box3(), viewFrustum=new T.Frustum(), viewMatrix=new T.Matrix4(), actorBox=new T.Box3();
   // Extrude the visible volume toward the sun. A shadow caster outside this
   // hull cannot affect any visible surface, even if the caster is behind us.
   const shadowHull=[], sunFrustum=sun.shadow.getFrustum();
@@ -3237,8 +3245,13 @@ export async function createR3D(G) {
     updateShadowHull();
     cityW?.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
     sigFx?.body.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
-    if (farMesh?.visible) for (const peak of farMesh.children)
-      peak.visible = viewFrustum.intersectsBox(peak.geometry.boundingBox);
+    // The horizon is scenery. Keep its original angular size and sea level
+    // even at the edges of the expanded map, clear of playable streets.
+    if (farMesh?.visible) {
+      farMesh.position.set(camera.position.x-N/2,0,camera.position.z-N/2);
+      for (const peak of farMesh.children)
+        peak.visible = viewFrustum.intersectsBox(peakBox.copy(peak.geometry.boundingBox).translate(farMesh.position));
+    }
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false;
     // A turn at the fog boundary cannot affect the existing grass patch.
     if (turned && chunks.closestChange <= grassRadius + grassStep + 2) lastGrass.x = 1e9;
