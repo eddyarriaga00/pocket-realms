@@ -8,9 +8,21 @@ const assert=require('node:assert/strict');
     await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/tools/char3d.html');
     await p.waitForFunction(()=>window.__ready);
     const results=await p.evaluate(async()=>{
-      const {animate}=await import('/js/r3d/character.js');
+      const {animate,makeCharacter,punch}=await import('/js/r3d/character.js');
+      const lazy=makeCharacter(__chars[0].look,false,true);
+      animate(lazy,1/60,{});
+      if(Object.keys(lazy.acts).join()!=='Idle_Loop')throw Error('Bound unused clips');
+      for(const state of [{talk:true},{dance:true},{crouch:true},{air:true,jumpPhase:.5},{cast:true}]){
+        animate(lazy,1/60,state);
+      }
+      punch(lazy);
+      animate(lazy,1/60,{});
+      for(const key of ['Idle_Talking_Loop','Dance_Loop','Crouch_Idle_Loop','Jump_Loop','Spell_Simple_Shoot','Punch_Jab']){
+        if(!lazy.acts[key]?.isScheduled())throw Error('Missing animation '+key);
+      }
+      lazy.dispose();
       return [30,60,120].map((hz,index)=>{
-        const c=__chars[index], gaits=['Walk_Loop','Jog_Fwd_Loop','Sprint_Loop'];
+        const c=index===1 ? makeCharacter(__chars[index].look,false,true) : __chars[index], gaits=['Walk_Loop','Jog_Fwd_Loop','Sprint_Loop'];
         let delta=0, frames=0;
         for (const speed of [1.5,3.2,4.1,6,7.3,3.1,1.2,0]) {
           for(let i=0;i<hz;i++) {

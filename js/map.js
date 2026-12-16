@@ -80,17 +80,33 @@ export function createAtlas(w, FL, heightAt) {
   const block=32, count=Math.ceil(N/block), ready=new Uint8Array(count*count);
   viewport.release = () => { cv.width = cv.height = 1; };
   return viewport;
-  function viewport(cx=N/2,cy=N/2,rx=N,ry=N) {
+  function viewport(cx=N/2,cy=N/2,rx=N,ry=N,dx=0,dy=0) {
+    let painted=false;
     const first=Math.max(0,Math.floor((cx-rx-2)/block)), last=Math.min(count,Math.ceil((cx+rx+2)/block));
     const end=Math.min(count,Math.ceil((cy+ry+2)/block));
     for(let j=Math.max(0,Math.floor((cy-ry-2)/block));j<end;j++){
       let i=first;
       while(i<last){
         if(ready[j*count+i]){i++;continue;}
+        painted=true;
         const start=i;
         while(i<last && !ready[j*count+i])i++;
         paint(start*block*S,j*block*S,(Math.min(N,i*block)-start*block)*S,Math.min(block,N-j*block)*S);
         ready.fill(1,j*count+start,j*count+i);
+      }
+    }
+    // Only on a warm driving frame, prepare one block from the leading
+    // edge. A diagonal crossing can otherwise demand five blocks at once.
+    if (!painted && (dx || dy)) {
+      const x0=Math.max(0,Math.floor((cx+dx-rx-2)/block));
+      const y0=Math.max(0,Math.floor((cy+dy-ry-2)/block));
+      const x1=Math.min(count,Math.ceil((cx+dx+rx+2)/block));
+      const y1=Math.min(count,Math.ceil((cy+dy+ry+2)/block));
+      for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
+        if(ready[j*count+i]) continue;
+        paint(i*block*S,j*block*S,Math.min(block,N-i*block)*S,Math.min(block,N-j*block)*S);
+        ready[j*count+i]=1;
+        return cv;
       }
     }
     return cv;

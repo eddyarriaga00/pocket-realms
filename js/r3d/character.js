@@ -463,7 +463,28 @@ export function weaponModel(id, bladeCol = '#dfe9f5') {
     const fuller = add(new T.BoxGeometry(0.012, 0.62, 0.016), animeMat('#9fb4d8', {}, 2), 0.46); fuller.position.z = 0.001; return g; }
   const g = gunModels()[id]; if (!g) return null; g.rotation.set(0, 0, 0); if (g.userData.muzzle) g.remove(g.userData.muzzle); return g;
 }
-export function makeCharacter(look = {}, poseOnly = false) {
+const oneShots = new Set(['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']);
+
+// A passing pedestrian usually needs only idle and walk. Bind other clips
+// on their first weighted frame, keeping the phase of an already running loop.
+function action(ch, name) {
+  if (ch.acts[name]) return ch.acts[name];
+  const clip = TPL.clips[name];
+  if (!clip) return null;
+  const a = ch.mixer.clipAction(clip);
+  if (oneShots.has(name)) {
+    a.setLoop(T.LoopOnce, 1);
+    a.clampWhenFinished = true;
+    a.time = Math.min(ch.mixer.time, clip.duration);
+  } else if (clip.duration > 0) {
+    a.time = ch.mixer.time % clip.duration;
+  }
+  a.setEffectiveWeight(0).play();
+  ch.acts[name] = a;
+  return a;
+}
+
+export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) {
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const style = HAIR[look.style] ? look.style : STYLE_MAP[look.style] || 'spiky', fN = (look.face | 0) % 5;
@@ -478,9 +499,8 @@ export function makeCharacter(look = {}, poseOnly = false) {
   for (const sd of ['L', 'R']) { bones['DEF-thigh' + sd].scale.set(0.96, LEG, 0.96); bones['DEF-hand' + sd].scale.setScalar(0.86); bones['DEF-foot' + sd].scale.set(0.9 / 0.96, 0.9 / LEG, 0.9 / 0.96); bones['DEF-upper_arm' + sd].scale.set(0.94, 1.03, 0.94); }
   body.position.y = 0.96 * (LEG - 1) * k;
   const mixer = new T.AnimationMixer(body), acts = {};
-  for (const [name, clip] of Object.entries(TPL.clips)) { const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[name] = a; }
-  for (const n of ['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']) if (acts[n]) { acts[n].setLoop(T.LoopOnce, 1); acts[n].clampWhenFinished = true; }
   const ch = { root, body, mesh, bones, mixer, acts, cur: null, w: {}, look, gear: {}, blinkT: 2 + Math.random() * 3, swingT: 0, swingK: 0, t: Math.random() * 10 };
+  if (!lazyActions) for (const name of Object.keys(TPL.clips)) action(ch, name);
   // Track only per-rig allocations at creation. Body and hair geometry,
   // face textures and toon materials are shared, as are some attachments.
   // Traversing the rig at removal would also catch borrowed scene objects.
@@ -578,7 +598,7 @@ export function animate(ch, dt, st = {}) {
   else { const k = Math.min(1, (sp - 5.2) / 2); want.Jog_Fwd_Loop = 1 - k; want.Sprint_Loop = k; }
   // Sample the airborne pose against the actual jump arc. The simulation
   // owns height and landing, including short automatic obstacle hops.
-  const jumping=st.air && ch.acts.Jump_Loop && !st.cast && !st.crouch && !st.dance;
+  const jumping=st.air && !st.cast && !st.crouch && !st.dance && action(ch, 'Jump_Loop');
   if (jumping) {
     const phase=st.jumpPhase ?? .5, clip=ch.acts.Jump_Loop;
     clip.timeScale=0;
@@ -593,10 +613,10 @@ export function animate(ch, dt, st = {}) {
   ch.poseReady=true;
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
   for (const n of POSES) {
-    const a=ch.acts[n];
-    if (!a) continue;
     const from=ch.w[n] || 0, target=want[n] || 0;
     if (!from && !target) continue;
+    const a=action(ch,n);
+    if (!a) continue;
     const w=from+(target-from)*r;
     // Exact zero lets Three skip the tracks of clips that finished fading.
     ch.w[n]=Math.abs(w-target)<.0005 ? target : w;
@@ -607,14 +627,16 @@ export function animate(ch, dt, st = {}) {
   const walk=ch.acts.Walk_Loop, jog=ch.acts.Jog_Fwd_Loop, sprint=ch.acts.Sprint_Loop;
   const walkW=ch.w.Walk_Loop || 0, jogW=ch.w.Jog_Fwd_Loop || 0, sprintW=ch.w.Sprint_Loop || 0;
   const moving=walkW+jogW+sprintW;
-  if (moving>.001 && walk && jog && sprint) {
-    const wd=walk.getClip().duration, jd=jog.getClip().duration, sd=sprint.getClip().duration;
+  if (moving>.001) {
+    const wd=TPL.clips.Walk_Loop?.duration || 1, jd=TPL.clips.Jog_Fwd_Loop?.duration || 1,
+          sd=TPL.clips.Sprint_Loop?.duration || 1;
     const rate=(walkW*Math.max(.6,Math.min(1.6,sp/1.5))/wd +
                 jogW*Math.max(.7,Math.min(1.5,sp/3.8))/jd +
                 sprintW*Math.max(.8,Math.min(1.45,sp/7))/sd)/moving;
     const phase=ch.stridePhase ?? (ch.t%1);
-    walk.time=phase*wd; jog.time=phase*jd; sprint.time=phase*sd;
-    walk.timeScale=rate*wd; jog.timeScale=rate*jd; sprint.timeScale=rate*sd;
+    if (walk) { walk.time=phase*wd; walk.timeScale=rate*wd; }
+    if (jog) { jog.time=phase*jd; jog.timeScale=rate*jd; }
+    if (sprint) { sprint.time=phase*sd; sprint.timeScale=rate*sd; }
     ch.stridePhase=(phase+dt*rate)%1;
   }
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
@@ -676,5 +698,5 @@ export function animate(ch, dt, st = {}) {
   if ((ch.blinkT -= dt) < 0) { ch.setEyes(ch.blinkT > -0.12); if (ch.blinkT < -0.12) ch.blinkT = 2 + Math.random() * 4; }
 }
 const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('aim') || '0.06,-0.04,-0.32,-0.1').split(',').map(Number); // arm directions (x, y) for right and left, in the body's frame
-export function punch(ch) { const a = ch.acts.Punch_Jab; if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
+export function punch(ch) { const a = action(ch, 'Punch_Jab'); if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
 export function swing(ch, dur = 0.32, dir = 1) { ch.swingT = ch.swingD = dur; ch.swingDir = dir; }

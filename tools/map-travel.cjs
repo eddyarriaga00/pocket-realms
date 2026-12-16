@@ -41,6 +41,20 @@ const baseline = execFileSync('git', ['show', '--end-of-options', ref + ':js/map
             cv = atlas(x,y,20,20);
             samples.push(performance.now()-start);
           }
+          // End on the same blocks after approaching them at sports-car speed.
+          const ctx=cv.getContext('2d'), put=ctx.putImageData;
+          let pixels=0, peak=0;
+          ctx.putImageData=function(image,...args){
+            pixels+=image.width*image.height;
+            return put.call(this,image,...args);
+          };
+          for (let y=135; y<=240; y++) {
+            pixels=0;
+            cv = atlas(186,y,20,20,0,idx && y<=232 ? 8 : 0);
+            if(y>135)peak=Math.max(peak,pixels);
+          }
+          delete ctx.putImageData;
+          if(idx && peak>128*128)throw Error('Multiple blocks painted on a driving frame');
           const data = cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
           atlas.release();
           if (base) {
@@ -49,7 +63,7 @@ const baseline = execFileSync('git', ['show', '--end-of-options', ref + ':js/map
               if (base[i] !== data[i]) throw Error('Map differs at byte '+i+' on palette '+floor);
             }
           } else base = data;
-          results.push({floor, renderer:idx?'current':'reference',
+          results.push({floor,peak, renderer:idx?'current':'reference',
             totalMs:Math.round(samples.reduce((a,b)=>a+b)), maxMs:Math.round(Math.max(...samples))});
         }
       }

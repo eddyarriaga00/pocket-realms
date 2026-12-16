@@ -1,0 +1,67 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch();
+ try{
+ const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
+ p.setDefaultTimeout(120000);
+ // Time rig construction separately from binding and playing animations.
+ await p.route('**/character.js*',async route=>{
+   const res=await route.fetch();
+   const code=(await res.text()).replace('export function makeCharacter(',`
+     export function makeCharacter(...args){
+       const t=performance.now(), ch=buildRig(...args);
+       if(window.driveStats){
+         driveStats.buildMs+=performance.now()-t;
+         driveStats.built++;
+       }
+       return ch;
+     }
+     function buildRig(`);
+   await route.fulfill({response:res,body:code});
+ });
+ await p.goto('http://127.0.0.1:8175/play.html?nodive');
+ await p.waitForSelector('#start.ready');
+ await p.tap('#tapGo');await p.tap('#enter');
+ await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
+ await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
+ await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ p.on("console",m=>{if(m.text().startsWith("Slow drive")) console.log(m.text())});
+ const report=await p.evaluate(async()=>{
+   const {world,P,enterCar}=__game, {si,sj,EXT,streets}=world.town.city;
+   const x=(si+streets[Math.floor(streets.length/2)]+.5)*16;
+   const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
+   enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
+   const frames=[], rigs=new WeakSet(); let actions=0;
+   window.driveStats={built:0,buildMs:0};
+   // Force a repeatable path through traffic independent of collisions.
+   let last=performance.now();
+   for(const dir of [1,-1]){
+     for(let y=dir===1?start:end;y>=start && y<=end;y+=dir*11){
+       P.x=x; P.y=y; P.car.a=dir===1?0:Math.PI; P.car.v=330;
+       await new Promise(requestAnimationFrame);
+       const now=performance.now();
+       frames.push(now-last);
+       if(now-last>100)console.log('Slow drive frame',frames.length,now-last);
+       last=now;
+       for(const [e,c] of __r3.chars)if(e!==P && !rigs.has(c.ch)){
+         rigs.add(c.ch);
+         actions+=Object.keys(c.ch.acts).length;
+       }
+     }
+   }
+   frames.sort((a,b)=>a-b);
+
+   return {...driveStats,actions,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
+     max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
+ });
+ console.log(report);
+ assert.ok(report.built>0 && report.actions>0 && report.frames>50);
+ assert.equal(report.perf.recoveryTier,0);
+ assert.ok(!report.perf.lean && report.perf.shadows && report.perf.post);
+ await p.screenshot({path:'/tmp/'+(process.env.LABEL||'city')+'-drive.png'});
+ assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})();

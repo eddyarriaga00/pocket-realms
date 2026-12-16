@@ -2038,7 +2038,7 @@ export async function createR3D(G) {
       return null;
     }
     const key=JSON.stringify(look);
-    if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.dispose(); } c = { ch: makeCharacter(look, false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     // While culled, position samples keep updating but the mixer sleeps.
     // Resume from the latest velocity after a turn, without replaying old
     // steps or feeding a long frame into cloth and facial animation.

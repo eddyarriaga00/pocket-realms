@@ -5703,7 +5703,11 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
-  const x = mx, base = mapBase(P.x/T,P.y/T,20,20), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
+  const cx=P.x/T, cy=P.y/T, car=P.car;
+  const ahead=car && !SET.saver && Math.abs(car.v)>80 ? car.v*.4/T : 0;
+  const heading=ahead ? car.a-(car.drift || 0) : 0;
+  const base=mapBase(cx,cy,20,20,ahead*Math.sin(heading),ahead*Math.cos(heading));
+  const x = mx, z = W / 40, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
   drawWard(x,world.wards.zones,toC,z,D,true);
