@@ -1,6 +1,7 @@
 // PocketRealms: the map. A painted top-down picture of the floor (relief shading from the 3D heights, contours, water depth,
 // roads, roofs and tree crowns), a pan-and-zoom view of it with icons and fog over the regions you have not found, and
 // routes: A* over the tiles, preferring roads, from you to a marker you place.
+import { routeProfile } from './navigation.js';
 import { T, N, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE, tileColors, solidTile } from './world.js';
 
 const S = 4; // pixels per tile
@@ -259,6 +260,38 @@ export function costGrid(w, bridges, extraBlocked) {
   if (extraBlocked) for (const key of extraBlocked) { const [i, j] = key.split(',').map(Number); if (i >= 0 && j >= 0 && i < N && j < N) c[j * N + i] = 0; }
   return c;
 }
+// Construction publishes new sets when rooms are rebuilt. Compare contents
+// only on those edits. Replacing one wall at the build limit keeps the count.
+function sameTiles(a, b) {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const tile of a) if (!b.has(tile)) return false;
+  return true;
+}
+
+// The GPS and dispatch share one driving grid. Retain just one additional
+// travel mode so getting in and out can reuse the walking rows.
+export function createRoutePlanner() {
+  let terrain, floor, bridges, walls, base, driving, other, otherMode;
+  return function profile(world, level, spans, blocked, mode) {
+    if (world !== terrain || level !== floor ||
+        !sameTiles(bridges, spans) || !sameTiles(walls, blocked)) {
+      base = costGrid(world, spans, blocked);
+      terrain = world;
+      floor = level;
+      driving = other = null;
+    }
+    bridges = spans;
+    walls = blocked;
+    if (mode === 'Drive') return driving ||= routeProfile(base, world, mode, N);
+    if (!other || otherMode !== mode) {
+      other = routeProfile(base, world, mode, N);
+      otherMode = mode;
+    }
+    return other;
+  };
+}
+
 // A* from tile (si, sj) to (ti, tj); returns tile centres in tile units, smoothed, or null
 // Synchronous searches share the same workspace. Only the result escapes.
 let workspace;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {genWorld,N,FLOORS} from '../js/world.js';
 import {profileGrid,routeProfile,travelMode} from '../js/navigation.js';
-import {costGrid,findRoute} from '../js/map.js';
+import {costGrid,createRoutePlanner,findRoute} from '../js/map.js';
 // A failed reroute must leave no stale parents or closed nodes for the next trip.
 {
   const cost=new Float32Array(N*N);
@@ -27,6 +27,23 @@ import {costGrid,findRoute} from '../js/map.js';
     }
     assert.ok(partial.ready.reduce((a,b)=>a+b)<30);
   }
+}
+// Two disconnected banks with a single crossing. Replacing the bridge
+// preserves the number of pieces but changes the only legal path.
+{
+  const tiles=new Uint8Array(N*N),road=new Uint8Array(N*N);
+  for(let y=1;y<=7;y++)for(const x of [1,2,4,5])tiles[y*N+x]=3;
+  const w={tiles,road,objects:[]}, planner=createRoutePlanner();
+  const grid=(row,mode='Walk',floor=1)=>planner(w,floor,new Set(['3,'+row]),new Set(),mode);
+  const first=grid(2), driving=grid(2,'Drive');
+  const cross=p=>findRoute(p,1,4,5,4).find(([x])=>Math.floor(x)===3)[1];
+  assert.ok(cross(first)<4);
+  assert.equal(grid(2),first);
+  assert.equal(grid(2,'Drive'),driving);
+  assert.ok(cross(grid(6,'Drive'))>5);
+  assert.ok(cross(grid(6))>5);
+  assert.notEqual(grid(6,'Drive'),driving);
+  assert.notEqual(grid(6),grid(6,'Walk',2));
 }
 const start=[[2984,2920],[3240,3016],[2648,3704],[2520,3304],[2360,3624]];
 let routes=0,slow=0;

@@ -7,7 +7,7 @@ import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import { front, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
-import { travelMode, directMode, routeTolerance, etaSeconds, routeProfile, driveInput, advanceRoute, nextTurn } from './navigation.js';
+import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
@@ -78,7 +78,7 @@ import { initWheel } from './wheel.js';
 import { initGolf } from './golf.js';
 import { initBalloon } from './balloon.js';
 import { initStars } from './stars.js';
-import { createAtlas, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
+import { createAtlas, createRoutePlanner, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -1694,9 +1694,16 @@ function iceTick(dt) {
   if (made && (iceT -= 1) <= 0) { iceT = 6; sfx('freeze'); P.stats.icewalk = (P.stats.icewalk || 0) + made; }
 }
 function findRooms() { // every floored space that walls close off (up to 60 tiles) is a room, and gets a roof
-  roomsDirty = false; wallSet = new Set(); const floors = [];
-  bridgeSet = new Set(walls.filter(w => w.piece === 'bridge' && !w.gone).map(w => tkey(w.x, w.y)));
-  for (const w of walls) if (!w.gone) { if (w.type === 'plank') { if (w.piece !== 'path' && w.piece !== 'bridge') floors.push(w); } else if (w.type === 'wall') wallSet.add(tkey(w.x, w.y)); }
+  roomsDirty = false;
+  wallSet = new Set();
+  bridgeSet = new Set();
+  const floors = [];
+  for (const w of walls) {
+    if (w.gone) continue;
+    if (w.piece === 'bridge') bridgeSet.add(tkey(w.x, w.y));
+    else if (w.type === 'wall') wallSet.add(tkey(w.x, w.y));
+    else if (w.type === 'plank' && w.piece !== 'path') floors.push(w);
+  }
   const old = rooms, done = new Set(); rooms = [];
   for (const f of floors) {
     const k0 = tkey(f.x, f.y); if (done.has(k0)) continue;
@@ -2091,7 +2098,7 @@ function craft(id) {
     if (fires.length > 4) { const old = fires.shift(); old.gone = true; }
     toast('Campfire lit. Feed it wood to keep it going.'); toggleBag(false); sfx('build');
   }
-  if (id === 'wall') { const w = { ...spot, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); P.stats.walls++; sfx('build'); burst(w.x, w.y - 6, '#a5754c', 8, 30); }
+  if (id === 'wall') { roomsDirty = true; const w = { ...spot, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); P.stats.walls++; sfx('build'); burst(w.x, w.y - 6, '#a5754c', 8, 30); }
   if (id === 'bed') { if (bed) bed.gone = true; bed = { ...spot, type: 'bed', r: 0, solid: false }; world.add(bed); toast('Bedroll placed. You’ll wake here.'); toggleBag(false); sfx('build'); }
   if (id === 'pick') { P.pick = true; toast('Stone Pick made. Iron is in the grey crags.'); }
   if (id === 'tonic') { give('tonic', 1, P.x, P.y - 14); }
@@ -5489,19 +5496,8 @@ const MONEY = initMoney({ P, T, N, world: () => world, floor: () => FLOOR, sfx, 
   busy: () => !!(KON.inside || SUB.inside || HOME.inside || ROOM.inside || P.dead || boss || trial || duel || !started), bagBonus: () => KON.own().bag ? 0.1 : 0, onOpen: () => { closePhone(); closeTalk(); EATS.close(); KON.close(); } });
 const BUS = initBus({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, busy: () => !!(P.dead || boss || raid || trial || duel || WANTED.stars >= 2 || P.car),
   onBoard: () => { P.sit = null; P.target = null; P.riding = false; P.pk = null; closeTalk(); }, onLeave: q => { if (q) float(P.x, P.y - 34, `🚏 ${q.name}`, '#5fe0c8'); } });
-// Vehicle dispatch and the driver's GPS use the same road weights. A new
-// bridge, wall or floor invalidates both, even if a cab requests a route first.
-function navigationProfile(mode) {
-  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size;
-  if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) {
-    MAP.cost = costGrid(world, bridgeSet, wallSet);
-    MAP.costKey = key;
-    MAP.costW = world;
-    MAP.costCar = MAP.profile = null;
-  }
-  if (mode === 'Drive') return MAP.costCar ||= routeProfile(MAP.cost,world,mode,N);
-  return MAP.profile || routeProfile(MAP.cost,world,mode,N);
-}
+const routePlanner = createRoutePlanner();
+const navigationProfile = mode => routePlanner(world, FLOOR, bridgeSet, wallSet, mode);
 // a route for a car between two tile points, keeping to the asphalt
 function carRoute(a, b) {
   const r = findRoute(navigationProfile('Drive'), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); if (r) { r[0] = [a[0], a[1]]; r[r.length - 1] = [b[0], b[1]]; } return r;
@@ -5886,7 +5882,7 @@ $('#phShot').addEventListener('click', () => {
 });
 
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
-const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
+const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, profile: null, route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
@@ -6020,13 +6016,15 @@ function mapRoute(dt) {
   if (directMode(mode)) { MAP.route=[[px,py],[m.x,m.y]]; MAP.goal={...m,floor:FLOOR}; return; }
   if ((MAP.routeT -= dt) > 0) return;
   MAP.routeT = P.car ? 0.12 : 0.24;
-  if (!changed && MAP.route?.length > 1 && MAP.costW === world &&
-      MAP.costKey === FLOOR + ':' + walls.length + ':' + bridgeSet.size &&
+  // Dispatch can rebuild the driving grid before the next GPS tick.
+  // Only advance a path found on the very same terrain and mode.
+  const profile = navigationProfile(mode);
+  if (!changed && MAP.route?.length > 1 && MAP.profile === profile &&
       advanceRoute(MAP.route, px, py, routeTolerance(mode))) return;
   MAP.goal = { ...m, floor:FLOOR };
   if (m.quest) MAP.routeT = 0.38;
 
-  MAP.profile = navigationProfile(mode);
+  MAP.profile = profile;
   const r = findRoute(MAP.profile,px|0,py|0,m.x|0,m.y|0); MAP.routeAt=[px,py];
   if (!r) MAP.routeT = 1.5;
   if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; if (MAP.profile.cost[(m.y|0)*N+(m.x|0)]) r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
