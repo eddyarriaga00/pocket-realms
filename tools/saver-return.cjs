@@ -35,6 +35,8 @@ const assert=require('node:assert/strict');
  });
  const start=await check();
  console.log('Saver',start);
+ assert.equal(start.skinBudget,6);
+ assert.equal(start.actorRange,26);
  assert.ok(!start.post && !start.shadows && start.tier===3);
  await p.tap('#bPhone');
  await p.evaluate(()=>document.querySelector('[data-app="set"]').click());
@@ -45,6 +47,8 @@ const assert=require('node:assert/strict');
    const sample=await check();
    console.log('Full quality',on,sample);
    assert.equal(sample.shadows,on);
+   assert.equal(sample.actorRange,on?40:26);
+   assert.equal(sample.skinBudget,on?14:6);
    assert.equal(sample.width,on?780:start.width);
    assert.equal(sample.shadow,on?2048:0);
  }

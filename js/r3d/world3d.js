@@ -72,6 +72,11 @@ export async function createR3D(G) {
   const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.8,3]];
   const recoveryTier = G.interrupted ? 4 : 0;
   let saving = G.saver, tier = 0, lvl = recoveryTier;
+  // Actor detail is reversible without recreating the renderer or its textures.
+  // Keep recovery limits independent of the player's battery preference.
+  const fullActors = { range:40, skins:14, outline:20, shadow:26, detail:11, bird:18, pet:26, umbrellas:7 };
+  const lightActors = { range:26, skins:6, outline:5, shadow:9, detail:3.5, bird:12, pet:18, umbrellas:4 };
+  let actors = lean ? lightActors : fullActors;
   [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
   let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
   const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } };
@@ -2058,7 +2063,7 @@ export async function createR3D(G) {
     const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
     const vip=!hero && (e===G.cine || st.vip || e===G.talkNpc || (G.cut && look.avatar && G.cut.A && G.cut.B &&
       (Math.hypot(x-G.cut.A.x,y-G.cut.A.y)<20 || Math.hypot(x-G.cut.B.x,y-G.cut.B.y)<20)));
-    if (!hero && !vip && !st.always && (dP>(lean?26:40)*TS ||
+    if (!hero && !vip && !st.always && (dP>actors.range*TS ||
         (chunks && !chunks.visAt(x/TS,y/TS)) || !inShot(x,y,2,1.5,st.lift||0))) {
       if(c){
         c.px=x;c.py=y;c.ch.root.visible=false;
@@ -2106,7 +2111,7 @@ export async function createR3D(G) {
     c.px=x; c.py=y; c.wasStill=!!st.still;
     const speed=Math.min(v,14);
     c.sp=reset || resume ? speed : c.sp+(speed-c.sp)*(-Math.expm1(-11*dt));
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < (lean ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (lean ? 9 : 26); if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > (lean ? 3.5 : 11));
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < actors.outline; c.ch.mesh.castShadow = !c.skin && cd < actors.shadow; if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > actors.detail);
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     // Approach the shortest turn by elapsed time, independent of frame rate.
     const turn=st.snap || 12;
@@ -2115,14 +2120,14 @@ export async function createR3D(G) {
     animate(c.ch, dt, { gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0; const WORN_MAX = lean ? 6 : 14; let wantD = [], wearCut = Infinity;
+  let worn = 0, wantD = [], wearCut = Infinity;
   function wear(c, id, prime, vip) {
-    if (!prime && !vip && worn >= WORN_MAX) {
+    if (!prime && !vip && worn >= actors.skins) {
       // A cached actor behind the camera must never block a visible one.
       for(const other of chars.values()){
         if(other.skin && !other.skin.root.parent){unwear(other);break;}
       }
-      if(worn>=WORN_MAX)return;
+      if(worn>=actors.skins)return;
     }
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
       if (!prime && !vip && (!G.started || (G.P.look?.avatar && !skinReady(G.P.look.avatar)) || skinBusy())) return; loadSkin(id); return; }
@@ -2200,7 +2205,7 @@ export async function createR3D(G) {
       g.position.copy(root.position);
       g.position.x+=.19;
       g.position.y+=1.07+(G.gentle?0:.022*Math.sin(t*5+w.index));
-      if(++used===(lean?4:7))break;
+      if(++used===actors.umbrellas)break;
     }
     for(let i=used;i<umbrellas.length;i++)umbrellas[i].visible=false;
   }
@@ -2333,8 +2338,8 @@ export async function createR3D(G) {
       else beast(pet, CREATURE.hare, pet.x, pet.y, dt, t, { scale: 0.8 }); }
     // the city's animals: near ones only (pigeons nearer still), and the dragons always, high over the roofs
     for (const a of G.fauna || []) { if (a.kind === 'dragon') { beast(a, () => FAUNA.dragon(...a.col), a.x, a.y, dt, t, { scale: 3.2, lift: a.lift || 24, sky: true }); continue; }
-      if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: lean ? 12 : 18 });
-      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: lean ? 18 : 26 }); }
+      if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: actors.bird });
+      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: actors.pet }); }
     for (const [e, c] of beasts) if (c.seen !== frame) { scene.remove(c.outer); for (const m of c.cr.mats) m.dispose(); beasts.delete(e); }
   }
 
@@ -2722,7 +2727,7 @@ export async function createR3D(G) {
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R;
   api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
-  api.perf = () => ({ ...infoLast, lean, recoveryTier, sun: sun.parent===scene, shadows: sun.castShadow, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
+  api.perf = () => ({ ...infoLast, lean, actorRange: actors.range, skinBudget: actors.skins, recoveryTier, sun: sun.parent===scene, shadows: sun.castShadow, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
@@ -2933,13 +2938,14 @@ export async function createR3D(G) {
   }
   function render() {
     if (pendingSize) { pendingSize = false; resize(); }
-    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
+    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > actors.skins) { wantD.sort((a, b) => a - b); wearCut = wantD[actors.skins - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
     const cr = !!(G.started && (G.cut || G.cine));
     cineRes = cr;
     if (saving !== G.saver) {
       saving = G.saver;
+      actors = saving || recovering ? lightActors : fullActors;
       [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
       slowT = fastT = 0;
       resize();
