@@ -1,0 +1,96 @@
+.optionLinks {display:flex;align-items:center;justify-content:center;gap:8px}
+#bag .optionLinks {margin-bottom:10px}
+#bag .optionLinks button,#start .optionLinks button {
+  min-height:44px;flex:1;padding:4px 7px;border-radius:14px;
+  font:650 14px system-ui;background:#172c4a;color:#d7f7ff;border:1px solid #a2e7ff4a
+}
+#start .optionLinks button {background:#091731a8;font-size:13px}
+#start .optionLinks {margin-top:4px}
+#start #kick {margin-top:6px}
+.optionLinks .unread:after {display:inline-block;content:'';vertical-align:middle;margin:-2px 0 0 8px;width:7px;height:7px;background:#ffce88;box-shadow:0 0 7px #ffc87888;border-radius:50%}
+#options {
+  --scale:1;
+  position:fixed;box-sizing:border-box;margin:auto;width:min(95vw,490px);
+  max-width:none;height:min(790px,calc(var(--app-h,100dvh) - var(--st) - var(--sb) - 32px));max-height:none;
+  top:var(--st);bottom:var(--sb);padding:0;border:1px solid #83bcda77;border-radius:24px;
+  color:#f4f8ff;background:linear-gradient(150deg,#203c60,#101934 60%);font:500 calc(15px * var(--scale))/1.45 system-ui;
+  box-shadow:0 18px 70px #04102880;overflow:hidden;color-scheme:dark
+}
+#options[open] {display:flex;flex-direction:column}
+#options::backdrop {background:#050b1bcb}
+#options header {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #95ccfe44;flex:none}
+#options h2 {font:600 clamp(25px,7vw,32px) Georgia,serif;letter-spacing:-.03em;margin:0}
+#options button {min-height:44px;border:1px solid #b6efff66;background:#0c1c37;color:#befff2;border-radius:15px;padding:0 15px;font:650 1em system-ui}
+#options header button {width:44px;padding:0;border-radius:50%}
+#options article {overflow:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0;padding:12px 16px 24px}
+#options fieldset {padding:0;border:0;min-width:0;margin:10px 0 24px}
+#options legend,#options summary small {color:#ffdda5;letter-spacing:.13em;text-transform:uppercase;font-weight:750;font-size:.79em;padding:0 0 6px}
+#options label {display:flex;gap:12px;align-items:center;justify-content:space-between;cursor:pointer;padding:14px 0;border-bottom:1px solid #a9e3ff33;touch-action:manipulation}
+#options label small {display:block;font-size:.92em;color:#c6d4ec;margin-top:4px}
+#options input {appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;border:1px solid #a5b4cc;border-radius:20px;background:#10192e;padding:3px;margin:0;cursor:pointer}
+#options input:before {content:'';display:block;width:20px;height:20px;border-radius:50%;background:#d3dfed}
+#options input:checked {background:#90f8dd;border-color:white}
+#options input:checked:before {background:#113c45;transform:translateX(20px)}
+#options details {border:1px solid #97d4fc38;background:#0a163099;border-radius:16px;margin-bottom:10px;padding:0 14px}
+#options summary {position:relative;list-style:none;cursor:pointer;padding:14px 24px 14px 0;font:600 1.33em Georgia,serif}
+#options summary::-webkit-details-marker {display:none}
+#options summary small {display:block;font:700 .58em system-ui}
+#options summary:after {position:absolute;right:0;top:28%;content:'+';color:#a7ffee;font:600 1em system-ui}
+#options details[open] summary:after {content:'−'}
+#options p {margin:0 0 14px;color:#d7e1f5}
+#options p b {display:inline-block;margin-right:6px;text-transform:uppercase;font-size:.74em;color:#9df9e6;letter-spacing:.06em}
+#options article button {display:block;width:100%;margin-top:14px}
+#options :focus-visible,.optionLinks :focus-visible,body.contrast :focus-visible {outline:3px solid #ffe29d;outline-offset:2px}
+#zoomPill #bSight {display:none}
+body.tapSight #zoomPill #bSight {display:block;pointer-events:auto;width:44px;height:44px;border:1px solid #a1eed7;font:700 13px system-ui;background:#111e3b}
+body.tapSight #zoomPill #bSight[aria-pressed=true] {background:#a1eed7;color:#102439}
+body.quietHUD #chat {display:none!important}
+body.calm :is(#burstFx .bfflash,#wishFx .wflash) {display:none}
+body.reduceMotion :is(#bag,#phone,#journal,#start,#options,#talk,#hud,#boot,#dead,#cine),
+body.reduceMotion :is(#bag,#phone,#journal,#start,#options,#talk,#hud,#boot,#dead,#cine) * {
+  animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;scroll-behavior:auto!important
+}
+body.reduceMotion #chap {display:none}
+body.largeText #options {--scale:1.16}
+body.largeText #bag :is(.setting b,.fieldAction,.idet b,.acard h4,.qcard b),
+body.largeText #journal #jBody :is(b,.jq,.jlog span),body.largeText #talk #talkBtns button {font-size:17px;line-height:1.4}
+body.largeText #bag :is(.setting small,.acard p,.idet p,.idet small,.cdet p,.feat small,.qcard small),
+body.largeText #journal #jBody .jtask small,body.largeText #start #helpPop,body.largeText #toast {font-size:16px;line-height:1.4}
+body.largeText #talk #talkText {font-size:19px;line-height:1.45;max-height:32vh;overflow:auto;touch-action:pan-y}
+body.largeText #talk #talkQuest :is(b,span,small) {font-size:15px;line-height:1.35}
+body.largeText #bag .setting {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+body.largeText #bag .setting>div:first-child {flex:1;min-width:130px}
+body.largeText #bag .setting .titles {min-width:100%}
+body.largeText #bag .craft2 {min-height:475px}
+body.largeText #bag .setting input[type=range] {max-width:40%}
+body.contrast #options,body.contrast #bag,body.contrast #journal .jbook,body.contrast #talk.open,
+body.contrast #hud :is(#quest,#toast,#clock,.pframe,#gps,#zoomPill),body.contrast #chat .line {
+  background:#020815!important;border-color:white!important;color:white;opacity:1
+}
+body.contrast #bag :is(.box,.setting,.acard,.feat,.cdet),body.contrast #journal #jBody :is(.jtask,.jnow,.jentry,.jlog),body.contrast #options details {
+  background:#0c1931;border-color:#b0cbe6
+}
+body.contrast #options :is(p,small),body.contrast #bag :is(.setting small,.acard p,.idet p,.idet small,.cdet p,.feat small,.qcard small),
+body.contrast #journal #jBody .jtask small,body.contrast #quest small {color:white}
+body.contrast #bag button:enabled,body.contrast #hud button,body.contrast #talk button,body.contrast #start button {border-color:#d3eeff}
+@media(max-height:665px) {
+  #start #landing header {margin-top:3px}
+  #start #landing header span {display:none}
+  #start #landing .vista {margin-top:4px;min-height:96px}
+  #start #landing footer {margin-top:0}
+  #start .optionLinks {margin-top:0}
+}
+#options label {font:inherit;color:inherit}
+#options input {display:block;cursor:pointer}
+body.r3d #start #landing footer {background:linear-gradient(transparent 0,#0c1530ba 14%,transparent 80%)}
+body.r3d #start #chapter {text-shadow:0 1px 3px #000,0 0 10px #000;background:#0d1a34c9;border-radius:12px;display:inline-block;padding:4px 10px}
+body.largeText #options label small {font-size:1em}
+body.largeText #cutSub span {font-size:19px}
+body.largeText #cutSub b {font-size:16px}
+body.contrast #cutSub span {background:#020815;color:white}
+body.r3d.largeText #toast {
+  width:max-content;max-width:min(82vw,360px);font-size:16px;
+  padding:7px 12px;pointer-events:none;z-index:12;overflow-wrap:anywhere
+}
+body.r3d.largeText:has(#banner.on) #toast {top:calc(var(--st,0px) + 94px);left:8px;max-width:calc(100% - 92px);transform:none}
+body.contrast #banner.on {background:#020815f5}

@@ -1,3 +1,4 @@
+import { installOptions } from './options.js';
 import { chooseJourney } from './title.js';
 import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
@@ -120,7 +121,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.19.0';
+const VERSION_LINE = 'PocketRealms v2.20.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -198,6 +199,15 @@ const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
+// settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
+// joystick size and visibility (%), and mouse look (pointer lock) on a computer
+const SET_DEF = { reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, steering: 100, guidance: true, chatter: true, saver: false };
+const SET = (() => { try { return { ...SET_DEF, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { ...SET_DEF }; } })();
+function saveSet() {
+  try { localStorage.setItem('pocketrealms.settings', JSON.stringify(SET)); return true; }
+  catch { return false; }
+}
+const options = installOptions(SET, VERSION_LINE, saveSet);
 const journey = await chooseJourney(initialSlot, slotKey, VAULT, VERSION_LINE, FLOORS, BLADES);
 const SLOT = journey.slot, SAVE_KEY = slotKey(SLOT);
 const sessionKey = SAVE_KEY + '.active';
@@ -727,7 +737,7 @@ $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); ba
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
 $('#mini').addEventListener('click', e => { if (SIGHT.swallow) { SIGHT.swallow = false; e.stopImmediatePropagation(); return; } toggleMap(); });
 // press and hold the minimap for Elemental Sight (V on a keyboard); a plain tap still opens the map
-{ const m = $('#mini'); let tm = 0; m.addEventListener('pointerdown', () => { clearTimeout(tm); tm = setTimeout(() => { SIGHT.held = true; SIGHT.swallow = true; if (navigator.vibrate) navigator.vibrate(12); }, 260); });
+{ const m = $('#mini'); let tm = 0; m.addEventListener('pointerdown', () => { clearTimeout(tm); tm = setTimeout(() => { SIGHT.held = true; SIGHT.swallow = true; buzz(12); }, 260); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) m.addEventListener(ev, () => { clearTimeout(tm); SIGHT.held = false; }); m.addEventListener('contextmenu', e => e.preventDefault()); } $('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
 $('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
 // tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
@@ -752,27 +762,24 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
 }
 function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
-// settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
-// joystick size and visibility (%), and mouse look (pointer lock) on a computer
-const SET_DEF = { shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, steering: 100, guidance: true, chatter: true, saver: false };
-const SET = (() => { try { return { ...SET_DEF, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { ...SET_DEF }; } })();
 function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
   r.setProperty('--stick-a', (0.55 + o * 0.0045).toFixed(2)); r.setProperty('--stick-g', (o * 0.0042).toFixed(2)); // the stick while held, and its resting hint
-  document.body.classList.toggle('lefty', !!SET.lefty); stickSize();
+  document.body.classList.toggle('lefty', !!SET.lefty);
+  document.body.classList.toggle('calm', !!SET.calm);
+  stickSize();
 }
 applyUi();
-const saveSet = () => localStorage.setItem('pocketrealms.settings', JSON.stringify(SET));
-function shake(a, dirA = null, k = 0) { if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
+function shake(a, dirA = null, k = 0) { if (SET.steady || SET.reduceMotion) return; if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
 function stop(s) { hitStop = Math.max(hitStop, s); }
 let toastT = 0;
-function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms * (SET.longMessages ? 2 : 1)); }
 function chat(name, msg, cls = '') {
   const log = $('#chat'), row = document.createElement('div');
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
   if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
   log.appendChild(row); while (log.children.length > 3) log.firstChild.remove();
-  setTimeout(() => row.classList.add('old'), 6500);
+  setTimeout(() => row.classList.add('old'), SET.longMessages ? 13000 : 6500);
   chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
 }
 // chat history, shown above the input while you type; filter by channel
@@ -3180,6 +3187,7 @@ function cineStart(n, q, st) {
 function cineEnd() { if (!cine) return; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
 function cineShow() { // the current page, typed out
   const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
+  if (SET.instant) c.k = tx.length;
   if (c.drawnPage !== c.i || c.drawnMargin !== c.margin) {
     c.drawnPage = c.i; c.drawnMargin = c.margin;
     $('#cinePrev').hidden = c.margin || c.i === 0;
@@ -3525,7 +3533,11 @@ function renderBag() {
       : [['play','Play'],['controls','Controls'],['account','Save'],['help','Help']];
     const current = profile ? profileView : settingsView;
     const cols = $('#tabbody').firstElementChild;
-    cols.before(document.createRange().createContextualFragment(selectors(profile?'profile':'settings',current,names)));
+    if (!profile) {
+      cols.insertAdjacentHTML('beforebegin','<div class="optionLinks"><button data-options="access">Accessibility</button><button data-options="news">What’s new</button></div>');
+      options.badge();
+    }
+    cols.insertAdjacentHTML('beforebegin',selectors(profile?'profile':'settings',current,names));
     for (const col of cols.children) {
       let group = col === cols.lastElementChild && !profile ? 'help' : names[0][0];
       for (const el of col.children) {
@@ -4550,7 +4562,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
-  $('#quest').classList.toggle('brief', performance.now() - qBriefAt > 7000);
+  $('#quest').classList.toggle('brief', performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
   const g = $('#quest .gps'); if (!g) return; const t = !P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null; g.hidden = !t; if (!t) return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
@@ -4794,7 +4806,7 @@ function draftTick() {
 }
 /* ---------- Elemental Sight: hold to sense the world. Colour drains out, a pulse rolls across the ground, and what is hidden
    lights up through walls as the pulse reaches it: Sky Shards, sealed caches, quest goals, people with work for you, elite foes ---------- */
-const SIGHT = { held: false, on: false, k: 0, wave: 0, list: [], t: 0, swallow: false };
+const SIGHT = { latched:false, held: false, on: false, k: 0, wave: 0, list: [], t: 0, swallow: false };
 const SIGHT_R = 90; // tiles
 function sightTargets() {
   const out = [], px = P.x / T, py = P.y / T, near = (x, y) => Math.hypot(x - px, y - py) < SIGHT_R;
@@ -4806,10 +4818,30 @@ function sightTargets() {
   for (const e of enemies) if (!e.dead && (e.rare || e.shield) && near(e.x / T, e.y / T)) out.push({ x: e.x / T, y: e.y / T, alt: 0, col: '#ff5a6e', kind: 'foe', e });
   return out;
 }
+function latchSight(on) {
+  SIGHT.latched = on;
+  $('#bSight').setAttribute('aria-pressed',String(on));
+}
+$('#bSight').addEventListener('click', () => {
+  if (SET.tapSight && started && !paused) latchSight(!SIGHT.latched);
+});
+options.listen(key => {
+  applyUi();
+  if (!SET.tapSight) latchSight(false);
+  if (SET.steady || SET.reduceMotion) { trauma = 0; kick.x = kick.y = 0; }
+  // Keep duplicate controls in the Play and Controls panes in sync without
+  // replacing the original button while the dialog owns focus.
+  const control = document.querySelector('#bag [data-set="' + key + '"]');
+  if (control) {
+    control.classList.toggle('on', !!SET[key]);
+    control.setAttribute('aria-checked',String(!!SET[key]));
+  }
+});
 function sightTick(dt) {
-  const want = SIGHT.held && started && !P.dead && !P.car && !photoOn && !overlayOpen();
+  if (SIGHT.latched && (P.dead || P.car || buildOn || photoOn)) latchSight(false);
+  const want = (SIGHT.held || SIGHT.latched) && started && !P.dead && !P.car && !photoOn && !overlayOpen();
   if (want && !SIGHT.on) { SIGHT.on = true; SIGHT.wave = 0; SIGHT.t = 0; SIGHT.list = sightTargets(); sfx('sight'); P.stats.sights = (P.stats.sights || 0) + 1;
-    const n = SIGHT.list.filter(q => q.kind === 'shard').length; if (P.stats.sights === 1) toast(n ? `Elemental Sight: ${n} Sky Shard${n > 1 ? 's' : ''} close by. Follow the light.` : 'Elemental Sight: anything hidden nearby lights up while you hold.', 2600); }
+    const n = SIGHT.list.filter(q => q.kind === 'shard').length; if (P.stats.sights === 1) toast(n ? `${n} Sky Shard${n > 1 ? 's' : ''} nearby` : 'Sight reveals hidden objects.', 2600); }
   if (!want && SIGHT.on) SIGHT.on = false;
   SIGHT.k += ((SIGHT.on ? 1 : 0) - SIGHT.k) * Math.min(1, dt * (SIGHT.on ? 4 : 3));
   if (SIGHT.on) { SIGHT.wave = Math.min(SIGHT_R + 10, SIGHT.wave + dt * (30 + SIGHT.wave * 0.9)); SIGHT.t += dt; if (SIGHT.t > 0.5) { SIGHT.t = 0; SIGHT.list = sightTargets(); } }
@@ -5061,7 +5093,7 @@ CV = initConvo({ P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => S
   hang: who => { LIFE.fun(25); LIFE.nrg(-8); clock.t = Math.min(0.995, clock.t + 1 / 24); gainXP(15); SK.gain('charm', 8); toast(`☕ An hour over coffee with ${who.name}. Fun +25.`, 2600); },
   busyFight: () => BRAWL.gang, fight: c => { const w = c.w; if (!w) return; const ok = BRAWL.pick(w.x * T, w.z * T, c.who.name, w.look, c.who.ak === 'punk'); if (ok) { w.hide = 1; w.talk = 0; setTimeout(() => { w.hide = 0; }, 120000); } } });
 document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small></div>');
-CUTS = initCuts({ P, $, sfx, babble: v => babble(v, 1), heroName: () => (PARTY.HEROES[P.look.avatar] || { name: 'You' }).name,
+CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1), heroName: () => (PARTY.HEROES[P.look.avatar] || { name: 'You' }).name,
   hold: on => { if (on) { paused = true; holdAtk = false; input.x = input.y = 0; closeTalk(); } else paused = overlayOpen(); } });
 // every other building downtown: the named houses (bar the store and the homes) and the five side-street buildings
 let roomB = null, roomW = null; const roomBuildings = () => { if (roomW !== world) { roomW = world; roomB = world.objects.filter(o => o.rect && (o.type==='relay' || (o.type === 'house' && o.kind !== 'store' && o.kind !== 'home') || (o.type === 'bldg' && (o.ham === undefined || o.shop)))); } return roomB; };
@@ -5735,6 +5767,7 @@ P.look = { ...P.look, avatar: journey.avatar };
 P.scarf = P.look.scarf;
 P.name = journey.name || 'Wanderer-' + net.id.slice(0, 3);
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world
+  if (SET.reduceMotion) { mid?.(); done(); return; }
   const c = $('#dive'), x = c.getContext('2d'), W = c.width = Math.max(120, VW), H = c.height = Math.max(200, VH);
   c.style.imageRendering = 'pixelated'; c.classList.remove('out'); c.classList.add('on'); sfx('dive');
   const cols = ['#8fd3ff', '#c99bff', '#ffffff', '#7be08f', '#ffb347', '#47b8ff', '#ff7aa8'];
@@ -5780,7 +5813,7 @@ function beginJourney() {
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
   };
-  const calm = interrupted || QS.has('boss') || QS.has('nodive') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = interrupted || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
   if (calm) go(); else dive(go);
   if (QS.has('boss')) summonBoss();
 }
@@ -5794,14 +5827,14 @@ const G3 = { interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide,
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
-  get burstCine() { return burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
+  get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
   get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY.preview;}, get street() { const a=STREET.people();return RELAY.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.h, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.h, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
-  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get board() { return SKATE.view(); }, get cut() { return CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
-  get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
+  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
@@ -5848,6 +5881,7 @@ function releaseControls() {
   setSprint(false);
   holdAtk = mouseAtk = false;
   painting = SIGHT.held = false;
+  if (SIGHT.latched) latchSight(false);
   stick.id = paintId = aimC = bTap = null;
   stick.tilt = input.x = input.y = 0;
   taps.clear();

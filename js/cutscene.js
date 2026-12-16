@@ -12,7 +12,7 @@ const HERO_LINES = { // what your hero says in a scene, by their character
   6: { taunt: 'The night is young. You are not.', home: 'Dark curtains. Perfect.', city: 'Neon and shadows. My kind of town.', clear: 'Embers remember.' },
 };
 export function initCuts(api) {
-  const { P, $, sfx, babble, hold, heroName } = api;
+  const { P, $, sfx, babble, hold, heroName, settings = {} } = api;
   document.body.insertAdjacentHTML('beforeend', '<div id="cutUI" aria-live="polite"><div id="cutTitle"><small></small><b></b><span></span></div><div id="cutSub"><b></b><span></span></div><button id="cutTap" aria-label="Next"></button><button id="cutSkip">Skip ››</button></div>');
   const ui = $('#cutUI'), sub = $('#cutSub'), title = $('#cutTitle');
   let cut = null;
@@ -50,7 +50,7 @@ export function initCuts(api) {
   function play(id, ctx = {}) {
     if (cut || !SCENES[id]) return false;
     const c = { hero: P, ...ctx }; if (!c.ahead) { const a = P.angle || 0; c.ahead = { x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40 }; }
-    const shots = SCENES[id](c).map(s => ({ ...s, dur: Math.max(s.dur, s.line ? 1 + s.line.text.length / 24 : 0) }));
+    const shots = SCENES[id](c).map(s => ({ ...s, dur: Math.max(s.dur, s.line ? 1 + s.line.text.length / 24 : 0) * (s.line && settings.longMessages ? 2 : 1) }));
     cut = { id, c, shots, i: -1, t: 0, k: 0, typed: 0 }; hold(true); document.body.classList.add('cut'); sfx('dash'); next(); return true;
   }
   function next() {
@@ -69,7 +69,7 @@ export function initCuts(api) {
   function tick(dt) {
     const c = cut; if (!c) return; const s = c.shots[c.i]; if (!s) return; c.t += dt;
     if (s.act) s.act(Math.min(1, c.t / s.dur), dt);
-    if (s.line) { const n = s.line.text.length, was = Math.floor(c.typed); c.typed = Math.min(n, c.typed + dt * 40); if (Math.floor(c.typed) !== was) { sub.querySelector('span').textContent = s.line.text.slice(0, Math.floor(c.typed)); if (was % 6 === 0 && s.line.who) babble(s.line.v || (s.line.who === heroName() ? 330 : 240)); } }
+    if (s.line) { const n = s.line.text.length, was = Math.floor(c.typed); c.typed = settings.instant ? n : Math.min(n, c.typed + dt * 40); if (Math.floor(c.typed) !== was) { sub.querySelector('span').textContent = s.line.text.slice(0, Math.floor(c.typed)); if (was % 6 === 0 && s.line.who) babble(s.line.v || (s.line.who === heroName() ? 330 : 240)); } }
     if (c.t >= s.dur) next();
   }
   function tap() { const c = cut; if (!c) return; const s = c.shots[c.i]; if (s && s.line && c.typed < s.line.text.length) { c.typed = s.line.text.length; sub.querySelector('span').textContent = s.line.text; return; } next(); }
