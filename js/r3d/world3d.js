@@ -2283,6 +2283,11 @@ export async function createR3D(G) {
       if (u < 0.45) { const hgt = Math.sin(u / 0.45 * Math.PI) * 0.09; put(q.x + u * 0.12, q.y + hgt, q.z, bead, 0.03); put(q.x - u * 0.1, q.y + hgt * 0.8, q.z + u * 0.06, bead, 0.026); } }
     splM.count = n; splM.instanceMatrix.needsUpdate = true; if (splM.instanceColor) splM.instanceColor.needsUpdate = true;
   }
+  // Petals belong to the street, independent of the moving camera and
+  // the snow/ember pool. Recycle only at the edge of the local field.
+  const petals = wx.slice(0,110).map(w => ({...w}));
+  const petalColors = ['#ff9cc8','#ff7eb6','#ffd6e8'].map(colOf);
+  const wrapPetal = (value, focus) => value - 20*Math.floor((value-focus+10)/20);
   let blossomTime=0;
   function effects(dt, t, nightK) {
     const P = G.P; let n = 0;
@@ -2295,20 +2300,24 @@ export async function createR3D(G) {
     if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
-    else if (cityK > 0.3 && FL === 1 && !cl.rain) { const pk = [colOf('#ff9cc8'), colOf('#ff7eb6'), colOf('#ffd6e8')]; // sakura petals drifting through the streets, tumbling as they fall
+    else if (cityK > 0.3 && FL === 1 && !cl.rain && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
       const step=G.streetPaused?0:dt*(G.gentle ? .32 : 1);
       blossomTime+=step;
       const b=blossomTime, gust=Math.pow(.5+.5*Math.sin(b*.63),4);
       const drift=(cl.wind??1)*(.4+.56*gust), angle=(cl.front?.direction || 0)*Math.PI/4;
       const dx=drift*Math.sin(angle), dz=-drift*Math.cos(angle);
       for (let i=0;i<(G.gentle?42:110);i++) {
-        const w=wx[i], phase=b*(.85+.12*(i%6))+w.p;
+        const w=petals[i], phase=b*(.85+.12*(i%6))+w.p;
         w.y-=(.42+.045*(i%7)-.24*gust*Math.sin(phase))*step;
         w.x+=(dx+.4*Math.sin(phase))*step;
         w.z+=(dz+.32*Math.cos(phase))*step;
-        const px=((w.x%20)+30)%20-10, pz=((w.z%20)+30)%20-10, py=((w.y%7)+7)%7;
+        const px=wrapPetal(w.x,tgt.x), pz=wrapPetal(w.z,tgt.z);
+        if (w.y<0) w.y+=7;
+        if (w.y>=7) w.y-=7;
+        const edge=Math.max(Math.abs(px-tgt.x),Math.abs(pz-tgt.z));
+        const scale=Math.min(1,(10-edge)*.8,w.y*4,(7-w.y)*2);
         const spin=w.p+phase*(i%2?1:-1)+.45*Math.sin(phase*2);
-        put(tgt.x+px,tgt.y-1.2+py,tgt.z+pz,pk[i%3],-(.14+.075*Math.abs(Math.sin(phase*1.6))),spin);
+        put(px,hRaw(px,pz)+w.y,pz,petalColors[i%3],-scale*(.14+.075*Math.abs(Math.sin(phase*1.6))),spin);
       }
     }
     wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
