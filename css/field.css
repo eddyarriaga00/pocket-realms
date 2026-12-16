@@ -192,3 +192,29 @@ body.r3d #buildbar .bgroups button {width:100%;padding:4px 0;letter-spacing:0}
   #jobbox .job,#jobbox .grank {padding:7px}
   #jobbox .job small {font-size:10px}
 }
+
+/* Keep routine announcements clear of the speaker during portrait dialogue. */
+@media (orientation:portrait) {
+  body.r3d:not(.scene):has(#talk.open) #banner:not(.warn) {
+    top:calc(var(--st) + 72px);
+    padding:4px 0;
+    background:linear-gradient(90deg,transparent,#101b39ed 12% 88%,transparent);
+  }
+  body.r3d:not(.scene):has(#talk.open) #banner:not(.warn) b {font-size:1rem}
+}
+@media (orientation:portrait) and (max-height:699px) {
+  body.r3d:not(.scene) #talk.open:not(:has(.shop)) {
+    max-height:calc(var(--app-h) * .61);
+    bottom:calc(var(--sb) + 8px);
+    padding:9px;
+    gap:4px;
+    grid-auto-rows:max-content;
+  }
+  body.r3d:not(.scene) #talkFace {width:32px;height:42px;border-radius:9px}
+  body.r3d:not(.scene) #talkBtns:has([data-talk="convo"]) {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  body.r3d:not(.scene) #talkBtns button {padding-inline:6px}
+  body.r3d:not(.scene):has(#talk.open) #banner:not(.warn) {top:var(--st)}
+}

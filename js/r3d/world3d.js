@@ -2628,6 +2628,7 @@ export async function createR3D(G) {
       walked += L; if (walked > maxD) break; }
     trailM.count = n; trailM.instanceMatrix.needsUpdate = true; trailM.material.opacity = 0.75 + Math.sin(t * 2.4) * 0.12;
   }
+  const talkOffset = new T.Vector3(), talkAim = new T.Vector3();
   const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3(); const bcLook = new T.Vector3();
   // cutscene shots: where the lens goes for a named camera move between two actors (positions in px, h = how big they are)
   const cutPos = new T.Vector3(), cutLook = new T.Vector3(); let cutShot = null, cutBase = 0, pageK = -1, pageT = 0;
@@ -2771,6 +2772,29 @@ export async function createR3D(G) {
       cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
     if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
+    // Frame ordinary conversations above the bottom sheet without moving
+    // the camera through scenery or changing the player's saved orbit.
+    const canFrame = !show && !cu && !G.cine && !G.gentle && !air && !bc &&
+      !api.dbgCam && !G.photoPose && !P.car && camera.aspect < 1;
+    const npc = canFrame && !P.moving && G.talkNpc;
+    if (!canFrame) talkOffset.set(0, 0, 0);
+    else if (npc || talkOffset.lengthSq() > .000001) {
+      talkAim.set(0, 0, 0);
+      if (npc) {
+        talkAim.set(npc.x / TS, gy(npc.x, npc.y) + 1, npc.y / TS);
+        const dx = talkAim.x - camera.position.x, dz = talkAim.z - camera.position.z;
+        const range = Math.hypot(dx, dz);
+        // Skip speakers behind the lens or too close to frame safely.
+        if (range > 1 && dx * (look.x - camera.position.x) + dz * (look.z - camera.position.z) > 0) {
+          const pitch = Math.atan2(talkAim.y - camera.position.y, range);
+          const tilt = Math.atan((innerHeight < 700 ? .29 : .25) * Math.tan(camera.fov * Math.PI / 360));
+          talkAim.y = camera.position.y + range * Math.tan(Math.max(-1.35, pitch - tilt));
+          talkAim.sub(look);
+        } else talkAim.set(0, 0, 0);
+      }
+      talkOffset.lerp(talkAim, -Math.expm1(-8 * dt));
+      look = talkAim.copy(look).add(talkOffset);
+    }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);

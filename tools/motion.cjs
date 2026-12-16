@@ -21,9 +21,14 @@ const assert=require('node:assert/strict');
  const chat=await p.evaluate(()=>{
    const {P,G3}=__game,n=G3.talkNpc,hero=__r3.chars.get(P);
    const delta=hero.yaw-Math.atan2(n.x-P.x,n.y-P.y);
-   return {alignment:Math.cos(delta),angle:P.angle,speaking:__r3.chars.get(n).ch.w.Idle_Talking_Loop};
+   const head=__r3.chars.get(n).ch.root.position.clone();
+   head.y+=1;
+   head.project(__r3.camera);
+   const faceY=(1-head.y)*innerHeight/2;
+   return {clearance:document.querySelector('#talk').getBoundingClientRect().top-faceY,alignment:Math.cos(delta),angle:P.angle,speaking:__r3.chars.get(n).ch.w.Idle_Talking_Loop};
  });
  console.log('Listening',chat);
+ assert.ok(chat.clearance>30);
  assert.ok(chat.alignment>.99 && chat.angle===-Math.PI/2 && chat.speaking>.9);
  await p.tap('[data-talk=bye]');
  await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.listenWeight,null,{timeout:6000});
