@@ -23,6 +23,11 @@ const assert=require('node:assert/strict');
  await p.route('**/character.js*',async route=>{
    const res=await route.fetch();
    const code=(await res.text()).replace('export function makeCharacter(',`
+     const bounds=T.SkinnedMesh.prototype.computeBoundingSphere;
+     T.SkinnedMesh.prototype.computeBoundingSphere=function(){
+       if(window.driveStats)driveStats.boundsScans++;
+       return bounds.call(this);
+     };
      export function makeCharacter(...args){
        const t=performance.now(), ch=buildRig(...args);
        if(window.driveStats){
@@ -34,47 +39,65 @@ const assert=require('node:assert/strict');
      function buildRig(`);
    await route.fulfill({response:res,body:code});
  });
- await p.goto('http://127.0.0.1:8175/play.html?nodive');
+ await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
  await p.waitForSelector('#start.ready');
  await p.tap('#tapGo');await p.tap('#enter');
  await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
  await p.waitForSelector('body.scene');
  assert.equal(await p.isVisible('body.cut #cutTap'),false,'City cutscene intercepts dialogue');
  await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
- await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'),null,{timeout:12000});
+ if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  p.on("console",m=>{if(m.text().startsWith("Slow drive")) console.log(m.text())});
- const report=await p.evaluate(async()=>{
+ const report=await p.evaluate(async laps=>{
    const {world,P,enterCar}=__game, {si,sj,EXT,streets}=world.town.city;
    const x=(si+streets[Math.floor(streets.length/2)]+.5)*16;
    const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
    enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
-   const frames=[], rigs=new WeakSet(); let actions=0;
-   window.driveStats={built:0,buildMs:0,transferred:0,capacity:0};
+   const samples=[], frames=[], rigs=new WeakSet(); let actions=0;
+   window.driveStats={boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
    // Force a repeatable path through traffic independent of collisions.
    let last=performance.now();
-   for(const dir of [1,-1]){
-     for(let y=dir===1?start:end;y>=start && y<=end;y+=dir*11){
-       P.x=x; P.y=y; P.car.a=dir===1?0:Math.PI; P.car.v=330;
+   for(let lap=0;lap<laps;lap++){
+     if(lap){
+       const click=id=>document.getElementById(id).click();
+       click('bPhone');
        await new Promise(requestAnimationFrame);
-       const now=performance.now();
-       frames.push(now-last);
-       if(now-last>100)console.log('Slow drive frame',frames.length,now-last);
-       last=now;
-       for(const [e,c] of __r3.chars)if(e!==P && !rigs.has(c.ch)){
-         rigs.add(c.ch);
-         actions+=Object.keys(c.ch.acts).length;
+       if(!document.body.classList.contains('phone-on'))throw Error('Phone did not open');
+       document.querySelector('[data-app="gps"]').click();
+       await new Promise(requestAnimationFrame);
+       click('phBack');click('phHomeBar');
+       if(document.body.classList.contains('phone-on'))throw Error('Phone did not close');
+       last=performance.now();
+     }
+     for(const dir of [1,-1]){
+       for(let y=dir===1?start:end;y>=start && y<=end;y+=dir*11){
+         P.x=x; P.y=y; P.car.a=dir===1?0:Math.PI; P.car.v=330;
+         await new Promise(requestAnimationFrame);
+         const now=performance.now();
+         frames.push(now-last);
+         if(now-last>100)console.log('Slow drive frame',frames.length,now-last);
+         last=now;
+         for(const [e,c] of __r3.chars)if(e!==P && !rigs.has(c.ch)){
+           rigs.add(c.ch);
+           actions+=Object.keys(c.ch.acts).length;
+         }
        }
      }
+     const {geo,tex,progs}=__r3.perf();
+     samples.push({geo,tex,progs,actors:__r3.chars.size});
    }
    const departure=frames[0],worstFrame=frames.indexOf(Math.max(...frames))+1;
    frames.sort((a,b)=>a-b);
 
-   return {...driveStats,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
+   return {...driveStats,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
      max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
- });
+ },Number(process.env.LAPS||1));
  console.log(report);
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
+ assert.equal(report.boundsScans,0,'Newly visible actors should not skin vertices for draw sorting');
  assert.equal(report.perf.recoveryTier,0);
  assert.ok(report.transferred>0 && report.transferred<report.capacity/2, "Expected partial GPU uploads during travel");
  assert.ok(!report.perf.lean && report.perf.shadows && report.perf.post);
