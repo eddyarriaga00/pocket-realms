@@ -5,10 +5,11 @@ const engine = require('playwright')[process.env.BROWSER || 'chromium'];
   const browser = await engine.launch();
   try {
     for (const [width,height] of [[320,568],[390,844]]) {
-      const p = await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
+      // On HTTPS the production service worker can bypass the renderer stub.
+      const p = await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
       p.on('pageerror',e=>errors.push(e.message));
-      p.setDefaultTimeout(6000);
+      p.setDefaultTimeout(12000);
       await p.route('**/world3d.js*',r=>r.fulfill({contentType:'text/javascript',body:'export function createR3D(){return new Promise(()=>{})}'}));
       await p.route('**/game.js*',async r=>{
         const res=await r.fetch();
@@ -87,6 +88,8 @@ const engine = require('playwright')[process.env.BROWSER || 'chromium'];
       assert.equal(await p.evaluate(()=>field.markOf()?.field),'grave');
       await p.evaluate(()=>{Object.assign(field.P,{x:field.grave.x,y:field.grave.y});field.updateSurvival(0)});
       assert.deepEqual(await p.evaluate(()=>[field.markOf(),field.P.inv.wood]),[null,14]);
+      assert.equal(await p.evaluate(()=>!!window.__r3),false,'A real renderer bypassed the test stub');
+      assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
       assert.deepEqual(errors,[]);
       console.log(width,'field menus, quest, crafting, loadouts, shops, save and recovery passed');
       await p.close();
