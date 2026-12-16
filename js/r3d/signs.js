@@ -42,7 +42,7 @@ export function glowMat(tex, screen = false) {
   const m = new T.MeshBasicMaterial({ map: tex });
   m.onBeforeCompile = s => { s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME;
     s.fragmentShader = 'uniform float uNight, uCT;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
-      ${screen ? '{ vec2 u = vMapUv; float sw = smoothstep(0.08, 0.0, abs(fract(u.x * 0.6 - uCT * 0.25) - 0.5 + u.y * 0.15)); gl_FragColor.rgb += sw * 0.35; gl_FragColor.rgb *= 0.92 + 0.08 * sin(u.y * 240.0); }' : ''}
+      ${screen ? '{ vec2 u = vMapUv; float sw = 1.0 - smoothstep(0.0, 0.08, abs(fract(u.x * 0.6 - uCT * 0.25) - 0.5 + u.y * 0.15)); gl_FragColor.rgb += sw * 0.35; gl_FragColor.rgb *= 0.92 + 0.08 * sin(u.y * 240.0); }' : ''}
       gl_FragColor.rgb *= 0.95 + uNight * 1.7;`); };
   m.customProgramCacheKey = () => 'sign' + screen; MATS.set(k, m); return m;
 }

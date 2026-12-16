@@ -6,6 +6,12 @@ const assert=require('node:assert/strict');
  const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
  p.setDefaultTimeout(120000);
+ const gentle=process.env.COMPACT_ACCESS==='1';
+ if(gentle){
+   await p.setViewportSize({width:320,height:568});
+   await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',
+     JSON.stringify({largeText:true,reduceMotion:true})));
+ }
  await p.goto('http://127.0.0.1:8175/play.html?nodive');
  await p.waitForSelector('#start.ready');
  await p.tap('#tapGo');await p.tap('#enter');
@@ -28,6 +34,15 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
  await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ const signMotion=await p.evaluate(async()=>{
+   const {CTIME}=await import('./js/r3d/city.js');
+   const start=CTIME.value;
+   for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);
+   return {gentle:__game.G3.gentle,elapsed:CTIME.value-start};
+ });
+ console.log('Signs and windows',signMotion);
+ assert.equal(!!signMotion.gentle,gentle);
+ assert.ok(gentle ? signMotion.elapsed===0 : signMotion.elapsed>0);
  const scenes=[];
  const label=process.env.LABEL||'look';
  await p.evaluate(()=>{

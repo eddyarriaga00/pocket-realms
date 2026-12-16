@@ -3035,7 +3035,10 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
-    people(dt, t); groundPeople(); creatures(dt, t); NIGHT.value = nightK; CTIME.value = t; WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
+    people(dt, t); groundPeople(); creatures(dt, t); NIGHT.value = nightK;
+    // Keep the current sign sweep and TV image when motion is reduced.
+    if (!G.gentle) CTIME.value += weatherDt;
+    WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);

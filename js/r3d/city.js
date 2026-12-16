@@ -87,10 +87,26 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
             diffuseColor.rgb = vec3(0.035, 0.045, 0.07); cGlass = sky * (0.22 + 0.7 * fr) * 0.62 + vec3(0.55, 0.6, 0.7) * gl * 0.5; }`}
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${glow ? `{ float h = vRnd, lit = step(0.38, h) * uNight, tv = step(0.9, h);
-          vec3 room = fract(h * 7.31) < 0.55 ? vec3(1.0, 0.86, 0.74) : fract(h * 7.31) < 0.85 ? vec3(0.78, 0.9, 1.0) : vec3(0.9, 0.72, 1.0);
-          room *= 0.9 + 0.7 * fract(h * 3.7); if (tv > 0.5) room = vec3(0.55, 0.75, 1.1) * (0.7 + 0.3 * sin(uCT * 9.0 + h * 40.0) * sin(uCT * 3.1));
-          totalEmissiveRadiance += cWin * (cGlass * (1.0 - lit) + room * lit * 1.35); }`
+        ${glow ? `if (cWin > 0.0) {
+          vec3 pane = cGlass;
+          if (uNight > 0.0) {
+            // Long ribbon windows share a mesh. Divide them into apartments
+            // in world space and filter the separators at street distance.
+            float bay = dot(vCW.xz, vec2(-vCN.z,vCN.x)) * .38 + vBld;
+            float h = fract(vRnd + vBld*.73 + floor(bay)*.618034);
+            float start = .12 + .49*fract(h*5.3);
+            float lit = step(.36,h)*smoothstep(start,start+.37,uNight);
+            float tint = fract(h*7.31);
+            vec3 room = tint < .55 ? vec3(1.,.58,.29) :
+                        tint < .85 ? vec3(.48,.76,1.) : vec3(.92,.49,.86);
+            room *= .57 + .47*fract(h*3.7);
+            if (h > .90) room = vec3(.36,.62,1.)*(.65+.16*sin(uCT*3.2+h*40.));
+            float edge = abs(fract(bay)-.5);
+            float frame = smoothstep(.46,.49,edge)*(1.-smoothstep(18.,42.,length(vCW-cameraPosition)));
+            pane = mix(cGlass, room + .12*cGlass, lit)*(1.-.65*frame*uNight);
+          }
+          totalEmissiveRadiance += cWin * pane;
+        }`
         : road ? 'totalEmissiveRadiance += cWin * uNight * vec3(2.2, 2.3, 2.6) + cGlass;' : 'totalEmissiveRadiance += cGlass;'}`);
   };
   m.customProgramCacheKey = () => 'city' + hb + glow + car + road; MATS.set(k, m); return m;
