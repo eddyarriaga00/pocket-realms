@@ -555,8 +555,22 @@ export function animate(ch, dt, st = {}) {
     const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.punchT>0);
     const rest=(idle?Math.max(0,1-sp/1.3):0);
     ch.restWeight=(ch.restWeight||0)+(rest-(ch.restWeight||0))*r;
-    const t=ch.t, nod=st.talk ? .06*Math.sin(5*t)*(.5+.5*Math.cos(2*t)):.018*Math.sin(2*t);
-    const glance=st.talk ? .035*Math.sin(t):.17*Math.sin(.72*t)*Math.pow(.5+.5*Math.sin(1.14*t),3);
+    // Listener keeps eye contact and occasionally dips their chin. Ease in
+    // and out independently of the speaker's talking clip.
+    if (st.listening || ch.listenWeight) {
+      const target=st.listening && idle ? 1 : 0;
+      const w=ch.listenWeight || 0;
+      ch.listenWeight=w+(target-w)*r;
+      if (ch.listenWeight<.001 && !target) ch.listenWeight=0;
+    }
+    const t=ch.t;
+    let nod=st.talk ? .06*Math.sin(5*t)*(.5+.5*Math.cos(2*t)):.018*Math.sin(2*t);
+    let glance=st.talk ? .035*Math.sin(t):.17*Math.sin(.72*t)*Math.pow(.5+.5*Math.sin(1.14*t),3);
+    if (ch.listenWeight) {
+      const beat=Math.max(0,Math.sin(t*2.6));
+      nod+=(.095*beat*beat*beat*beat-nod)*ch.listenWeight;
+      glance*=1-ch.listenWeight;
+    }
     head.quaternion.multiply(_q1.setFromAxisAngle(_up,glance*ch.restWeight));
     head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),nod*ch.restWeight));
   }

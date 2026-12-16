@@ -13,6 +13,20 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
  await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ // Face away from the shrine NPC, then start a normal touch conversation.
+ await p.evaluate(()=>{__game.P.angle=-Math.PI/2;});
+ await p.waitForFunction(()=>document.querySelector('#bUse b').textContent==='Talk');
+ await p.tap('#bUse');
+ await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.listenWeight>.95,null,{timeout:6000});
+ const chat=await p.evaluate(()=>{
+   const {P,G3}=__game,n=G3.talkNpc,hero=__r3.chars.get(P);
+   const delta=hero.yaw-Math.atan2(n.x-P.x,n.y-P.y);
+   return {alignment:Math.cos(delta),angle:P.angle,speaking:__r3.chars.get(n).ch.w.Idle_Talking_Loop};
+ });
+ console.log('Listening',chat);
+ assert.ok(chat.alignment>.99 && chat.angle===-Math.PI/2 && chat.speaking>.9);
+ await p.tap('[data-talk=bye]');
+ await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.listenWeight,null,{timeout:6000});
  async function jump(){
   await p.evaluate(()=>{
    window.jumpReport=new Promise(resolve=>{
