@@ -1,0 +1,52 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch();
+ try{
+ const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
+ p.setDefaultTimeout(120000);
+ await p.goto('http://127.0.0.1:8175/play.html?nodive');
+ await p.waitForSelector('#start.ready');
+ await p.tap('#tapGo');await p.tap('#enter');
+ await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
+ await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
+ await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ await p.keyboard.down("ArrowRight");
+ await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.w.Jog_Fwd_Loop>.1 || __r3.chars.get(__game.P).ch.w.Sprint_Loop>.1);
+ await p.screenshot({path:'/tmp/motion234-run.png'});
+ await p.keyboard.up('ArrowRight');
+ await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.w.Idle_Loop===1);
+ await p.screenshot({path:'/tmp/motion234-idle.png'});
+ const check=await p.evaluate(async()=>{
+   const {P,enterCar,blocked}=__game;
+   const frame=()=>new Promise(requestAnimationFrame);
+   const rig=()=>__r3.chars.get(P);
+   const x=P.x,y=P.y;
+   const dest=[80,-80,112,-112].find(d=>!blocked(x+d,y,6));
+   if(!dest) throw Error('No clear destination');
+   P.x+=dest;
+   await frame();
+   const warped=rig().sp;
+   const road=__game.roadSpot(9,14);
+   enterCar({model:'sedan',x:road.x*16,y:road.y*16,yaw:0,hue:0});
+   await frame();
+   if(!P.car)throw Error('Car entry failed');
+   for(let i=0;i<4;i++){P.x+=4;await frame();}
+   const seated=rig().sp;
+   dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'e'}));
+   dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',key:'e'}));
+   await frame();
+   if(P.car)throw Error('Car exit failed');
+   return {warped,seated,exited:rig().sp};
+ });
+ console.log(check);
+ assert.deepEqual(check,{warped:0,seated:0,exited:0});
+ assert.deepEqual(errors,[]);
+ const [weights,failures]=await p.evaluate(()=>[__r3.chars.get(__game.P).ch.w,JSON.parse(render_game_to_text()).failures]);
+ assert.equal(failures,0);
+ assert.ok(!weights.Walk_Loop && !weights.Jog_Fwd_Loop && !weights.Sprint_Loop);
+ console.log('Returned to idle',weights);
+ } finally {await b.close()}
+})();
