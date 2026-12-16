@@ -665,20 +665,57 @@ export async function createR3D(G) {
     if(c.lamps.tail.material!==material)c.lamps.tail.material=material;
   }
   function tickRoadCar(c, dt, px, pz, P) { const Q = c.road, n = Q.length;
-    if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) return; c.gone = 0; const a = Q[10], b = Q[n - 11], farA = Math.hypot(a[0] - px, a[1] - pz) > Math.hypot(b[0] - px, b[1] - pz); c.s = farA ? 10 : n - 11; c.dir = farA ? 1 : -1; c.v = c.top;
+    if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) return; c.gone = 0; const a = Q[10], b = Q[n - 11], farA = Math.hypot(a[0] - px, a[1] - pz) > Math.hypot(b[0] - px, b[1] - pz); c.s = farA ? 10 : n - 11; c.dir = farA ? 1 : -1; c.v = c.top; c.arc = c.turnUntil = c.brakeUntil = 0;
       const md = ROADM[(Math.random() * ROADM.length) | 0], hue = Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { c.lamps=trafficLights(m); m.visible=false; c.brakeUntil=0; scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; } }
-    const k = Math.max(0, Math.min(n - 2, c.s | 0)), f = c.s - k, a = Q[k], b = Q[k + 1], p0 = Q[Math.max(0, k - 2)], p1 = Q[Math.min(n - 1, k + 3)]; let fx = (p1[0] - p0[0]) * c.dir, fz = (p1[1] - p0[1]) * c.dir; const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+    // Travel stays in [10,n-10]. Interpolate the tangent as well as the
+    // centerline so the lane offset cannot jump at bend sample boundaries.
+    const k=c.s|0, f=c.s-k, a=Q[k], b=Q[k+1];
+    const p=Q[k-2], q=Q[k+2], u=Q[k-1], v=Q[k+3];
+    let fx=(q[0]-p[0])*(1-f)+(v[0]-u[0])*f;
+    let fz=(q[1]-p[1])*(1-f)+(v[1]-u[1])*f;
+    const scale=c.dir/(Math.hypot(fx,fz)||1);
+    fx*=scale; fz*=scale;
+    // Rotating the lane normal traces a half-circle around the endpoint.
+    // Its tangent is also the heading used for yielding and collisions.
+    const arc=c.arc||0;
+    if(arc){
+      const sin=Math.sin(arc), cos=Math.cos(arc), dx=fx;
+      fx=dx*cos+fz*sin;
+      fz=fz*cos-dx*sin;
+    }
     const x = a[0] + (b[0] - a[0]) * f - fz * 0.5, z = a[1] + (b[1] - a[1]) * f + fx * 0.5, d2 = (x - px) ** 2 + (z - pz) ** 2; let want = c.top * (conditions.roadPace ?? 1);
     if (d2 < 900) { const ax = px - x, az = pz - z, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 5.5 && side < 1.5 && !P.dead) want = 0; // you are in the road
       for (const o of traffic) { if (o === c || o.road !== Q || o.dir !== c.dir || o.gone) continue; const ah = (o.s - c.s) * c.dir; if (ah > 0 && ah < 9) want = Math.min(want, follow(ah,conditions.gap,o.v)); } }
+    const remaining=c.dir>0?n-10-c.s:c.s-10;
+    if(remaining<6){
+      want=Math.min(want,.9+remaining);
+      if(remaining<3)c.turnUntil=cityTime+.2;
+    }
     signalTraffic(c,want);
-    c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); c.s += c.dir * c.v * dt; if (c.s > n - 10) { c.s = n - 10; c.dir = -1; } else if (c.s < 10) { c.s = 10; c.dir = 1; }
+    c.v+=(want-c.v)*Math.min(1,dt*(want<c.v?6:1.5));
+    const step=c.v*dt;
+    if(step<remaining)c.s+=c.dir*step;
+    else {
+      c.s=c.dir>0?n-10:10;
+      c.arc=arc+2*(step-remaining); // half-tile radius
+      if(c.arc>=Math.PI){
+        c.dir=-c.dir;
+        c.s+=c.dir*(c.arc-Math.PI)*.5;
+        c.arc=0;
+      }
+    }
     const wasVisible = c.m.visible;
     const show = d2 < 76 * 76 && (!chunks || chunks.visAt(x, z)) && !(G.cine && Math.hypot(x - G.cine.x / TS, z - G.cine.y / TS) < 6); c.m.visible = show; if (!show) return;
     // A car can turn around while its chunk is hidden. Start on the
     // current heading instead of rotating from the old one in view.
     const heading=Math.atan2(fx,fz);
-    c.yaw = wasVisible ? lerpAng(c.yaw,heading,Math.min(1,dt*5)) : heading; c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; }
+    // Tighten steering on approach so a bend just before the turnaround
+    // cannot leave a stale heading when the front wheels enter the arc.
+    const steering=5+15*Math.max(0,1-remaining/3);
+    c.yaw=wasVisible && !arc ? lerpAng(c.yaw,heading,Math.min(1,dt*steering)) : heading;
+    c.m.position.set(x,hRaw(x,z)+.02,z);
+    c.m.rotation.y=c.yaw;
+  }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
     W_HAIR = ['#2e3248', '#222640', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];

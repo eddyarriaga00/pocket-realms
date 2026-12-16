@@ -62,7 +62,31 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
              if(rain)wet=c.v;else dry=c.v;
            }
          }finally{traffic.pop();conditions=live;}
-         return {wired:!!original.lamps,hidden,visible,facing,braking,held,released,dry,wet};
+         // Place either endpoint in the current chunk. A lane swap used to
+         // move a full tile in one tick, even when the car was in view.
+         const turns=[];
+         for(const dir of [-1,1]){
+           const end=dir===1?70:10;
+           c.road=road.map((_,i)=>[x+i-end,z]);
+           c.s=end-dir*6;c.dir=dir;c.v=c.top;c.m.visible=false;
+           let last=null,maxStep=0,maxYaw=0,mid=false,slowed=false;
+           for(let i=0;i<300;i++){
+             tick(x,z+8);
+             if(!c.m.visible)throw Error('Lost sight of turning car');
+             const pos=c.m.position;
+             if(last){
+               maxStep=Math.max(maxStep,Math.hypot(pos.x-last.x,pos.z-last.z));
+               const d=c.yaw-last.yaw;
+               maxYaw=Math.max(maxYaw,Math.abs(Math.atan2(Math.sin(d),Math.cos(d))));
+             }
+             last={x:pos.x,z:pos.z,yaw:c.yaw};
+             if(Math.abs(pos.z-z)<.05 && (pos.x-x)*dir>.45)mid=true;
+             if(c.v<1.2)slowed=true;
+             if(c.dir===-dir && (end-c.s)*dir>2)break;
+           }
+           turns.push({maxStep,maxYaw,mid,slowed,returned:c.dir===-dir && (end-c.s)*dir>2});
+         }
+         return {wired:!!original.lamps,hidden,visible,facing,braking,held,released,dry,wet,turns};
        };
        function makeTraffic() {`);
      await route.fulfill({response,body});
@@ -100,6 +124,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
    const rural=await p.evaluate(()=>checkRural());
    console.log('Road car',rural);
    assert.ok(rural.wired && rural.hidden && rural.visible && rural.facing>.999);
+   for(const t of rural.turns)assert.ok(t.maxStep<.10 && t.maxYaw<.10 && t.mid && t.slowed && t.returned);
    assert.ok(rural.braking && rural.held && rural.released);
    assert.ok(rural.dry>0 && rural.wet===0);
    // Move car and chase camera together under constant lighting. A highlight
