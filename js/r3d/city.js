@@ -33,20 +33,27 @@ export const cityLoad = new Promise(res => new GLTFLoader().setMeshoptDecoder(Me
 }, undefined, e => { console.warn('city.glb did not load; keeping the drawn town', e); res(CITY); }));
 
 const MATS = new Map();
-// kit: which palette; hue: turn the paint round the colour wheel (cars: eight shades, baked into the shader so materials that
-// share a program never share a stale value); glow: windows light up at night
+// Each paint keeps its own material and uniform. Sharing the program avoids
+// synchronous shader compilation when a new shade enters the camera view.
 export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
   const road = /roads/.test(kit);
   const hb = Math.round(((hue % 6.283) + 6.283) % 6.283 / 6.283 * 8) % 8, k = kit + '|' + hb + glow; let m = MATS.get(k); if (m) return m;
-  const a = (hb / 8 * 6.2832).toFixed(4), car = /car/.test(kit);
+  const car = /car/.test(kit), painted = car || hb !== 0;
+  // Match the old shader constants, including their four-decimal rounding.
+  const angle = Math.fround(Number((hb / 8 * 6.2832).toFixed(4)));
+  const rotation = painted ? new T.Vector2(Math.cos(angle), Math.sin(angle)) : null;
   m = new T.MeshToonMaterial({ gradientMap: GRAD, map: CITY.tex[kit] || null });
   m.onBeforeCompile = s => { patchAnime(s); Object.assign(s.uniforms,reflection); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME; s.uniforms.uWet = WET;
+    if (painted) {
+      s.uniforms.uPaintRotation = { value: rotation };
+      s.fragmentShader = 'uniform vec2 uPaintRotation;\n' + s.fragmentShader;
+    }
     s.vertexShader = 'attribute float rnd;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vRnd = rnd; vBld = fract(sin(dot(floor(modelMatrix[3].xz * 0.5), vec2(12.9898, 78.233))) * 43758.5453); vCW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal); vCH = vCW.y - modelMatrix[3][1];`);
     s.fragmentShader = 'uniform float uNight, uCT, uWet; uniform vec3 uZenith,uHorizon,uSolar,uRadiance;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${car ? '{ vec3 c = diffuseColor.rgb; cWin = step(0.4, c.r) * step(0.0, c.g - c.r) * step(0.035, c.b - c.r) * step(0.85, c.b); }' : ''}
-        ${hb ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * cos(${a}) + cross(K, c) * sin(${a}) + K * dot(K, c) * (1.0 - cos(${a})); }` : ''}
+        ${painted ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * uPaintRotation.x + cross(K, c) * uPaintRotation.y + K * dot(K, c) * (1.0 - uPaintRotation.x); }` : ''}
         ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.42 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); else if (c.g > c.b * 1.8 + 0.05 && c.r > c.b * 1.4 + 0.03 && c.g >= c.r) diffuseColor.rgb = vec3(c.b, c.g * 0.9, c.r); }' : ''} // no yellows, and no limes either: they turn blue and mint
         {
           // glass and gloss: what the sky would put on a pane or a polished car body, strongest at grazing angles
@@ -120,7 +127,7 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
         }`
         : road ? 'totalEmissiveRadiance += cWin * uNight * vec3(2.2, 2.3, 2.6) + cGlass;' : 'totalEmissiveRadiance += cGlass;'}`);
   };
-  m.customProgramCacheKey = () => 'city' + hb + glow + car + road; MATS.set(k, m); return m;
+  m.customProgramCacheKey = () => 'city' + painted + glow + car + road; MATS.set(k, m); return m;
 }
 // a model as a game piece: k scales the kit's units to tiles
 export function cityPiece(name, k = 1, hue = 0) {
