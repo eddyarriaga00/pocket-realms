@@ -55,6 +55,8 @@ const baseline = execFileSync('git', ['show', '--end-of-options', ref + ':js/map
           }
           delete ctx.putImageData;
           if(idx && peak>128*128)throw Error('Multiple blocks painted on a driving frame');
+          // Compare the entire atlas too, including rows sharing a pixel buffer.
+          if (run%2) cv = atlas();
           const data = cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
           atlas.release();
           if (base) {

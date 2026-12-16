@@ -270,7 +270,7 @@ const RECIPES = [
   { id: 'jerky', name: 'Trail Jerky', note: 'Cures three cuts of meat without a fire. Counts as cooked meat.', cost: { meat: 3, pepper: 1 } },
   { id: 'rod', name: 'Fishing Rod', note: 'Stand still at the water’s edge and cast. Fish grill well on a fire.', cost: { wood: 5, hide: 1 }, once: () => P.inv.rod > 0 },
   { id: 'wall', name: 'Wooden Wall', note: 'Placed in front of you. Foes can’t pass.', cost: { wood: 3 } },
-  { id: 'bed', name: 'Bedroll', note: 'Placed in front of you. You wake here when you fall.', cost: { hide: 3, wood: 4 } },
+  { id: 'bed', name: 'Bedroll', note: 'Placed in front of you. You wake here after defeat.', cost: { hide: 3, wood: 4 } },
   { id: 'blade2', name: 'Spark Blade', note: 'Sword damage 3. Brighter light at night.', cost: { stone: 10, essence: 5 }, once: () => P.blade >= 2 },
   { id: 'blade3', name: 'Iron Blade', note: 'Sword damage 4.', cost: { iron: 6, wood: 4 }, once: () => P.blade >= 3 },
   { id: 'cloak', name: 'Storm Cloak', note: 'Lose warmth at half speed; the storm charges faster.', cost: { hide: 4, gel: 6, essence: 6 }, once: () => P.cloak },
@@ -1282,7 +1282,7 @@ function stormTick(dt) {
     if (d < 8 * T) sfx('crack'); else setTimeout(() => sfx('thunder'), Math.min(1800, d / T * 40));
     burst(s.x, s.y, '#d8c4ff', 26, 120, 0.5, -40); burst(s.x, s.y, '#ffffff', 10, 60, 0.3, 0); rings.push({ x: s.x, y: s.y, life: 0.45, max: 0.45, r: 40, col: '#b57aff' });
     for (const e of enemies) if (!e.dead && !e.gang && e.kind !== 'hare' && Math.hypot(e.x - s.x, e.y - s.y) < 30) damage(e, 6 + Math.floor(P.lvl / 2), Math.atan2(e.y - s.y, e.x - s.x), { el: 'electro', col: EL.electro.col, quiet: true });
-    if (!warded() && d < 24 && !P.pk && !(P.iT > 0)) { hurt(Math.round(P.maxHp * 0.12), s.x, s.y); toast('Struck by lightning!', 1600); }
+    if (!warded() && d < 24 && !P.pk && !(P.iT > 0)) { hurt(Math.round(P.maxHp * 0.12), s.x, s.y, 'Lightning'); toast('Struck by lightning!', 1600); }
     P.stats.strikes = (P.stats.strikes || 0) + 1; }
   if (!clock.storm || !clock.rain || indoor || P.dead || FLOOR !== 1) return;
   if ((stormT -= dt) > 0) return; stormT = rand(3.2, 8);
@@ -1360,8 +1360,10 @@ function perfectDodge(fx, fy) {
 const pdK = () => pdT > 0 ? 1.3 : 1, foeDt = dt => pdT > 0 ? dt * (pdT > PD_LEN - 0.12 || pdT < 0.25 ? 0.5 : 0.25) : dt;
 // riding something that is off the ground (or rooted at the tee): nothing down there can reach you, and water is not for swimming
 const aloft = () => MONO.riding || WHEEL.riding || BALLOON.riding;
-function hurt(n, fx, fy) {
-  if (aloft() || GOLF.on) return;
+function hurt(n, fx, fy, cause = 'Combat') {
+  // Street and ground hits only test XY. A projected overlap with a roof,
+  // grapple or glider above the attacker isn't a physical contact.
+  if (aloft() || GOLF.on || P.pk?.mode === 'roof' || P.pk?.alt > 1.2) return;
   lastHurtMs = performance.now();
   if (P.dashT > 0.04 && P.iT <= 0 && !P.dead) perfectDodge(fx, fy);
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
@@ -1370,7 +1372,7 @@ function hurt(n, fx, fy) {
   P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
-  if (P.hp <= 0) die();
+  if (P.hp <= 0) die(cause);
 }
 function dash() {
   if (SKATE.on) { SKATE.trick(); return; } // on the board, in the air: a flip trick
@@ -1783,7 +1785,11 @@ function nearFire(x, y, pad = 0) {
   if (FLOOR === 2) { let v = null; nearObjects(x, y, 30 + pad, o => { if (!v && o.type === 'vent' && Math.hypot(o.x - x, o.y - y) < 24 + pad) v = o; }); if (v) return { vent: true }; }
   return Math.hypot(world.spawn.x - x, world.spawn.y - y) < 44 + pad ? { shrine: true } : null;
 }
+// Count only exposed simulation time. A menu, a suspended tab, or leaving
+// a safe zone with an empty meter must not immediately cost the last HP.
+let exposureTime = 0;
 function updateSurvival(dt) {
+  if (P.dead) return;
   if ((indoorT -= dt) <= 0) { indoorT = 0.4; const was = indoor; indoor = checkIndoor(); if (indoor && !was) { float(P.x, P.y - 34, 'Home', '#ffd9a0', true); sfx('ui'); P.stats.homes = (P.stats.homes || 0) + 1; } }
   const tile = world.tileAt(P.x, P.y), cold = tile === SNOW && FLOOR === 1, fire = nearFire(P.x, P.y);
   P.food = Math.max(0, P.food - dt * 0.24);
@@ -1801,8 +1807,24 @@ function updateSurvival(dt) {
   if (fire && !fire.shrine && !fire.vent) { P.restT += dt; if (P.restT > 8 && P.rested < 140) { if (!P.rested) { toast('Rested: you heal faster and the cold bites less.'); sfx('quest'); } P.rested = 150; P.restT = 0; } }
   else P.restT = 0;
   if (P.rested > 0) P.rested = Math.max(0, P.rested - dt);
-  if (P.food <= 0 || P.warm <= 0) { P.hp -= dt * 2.2; if (P.hp <= 0) die(); }
-  else if (P.food > 45 && P.warm > 35) P.hp = Math.min(P.maxHp, P.hp + dt * ((fire ? 2 : 0.5) * (P.rested ? 2 : 1) + (PARTY.el() === 'hydro' && performance.now() - lastHurtMs > 5000 ? 1.2 : 0)));
+  const hungry = P.food <= 0, freezing = P.warm <= 0;
+  if ((hungry || freezing) && !warded() && !indoor && !talkNpc && !traveling && !aloft()) {
+    const cause = hungry && freezing ? 'Hunger and cold' : hungry ? 'Hunger' : 'Cold';
+    if (exposureTime === 0) {
+      const tip = hungry && freezing ? 'Eat and find warmth' : hungry ? 'Eat something' : 'Find a fire';
+      toast(cause + ' · ' + tip + ' within 8s to avoid HP loss.', 4500);
+    }
+    const before = exposureTime;
+    exposureTime += dt;
+    const damaging = Math.min(dt, Math.max(0, exposureTime - 8));
+    if (damaging > 0) {
+      if (before <= 8 || Math.floor(exposureTime/4) !== Math.floor(before/4))
+        float(P.x, P.y-34, cause + ' −HP', '#ff906b', true);
+      P.hp -= damaging * 2.2;
+      if (P.hp <= 0) { die(cause); return; }
+    }
+  } else exposureTime = 0;
+  if (P.food > 45 && P.warm > 35) P.hp = Math.min(P.maxHp, P.hp + dt * ((fire ? 2 : 0.5) * (P.rested ? 2 : 1) + (PARTY.el() === 'hydro' && performance.now() - lastHurtMs > 5000 ? 1.2 : 0)));
   // grave pickup
   if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
     for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
@@ -1817,12 +1839,14 @@ function updateFires(dt) {
     if (f.fuel === 0) { burst(f.x, f.y - 3, '#6b7789', 8, 20, 0.8, -20); if (Math.hypot(f.x - P.x, f.y - P.y) < 120) toast('A fire went out. Feed it wood to relight it.'); }
   }
 }
-function die() {
+function die(cause = 'Defeated') {
   if (P.dead) return;
+  exposureTime = 0;
   P.dead = true; P.hp = 0; P.stats.deaths++; holdAtk = false;
+  P.stats.lastDeath = cause;
   burst(P.x, P.y - 14, P.look.scarf[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
   const helper = bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
-  $('#fallPlace').textContent = FLOORS[FLOOR].name + ' · Day ' + clock.day;
+  $('#fallPlace').textContent = cause + ' · ' + FLOORS[FLOOR].name + ' · Day ' + clock.day;
   $('#reviveBtn').style.display = helper ? '' : 'none';
   if (helper) $('#reviveBtn').textContent = `Call ${helper.name} · 50% HP`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
@@ -1831,7 +1855,7 @@ function die() {
   const held = MATERIALS.filter(k => P.inv[k] > 0), home = homeBed() ? 'your bed' : 'the shrine';
   $('#recoverRoute').hidden = !held.length && !grave;
   $('#routeBag').checked = !markOf();
-  $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay ${grave ? 'at the previous grave' : 'where you fell'}.</b> Walk over the marker to collect them.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
+  $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay ${grave ? 'at the previous grave' : 'where you were defeated'}.</b> Walk over the marker to collect them.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
     <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${BLADES[P.blade]}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
     <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
   setTimeout(() => $('#dead').classList.add('on'), 700);
@@ -1844,7 +1868,7 @@ $('#respawn').addEventListener('click', () => {
     else { grave = { type: 'grave', x: P.x, y: P.y, r: 0, solid: false, items }; world.add(grave); }
   }
   const hb = homeBed(), home = hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
-  Object.assign(P, home, { hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
+  Object.assign(P, home, { pk: null, jz: 0, jT: 0, vx: 0, vy: 0, hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
   if (grave && $('#routeBag').checked) setMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
   revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save();
 });
@@ -1864,7 +1888,7 @@ function updateRevive(dt) {
   if (dist(b, P) > 14) return; // the bot walks over in updateBots
   revive.t += dt; if (Math.random() < 0.5) burst(P.x + rand(-6, 6), P.y - rand(0, 10), '#7be08f', 1, 15, 0.6, -30);
   if (revive.t > 2.5) {
-    Object.assign(P, { dead: false, hp: Math.round(P.maxHp / 2), iT: 2 }); revive = null; sfx('level'); toast(`${b.name} revived you!`);
+    Object.assign(P, { dead: false, hp: Math.round(P.maxHp / 2), food: Math.max(20,P.food), warm: Math.max(20,P.warm), iT: 2 }); revive = null; sfx('level'); toast(`${b.name} revived you!`);
     burst(P.x, P.y - 14, '#7be08f', 24, 60, 0.8, -20);
   }
 }
@@ -2576,7 +2600,7 @@ function drive(dt) {
   const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17) || WANTED.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
   if (!r3hit) move(P, dx, dy, bk ? 6 : 9);
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
-  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200 && !bk) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); if (bk && Math.abs(c.v) > 165) c.thrown = Math.abs(c.v); } c.v *= -0.25; }
+  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200 && !bk) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20, 'Car collision'); if (bk && Math.abs(c.v) > 165) c.thrown = Math.abs(c.v); } c.v *= -0.25; }
   if (!bk) {
     if (r3hit || got < meant*.55) c.cruise=0;
     DASH.record(c,got);
@@ -2591,7 +2615,7 @@ function drive(dt) {
 // a hard hit on the bike throws you over the bars: a beat of slow motion, a tumble, and the bike is gone back to the garage
 function bikeThrow() {
   const c = P.car, v = c.thrown || 200, fx = Math.sin(c.a), fy = Math.cos(c.a); P.car = null; engine(false); radio(null); slow = Math.max(slow, 0.7);
-  hurt(Math.round(6 + (v - 165) / 10), P.x + fx * 20, P.y + fy * 20); shake(0.8); sfx('slam'); burst(P.x, P.y, '#e8e2d0', 16, 70); unstick();
+  hurt(Math.round(6 + (v - 165) / 10), P.x + fx * 20, P.y + fy * 20, 'Bike collision'); shake(0.8); sfx('slam'); burst(P.x, P.y, '#e8e2d0', 16, 70); unstick();
   P.stats.bikeFalls = (P.stats.bikeFalls || 0) + 1; toast('Thrown off the Kaze 600! Summon it again from the Garage app.', 2400);
 }
 /* ---------- stunt jumps: off a ramp the car flies on a ballistic arc in slow motion, watched from the side ---------- */
@@ -3956,7 +3980,7 @@ const MENU = {
     const hr = P.hp / P.maxHp;
     const slot = (label, k, name, sub, have) => `<div class="gslot box ${have ? '' : 'empty'}"><small>${label}</small>${img(k)}<b>${have ? name : 'None'}</b><span>${have ? sub : '—'}</span></div>`;
     const q = QUESTS[P.quest], qp = q ? Math.min(q.goal, q.prog()) : 0;
-    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Falls'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
+    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
       <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}</span><b>$${P.inv.coin || 0}</b></div>
@@ -4074,7 +4098,7 @@ const MENU = {
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
-        <details><summary>🔥 Staying alive</summary><p>Food and Warmth drain all the time. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If you fall, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
+        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
         <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
@@ -4532,7 +4556,7 @@ function update(dt) {
     for (const b of bots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
   }
   waves = waves.filter(w => w.life > 0);
-  for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
+  for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y, 'Burning ground'); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
   flames = flames.filter(f => f.life > 0);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
@@ -5212,7 +5236,7 @@ function warded(at=P) {
   return !!world.wards.at(at.x/T,at.y/T);
 }
 const nearWard=(x,y,pad)=>!!world.wards.at(x/T,y/T,pad);
-function wildHit(n, x, y) { if (!warded()) hurt(n, x, y); }
+function wildHit(n, x, y, cause = 'Monster attack') { if (!warded()) hurt(n, x, y, cause); }
 function cityGuard() {
   if (!cityFloor()) return;
   for (const e of enemies) {
@@ -5310,7 +5334,7 @@ function carBoom() {
   P.car = null; engine(false); radio(null); TUNE.leave(false); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: x + Math.sin(c.a) * s2 * T, y: y + Math.cos(c.a) * s2 * T, r: 9.5, solid: true, car: true });
   wrecks.push({ x, y, t: 45 }); if (Math.random() < 0.3) STK.shock('KAZE', 0.05, 'Another wreck downtown. Kaze Motors sells a replacement.'); if (c.mine) { delete P.stats.myCar; toast('Your car is gone. The Tune Shop can make you another.', 2600); }
   for (const side of [1, -1]) { const ex = x + Math.cos(c.a) * side * 26, ey = y - Math.sin(c.a) * side * 26; if (!blocked(ex, ey, 5)) { P.x = ex; P.y = ey; break; } } unstick();
-  hurt(26, x, y); shake(1); sfx('boom'); flash = 0.35; burst(x, y, '#ff6a3a', 24, 120, 0.8, -40); burst(x, y, '#ff3a5a', 14, 90, 0.7, -20); burst(x, y, 'smoke', 14, 40, 1.6, -30);
+  hurt(26, x, y, 'Vehicle wreck'); shake(1); sfx('boom'); flash = 0.35; burst(x, y, '#ff6a3a', 24, 120, 0.8, -40); burst(x, y, '#ff3a5a', 14, 90, 0.7, -20); burst(x, y, 'smoke', 14, 40, 1.6, -30);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 56) damage(e, 45, Math.atan2(e.y - y, e.x - x), { fin: true });
   P.stats.booms = (P.stats.booms || 0) + 1; banner('WRECKED', CAR_NAME[c.model] ? CAR_NAME[c.model].toUpperCase() : 'CAR', 'Find another set of wheels'); save();
 }
@@ -5429,7 +5453,7 @@ const CIVIC = initCivic({ P, $, esc, sfx, toast, banner, give, gainXP, addGp, sa
   heal: () => { P.hp = P.maxHp; burst(P.x, P.y - 10, '#7be08f', 14, 40); float(P.x, P.y - 30, 'Full HP', '#7be08f'); },
   alive: e => !!e && !e.dead && enemies.includes(e),
   spawnBoss: (kind, x, y, k, name) => { const e = mkEnemy(kind, x, y, true); e.fromBoss = true; e.rare = name; e.hp = e.max = Math.round(e.max * k + P.lvl * 3); enemies.push(e); return e; } });
-const WANTED = initWanted({ P, T, sfx, siren, rotor, indoor: () => indoor, ahead: () => r3 && r3.cam ? [-Math.sin(r3.cam.yaw), -Math.cos(r3.cam.yaw)] : [0, -1], toast, banner, burst, float, cash, save, hurt, floor: () => FLOOR, spot: (lo, hi) => citySpot(lo, hi),
+const WANTED = initWanted({ P, T, sfx, siren, rotor, indoor: () => indoor, ahead: () => r3 && r3.cam ? [-Math.sin(r3.cam.yaw), -Math.cos(r3.cam.yaw)] : [0, -1], toast, banner, burst, float, cash, save, hurt: (n,x,y) => hurt(n,x,y,'Police pursuit'), floor: () => FLOOR, spot: (lo, hi) => citySpot(lo, hi),
 city: () => world.town && world.town.city, roadSpot: (lo, hi) => roadSpot(lo, hi), blocked: (x, y, r) => blocked(x, y, r), carHurt: (c, n) => carHurt(c, n), shake: k => shake(k), road: (x, y) => { const r = world.road && world.road[((y / T) | 0) * N + ((x / T) | 0)]; return r === 3 || r === 4; },   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
   teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; FEED.event('busted'); if (HEIST.run) HEIST.fail('Busted. The cash went into evidence.'); } });
@@ -5550,7 +5574,7 @@ SHIFT = initShift({ P, sfx, toast, save, gainXP, life: () => LIFE, skill: (k, n)
   onOpen: () => { closeTalk(); closePhone(); }, onPromote: r => FEED.event('job', r) });
 SK = initSkills({ P, sfx, toast, float, save, gainXP, life: () => LIFE, day: () => clock.day, onOpen: () => { closePhone(); closeTalk(); LIFE.close(); ROOM.close(); } });
 $('#moodChip').addEventListener('click', e => { e.stopPropagation(); if (!started) return; LIFE.openNeeds(); });
-const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt, damage, move, dist, rings: () => rings, slashes: () => slashes, enemies: () => enemies,
+const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt: (n,x,y) => hurt(n,x,y,'Street fight'), damage, move, dist, rings: () => rings, slashes: () => slashes, enemies: () => enemies,
   day: () => clock.day, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, onBounty: q => { const m = markOf(); if (m && m.bounty === q.i) setMark(null); },
   city: () => FLOOR === 1 && world.town && world.town.city, floor: () => FLOOR, lvl: () => P.lvl, night: () => !!clock.night, inCity: (x, y) => inCityPx(x, y, -2),
   busy: () => !!(P.dead || boss || raid || trial || duel || rift || KON.inside || SUB.inside || HOME.inside || ROOM.inside || HEIST.run || WANTED.stars >= 2 || !started),
@@ -5905,7 +5929,7 @@ const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
 function mapBase(...view) {
   const has3 = !!(r3 && r3.gy);
-  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
+  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.fogKey = ''; }
   return MAP.base(...view);
 }
 function releaseFog() {
@@ -6040,7 +6064,8 @@ function mapRoute(dt) {
   if (m.quest) MAP.routeT = 0.38;
 
   const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = MAP.profile = null; }
-  MAP.profile ||= profileGrid(MAP.cost,world,mode);
+  // Driving and dispatch use the same immutable weights until terrain changes.
+  MAP.profile ||= mode === 'Drive' ? (MAP.costCar ||= profileGrid(MAP.cost,world,mode)) : profileGrid(MAP.cost,world,mode);
   const r = findRoute(MAP.profile,px|0,py|0,m.x|0,m.y|0); MAP.routeAt=[px,py];
   if (!r) MAP.routeT = 1.5;
   if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; if (MAP.profile[(m.y|0)*N+(m.x|0)]) r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
@@ -6076,7 +6101,11 @@ function drawMini() {
       x.lineWidth = 2.5 * D; x.strokeStyle = '#fff'; x.fillStyle = rs.col; x.beginPath(); x.arc(X, Y, 5.5 * D, 0, 7); x.fill(); x.stroke(); } }
   for (const q of SHARDS.visible(P.x, P.y, 24 * T)) { const [X, Y] = toC(q.x / T, q.y / T), r = 4.2 * D, p = 0.75 + Math.sin(time * 4 + q.x) * 0.25; // shard sense: nearby shards glint on the minimap
     x.globalAlpha = p; x.fillStyle = SHARD_COL; x.strokeStyle = '#fff'; x.lineWidth = 1.4 * D; x.beginPath(); x.moveTo(X, Y - r * 1.3); x.lineTo(X + r, Y); x.lineTo(X, Y + r * 1.3); x.lineTo(X - r, Y); x.closePath(); x.fill(); x.stroke(); } x.globalAlpha = 1;
-  const pins = mapPins().filter(p => (p[4] >= 1 || p[0] === 'fire') && mapSeen(p)).sort((a, b) => b[4] - a[4]), took = [];
+  // Offscreen local icons never reach the rim. Reject them before discovery
+  // checks, sorting and projection. Global waypoints still clamp to the edge.
+  const pins = mapPins().filter(p => p[4] >= 3 ||
+    ((p[4] >= 1 || p[0] === 'fire') && Math.abs(p[1]-cx)<=20 && Math.abs(p[2]-cy)<=20 && mapSeen(p))
+  ).sort((a,b) => b[4]-a[4]), took = [];
   for (const p of pins) { let [X, Y] = toC(p[1], p[2]); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 9 * D; const edge = dd > R; if (edge) { if (p[4] < 3) continue; X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
     const s = Math.round((p[4] >= 3 ? 17 : 13) * D); if (p[0] !== 'mark' && took.some(q => Math.hypot(q[0] - X, q[1] - Y) < 10 * D)) continue; took.push([X, Y]); const im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
   x.globalAlpha = 1; playerMark(x, W / 2, W / 2, D * 0.8);

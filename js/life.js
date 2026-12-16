@@ -41,7 +41,7 @@ export function initLife(api) {
     if (md === 3) m.push(['✨', 'Inspired', 'XP +10% · crit +5%', '#ff6ad5']); if (md === 0) m.push(['🌧', 'Miserable', 'XP −10%', '#ff5a7a']);
     if (s.fresh > 0) m.push(['🫧', 'Fresh', `XP +10% · ${Math.ceil(s.fresh / 60)} min`, '#5fe0c8']); if (s.nrg < 15) m.push(['💤', 'Exhausted', 'Move −10%', '#8fa8ff']);
     if (s.hyg < 15) m.push(['💦', 'Grubby', 'People keep their distance', '#9aa4b8']); if (s.fun < 15) m.push(['🥱', 'Bored', 'XP −5%', '#c99aff']);
-    if ((P.food ?? 100) < 15) m.push(['🍽', 'Starving', 'You lose health', '#ff8a9a']); return m; }
+    if ((P.food ?? 100) < 15) m.push(['🍽', 'Hungry', 'Eat before exploring', '#ff8a9a']); return m; }
   function bonus(stat) { const s = L(), md = mood(); let b = 0;
     if (stat === 'xp') b += (md === 3 ? 10 : md === 0 ? -10 : 0) + (s.fresh > 0 ? 10 : 0) + (s.fun < 15 ? -5 : 0);
     if (stat === 'crit') b += md === 3 ? 5 : 0; if (stat === 'speed') b += s.nrg < 15 ? -10 : 0; return b; }

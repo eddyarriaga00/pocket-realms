@@ -69,15 +69,24 @@ export const routeTolerance = m => modes[m][1];
 export const etaSeconds = (mode,len) => Math.max(1,Math.round(len/modes[mode][0]));
 export function profileGrid(base,world,mode) {
   const c = new Float32Array(base.length);
+  // Switching into a vehicle builds costs for the entire floor. Skip closed
+  // cells before reading roads and keep water/mode checks out of this pass.
+  if(mode==='Drive'||mode==='Bike'){
+    const road=world.road, offRoad=mode==='Drive'?4:3;
+    for(let k=0;k<c.length;k++){
+      const cost=base[k];
+      if(!cost) continue;
+      const rd=road[k];
+      c[k]=(rd===3 ? .45 : rd===1 ? .52 : rd===4 ? 2.4 : rd ? 2 : offRoad)+(cost>=2.6?6:0);
+    }
+    return c;
+  }
   for(let k=0;k<c.length;k++){
     const rd=world.road[k], water=world.tiles[k]<=1;
     if(mode==='Boat'){ c[k]=water?1:0; continue; }
     if(mode==='Swim' && water){ c[k]=1.5; continue; }
     if(!base[k]) continue;
-    const obstacle=base[k]>=2.6?6:0;
-    if(mode==='Drive'||mode==='Bike')
-      c[k]=(rd===3 ? .45:rd===1 ? .52:rd===4?2.4:rd?2:mode==='Drive'?4:3)+obstacle;
-    else if(mode==='Ride') c[k]=rd ? .72:base[k];
+    if(mode==='Ride') c[k]=rd ? .72:base[k];
     else if(mode==='Skate') c[k]=rd ? .58:base[k]*2;
     else c[k]=rd===4?.7:rd===3?1.3:rd ? .79:base[k];
   }

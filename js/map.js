@@ -44,20 +44,20 @@ export function paintBase(w, FL, heightAt) {
 export function createAtlas(w, FL, heightAt) {
   const W = N * S, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
   const tiles = w.tiles, tc = tileColors(FL), cols = tc.map(c => hex(c[0])), n1 = N + 1;
-  // heights at tile corners, and the land mask and tile colours at tile centres
-  const Hc = new Float32Array(n1*n1);
-  const land = new Uint8Array(N*N), C = new Float32Array(N*N*3);
-  // Water shading saturates seven tiles offshore. Use the same eight-way
-  // distances with a ten-tile apron, without flooding the entire ocean.
-  const dl=new Float32Array(N*N);
+  // Only one horizontal strip is rasterized at a time. Reuse bounded
+  // scratch rows even on a full-map draw. Coast shading needs a ten-tile
+  // apron and the height stencil needs two extra corners on either side.
+  const block=32, apron=10, cells=N*(block+2*apron);
+  const Hc=new Float32Array(n1*(block+5));
+  const land=new Uint8Array(cells), C=new Float32Array(cells*3), dl=new Float32Array(cells);
   function prepare(left,top,right,bottom) {
-    const x0=Math.max(0,left-10),y0=Math.max(0,top-10);
-    const x1=Math.min(N,right+10),y1=Math.min(N,bottom+10);
+    const x0=Math.max(0,left-apron),y0=Math.max(0,top-apron);
+    const x1=Math.min(N,right+apron),y1=Math.min(N,bottom+apron);
     if(heightAt)for(let j=Math.max(0,top-2);j<=Math.min(N,bottom+2);j++)
-      for(let i=Math.max(0,left-2);i<=Math.min(N,right+2);i++)Hc[j*n1+i]=heightAt(i,j);
+      for(let i=Math.max(0,left-2);i<=Math.min(N,right+2);i++)Hc[(j-top+2)*n1+i]=heightAt(i,j);
     for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
-      const k=j*N+i,t=tiles[k],c=cols[t];
-      const m=t>=GRASS && t<=FOREST && w.biome && BMUL[w.biome[k]];
+      const k=(j-y0)*N+i, tile=j*N+i,t=tiles[tile],c=cols[t];
+      const m=t>=GRASS && t<=FOREST && w.biome && BMUL[w.biome[tile]];
       land[k]=t>WATER?1:0;
       C[k*3]=c[0]*(m?m[0]:1);C[k*3+1]=c[1]*(m?m[1]:1);C[k*3+2]=c[2]*(m?m[2]:1);
       dl[k]=land[k]?0:99;
@@ -67,37 +67,49 @@ export function createAtlas(w, FL, heightAt) {
         i>x0?dl[k-N-1]+1.41:99,i+1<x1?dl[k-N+1]+1.41:99);
     }
     for(let j=y1-1;j>=y0;j--)for(let i=x1-1;i>=x0;i--){
-      const k=j*N+i;
+      const k=(j-y0)*N+i;
       if(land[k])continue;
       if(i+1<x1)dl[k]=Math.min(dl[k],dl[k+1]+1);
       if(j+1<y1)dl[k]=Math.min(dl[k],dl[k+N]+1,
         i>x0?dl[k+N-1]+1.41:99,i+1<x1?dl[k+N+1]+1.41:99);
     }
   }
-  const at = (A, u, v) => { u -= 0.5; v -= 0.5; const i = clamp(Math.floor(u), 0, N - 2), j = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - i), fv = clamp(v - j), k = j * N + i; return (A[k] * (1 - fu) + A[k + 1] * fu) * (1 - fv) + (A[k + N] * (1 - fu) + A[k + N + 1] * fu) * fv; };
-  const hAt = (u, v) => { const i = clamp(Math.floor(u), 0, N - 1), j = clamp(Math.floor(v), 0, N - 1), fu = u - i, fv = v - j, k = j * n1 + i; return (Hc[k] * (1 - fu) + Hc[k + 1] * fu) * (1 - fv) + (Hc[k + n1] * (1 - fu) + Hc[k + n1 + 1] * fu) * fv; };
+  // Both map axes use the same pixel lattice. Hoist all five relief
+  // sample locations out of the hot loop, retaining double precision at the edges.
+  function axis(offset, limit) {
+    const cell = new Uint16Array(W), mix = new Float64Array(W);
+    for (let p=0; p<W; p++) {
+      const v = (p+.5)/S + offset;
+      cell[p] = clamp(Math.floor(v),0,limit);
+      mix[p] = limit===N-2 ? clamp(v-cell[p]) : v-cell[p];
+    }
+    return {cell,mix};
+  }
+  const center=axis(-.5,N-2), mid=axis(0,N-1), low=axis(-.35,N-1), high=axis(.35,N-1);
+  function blend(A,k,stride,u,v) {
+    return (A[k]*(1-u)+A[k+1]*u)*(1-v)+(A[k+stride]*(1-u)+A[k+stride+1]*u)*v;
+  }
   const deep = FL === 2 ? [70, 26, 20] : [38, 84, 150], shal = FL === 2 ? [190, 70, 30] : [96, 180, 214], ring = FL === 2 ? [255, 170, 90] : [214, 242, 250];
-  const block=32, count=Math.ceil(N/block), ready=new Uint8Array(count*count);
+  const count=Math.ceil(N/block), ready=new Uint8Array(count*count);
   viewport.release = () => { cv.width = cv.height = 1; };
   return viewport;
   function viewport(cx=N/2,cy=N/2,rx=N,ry=N,dx=0,dy=0) {
-    let painted=false;
+    let scratch; // Reuse equal-sized rows only within this draw.
     const first=Math.max(0,Math.floor((cx-rx-2)/block)), last=Math.min(count,Math.ceil((cx+rx+2)/block));
     const end=Math.min(count,Math.ceil((cy+ry+2)/block));
     for(let j=Math.max(0,Math.floor((cy-ry-2)/block));j<end;j++){
       let i=first;
       while(i<last){
         if(ready[j*count+i]){i++;continue;}
-        painted=true;
         const start=i;
         while(i<last && !ready[j*count+i])i++;
-        paint(start*block*S,j*block*S,(Math.min(N,i*block)-start*block)*S,Math.min(block,N-j*block)*S);
+        scratch=paint(start*block*S,j*block*S,(Math.min(N,i*block)-start*block)*S,Math.min(block,N-j*block)*S,scratch);
         ready.fill(1,j*count+start,j*count+i);
       }
     }
     // Only on a warm driving frame, prepare one block from the leading
     // edge. A diagonal crossing can otherwise demand five blocks at once.
-    if (!painted && (dx || dy)) {
+    if (!scratch && (dx || dy)) {
       const x0=Math.max(0,Math.floor((cx+dx-rx-2)/block));
       const y0=Math.max(0,Math.floor((cy+dy-ry-2)/block));
       const x1=Math.min(count,Math.ceil((cx+dx+rx+2)/block));
@@ -111,45 +123,58 @@ export function createAtlas(w, FL, heightAt) {
     }
     return cv;
   };
-  function paint(x0,y0,width,height){
+  function paint(x0,y0,width,height,scratch){
+    const landStart=Math.max(0,y0/S-apron), heightStart=y0/S-2;
     prepare(x0/S,y0/S,(x0+width)/S,(y0+height)/S);
-    const im = x.createImageData(width,height), d = im.data;
-    for (let py = y0; py < y0+height; py++) for (let px = x0; px < x0+width; px++) {
-      const u = (px + 0.5) / S, v = (py + 0.5) / S, o = ((py-y0)*width+px-x0)*4;
-      // Noise moves the coastline by at most 0.11. Only the ring and lip
-      // between 0.37 and 0.56 can change outside the land/water cutoff.
-      const mask = at(land, u, v);
-      const L = mask > 0.25 && mask < 0.68
-        ? mask + (grain(u * 0.9, v * 0.9) - 0.5) * 0.22 : mask;
-      let r, g, b;
-      if (L < 0.5) { // water: deeper further out, with pale rings following the coast
-        const dd = at(dl, u, v), k = sm(0.3, 7, dd); r = shal[0] + (deep[0] - shal[0]) * k; g = shal[1] + (deep[1] - shal[1]) * k; b = shal[2] + (deep[2] - shal[2]) * k;
-        const rg = Math.max(sm(0.06, 0, Math.abs(L - 0.43)) * 0.9, sm(0.16, 0.02, Math.abs(dd - 1.35)) * 0.32, sm(0.14, 0.02, Math.abs(dd - 2.6)) * 0.16);
-        r += (ring[0] - r) * rg; g += (ring[1] - g) * rg; b += (ring[2] - b) * rg;
-      } else {
-        // Share the four land-only interpolation weights across RGB.
-        // At four pixels per tile all weights are binary fractions and
-        // their sum is exactly the unperturbed mask (positive on land).
-        const i = clamp(Math.floor(u-.5),0,N-2), j = clamp(Math.floor(v-.5),0,N-2);
-        const fu = clamp(u-.5-i), fv = clamp(v-.5-j), q = j*N+i;
-        const a = land[q]*(1-fu)*(1-fv), east = land[q+1]*fu*(1-fv);
-        const south = land[q+N]*(1-fu)*fv, se = land[q+N+1]*fu*fv;
-        const k = q*3, next = k+N*3;
-        r = (C[k]*a + C[k+3]*east + C[next]*south + C[next+3]*se)/mask;
-        g = (C[k+1]*a + C[k+4]*east + C[next+1]*south + C[next+4]*se)/mask;
-        b = (C[k+2]*a + C[k+5]*east + C[next+2]*south + C[next+5]*se)/mask;
-        // relief: light from the north-west, steeper slopes darker or brighter; contours every metre and a half
-        const h = hAt(u, v), gx = (hAt(u + 0.35, v) - hAt(u - 0.35, v)) / 0.7, gy = (hAt(u, v + 0.35) - hAt(u, v - 0.35)) / 0.7, sl = Math.hypot(gx, gy);
-        let sh = 1 + clamp((gx + gy) * 0.22, -0.4, 0.3); const t = tiles[clamp(v | 0, 0, N - 1) * N + clamp(u | 0, 0, N - 1)];
-        if (t === STONE || sl > 1.4) { const rk = FL === 2 ? [96, 76, 80] : [168, 164, 160], q = sm(0.9, 2.2, sl) * (t === STONE ? 1 : 0.6); r += (rk[0] - r) * q; g += (rk[1] - g) * q; b += (rk[2] - b) * q; }
-        const ci2 = h / 1.5, f = ci2 - Math.floor(ci2), lw = sl / 1.5 / S * 1.1; if (h > 0.4 && Math.min(f, 1 - f) < lw) sh *= 0.9;
-        const nz = 0.95 + grain(u * 2.3, v * 2.3) * 0.08 + (h2(px, py) - 0.5) * 0.03; sh *= nz;
-        if (L < 0.56) sh *= 0.86 + (L - 0.5) / 0.06 * 0.14; // a darker lip where land meets water
-        r *= sh; g *= sh; b *= sh;
-        // a soft lift towards a painted look
-        r = r * 0.9 + 22; g = g * 0.9 + 22; b = b * 0.9 + 24;
+    const im = scratch?.width===width && scratch.height===height ? scratch : x.createImageData(width,height);
+    const d = im.data;
+    for (let py = y0; py < y0+height; py++) {
+      const row = (py/S|0)*N, j = center.cell[py]-landStart, fv = center.mix[py];
+      const hRow = (mid.cell[py]-heightStart)*n1, hy = mid.mix[py];
+      const highRow=(high.cell[py]-heightStart)*n1, lowRow=(low.cell[py]-heightStart)*n1;
+      for (let px = x0; px < x0+width; px++) {
+        // Roads, sidewalks and plaza paving below cover whole tiles opaquely.
+        // Their fractional borders still composite over fully shaded neighbours.
+        const tile = row+(px/S|0), paving = w.road?.[tile];
+        if (paving >= 2 && paving <= 4) { px += S-1; continue; }
+        const u = (px + 0.5) / S, v = (py + 0.5) / S, o = ((py-y0)*width+px-x0)*4;
+        // Noise moves the coastline by at most 0.11. Only the ring and lip
+        // between 0.37 and 0.56 can change outside the land/water cutoff.
+        const i=center.cell[px], fu=center.mix[px], q=j*N+i;
+        const mask = blend(land,q,N,fu,fv);
+        const L = mask > 0.25 && mask < 0.68
+          ? mask + (grain(u * 0.9, v * 0.9) - 0.5) * 0.22 : mask;
+        let r, g, b;
+        if (L < 0.5) { // water: deeper further out, with pale rings following the coast
+          const dd = blend(dl,q,N,fu,fv), k = sm(0.3, 7, dd); r = shal[0] + (deep[0] - shal[0]) * k; g = shal[1] + (deep[1] - shal[1]) * k; b = shal[2] + (deep[2] - shal[2]) * k;
+          const rg = Math.max(sm(0.06, 0, Math.abs(L - 0.43)) * 0.9, sm(0.16, 0.02, Math.abs(dd - 1.35)) * 0.32, sm(0.14, 0.02, Math.abs(dd - 2.6)) * 0.16);
+          r += (ring[0] - r) * rg; g += (ring[1] - g) * rg; b += (ring[2] - b) * rg;
+        } else {
+          // Share the four land-only interpolation weights across RGB.
+          // At four pixels per tile all weights are binary fractions and
+          // their sum is exactly the unperturbed mask (positive on land).
+          const a = land[q]*(1-fu)*(1-fv), east = land[q+1]*fu*(1-fv);
+          const south = land[q+N]*(1-fu)*fv, se = land[q+N+1]*fu*fv;
+          const k = q*3, next = k+N*3;
+          r = (C[k]*a + C[k+3]*east + C[next]*south + C[next+3]*se)/mask;
+          g = (C[k+1]*a + C[k+4]*east + C[next+1]*south + C[next+4]*se)/mask;
+          b = (C[k+2]*a + C[k+5]*east + C[next+2]*south + C[next+5]*se)/mask;
+          // relief: light from the north-west, steeper slopes darker or brighter; contours every metre and a half
+          const col=mid.cell[px], hx=mid.mix[px], h=blend(Hc,hRow+col,n1,hx,hy);
+          const gx=(blend(Hc,hRow+high.cell[px],n1,high.mix[px],hy)-blend(Hc,hRow+low.cell[px],n1,low.mix[px],hy))/.7;
+          const gy=(blend(Hc,highRow+col,n1,hx,high.mix[py])-blend(Hc,lowRow+col,n1,hx,low.mix[py]))/.7;
+          const sl=Math.hypot(gx,gy), t=tiles[tile];
+          let sh = 1 + clamp((gx + gy) * 0.22, -0.4, 0.3);
+          if (t === STONE || sl > 1.4) { const rk = FL === 2 ? [96, 76, 80] : [168, 164, 160], q = sm(0.9, 2.2, sl) * (t === STONE ? 1 : 0.6); r += (rk[0] - r) * q; g += (rk[1] - g) * q; b += (rk[2] - b) * q; }
+          const ci2 = h / 1.5, f = ci2 - Math.floor(ci2), lw = sl / 1.5 / S * 1.1; if (h > 0.4 && Math.min(f, 1 - f) < lw) sh *= 0.9;
+          const nz = 0.95 + grain(u * 2.3, v * 2.3) * 0.08 + (h2(px, py) - 0.5) * 0.03; sh *= nz;
+          if (L < 0.56) sh *= 0.86 + (L - 0.5) / 0.06 * 0.14; // a darker lip where land meets water
+          r *= sh; g *= sh; b *= sh;
+          // a soft lift towards a painted look
+          r = r * 0.9 + 22; g = g * 0.9 + 22; b = b * 0.9 + 24;
+        }
+        d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
       }
-      d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
     }
     x.putImageData(im,x0,y0);
     x.save();
@@ -213,6 +238,7 @@ export function createAtlas(w, FL, heightAt) {
       x.fillStyle = rc; x.fillRect(X, Y, ww, hh); x.fillStyle = 'rgba(0,0,0,.18)'; if (ns) x.fillRect(X, Y + hh / 2, ww, hh / 2); else x.fillRect(X + ww / 2, Y, ww / 2, hh);
       x.fillStyle = 'rgba(255,255,255,.35)'; if (ns) x.fillRect(X, Y + hh / 2 - 1, ww, 2); else x.fillRect(X + ww / 2 - 1, Y, 2, hh); }
     x.restore();
+    return im;
   }
 }
 
@@ -244,11 +270,13 @@ export function findRoute(cost, si, sj, ti, tj) {
   // Indexed priority queue. Each tile has at most one live entry, including
   // when a cheaper path is found. Negative indices distinguish closed nodes.
   const {G,from,pos,heap,score} = workspace ||= {
-    G:new Float32Array(N*N),from:new Int32Array(N*N),pos:new Int32Array(N*N),
+    G:new Float32Array(N*N),from:new Int32Array(N*N),pos:new Int32Array(N*N).fill(-1),
     heap:new Int32Array(N*N),score:new Float32Array(N*N)
   };
-  pos.fill(-1); G.fill(Infinity); from.fill(-1);
-  let size=0;
+  // Open tiles occupy the front. Keep popped tiles at the unused back so
+  // a reroute only resets visited positions, not three full-floor arrays.
+  // A tile is never reopened, so the two spans cannot overlap.
+  let size=0, closed=heap.length;
   function offer(k) {
     let i=pos[k]<0?size++:pos[k];
     const x=Math.abs(k%N-t[0]), y=Math.abs(Math.floor(k/N)-t[1]);
@@ -273,6 +301,7 @@ export function findRoute(cost, si, sj, ti, tj) {
       }
       heap[i]=last;pos[last]=i;
     }
+    heap[--closed]=k;
     pos[k]=-2;
     return k;
   }
@@ -286,10 +315,13 @@ export function findRoute(cost, si, sj, ti, tj) {
       if(pos[m]===-2 || !ok(x+a,y+b)) continue;
       if(a && b && (!cost[k+a] || !cost[k+b*N])) continue;
       const g=Math.fround(G[k]+(a && b ? .70710678 : .5)*(cost[k]+cost[m]));
-      if(g<G[m]){G[m]=g;from[m]=k;offer(m);}
+      if(pos[m]===-1 || g<G[m]){G[m]=g;from[m]=k;offer(m);}
     }
   }
-  if (from[tk] < 0 && tk !== sk) return null;
+  const found=pos[tk]===-2;
+  for(let i=0;i<size;i++)pos[heap[i]]=-1;
+  for(let i=closed;i<heap.length;i++)pos[heap[i]]=-1;
+  if (!found) return null;
   const pts = []; for (let k = tk; k >= 0; k = from[k]) { pts.push([k % N + 0.5, ((k / N) | 0) + 0.5]); if (k === sk) break; } pts.reverse();
   // smooth the stair-steps: a few passes of averaging, the ends held
   for (let p = 0; p < 3; p++) for (let i = 1; i < pts.length - 1; i++) { const next = [(pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4]; if(ok(Math.floor(next[0]),Math.floor(next[1])))pts[i]=next; }

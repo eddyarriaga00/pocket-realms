@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import {genWorld,N,FLOORS} from '../js/world.js';
 import {profileGrid,travelMode} from '../js/navigation.js';
 import {costGrid,findRoute} from '../js/map.js';
+// A failed reroute must leave no stale parents or closed nodes for the next trip.
+{
+  const cost=new Float32Array(N*N);
+  cost.fill(1,0,8);
+  const path=findRoute(cost,0,0,7,0);
+  assert.equal(path.length,8);
+  cost[3]=0;
+  assert.equal(findRoute(cost,0,0,7,0),null);
+  assert.deepEqual(findRoute(cost,7,0,7,0),[[7.5,.5]]);
+  cost[3]=1;
+  assert.deepEqual(findRoute(cost,0,0,7,0),path);
+}
 const start=[[2984,2920],[3240,3016],[2648,3704],[2520,3304],[2360,3624]];
 let routes=0,slow=0;
 for(const [k,f] of Object.entries(FLOORS)){
