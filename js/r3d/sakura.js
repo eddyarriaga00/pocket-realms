@@ -17,7 +17,8 @@ export function cherryFlowers() {
     ctx.scale(r,r);
     const tint=ctx.createRadialGradient(0,0,.04,0,0,1);
     tint.addColorStop(0,'#bc3a66');
-    tint.addColorStop(.38,'#ffa9c4');
+    tint.addColorStop(.3,'#ff93b8');
+    tint.addColorStop(.63,'#ffe3ef');
     tint.addColorStop(.87,shade);
     tint.addColorStop(1,'#fff9fc');
     for(let i=0;i<5;i++) {
@@ -31,15 +32,27 @@ export function cherryFlowers() {
       ctx.fillStyle=tint;
       ctx.fill();
       ctx.lineWidth=.027;
-      ctx.strokeStyle='#da7895';
+      ctx.strokeStyle='#df88a9';
+      ctx.stroke();
+      // Fine folds fan out from the throat, baked once into the shared map.
+      ctx.beginPath();
+      ctx.moveTo(0,-.22);
+      ctx.quadraticCurveTo(-.04,-.49,0,-.75);
+      for (const side of [-1,1]) {
+        ctx.moveTo(0,-.3);
+        ctx.quadraticCurveTo(side*.14,-.42,side*.21,-.73);
+      }
+      ctx.lineWidth=.021;
+      ctx.strokeStyle='rgba(201,66,115,.38)';
       ctx.stroke();
     }
     for(let i=0;i<8;i++) {
       ctx.rotate(Math.PI/4);
       ctx.fillStyle='#fff1ab';
-      ctx.fillRect(-.013,0,.026,.28);
+      const reach=i%2 ? .31 : .22;
+      ctx.fillRect(-.013,0,.026,reach);
       ctx.beginPath();
-      ctx.arc(0,.28,.055,0,2*Math.PI);
+      ctx.arc(0,reach,.048,0,2*Math.PI);
       ctx.fill();
     }
     ctx.restore();
@@ -53,10 +66,27 @@ export function cherryFlowers() {
     ctx.moveTo(0,0);
     ctx.quadraticCurveTo(x*.25,y*.75,x,y);
     ctx.stroke();
-    ctx.fillStyle='#e67496';
+    // Closed buds with a pointed calyx and a pale seam along the fold.
+    ctx.save();
+    ctx.translate(x*.83-y*.43,y*.83+x*.43);
+    ctx.rotate(Math.atan2(y,x)+Math.PI/2);
+    ctx.scale(r,r);
+    ctx.fillStyle='#db6289';
     ctx.beginPath();
-    ctx.ellipse(x*.83-y*.43,y*.83+x*.43,r*.26,r*.42,Math.atan2(y,x),0,2*Math.PI);
+    ctx.ellipse(0,0,.26,.42,0,0,2*Math.PI);
     ctx.fill();
+    ctx.fillStyle='#ffcedf';
+    ctx.beginPath();
+    ctx.ellipse(-.07,-.13,.1,.23,.19,0,2*Math.PI);
+    ctx.fill();
+    ctx.fillStyle='#983859';
+    ctx.beginPath();
+    ctx.moveTo(-.24,.12);
+    ctx.lineTo(-.04,.23);
+    ctx.lineTo(.2,.04);
+    ctx.lineTo(0,.47);
+    ctx.fill();
+    ctx.restore();
     blossom(x,y,r,x*.1,y>0?'#ffccd9':'#fff2fa');
   }
   blossom(-9,0,49,.55,'#fffaff');
