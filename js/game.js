@@ -3587,7 +3587,7 @@ function renderTalk() {
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
-  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : `<em>${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button><button data-talk="bye">Decide later</button>'; }
   else $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';

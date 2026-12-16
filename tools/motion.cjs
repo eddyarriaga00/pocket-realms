@@ -38,6 +38,8 @@ const assert=require('node:assert/strict');
        })
      };
    });
+   const goal=await p.textContent('#talkQuest > span');
+   assert.match(goal,/\s·\s\d+\/\d+$/, 'Quest count needs a visible separator from its objective');
    console.log('Compact dialogue',view);
    await p.screenshot({path:'/tmp/compact-dialogue.png'});
    assert.ok(view.gentle && !view.listening && view.size>=19 && view.fits);
