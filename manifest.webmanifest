@@ -1,7 +1,7 @@
 {
   "name": "PocketRealms",
   "short_name": "PocketRealms",
-  "description": "Survive the Hollow. A pixel survival MMO for your phone: one shared island, nights that bite, nothing for sale.",
+  "description": "Explore the Lantern Coast in a portrait 3D RPG. Meet the people of Aozora, drive the island roads and climb the tower.",
   "start_url": "./play.html",
   "scope": "./",
   "display": "standalone",

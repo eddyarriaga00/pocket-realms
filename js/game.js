@@ -120,7 +120,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.18.0';
+const VERSION_LINE = 'PocketRealms v2.19.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1679,7 +1679,8 @@ function updateSurvival(dt) {
   // grave pickup
   if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
     for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
-    toast('You got your things back from the grave.'); sfx('quest'); grave.gone = true; grave = null;
+    toast('Materials recovered.'); sfx('quest'); grave.gone = true; grave = null;
+    if (markOf()?.field === 'grave') setMark(null); else save();
   }
 }
 function updateFires(dt) {
@@ -1694,13 +1695,16 @@ function die() {
   P.dead = true; P.hp = 0; P.stats.deaths++; holdAtk = false;
   burst(P.x, P.y - 14, P.look.scarf[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
   const helper = bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
+  $('#fallPlace').textContent = FLOORS[FLOOR].name + ' · Day ' + clock.day;
   $('#reviveBtn').style.display = helper ? '' : 'none';
-  if (helper) $('#reviveBtn').textContent = `Wait for ${helper.name} to revive you`;
+  if (helper) $('#reviveBtn').textContent = `Call ${helper.name} · 50% HP`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
   $('#respawn').textContent = homeBed() ? 'Wake in your bed' : 'Wake at the shrine';
   const bill = FLOOR === 1 && inCityPx(P.x, P.y, 2) ? MONEY.bill(0.1, 300) : 0; if (bill) FEED.event('wasted'); // downtown, the hospital sends a bill: a tenth of your wallet, never the bank
   const held = MATERIALS.filter(k => P.inv[k] > 0), home = homeBed() ? 'your bed' : 'the shrine';
-  $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay in a grave</b> where you fell. Walk over it to get them back.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
+  $('#recoverRoute').hidden = !held.length && !grave;
+  $('#routeBag').checked = !markOf();
+  $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay ${grave ? 'at the previous grave' : 'where you fell'}.</b> Walk over the marker to collect them.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
     <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${BLADES[P.blade]}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
     <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
   setTimeout(() => $('#dead').classList.add('on'), 700);
@@ -1714,14 +1718,22 @@ $('#respawn').addEventListener('click', () => {
   }
   const hb = homeBed(), home = hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   Object.assign(P, home, { hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
+  if (grave && $('#routeBag').checked) setMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
   revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save();
 });
 $('#reviveBtn').addEventListener('click', () => {
   const b = bots.find(b => b.name === $('#reviveBtn').dataset.bot); if (!b) return;
-  revive = { bot: b, t: 0 }; botSay(b, pick(LINES.revive)); $('#dead').classList.remove('on');
+  revive = { bot: b, t: 0, elapsed: 0 }; botSay(b, pick(LINES.revive)); $('#dead').classList.remove('on');
 });
 function updateRevive(dt) {
   const b = revive.bot;
+  if ((revive.elapsed += dt) > 14) {
+    revive = null;
+    $('#reviveBtn').style.display = 'none';
+    $('#dead').classList.add('on');
+    $('#deadInfo').lastElementChild.textContent = 'Your friend couldn’t reach you. Wake up and follow the route back.';
+    return;
+  }
   if (dist(b, P) > 14) return; // the bot walks over in updateBots
   revive.t += dt; if (Math.random() < 0.5) burst(P.x + rand(-6, 6), P.y - rand(0, 10), '#7be08f', 1, 15, 0.6, -30);
   if (revive.t > 2.5) {
@@ -1991,6 +2003,7 @@ function craft(id) {
   if (id === 'blade5') { P.blade = 5; toast('Emberbrand: a blade of living flame.'); flash = 0.4; burst(P.x, P.y - 12, '#ff6a2b', 24, 70, 0.7, -20); }
   if (id.startsWith('hone')) { P.stats.hone = +id[4]; toast(`Edge honed: +${P.stats.hone} sword damage.`); burst(P.x, P.y - 12, '#e8f3ff', 16, 60, 0.6, -20); flash = 0.2; }
   if (id === 'blade4') { P.blade = 4; toast('Stormglass Blade: the storm answers you now.'); flash = 0.4; sfx('storm'); }
+  if (P.stats.recipe === id) { delete P.stats.recipe; toast(r.name + ' · plan complete'); }
   if (id !== 'wall' && id !== 'fire' && id !== 'bed') sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
 }
@@ -2073,27 +2086,48 @@ function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
 function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bAtk').setAttribute('aria-label', on ? 'Place piece' : 'Attack'); renderPhone(); sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: walk freely. The piece floats in front of you. Press ✚ to place, hold it and walk to lay a row, or tap the ground.' : 'Build mode: walk freely. Space places in front of you, or click the ground. Hold to lay a row. Right-drag turns the view.', 4200); }
 function renderBuild() { // three groups of pieces, with Remove always at the end
   const btn = (p, i) => { const locked = p.need && !p.need(), ok = !locked && Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
-    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
+    return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => (P.inv[k] || 0) + '/' + v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
   const list = GROUPS.find(g => g[0] === buildGroup)[2].map(k => PIECES.find(p => p.k === k));
+  const previous = $('#buildbar .brow'), offset = previous?.scrollLeft || 0;
   $('#buildbar').innerHTML = `<div class="bgroups">${GROUPS.map(g => `<button data-group="${g[0]}" class="${g[0] === buildGroup ? 'on' : ''}">${g[1]}</button>`).join('')}<span>R: next</span><button data-done="1">Done ✓</button></div><div class="brow">${list.map(btn).join('')}${btn(PIECES.find(p => p.k === 'remove'))}</div>`;
+  const scroller = $('#buildbar .brow'), selected = scroller.querySelector('.on');
+  scroller.scrollLeft = offset;
+  if (selected && (selected.offsetLeft < offset || selected.offsetLeft + selected.offsetWidth > offset + scroller.clientWidth)) {
+    scroller.scrollLeft = selected.offsetLeft - (scroller.clientWidth - selected.offsetWidth)/2;
+  }
 }
 function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][0]); }
 $('#buildbar').addEventListener('click', e => { if (e.target.closest('[data-done]')) { toggleBuild(false); return; } const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
 /* chests: tap a stack to move it between your bag and the chest */
-let chestOpen = null, sleeping = false;
+let chestOpen = null, sleeping = false, transfer = 'all';
 function closeChest() { chestOpen = null; $('#chestbox').classList.remove('open'); }
-function openChest(w) { chestOpen = w; w.inv = w.inv || {}; renderChest(); $('#chestbox').classList.add('open'); sfx('ui'); }
+function openChest(w) { transfer = 'all'; $('#transferNote').textContent = ''; chestOpen = w; w.inv = w.inv || {}; renderChest(); $('#chestbox').classList.add('open'); sfx('ui'); }
 function renderChest() {
   if (!chestOpen) return;
-  const row = (inv, act) => ITEMS.filter(k => inv[k] > 0).map(k => `<button class="slot" data-${act}="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${inv[k]}</b></button>`).join('');
+  $('#transfer').innerHTML = selectors('transfer',transfer,[['one','One'],['half','Half'],['all','Stack']]);
+  $('#chestbox [data-stack="store"]').disabled = !ITEMS.some(k=>chestOpen.inv[k]>0 && P.inv[k]>0);
+  $('#chestbox [data-stack="take"]').disabled = !ITEMS.some(k=>chestOpen.inv[k]>0);
+  const row = (inv, act) => ITEMS.filter(k => inv[k] > 0).map(k => `<button class="slot" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}</span><b>${inv[k]}</b></button>`).join('');
   $('#chestIn').innerHTML = row(chestOpen.inv, 'take') || '<i>Empty. Tap something in your bag to store it.</i>';
   $('#chestBag').innerHTML = row(P.inv, 'store') || '<i>Your bag is empty.</i>';
 }
 $('#chestbox').addEventListener('click', e => {
   if (e.target.closest('#chestClose')) { closeChest(); sfx('ui'); return; }
-  const b = e.target.closest('[data-take],[data-store]'); if (!b || !chestOpen) return;
-  const take = b.dataset.take, k = take || b.dataset.store, from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
-  to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
+  if (!chestOpen) return;
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.view === 'transfer') { transfer = d.value; renderChest(); return; }
+  const take = !!d.take || d.stack === 'take', from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
+  const keys = d.stack ? ITEMS.filter(k=>take || to[k]>0) : [d.take || d.store];
+  let moved = 0;
+  for (const k of keys) {
+    if (!(from[k]>0)) continue;
+    const count = d.stack || transfer==='all' ? from[k] : transfer==='one' ? 1 : Math.ceil(from[k]/2);
+    to[k] = (to[k] || 0) + count; from[k] -= count; moved += count;
+  }
+  if (!moved) return;
+  $('#transferNote').textContent = (take ? 'Took ' : 'Stored ') + moved + (d.stack ? ' total' : ' × ' + ITEM_NAMES[keys[0]]);
+  sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
 /* ---------- the trial ground: a ring of standing stones. Wake the altar and four waves come, the last led by a warden. Nobody leaves the ring until it is over ---------- */
 const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Keeper', 70], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['shade', 3], ['wolf', 2]]] },
@@ -3131,7 +3165,7 @@ const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 4
 /* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
    a page at a time (tap to hurry, tap to turn), and the choice waits on the last page ---------- */
 let cine = null;
-document.body.insertAdjacentHTML('beforeend', '<div id="cine" aria-hidden="true"><i class="bar t"></i><i class="bar b"></i><div id="chap"><small></small><b></b><span></span></div><button id="cineTap" aria-label="Next line"></button><button id="cineSkip">Skip ››</button></div>');
+document.body.insertAdjacentHTML('beforeend', '<div id="cine" aria-hidden="true"><i class="bar t"></i><i class="bar b"></i><div id="chap"><small></small><b></b><span></span></div><button id="cineTap" aria-label="Next line"></button><button id="cinePrev" aria-label="Previous line">‹ Back</button><span id="cineCount"></span><button id="cineSkip">Skip ››</button></div>');
 function cinePages(t) { // sentences, two or three to a page
   const ss = String(t).match(/[^.!?…]+(?:[.!?…]+[”’"]?|$)\s*/g) || [String(t)], out = []; let cur = '';
   for (const x of ss) { if (cur && (cur + x).length > 150) { out.push(cur.trim()); cur = ''; } cur += x; } if (cur.trim()) out.push(cur.trim()); return out;
@@ -3139,13 +3173,18 @@ function cinePages(t) { // sentences, two or three to a page
 function cineStart(n, q, st) {
   if (!r3 || !q || !q.ch) return false; if (st !== 'offer' && st !== 'ready') return false;
   cine = { n, q, st, pages: cinePages(st === 'offer' ? q.offer : q.done), i: 0, k: 0, margin: false };
-  document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
+  $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `THE LONG DIVE · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
-function cineEnd() { if (!cine) return; cine = null; document.body.classList.remove('scene'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
+function cineEnd() { if (!cine) return; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
 function cineShow() { // the current page, typed out
   const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
+  if (c.drawnPage !== c.i || c.drawnMargin !== c.margin) {
+    c.drawnPage = c.i; c.drawnMargin = c.margin;
+    $('#cinePrev').hidden = c.margin || c.i === 0;
+    $('#cineCount').textContent = c.margin || c.pages.length < 2 ? '' : (c.i+1) + ' / ' + c.pages.length;
+  }
   $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
   $('#talkText').classList.toggle('more', c.k >= tx.length && !last); $('#talkQuest').hidden = !last || c.k < tx.length || c.margin; $('#talkBtns').hidden = !last || c.k < tx.length;
 }
@@ -3159,12 +3198,16 @@ function cineNext() {
   if (!c.margin && c.i < c.pages.length - 1) { c.i++; c.k = 0; sfx('ui'); cineShow(); return; }
   if (c.margin) { closeTalk(); sfx('ui'); }
 }
+$('#cinePrev').addEventListener('click', () => {
+  if (!cine || cine.margin || cine.i < 1) return;
+  cine.i--; cine.k = cine.pages[cine.i].length; cineShow(); sfx('page');
+});
 $('#cineTap').addEventListener('click', () => cineNext());
 $('#talk').addEventListener('click', e => { if (cine && !e.target.closest('button')) cineNext(); }); /* the whole caption advances a scene, not only the words */
 $('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
-function openTalk(n) { if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+function openTalk(n) { if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
-let talkKey = '', shopOn = false;
+let talkKey = '', shopOn = false, tradePage = 'buy';
 function renderTalk() {
   const n = talkNpc; if (!n) return;
   if (shopOn && n.shop) { renderShop(n); return; }
@@ -3194,17 +3237,24 @@ const guildPay = n => Math.round(n * (1 + guildRank() * 0.12 + SOC.perk('pay') /
 function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('AGENCY STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the agency.`, 'sys'); } }
 function renderShop(n) {
-  const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
+  const key = 'shop' + n.id + tradePage + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have $${P.inv.coin || 0}</small>`;
   $('#talkText').textContent = '';
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em>$${price}</em></button>`;
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
-  $('#talkQuest').className = 'shop'; $('#talkQuest').innerHTML = `<small>Buy</small><div class="sgrid">${Object.entries(n.shop).map(([k, v]) => row(k, price(v), 'buy')).join('')}</div><small>Sell · tap to sell one</small><div class="sgrid">${mine.map(k => row(k, SELL[k], 'sell', P.inv[k])).join('') || '<i>Nothing to sell.</i>'}</div>${buyback.length ? `<small>Buy back · your last sales, at the price you got</small><div class="sgrid">${[...new Set(buyback)].map(k => row(k, SELL[k], 'back', buyback.filter(b => b === k).length)).join('')}</div>` : ''}`;
+  const catalog = tradePage === 'buy' ? Object.entries(n.shop).map(([k,v])=>row(k,price(v),'buy'))
+    : tradePage === 'sell' ? mine.map(k=>row(k,SELL[k],'sell',P.inv[k]))
+    : [...new Set(buyback)].map(k=>row(k,SELL[k],'back',buyback.filter(b=>b===k).length));
+  $('#talkQuest').className = 'shop';
+  $('#talkQuest').innerHTML = selectors('trade',tradePage,[['buy','Buy'],['sell','Sell'],['back','Buy back']]) +
+    `<small>${tradePage === 'buy' ? 'Tap to buy one' : tradePage === 'sell' ? 'Tap to sell one' : 'Your last 12 sales · original prices'}</small><div class="sgrid">${catalog.join('') || '<i>Nothing here yet.</i>'}</div>`;
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
 $('#talk').addEventListener('click', e => {
   if (!talkNpc) return;
+  const trade = e.target.closest('[data-view="trade"]');
+  if (trade) { tradePage = trade.dataset.value; talkKey = ''; renderTalk(); return; }
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
   if (back) { const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
@@ -3229,7 +3279,7 @@ $('#talk').addEventListener('click', e => {
   if (a === 'echoBack') { talkKey = ''; renderTalk(); return; }
   if (a === 'social') { BOND.open(n); return; }
   if (a === 'convo') { CV.open(n); return; }
-  if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
+  if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; tradePage='buy'; talkKey = ''; sfx('ui'); renderTalk(); return; }
   if (a === 'accept' && q) { nq().on[q.id] = { base: q.cnt ? q.cnt() : q.val ? 0 : q.t === 'trial' ? (P.stats.trials || 0) : q.t === 'deliver' || q.t === 'own' || q.t === 'decor' || q.t === 'boss' ? 0 : jobCount(q) }; sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
   if ((a === 'endA' || a === 'endB') && q && q.choice) { P.stats.ending = a === 'endA' ? 'step' : 'stay'; q.done = a === 'endA' ? q.endA : q.endB; const tx = q.done; setTimeout(() => { $('#talkText').textContent = tx; $('#talkBtns').innerHTML = '<button data-talk="bye">Goodbye</button>'; }, 0); }
   if ((a === 'done' || a === 'endA' || a === 'endB') && q && nqProg(q) >= q.n) {
@@ -3295,7 +3345,8 @@ function jobsNow() {
   for (let i = 0; i < 3; i++) if (!list[i]) list[i] = rollJob(list);
   return list;
 }
-function openJobs(o) { $('#jobbox header b').textContent = o && o.guild ? 'Agency · jobs' : 'Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
+let jobSnapshot = '';
+function openJobs(o) { jobSnapshot = ''; $('#jobbox header b').textContent = o && o.guild ? 'Agency · jobs' : 'Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
 function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
 // the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
 const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed campfires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
@@ -3310,9 +3361,14 @@ function renderJobs() {
   if (!jobsOpen) return;
   const bo = bounty(), bok = bo.p >= bo.B[2];
   const gr = guildRank(), gp = P.stats.gp || 0, gtop = gr === GUILD.length - 1;
+  // Preserve touch targets when nothing changed since the last HUD tick.
+  const snapshot = [FLOOR, gp, bo.B[1], bo.p, bo.left, bo.st.claimed, guildPay(4 + FLOOR * 3),
+    ...jobsNow().flatMap(j=>[j.text,jobProg(j)])].join('|');
+  if (snapshot === jobSnapshot) return;
+  jobSnapshot = snapshot;
   $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} agency points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · +150 XP · $60 · a rare trinket`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
     return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · $${guildPay(4 + FLOOR * 3)} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
-  $('#jobDone').textContent = `Jobs done: ${P.stats.jobsDone || 0}`;
+  $('#jobDone').textContent = `${jobsNow().filter(j=>jobProg(j)>=j.n).length} ready · ${P.stats.jobsDone || 0} completed`;
 }
 $('#jobbox').addEventListener('click', e => {
   if (e.target.closest('#jobClose')) { closeJobs(); sfx('ui'); return; }
@@ -3365,6 +3421,11 @@ for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', '
 const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
 const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp', tonic: 'camp', jerky: 'camp' };
 const ITEM_INFO = {
+  coin: ['Cash for shops, services and travel.', 'Jobs, requests and treasure.'],
+  fish: ['Raw fish costs 3 HP. Grill it first.', 'Cast with a rod at the water’s edge.'],
+  cfish: ['Grilled fish restores 40 food and 10 HP.', 'Cook fish by a fire.'],
+  rod: ['Fishing rod. Stand still near water to cast.', 'Craft from wood and hide.'],
+  tonic: ['Restores 50 HP before bonuses.', 'Brew with frostberries and gel.'],
   wood: ['Logs for fires, walls, beds and tools.', 'Chop any tree.'],
   stone: ['Rough stone for campfires and picks.', 'Hit grey rocks.'],
   iron: ['Ore for the Iron Blade and Cinderplate.', 'Orange-speckled rocks up in the crags. Needs a Stone Pick.'],
@@ -3380,7 +3441,50 @@ const ITEM_INFO = {
   pepper: ['Emberberries. +18 food, +4 HP and +10 warmth.', 'Ember bushes on Floor 2.'],
   antler: ['The Cinder Stag’s antler. It forges the Emberbrand.', 'Dropped by the Cinder Stag, Floor 2’s boss.'],
 };
-const mAv = $('#mAvatar').getContext('2d'); let mBig = null, mT = 0;
+let bagView = 'all', featView = 'all', artView = 'all', profileView = 'hero', settingsView = 'play';
+function selectors(key, current, pairs) {
+  return '<div class="fieldTabs">' + pairs.map(([v,label]) =>
+    `<button data-view="${key}" data-value="${v}" aria-pressed="${current === v}">${label}</button>`).join('') + '</div>';
+}
+const gatherTypes = ['wood','stone','iron','cinder','berry','pepper'];
+function nearestMaterial(k) {
+  let found = null, best = Infinity;
+  for (const o of world.objects) {
+    if (o.gone || o.down) continue;
+    const item = o.type === 'tree' ? 'wood' : o.type === 'rock' ? (!o.ore ? 'stone' : o.basalt ? 'cinder' : 'iron')
+      : o.type === 'bush' && o.berries > 0 ? (o.ember ? 'pepper' : 'berry') : null;
+    if (item !== k) continue;
+    const d = (o.x-P.x)**2 + (o.y-P.y)**2;
+    if (d < best) { found = o; best = d; }
+  }
+  return found;
+}
+function fieldRoute(o, label, kind) {
+  if (!o) { toast('No source on this floor right now.'); return; }
+  if (markOf() && !confirm('Replace your GPS pin with ' + label + '?')) return;
+  closeJournal(); toggleBag(false); phoneBack = false;
+  setMark({x:o.x/T, y:o.y/T, label, field:kind});
+  toast('GPS · ' + label); sfx('ui');
+}
+function pinnedRecipe() {
+  const r = RECIPES.find(r => r.id === P.stats.recipe);
+  return r && !r.once?.() ? r : null;
+}
+function recipeCard() {
+  const r = pinnedRecipe();
+  if (!r) return '';
+  const missing = Object.entries(r.cost).map(([k,n]) => [k,n-(P.inv[k]||0)]).filter(([,n])=>n>0);
+  return `<button class="recipeLink" data-recipe="${r.id}">${img(RECIPE_ICON[r.id])}<span><b>${r.name}</b><small>${missing.length ? 'Need ' + missing.map(([k,n])=>n+' '+ITEM_NAMES[k]).join(' · ') : canCraft(r) ? 'Ready to craft' : 'Materials ready · locked'}</small></span>›</button>`;
+}
+function loadoutCards() {
+  return '<div class="sets">' + ['A','B'].map(id => {
+    const a = P.stats.kits?.[id], valid = Array.isArray(a) && a.length === 3 && a.every(k=>Object.hasOwn(ARTS,k));
+    const same = valid && a.every((k,i)=>P.slots[i]===k);
+    return `<div><b>Set ${id}</b><small>${valid ? a.map(k=>ARTS[k].name).join(' · ') : 'Save your three skills'}</small>
+      <button data-store="${id}" ${same?'disabled':''}>${same?'Current':valid?'Replace':'Save'}</button>
+      ${valid && !same ? `<button data-apply="${id}">Equip</button>` : ''}</div>`;
+  }).join('') + '</div>';
+}
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100)).toFixed(1) + '%';
 const img = (k, cls = 'pix') => `<img class="${cls}" src="${ICON_URL[k]}" alt="">`;
@@ -3390,6 +3494,12 @@ function toggleBag(open) {
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
   if (on) { pauseForMenu(); itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
+}
+function openRecipe(id) {
+  closeJournal(); craftFilter = 'all'; craftSel = id;
+  if (!$('#bag').classList.contains('open')) toggleBag(true);
+  setTab('craft');
+  $('#tabbody .ctile.on')?.scrollIntoView({block:'nearest'});
 }
 function setTab(t) {
   if (!TABS.includes(t)) return;
@@ -3408,14 +3518,21 @@ function renderBag() {
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
   const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
-  if (menuTab === 'status') { mBig = $('#mBig').getContext('2d'); }
-  drawMenuAvatar(0);
-}
-function drawMenuAvatar(dt) { // the little portrait in the header, and on Status a big one that turns
-  mT += dt;
-  face(mAv.canvas, P.look, { bust: 1 });
-  if (menuTab === 'status' && mBig && mBig.canvas.isConnected) {
-    face(mBig.canvas, P.look, { yaw: Math.round(Math.sin(mT * 0.7) * 0.7 / 0.1) * 0.1 });
+  $('#mAvatar').src = 'icons/hero-' + P.look.avatar + '.webp';
+  if (menuTab === 'status' || menuTab === 'system') {
+    const profile = menuTab === 'status';
+    const names = profile ? [['hero','Hero'],['growth','Growth'],['quests','Quests'],['record','Record']]
+      : [['play','Play'],['controls','Controls'],['account','Save'],['help','Help']];
+    const current = profile ? profileView : settingsView;
+    const cols = $('#tabbody').firstElementChild;
+    cols.before(document.createRange().createContextualFragment(selectors(profile?'profile':'settings',current,names)));
+    for (const col of cols.children) {
+      let group = col === cols.lastElementChild && !profile ? 'help' : names[0][0];
+      for (const el of col.children) {
+        group = el.dataset.pane || group;
+        el.hidden = group !== current;
+      }
+    }
   }
 }
 const MENU = {
@@ -3427,42 +3544,48 @@ const MENU = {
     const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Falls'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
-      <div class="stat-top"><div class="stage"><canvas id="mBig" width="24" height="31"></canvas></div>
+      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}</span><b>$${P.inv.coin || 0}</b></div>
+      <div class="stat-top"><div class="stage"><img id="mBig" src="icons/hero-${P.look.avatar}.webp" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%'))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
       <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
-      <div class="sec">Quest</div>
+      <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.track === n.id ? 'on' : ''}" data-track="${n.id}">${P.track === n.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
-      ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
-      <div class="sec">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
+      ${(() => { const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
+
+      <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
-      <div class="sec">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
-      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
-      <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to the agency'}</button></div>
-      <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
-      <div class="sec">Record</div>
+      <div class="sec" data-pane="quests">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec" data-pane="record">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
+      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
+      <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to the agency'}</button></div>
+      <div class="sec" data-pane="growth">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
+      <div class="sec" data-pane="record">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
     </div></div>`;
   },
   items() {
-    const order = ITEMS.slice().sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
-    if (!itemSel) itemSel = order.find(k => P.inv[k] > 0) || null;
+    const order = ITEMS.filter(k => bagView === 'all' || (bagView === 'held' ? P.inv[k]>0 : bagView === 'food' ? FOOD[k] : RECIPES.some(r=>r.cost[k]))).sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
+    if (!order.includes(itemSel)) itemSel = order[0] || null;
     const tiles = order.map(k => `<button class="itile r${ITEM_TIER[k] || 1} ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''}" data-item="${k}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
     let det = '<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
-      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>Found: ${w}</small></div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>Eat</button>` : ''}</div>`;
+      const uses = RECIPES.filter(r=>r.cost[itemSel] && !r.once?.());
+      const bonus = food && (itemSel === 'tonic' ? perk('aid') : perk('cook')) ? 1.3 : 1;
+      const delta = food && [Math.min(100-P.food,Math.round(food[0]*bonus)),Math.min(P.maxHp-P.hp,food[1]>0?Math.round(food[1]*bonus):food[1]),Math.min(100-P.warm,food[3]||0)];
+      const effect = food && delta.map((d,i)=>Math.round(d) ? (d>0?'+':'')+Math.round(d)+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
+      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
+      <div class="uses">${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
-    const kinds = ITEMS.filter(k => P.inv[k] > 0).length, total = ITEMS.reduce((t, k) => t + (P.inv[k] || 0), 0);
+    const kinds = ITEMS.filter(k => P.inv[k] > 0).length;
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
-    return `<div class="sec">Bag <em>${kinds} kinds · ${total} things</em></div>${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? petName(k) : 'None'}</button>`).join('')}</div>${P.stats.pet ? (() => { const k = P.stats.pet, l = petLvl(k), nx = l < 10 ? 4 * l * l : 0; return `<div class="qcard box pet-card"><b>${petName(k)} <em>Lv ${l} ${PETS[k][0] !== petName(k) ? '· ' + PETS[k][0] : ''}</em></b><small>${PETS[k][1]}${k === 'hare' ? ` · digs ${Math.round((l - 1) * 12)}% faster` : ` · light +${(l - 1) * 5}`}</small>${l < 10 ? `<div class="qbar"><i style="width:${pct(petXp(k) - 4 * (l - 1) ** 2, nx - 4 * (l - 1) ** 2)}"></i></div><small>${petXp(k)} / ${nx} slain together</small>` : '<small>Max level</small>'}<div class="titles qbtns"><button class="chip" data-petname="${k}">✎ Rename</button></div></div>`; })() : ''}` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
+    return `${selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['food','Food'],['parts','Materials']])}${recipeCard()}${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${(P.stats.pets || []).length ? `<div class="sec">Companions</div><div class="titles">${['', ...P.stats.pets].map(k => `<button class="chip ${(P.stats.pet || '') === k ? 'on' : ''}" data-pet="${k}">${k ? petName(k) : 'None'}</button>`).join('')}</div>${P.stats.pet ? (() => { const k = P.stats.pet, l = petLvl(k), nx = l < 10 ? 4 * l * l : 0; return `<div class="qcard box pet-card"><b>${petName(k)} <em>Lv ${l} ${PETS[k][0] !== petName(k) ? '· ' + PETS[k][0] : ''}</em></b><small>${PETS[k][1]}${k === 'hare' ? ` · digs ${Math.round((l - 1) * 12)}% faster` : ` · light +${(l - 1) * 5}`}</small>${l < 10 ? `<div class="qbar"><i style="width:${pct(petXp(k) - 4 * (l - 1) ** 2, nx - 4 * (l - 1) ** 2)}"></i></div><small>${petXp(k)} / ${nx} slain together</small>` : '<small>Max level</small>'}<div class="titles qbtns"><button class="chip" data-petname="${k}">✎ Rename</button></div></div>`; })() : ''}` : ''}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
-    const list = Object.entries(ARTS).map(([id, A]) => {
+    const list = Object.entries(ARTS).filter(([,a])=>artView === 'all' || artOpen(a) === (artView === 'open')).map(([id, A]) => {
       const open = artOpen(A), at = P.slots.indexOf(id);
       return `<div class="acard ${open ? 'open' : 'locked'}" style="--ac:${A.col}"><div class="orb">${open ? ART_ICON[id] : '🔒'}</div><div>
         <h4>${A.name}<small>LV ${A.lvl}${A.floor ? ' · FLOOR ' + A.floor : ''} · ${A.cd}S COOLDOWN · KEY ${at >= 0 ? at + 1 : A.key}</small></h4><p>${A.desc}</p>
@@ -3470,8 +3593,8 @@ const MENU = {
       </div></div>`;
     }).join('');
     const learned = Object.values(ARTS).filter(artOpen).length;
-    return `<div class="sec">Loadout <em>the three round buttons</em></div><div class="loadout">${slots}</div>
-      <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list}</div>`;
+    return `${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
+      <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
     const st = r => r.once && r.once() ? 'done' : r.need && !r.need() ? 'locked' : canCraft(r) ? 'ready' : 'short';
@@ -3488,16 +3611,16 @@ const MENU = {
     let det = '<div class="empty-note">Nothing here yet. Gather more and check back.</div>';
     const r = list.find(x => x.id === craftSel);
     if (r) { const s2 = st(r), many = !r.once && !['fire', 'wall', 'bed'].includes(r.id), max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
-      const mats = Object.entries(r.cost).map(([k, v]) => `<div class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></div>`).join('');
+      const mats = Object.entries(r.cost).map(([k, v]) => `<button data-part="${k}" class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></button>`).join('');
       det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Field kit' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
-        <div class="sec">Materials</div><div class="mats">${mats}</div>
+        <div class="sec">Materials ${s2==='done'?'':`<button data-plan="${r.id}" aria-pressed="${P.stats.recipe===r.id}">${P.stats.recipe===r.id?'Unpin':'Pin to tasks'}</button>`}</div><div class="mats">${mats}</div>
         <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
     return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Field')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
   },
   feats() {
     const got = FEATS.filter(([id]) => P.feats[id]).length;
-    const list = FEATS.slice().sort((a, b) => !!P.feats[b[0]] - !!P.feats[a[0]]).map(([id, name, desc]) => `<div class="feat ${P.feats[id] ? 'got' : ''}"><i>${P.feats[id] ? '★' : '☆'}</i><div><b>${name}</b><small>${desc}</small></div></div>`).join('');
-    return `<div class="fprog"><div><i style="width:${pct(got, FEATS.length)}"></i></div><span>${got} / ${FEATS.length} feats</span></div><div class="fgrid">${list}</div>`;
+    const list = FEATS.filter(([id])=>featView === "all" || !!P.feats[id] === (featView === "won")).sort((a, b) => !!P.feats[b[0]] - !!P.feats[a[0]]).map(([id, name, desc]) => `<div class="feat ${P.feats[id] ? 'got' : ''}"><i>${P.feats[id] ? '★' : '☆'}</i><div><b>${name}</b><small>${desc}</small></div></div>`).join('');
+    return `${selectors('feats',featView,[['all','All'],['won','Earned · '+got],['next','Remaining · '+(FEATS.length-got)]])}<div class="fprog"><div><i style="width:${pct(got, FEATS.length)}"></i></div><span>${got} / ${FEATS.length} feats</span></div><div class="fgrid">${list || (got ? 'All trophies collected.' : 'Earn your first trophy to see it here.')}</div>`;
   },
   system() {
     const sl = (k, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><input type="range" min="0" max="100" value="${Math.round(getVolume(k) * 100)}" data-vol="${k}" style="--v:${Math.round(getVolume(k) * 100)}%" aria-label="${t}"></div>`;
@@ -3508,7 +3631,7 @@ const MENU = {
       <div class="sec">Display</div>${tg('saver', !!SET.saver, 'Battery saver', 'Limit play to 30 FPS and reduce shadows and effects')}${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
-      <div class="sec">Controls <em>touch · mouse · controller</em></div>
+      <div class="sec" data-pane="controls">Controls <em>touch · mouse · controller</em></div>
       ${ch('steering', 'Steering response', 'Fine control or quicker turns', [[75,'Soft'],[100,'Normal'],[130,'Quick']])}
       ${tg('guidance', SET.guidance, 'Quest arrows', 'Guide me when no GPS destination is pinned')}
       ${tg('chatter', SET.chatter, 'City conversations', 'Extra chatter and more frequent texts')}
@@ -3522,9 +3645,9 @@ const MENU = {
       ${ch('stickSz', 'Joystick size', 'How far your thumb travels for full speed', [[80, 'Small'], [100, 'Medium'], [125, 'Large']])}
       ${ch('stickOp', 'Joystick look', 'How solid the stick is, and whether a faint ring shows where it lives', [[0, 'Subtle'], [50, 'Soft'], [100, 'Clear']])}
       ${touchUI ? '' : tg('plock', SET.plock !== false, 'Mouse look', 'Click the world to steer the view with the mouse; click swings, right-click dashes. Esc frees the cursor')}
-      <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
+      <div class="sec" data-pane="account">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
-      <div class="setting"><div><b>Saving</b><small>Your game saves on this device by itself.</small></div><span style="color:var(--green);font-size:12px">● Saved</span></div>
+      <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${saveWarning ? 'Save failed. Check storage space.' : 'Autosave on this device'}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
@@ -3549,7 +3672,43 @@ const MENU = {
 };
 $('#tabbody').addEventListener('click', e => {
   const t = e.target;
-  const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; sfx('ui'); renderBag(); return; }
+  const b = t.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.view) {
+    if (d.view === 'items') bagView = d.value;
+    if (d.view === 'feats') featView = d.value;
+    if (d.view === 'arts') artView = d.value;
+    if (d.view === 'profile') profileView = d.value;
+    if (d.view === 'settings') settingsView = d.value;
+    wipeArm = 0; $('#tabbody').scrollTop = 0; renderBag(); sfx('ui'); return;
+  }
+  if (b.hasAttribute('data-checkpoint')) {
+    save(true);
+    $('#saveState').textContent = saveWarning ? 'Save failed. Check storage space.' : 'Saved at ' + new Date().toLocaleTimeString();
+    return;
+  }
+  if (b.hasAttribute('data-tasks')) { openJournal('tasks'); return; }
+  if (d.store || d.apply) {
+    const kits = P.stats.kits ||= {}, id = d.store || d.apply;
+    if (d.store) {
+      if (kits[id] && !confirm('Replace set ' + id + ' with your current skills?')) return;
+      kits[id] = P.slots.slice();
+    } else {
+      const a = kits[id];
+      if (!a.every(k=>artOpen(ARTS[k]) || P.slots.includes(k))) { toast('Learn these skills first.'); return; }
+      P.slots = a.slice();
+    }
+    save(); renderBag(); sfx('ui'); return;
+  }
+  if (d.plan) {
+    P.stats.recipe = P.stats.recipe === d.plan ? null : d.plan;
+    save(); renderBag(); sfx('ui'); return;
+  }
+  if (d.part) { bagView='all'; itemSel=d.part; setTab('items'); return; }
+  if (d.recipe) { openRecipe(d.recipe); return; }
+  if (d.findmat) { fieldRoute(nearestMaterial(d.findmat), ITEM_NAMES[d.findmat], 'material'); return; }
+  const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; $('#tabbody').scrollTop = 0; sfx('ui'); renderBag(); return; }
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
   const pn = t.closest('[data-petname]'); if (pn) { const k = pn.dataset.petname, v = (prompt(`Name your ${PETS[k][0].toLowerCase()}:`, petName(k)) || '').trim().replace(/[<>]/g, '').slice(0, 14); if (v) { (P.stats.petNames ||= {})[k] = v; sfx('quest'); toast(`${PETS[k][0]} is now called ${v}.`); renderBag(); save(); } return; }
@@ -3559,7 +3718,7 @@ $('#tabbody').addEventListener('click', e => {
   const at = t.closest('[data-attr]'); if (at) { spendAttr(at.dataset.attr); renderBag(); return; }
   if (t.closest('[data-attrreset]')) { resetAttr(); renderBag(); return; }
   if (t.closest('[data-home]')) { goHome(); return; }
-  const tk = t.closest('[data-track]'); if (tk) { P.track = P.track === tk.dataset.track ? null : tk.dataset.track; qtT = 0; sfx('ui'); toast(P.track ? 'The arrow now follows this quest.' : 'The arrow follows the main quest again.'); questHtml = ''; renderBag(); save(); return; }
+  const tk = t.closest('[data-track]'); if (tk) { trackRequest(tk.dataset.track); renderBag(); return; }
   const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
@@ -3581,7 +3740,7 @@ $('#tabbody').addEventListener('click', e => {
     sfx('ui'); renderBag(); return;
   }
   const ac = t.closest('[data-act]'); if (ac) {
-    if (ac.dataset.act === 'title') { save(); markSession(false); location.reload(); }
+    if (ac.dataset.act === 'title') { save(true); if (saveWarning) { renderBag(); return; } markSession(false); location.reload(); }
     if (ac.dataset.act === 'wipe') {
       if (!wipeArm) { wipeArm = 1; sfx('deny'); renderBag(); setTimeout(() => { if (wipeArm) { wipeArm = 0; renderBag(); } }, 3000); return; }
       started = false; localStorage.removeItem(SAVE_KEY); VAULT.forget(SAVE_KEY); location.href = location.pathname;
@@ -3993,13 +4152,38 @@ function openGate() { // a gate that leads both ways asks where you want to go
   g.innerHTML = `<b>The Ascent Gate</b><small>Where to?</small>${Object.keys(FLOORS).map(Number).sort().filter(f => f !== FLOOR && (f === 1 || P.cleared[f - 1])).map(f => `<button data-f="${f}">${f > FLOOR ? '▲' : '▼'} Floor ${f} · ${FLOORS[f].name}</button>`).join('')}<button data-f="">Stay here</button>`;
   g.classList.add('open'); sfx('ui');
 }
-function questTarget() { if (run) return run.gates[run.i]; // a tracked camp-folk quest first, then the main line, then whoever has the next story chapter
-  if (P.track) {
-    const n = npcs.find(n => n.id === P.track), x = n && npcQuest(n);
-    if (!x || !nq().on[x.id]) P.track = null;
-    else if (nqProg(x) >= x.n) return n;
-    else if (x.t === 'trial' && world.trial) return world.trial;
-    else if (x.t === 'boss' || x.raid) return null;
+function trackRequest(id) {
+  const next = P.stats.trackedQuest === id ? null : id;
+  P.stats.trackedQuest = next;
+  qtT = 0; questHtml = ''; sfx('ui');
+  toast(!next ? 'Back to main objectives.' : markOf() ? 'Tracking request. Your GPS pin takes priority.' : 'Tracking request.');
+  save();
+}
+function questTarget() {
+  if (run) return run.gates[run.i];
+  const id = P.stats.trackedQuest;
+  if (id && !nq().on[id]) delete P.stats.trackedQuest;
+  else if (id) {
+    const n = npcs.find(n => npcQuest(n)?.id === id);
+    if (n) {
+      const x = npcQuest(n);
+      if (nqProg(x) >= x.n) return n;
+      if (x.t === 'trial') return world.trial;
+      if (x.t === 'boss') return boss || world.objects.find(o=>o.type==='bell');
+      if (x.t === 'hunt') {
+        let target = null;
+        for (const e of enemies) if (!e.dead && e.kind === x.key && (!target || dist(e,P)<dist(target,P))) target=e;
+        return target || huntGround(x.key);
+      }
+      if ((x.t==='gather'||x.t==='deliver') && gatherTypes.includes(x.key)) {
+        const now = performance.now();
+        if (materialHint.world !== world || materialHint.id !== id || materialHint.until < now || materialHint.o?.down || materialHint.o?.gone)
+          materialHint = { world, id, until:now+2200, o:nearestMaterial(x.key) };
+        return materialHint.o;
+      }
+      // A task like building a bed has no destination. Never aim at an unrelated main quest.
+      return null;
+    }
   }
   const t = mainTarget(); if (t) return t;
   const now = storyNow(), g = now && npcs.find(n => n.id === now.from);
@@ -4022,7 +4206,7 @@ function mainTarget() {
   }
   return best;
 }
-let qtCache = null, qtT = 0;
+let qtCache = null, qtT = 0, materialHint = {};
 /* nothing to hunt in sight (they never come into town): lead the player to the nearest open ground where they do turn up */
 let huntAt = null;
 function huntGround(kind) {
@@ -4257,14 +4441,17 @@ function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clo
 function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
 function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function meetButton(id) {
+  return npcs.some(n=>n.id===id) ? `<button class="meet" data-meet="${id}">GPS</button>` : '';
+}
 const J_PAGES = {
   story() {
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = '';
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
       h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${ACT_NAMES[Math.ceil(now.ch / 10)]}</small><h3>Chapter ${now.ch}<br><em>${now.title}</em></h3>
-        ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : now.goal}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.track === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
-          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' at the agency' : ' on Floor ' + g.f}</b></div></div>`}</article>`; }
+        ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : now.goal}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
+          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' at the agency' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
     if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -4275,14 +4462,16 @@ const J_PAGES = {
   },
   tasks() {
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
-    const tr = id => `<button class="jpin ${P.track === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
-    let h = ''; const q = QUESTS[P.quest], now = storyNow();
+    const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
+    let h = recipeCard(); const q = QUESTS[P.quest], now = storyNow();
+    if (grave) h += `<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>GPS ›</b></button>`;
     if (q) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
     h += `<h4 class="jsec">Story</h4>`;
-    if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : now.goal, nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1); } else h += '<p class="jempty">The story is told.</p>';
+    if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : now.goal, nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1, meetButton(now.from)); } else h += '<p class="jempty">The story is told.</p>';
     const on = npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && !x.ch && nq().on[x.id]), offers = npcs.filter(n => { const x = npcQuest(n); return x && !x.ch && !nq().on[x.id]; });
-    h += `<h4 class="jsec">Requests <em>${on.length} taken</em></h4>` + (on.map(([n, x]) => row('◆', x.title, (nqProg(x) >= x.n ? 'Return to ' : 'For ') + n.name + ' · ' + x.goal, nqProg(x), x.n, tr(x.id))).join('') + offers.map(n => row('!', `${n.name} has a request`, 'Look for the ! marker in the plaza', 0, 1, '', 'offer')).join('') || '<p class="jempty">Nobody needs anything right now.</p>');
-    h += `<h4 class="jsec">Job board <em>${P.stats.jobsDone || 0} done</em></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
+    h += `<h4 class="jsec">Requests <em>${on.length} taken</em></h4>` + (on.map(([n, x]) => row('◆', x.title, (nqProg(x) >= x.n ? 'Return to ' : 'For ') + n.name + ' · ' + x.goal, nqProg(x), x.n, tr(x.id))).join('') + offers.map(n => row('!', `${n.name} has a request`, npcQuest(n).title, 0, 1, meetButton(n.id), 'offer')).join('') || '<p class="jempty">Nobody needs anything right now.</p>');
+
+    h += `<h4 class="jsec">Job board <em>${P.stats.jobsDone || 0} done</em><button data-board class="meet">GPS</button></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
     const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : '+150 XP · $60 · a rare trinket', bo.p, bo.B[2]);
     return h;
   },
@@ -4297,7 +4486,12 @@ function renderJournal() { if (!$('#journal').classList.contains('open')) return
 $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) { jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal(); $('#jBody').scrollTop = 0; return; }
-  const tk = t.closest('[data-jtrack]'); if (tk) { P.track = P.track === tk.dataset.jtrack ? null : tk.dataset.jtrack; qtT = 0; questHtml = ''; sfx('ui'); renderJournal(); save(); return; }
+  const tk = t.closest('[data-jtrack]'); if (tk) { trackRequest(tk.dataset.jtrack); renderJournal(); return; }
+  const npc = t.closest('[data-meet]');
+  if (npc) { const n = npcs.find(n=>n.id===npc.dataset.meet); if (n) fieldRoute(n,n.name,'meeting'); return; }
+  if (t.closest('[data-board]')) { fieldRoute(world.objects.find(o=>o.type==='qboard' && !o.gone),'Job board','board'); return; }
+  if (t.closest('[data-recover]')) { fieldRoute(grave,'Recover materials','grave'); return; }
+  const recipe = t.closest('[data-recipe]'); if (recipe) { openRecipe(recipe.dataset.recipe); return; }
   const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
   if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
@@ -4347,6 +4541,12 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
     : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
+  const tracked = on.find(x=>x.id === P.stats.trackedQuest);
+  if (tracked && !run) {
+    const p = nqProg(tracked), n = npcs.find(n=>npcQuest(n)===tracked);
+    h = `<div class="obj"><b>✦ ${tracked.title} <em>${p}/${tracked.n}</em></b>${gps}</div><small>${p>=tracked.n?'Return to '+n.name:tracked.goal}</small>`;
+    on.splice(on.indexOf(tracked),1);
+  }
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
@@ -5638,7 +5838,7 @@ import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
-let qualityDirty = false, avatarAt = 0;
+let qualityDirty = false;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const key of Object.keys(keys)) delete keys[key];
@@ -5721,14 +5921,12 @@ function runFrame(now) {
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
     if (now >= miniAt) { drawMini(); miniAt = now + (touchUI ? 65 : 0); }
-  } else { time += frame; net.tick(frame); if (started && $('#bag').classList.contains('open') && now >= avatarAt) {
-    drawMenuAvatar(.1); avatarAt=now+100;
-  } }
+  } else { time += frame; net.tick(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.
   const atlas = $('#map').classList.contains('open');
-  const covered = atlas || phoneOpen() || $('#bag').classList.contains('open');
+  const covered = atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
   if (qualityDirty || !started || !paused || !covered) { draw(); qualityDirty = false; }
   if (atlas && now >= mapAt) {
     drawBigMap(); mapAt = now + (MAP.ptr.size ? 32 : 125);

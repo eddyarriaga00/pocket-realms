@@ -1,0 +1,32 @@
+* {box-sizing:border-box}
+body {margin:0;background:#080e21;color:#f6f8ff;font:15px/1.55 system-ui,sans-serif}
+main {max-width:550px;margin:auto;background:#0c1530}
+a {color:#9af7e7;text-decoration:none;font-weight:650}
+header {text-align:center;padding:calc(env(safe-area-inset-top) + 10px) 0 0;background:linear-gradient(#0b142c80,transparent 54%,#0c1530 81%),url(../icons/lantern-coast.svg) 27% center/cover}
+nav,footer {display:flex;align-items:center;justify-content:space-between;padding:0 5%}
+nav a,footer a {display:grid;place-items:center;min-height:44px;font-size:13px}
+nav a {color:white}
+h1,h2 {font:600 clamp(36px,12vw,66px)/1 Georgia,serif;letter-spacing:-.055em;margin:24px 0 0}
+em {color:#a3fff0;font-weight:400}
+.edition,.label {text-transform:uppercase;color:#ffdfac;font:bold 11px/1.5 system-ui;letter-spacing:.23em;margin:9px 0}
+.cast {height:clamp(225px,74vw,380px);position:relative;overflow:hidden;mask-image:linear-gradient(black 70%,transparent);-webkit-mask-image:linear-gradient(black 70%,transparent)}
+.cast img {position:absolute;bottom:-6%;height:97%;left:-6%}
+.cast img:nth-child(2) {left:auto;right:-6%}
+.cast img:last-child {left:50%;transform:translateX(-50%);height:112%}
+.intro {position:relative;margin-top:-14px;padding:0 6%;text-shadow:0 1px 5px #0a132b}
+.intro p {font:500 clamp(17px,4.65vw,23px)/1.4 Georgia,serif;margin:0 0 16px}
+.play {display:block;border-radius:16px;padding:14px;background:linear-gradient(110deg,#87eed5,#bcffef,#88d6ff);color:#10223e;font-size:17px;font-weight:750;text-shadow:none;box-shadow:0 3px #4c91ab}
+small {display:block;color:#becde7;margin-top:14px;font-size:12px}
+section {padding:40px 6% 0}
+h2 {font-size:32px;margin:6px 0 18px}
+details {border-top:1px solid #30405e}
+summary {padding:15px 0;cursor:pointer;font-weight:650;list-style:none}
+summary::-webkit-details-marker {display:none}
+summary:after {content:'+';float:right;color:#8bf2e2}
+details[open] summary:after {content:'−'}
+details p {color:#c5d4ed;font-size:14px;margin:0 0 15px}
+.gallery {display:flex;overflow:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:thin}
+figure {margin:0;flex:0 0 56%;scroll-snap-align:start}
+figure img {display:block;width:100%;border-radius:18px}
+figcaption {padding:10px 0;color:#c7d8f5;font-size:13px}
+footer {margin-top:36px;border-top:1px solid #30405e;padding-block:15px calc(16px + env(safe-area-inset-bottom))}

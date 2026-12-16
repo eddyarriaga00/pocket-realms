@@ -1,439 +1,70 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="PocketRealms">
-<meta name="theme-color" content="#0b1020">
-<meta name="description" content="PocketRealms: a pixel survival MMO for your phone. Gather, light fires, survive the night, and face the Hollow together. Playable prototype.">
-<meta property="og:title" content="PocketRealms: Survive the Hollow">
-<meta property="og:description" content="A pixel survival MMO for your phone. One shared island, nights that bite, storm-blade combat, nothing for sale.">
+<meta name="theme-color" content="#0c1530">
+<meta name="description" content="Choose a hero, explore Aozora City and unravel the mystery of the tower. Play Pocket Realms in your phone browser.">
+<meta property="og:title" content="Pocket Realms · The Lantern Coast">
 <meta property="og:image" content="icons/icon-512.png">
-<title>PocketRealms: Survive the Hollow</title>
+<title>Pocket Realms · The Lantern Coast</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="icon" href="icons/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/site.css">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/coast-home.css">
 </head>
 <body>
-<div id="app">
-
-  <header class="top">
-    <span class="brand"><img src="icons/icon.svg" alt="" width="24" height="24"> PocketRealms</span>
-    <span class="pill">v0.5 · Build a home</span>
+<main>
+  <header>
+    <nav><a href="#guide">First steps</a><a href="#updates">Updates</a></nav>
+    <h1>Pocket<em>Realms</em></h1>
+    <p class="edition">The Lantern Coast</p>
+    <div class="cast" aria-hidden="true"><img src="icons/hero-1.webp" alt=""><img src="icons/hero-6.webp" alt=""><img src="icons/hero-4.webp" alt=""></div>
+    <div class="intro">
+      <p>Ten thousand heroes entered the tower.<br>Forty days later, you wake up.</p>
+      <a class="play" href="play.html">Play Pocket Realms &nbsp; ›</a>
+      <small>Portrait mode · Saves on this device</small>
+    </div>
   </header>
-
-  <section class="hero">
-    <p class="kicker">A new Pocket game · v0.5 “Build a home”</p>
-    <h1>Survive the <em>Hollow.</em></h1>
-    <div class="poster">
-      <canvas id="scene" aria-label="A towering hooded shade looms over a wanderer holding a lightning sword"></canvas>
-    </div>
-    <p class="lede">A pixel survival MMO for your phone, built like a virtual world you dive into. Make your avatar, drop onto Floor 1,
-      gather what you can by day, <b>keep a fire lit through the night</b>, chain glowing sword arts, and band together when the Hollow comes out of the north.</p>
-    <div class="ctas">
-      <a class="btn primary" href="play.html">▶ Play the prototype</a>
-      <a class="btn" href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/PLAN.md">Read the plan</a>
-      <a class="btn" href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/RESEARCH.md">The research</a>
-    </div>
-    <p class="note">Works on phone and desktop. Add it to your home screen for full screen. Open two tabs to see yourself walk around in both.</p>
+  <section id="guide">
+    <span class="label">Aozora City &nbsp; ✦ &nbsp; Floor 01</span>
+    <h2>Your first day</h2>
+    <details open><summary>Meet Ilsa at the agency</summary><p>Drag on the left to move and on the right to look around. Tap your objective, open Tasks and choose GPS beside Ilsa’s name. Talk to her to start The Unwritten.</p></details>
+    <details><summary>Get a car and explore the coast</summary><p>Open the phone under the minimap and choose Relay to request a car. Follow the mint arrows to your pin. Hold Gas to drive, then hold Brake to stop and reverse. Pull into a striped repair bay when you need a fix.</p></details>
+    <details><summary>Prepare for the wilds</summary><p>Roaming monsters stay outside the city. Before you head out, open Craft and pin a recipe. Tap an ingredient to see where it comes from. Gather six wood and three stone to make a campfire.</p></details>
+    <details><summary>Keep your journey safe</summary><p>Progress saves automatically on this device. Use Settings → Save for a manual checkpoint. For a portable copy, open Saves on the title screen and choose Backup &amp; restore. Keep the code somewhere private.</p></details>
   </section>
-
   <section>
-    <h2>In the game</h2>
-    <p class="sub">Real screenshots from a phone. Swipe →</p>
-    <div class="shots">
-      <figure><img src="shots/shore3d.webp" alt="The hero in a dark coat and red scarf stands on a grassy bluff above a blue bay, seen from behind in 3D" width="390" height="664" loading="lazy"><figcaption>Now in third-person 3D</figcaption></figure>
-      <figure><img src="shots/night3d.webp" alt="Night in the wilds in 3D: a torch, the glowing shrine, anime-styled players and a blue shade creeping in" width="390" height="664" loading="lazy"><figcaption>Camp at night, lit by torch and shrine</figcaption></figure>
-      <figure><img src="shots/hollow3d.webp" alt="The Hollow, a giant hooded figure with antlers and a green lantern, looms over the players at dusk" width="390" height="664" loading="lazy"><figcaption>The Hollow, towering in 3D</figcaption></figure>
-      <figure><img src="shots/ashgrove3d.webp" alt="Ashgrove in 3D: orange sky, basalt columns, the gate glowing, a boar charging in" width="390" height="664" loading="lazy"><figcaption>Floor 2, Ashgrove</figcaption></figure>
-      <figure><img src="shots/camp3d.webp" alt="Players gathered by the shrine under snowy pines in daylight" width="390" height="664" loading="lazy"><figcaption>Toon-shaded players and camp folk</figcaption></figure>
-      <figure><img src="shots/house.webp" alt="A log house with a red shingle roof, two windows, torches by the door and a stone path" width="390" height="664" loading="lazy"><figcaption>Build a house: it gets a roof</figcaption></figure>
-      <figure><img src="shots/home.webp" alt="Inside the house at night: plank floor, a table, a torch, warm lamplight" width="390" height="664" loading="lazy"><figcaption>Step in and the roof lifts away</figcaption></figure>
-      <figure><img src="shots/chest.webp" alt="An open chest panel showing stored stone and cooked meat" width="390" height="664" loading="lazy"><figcaption>Chests keep your things</figcaption></figure>
-      <figure><img src="shots/build.webp" alt="Build mode: a bar of pieces and a green outline where the wall will go" width="390" height="664" loading="lazy"><figcaption>Build mode, piece by piece</figcaption></figure>
-      <figure><img src="shots/menu.webp" alt="The menu drawer on the Items tab over the game world" width="390" height="664" loading="lazy"><figcaption>Menus slide in as drawers</figcaption></figure>
-      <figure><img src="shots/stag.webp" alt="The Cinder Stag, a black stag with glowing orange antlers, rears over a lava field at night" width="390" height="664" loading="lazy"><figcaption>Floor 2 boss: the Cinder Stag</figcaption></figure>
-      <figure><img src="shots/ashgrove.webp" alt="Flare Rise sends fire up through the burnt wood of Ashgrove as ember sprites and a boar close in" width="390" height="664" loading="lazy"><figcaption>Ashgrove, the burnt wood</figcaption></figure>
-      <figure><img src="shots/stomp.webp" alt="Shockwave rings spread out from the Stag's stomp" width="390" height="664" loading="lazy"><figcaption>Dash through the shockwaves</figcaption></figure>
-      <figure><img src="shots/stagraid.webp" alt="Players swarm the Cinder Stag as its charge leaves burning ground" width="390" height="664" loading="lazy"><figcaption>Its charge leaves the ground burning</figcaption></figure>
-      <figure><img src="shots/crossember.webp" alt="Cross Ember: two gold cuts in an X" width="390" height="664" loading="lazy"><figcaption>Cross Ember, a Floor 2 sword art</figcaption></figure>
-      <figure><img src="shots/whirl.webp" alt="Gale Whirl: a ring of orange light around the hero as slimes take hits" width="390" height="664" loading="lazy"><figcaption>Gale Whirl, a level 3 sword art</figcaption></figure>
-      <figure><img src="shots/raid.webp" alt="Players surround the Hollow at night; a purple sword art hits it" width="390" height="664" loading="lazy"><figcaption>A raid on the floor boss</figcaption></figure>
-      <figure><img src="shots/creator.webp" alt="The character creator with hair, eye, coat and scarf options" width="390" height="664" loading="lazy"><figcaption>Make your avatar</figcaption></figure>
-      <figure><img src="shots/dive.webp" alt="Streaks of coloured light rushing out of a white point" width="390" height="664" loading="lazy"><figcaption>The dive in</figcaption></figure>
-      <figure><img src="shots/victory.webp" alt="The VICTORY banner after the Hollow falls" width="390" height="664" loading="lazy"><figcaption>Floor boss defeated</figcaption></figure>
-      <figure><img src="shots/comet.webp" alt="Comet Thrust lunging into the Hollow" width="390" height="664" loading="lazy"><figcaption>Comet Thrust, from level 1</figcaption></figure>
-      <figure><img src="shots/golden.webp" alt="Golden hour in an oak meadow, long shadows" width="390" height="664" loading="lazy"><figcaption>Golden hour: shadows follow the sun</figcaption></figure>
-      <figure><img src="shots/night.webp" alt="A campfire at night with a wooden wall and fireflies" width="390" height="664" loading="lazy"><figcaption>Night camp: firelight, fireflies, a wall</figcaption></figure>
-      <figure><img src="shots/shore.webp" alt="A lake shore with lapping foam" width="390" height="664" loading="lazy"><figcaption>Foam laps at every shore</figcaption></figure>
-      <figure><img src="shots/crags.webp" alt="Snowy crags with iron ore" width="390" height="664" loading="lazy"><figcaption>Iron up in the crags</figcaption></figure>
+    <span class="label">Island life</span><h2>Beyond the agency</h2>
+    <div class="gallery">
+      <figure><img loading="lazy" src="shots/city-signals/driving.jpg" alt="Driving with a route across the city"><figcaption>On the road</figcaption></figure>
+      <figure><img loading="lazy" src="shots/city-signals/texts.jpg" alt="A conversation on the in-game phone"><figcaption>Messages</figcaption></figure>
+      <figure><img loading="lazy" src="shots/city-signals/socialize.jpg" alt="Getting to know a local"><figcaption>New friends</figcaption></figure>
     </div>
   </section>
-
-  <section>
-    <h2>New in v0.13 to v2.11: the third dimension</h2>
-    <p class="sub">PocketRealms is now a third-person 3D game. Same story, same save, a whole new way to see it.</p>
-    <div class="news">
-      <div class="new"><span class="ico">🛡️</span><b>Hero Agency (v2.11)</b><small>A new premise, and fixes from the second touch playthrough.</small></div>
-      <div class="new"><span class="ico">🧭</span><b>Follow the Arrow (v2.11)</b><small>Bugs found by playing the game with touch only, start to finish.</small></div>
-      <div class="new"><span class="ico">🎥</span><b>Clear Lens (v2.11)</b><small>Cars and poles step out of the camera's way, plus a sweep of small fixes across the screens.</small></div>
-      <div class="new"><span class="ico">📱</span><b>Pocket Phone (v2.11)</b><small>The phone is reorganised: search, grouped apps, a dock that stays put, and what needs you up front.</small></div>
-      <div class="new"><span class="ico">🚏</span><b>Kerb Appeal (v2.10)</b><small>Clean alleys and bus stops, and counts on the Map filters.</small></div>
-      <div class="new"><span class="ico">🧹</span><b>Clear Ground (v2.10)</b><small>Helipads, courts and stations cleared of stray plants; monsters keep off the roads.</small></div>
-      <div class="new"><span class="ico">🗺️</span><b>Tidy Streets (v2.10)</b><small>Stray clutter cleared off the roads, and a cleaner Map with filters.</small></div>
-      <div class="new"><span class="ico">🎧</span><b>Sound Stage (v2.10)</b><small>Rooms echo, slow motion sounds muffled, and the music tightens when you are badly hurt.</small></div>
-      <div class="new"><span class="ico">🧩</span><b>Borrowed Tricks (v2.10)</b><small>Three upgrades taken from the other Pocket games: iPhone haptics, saves that survive, and far faster updates.</small></div>
-      <div class="new"><span class="ico">📷</span><b>Room to See (v2.9)</b><small>Backed against a wall, the camera rises to look down at you instead of pressing into your face.</small></div>
-      <div class="new"><span class="ico">💠</span><b>Everyone Anime (v2.9)</b><small>Every person in the game now has a full anime model, and interiors fill the screen.</small></div>
-      <div class="new"><span class="ico">🔍</span><b>Sharper Phones (v2.9)</b><small>Phones keep a sharper picture: effects ease off before resolution does.</small></div>
-      <div class="new"><span class="ico">🎥</span><b>Steady Lens (v2.9)</b><small>The scene camera no longer ends up inside a vehicle or pressed against a face.</small></div>
-      <div class="new"><span class="ico">🧼</span><b>Clear View (v2.9)</b><small>Action chips no longer cover your hero, and stray name tags are gone.</small></div>
-      <div class="new"><span class="ico">🎭</span><b>Anime Streets (v2.9)</b><small>People on the street wear full anime models, and nobody shows the old body while loading.</small></div>
-      <div class="new"><span class="ico">🎬</span><b>Real Faces (v2.9)</b><small>Story scenes always show full anime models, sharp and properly framed.</small></div>
-      <div class="new"><span class="ico">🚪</span><b>Doorstep Fix (v2.9)</b><small>Rampage totems no longer block doors</small></div>
-      <div class="new"><span class="ico">💜</span><b>No Yellow (v2.9)</b><small>The last yellow bits are gone</small></div>
-      <div class="new"><span class="ico">⚡</span><b>Lighter City (v2.9)</b><small>Less to draw downtown</small></div>
-      <div class="new"><span class="ico">🧹</span><b>Tidy Up (v2.9)</b><small>Cleaner minigame screens</small></div>
-      <div class="new"><span class="ico">🧹</span><b>Polish Pass (v2.9)</b><small>Bug fixes and smoother frames for the newest activities</small></div>
-      <div class="new"><span class="ico">☄️</span><b>Falling Stars (v2.9)</b><small>Meteors at night, and a monorail for Kazemachi</small></div>
-      <div class="new"><span class="ico">🏆</span><b>Records (v2.8)</b><small>A Records board in the Island Guide, and eight new feats for the latest activities.</small></div>
-      <div class="new"><span class="ico">🎈</span><b>Up and Away (v2.7)</b><small>A hot-air balloon tour from the meadow: one slow lap over the city and back.</small></div>
-      <div class="new"><span class="ico">⛳</span><b>Tee Time (v2.6)</b><small>A driving range by the Sky Wheel: eight balls, a power and aim meter, and distance flags.</small></div>
-      <div class="new"><span class="ico">🎡</span><b>Sky Wheel (v2.5)</b><small>A giant Ferris wheel outside the city. $6 for one full turn above the island.</small></div>
-      <div class="new"><span class="ico">📦</span><b>Supply Lines (v2.4)</b><small>Run supplies to your Empire businesses and they earn double for half an hour.</small></div>
-      <div class="new"><span class="ico">💀</span><b>Rampage (v2.3)</b><small>Three rampage totems in the city: break as many slimes as you can in 60 seconds.</small></div>
-      <div class="new"><span class="ico">🚑</span><b>Code Blue (v2.2)</b><small>New Paramedic job: rush casualties to Aozora General against the clock.</small></div>
-      <div class="new"><span class="ico">🎆</span><b>Lantern Nights (v2.1)</b><small>A lantern festival in a different town every night, with fireworks and free fortunes.</small></div>
-      <div class="new"><span class="ico">🤿</span><b>Deep Blue (v2.0)</b><small>Dive for sunken treasure at buoys off the coast. Six new spots every day.</small></div>
-      <div class="new"><span class="ico">🌙</span><b>After Dark (v1.9)</b><small>Night lighting for the monorail and the basketball courts.</small></div>
-      <div class="new"><span class="ico">📍</span><b>Island Guide (v1.9)</b><small>A checklist of everything to do on the island, with routes and rewards.</small></div>
-      <div class="new"><span class="ico">🚝</span><b>Monorail (v1.8)</b><small>An elevated railway from the city out to the towns, with trains you can ride.</small></div>
-      <div class="new"><span class="ico">🛩️</span><b>Private Chopper (v1.7)</b><small>Call your own helicopter anywhere, plus twelve new feats.</small></div>
-      <div class="new"><span class="ico">🏀</span><b>Hoops (v1.6)</b><small>Basketball courts in the towns, with a ten-shot timing game.</small></div>
-      <div class="new"><span class="ico">🚩</span><b>Territories (v1.5)</b><small>Take the island's towns from the crews that hold them.</small></div>
-      <div class="new"><span class="ico">🏁</span><b>Style Points (v1.4)</b><small>Near misses, hard corners and flat-out runs build a combo that pays cash.</small></div>
-      <div class="new"><span class="ico">🎯</span><b>Skydive (v1.3)</b><small>Jump out of the helicopter and glide onto a bullseye for cash.</small></div>
-      <div class="new"><span class="ico">💼</span><b>Empire (v1.2)</b><small>Buy the island's businesses and get paid every hour, even while you are away.</small></div>
-      <div class="new"><span class="ico">🛩️</span><b>Air Taxi (v1.1)</b><small>A pilot job: fly passengers between the island's helipads.</small></div>
-      <div class="new"><span class="ico">🛩️</span><b>Skyline (v1.0)</b><small>Hire a helicopter from any helipad and fly the whole island.</small></div>
-      <div class="new"><span class="ico">🗺️</span><b>Road Atlas (v0.99)</b><small>Fuel stops, speed traps, scrapyards and wanted targets now show on the map.</small></div>
-      <div class="new"><span class="ico">🍲</span><b>Town Flavours (v0.98)</b><small>Every town has a food truck with a dish you can only get there.</small></div>
-      <div class="new"><span class="ico">🚨</span><b>Road Stories (v0.97)</b><small>Random events on the country roads: spilled cargo, road bandits and hitchhikers.</small></div>
-      <div class="new"><span class="ico">⛽</span><b>Pit Stop (v0.96)</b><small>Kaze Fuel stations fix your car on the long roads, and road signs point the way.</small></div>
-      <div class="new"><span class="ico">🛣️</span><b>Tarmac (v0.95)</b><small>Country roads are now real tarmac with lane lines, running through open valleys.</small></div>
-      <div class="new"><span class="ico">🚙</span><b>Country Traffic (v0.94)</b><small>Cars and trucks now drive the country roads between the city and the towns.</small></div>
-      <div class="new"><span class="ico">🎯</span><b>Most Wanted (v0.93)</b><small>Daily bounties: track named criminals across the city and towns and bring them in.</small></div>
-      <div class="new"><span class="ico">📸</span><b>Open Road (v0.92)</b><small>Speed traps, hitchhikers and scrapyards along the country roads.</small></div>
-      <div class="new"><span class="ico">🏁</span><b>Island Rally (v0.91)</b><small>Point-to-point races against three rivals along the roads to the island towns.</small></div>
-      <div class="new"><span class="ico">🔧</span><b>Hot List (v0.90)</b><small>Steal the cars a town scrapyard wants today and drive them out in one piece for cash.</small></div>
-      <div class="new"><span class="ico">🏘️</span><b>Town Life (v0.89)</b><small>Residents in the island towns, a shop to walk into in each, and a long-haul delivery job between the city and the towns.</small></div>
-      <div class="new"><span class="ico">🚀</span><b>Smooth on Phones (v0.88)</b><small>A speed pass for mobile: far fewer things drawn each frame, lighter shadows, and detail that adjusts itself to your phone.</small></div>
-      <div class="new"><span class="ico">🗺️</span><b>Greater Aozora (v0.87)</b><small>An island three times bigger, with four new towns, roads out to them and twelve more waypoints.</small></div>
-      <div class="new"><span class="ico">📺</span><b>Lived-In (v0.86)</b><small>Props in every room, a list of every action in reach, and a HUD with no overlapping buttons.</small></div>
-      <div class="new"><span class="ico">💬</span><b>Real Talk (v0.85)</b><small>Branching conversations with anyone in the city: tones, Charm checks, rumours, directions, coffee, and street fights.</small></div>
-      <div class="new"><span class="ico">🛍️</span><b>Shop & Style (v0.84)</b><small>A shopping app with drone delivery, hats, shades and headphones, six gliders, smoother driving and zoom buttons.</small></div>
-      <div class="new"><span class="ico">🎉</span><b>House Party (v0.83)</b><small>Invite your contacts over, mingle, and fill the Vibe bar for a legendary night.</small></div>
-      <div class="new"><span class="ico">☕</span><b>Café Shifts (v0.82)</b><small>Work rush hour at Café Hoshi for wages and tips, and climb to Café Manager.</small></div>
-      <div class="new"><span class="ico">📱</span><b>Texts (v0.81)</b><small>Friends text you and invite you to meet up around town. Show up, or get told off.</small></div>
-      <div class="new"><span class="ico">💗</span><b>Bonds (v0.80)</b><small>Socialize with anyone: chat, jokes, hugs, hang outs, from Stranger to Best Friend.</small></div>
-      <div class="new"><span class="ico">🛹</span><b>Board (v0.79)</b><small>A skateboard you can ride anywhere: carve, ollie, flip tricks, combos and bails.</small></div>
-      <div class="new"><span class="ico">💪</span><b>Skills &amp; Sweat (v0.78)</b><small>Six Sims-style skills with perks, and real gym workouts: treadmill, heavy bag and squats.</small></div>
-      <div class="new"><span class="ico">🎬</span><b>Lights, Camera (v0.77)</b><small>Proper cutscenes: letterbox, real camera shots, subtitles, Genshin-style boss name cards, and scenes for big moments in the city.</small></div>
-      <div class="new"><span class="ico">👊</span><b>Street Brawl (v0.76)</b><small>Arkham-style counters, Genshin-style charged attacks, stagger and finishers, a D to SS style rank, and Crimson Fang gangs on downtown corners.</small></div>
-      <div class="new"><span class="ico">🍳</span><b>Home Life (v0.75)</b><small>Sims-style needs and moods, groceries at the Mart, eight recipes with a Genshin-style cooking minigame, sit-down meals at your table, and a shower.</small></div>
-      <div class="new"><span class="ico">🚦</span><b>Lights &amp; Suds (v0.74)</b><small>Traffic lights with a green wave at every junction (pink, never amber). Sakura Wash: wash and shine your car, or respray it to lose the cops.</small></div>
-      <div class="new"><span class="ico">🚘</span><b>Aozora Motors (v0.73)</b><small>Buy cars on your phone, GTA style: showroom photos, live paint picker, delivered to your kerb. Your garage now holds every car you own.</small></div>
-      <div class="new"><span class="ico">💎</span><b>Sharp &amp; Solid (v0.72)</b><small>Crisp ground on phones, sharper streets, no more lime glow. Cars, buses, people, pets and poles are solid: no walking through them.</small></div>
-      <div class="new"><span class="ico">🚗</span><b>Street Life (v0.71)</b><small>Jack any car in traffic, GTA style, with wanted stars and witnesses on Chirp. Rescue cats stuck on rooftops for kids downtown: grapple up, glide down, be a local hero.</small></div>
-      <div class="new"><span class="ico">🪝</span><b>Grapple & Neon Nights (v0.70)</b><small>Fire a grapple line at any rooftop and chain swings across the skyline. After dark the arcade becomes the Neon Club: DJ, a light-up dance floor, a bar, and you can dance.</small></div>
-      <div class="new"><span class="ico">🚪</span><b>Open Doors (v0.69)</b><small>Every building downtown is enterable: 13 furnished interiors with staff, from the Hunter Association and the hospital to a café, an arcade, a gym and a ramen bar. Houses for sale get open-house tours.</small></div>
-      <div class="new"><span class="ico">🏠</span><b>Your Place (v0.68)</b><small>Buy a house downtown and walk in: bed, wardrobe (switch models, coats, hair), TV news, a fridge that restocks daily, couch, desk, and a city view.</small></div>
-      <div class="new"><span class="ico">🚇</span><b>Sakura Line Underground (v0.67)</b><small>Walk down into real subway stations: ticket gates, a platform, a train that pulls in and opens its doors, commuters, a busker. Ride to any stop and walk up to the street.</small></div>
-      <div class="new"><span class="ico">💬</span><b>Chirp (v0.66)</b><small>A social feed app. The city posts all day, and it talks about what you do: robberies, chases, Gates you seal. Post, get likes, grow followers.</small></div>
-      <div class="new"><span class="ico">🌸</span><b>Aozora Cabs (v0.65)</b><small>Call a pink cab from your phone, ride the GPS route with a live meter, skip to the end, or run off without paying.</small></div>
-      <div class="new"><span class="ico">🚌</span><b>Sakura Loop Buses (v0.64)</b><small>Two buses round the ring road with eight stops and shelters: board for $2, ride, request a stop or skip ahead.</small></div>
-      <div class="new"><span class="ico">🏧</span><b>Money Around (v0.63)</b><small>A bank account with ATMs by every Metro station, interest at dawn, hospital bills from your wallet, and cash and dropped wallets on the street.</small></div>
-      <div class="new"><span class="ico">🏪</span><b>Aozora Mart (v0.62)</b><small>Walk into the konbini: shelves, a basket, a clerk who scans your things, book bags, laptops with a stock-market app, and a till you can rob.</small></div>
-      <div class="new"><span class="ico">🥤</span><b>Living Streets (v0.61)</b><small>Usable drinks machines and benches you can sit on</small></div>
-      <div class="new"><span class="ico">🚇</span><b>Aozora Metro (v0.60)</b><small>Five stations on the Sakura Line: tap Metro, pick a stop, ride the train</small></div>
-      <div class="new"><span class="ico">🌀</span><b>Safe City &amp; the Gate (v0.59)</b><small>No monsters in the city; raids, the Rift and the Hollow come through a Gate in the wilds</small></div>
-      <div class="new"><span class="ico">📱</span><b>Tidy HUD (v0.58)</b><small>Smaller, tighter HUD for phones: even button rings, slimmer cards and portraits</small></div>
-      <div class="new"><span class="ico">🍜</span><b>Street Food (v0.57)</b><small>Food trucks serve takoyaki, ramen, boba and onigiri, each a timed buff</small></div>
-      <div class="new"><span class="ico">👜</span><b>Street Events (v0.56)</b><small>Purse snatchers in the city: chase them down, then return the bag or keep it</small></div>
-      <div class="new"><span class="ico">🛸</span><b>Rogue Drones (v0.55)</b><small>Quadcopters hunt the city edge at night: red laser sights, three-bolt bursts, and a weakness to Electro.</small></div>
-      <div class="new"><span class="ico">🎨</span><b>Neon Tags (v0.54)</b><small>Graffiti walls ring the city. Spray each unfinished piece into a glowing neon tag for cash, Star Glass and the Street Artist title.</small></div>
-      <div class="new"><span class="ico">🗼</span><b>The Hollow Spire (v0.53)</b><small>Endgame tower: eight timed floors, three-star ratings, ley-line element buffs, warden bosses, Star Glass and relics every two weeks.</small></div>
-      <div class="new"><span class="ico">👻</span><b>Flash Step Afterimages (v0.52)</b><small>Perfect dodges leave violet ghosts of your hero behind. Neon Beat songs and perfect dodges now level your Neon Pass.</small></div>
-      <div class="new"><span class="ico">🚓</span><b>Squad Cars (v0.51)</b><small>Police cruisers chase you through the streets from two stars, box you in on foot and ram you when you drive.</small></div>
-      <div class="new"><span class="ico">🌄</span><b>A world in 3D</b><small>Rolling land, lapping shores, swaying pines, grass that bends as you walk. Sunlight and shadows follow the clock, and the stars come out at night.</small></div>
-      <div class="new"><span class="ico">🧑‍🎤</span><b>Anime characters</b><small>Toon-shaded 3D people with ink outlines, wearing the hair, coat and scarf you picked. They walk, run and swing a sword.</small></div>
-      <div class="new"><span class="ico">🎥</span><b>Third-person camera</b><small>Drag the world to look around, wheel to zoom. Movement follows the camera, on keys, touch or a controller.</small></div>
-      <div class="new"><span class="ico">🏡</span><b>Village (v0.31)</b><small>Hand-modelled trees, flowers and rocks, a timber-and-stone town with tiled roofs, market stalls and barrels.</small></div>
-      <div class="new"><span class="ico">💎</span><b>Relics &amp; Heists (v0.39)</b><small>Genshin-style gear with sets and substats, plus armoured-van heists: ram the van, grab the cash, lose the police.</small></div>
-      <div class="new"><span class="ico">🎵</span><b>Neon Beat (v0.50)</b><small>A four-lane rhythm game on your phone with three original songs.</small></div>
-      <div class="new"><span class="ico">💗</span><b>Hero friendship (v0.48)</b><small>Grow close to each hero to unlock their stories, voice lines and Star Glass.</small></div>
-      <div class="new"><span class="ico">🛩️</span><b>Police helicopter (v0.47)</b><small>At three stars a chopper hunts you with its searchlight. Outrun the beam.</small></div>
-      <div class="new"><span class="ico">⏳</span><b>Perfect dodge (v0.46)</b><small>Dash through a hit at the last moment: foes slow to a crawl and your counters hit harder.</small></div>
-      <div class="new"><span class="ico">🌧️</span><b>Real rain (v0.45)</b><small>Slanted streaks, splashes, and wet streets with puddles that catch the neon.</small></div>
-      <div class="new"><span class="ico">⚔️</span><b>Hero talents (v0.44)</b><small>Level each hero's Normal Attack, Sword Arts and Burst from 1 to 10 in the Heroes app.</small></div>
-      <div class="new"><span class="ico">🌊</span><b>Nami jet ski (v0.43)</b><small>Launch from any shore and carve up Blue Bay: spray, wake and a drifting stern.</small></div>
-      <div class="new"><span class="ico">🎟️</span><b>Neon Pass (v0.42)</b><small>A free 40-tier season pass with weekly missions: glass, relics, Shine and an Aurora paint job for your bike.</small></div>
-      <div class="new"><span class="ico">🔷</span><b>Aether Prism (v0.41)</b><small>A world boss on the meadow past the city: break its elemental shell, dodge spikes, shockwaves and beams, smash its pylons, win relics.</small></div>
-      <div class="new"><span class="ico">🏍️</span><b>Kaze 600 (v0.40)</b><small>A pink sport bike you summon from the Garage app: fastest off the line, leans into turns, and throws you if you hit a wall.</small></div>
-      <div class="new"><span class="ico">☄️</span><b>Wishes &amp; Waypoints (v0.38)</b><small>A Wishes banner with meteor reveals and hero constellations; eleven waypoints to attune and teleport between; 27 treasure chests in four tiers and Seelies that lead you to hidden courts; stunt-jump ramps in slow motion; a Tune Shop for paint, underglow and spoilers; car damage and explosions; Elemental Sight; wind currents up to the sky; a fuller photo mode.</small></div>
-      <div class="new"><span class="ico">⚡</span><b>Elemental World (v0.37)</b><small>Swimming with a stamina ring; street fires to put out; fireworks on clear evenings; thunderstorms with telegraphed lightning; elemental shields on elite foes; plunging attacks from a glide; 34 Sky Shards hidden on roofs, in the sky and over water; hero passives (Cryo freezes water to walk on); a Heroes app; a car radio with three live stations.</small></div>
-      <div class="new"><span class="ico">✨</span><b>Elements &amp; Party (v0.36)</b><small>A party of four heroes to swap between, each with an element; Pyro, Hydro, Electro, Cryo and Anemo arts; Melt, Vaporize, Overloaded, Frozen, Superconduct, Electro-Charged and Swirl; an elemental burst per hero; street races; a sky dragon to ride; daily commissions.</small></div>
-      <div class="new"><span class="ico">🐕</span><b>City Life (v0.36)</b><small>Guns and a hotbar; a wanted level with police; climb any building and glide off the roofs; Courier, Taxi, Ramen and Patrol jobs; turn-by-turn GPS; dogs, cats, pigeons and sky dragons; a pet shop; the Academy, Library, Hospital and Police; and a much lighter load on phones.</small></div>
-      <div class="new"><span class="ico">🛡️</span><b>Crews &amp; Rifts (v0.35)</b><small>A Social app with friends, bonds and messages; crews with a bank, chat, weekly goals and perks; Rift raids for a party of three; a daily gift; story chapters played as cinematic scenes.</small></div>
-      <div class="new"><span class="ico">☁️</span><b>Painted Skies (v0.34)</b><small>Cel-shaded anime clouds, sun glare, Aozora City districts, sakura petals in the streets, tinted car glass, engine sound, overhead wires, shop awnings and wet streets at night.</small></div>
-      <div class="new"><span class="ico">🌃</span><b>Neon City (v0.33)</b><small>A modern downtown with traffic, crowds in street clothes, neon signs and lit windows at night, a new anime-style HUD and your own phone for every menu.</small></div>
-      <div class="new"><span class="ico">🧩</span><b>Chunks (v0.32)</b><small>The island loads in squares: only what the camera sees is drawn. Smoother controls, a View distance setting and an iPhone screen fix.</small></div>
-      <div class="new"><span class="ico">🎨</span><b>Painted (v0.30)</b><small>Leafy painted trees, tiled roofs, plaster, timber and stone, cobbles and painted mountain ranges.</small></div>
-      <div class="new"><span class="ico">🗺️</span><b>Charted (v0.29)</b><small>A painted map with paths to any marker, a glowing trail to follow, and real recorded sounds.</small></div>
-      <div class="new"><span class="ico">🌅</span><b>First light (v0.28)</b><small>A loading screen, then a title shot at a lakeside vista with your hero, with no pop-in.</small></div>
-      <div class="new"><span class="ico">🌱</span><b>Underfoot (v0.27)</b><small>Painted ground: brushed grass, a cobbled plaza, pebbled dirt roads, rippled beaches with smooth foam, glittering snow.</small></div>
-      <div class="new"><span class="ico">🏔️</span><b>A bigger world (v0.26)</b><small>People are in proportion to houses, trees and hills; open meadows between groves; a new tap-to-begin start screen with hero cards.</small></div>
-      <div class="new"><span class="ico">🧑‍🎤</span><b>New faces (v0.25)</b><small>Six full anime character models with real faces, layered hair and swaying skirts. Pick yours on the start screen.</small></div>
-      <div class="new"><span class="ico">👗</span><b>Dressed up (v0.24)</b><small>Taller, slimmer characters in designed outfits: collars, gold piping, pauldrons, glowing gems, and fuller hair with coloured tips.</small></div>
-      <div class="new"><span class="ico">🖌️</span><b>Painted (v0.23)</b><small>Repainted item icons, rarity cards in your bag, and real 3D portraits in the menus and conversations.</small></div>
-      <div class="new"><span class="ico">🦘</span><b>Auto-jump (v0.22)</b><small>Hop over rocks, bushes and stalls just by walking into them, and slide round trees and buildings. The game is 3D only now.</small></div>
-      <div class="new"><span class="ico">🎨</span><b>Brighter (v0.21)</b><small>New hairstyles, richer colours, a softer look for the buttons and bars, and bell-like sounds for coins, doors and rank-ups.</small></div>
-      <div class="new"><span class="ico">🏘️</span><b>The town (v0.20)</b><small>A town on every floor with a guild hall, inn, smithy and store, roads and street lamps. Rise through the Adventurers’ Guild from Rank F to S.</small></div>
-      <div class="new"><span class="ico">📖</span><b>The journal (v0.19)</b><small>A paper journal that writes up the story as you play, lists every task, and has pages for your own notes. Plus three save slots.</small></div>
-      <div class="new"><span class="ico">🔨</span><b>Build as you walk (v0.18)</b><small>Walk and look around while placing, with a see-through preview. A new full-screen menu and crafting screen made for phones.</small></div>
-      <div class="new"><span class="ico">🌸</span><b>Living biomes (v0.17)</b><small>A regenerated world with eleven biomes, rivers and lakes, six kinds of tree, and creatures that belong to each place.</small></div>
-      <div class="new"><span class="ico">🏔️</span><b>High ground (v0.16)</b><small>Rolling hills, a snowy highland and real mountain peaks you can climb. Tunnels and crystal-lit caves run through the mountains, and far peaks ring the horizon.</small></div>
-      <div class="new"><span class="ico">✨</span><b>The anime pass (v0.15)</b><small>Hand-painted eyes, sculpted hair with a swept fringe, flowing coat skirts, cel shading with tinted shadows and rim light, soft bloom and richer colour, lusher grass and softer trees.</small></div>
-      <div class="new"><span class="ico">📱</span><b>Made for your phone (v0.14)</b><small>A slim button rail, compact party chips, and a camera that follows your thumb: pinch to zoom, double-tap to look behind you. Your hero stands in 3D on the start screen while you dress them.</small></div>
-      <div class="new"><span class="ico">🏠</span><b>Roofs and sword trails (v0.14)</b><small>Closed rooms get a shingled roof that fades when you step inside. Sword arts leave glowing ribbons, and a dash leaves afterimages.</small></div>
-      <div class="new"><span class="ico">🐺</span><b>Creatures, bosses and buildings</b><small>Slimes, wolves, shades, boars, the Hollow and the Cinder Stag, your elk, and every wall, door and lamp you can build are 3D models now.</small></div>
-    </div>
+  <section id="updates">
+    <span class="label">Release notes</span><h2>What’s new</h2>
+    <div id="releases"></div>
+    <a href="archive.html#updates">All releases and original concept art ›</a>
   </section>
-
-  <section>
-    <h2>New in v0.12.4 to v0.12.20: Frostfest update</h2>
-    <p class="sub">Seventeen small releases in one evening. Ride, race, explore, chat and grow stronger your own way.</p>
-    <div class="news">
-      <div class="new"><span class="ico">🦌</span><b>Frost elk and the elk run</b><small>Buy an elk from Pell and ride 65% faster (R). Then race through eight glowing gates round the camp against your best time.</small></div>
-      <div class="new"><span class="ico">🗺️</span><b>Lands to discover</b><small>Every floor is split into named lands like Stillcrossing and Kelpshallows. Find them for XP; the map veils the rest.</small></div>
-      <div class="new"><span class="ico">🌫️</span><b>Fog and Frostfest</b><small>Morning fog drifts over the floors and hides you from creatures. All December, coloured lights ring the shrine, which leaves you a gift each day.</small></div>
-      <div class="new"><span class="ico">📈</span><b>Attributes and pets</b><small>One point a level for Might, Vigor, Focus or Swiftness. Name your companion and watch it level up beside you.</small></div>
-      <div class="new"><span class="ico">💬</span><b>Chat channels</b><small>Chat history with tabs, /w whispers, /p party chat. Quest tracking points the gold arrow at the quest you choose, and a weekly bounty tops the job board.</small></div>
-      <div class="new"><span class="ico">🎮</span><b>Play your way</b><small>Controller support, a tonic quick slot (H), trader buy-back, trinket comparison, key rebinding, interface size, gentle flashes and an in-game field guide.</small></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>New in v0.6 to v0.12: The Long Dive</h2>
-    <p class="sub">Ten thousand divers are shut inside a tower of a hundred floors. You wake forty days late, as diver 10,001: the Unwritten. A 50-chapter story across five floors, with an ending you choose.</p>
-    <div class="news">
-      <div class="new"><span class="ico">📖</span><b>A 50-chapter story</b><small>Five acts, told by the camp folk: Ilsa, Bram, Pell, Nettle, Vara, Wren, Sable and Ada. Each chapter is a quest with a scene, a reward and a line from the Margin, a gold voice only you can see. Re-read it any time in MENU → Status.</small></div>
-      <div class="new"><span class="ico">🗼</span><b>Five floors</b><small>Frostmere, Ashgrove, Tidewood (a drowned forest), Glassreach (a white waste of salt and glass) and the Spire at the top. Each has its own creatures, boss, trial and camp.</small></div>
-      <div class="new"><span class="ico">🤝</span><b>Proper interactions</b><small>Tap a player for emotes, party invites, gifts, inspect and duels. A party shares XP and follows you into fights. Chat with the Enter key or the 💬 button.</small></div>
-      <div class="new"><span class="ico">📜</span><b>Quests and jobs</b><small>Side quests from every camp, a job board that refills, a quest log with abandon, and camp standing that lowers shop prices.</small></div>
-      <div class="new"><span class="ico">⚔️</span><b>Trials, raids and paths</b><small>A wave trial on each floor, camp raids at midday, and three paths from level 3: Warden, Reaver and Mender.</small></div>
-      <div class="new"><span class="ico">🎣</span><b>Life between fights</b><small>Fishing, cooking, five skills to level, rare creatures, trinkets, pets, hidden caches, rain, a homeward charm and a decorated home that gives you a rested bonus.</small></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>New in v0.5: Build a home</h2>
-    <p class="sub">Tap ⚒ BUILD, pick a piece, face a tile and place it. Close a room with walls and it becomes your home.</p>
-    <div class="news">
-      <div class="new"><span class="ico">🧱</span><b>Ten pieces</b><small>Wood floor, wall, door and window; stone slab and stone wall; torch, table, workbench and chest. Remove gives the materials back.</small></div>
-      <div class="new"><span class="ico">🏠</span><b>Rooms become homes</b><small>A closed, floored room gets a shingled roof that lifts away when you step inside. Indoors you stay warm and get the Home buff, and nothing spawns in there.</small></div>
-      <div class="new"><span class="ico">🕯️</span><b>Light</b><small>Standing torches flicker and push back the dark. Rooms glow with lamplight at night.</small></div>
-      <div class="new"><span class="ico">📦</span><b>Chests</b><small>Build a workbench, then a chest beside it. Tap a stack to store it or take it back.</small></div>
-      <div class="new"><span class="ico">⚔️</span><b>Combat feel</b><small>A hit chain counter, glowing sword crescents, dash afterimages, and foes that wind up before they strike so you can dodge.</small></div>
-      <div class="new"><span class="ico">☰</span><b>Better menus</b><small>A tabbed menu and a map that open as drawers, so the world stays in view.</small></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>New in v0.4: Floor 2 · Ashgrove</h2>
-    <p class="sub">Beat the Hollow and the Ascent Gate by the shrine opens. Step through and dive up to a burnt forest over rivers of lava.</p>
-    <div class="news">
-      <div class="new"><span class="ico">🦌</span><b>The Cinder Stag</b><small>Floor 2's boss. It lowers its antlers and charges down a lane you can see coming, leaving fire behind it. It rears to throw flares and ember volleys, and stomps out shockwave rings you dash through. Below half health it chains charges.</small></div>
-      <div class="new"><span class="ico">🌋</span><b>Ashgrove</b><small>Charred trees, ember oaks, black basalt crags, ash meadows and glowing lava that lights the night. Ash falls and sparks rise. Stand by a vent to warm up.</small></div>
-      <div class="new"><span class="ico">🔥</span><b>New foes</b><small>Ember sprites flash before they spit fireballs. Char boars scrape the ground, then charge. Sidestep and they crash and get dazed (double damage).</small></div>
-      <div class="new"><span class="ico">✹</span><b>Two new sword arts</b><small>Flare Rise sends three fire geysers along the ground. Cross Ember cuts an X that bursts. Choose which arts sit on buttons 1 to 3 in the menu.</small></div>
-      <div class="new"><span class="ico">🛡️</span><b>New gear</b><small>Cinderplate (+30 max HP, burning ground can't hurt you) from cinderite, and the Emberbrand blade from the Stag's antler.</small></div>
-      <div class="new"><span class="ico">🚪</span><b>The Ascent Gate</b><small>Each floor keeps its own fires, walls and bedroll. Go back down whenever you like; your level, arts and gear come with you.</small></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>New in v0.3: Sword Arts</h2>
-    <p class="sub">The anime virtual-world turn: you dive in, climb floors, and fight with named sword skills. Every name, character and screen here is our own.</p>
-    <div class="news">
-      <div class="new"><span class="ico">🧝</span><b>Your avatar</b><small>A bigger anime-style hero. Pick hair style and colour, eyes, coat and scarf; the preview turns and walks.</small></div>
-      <div class="new"><span class="ico">✨</span><b>Sword arts</b><small>Comet Thrust, Gale Whirl and Sixfold Rush. A glowing wind-up, light ribbons, a called-out name and a cooldown. They unlock at levels 1, 3 and 5.</small></div>
-      <div class="new"><span class="ico">💠</span><b>Shatter</b><small>Beaten foes break into glowing shards. The Hollow bursts into ninety of them.</small></div>
-      <div class="new"><span class="ico">🎯</span><b>Lock-on</b><small>Floating HP bars and names over foes, and a cursor over your target.</small></div>
-      <div class="new"><span class="ico">🪟</span><b>Holographic HUD</b><small>A glass player frame with HP numbers, party frames for nearby players, and a floor-boss bar.</small></div>
-      <div class="new"><span class="ico">🌀</span><b>The dive</b><small>A tunnel of light, then FLOOR 1 · FROSTMERE. Banners for level ups and VICTORY.</small></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>New in v0.2</h2>
-    <p class="sub">Rebuilt from a playtest audit and three rounds of research into the genre, game feel and netcode.</p>
-    <div class="news">
-      <div class="new"><span class="ico">📍</span><b>Always a goal</b><small>An 11-step questline with a yellow arrow, from your first log to the Stormglass Blade. XP, levels and 12 feats.</small></div>
-      <div class="new"><span class="ico">⚔️</span><b>Hits that land</b><small>3-hit combo, crits, hit-stop, directional screen kick, input buffer and aim assist.</small></div>
-      <div class="new"><span class="ico">🔊</span><b>Sound and music</b><small>30 synthesised effects and day, night and boss music. No audio files at all.</small></div>
-      <div class="new"><span class="ico">🐺</span><b>Wolves and hares</b><small>Hunt hares for meat and hide. From night 2, wolf packs stalk, crouch and lunge.</small></div>
-      <div class="new"><span class="ico">🔥</span><b>Fires need wood</b><small>Fires burn down: feed them. Cook meat, rest by the fire for the Rested buff, and watch for blizzards.</small></div>
-      <div class="new"><span class="ico">⛏️</span><b>Tools and building</b><small>Stone pick, iron ore, the Iron Blade, wooden walls and a bedroll to wake at.</small></div>
-      <div class="new"><span class="ico">🪦</span><b>Kinder death</b><small>Your things wait in a grave you can walk back to, or a nearby player revives you.</small></div>
-      <div class="new"><span class="ico">🌅</span><b>Light and shadow</b><small>Dawn, golden hour and blue nights; shadows that swing with the sun; warm dithered firelight; cliffs, shores and foam.</small></div>
-      <div class="new"><span class="ico">🦋</span><b>A living island</b><small>Swaying trees, round meadow oaks, fireflies, butterflies, passing birds, smoke and footprints in the snow.</small></div>
-      <div class="new"><span class="ico">👁️</span><b>A meaner Hollow</b><small>Wind-ups you can read, a 45 s warning, and a rage phase at half health that calls shades.</small></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>Your first night</h2>
-    <p class="sub">The questline teaches the whole game in about ten minutes. Step 6 is the one that matters.</p>
-    <ol class="quests">
-      <li><i>🪵</i>Chop 5 wood</li><li><i>🪨</i>Mine 3 stone</li><li><i>🔥</i>Light a campfire</li><li><i>🐇</i>Hunt a snow hare</li>
-      <li><i>🍖</i>Cook and eat</li><li class="key"><i>🌙</i>Survive the night</li><li><i>⛏️</i>Craft a stone pick</li><li><i>🟠</i>Mine 3 iron</li>
-      <li><i>🗡️</i>Forge the Iron Blade</li><li class="boss"><i>🔔</i>Ring the bell, beat the Hollow</li><li><i>⚡</i>Forge Stormglass</li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Four promises</h2>
-    <div class="cards">
-      <div class="card"><span class="ico">🔥</span><h3>Survival that bites</h3><p>Hunger, warmth and the dark. Night is a real threat, and a campfire is the difference between a camp and a grave.</p></div>
-      <div class="card"><span class="ico">🏝️</span><h3>One shared island</h3><p>Everyone plays the same hand-tuned, seeded world. Camps, raids and trades are with real people, not menus.</p></div>
-      <div class="card"><span class="ico">⚡</span><h3>Storm-blade combat</h3><p>One-thumb swings, a dash with i-frames, and a lightning finisher you charge by fighting. It plays like the ad looks.</p></div>
-      <div class="card"><span class="ico">🚫</span><h3>Nothing for sale</h3><p>No energy, no timers, no pay-to-win. The Pocket series rule: your time is respected, and nothing bad happens while you're away.</p></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>The loop</h2>
-    <p class="sub">Every day on the island runs the same circle. Each pass you come back stronger.</p>
-    <svg class="loop" viewBox="0 0 360 330" role="img" aria-label="Gather, craft, light a fire, survive the night, hunt the Hollow, upgrade, then gather again">
-      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4f88bd"/></marker></defs>
-      <circle cx="180" cy="165" r="104" fill="none" stroke="#1f2a46" stroke-width="18"/>
-      <g fill="none" stroke="#4f88bd" stroke-width="3" marker-end="url(#ar)">
-        <path d="M222 70 A104 104 0 0 1 276 118"/><path d="M286 170 A104 104 0 0 1 262 230"/><path d="M220 262 A104 104 0 0 1 140 262"/>
-        <path d="M98 230 A104 104 0 0 1 74 170"/><path d="M84 118 A104 104 0 0 1 138 70"/><path d="M168 62 A104 104 0 0 1 192 62" opacity="0"/>
-      </g>
-      <g font-family="Pixelify Sans, monospace" text-anchor="middle">
-        <g transform="translate(180,48)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#5aa97c" stroke-width="2"/><text y="-4" fill="#9fe0b0" font-size="14" font-weight="700">GATHER</text><text y="11" fill="#9fb0c8" font-size="9">wood, stone, iron, meat</text></g>
-        <g transform="translate(296,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#46d8be" stroke-width="2"/><text y="-4" fill="#83ecd9" font-size="14" font-weight="700">CRAFT</text><text y="11" fill="#9fb0c8" font-size="9">fires, walls, blades</text></g>
-        <g transform="translate(296,252)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#ff8a3a" stroke-width="2"/><text y="-4" fill="#ffb07a" font-size="14" font-weight="700">LIGHT A FIRE</text><text y="11" fill="#9fb0c8" font-size="9">warmth + safety</text></g>
-        <g transform="translate(180,290)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#4f88bd" stroke-width="2"/><text y="-4" fill="#a9c6ff" font-size="14" font-weight="700">SURVIVE NIGHT</text><text y="11" fill="#9fb0c8" font-size="9">shades and wolves</text></g>
-        <g transform="translate(64,252)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#7be08f" stroke-width="2"/><text y="-4" fill="#7be08f" font-size="14" font-weight="700">HUNT HOLLOW</text><text y="11" fill="#9fb0c8" font-size="9">every 3rd night</text></g>
-        <g transform="translate(64,140)"><rect x="-56" y="-22" width="112" height="40" fill="#10182c" stroke="#8fd3ff" stroke-width="2"/><text y="-4" fill="#bfe6ff" font-size="14" font-weight="700">UPGRADE</text><text y="11" fill="#9fb0c8" font-size="9">blades, cloak, camp</text></g>
-        <text x="180" y="160" fill="#eaf4ff" font-size="16" font-weight="700">ONE DAY</text><text x="180" y="178" fill="#9fb0c8" font-size="11">6 minutes</text>
-      </g>
-    </svg>
-  </section>
-
-  <section>
-    <h2>A day on the island</h2>
-    <p class="sub">v0.2 runs a 6-minute day, so a whole day fits in one phone session. You get a warning before dusk.</p>
-    <div class="day">
-      <div class="seg dawn" style="flex:4">☼</div>
-      <div class="seg sun" style="flex:52">day: gather, hunt, craft</div>
-      <div class="seg dusk" style="flex:8">dusk</div>
-      <div class="seg night" style="flex:36">night: shades, wolves</div>
-    </div>
-    <div class="daykey"><span>🌡️ warmth drops at night and in the snow</span><span>🍖 food always drops</span><span>🔥 fires burn down: feed them</span><span>❄️ blizzards from night 2</span><span>👁️ night 3, 6, 9…: the Hollow</span></div>
-  </section>
-
-  <section>
-    <h2>The island</h2>
-    <p class="sub">This is the real map the prototype makes from its seed: the same one for every player. The north is frozen.</p>
-    <div class="mapwrap"><canvas id="map" aria-label="World map"></canvas><div id="legend"></div></div>
-  </section>
-
-  <section>
-    <h2>Who you'll meet</h2>
-    <div class="beasts">
-      <div class="beast"><canvas id="bSlime"></canvas><b>Frost slime</b><small>Day and night. Hops at you. Drops gel.</small></div>
-      <div class="beast"><canvas id="bShade"></canvas><b>Shade</b><small>Night only. Fears firelight. Drops essence.</small></div>
-      <div class="beast"><canvas id="bHare"></canvas><b>Snow hare</b><small>Day. Bolts when you get close. Meat and hide.</small></div>
-      <div class="beast"><canvas id="bWolf"></canvas><b>Frost wolf</b><small>Night 2 on, in packs. Crouches, then lunges. Hates fire.</small></div>
-      <div class="beast boss"><canvas id="bHollow"></canvas><b>The Hollow</b><small>Boss. Soul orbs, volleys and a ground slam. Drops its charm.</small></div>
-    </div>
-    <div class="cast">
-      <canvas id="cHero"></canvas><canvas id="cMira"></canvas><canvas id="cKes"></canvas><canvas id="cPine"></canvas>
-      <p>Every player makes their own avatar: hair style and colour, eyes, coat and scarf. Scarves stream behind you as you run.</p>
-    </div>
-  </section>
-
-  <section>
-    <h2>How the MMO part works</h2>
-    <p class="sub">Small shared worlds, a server that owns the truth, and a phone that only predicts.</p>
-    <svg class="arch" viewBox="0 0 360 300" role="img" aria-label="Phones send inputs to a zone server over WebSocket; the server runs the world and saves to a database">
-      <g font-family="Pixelify Sans, monospace">
-        <g><rect x="10" y="14" width="140" height="104" fill="#10182c" stroke="#d8403a" stroke-width="2"/>
-          <text x="22" y="36" fill="#ff8a80" font-size="14" font-weight="700">📱 PHONE (PWA)</text>
-          <text x="22" y="56" fill="#cfe0f2" font-size="11">canvas renderer</text><text x="22" y="72" fill="#cfe0f2" font-size="11">touch input</text>
-          <text x="22" y="88" fill="#cfe0f2" font-size="11">predicts own moves</text><text x="22" y="104" fill="#cfe0f2" font-size="11">smooths others</text></g>
-        <g><rect x="210" y="14" width="140" height="104" fill="#10182c" stroke="#7be08f" stroke-width="2"/>
-          <text x="220" y="36" fill="#7be08f" font-size="14" font-weight="700">🖥 ZONE SERVER</text>
-          <text x="220" y="56" fill="#cfe0f2" font-size="11">Node + WebSocket</text><text x="220" y="72" fill="#cfe0f2" font-size="11">20 ticks a second</text>
-          <text x="220" y="88" fill="#cfe0f2" font-size="11">~60 players a shard</text><text x="220" y="104" fill="#cfe0f2" font-size="11">runs AI, loot, bosses</text></g>
-        <g stroke-width="3" fill="none"><path d="M152 52 H206" stroke="#46d8be" marker-end="url(#ar2)"/><path d="M208 84 H154" stroke="#8fd3ff" marker-end="url(#ar2)"/></g>
-        <text x="180" y="45" fill="#46d8be" font-size="9" text-anchor="middle">inputs</text><text x="180" y="78" fill="#8fd3ff" font-size="9" text-anchor="middle">world</text>
-        <g><rect x="210" y="166" width="140" height="74" fill="#10182c" stroke="#b47cff" stroke-width="2"/>
-          <text x="220" y="188" fill="#cfa8ff" font-size="14" font-weight="700">🗄 SAVES</text>
-          <text x="220" y="208" fill="#cfe0f2" font-size="11">accounts, bags, camps</text><text x="220" y="224" fill="#cfe0f2" font-size="11">Firebase or Postgres</text></g>
-        <path d="M280 120 V162" stroke="#b47cff" stroke-width="3" marker-end="url(#ar2)"/>
-        <g><rect x="10" y="166" width="140" height="120" fill="none" stroke="#4f88bd" stroke-width="2" stroke-dasharray="5 4"/>
-          <text x="22" y="188" fill="#a9c6ff" font-size="14" font-weight="700">TODAY (v0.2)</text>
-          <text x="22" y="208" fill="#cfe0f2" font-size="11">tabs share the world</text><text x="22" y="224" fill="#cfe0f2" font-size="11">over BroadcastChannel</text>
-          <text x="22" y="244" fill="#cfe0f2" font-size="11">5 simulated players</text><text x="22" y="260" fill="#cfe0f2" font-size="11">the same Net interface</text><text x="22" y="276" fill="#9fb0c8" font-size="11">the server plugs into</text></g>
-      </g>
-      <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#cfe0f2"/></marker></defs>
-    </svg>
-  </section>
-
-  <section>
-    <h2>Roadmap</h2>
-    <ol class="road">
-      <li class="done"><b>M0 · Prototype</b><small>Move, gather, craft, day and night, shades, the Hollow, simulated players, tab sync.</small></li>
-      <li class="done"><b>v0.2 · The Long Night</b><small>Questline, XP and feats, combo combat, sound and music, wolves, hares, cooking, fuel, walls, bedroll, graves, blizzards, light and shadow.</small></li>
-      <li class="done"><b>v0.3 · Sword Arts</b><small>Avatar creator, three sword arts, shatter, lock-on HP bars, holographic HUD, the dive, Floor 1 · Frostmere.</small></li>
-      <li class="done"><b>v0.4 · Ashgrove</b><small>The Ascent Gate, Floor 2 with lava and ash, ember sprites and char boars, the Cinder Stag, Flare Rise and Cross Ember, Cinderplate and the Emberbrand.</small></li>
-      <li class="done"><b>v0.5 · Build a home</b><small>Build mode with wood and stone pieces, roofs, homes, torches, workbench and chests.</small></li>
-      <li class="done"><b>v0.6–v0.8 · Camp life</b><small>Job board, decor, camp folk with quests and shops, parties, chat, gifts, duels, fishing, skills, pets, trinkets, trials, raids, paths, rain.</small></li>
-      <li class="done"><b>v0.9–v0.12 · The Long Dive</b><small>A 50-chapter story in five acts; Floors 3–5 (Tidewood, Glassreach, the Spire) with the Tide Warden, the Mirror and the Lattice; an ending you choose. <em>You are here.</em></small></li>
-      <li class="done"><b>v0.12.4–v0.12.20 · Frostfest update</b><small>Frost elk and the elk run, controller support, quest tracking, fog, buy-back, named lands, tonic quick slot, field guide, trinket comparison, chat channels, attributes, interface size, pet levels, Frostfest, key rebinding and a weekly bounty.</small></li>
-      <li><b>M1 · Feel and art</b><small>4-way attack frames, tile autotiling, an Aseprite sprite pipeline, the sim moved into <code>shared/</code>.</small></li>
-      <li><b>M2 · Survival depth</b><small>Chests, tool tiers past iron, caves, a second biome boss.</small></li>
-      <li><b>M3 · Online alpha</b><small>Authoritative server, accounts, one real shard, chat and parties. Friends can play together.</small></li>
-      <li><b>M4 · Shared world</b><small>Persistent camps, trading, guild camps, Hollow raids at every shrine.</small></li>
-      <li><b>M5 · Seasons</b><small>New bosses and caves; the Long Night season ending that resets the island.</small></li>
-      <li><b>M6 · Launch</b><small>App Store and Play via Capacitor, moderation, anti-cheat, more shards.</small></li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Updates</h2>
-    <ol id="updates" class="updates"></ol>
-  </section>
-
-  <footer>
-    <p>A Pocket game, alongside <a href="https://eddyarriaga00.github.io/pocket-survival/">PocketSurvival</a>, <a href="https://eddyarriaga00.github.io/pocket-soccer/">PocketSoccer</a> and <a href="https://eddyarriaga00.github.io/pocketfall/">PocketFall</a>.</p>
-    <p>The world, names and art are its own and fictional. Every sprite is drawn in code. Nothing is sold here.</p>
-    <p><a href="https://github.com/eddyarriaga00/pocket-realms">Source on GitHub</a> · <a href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/PLAN.md">Plan</a> · <a href="https://github.com/eddyarriaga00/pocket-realms/blob/main/docs/ROADMAP.md">Roadmap</a></p>
-  </footer>
-</div>
-<script type="module" src="js/board.js"></script>
+  <footer><a href="play.html">Play now</a><a href="archive.html">Archive</a><a href="https://github.com/eddyarriaga00/pocket-realms">GitHub</a></footer>
+</main>
+<script type="module">
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+  fetch('updates.json').then(r=>r.json()).then(rows=>{
+    for (const r of rows.slice(0,6)) {
+      const entry=document.createElement('details'), title=document.createElement('summary');
+      title.textContent=r.name+' · v'+r.v;
+      entry.append(title);
+      entry.open=r===rows[0];
+      for (const [,line] of r.lines) {
+        const p=document.createElement('p');
+        p.textContent=Array.isArray(line)?line[1]:line;
+        entry.append(p);
+      }
+      document.querySelector('#releases').append(entry);
+    }
+  }).catch(()=>{document.querySelector('#releases').textContent='Release notes are unavailable offline.'});
+</script>
 </body>
 </html>

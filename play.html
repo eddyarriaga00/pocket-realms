@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="css/coast.css">
 <link rel="stylesheet" href="css/relay.css">
 <link rel="stylesheet" href="css/title.css">
+<link rel="stylesheet" href="css/field.css">
 </head>
 <body class="r3d">
 <div id="boot" aria-live="polite">
@@ -141,7 +142,11 @@
   <button type="button" data-phrase="GG, nice work!">GG</button>
 </div><div class="crow"><input id="chatIn" maxlength="80" placeholder="Say… or /w name, /p, /wave" enterkeyhint="send" aria-label="Chat message"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></div><div class="cemo"><button type="button" data-emo="wave">👋</button><button type="button" data-emo="cheer">🎉</button><button type="button" data-emo="heart">❤️</button><button type="button" data-emo="laugh">😂</button><button type="button" data-emo="thumbs">👍</button><button type="button" data-emo="dance">💃</button></div></form>
 <div id="jobbox" aria-label="Job board"><header><b>Job board</b><button id="jobClose" aria-label="Close job board">✕</button></header><div id="jobList"></div><small id="jobDone"></small></div>
-<div id="chestbox" aria-label="Chest"><header><b>Chest</b><button id="chestClose" aria-label="Close chest">✕</button></header><small>In the chest · tap to take</small><div id="chestIn" class="cgrid"></div><small>Your bag · tap to store</small><div id="chestBag" class="cgrid"></div></div>
+<div id="chestbox" aria-label="Chest"><header><b>Chest</b><button id="chestClose" aria-label="Close chest">✕</button></header>
+  <div id="transfer"></div><small>In the chest · tap to take</small><div id="chestIn" class="cgrid"></div><small>Your bag · tap to store</small><div id="chestBag" class="cgrid"></div>
+  <div class="chestActions"><button data-stack="store">Store matching</button><button data-stack="take">Take everything</button></div>
+  <div role="status" id="transferNote"></div>
+</div>
 <div id="hurtfx"></div>
 <div id="sleepfx"></div>
 <div id="combo"><b>0</b><span>HITS</span><div><i></i></div></div>
@@ -152,7 +157,7 @@
   <div class="panel">
     <header class="mhead">
       <h2 id="mTitle">Character</h2>
-      <canvas id="mAvatar" width="24" height="31" aria-hidden="true"></canvas>
+      <img id="mAvatar" alt="">
       <div class="mwho"><b id="mName">You</b><small id="mSub">Lv 1 · Floor 1</small><div class="mxp"><i id="mXp"></i></div></div>
       <span class="mpause">❚❚ PAUSED</span>
       <button id="bagClose" class="x" aria-label="Close menu">✕</button>
@@ -170,7 +175,7 @@
   </div>
 </div>
 
-<div id="journal" role="dialog" aria-modal="true" aria-label="Messages">
+<div id="journal" role="dialog" aria-modal="true" aria-label="Journal">
   <div class="jbook">
     <header><h2 id="jTitle">Story</h2><button id="jClose" aria-label="Close journal">✕</button></header>
     <div id="jBody"></div>
@@ -251,10 +256,11 @@
 
 <div id="dead" class="screen">
   <div class="card">
-    <p class="kick red">System · HP 0</p>
-    <h1>You <em>fell</em></h1>
+    <p class="kick red" id="fallPlace"></p>
+    <h1>Second <em>wind</em></h1>
     <div class="deadinfo" id="deadInfo"></div>
     <button id="reviveBtn" class="go alt">Wait for a friend</button>
+    <label id="recoverRoute"><input id="routeBag" type="checkbox"> Route me back to my materials</label>
     <button id="respawn" class="go">Wake at the shrine</button>
   </div>
 </div>
