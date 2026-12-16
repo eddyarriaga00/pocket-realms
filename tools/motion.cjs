@@ -73,6 +73,28 @@ const assert=require('node:assert/strict');
  });
  console.log(check);
  assert.deepEqual(check,{warped:0,seated:0,exited:0});
+ // A parked sedan beside the conversation should disappear for both
+ // speakers, even after the renderer updates chunk visibility.
+ await p.waitForFunction(()=>__r3.scene.children.some(m=>m.userData.o?.type==='car' &&
+   Math.hypot(m.userData.o.x-__game.P.x,m.userData.o.y-__game.P.y)<32));
+ const visibility=await p.evaluate(async()=>{
+   const {P,G3}=__game;
+   const frame=()=>new Promise(requestAnimationFrame);
+   const near=()=>__r3.scene.children.filter(m=>m.userData.o?.type==='car' &&
+     Math.hypot(m.userData.o.x-P.x,m.userData.o.y-P.y)<32);
+   const descriptor=Object.getOwnPropertyDescriptor(G3,'cine');
+   const speaker={x:P.x+20,y:P.y};
+   let hidden;
+   try{
+     Object.defineProperty(G3,'cine',{configurable:true,value:speaker});
+     await frame();await frame();
+     hidden=near().length>0 && near().every(m=>!m.visible);
+   } finally {Object.defineProperty(G3,'cine',descriptor);}
+   await frame();await frame();
+   return {hidden,restored:near().some(m=>m.visible)};
+ });
+ console.log('Conversation car',visibility);
+ assert.deepEqual(visibility,{hidden:true,restored:true});
  assert.deepEqual(errors,[]);
  const [weights,failures]=await p.evaluate(()=>[__r3.chars.get(__game.P).ch.w,JSON.parse(render_game_to_text()).failures]);
  assert.equal(failures,0);

@@ -67,7 +67,7 @@ export async function createR3D(G) {
   { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null, cineCars = null;
+  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
   // Never carry a temporary frame-rate dip into a future session.
   const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.8,3]];
   const recoveryTier = G.interrupted ? 4 : 0;
@@ -1833,7 +1833,7 @@ export async function createR3D(G) {
 
   /* ---------- built things and landmarks ---------- */
   const props = new Map(), structs = [], tileMap = new Map(); let scanI = 0, built = 0;
-  const LENS = { car: 1.05, lamppost: 0.5, tlight: 0.5, furn: 0.65, stall: 1.25 }, lensHid = new Set();
+  const LENS = { car: 1.05, lamppost: 0.5, tlight: 0.5, furn: 0.65, stall: 1.25 };
   const NATK = { tree: 1, rock: 1, bush: 1 }, isWall = o => o && !o.gone && (o.type === 'wall' || o.piece === 'fence' || o.piece === 'fgate');
   // hipped, shingled roofs over every closed room; each fades away when you step inside (or pick up the hammer)
   const roofs = new Map(), roofG = new T.Group(); scene.add(roofG);
@@ -2715,9 +2715,6 @@ export async function createR3D(G) {
     // story scenes: the camera drops to a low two-shot of you and whoever is speaking, from the side you were already looking from
     if (!show) { const cn = G.cine; if (cn) { if (cineN !== cn) { const a = Math.atan2(cn.y - P.y, cn.x - P.x), b0 = Math.atan2(-Math.cos(a), -Math.sin(a)), y1 = b0 + 0.42, y2 = b0 - 0.42, d1 = Math.abs(Math.atan2(Math.sin(y1 - cam.yaw), Math.cos(y1 - cam.yaw))), d2 = Math.abs(Math.atan2(Math.sin(y2 - cam.yaw), Math.cos(y2 - cam.yaw))); cineYaw = d1 < d2 ? y1 : y2; cineN = cn; } }
       cineK += ((cn ? 1 : 0) - cineK) * Math.min(1, dt * (cn ? 2.6 : 4)); if (!cn && cineK < 0.002) cineN = null;
-      /* a story scene clears the kerb: vehicles parked beside the two of you step out for the conversation, so none can wall off the lens */
-      if (cn && !cineCars) { cineCars = []; for (const [o, m] of props) if (m && o.type === 'car' && !o.gone && (Math.hypot(o.x - cn.x, o.y - cn.y) < 5.5 * TS || Math.hypot(o.x - P.x, o.y - P.y) < 5.5 * TS)) cineCars.push(m); }
-      if (cineCars) { if (cn) { for (const m of cineCars) m.visible = false; } else { for (const m of cineCars) m.visible = true; cineCars = null; } }
       if (cineK > 0.002 && cineN) { const n = cineN, e = cineK * cineK * (3 - 2 * cineK), mx = (P.x * 0.25 + n.x * 0.75) / TS, mz = (P.y * 0.25 + n.y * 0.75) / TS, sep = Math.min(4, Math.hypot(n.x - P.x, n.y - P.y) / TS);
         tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.22 * PS - tgt.y) * e; dist += (sep * 0.75 + 1.25 - dist) * e; pitch += (0.08 - pitch) * e;
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
@@ -2767,13 +2764,6 @@ export async function createR3D(G) {
       cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
     if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
-    // a clear lens: a parked car, lamp post, traffic light, bench or stall that sits right in front of the camera, between it
-    // and the hero, steps out of the picture until the camera has moved on (it stays solid; only the drawing is skipped)
-    if (G.started && !G.cine && !cu && !G.indoor) { const cx = camera.position.x, cz = camera.position.z, dx = P.x / TS - cx, dz = P.y / TS - cz, L2 = dx * dx + dz * dz || 1;
-      for (const [o, m] of props) { if (!m) continue; const R = LENS[o.type]; if (!R) continue; const x = o.x / TS, z = o.y / TS, ox = x - cx, oz = z - cz; let hide = false;
-        if (ox * ox + oz * oz < 12) { const t = clamp((ox * dx + oz * dz) / L2, 0, 1); hide = t < 0.78 && Math.hypot(dx * t - ox, dz * t - oz) < R; }
-        if (hide) { if (m.visible) { m.visible = false; lensHid.add(m); } } else if (lensHid.has(m)) { m.visible = true; lensHid.delete(m); } } }
-    else if (lensHid.size) { for (const m of lensHid) m.visible = true; lensHid.clear(); }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
@@ -2816,7 +2806,30 @@ export async function createR3D(G) {
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
     syncArrival();
     if (turned || frame % 3 === 1) fillNature(); if (turned || frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
-    for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8 && !lensHid.has(m); if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
+    // Resolve fog and camera obstructions together, including newly streamed
+    // props. No second scene scan or retained references to removed meshes.
+    const speaker = !show && G.cine;
+    const clearLens = G.started && !speaker && !cu && !G.indoor;
+    const lensX = camera.position.x, lensZ = camera.position.z;
+    const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
+    const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
+    for (const [o, m] of props) {
+      if (!m) continue;
+      const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z);
+      let visible = !ck || ck.d < scene.fog.far + 8;
+      if (visible && speaker && o.type === 'car') {
+        const radius2 = (5.5 * TS) ** 2;
+        visible = (o.x - P.x) ** 2 + (o.y - P.y) ** 2 >= radius2 &&
+          (o.x - speaker.x) ** 2 + (o.y - speaker.y) ** 2 >= radius2;
+      } else if (visible && clearLens && LENS[o.type]) {
+        const ox = o.x / TS - lensX, oz = o.y / TS - lensZ;
+        if (ox * ox + oz * oz < 12) {
+          const u = clamp((ox * rayX + oz * rayZ) / rayLen2);
+          if (u < .78 && (rayX * u - ox) ** 2 + (rayZ * u - oz) ** 2 < LENS[o.type] ** 2) visible = false;
+        }
+      }
+      m.visible = visible;
+      if (ck && !ck.vis) continue;
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     if (!G.streetPaused) {
       cityTime+=dt;
