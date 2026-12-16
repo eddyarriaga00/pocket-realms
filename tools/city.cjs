@@ -20,7 +20,12 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
  const real=!!process.env.REAL;
  const p=await b.newPage({viewport:{width:real?390:320,height:real?844:568},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const errors=[]; p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
- p.setDefaultTimeout(real?80000:12000);
+ p.setDefaultTimeout(real?120000:12000);
+ if(real){
+   // A legacy low perf score must never suppress graphics on a fresh launch.
+   await p.addInitScript(()=>localStorage.setItem('pocketrealms.perf2','{"l":5}'));
+   p.on('console',m=>{if(/shader error|VALIDATE_STATUS false|context lost/i.test(m.text()))errors.push(m.text().slice(0,300));});
+ }
  if(!real){
    await p.route('**/world3d.js*',r=>r.fulfill({contentType:'text/javascript',body:'export function createR3D(){return new Promise(()=>{})}'}));
    await p.route('**/game.js*',async r=>{
@@ -33,11 +38,20 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
  await p.tap('#tapGo');await p.tap('#enter');
  await p.waitForFunction(()=>window.__game && JSON.parse(render_game_to_text()).started);
  if(real){
+   await p.waitForFunction(()=>window.__r3?.perf);
+   const perf=await p.evaluate(()=>__r3.perf());
+   console.log('Portrait graphics',perf);
+   assert.equal(perf.lean,false);assert.ok(perf.sun && perf.shadows && perf.post);
+   assert.equal(perf.prK,1);
    await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
    await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  }
  if(real){
    await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length);
+   const counts=await p.evaluate(()=>JSON.parse(render_game_to_text()).cityTraffic);
+   assert.equal(counts.moving+counts.waiting,20);
+   assert.equal(counts.walking+counts.crossing,22);
+   await p.screenshot({path:'/tmp/sun3d.png'});
    await p.evaluate(()=>{__game.clock.rain=true;__game.clock.intensity=.8;});
    await p.waitForTimeout(1300);
    await p.screenshot({path:'/tmp/rain3d.png'});

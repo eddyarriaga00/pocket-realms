@@ -123,7 +123,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.23.0';
+const VERSION_LINE = 'PocketRealms v2.24.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -140,7 +140,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
-  DPR = Math.min(matchMedia('(pointer: coarse)').matches ? 1.5 : 2, devicePixelRatio || 1);
+  DPR = Math.min(2, devicePixelRatio || 1);
   if (ui.width !== Math.floor(w * DPR)) ui.width = Math.floor(w * DPR);
   if (ui.height !== Math.floor(h * DPR)) ui.height = Math.floor(h * DPR); ui.style.width = w + 'px'; ui.style.height = h + 'px';
   // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
@@ -5621,7 +5621,7 @@ function mapClampView(c) { // keep the island on screen: centred when it is smal
   const [z0, z1] = mapZoomLimits(c), V = MAP.view, r = c.getBoundingClientRect(); V.z = clamp(V.z, z0, z1);
   const hx = r.width / 2 / V.z, hy = r.height / 2 / V.z, m = 6; V.x = hx * 2 >= N + m * 2 ? N / 2 : clamp(V.x, hx - m, N + m - hx); V.y = hy * 2 >= N + m * 2 ? N / 2 : clamp(V.y, hy - m, N + m - hy); }
 function drawBigMap() {
-  const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(touchUI ? 1.5 : 2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
+  const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
 
@@ -6032,7 +6032,7 @@ function runFrame(now) {
     }
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
-    if (now >= miniAt) { drawMini(); miniAt = now + (touchUI ? 65 : 0); }
+    if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 0); }
   } else { time += frame; net.tick(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks

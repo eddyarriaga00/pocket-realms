@@ -488,13 +488,29 @@ export function animate(ch, dt, st = {}) {
   else if (sp < 2.2) { const k = Math.min(1, sp / 1.6); want.Idle_Loop = 1 - k; want.Walk_Loop = k; }
   else if (sp < 5.2) { const k = Math.min(1, (sp - 2.2) / 2); want.Walk_Loop = 1 - k; want.Jog_Fwd_Loop = k; }
   else { const k = Math.min(1, (sp - 5.2) / 2); want.Jog_Fwd_Loop = 1 - k; want.Sprint_Loop = k; }
-  const r = Math.min(1, dt * 9);
+  const r = ch.poseReady ? 1-Math.exp(-dt*(sp>.25?11:8)) : 1;
+  ch.poseReady=true;
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
   for (const n of ['Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Dance_Loop', 'Spell_Simple_Shoot', 'Crouch_Idle_Loop']) { const a = ch.acts[n]; if (!a) continue; const w = (ch.w[n] || 0) + ((want[n] || 0) - (ch.w[n] || 0)) * r; ch.w[n] = w; a.setEffectiveWeight(w * (1 - pw)); }
   // keep the legs in step with the ground covered
   if (ch.acts.Walk_Loop) ch.acts.Walk_Loop.timeScale = Math.max(0.6, Math.min(1.6, sp / 1.5));
   if (ch.acts.Jog_Fwd_Loop) ch.acts.Jog_Fwd_Loop.timeScale = Math.max(0.7, Math.min(1.5, sp / 3.8));
-  ch.mixer.update(dt); ch.t += dt; HAIR_T.value = performance.now() / 1000;
+  if (ch.acts.Sprint_Loop) ch.acts.Sprint_Loop.timeScale = Math.max(.8,Math.min(1.45,sp/7));
+  // Remove our last additive pose before the mixer runs, even for unkeyed bones.
+  const head=ch.bones['DEF-head'];
+  if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);
+  ch.mixer.update(dt); ch.t += dt;
+  if(head) {
+    (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
+    const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.punchT>0);
+    const rest=(idle?Math.max(0,1-sp/1.3):0);
+    ch.restWeight=(ch.restWeight||0)+(rest-(ch.restWeight||0))*r;
+    const t=ch.t, nod=st.talk ? .06*Math.sin(5*t)*(.5+.5*Math.cos(2*t)):.018*Math.sin(2*t);
+    const glance=st.talk ? .035*Math.sin(t):.17*Math.sin(.72*t)*Math.pow(.5+.5*Math.sin(1.14*t),3);
+    head.quaternion.multiply(_q1.setFromAxisAngle(_up,glance*ch.restWeight));
+    head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),nod*ch.restWeight));
+  }
+  HAIR_T.value = performance.now() / 1000;
   // a sword swing laid over the clip: the right arm and the blade reach out as one line and sweep an arc across the front
   // of the body, high on one side to low on the other. Aimed in world space, so it reads the same whatever clip is playing.
   const sw = ch.gear.sword;

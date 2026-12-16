@@ -2,11 +2,11 @@
 // result is tone-mapped, graded (a touch more colour and contrast, warm lights, cool shadows) and vignetted.
 import * as T from 'three';
 
-export function createPost(R, mobile) {
+export function createPost(R, lean) {
   const gl = R.getContext(), hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-  const type = hdr ? T.HalfFloatType : T.UnsignedByteType, LV = mobile ? 4 : 5;
+  const type = hdr ? T.HalfFloatType : T.UnsignedByteType, LV = lean ? 4 : 5;
   const rt = (o = {}) => new T.WebGLRenderTarget(2, 2, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...o });
-  const main = rt({ depthBuffer: true, samples: mobile ? 2 : 4 }), down = [], up = [];
+  const main = rt({ depthBuffer: true, samples: lean ? 2 : 4 }), down = [], up = [];
   for (let i = 0; i < LV; i++) { down.push(rt()); up.push(rt()); }
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), tri = new T.BufferGeometry();
   tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));

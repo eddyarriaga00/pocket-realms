@@ -45,37 +45,33 @@ export async function createR3D(G) {
   await loadCharacters('models/'); setSourceRest(sourceRest());
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
-  const mobile = matchMedia('(pointer: coarse)').matches;
-  const R = new T.WebGLRenderer({ canvas: cv, antialias: !mobile, powerPreference: 'high-performance' }); // phones: the post pass already smooths edges with its own MSAA
+  // Start at full quality on every device. Only an explicit saver choice or crash recovery
+  // uses smaller allocations for resources created once with the scene.
+  const lean = !!(G.saver || G.interrupted);
+  const R = new T.WebGLRenderer({ canvas: cv, antialias: !lean, powerPreference: 'high-performance' });
   const maxTex = R.capabilities.maxTextureSize || 4096; // the street texture is sized to what this GPU can hold
-  R.shadowMap.enabled = true; R.shadowMap.type = mobile ? T.PCFShadowMap : T.PCFSoftShadowMap;
+  R.shadowMap.enabled = true; R.shadowMap.type = lean ? T.PCFShadowMap : T.PCFSoftShadowMap;
   const scene = new T.Scene(); scene.fog = new T.Fog(0xc4e4f6, 26, 62);
   const camera = new T.PerspectiveCamera(48, 1, 0.3, 600);
   const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 1.4); scene.add(hemi);
-  const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
-  { const sb = mobile ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); } // phones: shadows only near you, so fewer things are drawn into the shadow map sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+  const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(lean ? 1024 : 2048);
+  { const sb = lean ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
   let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null, cineCars = null;
-  // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
-  // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
-  /* quality steps, sharpest first: [render scale, effects tier]. Sharpness is given up last and only a little, because a blurry phone screen reads worse than missing bloom or thinner shadows */
-  let saving = G.saver, tier = 0, lvl = mobile ? 2 : 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
-  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { lvl = Math.max(0, Math.min(STEPS.length - 1, q.l | 0)); } } catch {}
-  // On a recent interruption leave room for the browser to recover. Keep
-  // this session's ceiling separate from the player's saved preferences.
-  const recoveryTier = mobile && G.interrupted ? 4 : 0;
-  lvl = Math.max(recoveryTier,lvl);
-  // Start new phones without the multisampled bloom pass until gameplay proves there is headroom.
+  // Never carry a temporary frame-rate dip into a future session.
+  const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.8,3]];
+  const recoveryTier = G.interrupted ? 4 : 0;
+  let saving = G.saver, tier = 0, lvl = recoveryTier;
   [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
-  const perfSave = () => { if (!mobile || recoveryTier) return; try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
   let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
-  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } perfSave(); };
+  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
-  const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
+  const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, lean), _sz = new T.Vector2();
   let previousSize = '';
   function resize() { const w = innerWidth, h = innerHeight;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes && !mobile && !saving ? 1 : prK);
+    const ratio = Math.min(devicePixelRatio || 1, lean ? 1.5 : 2) * prK;
     const size = [w, h, ratio].join('/');
     if (size === previousSize) return;
     previousSize = size;
@@ -139,7 +135,7 @@ export async function createR3D(G) {
   const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
     m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_G = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
-  const GRASSN = mobile ? 6000 : 15000;
+  const GRASSN = lean ? 6000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => { s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
@@ -315,7 +311,7 @@ export async function createR3D(G) {
   }
   // trees, rocks and bushes: one instanced set per kind, refilled around you as you move. Once the nature kit has loaded
   // they are its models, a near copy and a lighter far one each; until then (and for stumps and ore) the drawn ones.
-  const KNEAR2 = (mobile ? 12 : 24) ** 2, TC = new T.Color(), TW = new T.Color(1, 1, 1);
+  const KNEAR2 = (lean ? 12 : 24) ** 2, TC = new T.Color(), TW = new T.Color(1, 1, 1);
   function dropSet(m) { if (!m) return; if (m.removeFrom) m.removeFrom(land); else land.remove(m); }
   function makeNature() {
     kitIn = KIT.ready;
@@ -382,7 +378,7 @@ export async function createR3D(G) {
   // the city's streets, painted once onto one big texture laid over the flat ground: asphalt with a dashed centre line,
   // zebra crossings at every junction, kerbs, paved sidewalks and the plaza. Grass (the park) is left see-through.
   function cityGround(C) {
-    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(mobile ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
+    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(lean ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
     const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
       if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
@@ -495,7 +491,7 @@ export async function createR3D(G) {
   }
   function makeTraffic() {
     for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
-    const R = rnd(world.seed + 9), n = G.saver ? 9 : mobile ? 13 : 20, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
+    const R = rnd(world.seed + 9), n = G.saver ? 9 : G.interrupted ? 13 : 20, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
     for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
       const model = k===0?'police':k===1?'taxi':CARM[(R() * CARM.length) | 0], hue = model === 'taxi' ? 4.712 : R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) continue;
       const lamps=trafficLights(m); scene.add(m);
@@ -505,7 +501,7 @@ export async function createR3D(G) {
       traffic.push({ m, lamps, model, hue, vert, dir, line, pos, v:0, yaw:0, top:(model==='truck'?3:3.8)+R()*1.65 }); }
     // and out on the country roads: a few cars running each road between the city's edge and the town (v0.94)
     for (const H of (world.town.hamlets || [])) { const rd = H.road; if (!rd || rd.length < 60) continue; const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]), path = raw.map((p, i) => { let x = 0, z = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(raw.length - 1, i + 3); q++) { x += raw[q][0]; z += raw[q][1]; c++; } return [x / c, z / c]; });
-      const cnt = mobile ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); m.visible = false; scene.add(m);
+      const cnt = lean ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); m.visible = false; scene.add(m);
         traffic.push({ m, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
   // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
@@ -1582,7 +1578,7 @@ export async function createR3D(G) {
   api.trafficCar = (x, z, r) => { let best = null, bd = r; traffic.forEach((c, i) => { if (c.gone || c.m.visible === false || c.model === 'ambulance') return; const d = Math.hypot(c.m.position.x - x, c.m.position.z - z); if (d < bd) { bd = d; best = { i, model: c.model, hue: c.hue, x: c.m.position.x, z: c.m.position.z, yaw: c.yaw, v: c.v }; } }); return best; };
   api.trafficTake = i => { const c = traffic[i]; if (!c) return; c.gone = 25; c.m.visible = false; };
   function makeWalkers() {
-    walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = G.saver ? 10 : mobile ? 15 : 22;
+    walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = G.saver ? 10 : G.interrupted ? 15 : 22;
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
       walkers.push({ index:k, bx: ((R() * 3) | 0) - 1, by: ((R() * 3) | 0) - 1, s: R() * 44, dir: R() < 0.5 ? 1 : -1, sp: 0.85 + R() * 0.5, x: 0, z: 0, cross: null, pause: 0,
         look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false, avatar: 1 + ((R() * 6) | 0) } }); }
@@ -1718,7 +1714,7 @@ export async function createR3D(G) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
           D.position.set(x, y, z); D.rotation.set(hs * 0.5, hs * 6.283, 0); D.scale.setScalar((0.05 + hs * hs * 0.13) * (stones.parts ? 2.1 : 1)); D.updateMatrix(); stones.setMatrixAt(ps, D.matrix); stones.setColorAt(ps++, CC.copy(stoneC).multiplyScalar(0.75 + hs * 0.4)); } }
       if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue; if (world.bare && world.bare[j * N + i]) continue; { const CY = world.town && world.town.city; if (CY && world.lot && world.lot[j * N + i] === 1 && Math.max(Math.abs(i - CY.si), Math.abs(j - CY.sj)) <= CY.EXT) continue; } /* the paved yards between city buildings grow nothing */
-      const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (mobile ? 8 : 12) : t === FOREST ? (mobile ? 4 : 6) : 1, gc = bcol(j * N + i, t);
+      const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
         if (fade > 0 && y > 0.02 && FL !== 2) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
@@ -1822,26 +1818,26 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.skeleton.dispose(); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > (mobile ? 26 : 40) * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
+    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > (lean ? 26 : 40) * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
     const vip = e !== G.P && (e === G.cine || !!st.vip || !!(G.cut && look.avatar && G.cut.A && G.cut.B && (Math.hypot(x - G.cut.A.x, y - G.cut.A.y) < 20 || Math.hypot(x - G.cut.B.x, y - G.cut.B.y) < 20))); // the one you are talking to: always in their full model, whatever the budget
     if (look.avatar) { if (e !== G.P && !far && !vip) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || vip || dP <= wearCut)) wear(c, look.avatar, e === G.P, vip); else if (c.skin && e !== G.P && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first /* someone about to get their full model waits out of sight for it (up to 12 s) instead of showing the stand-in body first */
     if (look.avatar && !c.skin && e !== G.P && !far && dP < 15 * TS && dP <= wearCut) c.waitT = (c.waitT || 0) + dt; else c.waitT = 0;
     c.ch.root.visible = !(c.waitT > 0 && c.waitT < 12) && !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin) && !(vip && look.avatar && !c.skin) && e !== cutHideE && !(cineRes && !c.skin && (e === G.P ? !!look.avatar : Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7)); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < (mobile ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (mobile ? 9 : 26); if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > (mobile ? 3.5 : 11));
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < (lean ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (lean ? 9 : 26); if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > (lean ? 3.5 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
+    animate(c.ch, dt, { gentle:G.gentle, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0; const WORN_MAX = mobile ? 6 : 14; let wantD = [], wearCut = Infinity;
+  let worn = 0; const WORN_MAX = lean ? 6 : 14; let wantD = [], wearCut = Infinity;
   function wear(c, id, prime, vip) {
     if (!prime && !vip && worn >= WORN_MAX) return;
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
       if (!prime && !vip && (!G.started || !skinReady(G.P.look && G.P.look.avatar) || skinBusy())) return; loadSkin(id); return; }
     const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
-    if (mobile && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); // on phones only the hero's model casts a shadow
+    if (lean && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
     if (sw && sk.hand) { c.swHome = sw.parent; const hold = new T.Group(); hold.quaternion.copy(sk.handK); hold.scale.setScalar(c.ch.body.scale.x * 0.86 / sk.scale); sk.hand.add(hold); hold.add(sw); c.swHold = hold; sw.traverse(o => { if (o.isMesh) o.visible = true; }); }
   }
@@ -1914,7 +1910,7 @@ export async function createR3D(G) {
       g.position.copy(root.position);
       g.position.x+=.19;
       g.position.y+=1.07+(G.gentle?0:.022*Math.sin(t*5+w.index));
-      if(++used===(mobile?4:7))break;
+      if(++used===(lean?4:7))break;
     }
     for(let i=used;i<umbrellas.length;i++)umbrellas[i].visible=false;
   }
@@ -2024,8 +2020,8 @@ export async function createR3D(G) {
       else beast(pet, CREATURE.hare, pet.x, pet.y, dt, t, { scale: 0.8 }); }
     // the city's animals: near ones only (pigeons nearer still), and the dragons always, high over the roofs
     for (const a of G.fauna || []) { if (a.kind === 'dragon') { beast(a, () => FAUNA.dragon(...a.col), a.x, a.y, dt, t, { scale: 3.2, lift: a.lift || 24, sky: true }); continue; }
-      if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: mobile ? 12 : 18 });
-      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: mobile ? 18 : 26 }); }
+      if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: lean ? 12 : 18 });
+      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: lean ? 18 : 26 }); }
     for (const [e, c] of beasts) if (c.seen !== frame) { scene.remove(c.outer); for (const m of c.cr.mats) m.dispose(); beasts.delete(e); }
   }
 
@@ -2054,13 +2050,14 @@ export async function createR3D(G) {
   const ghostBox = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), bm('#5fe08a')); ghostBox.visible = false; fx.add(ghostBox);
   const targetRing = new T.Mesh(G_RING, bm('#ff4a5a')); targetRing.visible = false; fx.add(targetRing);
   // sparks, dust, fireflies and weather are points
-  const PMAX = 900, pg = new T.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 3), pSz = new Float32Array(PMAX);
+  const PMAX = 900, pg = new T.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 3), pSz = new Float32Array(PMAX), pSpin = new Float32Array(PMAX);
   pg.setAttribute('position', new T.BufferAttribute(pPos, 3)); pg.setAttribute('pc', new T.BufferAttribute(pCol, 3)); pg.setAttribute('sz', new T.BufferAttribute(pSz, 1));
+  pg.setAttribute('spin',new T.BufferAttribute(pSpin,1));
   const pU = { uScale: { value: 600 } };
   const pMat = new T.ShaderMaterial({ uniforms: pU, transparent: true, depthWrite: false,
-    // a negative size marks a petal: an ellipse with a notch at its tip, spun by where it is so each one tumbles its own way
-    vertexShader: 'attribute vec3 pc; attribute float sz; varying vec3 vC; varying float vA, vPet, vRot; uniform float uScale; void main(){ vC = pc; vPet = step(sz, 0.0); vRot = fract(sin(dot(position.xz, vec2(3.1, 7.7))) * 91.0) * 6.28 + position.y * 1.7; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0); vA = smoothstep(0.5, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }', // flakes right at the lens fade rather than fill the screen
-    fragmentShader: 'varying vec3 vC; varying float vA, vPet, vRot; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (vA < 0.01) discard;\n if (vPet > 0.5) { float c = cos(vRot), s = sin(vRot); vec2 q = vec2(c * d.x - s * d.y, s * d.x + c * d.y); float e = q.x * q.x * 9.0 + q.y * q.y * 4.2; if (e > 1.0 || (q.y > 0.36 && abs(q.x) < 0.05)) discard; gl_FragColor = vec4(vC * (0.92 + 0.16 * q.y), vA * 0.95); }\n else { if (r > 0.25) discard; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.12, 0.25, r) * 0.6) * vA); }\n#include <colorspace_fragment>\n }' });
+    // a negative size marks a petal: a cleft tip and pale rim, with continuous rotation independent of camera position
+    vertexShader: 'attribute vec3 pc; attribute float sz, spin; varying vec3 vC; varying float vA, vPet, vRot; uniform float uScale; void main(){ vC = pc; vPet = step(sz, 0.0); vRot = spin; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0); vA = smoothstep(0.5, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }', // flakes right at the lens fade rather than fill the screen
+    fragmentShader: 'varying vec3 vC; varying float vA, vPet, vRot; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (vA < 0.01) discard;\n if (vPet > 0.5) { float c = cos(vRot), s = sin(vRot); vec2 q = vec2(c * d.x - s * d.y, s * d.x + c * d.y); float width = 0.31 + 0.18*q.y; float e = q.x*q.x/(width*width) + q.y*q.y*4.6; e = max(e,1.0+5.0*(q.y-0.32-1.3*abs(q.x))); if(e>1.0) discard; vec3 pink = mix(vC*vec3(0.93,0.52,0.68),vC,q.y+0.5); gl_FragColor = vec4(mix(pink,vec3(1.0,0.87,0.91),0.34*smoothstep(0.48,0.95,e)),vA*(1.0-smoothstep(0.82,1.0,e))); }\n else { if (r > 0.25) discard; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.12, 0.25, r) * 0.6) * vA); }\n#include <colorspace_fragment>\n }' });
   const points = new T.Points(pg, pMat); points.frustumCulled = false; fx.add(points);
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
@@ -2101,9 +2098,10 @@ export async function createR3D(G) {
       if (u < 0.45) { const hgt = Math.sin(u / 0.45 * Math.PI) * 0.09; put(q.x + u * 0.12, q.y + hgt, q.z, bead, 0.03); put(q.x - u * 0.1, q.y + hgt * 0.8, q.z + u * 0.06, bead, 0.026); } }
     splM.count = n; splM.instanceMatrix.needsUpdate = true; if (splM.instanceColor) splM.instanceColor.needsUpdate = true;
   }
+  let blossomTime=0;
   function effects(dt, t, nightK) {
     const P = G.P; let n = 0;
-    const put = (x, y, z, c, s) => { if (n >= PMAX) return; pPos[n * 3] = x; pPos[n * 3 + 1] = y; pPos[n * 3 + 2] = z; pCol[n * 3] = c.r; pCol[n * 3 + 1] = c.g; pCol[n * 3 + 2] = c.b; pSz[n++] = s; };
+    const put = (x, y, z, c, s, spin=0) => { if (n >= PMAX) return; pPos[n * 3] = x; pPos[n * 3 + 1] = y; pPos[n * 3 + 2] = z; pCol[n * 3] = c.r; pCol[n * 3 + 1] = c.g; pCol[n * 3 + 2] = c.b; pSpin[n]=spin; pSz[n++] = s; };
     for (const p of G.parts) { if (p.col === 'ghost') continue; if (p._z === undefined) p._z = (p.y + 10) / TS; const gyy = gy(p.x, p._z * TS); put(p.x / TS, gyy + Math.max(0, (p._z * TS - p.y)) * HK, p._z, colOf(p.col === 'smoke' ? '#c4ccda' : p.col), p.col === 'smoke' ? 0.3 : 0.07 * (p.sz || 1) + 0.05); }
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
@@ -2113,13 +2111,23 @@ export async function createR3D(G) {
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
     else if (cityK > 0.3 && FL === 1 && !cl.rain) { const pk = [colOf('#ff9cc8'), colOf('#ff7eb6'), colOf('#ffd6e8')]; // sakura petals drifting through the streets, tumbling as they fall
-      const drift = (cl.wind || 1)*.53, angle = (cl.front?.direction || 0)*Math.PI/4;
-      const dx = drift*Math.sin(angle), dz = -drift*Math.cos(angle);
-      for (let i = 0; i < 90; i++) { const w = wx[i]; w.y -= (0.4 + h2(i, 7) * 0.3) * dt; w.x += (dx + Math.sin(t * 0.7 + w.p) * 0.45) * dt; w.z += (dz + Math.cos(t * 1.3 + w.p * 2.0) * 0.3) * dt;
-        const px = ((w.x % 20) + 30) % 20 - 10, pz = ((w.z % 20) + 30) % 20 - 10, py = ((w.y % 7) + 7) % 7; // a box of air round the view
-        put(tgt.x + px + Math.sin(t * 2.3 + w.p) * 0.25, tgt.y - 1.2 + py, tgt.z + pz, pk[i % 3], -(0.16 + 0.06 * Math.abs(Math.sin(t * 3.1 + w.p)))); } }
+      const step=G.streetPaused?0:dt*(G.gentle ? .32 : 1);
+      blossomTime+=step;
+      const b=blossomTime, gust=Math.pow(.5+.5*Math.sin(b*.63),4);
+      const drift=(cl.wind??1)*(.4+.56*gust), angle=(cl.front?.direction || 0)*Math.PI/4;
+      const dx=drift*Math.sin(angle), dz=-drift*Math.cos(angle);
+      for (let i=0;i<(G.gentle?42:110);i++) {
+        const w=wx[i], phase=b*(.85+.12*(i%6))+w.p;
+        w.y-=(.42+.045*(i%7)-.24*gust*Math.sin(phase))*step;
+        w.x+=(dx+.4*Math.sin(phase))*step;
+        w.z+=(dz+.32*Math.cos(phase))*step;
+        const px=((w.x%20)+30)%20-10, pz=((w.z%20)+30)%20-10, py=((w.y%7)+7)%7;
+        const spin=w.p+phase*(i%2?1:-1)+.45*Math.sin(phase*2);
+        put(tgt.x+px,tgt.y-1.2+py,tgt.z+pz,pk[i%3],-(.14+.075*Math.abs(Math.sin(phase*1.6))),spin);
+      }
+    }
     wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
-    pg.setDrawRange(0, n); pg.attributes.position.needsUpdate = pg.attributes.pc.needsUpdate = pg.attributes.sz.needsUpdate = true;
+    pg.setDrawRange(0, n); pg.attributes.position.needsUpdate = pg.attributes.pc.needsUpdate = pg.attributes.sz.needsUpdate = pg.attributes.spin.needsUpdate = true;
     pTele.begin(); pLane.begin();
     for (const tl of G.teles) { const u = 1 - tl.t / tl.max;
       if (tl.lane) { const L = tl.len * Math.min(1, u * 1.8) / TS, m = pLane.get(); m.position.set(tl.x / TS + Math.cos(tl.a) * L / 2, gy(tl.x, tl.y) + 0.12, tl.y / TS + Math.sin(tl.a) * L / 2); m.rotation.y = -tl.a; m.scale.set(L || 0.01, 1, 1.15); m.material.opacity = 0.2 + u * 0.4; continue; }
@@ -2150,7 +2158,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- lights that follow the nearest fires and lamps ---------- */
-  const LN = mobile ? 3 : 5, lamps = Array.from({ length: LN }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); return l; }), wantL = [];
+  const LN = lean ? 3 : 5, lamps = Array.from({ length: LN }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); return l; }), wantL = [];
   function lightAt(x, y, z, col, k, r) { wantL.push([x, y, z, col, k, r, (x - tgt.x) ** 2 + (z - tgt.z) ** 2]); }
 
   /* ---------- camera ---------- */
@@ -2180,7 +2188,7 @@ export async function createR3D(G) {
           sc += h < y0 + 0.3 + d * 0.03 ? 1 : -2.2 * Math.min(1, (h - y0) / 3) * (d < 12 ? 2 : 1); if (tt <= WATER && d > 8) sc += 0.35; }
         if (sc > best) { best = sc; stage = { x, z, yaw }; } } }
     if (!stage) stage = { x: sx, z: sz + 3, yaw: 0 }; return stage; }
-  const viewD = () => (G.viewDist ? G.viewDist() : 46) * (tier >= 2 ? 0.8 : 1) * (mobile ? 0.9 : 1);
+  const viewD = () => (G.viewDist ? G.viewDist() : 46) * (tier >= 2 ? 0.8 : 1) * (lean ? 0.9 : 1);
   // ?chunks: a little map of the island's squares. Bright: drawn now. Dim: in range but behind you. Dark: not loaded
   const chunkDbg = /[?&]chunks\b/.test(location.search) ? (() => { const c = document.createElement('canvas'); c.width = c.height = 176; c.style.cssText = 'position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 64px);width:132px;height:132px;z-index:50;border-radius:10px;pointer-events:none;box-shadow:0 2px 10px #0008'; document.body.appendChild(c); return c; })() : null;
   function drawChunks() {
@@ -2257,7 +2265,7 @@ export async function createR3D(G) {
   api.carShot = (model, hue = 0) => { const key = model + '|' + Math.round(hue * 10); if (shotCache.has(key)) return shotCache.get(key);
     if (R.getContext().isContextLost()) return null;
     const g = cityPiece('car/' + model, 1, hue); if (!g) return null;
-    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: mobile ? 0 : 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
+    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: lean ? 0 : 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
       sc.add(new T.HemisphereLight('#e4eeff', '#3a3550', 2.2)); const d = new T.DirectionalLight('#ffffff', 2.6); d.position.set(4, 6, 5); const d2 = new T.DirectionalLight('#ff8fd8', 1.6); d2.position.set(-5, 2.5, -4); sc.add(d, d2);
       shotKit = { sc, rt, cm, W, H, buf: new Uint8Array(W * H * 4) }; }
     const K = shotKit, box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), r = Math.hypot(sz.x, sz.y, sz.z);
@@ -2277,7 +2285,7 @@ export async function createR3D(G) {
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R;
   api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
-  api.perf = () => ({ ...infoLast, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
+  api.perf = () => ({ ...infoLast, lean, recoveryTier, sun: sun.parent===scene, shadows: sun.castShadow, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
@@ -2420,14 +2428,14 @@ export async function createR3D(G) {
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
     const cr = !!(G.started && (G.cut || G.cine));
-    if (cr !== cineRes) { cineRes = cr; if (!mobile) resize(); }
+    cineRes = cr;
     if (saving !== G.saver) {
       saving = G.saver;
       [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
       slowT = fastT = 0;
       resize();
     }
-    if (!saving && (mobile || G.started) && (!cineRes || mobile) && now - (startedAt ||= now) > 2500) {
+    if (!saving && G.started && !cineRes && !G.streetPaused && now - (startedAt ||= now) > 2500) {
       if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
       else { slowT = Math.max(0, slowT - raw); fastT = raw < 0.02 && G.started && !cineRes ? fastT + raw : 0; }
       if (slowT > 1.5 && lvl < STEPS.length - 1) perfStep(1);
@@ -2437,7 +2445,7 @@ export async function createR3D(G) {
       if (post.on && tier >= 1) post.release();
       post.on = tier < 1;
     } if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
-    { const every = tier >= 2 ? 3 : mobile ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; } // phones redraw the shadow map every other frame: half the shadow cost, and nothing you can see
+    { const every = tier >= 2 ? 3 : lean ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; }
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
@@ -2598,7 +2606,7 @@ export async function createR3D(G) {
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
     let sk = null; if (avOk && (sk = makeSkin(av, false))) { ch.root.traverse(m => { if (m.isMesh) m.visible = false; }); pScene.add(sk.root); sk.update(ch, 0); sk.root.updateMatrixWorld(true); }
     if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
-    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { samples: mobile ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
+    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
     pScene.remove(ch.root); ch.mesh.skeleton.dispose(); ch.mesh.material.dispose(); if (sk) sk.dispose();
@@ -2618,7 +2626,7 @@ export async function createR3D(G) {
     wrap.rotation.set(0.32, -0.62, id === 'blade' || id === 'bat' ? 0.62 : 0.1, 'YXZ'); pScene.add(wrap); wrap.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(wrap), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), asp = W / H, half = Math.max(sz.x / asp, sz.y) * 0.58;
     Object.assign(iCam, { left: -half * asp, right: half * asp, top: half, bottom: -half }); iCam.position.set(c.x, c.y, c.z + 10); iCam.lookAt(c); iCam.updateProjectionMatrix();
-    iRT = iRT || new T.WebGLRenderTarget(W, H, { samples: mobile ? 0 : 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
+    iRT = iRT || new T.WebGLRenderTarget(W, H, { samples: lean ? 0 : 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
     R.setRenderTarget(iRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, iCam); const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(iRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col0, al);
     pScene.remove(wrap);
     const cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H; const x = cv2.getContext('2d'), im = x.createImageData(W, H), d = im.data, gm = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2)), A = new Uint8Array(W * H);
