@@ -143,7 +143,7 @@ export async function createR3D(G) {
     }
     world = G.world; FL = G.FLOOR; pal = NATURE[FL] || NATURE[1];
     for (const c of [...land.children]) { land.remove(c); c.geometry && c.geometry.dispose(); } lidTop = lidUnder = null; for (const k in NAT) delete NAT[k];
-    for (const [, m] of props) if (m) scene.remove(m); props.clear(); structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
+    for (const [, m] of props) if (m) scene.remove(m); props.clear(); preload.length=0; structFog=-1; structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
@@ -1973,7 +1973,31 @@ export async function createR3D(G) {
     }
     if(arrivalMesh)arrivalMesh.position.set(a.x/TS,gy(a.x,a.y)-.03,a.y/TS);
   }
+  // Chunk distance controls prop visibility at fog + 8. Keep the next
+  // eight tiles synchronous (the maximum travel between scans), then
+  // spread the hidden outer ring across frames. Rebuild on every scan
+  // so teleports, fog changes and removals cannot drain a stale queue.
+  const preload=[];
+  let structFog=-1;
+  function attachStruct(o,tk){
+    const m=buildStruct(o,G)||null;
+    props.set(o,m);
+    if(!m)return null;
+    if (o.piece) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, flatP = o.type === 'plank'; m.position.set(tx + 0.5, o.piece === 'bridge' ? Math.max(hRaw(tx + 0.5, ty + 0.5), WL) : gy(tx * TS + 8, ty * TS + 8) + (flatP ? 0.02 : -0.05), ty + 0.5); if (o.type !== 'furn' || o.piece === 'fence' || o.piece === 'fgate') { tileMap.set(tk, o); built++; } }
+    else m.position.set(o.x / TS, gy(o.x, o.y) - 0.03, o.y / TS);
+    { const hs = HAND[o.piece || o.type]; if (hs && !m.userData.city) m.scale.setScalar(hs); } m.userData.o = o; scene.add(m);
+    return m;
+  }
+  function warmStructs(){
+    const until=performance.now()+1;
+    do{
+      const o=preload.pop();
+      if(!o.gone && !props.has(o))attachStruct(o,null);
+    }while(preload.length && performance.now()<until);
+  }
   function syncStructs() {
+    preload.length=0;
+    structFog=scene.fog.far;
     const objs = world.objects; for (; scanI < objs.length; scanI++) { const o = objs[scanI]; if (!NATK[o.type]) structs.push(o); }
     for (const o of structs) {
       let m = props.get(o); const tk = o.piece ? ((o.x / TS) | 0) + ',' + ((o.y / TS) | 0) : null;
@@ -1981,11 +2005,13 @@ export async function createR3D(G) {
       if (m === undefined) {
         // Keep construction neighbours and collision data independent of streaming.
         // Prebuild a ring beyond the fog so driving never hits a hard chunk boundary.
-        if (!o.piece && chunks && chunks.at(o.x/TS,o.y/TS).d > scene.fog.far+24) continue;
-        m = buildStruct(o, G) || null; props.set(o, m); if (!m) continue;
-        if (o.piece) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, flatP = o.type === 'plank'; m.position.set(tx + 0.5, o.piece === 'bridge' ? Math.max(hRaw(tx + 0.5, ty + 0.5), WL) : gy(tx * TS + 8, ty * TS + 8) + (flatP ? 0.02 : -0.05), ty + 0.5); if (o.type !== 'furn' || o.piece === 'fence' || o.piece === 'fgate') { tileMap.set(tk, o); built++; } }
-        else m.position.set(o.x / TS, gy(o.x, o.y) - 0.03, o.y / TS);
-        { const hs = HAND[o.piece || o.type]; if (hs && !m.userData.city) m.scale.setScalar(hs); } m.userData.o = o; scene.add(m);
+        if(!o.piece && chunks){
+          const distance=chunks.at(o.x/TS,o.y/TS).d;
+          if(distance>structFog+24)continue;
+          if(distance>structFog+16){preload.push(o);continue;}
+        }
+        m=attachStruct(o,tk);
+        if(!m)continue;
       }
       if (m && m.userData.span !== undefined || (m && (o.piece === 'fence'))) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, ns = isWall(tileMap.get(tx + ',' + (ty - 1))) || isWall(tileMap.get(tx + ',' + (ty + 1))), ew = isWall(tileMap.get((tx - 1) + ',' + ty)) || isWall(tileMap.get((tx + 1) + ',' + ty)); m.rotation.y = ns && !ew ? Math.PI / 2 : 0; }
     }
@@ -3137,10 +3163,11 @@ export async function createR3D(G) {
     syncArrival();
     if (turned || frame % 3 === 1) fillNature();
     // Structure preloading depends on position, never viewing direction.
-    if (frame % 8 === 2 || scanI !== world.objects.length ||
+    if (frame % 8 === 2 || scanI !== world.objects.length || scene.fog.far!==structFog ||
         Math.abs(px - structX) + Math.abs(pz - structZ) >= 8) {
       syncStructs(); structX = px; structZ = pz;
     }
+    if(preload.length)warmStructs();
     syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     // Resolve fog and camera obstructions together, including newly streamed
     // props. No second scene scan or retained references to removed meshes.

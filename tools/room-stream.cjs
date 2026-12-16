@@ -17,6 +17,10 @@ const assert=require('node:assert/strict');
    let body=await response.text();
    for(const [statement,name] of [
      ['roomFx.dispose();','cleanup'],
+     ['syncStructs();','structures'],
+     ['warmStructs();','preload'],
+     ['fillNature();','nature'],
+     ['fillGrass();','grass'],
      ['roomFx=buildRoom(v.L,tm,glowTex,v.title);','build'],
      ['people(dt, t); groundPeople(); creatures(dt, t);','actors'],
      ['if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }','render']
@@ -24,6 +28,10 @@ const assert=require('node:assert/strict');
      assert.ok(body.includes(statement),statement);
      body=body.replace(statement,`{const t0=performance.now();${statement}if(window.timing)window.timing.${name}=performance.now()-t0;}`);
    }
+   body=body.replace('function warmStructs(){',`function warmStructs(){
+     window.ringFrames=(window.ringFrames||0)+1;
+     if(preload.some(o=>o.piece || chunks.at(o.x/TS,o.y/TS).d<scene.fog.far+8))window.lateProp=true;
+   `);
    await route.fulfill({response,body});
  });
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
@@ -46,7 +54,7 @@ const assert=require('node:assert/strict');
    let prev;
    async function measure(kind,pass,phase,run){
      window.timing={kind,pass,phase};
-     if(run)run();
+     if(run){const start=performance.now();run();window.timing.action=performance.now()-start;}
      await new Promise(requestAnimationFrame);
      const now=performance.now();
      rows.push({...window.timing,ms:now-prev});
@@ -54,6 +62,12 @@ const assert=require('node:assert/strict');
    }
    await new Promise(requestAnimationFrame);
    prev=performance.now();
+   // The first exit teleports from downtown into a cold suburb. Time it
+   // separately from returning to a street already visited on foot.
+   await measure('cottage',-1,'entry',()=>ROOM.enter({o,kind:'cottage'}));
+   for(let n=1;n<6;n++)await measure('cottage',-1,'inside');
+   await measure('cottage',-1,'coldExit',()=>ROOM.leave());
+   for(let n=0;n<30;n++)await measure('cottage',-1,'street');
    for(let pass=0;pass<3;pass++){
      for(const kind of Object.keys(LAYOUTS)){
        await measure(kind,pass,'entry',()=>ROOM.enter({o,kind}));
@@ -70,13 +84,15 @@ const assert=require('node:assert/strict');
    }
    const {failures,restarts}=JSON.parse(render_game_to_text());
    const stats={};
-   for(const phase of ['entry','inside','exit']){
+   for(const phase of ['coldExit','street','entry','inside','exit']){
      const sorted=rows.filter(r=>r.phase===phase).sort((a,b)=>a.ms-b.ms);
      stats[phase]={p95:sorted[Math.floor(sorted.length*.95)].ms,worst:sorted.at(-1)};
    }
-   return {samples,failures,restarts,stats,baseline,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
+   // The warm cottage reuses the same room as the cold pass.
+   return {samples,failures,restarts,stats,baseline,ringFrames:window.ringFrames,lateProp:!!window.lateProp,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
  });
  console.log(JSON.stringify({report,errors,nav},null,2));assert.equal(nav,0);assert.equal(report.builds,report.expected);
+ assert.ok(report.ringFrames>0);assert.equal(report.lateProp,false);
  assert.deepEqual(errors,[]);assert.equal(report.failures,0);assert.equal(report.restarts,0);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
