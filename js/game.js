@@ -1,3 +1,4 @@
+import { fieldKit, recoveryCount } from './field-kit.js';
 import { droppable, streetFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
@@ -867,8 +868,9 @@ function gainXP(n) {
     chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys'); SOC.event('level', P.lvl);
   }
 }
-function give(item, n, x, y, quiet) {
+function give(item, n, x, y, quiet, batch=false) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
+  if(batch)return;
   if (!quiet) float(x + rand(-3, 3), y, item === 'coin' ? `+$${n}` : `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
   sfx(item === 'coin' ? 'coin' : 'pickup'); if (!quiet) buzz(5); renderInv();
 }
@@ -942,29 +944,54 @@ function groundAction(street=false){
   for(const q of streetItems())if(!opened(q))offer(q,'Search',q.label);
   return best;
 }
-function collectGround(q){
+function findQuantity(q){
+  return q.n+(q.model && P.stats.fieldNotes?.trait==='scout' && q.item!=='coin'?1:0);
+}
+const salvageParts={parcel:'wood',toolbox:'iron',grocery:'wood',cans:'iron',lunch:'iron',basket:'wood',satchel:'iron',books:'wood'};
+function scrapPart(q){return q.model && salvageParts[q.model];}
+function scoutStreet(kind){
+  if(FLOOR!==1 || G3.indoor || !streetCells || streetWorld!==world)return false;
+  let best=null,range=Infinity;
+  for(const cell of streetCells.values())for(const q of cell){
+    if(opened(q))continue;
+    if(kind==='food'?!FOOD[q.item]:kind!=='supply' && q.item!==kind && scrapPart(q)!==kind)continue;
+    const d=dist(P,q);
+    if(d<range){range=d;best=q;}
+  }
+  if(!best)return false;
+  fieldRoute(best,best.label+' · '+ITEM_NAMES[kind==='supply'||kind==='food'?best.item:kind],'streetFind');
+  return true;
+}
+function collectGround(q,batch=false,part=null){
   if(lootReach(q)>=26 || G3.indoor)return;
   const list=deposits(), index=list.indexOf(q);
   if(index>=0){
     list.splice(index,1); pickupArc(q.item,q);
     // Returning your own property must not farm quests or gathering XP.
     P.inv[q.item]=(P.inv[q.item]||0)+q.n;
+    if(batch)return;
     sfx('pickup'); renderInv(); save();
     toast('Picked up '+q.n+' × '+ITEM_NAMES[q.item],1300);
   }else if(q.model){
     if(lootReach(q)>=19 || !streetItems().includes(q) || opened(q))return;
     if(P.stats.openFinds?.day!==clock.day)P.stats.openFinds={day:clock.day,ids:{}};
-    P.stats.openFinds.ids[q.id]=true; pickupArc(q.item,q);
-    give(q.item,q.n,q.x,q.y-10);save();
-    toast(q.label+' · '+(q.item==='coin'?cash(q.n):ITEM_NAMES[q.item]),1400);
-  }else searchLoot(q);
+    const item=part || q.item, n=part ? 1 : findQuantity(q);
+    P.stats.openFinds.ids[q.id]=true; pickupArc(item,q);
+    give(item,n,q.x,q.y-10,false,batch);
+    const pin=markOf();
+    if(pin?.field==='streetFind' && pin.x===q.x/T && pin.y===q.y/T)setMark(null);
+    if(batch)return;
+    save();
+    toast(q.label+' · '+(q.item==='coin'?cash(n):n+' × '+ITEM_NAMES[q.item]),1400);
+  }else searchLoot(q,batch);
 }
-function searchLoot(q){
+function searchLoot(q,batch=false){
   const i=remains.indexOf(q);
   if(i<0 || lootReach(q)>=26)return;
   remains.splice(i,1); pickupArc(q.item,q);
-  give(q.item,q.n,q.x,q.y-18);
+  give(q.item,q.n,q.x,q.y-18,false,batch);
   P.stats.searched=(P.stats.searched||0)+1;
+  if(batch)return;
   toast(q.item==='coin' ? 'Found '+cash(q.n) : 'Found '+q.n+' × '+ITEM_NAMES[q.item],1300);
   save();
 }
@@ -1830,11 +1857,13 @@ function updateSurvival(dt) {
   if (P.dead) return;
   if ((indoorT -= dt) <= 0) { indoorT = 0.4; const was = indoor; indoor = checkIndoor(); if (indoor && !was) { float(P.x, P.y - 34, 'Home', '#ffd9a0', true); sfx('ui'); P.stats.homes = (P.stats.homes || 0) + 1; } }
   const tile = world.tileAt(P.x, P.y), cold = tile === SNOW && FLOOR === 1, fire = nearFire(P.x, P.y);
-  P.food = Math.max(0, P.food - dt * 0.24);
+  const trait=P.stats.fieldNotes?.trait;
+  P.food = Math.max(0, P.food - dt * (trait==='light' ? .18 : .24));
   let dw;
   if (fire) dw = 7;
   else if (clock.night) dw = FLOOR === 2 ? -0.45 : (cold ? -1.5 : -0.85) * (clock.blizzard ? 1.5 : 1);
   else dw = cold ? -0.6 : 1.4;
+  if (dw < 0 && trait==='hardy') dw *= .75;
   if (dw < 0 && P.cloak) dw *= 0.5;
   if (dw < 0 && clock.rain && !indoor) dw *= KON.own().umbrella ? 0.7 : 1.15; // rain soaks you through, unless you have an umbrella
   if (dw < 0 && P.rested) dw *= 0.6;
@@ -1862,7 +1891,7 @@ function updateSurvival(dt) {
       if (P.hp <= 0) { die(cause); return; }
     }
   } else exposureTime = 0;
-  if (P.food > 45 && P.warm > 35) P.hp = Math.min(P.maxHp, P.hp + dt * ((fire ? 2 : 0.5) * (P.rested ? 2 : 1) + (PARTY.el() === 'hydro' && performance.now() - lastHurtMs > 5000 ? 1.2 : 0)));
+  if (P.food > 45 && P.warm > 35) P.hp = Math.min(P.maxHp, P.hp + dt * ((fire ? 2 : 0.5) * (trait==='mend' ? 1.5 : 1) * (P.rested ? 2 : 1) + (PARTY.el() === 'hydro' && performance.now() - lastHurtMs > 5000 ? 1.2 : 0)));
   // grave pickup
   if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
     for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
@@ -1890,17 +1919,28 @@ function die(cause = 'Defeated') {
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
   $('#respawn').textContent = homeBed() ? 'Wake in your bed' : 'Wake at the shrine';
   const bill = FLOOR === 1 && inCityPx(P.x, P.y, 2) ? MONEY.bill(0.1, 300) : 0; if (bill) FEED.event('wasted'); // downtown, the hospital sends a bill: a tenth of your wallet, never the bank
-  const held = MATERIALS.filter(k => P.inv[k] > 0), home = homeBed() ? 'your bed' : 'the shrine';
+  const held = MATERIALS.filter(k => P.inv[k] > recoveryCount(P.stats,k,P.inv[k])), home = homeBed() ? 'your bed' : 'the shrine';
   $('#recoverRoute').hidden = !held.length && !grave;
   $('#routeBag').checked = !markOf();
   $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay ${grave ? 'at the previous grave' : 'where you were defeated'}.</b> Walk over the marker to collect them.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
     <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${BLADES[P.blade]}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
     <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
+  const key=P.stats.fieldNotes?.protected;
+  if(MATERIALS.includes(key) && P.inv[key]>0){
+    const text=document.createElement('div');
+    text.textContent='Journal · Keep '+recoveryCount(P.stats,key,P.inv[key])+' × '+ITEM_NAMES[key]+' when you wake.';
+    $('#deadInfo').append(text);
+  }
   setTimeout(() => $('#dead').classList.add('on'), 700);
 }
 $('#respawn').addEventListener('click', () => {
   const items = {}; let any = false;
-  for (const k of MATERIALS) if (P.inv[k]) { items[k] = P.inv[k]; P.inv[k] = 0; any = true; }
+  for (const k of MATERIALS) if (P.inv[k]) {
+    const keep=recoveryCount(P.stats,k,P.inv[k]);
+    if(P.inv[k]>keep){items[k]=P.inv[k]-keep;any=true;}
+    P.inv[k]=keep;
+    if(keep)delete P.stats.fieldNotes.protected;
+  }
   if (any) {
     if (grave) { for (const [k, v] of Object.entries(items)) grave.items[k] = (grave.items[k] || 0) + v; }
     else { grave = { type: 'grave', x: P.x, y: P.y, r: 0, solid: false, items }; world.add(grave); }
@@ -2304,7 +2344,7 @@ function openChest(w) { transfer = 'all'; $('#transferNote').textContent = ''; c
 function renderChest() {
   if (!chestOpen) return;
   $('#transfer').innerHTML = selectors('transfer',transfer,[['one','One'],['half','Half'],['all','Stack']]);
-  $('#chestbox [data-stack="store"]').disabled = !ITEMS.some(k=>chestOpen.inv[k]>0 && P.inv[k]>0);
+  $('#chestbox [data-stack="store"]').disabled = !ITEMS.some(k=>chestOpen.inv[k]>0 && P.inv[k]>0 && !P.stats.fieldNotes?.stars?.[k]);
   $('#chestbox [data-stack="take"]').disabled = !ITEMS.some(k=>chestOpen.inv[k]>0);
   const row = (inv, act) => ITEMS.filter(k => inv[k] > 0).map(k => `<button class="slot" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}</span><b>${inv[k]}</b></button>`).join('');
   $('#chestIn').innerHTML = row(chestOpen.inv, 'take') || '<i>Empty. Tap something in your bag to store it.</i>';
@@ -2317,7 +2357,7 @@ $('#chestbox').addEventListener('click', e => {
   const d = b.dataset;
   if (d.view === 'transfer') { transfer = d.value; renderChest(); return; }
   const take = !!d.take || d.stack === 'take', from = take ? chestOpen.inv : P.inv, to = take ? P.inv : chestOpen.inv;
-  const keys = d.stack ? ITEMS.filter(k=>take || to[k]>0) : [d.take || d.store];
+  const keys = d.stack ? ITEMS.filter(k=>take || (to[k]>0 && !P.stats.fieldNotes?.stars?.[k])) : [d.take || d.store];
   let moved = 0;
   for (const k of keys) {
     if (!(from[k]>0)) continue;
@@ -4018,11 +4058,38 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100)).toFixed(1) + '%';
 const img = (k, cls = 'pix') => `<img class="${cls}" src="${ICON_URL[k]}" alt="">`;
 const gearReady = () => RECIPES.filter(r => r.once && canCraft(r)).length;
+function reachableCargo(){
+  if(FLOOR!==1 || G3.indoor || P.pk || P.dead || P.swim)return null;
+  let car=P.car;
+  if(car && Math.abs(car.v)>.5)return null;
+  if(!car)nearObjects(P.x,P.y,34,o=>{
+    if(!o.gone && o.type==='car' && o.mine && dist(P,o)<34 && (!car || dist(P,o)<dist(P,car)))car=o;
+  });
+  if(!car?.mine || car.bike || car.boat || car.air || car.courtesy)return null;
+  const model=car.model;
+  const inv=((P.stats.cargo ||= {})['car/'+model] ||= {});
+  return {inv,label:CAR_NAME[model]||'Car',limit:/truck|van/.test(model)?650:/suv/.test(model)?480:320};
+}
+function nearbyStacks(){
+  if(G3.indoor || lootReach(P)!==0 || BUS.riding || CAB.riding || MONO.riding || BALLOON.riding || WHEEL.riding)return [];
+  const list=[];
+  for(const q of remains)if(lootReach(q)<26)list.push({q,label:q.body?'Pockets':'Remains'});
+  for(const q of deposits())if(lootReach(q)<26)list.push({q,label:'Dropped stack'});
+  for(const q of streetItems())if(!opened(q) && lootReach(q)<19)list.push({q,label:q.label});
+  return list.sort((a,b)=>lootReach(a.q)-lootReach(b.q));
+}
+function rinsing(){
+  return clock.rain && !G3.indoor && !P.car && !BUS.riding && !CAB.riding && !MONO.riding && !KON.own().umbrella;
+}
+const fieldPanel=fieldKit({P,names:ITEM_NAMES,icons:ICON_URL,materials:MATERIALS,nearby:nearbyStacks,
+  collect:collectGround,quantity:findQuantity,route:scoutStreet,scrap:scrapPart,trunk:reachableCargo,day:()=>clock.day,life:()=>LIFE.needs(),
+  weather:()=>G3.indoor?'Under shelter':rinsing()?'Rain · rinses grime up to 60%':P.car?'Inside vehicle':clock.rain?'Sheltered from rain':clock.night?'Night watch':'Daylight',
+  save,sfx,refresh:top=>{if(top)$('#tabbody').scrollTop=0;renderInv();renderBag();}});
 function toggleBag(open) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { pauseForMenu(); itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
+  if (on) { pauseForMenu(); fieldPanel.reset(); itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
 }
 function openRecipe(id) {
   closeJournal(); craftFilter = 'all'; craftSel = id;
@@ -4099,9 +4166,12 @@ const MENU = {
     </div></div>`;
   },
   items() {
+    const kinds = ITEMS.filter(k => P.inv[k] > 0).length;
+    const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['food','Food'],['parts','Materials'],['field','Field']]);
+    if(bagView==='field')return tabs+fieldPanel.view();
     const order = ITEMS.filter(k => bagView === 'all' || (bagView === 'held' ? P.inv[k]>0 : bagView === 'food' ? FOOD[k] : RECIPES.some(r=>r.cost[k]))).sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
     if (!order.includes(itemSel)) itemSel = order[0] || null;
-    const tiles = order.map(k => `<button class="itile r${ITEM_TIER[k] || 1} ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''}" data-item="${k}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
+    const tiles = order.map(k => `<button class="itile r${ITEM_TIER[k] || 1} ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''}" data-item="${k}">${img(k)}<span>${P.stats.fieldNotes?.stars?.[k]?'★ ':''}${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
     let det = '<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
@@ -4110,11 +4180,10 @@ const MENU = {
       const delta = food && [Math.min(100-P.food,Math.round(food[0]*bonus)),Math.min(P.maxHp-P.hp,food[1]>0?Math.round(food[1]*bonus):food[1]),Math.min(100-P.warm,food[3]||0)];
       const effect = food && delta.map((d,i)=>Math.round(d) ? (d>0?'+':'')+Math.round(d)+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
-      <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
+      <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button><button data-field="star/${itemSel}" aria-pressed="${!!P.stats.fieldNotes?.stars?.[itemSel]}">${P.stats.fieldNotes?.stars?.[itemSel]?'★ Starred':'☆ Star'}</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
-    const kinds = ITEMS.filter(k => P.inv[k] > 0).length;
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
-    return `${selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['food','Food'],['parts','Materials']])}${recipeCard()}${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
+    return `${tabs}${recipeCard()}${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -4208,6 +4277,7 @@ $('#tabbody').addEventListener('click', e => {
   const b = t.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if(d.field){fieldPanel.click(d.field);return;}
   if (d.view) {
     if (d.view === 'items') bagView = d.value;
     if (d.view === 'feats') featView = d.value;
@@ -4576,7 +4646,7 @@ function updateClock(dt) {
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;

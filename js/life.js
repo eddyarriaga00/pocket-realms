@@ -149,6 +149,7 @@ export function initLife(api) {
   /* ---------- the clock ---------- */
   function tick(dt, st) { const s = L();
     const busy = st.fight ? 1.8 : st.run ? 1.3 : 1; if (!st.paused) { add('nrg', -dt * 0.045 * busy); add('hyg', -dt * 0.03 * (st.fight ? 2 : 1)); add('fun', -dt * 0.032 * (st.home ? 0.5 : 1)); }
+    if(st.rain && !st.paused && !st.swim && s.hyg<60)add('hyg',Math.min(60-s.hyg,dt*.32));
     if (st.swim) add('hyg', dt * 0.6 * (s.hyg < 60 ? 1 : 0)); if (st.drive) add('fun', dt * 0.12); if (st.dance) add('fun', dt * 0.5);
     if (s.fresh > 0) s.fresh = Math.max(0, s.fresh - dt);
     for (const [k, , , , tip] of NEEDS) { if (k === 'food') continue; if (s[k] < 18) warn(k, `${NEEDS.find(n => n[0] === k)[2]} ${tip}`); else if (s[k] > 40) s.warned[k] = 0; }
