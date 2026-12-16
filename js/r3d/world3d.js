@@ -2670,6 +2670,27 @@ export async function createR3D(G) {
   }
 
   let last = performance.now(), first = true;
+  const shadowRight = new T.Vector3(), shadowUp = new T.Vector3(), shadowMove = new T.Vector3();
+  function followSun() {
+    const target = sun.target.position;
+    if (sun.castShadow && (R.shadowMap.autoUpdate || R.shadowMap.needsUpdate)) {
+      // Snap travel in the light's image plane. Use the previous center as
+      // origin so rotation of the sun doesn't sweep a distant grid over town.
+      const sh = sun.shadow, camera = sh.camera;
+      const width = (camera.right-camera.left)/sh.mapSize.x;
+      const height = (camera.top-camera.bottom)/sh.mapSize.y;
+      shadowRight.crossVectors(camera.up,sunDir).normalize();
+      shadowUp.crossVectors(sunDir,shadowRight);
+      shadowMove.set(tgt.x,0,tgt.z).sub(target);
+      const x = shadowMove.dot(shadowRight), y = shadowMove.dot(shadowUp);
+      target.set(tgt.x,0,tgt.z)
+        .addScaledVector(shadowRight,Math.round(x/width)*width-x)
+        .addScaledVector(shadowUp,Math.round(y/height)*height-y);
+    } else if (!sun.castShadow) {
+      target.set(tgt.x,0,tgt.z);
+    }
+    sun.position.copy(target).addScaledVector(sunDir,60);
+  }
   const moonDir = new T.Vector3(-.45,.8,.35).normalize();
   const moonLight = new T.Color('#8fa8ff');
   const _sv = new T.Vector3(), sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
@@ -2978,7 +2999,7 @@ export async function createR3D(G) {
       sunDir.set(Math.cos(phase)*.85, .3 + Math.sin(phase)*.85, .5).normalize();
       if (daylight < 1) sunDir.lerp(moonDir, 1-daylight).normalize();
     } else sunDir.copy(moonDir);
-    const sxz = Math.round(tgt.x), szz = Math.round(tgt.z); sun.target.position.set(sxz, 0, szz); sun.position.set(sxz + sunDir.x * 60, sunDir.y * 60, szz + sunDir.z * 60);
+    followSun();
     sC(sun.color, .55 + ar*.45, .5 + ag*.48, .45 + ab*.5);
     sun.color.lerp(moonLight, 1-daylight);
     sun.intensity = .75 + daylight*(2.25*lum*lum - .15);

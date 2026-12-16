@@ -124,6 +124,31 @@ const assert=require('node:assert/strict');
  assert.ok(reflections.every(s=>!s.missing));
  assert.ok(reflections.some(s=>s.seen && s.drawn<s.eligible));
  await p.screenshot({path:'/tmp/'+label+'street.png'});
+ // Under a stationary moon, a fixed point should move by whole texels
+ // in the shadow map even as the player crosses world tile boundaries.
+ const travel=await p.evaluate(async()=>{
+   const player=__game.P,{x,y}=player,sh=light().shadow;
+   const point=__r3.camera.position.clone();
+   let lastX,lastY,drift=0,range=0;
+   try{
+     for(let i=0;i<18;i++){
+       player.x=x+i*3;
+       player.y=y+i*1.5;
+       await new Promise(requestAnimationFrame);
+       point.set(x/16,0,y/16).applyMatrix4(sh.matrix);
+       const u=point.x*sh.map.width,v=point.y*sh.map.height;
+       if(i){
+         const dx=u-lastX,dy=v-lastY;
+         drift=Math.max(drift,Math.abs(dx-Math.round(dx)),Math.abs(dy-Math.round(dy)));
+         range+=Math.abs(dx)+Math.abs(dy);
+       }
+       lastX=u;lastY=v;
+     }
+     return {drift,range};
+   }finally{player.x=x;player.y=y;}
+ });
+ console.log('Shadow travel',travel);
+ assert.ok(travel.range>10 && travel.drift<.001);
  // Sample both sides of each handoff with the same weather and camera.
  const edges=await p.evaluate(async()=>{
    const c=__game.clock, original=Object.getOwnPropertyDescriptor(c,'t');
