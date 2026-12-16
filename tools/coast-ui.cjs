@@ -3,7 +3,8 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   try {
-    const p = await browser.newPage({isMobile:true, hasTouch:true, viewport:{width:390,height:844}});
+    // The service worker can claim HTTPS pages before the game.js test hook runs.
+    const p = await browser.newPage({serviceWorkers:'block', isMobile:true, hasTouch:true, viewport:{width:390,height:844}});
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
     await p.route('**/world3d.js*', r => r.fulfill({contentType:'text/javascript', body:'export function createR3D(){return new Promise(()=>{})}'}));
