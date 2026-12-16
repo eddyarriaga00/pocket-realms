@@ -62,7 +62,7 @@ export function createSky(rnd) {
   const stormTint = new T.Color('#7587af');
   const blush = new T.Color('#ffb08a');
   const wind = new T.Vector2();
-  function weather(clock, floor, day, night, dt, gentle) {
+  function weather(clock, floor, day, night, dt, gentle, daylight = day ? 1 : 0, disk = 1) {
     const rain = clock.blizzard ? 1 : (clock.intensity || 0);
     const cover = floor === 2 ? .25 : floor === 5 ? .35 : clock.fog ? .77 : .5;
     skyU.uCov.value = cover + (1-cover)*rain;
@@ -73,9 +73,9 @@ export function createSky(rnd) {
     wind.x += (-Math.sin(angle)*speed-wind.x)*Math.min(1,dt*1.5);
     wind.y += ( Math.cos(angle)*speed-wind.y)*Math.min(1,dt*1.5);
     skyU.uDrift.value.addScaledVector(wind,dt);
-    const warmth = day ? Math.max(0,1-Math.abs(clock.t-.34)/.3) : 0;
-    const sunset = day ? (1-warmth)**3*(1-rain) : 0;
-    skyU.uSun.value.lerp(blush,sunset*.8).multiplyScalar(1-rain*.89);
+    const warmth = Math.max(0,1-Math.abs(clock.t-.34)/.3);
+    const sunset = daylight*(1-warmth)**3*(1-rain);
+    skyU.uSun.value.lerp(blush,sunset*.8).multiplyScalar(disk*(1-rain*.89));
     skyU.uCl.value.lerp(blush,sunset*.42).lerp(stormTint,rain*.55);
     skyU.uCs.value.multiplyScalar(1-rain*.28);
     reflection.uHorizon.value.copy(skyU.uHor.value).lerp(blush,sunset*.24);

@@ -64,6 +64,34 @@ const assert=require('node:assert/strict');
  assert.equal(scenes[3].moon,1);
  assert.equal(scenes[1].moon,0);
  assert.ok(scenes.some(s=>s.contacts>0));
+ // Sample both sides of each handoff with the same weather and camera.
+ const edges=await p.evaluate(async()=>{
+   const c=__game.clock, original=Object.getOwnPropertyDescriptor(c,'t');
+   const sky=__r3.scene.children.find(o=>o.material?.uniforms?.uCov).material.uniforms;
+   const results=[];
+   let time=c.t;
+   Object.defineProperty(c,'t',{configurable:true,get:()=>time,set:()=>{}});
+   try{
+     for(const boundary of [.04,.64]){
+       const pair=[];
+       for(const delta of [-.0001,.0001]){
+         time=boundary+delta;
+         for(let i=0;i<3;i++){
+           c.intensity=0;
+           await new Promise(requestAnimationFrame);
+         }
+         const sun=light();
+         pair.push({direction:sky.uSunDir.value.toArray(),disk:sky.uSun.value.toArray(),
+           key:sun.color.toArray().map(x=>x*sun.intensity)});
+       }
+       const diff=k=>Math.max(...pair[0][k].map((x,i)=>Math.abs(x-pair[1][k][i])));
+       results.push({boundary,direction:diff('direction'),key:diff('key'),disk:diff('disk')});
+     }
+   }finally{Object.defineProperty(c,'t',original)}
+   return results;
+ });
+ console.log('Twilight',edges);
+ for(const e of edges)assert.ok(e.direction<.04 && e.key<.03 && e.disk<.02);
  assert.deepEqual(errors,[]);
  assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
  }finally{await b.close()}

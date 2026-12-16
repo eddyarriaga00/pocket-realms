@@ -2671,6 +2671,8 @@ export async function createR3D(G) {
   }
 
   let last = performance.now(), first = true;
+  const moonDir = new T.Vector3(-.45,.8,.35).normalize();
+  const moonLight = new T.Color('#8fa8ff');
   const _sv = new T.Vector3(), sunDir = new T.Vector3(), cTop = new T.Color(), cHor = new T.Color(), cA = new T.Color();
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -2953,11 +2955,21 @@ export async function createR3D(G) {
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;
-    const dp = (cl.t - 0.04) / 0.6, day = dp > 0 && dp < 1;
-    if (day) sunDir.set(Math.cos(Math.PI * dp) * 0.85, 0.3 + Math.sin(Math.PI * dp) * 0.85, 0.5).normalize(); else sunDir.set(-0.45, 0.8, 0.35).normalize();
+    // One shadow light serves both celestial bodies. Hide the disk while
+    // the light crosses the sky, blending its colour and bounce in linear space.
+    const horizon = Math.min(cl.t - .04, .64 - cl.t), day = horizon > 0;
+    const daylight = T.MathUtils.smoothstep(horizon, -.014, .014);
+    const disk = T.MathUtils.smoothstep(Math.abs(horizon), .014, .024);
+    if (daylight > 0) {
+      const phase = Math.PI * clamp((cl.t - .04) / .6);
+      sunDir.set(Math.cos(phase)*.85, .3 + Math.sin(phase)*.85, .5).normalize();
+      if (daylight < 1) sunDir.lerp(moonDir, 1-daylight).normalize();
+    } else sunDir.copy(moonDir);
     const sxz = Math.round(tgt.x), szz = Math.round(tgt.z); sun.target.position.set(sxz, 0, szz); sun.position.set(sxz + sunDir.x * 60, sunDir.y * 60, szz + sunDir.z * 60);
-    if (day) sC(sun.color, 0.55 + ar * 0.45, 0.5 + ag * 0.48, 0.45 + ab * 0.5); else sun.color.set('#8fa8ff'); sun.intensity = day ? 0.6 + 2.25 * lum * lum : 0.75;
-    sC(hemi.color, (ar * 0.85 + 0.15) * 0.9, (ag * 0.85 + 0.15) * 0.96, (ab * 0.85 + 0.15) * 1.08); sC(hemi.groundColor, ar * 0.6, ag * 0.58, ab * 0.55); hemi.intensity = (day ? 1.08 : 1.3) + nightK * 1.5; // a cooler, lower fill by day so the sun's shadows read
+    sC(sun.color, .55 + ar*.45, .5 + ag*.48, .45 + ab*.5);
+    sun.color.lerp(moonLight, 1-daylight);
+    sun.intensity = .75 + daylight*(2.25*lum*lum - .15);
+    sC(hemi.color, (ar * 0.85 + 0.15) * 0.9, (ag * 0.85 + 0.15) * 0.96, (ab * 0.85 + 0.15) * 1.08); sC(hemi.groundColor, ar * 0.6, ag * 0.58, ab * 0.55); hemi.intensity = (1.3 - .22*daylight) + nightK * 1.5; // a cooler, lower fill by day so the sun's shadows read
     { const Cc = world.town && world.town.city; cityK = Cc ? clamp((Cc.EXT * 1.5 - Math.hypot(px - Cc.si, pz - Cc.sj)) / (Cc.EXT * 0.5)) : 0; hemi.intensity *= 1 - 0.4 * nightK * cityK; } // the city at night is darker, so its own lights carry it
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
     cTop.multiply(cA).lerp(colOf('#1b095c'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#743492'), nk * 0.35); if (FL === 1) cHor.lerp(colOf('#ff8678'), Math.max(0, 1 - Math.abs(nightK - 0.5) * 2) * 0.72);
@@ -2975,11 +2987,11 @@ export async function createR3D(G) {
     skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75);
     skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cloudShade.copy(cTop).multiplyScalar(.7), nk*.85);
     const weatherDt = G.streetPaused ? 0 : dt;
-    weather(cl, FL, day, nightK, weatherDt, G.gentle);
+    weather(cl, FL, day, nightK, weatherDt, G.gentle, daylight, disk);
     updateStreetWind(cl, weatherDt);
     if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
       const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;
-      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }
+      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * disk * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
