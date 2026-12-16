@@ -190,10 +190,19 @@ const assert=require('node:assert/strict');
      clock.t=.18;
      const onset=await wait((k,v)=>v && k>.08);
      const wet=await wait(k=>k>.36);
+     // Reverse the forecast while rain is visible. Measure actual ribbon
+     // tilt rather than the clock, which changes direction immediately.
+     const tilt=()=>pos.getX(2)-pos.getX(0);
+     const before=tilt(),direction=clock.front.direction;
+     clock.front.direction=(direction+4)%8;
+     await new Promise(requestAnimationFrame);
+     const first=tilt();
+     await wait(()=>tilt()*before<0);
+     const reversed=tilt();
      clock.t=.34;
      const clearing=await wait(k=>k<.24);
      const dry=await wait((k,v)=>!v);
-     return {onset,wet,clearing,dry};
+     return {onset,wet,clearing,dry,before,first,reversed};
    } finally {gl.bufferSubData=upload;}
  });
  console.log('Shower',shower);
@@ -204,6 +213,7 @@ const assert=require('node:assert/strict');
  }
  assert.ok(shower.onset.alpha>0 && shower.onset.alpha<1);
  assert.equal(shower.wet.alpha,0);
+ assert.ok(shower.before*shower.first>0 && shower.before*shower.reversed<0);
  assert.ok(shower.clearing.alpha>0 && shower.clearing.alpha<1);
  assert.ok(shower.dry.alpha>.94);
  assert.deepEqual(errors,[]);

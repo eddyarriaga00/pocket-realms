@@ -2409,12 +2409,21 @@ export async function createR3D(G) {
   const splM = new T.InstancedMesh(new T.RingGeometry(0.55, 1, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), RSPL);
   splM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(RSPL * 3), 3); splM.frustumCulled = false; splM.count = 0; fx.add(splM);
   const spl = Array.from({ length: RSPL }, () => ({ x: 0, y: 0, z: 0, t: 1 })); let splI = 0, rainK = 0; const _sm = new T.Matrix4(), _rsc = new T.Color();
+  // Ease the horizontal velocity just like the clouds. Blending vectors
+  // lets opposing fronts pass through calm without a sudden half-turn.
+  const streetWind = new T.Vector2();
+  function updateStreetWind(clock, dt) {
+    const angle = (clock.front?.direction ?? 0) * Math.PI/4;
+    const speed = clock.wind ?? 1, blend = Math.min(1, dt*1.5);
+    streetWind.x += ( Math.sin(angle)*speed - streetWind.x)*blend;
+    streetWind.y += (-Math.cos(angle)*speed - streetWind.y)*blend;
+  }
   function rainTick(dt, t, put) {
     const on = !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
     rainL.visible = rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
     const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
-    const wind = (G.clock.wind ?? 1) * (1 + .25 * Math.sin(t * 1.7)), angle = (G.clock.front?.direction || 0) * Math.PI/4;
-    const wx2 = wind * Math.sin(angle), wz2 = -wind * Math.cos(angle), len = .33 + .43*rainK, sp = 14 + 10*rainK;
+    const gust = 1 + .25 * Math.sin(t * 1.7);
+    const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = 14 + 10*rainK;
     const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
     for (let i = 0; i < live; i++) { const d = drops[i], o = i * 12;
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
@@ -2463,8 +2472,8 @@ export async function createR3D(G) {
       const step=G.streetPaused?0:dt*(G.gentle ? .32 : 1);
       blossomTime+=step;
       const b=blossomTime, gust=Math.pow(.5+.5*Math.sin(b*.63),4);
-      const drift=(cl.wind??1)*(.4+.56*gust), angle=(cl.front?.direction || 0)*Math.PI/4;
-      const dx=drift*Math.sin(angle), dz=-drift*Math.cos(angle);
+      const drift=.4+.56*gust;
+      const dx=drift*streetWind.x, dz=drift*streetWind.y;
       for (let i=0;i<(G.gentle?42:110);i++) {
         const w=petals[i], phase=b*(.85+.12*(i%6))+w.p;
         w.y-=(.42+.045*(i%7)-.24*gust*Math.sin(phase))*step;
@@ -2965,7 +2974,9 @@ export async function createR3D(G) {
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45); if (farMesh) farMesh.visible = !(G.home || G.kon || G.room || G.sub);
     skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75);
     skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cloudShade.copy(cTop).multiplyScalar(.7), nk*.85);
-    weather(cl, FL, day, nightK, G.streetPaused ? 0 : dt, G.gentle);
+    const weatherDt = G.streetPaused ? 0 : dt;
+    weather(cl, FL, day, nightK, weatherDt, G.gentle);
+    updateStreetWind(cl, weatherDt);
     if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
       const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;
       sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }
