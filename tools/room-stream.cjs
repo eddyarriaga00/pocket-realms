@@ -33,6 +33,17 @@ const assert=require('node:assert/strict');
      runFrame=meter('totalCPU',runFrame);
    `});
  });
+ // Count only atlas writes, not unrelated canvases used for actor textures.
+ await p.route('**/map.js*',async route=>{
+   const response=await route.fetch();
+   const body=(await response.text()).replace('x.putImageData(im,x0,y0);',`
+     if(window.timing){
+       window.timing.atlasWrites=(window.timing.atlasWrites||0)+1;
+       window.timing.atlasPixels=(window.timing.atlasPixels||0)+width*height;
+     }
+     x.putImageData(im,x0,y0);`);
+   await route.fulfill({response,body});
+ });
  // Test-only CPU markers. Keep renderer telemetry out of shipping builds.
  await p.route('**/world3d.js*',async route=>{
    const response=await route.fetch();
@@ -111,9 +122,17 @@ const assert=require('node:assert/strict');
      stats[phase]={p95:sorted[Math.floor(sorted.length*.95)].ms,worst:sorted.at(-1)};
    }
    // The warm cottage reuses the same room as the cold pass.
-   return {samples,failures,restarts,stats,baseline,reused:window.reused||0,ringFrames:window.ringFrames,lateProp:!!window.lateProp,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
+   const indoor=rows.filter(r=>r.phase==='inside'||r.phase==='entry');
+   const staging={
+     writes:indoor.reduce((n,r)=>n+(r.atlasWrites||0),0),
+     peak:Math.max(...indoor.map(r=>r.atlasPixels||0)),
+     coldPixels:stats.coldExit.worst.atlasPixels||0
+   };
+   return {samples,failures,restarts,stats,baseline,staging,reused:window.reused||0,ringFrames:window.ringFrames,lateProp:!!window.lateProp,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
  });
  console.log(JSON.stringify({report,errors,nav},null,2));assert.equal(nav,0);assert.equal(report.builds,report.expected);
+ assert.ok(report.staging.peak<=128*128,'More than one minimap block staged per frame');
+ assert.ok(report.staging.writes+report.staging.coldPixels>0,'Atlas instrumentation missing');
  assert.ok(report.ringFrames>0);assert.equal(report.lateProp,false);
  assert.deepEqual(errors,[]);assert.equal(report.failures,0);assert.equal(report.restarts,0);
  }finally{await browser.close();}

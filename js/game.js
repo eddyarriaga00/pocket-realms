@@ -6157,7 +6157,7 @@ function releaseAtlas() {
   releaseMapCanvas();
   releaseFog();
   MAP.base?.release();
-  MAP.base = MAP.baseW = null;
+  MAP.base = MAP.baseW = preparedDoor = null;
 }
 addEventListener('pagehide', releaseAtlas);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAtlas(); });
@@ -6801,7 +6801,7 @@ function loop(now) {
     }
   }
 }
-let nextDeparturePrep = 0;
+let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
@@ -6843,12 +6843,19 @@ function runFrame(now) {
   // spare time too, but never rebuild an atlas under a menu or in the background.
   const staging=paused && (talkNpc || cine || CUTS.on);
   if (started && (!paused || staging) && !covered && !traveling && !warpTarget && !SET.saver &&
-      !P.dead && (!P.car || Math.abs(P.car.v)<40) && MAP.baseW===world && MAP.base &&
-      now>=nextDeparturePrep && performance.now()-frameStart<(staging ? 26 : 18)) {
-    // One job per opportunity. Give map coverage priority over texture uploads.
-    const origin=ROOM.inside?ROOM.out:HOME.inside?HOME.out:P;
-    const prepared=MAP.base.prepareOne(origin.x/T,origin.y/T,26,26) || r3?.stageCitySign?.();
-    nextDeparturePrep=now+(prepared ? 80 : 350);
+      !P.dead && (!P.car || Math.abs(P.car.v)<40) && MAP.baseW===world && MAP.base) {
+    // A building visit has its own door object. Warm the visible street
+    // before its outer margin. Never wait for an unrelated sign cooldown
+    // or put two atlas uploads on one frame.
+    const door=ROOM.inside?ROOM.out:HOME.inside?HOME.out:null;
+    const elapsed=performance.now()-frameStart;
+    if(door && door!==preparedDoor){
+      if(elapsed<13 && !MAP.base.prepareOne(door.x/T,door.y/T,20,20))preparedDoor=door;
+    }else if(now>=nextDeparturePrep && elapsed<(staging ? 26 : 18)){
+      const origin=door||P;
+      const prepared=MAP.base.prepareOne(origin.x/T,origin.y/T,26,26) || r3?.stageCitySign?.();
+      nextDeparturePrep=now+(prepared ? 80 : 350);
+    }
   }
   if (atlas && now >= mapAt) {
     drawBigMap(); mapAt = now + (MAP.ptr.size ? 32 : 125);
