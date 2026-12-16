@@ -1,5 +1,6 @@
 import { installOptions } from './options.js';
 import { chooseJourney } from './title.js';
+import {cityWatch} from './watch.js';
 import {dashboard} from './dashboard.js';
 import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
@@ -122,7 +123,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.22.0';
+const VERSION_LINE = 'PocketRealms v2.23.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1809,6 +1810,7 @@ function useAction() {
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
   if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
+  if(!boss && FLOOR===1){ const a=WATCH.action(); if(a && useOk(a))return a; }
   if(!boss && FLOOR===1){ const a=RELAY.action(); if(a && useOk(a))return a; }
   if (P.car && !P.car.loan && !P.car.bike && !P.car.boat && TUNE.near()) { const _a = { k: 'Tune' }; if (useOk(_a)) return _a; }
   if (WASH.busy) { const _a = { k: 'Washing', sub: 'Sit tight' }; if (useOk(_a)) return _a; }
@@ -1871,6 +1873,7 @@ function useAction() {
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.watch){openPhone();WATCH.open(a.watch);phoneView('streets');return;}
   if(a.relay){a.relay();return;}
   if (KON.inside && KON.use(a)) return;
   if (SUB.inside && SUB.use(a)) return;
@@ -4589,7 +4592,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -5019,6 +5022,13 @@ const WANTED = initWanted({ P, T, sfx, siren, rotor, indoor: () => indoor, ahead
 city: () => world.town && world.town.city, roadSpot: (lo, hi) => roadSpot(lo, hi), blocked: (x, y, r) => blocked(x, y, r), carHurt: (c, n) => carHurt(c, n), shake: k => shake(k), road: (x, y) => { const r = world.road && world.road[((y / T) | 0) * N + ((x / T) | 0)]; return r === 3 || r === 4; },   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
   teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; FEED.event('busted'); if (HEIST.run) HEIST.fail('Busted. The cash went into evidence.'); } });
+const WATCH=cityWatch({
+  P,T,clock,wanted:WANTED,chat,sfx,save,esc,notice:$('#patrolNotice'),toast,time:gameTime,
+  outdoors:()=>started && FLOOR===1 && !P.dead && !traveling && !G3.indoor,
+  busy:()=>RACE.on || HEIST.run || boss || trial || duel || raid,
+  city:()=>FLOOR===1 && world.town?.city,
+  street:(x,y)=>WORK.street(x,y),report:()=>r3?.streetReport?.(),places:gpsPlaces,mark:setMark
+});
 const WASH = initWash({ P, T, N, sfx, toast, banner, float, burst, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, wanted: WANTED,
   feed: k => FEED.event(k), keep: c => { const m = { model: c.model, hue: c.hue, mods: { ...(c.mods || {}) } }; P.stats.myCar = m; ownedCar(m, true); },
   clear: sp => nearObjects(sp.x * T, sp.y * T, 4 * T, o => { if (o.type === 'car' && !o.mine && Math.abs(o.y - sp.y * T) < 3.6 * T) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }) });
@@ -5217,6 +5227,7 @@ function gpsTick(dt) {
 }
 let leaveLobby;
 const APPS = {
+  streets:['City Watch','map','#5196ff,#4251be',null],
   lobby: ['Public Chat','chat','#48dbe6,#5362e6',null],
   account: ['Account','me','#ffac70,#d5569c',null],
   relay:['Relay','car','#ffa85e,#ff507d',null],
@@ -5232,7 +5243,7 @@ const APPS = {
   echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
 const HOME_APPS = ['shop', 'daily', 'pass', 'spire', 'feed', 'texts', 'gliders', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'guide', 'work', 'biz', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
-const PHONE_GROUPS = [['Today', ['lobby','account','relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
+const PHONE_GROUPS = [['Today', ['lobby','account','relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['streets','shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
 const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]).slice(0, 4); } catch { return []; } };
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
@@ -5279,6 +5290,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; phoneView(null); $('#phone').classList.remove('open'); resetTiming(); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui'); if (k !== 'snd' && !DOCK_APPS.includes(k)) { try { localStorage.setItem('pocketrealms.phrecent', JSON.stringify([k, ...phRecent().filter(q => q !== k)].slice(0, 4))); } catch {} }
+  if (k==='streets') {WATCH.open(null);phoneView(k);return;}
   if (k === 'account') { openAccount(); return; }
   if (k === 'lobby' || k === 'relay' || k === 'echo' || k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
@@ -5302,6 +5314,12 @@ const { recordHunt, echoView, echoAct, echoTick } = initEcho({
   P, T, npcs: () => npcs, floor: () => FLOOR, markOf: () => markOf(), setMark, save, gainXP, toast, sfx
 });
 function renderPhoneApp() {
+  if(phView==='streets'){
+    $('#phTitle').textContent='City Watch';
+    $('#phBody').innerHTML=WATCH.view();
+    $('#phApp').scrollTop=0;
+    return;
+  }
   if (phView === 'lobby') {
     $('#phTitle').textContent = 'Public Chat';
     leaveLobby ||= openLobby($('#phBody'));
@@ -5346,6 +5364,11 @@ $('#phone').addEventListener('click', e => {
   const echo = t.closest('[data-echo]');
   if (phView === 'echo' && echo) { if (echoAct(echo.dataset.echo)) closePhone(); else renderPhoneApp(); return; }
   const tx = t.closest('[data-tx]'); if (tx) { TX.act(tx.dataset.tx); renderPhoneApp(); return; }
+  if(phView==='streets' && t.closest('[data-watch]')){
+    sfx('ui');
+    if(WATCH.click(t.closest('[data-watch]').dataset.watch))closePhone();else renderPhoneApp();
+    return;
+  }
   if(phView==='relay' && t.closest('[data-relay]')){
     sfx('ui');
     if(RELAY.click(t.closest('[data-relay]').dataset.relay))closePhone();else renderPhoneApp();
@@ -5869,9 +5892,15 @@ function beginJourney() {
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
 const shakeNow = [0, 0];
-let redT = 0; function redLight(cop) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
-  if (cop && WANTED.stars < 1) { WANTED.crime(0.6, 'You ran a red light right in front of a police car.'); FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
-const G3 = { interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
+  if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
+const G3 = {
+  get streetPaused(){return paused || traveling || !started || P.dead;},
+  get footBeat(){return WATCH.officers;},
+  get trafficStop(){return !!WATCH.stop;},
+  get gentle(){return SET.calm || SET.reduceMotion;},
+  streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
+  interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
@@ -5967,7 +5996,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
-  safeZone:warded(),relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 function loop(now) {

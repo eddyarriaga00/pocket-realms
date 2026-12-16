@@ -129,10 +129,11 @@ export function drawThoughts({ P, T, ux, DPR, npcs, walkers, seen3, inView, toS,
     pick = { sx, cy, id, seed };
   }
   if (!P.car) npcs.forEach((n,i) => { if (seen3(n)) consider(n.x, n.y, n.id, i); });
-  walkers?.forEach((w,i) => { if (!w.hide && !w.cross && (!P.car || w.honkUntil>performance.now())) consider(w.x * T, w.z * T, '', i); });
+  walkers?.forEach((w,i) => { if (!w.hide && !w.cross?.started && (!P.car || w.honkUntil>performance.now() || w.line==='Watch it!')) consider(w.x * T, w.z * T, '', i); });
   if (!pick) return;
   const { sx, cy, id, seed } = pick;
-  const txt = P.car ? ['Hey! I’m walking here!', 'Nice ride!', 'Was that for me?', 'Easy on the horn!', 'You in a hurry?'][seed%5] : thought(id, seed, time, clock.night, wanted, P.stats, clock.rain, P.hp < P.maxHp * 0.3);
+  const streetLine=!id && walkers?.[seed]?.line;
+  const txt = streetLine==='Watch it!' ? streetLine : P.car ? ['Hey! I’m walking here!', 'Nice ride!', 'Was that for me?', 'Easy on the horn!', 'You in a hurry?'][seed%5] : streetLine || thought(id, seed, time, clock.night, wanted, P.stats, clock.rain, P.hp < P.maxHp * 0.3);
   ux.save();
   ux.scale(DPR, DPR);
   ux.font = 'bold 11px system-ui,sans-serif';
