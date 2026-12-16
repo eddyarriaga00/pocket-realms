@@ -2488,7 +2488,6 @@ export async function createR3D(G) {
         put(px,hRaw(px,pz)+w.y,pz,petalColors[i%3],-scale*(.14+.075*Math.abs(Math.sin(phase*1.6))),spin);
       }
     }
-    wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
     pg.setDrawRange(0, n);
     uploadPoints(n * stream.stride);
     pTele.begin(); pLane.begin();
@@ -2713,12 +2712,26 @@ export async function createR3D(G) {
     const t = new T.CanvasTexture(c); return t; })();
   const stkMat = new T.MeshBasicMaterial({ color: new T.Color(1.5, 1.6, 2.0), map: stkTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
   const stk = new T.InstancedMesh(new T.PlaneGeometry(0.55, 7.5).rotateX(-Math.PI / 2).translate(0, 0, 3.75), stkMat, 48); stk.frustumCulled = false; stk.count = 0; stk.renderOrder = 3; fx.add(stk);
-  const _m4 = new T.Matrix4(), _wp = new T.Vector3();
-  function wetStreaks(k) {
-    let n = 0; if (k > 0.03) for (const [o, m] of props) { if (n >= 48) break; if (!m || o.type !== 'lamppost' || !o.city || !m.visible) continue; m.getWorldPosition(_wp);
-      const dx = camera.position.x - _wp.x, dz = camera.position.z - _wp.z, d = Math.hypot(dx, dz); if (d > 42 || d < 1.5) continue;
-      _m4.makeRotationY(Math.atan2(dx, dz)); _m4.setPosition(_wp.x, _wp.y + 0.1, _wp.z); stk.setMatrixAt(n++, _m4); }
-    stk.count = n; stk.instanceMatrix.needsUpdate = true; stkMat.opacity = Math.min(1, k);
+  stk.name = 'street-reflections';
+  const streakMatrix = new T.Matrix4(), streakBounds = new T.Box3();
+  const uploadStreaks = liveUpload(stk.instanceMatrix.setUsage(T.DynamicDrawUsage));
+  function reflectLamp(position) {
+    if (stk.count >= stk.instanceMatrix.count) return;
+    const x = position.x, y = position.y + .1, z = position.z;
+    const dx = camera.position.x - x, dz = camera.position.z - z;
+    const d2 = dx*dx + dz*dz;
+    if (d2 > 42*42 || d2 < 1.5*1.5) return;
+    const distance = Math.sqrt(d2), sin = dx/distance, cos = dz/distance;
+    // A nearby reflection ends under the lens. Test its full footprint,
+    // including the half-width, before writing the instance.
+    const length = Math.min(distance, 7.5);
+    const endX = x + sin*length, endZ = z + cos*length;
+    streakBounds.min.set(Math.min(x,endX)-.28, y-.01, Math.min(z,endZ)-.28);
+    streakBounds.max.set(Math.max(x,endX)+.28, y+.01, Math.max(z,endZ)+.28);
+    if (!viewFrustum.intersectsBox(streakBounds)) return;
+    const scale = length/7.5;
+    streakMatrix.set(cos,0,sin*scale,x, 0,1,0,y, -sin,0,cos*scale,z, 0,0,0,1);
+    stk.setMatrixAt(stk.count++, streakMatrix);
   }
   // One instanced mesh for all ground arrows. Local -Z is the tip.
   const arrowShape = new T.Shape();
@@ -3018,6 +3031,9 @@ export async function createR3D(G) {
     const lensX = camera.position.x, lensZ = camera.position.z;
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
+    WET.value += ((FL !== 2 ? (cl.intensity || 0) : 0) - WET.value) * Math.min(1, dt * .25);
+    stkMat.opacity = Math.min(1, nightK * cityK * (.75 + .55 * WET.value));
+    stk.count = 0;
     for (const [o, m] of props) {
       if (!m) continue;
       const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z);
@@ -3034,8 +3050,10 @@ export async function createR3D(G) {
         }
       }
       m.visible = visible;
+      if (visible && stkMat.opacity > .03 && o.type === 'lamppost' && o.city) reflectLamp(m.position);
       if (ck && !ck.vis) continue;
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
+    uploadStreaks(stk.count * 16);
     if (!G.streetPaused) {
       cityTime+=dt;
       if (cityTime>=nextPulse) { conditions=flow(G.clock);nextPulse=cityTime+1; }
@@ -3045,7 +3063,7 @@ export async function createR3D(G) {
     people(dt, t); groundPeople(); creatures(dt, t); NIGHT.value = nightK;
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
-    WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
+    tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);

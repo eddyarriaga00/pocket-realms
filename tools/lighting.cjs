@@ -87,6 +87,43 @@ const assert=require('node:assert/strict');
  assert.ok(nightRain.horizon<storm.horizon*.45 && nightRain.cloud<storm.cloud*.5);
  assert.ok(night.stars>.9 && nightRain.stars<.05 && storm.stars===0);
  assert.ok(scenes.some(s=>s.contacts>0));
+ // Sweep across the square. A lamp outside the view can still cast a
+ // visible reflection, so test samples along each ribbon, not only its base.
+ const reflections=await p.evaluate(async()=>{
+   const r=__r3,cam=r.camera,point=cam.position.clone(),samples=[];
+   const mesh=r.scene.getObjectByName('street-reflections');
+   for(const yaw of [0,1.57,3.14,4.71]){
+     Object.assign(r.dbgCam,{pitch:.23,yaw,dist:6});
+     for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+     let eligible=0,seen=0,missing=0;
+     const matrices=mesh.instanceMatrix.array;
+     for(const m of r.scene.children){
+       const o=m.userData.o;
+       if(!m.visible || o?.type!=='lamppost' || !o.city)continue;
+       const {x,y,z}=m.position,dx=cam.position.x-x,dz=cam.position.z-z;
+       const d=Math.hypot(dx,dz);
+       if(d<1.5 || d>42)continue;
+       eligible++;
+       for(let i=0;i<=15;i++){
+         const u=Math.min(7.5,d)*i/(15*d);
+         point.set(x+dx*u,y+.1,z+dz*u).project(cam);
+         if(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))>1)continue;
+         seen++;
+         let found=false;
+         for(let j=0;j<mesh.count;j++)if(Math.abs(matrices[j*16+12]-x)<.001 &&
+           Math.abs(matrices[j*16+14]-z)<.001)found=true;
+         if(!found)missing++;
+         break;
+       }
+     }
+     samples.push({eligible,seen,missing,drawn:mesh.count});
+   }
+   return samples;
+ });
+ console.log('Reflections',reflections);
+ assert.ok(reflections.every(s=>!s.missing));
+ assert.ok(reflections.some(s=>s.seen && s.drawn<s.eligible));
+ await p.screenshot({path:'/tmp/'+label+'street.png'});
  // Sample both sides of each handoff with the same weather and camera.
  const edges=await p.evaluate(async()=>{
    const c=__game.clock, original=Object.getOwnPropertyDescriptor(c,'t');
