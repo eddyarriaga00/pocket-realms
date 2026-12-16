@@ -1,3 +1,4 @@
+import { droppable, streetFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
 import { choice, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
@@ -873,7 +874,11 @@ function give(item, n, x, y, quiet) {
 }
 // Search is a bonus. Existing automatic drops and quest credit stay intact.
 // The records belong to this visit only and never retain a monster's rig.
-const remains=[];
+const remains=[], pickupFX=[];
+function pickupArc(item,source){
+  if(SET.reduceMotion || SET.calm || pickupFX.length>=20)return;
+  pickupFX.push({item,x:source.x,y:source.y,age:0});
+}
 const salvage={slime:'gel',shade:'essence',hare:'hide',wolf:'hide',boar:'meat',drone:'iron',ember:'ember'};
 function leaveLoot(e) {
   const item=salvage[e.kind] || 'coin';
@@ -886,18 +891,78 @@ function lootReach(q) {
      KON.inside || SUB.inside || HOME.inside || ROOM.inside)return Infinity;
   return Math.hypot(P.x-q.x,P.y-q.y);
 }
-function lootAction(){
-  let near=null,range=26;
-  for(const q of remains){
-    const d=lootReach(q);
-    if(d<range){near=q;range=d;}
+const emptyGround=[];
+const deposits=()=>P.stats.deposits?.[FLOOR] || emptyGround;
+let streetCells=null, streetWorld=null, cellKey=-1;
+const nearbyFinds=[];
+function streetItems(){
+  if(FLOOR!==1 || streetWorld!==world || !streetCells)return emptyGround;
+  const i=Math.floor(P.x/(16*T)), j=Math.floor(P.y/(16*T)), key=j*1024+i;
+  if(cellKey!==key){
+    cellKey=key; nearbyFinds.length=0;
+    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+      const cell=streetCells.get(b*1024+a);
+      if(cell)nearbyFinds.push(...cell);
+    }
   }
-  return near && {k:'Loot',loot:near,sub:near.body?'Pockets':'Remains'};
+  return nearbyFinds;
+}
+function opened(q){return P.stats.openFinds?.day===clock.day && P.stats.openFinds.ids[q.id];}
+function placeItem(item){
+  if(!droppable.has(item) || !(P.inv[item]>0))return;
+  if(lootReach(P)!==0 || G3.indoor || P.swim || traveling || BUS.riding || CAB.riding ||
+     MONO.riding || BALLOON.riding || WHEEL.riding)return toast('Stand on open ground to drop items.');
+  const piles=((P.stats.deposits ||= {})[FLOOR] ||= []);
+  const stack=piles.find(q=>q.item===item && lootReach(q)<22);
+  if(stack)stack.n++;
+  else {
+    if(piles.length>=64)return toast('Pick up a stack on this floor first.');
+    const spot=dropSpot(P,piles,(x,y)=>!blocked(x,y,4));
+    if(!spot)return toast('Move to a clearer spot.');
+    piles.push({...spot,item,n:1});
+  }
+  P.inv[item]--; renderInv(); toggleBag(false); save(); sfx('ui');
+  toast(ITEM_NAMES[item]+' placed · Pick up to reclaim',1800);
+}
+function groundAction(street=false){
+  if(P.car || P.pk || G3.indoor || lootReach(P)!==0)return null;
+  let best=null,range=26;
+  function offer(q,k,sub){
+    const d=Math.hypot(P.x-q.x,P.y-q.y);
+    if(d>=range)return;
+    const action={k,sub,loot:q};
+    if(useOk(action)){best=action; range=d;}
+  }
+  if(!street){
+    for(const q of remains)offer(q,'Loot',q.body?'Pockets':'Remains');
+    for(const q of deposits())offer(q,'Pick up',ITEM_NAMES[q.item]+' ×'+q.n);
+    return best;
+  }
+  range=19;
+  for(const q of streetItems())if(!opened(q))offer(q,'Search',q.label);
+  return best;
+}
+function collectGround(q){
+  if(lootReach(q)>=26 || G3.indoor)return;
+  const list=deposits(), index=list.indexOf(q);
+  if(index>=0){
+    list.splice(index,1); pickupArc(q.item,q);
+    // Returning your own property must not farm quests or gathering XP.
+    P.inv[q.item]=(P.inv[q.item]||0)+q.n;
+    sfx('pickup'); renderInv(); save();
+    toast('Picked up '+q.n+' × '+ITEM_NAMES[q.item],1300);
+  }else if(q.model){
+    if(lootReach(q)>=19 || !streetItems().includes(q) || opened(q))return;
+    if(P.stats.openFinds?.day!==clock.day)P.stats.openFinds={day:clock.day,ids:{}};
+    P.stats.openFinds.ids[q.id]=true; pickupArc(q.item,q);
+    give(q.item,q.n,q.x,q.y-10);save();
+    toast(q.label+' · '+(q.item==='coin'?cash(q.n):ITEM_NAMES[q.item]),1400);
+  }else searchLoot(q);
 }
 function searchLoot(q){
   const i=remains.indexOf(q);
   if(i<0 || lootReach(q)>=26)return;
-  remains.splice(i,1);
+  remains.splice(i,1); pickupArc(q.item,q);
   give(q.item,q.n,q.x,q.y-18);
   P.stats.searched=(P.stats.searched||0)+1;
   toast(q.item==='coin' ? 'Found '+cash(q.n) : 'Found '+q.n+' × '+ITEM_NAMES[q.item],1300);
@@ -1125,9 +1190,11 @@ function harvest(o) {
   if (o.type === 'rock' && o.ore && !P.pick) { float(o.x, o.y - 12, 'Needs a Stone Pick', '#ffb347'); sfx('deny'); return; }
   P.charge = Math.min(100, P.charge + 3); shake(0.05); stop(0.025); buzz(6); impacts.push({ x: o.x, y: o.y - (o.type === 'tree' ? 10 : 5), life: 0.1, max: 0.1 });
   if (o.type === 'tree') {
+    pickupArc('wood',o);
     o.hp--; sfx('chop'); give('wood', 1, o.x, o.y - 14); skillUp('wood'); if (skillLuck('wood')) give('wood', 1, o.x, o.y - 24); gainXP(1); burst(o.x, o.y - 10, o.charred ? '#3a2e2c' : o.ember ? '#ff8a3a' : o.snowy ? '#eef5fc' : '#4f9e7f', 5, 30);
     if (o.hp <= 0) { o.down = true; o.regrow = 100; sfx('fell'); give('wood', 2, o.x, o.y - 22, true); burst(o.x, o.y - 12, '#6b4630', 10, 50); shake(0.15); }
   } else if (o.type === 'rock') {
+    pickupArc(o.ore ? (o.basalt ? 'cinder' : 'iron') : 'stone',o);
     o.hp--; sfx('mine');
     skillUp('mine'); if (skillLuck('mine')) give(o.ore && o.basalt ? 'cinder' : o.ore ? 'iron' : 'stone', 1, o.x, o.y - 18);
     if (o.ore && o.basalt) { give('cinder', 1, o.x, o.y - 8); gainXP(3); burst(o.x, o.y - 4, '#ff5a3a', 6, 35); burst(o.x, o.y - 4, '#48f5d6', 3, 25); }
@@ -1136,7 +1203,7 @@ function harvest(o) {
     if (o.hp <= 0) { o.down = true; o.regrow = 140; burst(o.x, o.y - 4, o.basalt ? '#2a2530' : '#626d82', 12, 50); }
   } else if (o.type === 'bush') {
     sfx('rustle');
-    if (o.berries > 0) { o.berries--; give(o.ember ? 'pepper' : 'berry', 1, o.x, o.y - 8); burst(o.x, o.y - 4, o.ember ? '#ff5a3a' : '#8a9bff', 4, 25); if (o.berries === 0) o.regrow = 35; }
+    if (o.berries > 0) { pickupArc(o.ember ? 'pepper' : 'berry',o); o.berries--; give(o.ember ? 'pepper' : 'berry', 1, o.x, o.y - 8); burst(o.x, o.y - 4, o.ember ? '#ff5a3a' : '#8a9bff', 4, 25); if (o.berries === 0) o.regrow = 35; }
     else float(o.x, o.y - 10, o.ember ? 'no emberberries yet' : 'no berries yet', '#9fb0c8');
   }
   checkQuest();
@@ -1884,7 +1951,7 @@ function enterFloor(f) {
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
   world = genWorld(FLOORS[f].seed, f); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
-  remains.length=0;
+  remains.length=0; pickupFX.length=0;
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
   clock.front = null; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
@@ -1913,7 +1980,7 @@ function useAction() {
   if (WHEEL.riding) return { k: 'Riding', sub: `Sky Wheel · ${WHEEL.left}s` };
   if (BALLOON.riding) return { k: 'Riding', sub: BALLOON.left ? `Balloon · ${BALLOON.left}s` : 'Balloon · lifting off' };
   if (CAB.riding) return { k: 'Get out', sub: 'Pay the meter' };
-  if(remains.length){ const a=lootAction(); if(useOk(a))return a; }
+  { const a=groundAction(); if(a)return a; }
   { const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
@@ -1979,13 +2046,14 @@ function useAction() {
   if (fire && (P.inv.meat > 0 || P.inv.fish > 0) && fire.fuel > 0) { const _a = { k: 'Cook', fire }; if (useOk(_a)) return _a; }
   if (fire && P.inv.wood > 0 && fire.fuel < 75) { const _a = { k: 'Feed', fire }; if (useOk(_a)) return _a; }
   if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) { const _a = { k: 'Fish', w }; if (useOk(_a)) return _a; } }
+  { const a=groundAction(true); if(a)return a; }
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
   return { k: 'Eat' };
 }
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
-  if(a.loot){searchLoot(a.loot);return;}
+  if(a.loot){collectGround(a.loot);return;}
   if(a.watch){openPhone();WATCH.open(a.watch);phoneView('streets');return;}
   if(a.relay){a.relay();return;}
   if (KON.inside && KON.use(a)) return;
@@ -4042,7 +4110,7 @@ const MENU = {
       const delta = food && [Math.min(100-P.food,Math.round(food[0]*bonus)),Math.min(P.maxHp-P.hp,food[1]>0?Math.round(food[1]*bonus):food[1]),Math.min(100-P.warm,food[3]||0)];
       const effect = food && delta.map((d,i)=>Math.round(d) ? (d>0?'+':'')+Math.round(d)+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
-      <div class="uses">${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
+      <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length;
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
@@ -4173,6 +4241,8 @@ $('#tabbody').addEventListener('click', e => {
   if (d.part) { bagView='all'; itemSel=d.part; setTab('items'); return; }
   if (d.recipe) { openRecipe(d.recipe); return; }
   if (d.findmat) { fieldRoute(nearestMaterial(d.findmat), ITEM_NAMES[d.findmat], 'material'); return; }
+  const place=t.closest('[data-placeitem]');
+  if(place){placeItem(place.dataset.placeitem);return;}
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; $('#tabbody').scrollTop = 0; sfx('ui'); renderBag(); return; }
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
@@ -4601,6 +4671,7 @@ function update(dt) {
   for (const r of ribbons) for (const q of r.pts) q.age += dt;
   ribbons = ribbons.filter(r => (P.art && P.art.rib === r) || r.pts.some(q => q.age < 0.3));
   if (callout && (callout.life -= dt) <= 0) callout = null;
+  for(let i=pickupFX.length-1;i>=0;i--)if((pickupFX[i].age+=dt)>=.54)pickupFX.splice(i,1);
   for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
   for (const d of decals) d.life -= dt; decals = decals.filter(d => d.life > 0);
   world.resources.tick(dt, P);
@@ -5145,7 +5216,7 @@ const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#
 // the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
 const USE_LABEL = { Drink: ['Buy', 'Drink · $2', 'hand'], Sit: ['Sit', 'Bench', 'hand'], Stand: ['Stand', 'Up you get', 'hand'], Metro: ['Metro', 'Sakura Line', 'hand'], Order: ['Order', 'Street food', 'hand'], Spray: ['Spray', 'Neon tag', 'pen'], 'Grab cash': ['Grab', 'Cash bag', 'key'], 'Open chest': ['Open', 'Chest', 'key'], 'Time trial': ['Start', 'Time trial', 'flag'], Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
-  Loot: ['Loot','Pockets','bag'], Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Grapple: ['Grapple', 'Rooftop', 'jump'], Zipping: ['Release', 'Glide now', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Fly: ['Fly', 'Helicopter', 'ride'], Hoops: ['Shoot', 'Hoops', 'hand'], Fortune: ['Fortune', 'Draw one', 'hand'], Rampage: ['Rampage', 'Start', 'hand'], 'Sky Wheel': ['Sky Wheel', 'Ride', 'hand'], 'Driving range': ['Tee off', 'Driving range', 'hand'], Balloon: ['Balloon tour', 'Board', 'hand'], Dive: ['Dive', 'Sunken treasure', 'hook'], Diving: ['Diving', 'Hold on', 'hook'], Monorail: ['Board', 'Monorail', 'hand'], Riding: ['Riding', 'Monorail', 'hand'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
+  'Pick up':['Pick up','','bag'], Search:['Search','','hand'], Loot: ['Loot','Pockets','bag'], Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Grapple: ['Grapple', 'Rooftop', 'jump'], Zipping: ['Release', 'Glide now', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Fly: ['Fly', 'Helicopter', 'ride'], Hoops: ['Shoot', 'Hoops', 'hand'], Fortune: ['Fortune', 'Draw one', 'hand'], Rampage: ['Rampage', 'Start', 'hand'], 'Sky Wheel': ['Sky Wheel', 'Ride', 'hand'], 'Driving range': ['Tee off', 'Driving range', 'hand'], Balloon: ['Balloon tour', 'Board', 'hand'], Dive: ['Dive', 'Sunken treasure', 'hook'], Diving: ['Diving', 'Hold on', 'hook'], Monorail: ['Board', 'Monorail', 'hand'], Riding: ['Riding', 'Monorail', 'hand'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
   Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'], Tune: ['Tune', 'Tune Shop', 'car'], Wash: ['Wash', 'Sakura Wash', 'car'], Washing: ['Washing', 'Sit tight', 'car'], Respray: ['Respray', 'Sakura Wash', 'car'], Leave: ['Leave', 'Aozora Mart', 'store'], ATM: ['ATM', 'Aozora Bank', 'hand'], Board: ['Board', 'Bus', 'car'], 'Get in': ['Get in', 'Cab', 'car'], 'Get out': ['Get out', 'Cab', 'car'], 'Bus stop': ['Stop', 'Get off', 'car'], Browse: ['Browse', 'Shelf', 'store'], Checkout: ['Checkout', 'Till', 'store'], Rob: ['Rob', 'Register', 'atk'], Robbing: ['Hold-up', 'Stay put', 'atk'], Upstairs: ['Exit', 'Stairs', 'store'], 'Board train': ['Board', 'Train', 'car'], 'Tap in': ['Tap in', 'Gates', 'hand'], Gates: ['Gates', 'Open', 'hand'], 'Vault gate': ['Vault', 'Gate', 'atk'], 'Tip $1': ['Tip $1', 'Busker', 'hand'], 'Line map': ['Map', 'Line', 'hand'], Vending: ['Buy', 'Drink', 'hand'], Wait: ['Wait', 'Train', 'hand'], Home: ['Home', 'Your place', 'store'], 'Buy home': ['Buy', 'House', 'store'], Tour: ['Tour', 'House', 'store'], Wardrobe: ['Change', 'Wardrobe', 'hand'], Laptop: ['Laptop', 'Desk', 'hand'], Relax: ['Relax', 'Couch', 'hand'], 'Watch TV': ['Watch', 'TV', 'hand'], Fridge: ['Eat', 'Fridge', 'hand'], Trophies: ['Look', 'Shelf', 'hand'] };
 // the verbs inside the buildings downtown (js/rooms.js): the button's word and icon
@@ -6467,6 +6538,7 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  remains, pickupFX, deposits, streetItems, opened,
   ballBlocked:(x,y)=>blocked(x,y,1,false),
   get streetPaused(){return paused || traveling || !started || P.dead;},
   get footBeat(){return WATCH.officers;},
@@ -6685,6 +6757,10 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   each(() => {
     siteHit = siteIndex(BUS.stops, MONEY.list(() => METRO.all()), WORK.roadside());
     siteWorld = world;
+  });
+  each(()=>{
+    streetCells=streetFinds(world,T,N,(x,y)=>!blocked(x,y,5));
+    cellKey=-1; streetWorld=world;
   });
   world.sitesCleared = n; }
 clearSites();
