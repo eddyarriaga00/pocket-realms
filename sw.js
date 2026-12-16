@@ -6,7 +6,7 @@ const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textu
 const CACHE = 'pocketrealms-v255';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== ASSETS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pocketrealms-v') && k !== CACHE && k !== ASSETS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 const OURS = u => u.origin === self.location.origin || /^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname);
 self.addEventListener('fetch', e => {

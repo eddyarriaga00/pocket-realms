@@ -69,6 +69,12 @@ function connect() {
   return ready ||= libs('fb').then(async () => {
     const fb = window.firebase;
     const app = fb.apps.length ? fb.app() : fb.initializeApp(FIREBASE);
+    if (location.origin === 'https://eddyarriaga00.github.io') {
+        await Promise.race([
+          import('./attest.js').then(m => m.attest(app)).catch(() => console.warn('App Check module unavailable')),
+          new Promise(done => setTimeout(done, 3500))
+        ]);
+      }
     const auth = app.auth();
     await new Promise((resolve,reject) => {
       const off = auth.onAuthStateChanged(() => { off(); resolve(); },reject);
