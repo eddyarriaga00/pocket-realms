@@ -5199,8 +5199,11 @@ function spireAt() {
 }
 // the city is a safe zone: monsters never spawn in it, never follow you into it, and raids, the Rift and the floor boss all
 // happen at the Gate, a tear in the air out past the city's west kerb (Solo Leveling style), never on its streets
+// The city camera and Ilsa both use full-screen tap targets. A 1.2 s
+// simulation timer can beat the wall-clock dialogue timer on fast devices.
+let introPending = false;
 let cityCutT = 0; function cityCut(dt) { // the first time you walk into downtown, the camera rises for a look at it
-  if (P.stats.cutCity || FLOOR !== 1 || P.car || P.dead || boss || cine || busyUi() || document.body.classList.contains('cine') || !inCityPx(P.x, P.y, -4)) { cityCutT = 0; return; } cityCutT += dt; if (cityCutT > 1.2 && cutPlay('city')) P.stats.cutCity = 1; }
+  if (introPending || P.stats.cutCity || FLOOR !== 1 || P.car || P.dead || boss || cine || busyUi() || document.body.classList.contains('cine') || !inCityPx(P.x, P.y, -4)) { cityCutT = 0; return; } cityCutT += dt; if (cityCutT > 1.2 && cutPlay('city')) P.stats.cutCity = 1; }
 function inCityPx(x, y, pad = 0) { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si - 0.5) < C.EXT + 1 + pad && Math.abs(y / T - C.sj - 0.5) < C.EXT + 1 + pad; }
 const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }
@@ -6398,7 +6401,17 @@ function beginJourney() {
   renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
-    if (!nq().done.s1 && !nq().on.s1) setTimeout(() => { const n = npcs.find(n => n.id === 'ilsa'); if (n && started && !talkNpc && !overlayOpen() && !P.dead && dist(n, P) < 160) { P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x)); openTalk(n); } }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800); // a new diver: Ilsa stops you on the plaza
+    if (!nq().done.s1 && !nq().on.s1) {
+      introPending = true;
+      setTimeout(() => {
+        introPending = false;
+        const n = npcs.find(n => n.id === 'ilsa');
+        if (n && started && !talkNpc && !CUTS.on && !overlayOpen() && !P.dead && dist(n, P) < 160) {
+          P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x));
+          openTalk(n);
+        }
+      }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800);
+    }
     music(clock.night ? 'night' : 'day');
     if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
