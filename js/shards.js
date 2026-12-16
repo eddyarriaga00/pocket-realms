@@ -36,7 +36,7 @@ export function initShards(api) {
       if (open(x, y) && drafts.every(o => Math.hypot(o.x - x / T, o.y - y / T) > 6)) { drafts.push({ x: x / T, y: y / T, top: q.alt + 3 }); break; } } }
     for (const [a, b] of [[-3.5, -4.5], [3.5, 4.5], [-4.5, 3.5]]) { const x = (C.si + a) * T, y = (C.sj + b) * T; if (open(x, y)) { drafts.push({ x: x / T, y: y / T, top: 16 }); break; } }
   }
-  const altOf = q => q.b ? heightOf(q.b) + 1.1 : q.alt;
+  const altOf = q => q.b ? (api.roofCenter || heightOf)(q.b) + 1.1 : q.alt;
   function ensure() { if (floor() !== 1) return null; const W = world(); if (!list || forW !== W) { gen(); genDrafts(); } return list; }
   function tick(dt, time) {
     const L = ensure(); if (!L || P.dead) return; const G = got(), me = P.pk ? P.pk.alt : (P.jz || 0) / T + (P.riding ? 1 : 0);

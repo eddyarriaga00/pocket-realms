@@ -2229,8 +2229,10 @@ export async function createR3D(G) {
     // the grapple line: a ring on the rooftop lip you would hit, and while you reel in, a bright line from your hand to it
     { const gp = G.grapple; if (gp && !grap) { grap = { line: new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 1, 5, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#bff6ff', toneMapped: false, transparent: true, opacity: 0.95 })), ring: new T.Mesh(new T.RingGeometry(0.32, 0.44, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false, transparent: true, opacity: 0.85, depthTest: false, side: T.DoubleSide })), dot: new T.Mesh(new T.SphereGeometry(0.08, 10, 8), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, depthTest: false })) }; grap.ring.renderOrder = grap.dot.renderOrder = 5; scene.add(grap.line, grap.ring, grap.dot); }
       if (grap) { const on = !!gp; grap.ring.visible = grap.dot.visible = on; grap.line.visible = on && gp.on;
-        if (on) { const gy0 = gy(F.x, F.y), ay = gy0 + gp.h * 1 + 0.06; grap.ring.position.set(gp.x, ay, gp.y); grap.dot.position.set(gp.x, ay, gp.y); const pul = gp.on ? 0.7 : 1 + Math.sin(t * 7) * 0.15; grap.ring.scale.setScalar(pul); grap.ring.material.color.set(gp.on ? '#ffffff' : '#5fe0c8');
-          if (gp.on) { const hx = F.x / TS, hy = me.ch.root.position.y + 1.45 * PS, hz = F.y / TS; _gv.set(gp.x - hx, ay - hy, gp.y - hz); const L = _gv.length(); grap.line.position.set(hx, hy, hz); grap.line.quaternion.setFromUnitVectors(_hu, _gv.normalize()); grap.line.scale.set(1, L, 1); } } } }
+        if (on) { const ay = gy(gp.x*TS, gp.y*TS) + gp.h + 0.06; grap.ring.position.set(gp.x, ay, gp.y); grap.dot.position.set(gp.x, ay, gp.y); const pul = gp.on ? 1-.5*gp.u : G.gentle ? 1 : 1 + Math.sin(t * 7) * 0.15; grap.ring.scale.setScalar(pul); grap.ring.material.color.set(gp.on ? '#ffffff' : '#5fe0c8');
+          if (gp.on) { const hand=me.skin?.hand || me.ch.bones['DEF-handR'];
+            hand.getWorldPosition(grap.line.position);
+            const {x:hx,y:hy,z:hz}=grap.line.position; _gv.set(gp.x - hx, ay - hy, gp.y - hz); const L = _gv.length(); grap.line.position.set(hx, hy, hz); grap.line.quaternion.setFromUnitVectors(_hu, _gv.normalize()); grap.line.scale.set(1, L, 1); } } } }
     // your sky dragon, under you while you fly
     { const hk = P.pk && P.pk.mode === 'fly' && P.pk.heli; if (hk) { if (!myHeli) myHeli = mkHeli(true); const F2 = myHeli, k = P.pk; F2.g.visible = true; F2.g.position.set(F.x / TS, me.ch.root.position.y + 0.95, F.y / TS); const dy = ((me.yaw - F2.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; F2.g.rotation.y += dy * Math.min(1, dt * 6);
         F2.bank += (clamp(-dy * 1.6, -0.4, 0.4) - F2.bank) * Math.min(1, dt * 4); F2.pitch += ((k.landing ? 0 : (k.cruise || 0) * 0.2) - F2.pitch) * Math.min(1, dt * 3); F2.b.rotation.set(F2.pitch, 0, F2.bank); F2.rot.rotation.y += dt * 34; F2.tr.rotation.x += dt * 44; me.ch.root.visible = false; }
@@ -2255,7 +2257,7 @@ export async function createR3D(G) {
       person(o,look3(o.look,{sword:false,modern:1,shirt:'#2a3f6e',cap:'#1c2440',boots:'#16181f',legs:'#1f2a44',coat:'#2a3f6e',trim:'#e8eef8'}),o.x,o.y,talking?Math.atan2(dx,dy):null,dt,{talk:talking});
     }
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
-    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: true, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
+    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: !h.down, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0; }
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
@@ -2785,6 +2787,12 @@ export async function createR3D(G) {
       if (!ch.root.visible || !ch.root.parent) continue;
       const p=ch.root.position;
       if (p.distanceToSquared(camera.position)>144) continue;
+      if (ch.root===chars.get(G.P)?.ch.root && G.P.pk?.mode==='roof') {
+        contactMatrix.makeScale(.78,1,.56).setPosition(p.x,p.y+.015,p.z);
+        contacts.setMatrixAt(contacts.count++,contactMatrix);
+        if (contacts.count===contacts.instanceMatrix.count) break;
+        continue;
+      }
       const tile=Math.floor(p.z)*N+Math.floor(p.x);
       if (!(world.road?.[tile]>=2 || world.lot?.[tile]===1)) continue;
       const y=hRaw(p.x,p.z);
@@ -2972,6 +2980,7 @@ export async function createR3D(G) {
     const pzT = G.room && G.started ? pz - clamp(pz - (G.room.y + 7), 0, 1.0) : pz;
     if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
@@ -3006,10 +3015,15 @@ export async function createR3D(G) {
         const size = CITY.size[o.model.replace('/', '')]; if (!size) continue;
         const H=size.y*(o.k||1)+.5,[i0,j0,width,depth]=o.rect;
         for(let j=j0;j<j0+depth;j++)for(let i=i0;i<i0+width;i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
+      // The coarse city wall grid includes roof trim and antennas. Once
+      // standing on a roof, let the lens see over its own supporting lot.
+      const lot=P.pk?.mode==='roof' && P.pk.b?.rect;
       let fk = 1; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, gy0 = hRaw(tgt.x, tgt.z);
       { const Lh = Math.hypot(cx - tgt.x, cz - tgt.z) || 1, ax = (cx - tgt.x) / Lh * 0.55, az = (cz - tgt.z) / Lh * 0.55; /* facades overhang their footprint: stop half a tile short of the wall, so the lens never sits inside it */
-      for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f + ax, z = tgt.z + (cz - tgt.z) * f + az, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.02, (q - 1.5) / 24); break; } } }
-      camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) { camera.position.lerpVectors(tgt, camera.position, camPull); const dN = camera.position.distanceTo(tgt); if (dN < 2.3) camera.position.y = Math.min(camera.position.y + (2.3 - dN) * 1.15, Math.max(camera.position.y, gy0 + 2.15)); /* but never above a shop awning, which would hide them */ /* backed against a wall: the lens rises to look down at you instead of pressing into your face */ } } else camPull = 1;
+      for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f + ax, z = tgt.z + (cz - tgt.z) * f + az, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break;
+        if(lot && i>=lot[0] && i<lot[0]+lot[2] && j>=lot[1] && j<lot[1]+lot[3])continue;
+        const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.02, (q - 1.5) / 24); break; } } }
+      camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : lot ? 8 : 3)); if (camPull < 0.999) { camera.position.lerpVectors(tgt, camera.position, camPull); const dN = camera.position.distanceTo(tgt); if (dN < 2.3) camera.position.y = Math.min(camera.position.y + (2.3 - dN) * 1.15, Math.max(camera.position.y, gy0 + 2.15)); /* but never above a shop awning, which would hide them */ /* backed against a wall: the lens rises to look down at you instead of pressing into your face */ } } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     /* inside a room the lens stays within the walls; if that squeezes it onto the hero (just through the door, back to the wall) it looks in from the room side instead of at a blank wall */
     const roomCam = (x0, x1, z0, z1) => { const c = camera.position; c.x = clamp(c.x, x0, x1); c.z = clamp(c.z, z0, z1); const dx = c.x - tgt.x, dz = c.z - tgt.z; if (dx * dx + dz * dz < 2.6) { const ux = (x0 + x1) / 2 - tgt.x, uz = (z0 + z1) / 2 - tgt.z, L = Math.hypot(ux, uz) || 1; c.x = clamp(tgt.x + ux / L * 2.6, x0, x1); c.z = clamp(tgt.z + uz / L * 2.6, z0, z1); } };
@@ -3261,6 +3275,35 @@ export async function createR3D(G) {
   // weapon icons for the hotbar: the real model, three-quarter view, lit in the portrait studio, with a thin dark rim (cached as image URLs)
   const iCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 30), iCache = new Map(), iBasis = new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)); let iRT = null;
   // how tall a city building stands, in tiles (for climbing); null until the kit has loaded
+  // Cast only against this building's shell. Signs and the tallest antenna
+  // in the bounding box are not the roof under the player's feet.
+  const roofRay = new T.Raycaster(), roofHits = [];
+  roofRay.ray.direction.set(0,-1,0);
+  api.roofAt = (o,x,y) => {
+    const root=props.get(o);
+    if (!root) return undefined; // not streamed yet
+    const shell=root.userData.city ? root.children[0] : root;
+    shell.updateWorldMatrix(true,true);
+    roofRay.ray.origin.set(x/TS,root.position.y+200,y/TS);
+    roofHits.length=0;
+    roofRay.intersectObject(shell,true,roofHits);
+    const hit=roofHits.find(h=>h.point.y>root.position.y+.65 && h.face && h.face.normal.y>.2);
+    const height=hit ? hit.point.y-gy(x,y) : null;
+    roofHits.length=0;
+    return height;
+  };
+  // Key by streamed mesh, since a temporary shell can be replaced while
+  // the world object and the items on it remain the same.
+  const roofCenters=new WeakMap();
+  api.roofCenter = o => {
+    const root=props.get(o);
+    if(!root)return undefined;
+    if(!roofCenters.has(root)){
+      const [x,y,w,d]=o.rect;
+      roofCenters.set(root,api.roofAt(o,(x+w/2)*TS,(y+d/2)*TS));
+    }
+    return roofCenters.get(root);
+  };
   api.bldgH = o => { const p = o.model && CITY.ready && CITY.parts[o.model.replace('/', '')]; return p ? p.geo.boundingBox.max.y * (o.k || 1) : null; };
   api.wepIcon = (id, col = '#dfe9f5') => {
     const key = id + col; if (iCache.has(key)) return iCache.get(key);

@@ -38,6 +38,6 @@ export function initRescue(api) {
       float(ev.kid.x, ev.kid.y - 40, `${ev.C[0]}!! Thank you, hero! ❤️`, '#ff9be3', true); burst(ev.kid.x, ev.kid.y - 20, '#ff9be3', 16, 60); sfx('quest'); toast(`🐱 Rescue complete · +$${cash} · +${n} XP`, 2400); onDone && onDone(ev.C[0]); end(); save(); return true; }
     return false;
   }
-  function view() { return ev && { b: ev.b, h: ev.h, cat: ev.cat, carry: ev.carry, col: ev.C.slice(1), kid: ev.kid, look: ev.K[1], catE: ev.catE, kidE: ev.kidE }; }
+  function view() { return ev && { b: ev.b, h: api.roofCenter?.(ev.b) ?? ev.h, cat: ev.cat, carry: ev.carry, col: ev.C.slice(1), kid: ev.kid, look: ev.K[1], catE: ev.catE, kidE: ev.kidE }; }
   return { tick, action, use, view, start, end, get on() { return !!ev; } };
 }

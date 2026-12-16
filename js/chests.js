@@ -45,7 +45,7 @@ export function initChests(api) {
       if (tot.length < m) continue; const id = 'p' + n++; puzzles.push({ id, kind, x, y, tot }); put(kind === 'torch' ? 'exquisite' : 'precious', x, y, { puzzle: id }); }
   }
   function ensure() { if (floor() !== 1) return null; const W = world(); if (!list || forW !== W) gen(); for (const q of seelies) if (home().includes(q.id) && q.state !== 'home') { q.state = 'home'; q.x = q.cx; q.y = q.cy; } return list; }
-  const altOf = q => q.b ? heightOf(q.b) : 0;
+  const altOf = q => q.b ? (api.roofCenter || heightOf)(q.b) : 0;
   const sealed = q => (q.seelie && !home().includes(q.seelie)) || (q.puzzle && !solved().includes(q.puzzle));
   // the Seelies: drift along toward the court, waiting for you when you fall behind
   function tick(dt) {

@@ -693,7 +693,7 @@ function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSpr
 function jump() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (SKATE.on) { SKATE.ollie(); return; } // on the board: an ollie
-  if (P.pk) { if (P.pk.mode === 'roof') PK.launch(true); else if (P.pk.mode === 'fly') PK.flap(); return; } // off the roof with a leap: the glider opens; on the dragon, a wingbeat
+  if (P.pk) { if (P.pk.mode === 'roof' || P.pk.mode === 'zip') PK.launch(true); else if (P.pk.mode === 'fly') PK.flap(); return; } // off the roof with a leap: the glider opens; on the dragon, a wingbeat
   if (P.dead || P.art || P.riding || buildOn || P.jT > 0 || P.dashT > 0 || traveling) return;
   const [ix, iy] = moveIn(), m = Math.hypot(ix, iy), a = m > 0.1 ? Math.atan2(iy, ix) : P.angle, want = m > 0.1 ? 22 + 14 * (P.sprintK || 0) : 0;
   let d = 0; for (let k = want; k >= 4; k -= 2) { const lx = P.x + Math.cos(a) * k, ly = P.y + Math.sin(a) * k; if (blocked(lx, ly, 4)) continue; let ok = true; for (let q = 2; q < k && ok; q += 2) if (blocked(P.x + Math.cos(a) * q, P.y + Math.sin(a) * q, 3, true)) ok = false; if (ok) { d = k; break; } }
@@ -906,6 +906,53 @@ function give(item, n, x, y, quiet) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
   if (!quiet) float(x + rand(-3, 3), y, item === 'coin' ? `+$${n}` : `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
   sfx(item === 'coin' ? 'coin' : 'pickup'); if (!quiet) buzz(5); renderInv();
+}
+// Search is a bonus. Existing automatic drops and quest credit stay intact.
+// The records belong to this visit only and never retain a monster's rig.
+const remains=[];
+const salvage={slime:'gel',shade:'essence',hare:'hide',wolf:'hide',boar:'meat',drone:'iron',ember:'ember'};
+function leaveLoot(e) {
+  const item=salvage[e.kind] || 'coin';
+  const n=item==='coin' ? (e.ty==='boss' ? 18 : 4+Math.floor(Math.random()*6)) : e.rare ? 2 : 1;
+  if(remains.length>=32)remains.shift();
+  remains.push({x:e.x,y:e.y,item,n,life:35,body:e.kind==='thug'});
+}
+function lootReach(q) {
+  if(P.car || P.riding || P.sit || P.pk || P.jT>0 || P.dead || P.dashT>0 ||
+     KON.inside || SUB.inside || HOME.inside || ROOM.inside)return Infinity;
+  return Math.hypot(P.x-q.x,P.y-q.y);
+}
+function lootAction(){
+  let near=null,range=26;
+  for(const q of remains){
+    const d=lootReach(q);
+    if(d<range){near=q;range=d;}
+  }
+  return near && {k:'Loot',loot:near,sub:near.body?'Pockets':'Remains'};
+}
+function searchLoot(q){
+  const i=remains.indexOf(q);
+  if(i<0 || lootReach(q)>=26)return;
+  remains.splice(i,1);
+  give(q.item,q.n,q.x,q.y-18);
+  P.stats.searched=(P.stats.searched||0)+1;
+  toast(q.item==='coin' ? 'Found '+cash(q.n) : 'Found '+q.n+' × '+ITEM_NAMES[q.item],1300);
+  save();
+}
+function drawLoot(ctx,toS,inView){
+  if(!remains.length || photoOn || KON.inside || SUB.inside || HOME.inside || ROOM.inside)return;
+  ctx.save();
+  for(const q of remains){
+    if(Math.hypot(P.x-q.x,P.y-q.y)>150 || !inView(q.x,q.y))continue;
+    const [x,y]=toS(q.x,q.y,10);
+    if(hudZone(x,y))continue;
+    const r=(lootReach(q)<26?6:4)*DPR;
+    ctx.globalAlpha=Math.min(1,q.life);
+    ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
+    ctx.strokeStyle='#191627';ctx.lineWidth=2*DPR;ctx.stroke();
+    ctx.fillStyle=q.body?'#ffda78':'#77f9df';ctx.fill();
+  }
+  ctx.restore();
 }
 function checkQuest() {
   const q = QUESTS[P.quest]; if (!q) return;
@@ -1270,7 +1317,7 @@ function damage(e, n, a, o = {}) {
     buzz(o.crit ? 15 : 8);
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
-  if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
+  if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { leaveLoot(e); P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
     e.dead = true; P.stats.kills++; petGain();
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
@@ -1280,6 +1327,7 @@ function damage(e, n, a, o = {}) {
     if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
+    if (o.by !== 'bot') leaveLoot(e);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
     gainXP(Math.round(KIND[e.kind].xp * (e.rare ? 5 : 1) * (FLOOR === 3 ? 1.6 : FLOOR === 4 ? 2.4 : FLOOR === 5 ? 3.4 : 1))); if (FLOOR === 4 && e.kind === 'shade') P.stats.sentinels = (P.stats.sentinels || 0) + 1;
     if (e.warden) { give('coin', 10, e.x, e.y - 30); }
@@ -1841,6 +1889,7 @@ function enterFloor(f) {
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
   world = genWorld(FLOORS[f].seed, f); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
+  remains.length=0;
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
   clock.front = null; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
@@ -1859,6 +1908,7 @@ const USE_SOLO = new Set(['Riding', 'Diving', 'Eat', 'Exit', 'Stand', 'Reel!', '
 function useMore(first) { if(first.relay && P.car)return [{k:"Exit"}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside || HOME.inside || ROOM.inside) return []; const out = []; useSkip = new Set([useKey(first)]);
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
+  if (P.pk?.mode==='zip') return {k:'Zipping'};
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
   if (HOME.inside) return HOME.action() || { k: 'Eat' };
@@ -1868,6 +1918,7 @@ function useAction() {
   if (WHEEL.riding) return { k: 'Riding', sub: `Sky Wheel · ${WHEEL.left}s` };
   if (BALLOON.riding) return { k: 'Riding', sub: BALLOON.left ? `Balloon · ${BALLOON.left}s` : 'Balloon · lifting off' };
   if (CAB.riding) return { k: 'Get out', sub: 'Pay the meter' };
+  if(remains.length){ const a=lootAction(); if(useOk(a))return a; }
   { const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
@@ -1937,6 +1988,7 @@ function useAction() {
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.loot){searchLoot(a.loot);return;}
   if(a.watch){openPhone();WATCH.open(a.watch);phoneView('streets');return;}
   if(a.relay){a.relay();return;}
   if (KON.inside && KON.use(a)) return;
@@ -1988,8 +2040,9 @@ function use(a0) {
   if (a.k === 'Hoops') { if (boss || trial || duel || raid) { toast('Not now. Finish the fight first.'); sfx('deny'); return; } HOOPS.start(a.hp); return; }
   if (a.k === 'Fly') { if (boss || trial || duel || raid || P.dead) { toast('Not now. Finish the fight first.'); sfx('deny'); return; } const fare = EMPIRE.owns('air') ? 0 : HELI_FARE; if ((P.inv.coin || 0) < fare) { toast(`A helicopter hire is $${HELI_FARE}.`); sfx('deny'); return; }
     if (PK.fly(true, true)) { P.inv.coin -= fare; P.stats.heli = (P.stats.heli || 0) + 1; banner('SKYLINE AIR', 'CLEARED FOR TAKE-OFF', 'Stick to steer · Jump to climb · Land to set down anywhere', 'level', 3000); if (P.stats.heli === 1) toast('🛩️ The helicopter climbs over buildings by itself. Tap Land wherever you like: the pilot flies it home.', 5200); save(); } return; }
-  if (a.k === 'Grapple') { if (PK.grapple(a.gt)) { P.stats.zips = (P.stats.zips || 0) + 1; } return; }
-  if (a.k === 'Leap') { PK.launch(true); return; } if (a.k === 'Gliding' || a.k === 'Climbing' || a.k === 'Zipping') return;
+  if (a.k === 'Grapple') { if (PK.grapple(a.gt)) { if (!SET.reduceMotion) camRecentre(); P.stats.zips = (P.stats.zips || 0) + 1; } return; }
+  if (a.k === 'Zipping') { if (P.pk?.mode==='zip') PK.launch(true); return; }
+  if (a.k === 'Leap') { PK.launch(true); return; } if (a.k === 'Gliding' || a.k === 'Climbing') return;
   if (a.k === 'Climb') { PK.start(a.b); return; }
   if (a.k === 'Academy' || a.k === 'Library' || a.k === 'Hospital' || a.k === 'Police') { CIVIC.open ? CIVIC.close() : CIVIC.show(a.hs.kind); return; }
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
@@ -4169,7 +4222,7 @@ function update(dt) {
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
     const sx0 = P.x, sy0 = P.y; if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt); if (SKATE.on) SKATE.after(sx0, sy0, dt);
     // Landing owns its contact sound and dust. Resume the gait on the next step.
-    if (P.moving && !P.jT) {
+    if (P.moving && !P.jT && (!P.pk || P.pk.mode==='roof')) {
       P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK);
       stepT -= dt;
       if (stepT <= 0 && !P.swim && !P.board) {
@@ -4236,6 +4289,7 @@ function update(dt) {
   for (const r of ribbons) for (const q of r.pts) q.age += dt;
   ribbons = ribbons.filter(r => (P.art && P.art.rib === r) || r.pts.some(q => q.age < 0.3));
   if (callout && (callout.life -= dt) <= 0) callout = null;
+  for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
   for (const d of decals) d.life -= dt; decals = decals.filter(d => d.life > 0);
   for (const o of world.objects) {
     if (o.wob > 0) o.wob -= dt;
@@ -4454,6 +4508,7 @@ function draw() {
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#48f5d6', 14);
   }
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
+  if(started)drawLoot(ux,toS,inView);
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !r3?.chars || !!c?.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
   if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
     drawThoughts({ P, T, ux, DPR, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
@@ -4763,7 +4818,7 @@ const UI_AC = { comet: '#7fd8ff', whirl: '#5fe0c8', flurry: '#c99bff', flare: '#
 // the action button: [verb, what it acts on, icon]. Internal action names (a.k) stay as they are
 const USE_LABEL = { Drink: ['Buy', 'Drink · $2', 'hand'], Sit: ['Sit', 'Bench', 'hand'], Stand: ['Stand', 'Up you get', 'hand'], Metro: ['Metro', 'Sakura Line', 'hand'], Order: ['Order', 'Street food', 'hand'], Spray: ['Spray', 'Neon tag', 'pen'], 'Grab cash': ['Grab', 'Cash bag', 'key'], 'Open chest': ['Open', 'Chest', 'key'], 'Time trial': ['Start', 'Time trial', 'flag'], Talk: ['Talk', '', 'talk'], Ring: ['Ring', 'Bell', 'bell'], 'Reel!': ['Reel in', 'Bite!', 'hook'], 'Wait…': ['Waiting', 'Line out', 'hook'], Fish: ['Fish', 'Cast a line', 'hook'],
   Trial: ['Start', 'Trial', 'atk'], Open: ['Open', 'Cache', 'key'], Jobs: ['Open', 'Job board', 'job'], Guild: ['Enter', 'Agency', 'agency'], Rest: ['Check in', 'Hotel', 'bed'], Forge: ['Enter', 'Workshop', 'craft'],
-  Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Grapple: ['Grapple', 'Rooftop', 'jump'], Zipping: ['Grappling', 'Reeling in', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Fly: ['Fly', 'Helicopter', 'ride'], Hoops: ['Shoot', 'Hoops', 'hand'], Fortune: ['Fortune', 'Draw one', 'hand'], Rampage: ['Rampage', 'Start', 'hand'], 'Sky Wheel': ['Sky Wheel', 'Ride', 'hand'], 'Driving range': ['Tee off', 'Driving range', 'hand'], Balloon: ['Balloon tour', 'Board', 'hand'], Dive: ['Dive', 'Sunken treasure', 'hook'], Diving: ['Diving', 'Hold on', 'hook'], Monorail: ['Board', 'Monorail', 'hand'], Riding: ['Riding', 'Monorail', 'hand'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
+  Loot: ['Loot','Pockets','bag'], Shop: ['Enter', 'Store', 'store'], Pet: ['Pet', '', 'paw'], Climb: ['Climb', 'Building', 'jump'], Leap: ['Leap', 'Glide down', 'jump'], Grapple: ['Grapple', 'Rooftop', 'jump'], Zipping: ['Release', 'Glide now', 'jump'], Land: ['Land', 'Sky dragon', 'ride'], Fly: ['Fly', 'Helicopter', 'ride'], Hoops: ['Shoot', 'Hoops', 'hand'], Fortune: ['Fortune', 'Draw one', 'hand'], Rampage: ['Rampage', 'Start', 'hand'], 'Sky Wheel': ['Sky Wheel', 'Ride', 'hand'], 'Driving range': ['Tee off', 'Driving range', 'hand'], Balloon: ['Balloon tour', 'Board', 'hand'], Dive: ['Dive', 'Sunken treasure', 'hook'], Diving: ['Diving', 'Hold on', 'hook'], Monorail: ['Board', 'Monorail', 'hand'], Riding: ['Riding', 'Monorail', 'hand'], Gliding: ['Gliding', 'Steer to land', 'ride'], Climbing: ['Climbing', '', 'jump'], Academy: ['Enter', 'Academy', 'school'], Library: ['Enter', 'Library', 'book'], Hospital: ['Enter', 'Hospital', 'cross'], Police: ['Enter', 'Police', 'badge'], Chest: ['Open', 'Chest', 'box'], Pick: ['Pick up', 'Crops', 'leaf'], Sleep: ['Sleep', 'Bed', 'moon'], 'Cook all': ['Cook', 'Furnace', 'flame'], Cook: ['Cook', 'Fire', 'flame'],
   Smelt: ['Smelt', 'Furnace', 'flame'], Feed: ['Add fuel', 'Fire', 'flame'], Write: ['Write', 'Sign', 'pen'], Ascend: ['Enter', 'Gate', 'gate'], Descend: ['Enter', 'Gate', 'gate'], Gate: ['Enter', 'Gate', 'gate'],
   Sealed: ['Locked', 'Gate', 'lock'], Drive: ['Drive', 'Car', 'car'], Exit: ['Get out', 'Car', 'car'], Tune: ['Tune', 'Tune Shop', 'car'], Wash: ['Wash', 'Sakura Wash', 'car'], Washing: ['Washing', 'Sit tight', 'car'], Respray: ['Respray', 'Sakura Wash', 'car'], Leave: ['Leave', 'Aozora Mart', 'store'], ATM: ['ATM', 'Aozora Bank', 'hand'], Board: ['Board', 'Bus', 'car'], 'Get in': ['Get in', 'Cab', 'car'], 'Get out': ['Get out', 'Cab', 'car'], 'Bus stop': ['Stop', 'Get off', 'car'], Browse: ['Browse', 'Shelf', 'store'], Checkout: ['Checkout', 'Till', 'store'], Rob: ['Rob', 'Register', 'atk'], Robbing: ['Hold-up', 'Stay put', 'atk'], Upstairs: ['Exit', 'Stairs', 'store'], 'Board train': ['Board', 'Train', 'car'], 'Tap in': ['Tap in', 'Gates', 'hand'], Gates: ['Gates', 'Open', 'hand'], 'Vault gate': ['Vault', 'Gate', 'atk'], 'Tip $1': ['Tip $1', 'Busker', 'hand'], 'Line map': ['Map', 'Line', 'hand'], Vending: ['Buy', 'Drink', 'hand'], Wait: ['Wait', 'Train', 'hand'], Home: ['Home', 'Your place', 'store'], 'Buy home': ['Buy', 'House', 'store'], Tour: ['Tour', 'House', 'store'], Wardrobe: ['Change', 'Wardrobe', 'hand'], Laptop: ['Laptop', 'Desk', 'hand'], Relax: ['Relax', 'Couch', 'hand'], 'Watch TV': ['Watch', 'TV', 'hand'], Fridge: ['Eat', 'Fridge', 'hand'], Trophies: ['Look', 'Shelf', 'hand'] };
 // the verbs inside the buildings downtown (js/rooms.js): the button's word and icon
@@ -5146,13 +5201,32 @@ function diveTick() { const k = P.pk, can = !skyD && k && k.mode === 'fly' && k.
   const off = Math.hypot(P.x / T - d.z.x, P.y / T - d.z.y), tier = off < 1.4 ? ['BULLSEYE', 160] : off < 2.9 ? ['INNER RING', 90] : off < 5.2 ? ['ON TARGET', 50] : null; if (st.best == null || off < st.best) st.best = +off.toFixed(2);
   if (!tier) { toast(`Missed the drop zone by ${Math.round((off - 5) * 4)} m. So close.`, 3200); sfx('deny'); save(); return; }
   const pay = tier[1] + Math.round(d.alt * 1.5); if (tier[1] === 160) st.bull++; P.inv.coin = (P.inv.coin || 0) + pay; gainXP(16); sfx('quest'); banner('SKYDIVE', tier[0], `+${cash(pay)} · ${m0} m jump · ${(off * 4).toFixed(1)} m from the centre`, 'level', 3400); save(); }
-const PK = initParkour({ P, T, sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', updraft: (x, y) => FLOOR === 1 ? SHARDS.draftAt(x, y) : 0, onPlunge: d => plungeHit(d), plungeCol: () => (EL[PARTY.el()] || { col: '#e8f3ff' }).col, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
-  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [],
-  heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
-const SHARDS = initShards({ glass: n => earnGlass(n), P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
-  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
-const CHESTS = initChests({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, T, N, sfx, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
-  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
+const roofLists=new WeakMap();
+function cityRoofs() {
+  if (FLOOR!==1) return [];
+  if (!roofLists.has(world)) {
+    roofLists.set(world,world.objects.filter(o=>o.rect && (o.type==='bldg' || o.type==='house')));
+  }
+  return roofLists.get(world);
+}
+// Keep stable model heights for ranking and seeded placements. For actual
+// pickups, sample the same roof center used for standing on that building.
+function buildingHeight(b) {
+  if (b.hgt) return b.hgt;
+  const h=r3?.bldgH?.(b);
+  if (h) b.hgt=h;
+  return h || (/skyscraper/.test(b.model || '') ? 14 : 5);
+}
+function roofCenter(b) {
+  return r3?.roofCenter?.(b) ?? buildingHeight(b);
+}
+const PK = initParkour({ P, T, surface:(b,x,y)=>r3?.roofAt?.(b,x,y), sfx, burst, toast, size: N * T, tailwind: () => PARTY.el() === 'anemo', updraft: (x, y) => FLOOR === 1 ? SHARDS.draftAt(x, y) : 0, onPlunge: d => plungeHit(d), plungeCol: () => (EL[PARTY.el()] || { col: '#e8f3ff' }).col, unstick: () => unstick(), onLand: () => { P.stats.glides = (P.stats.glides || 0) + 1; },
+  buildings: cityRoofs,
+  heightOf: buildingHeight });
+const SHARDS = initShards({ roofCenter, glass: n => earnGlass(n), P, T, N, sfx, toast, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
+  buildings: cityRoofs, heightOf: buildingHeight });
+const CHESTS = initChests({ roofCenter, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, T, N, sfx, banner, burst, float, gainXP, save, give, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t),
+  buildings: cityRoofs, heightOf: buildingHeight });
 const PUZ = initPuzzles({ P, T, sfx, banner, burst, float, toast, save, sites: () => CHESTS.puzzles(), solved: () => CHESTS.solved(), els: () => [...new Set(PARTY.list().map(id => PARTY.HEROES[id] && PARTY.HEROES[id].el).filter(Boolean))],
   elName: e => PARTY.EL_NAME[e] || e, elCol: e => (EL[e] || { col: '#ffffff' }).col, onSolve: () => { gainXP(25); checkFeats(); } });
 const STREET = initStreet({ P, T, sfx, toast, burst, float, give, glass: n => earnGlass(n), save, move: (e, dx, dy, r) => move(e, dx, dy, r), spot: (lo, hi) => citySpot(lo, hi),
@@ -5240,8 +5314,8 @@ const ROOM = initRooms({ host:RELAY.host,arrive:RELAY.arrive,P, T, sfx, toast, f
   eat: fx => { if (fx.f) P.food = Math.min(100, P.food + fx.f); if (fx.h) P.hp = Math.min(P.maxHp, P.hp + fx.h); if (fx.w) P.warm = Math.min(100, (P.warm || 0) + fx.w); if (fx.s) { P.stam = 100; LIFE.nrg(25); } renderInv(); }, onIng: (k, n) => LIFE.pantry(k, n),
   busy: () => !!(P.dead || boss || trial || duel || P.car || !started), night: () => !!clock.night, dj: () => nextStation(), onDance: () => { FEED.event('club'); SK.gain('groove', 15); }, gym: () => SK.gym(), skill: (k, n) => SK.gain(k, n) });
 // hero work in town: a cat stuck on a rooftop (js/rescue.js)
-const RESCUE = initRescue({ P, T, sfx, toast, float, burst, save, gainXP, give: (k, n, x, y) => give(k, n, x, y),
-  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); },
+const RESCUE = initRescue({ roofCenter, P, T, sfx, toast, float, burst, save, gainXP, give: (k, n, x, y) => give(k, n, x, y),
+  buildings: cityRoofs, heightOf: buildingHeight,
   busy: () => !!(!started || P.dead || boss || raid || trial || duel || rift || WANTED.stars || KON.inside || SUB.inside || HOME.inside || ROOM.inside || !cityFloor() || BUS.riding || CAB.riding),
   mark: m => setMark(m), onDone: c => FEED.event('rescue', c), inCity: (x, y, pad = 0) => inCityPx(x, y, pad) });
 const STK = initStocks({ P, sfx, toast, save, laptop: () => KON.own().laptop || 0, rerender: () => { if (phView === 'lap' && phoneOpen()) renderPhoneApp(); } });
@@ -5251,7 +5325,7 @@ const STUNT = initStunts({ clear: (r, fx, fy) => { for (let d = -6; d <= 24; d +
   P, T, N, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
 const TTR = initTrials({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, T, N, sfx, toast, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t), now: () => time,
   ready: () => !!(r3 && r3.bldgH && world.objects.some(o => o.model && o.rect && r3.bldgH(o))), drafts: () => SHARDS.drafts(), busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : WANTED.stars > 0 ? 'Lose the police first.' : null,
-  buildings: () => FLOOR === 1 ? world.objects.filter(o => o.rect && (o.type === 'bldg' || o.type === 'house')) : [], heightOf: b => { if (b.hgt) return b.hgt; const h = r3 && r3.bldgH && r3.bldgH(b); if (h) b.hgt = h; return h || (/skyscraper/.test(b.model || '') ? 14 : 5); } });
+  buildings: cityRoofs, heightOf: buildingHeight });
 // the time-trial clock along the top of the screen
 let ttEl = null, ttKey = '';
 function ttHud() { const h = TTR.hud(); if (!ttEl) { ttEl = document.createElement('div'); ttEl.id = 'tthud'; ttEl.hidden = true; document.body.appendChild(ttEl); }
@@ -6058,7 +6132,7 @@ const G3 = {
   get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY.preview;}, get street() { const a=STREET.people();return RELAY.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.h, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.h, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY.preview;}, get street() { const a=STREET.people();return RELAY.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },

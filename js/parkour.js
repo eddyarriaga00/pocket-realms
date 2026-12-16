@@ -10,37 +10,91 @@ export function initParkour(api) {
     const fx = P.x + Math.cos(ang) * reach, fy = P.y + Math.sin(ang) * reach * 0.8;
     for (const b of buildings()) if (inside(b, fx, fy) && !inside(b, P.x, P.y)) return b; return null;
   }
-  function start(b) {
-    if (!b || P.pk) return false; const h = heightOf(b); if (!(h > 1)) return false;
-    // stand flush with the wall where you are
-    const x0 = b.rect[0] * T, x1 = (b.rect[0] + b.rect[2]) * T, y0 = b.rect[1] * T, y1 = (b.rect[1] + b.rect[3]) * T;
-    const cx = Math.min(x1 - 4, Math.max(x0 + 4, P.x)), cy = Math.min(y1 - 4, Math.max(y0 + 4, P.y)), ix = cx + (cx - P.x === 0 ? 0 : 0), iy = cy;
-    P.pk = { mode: 'climb', b, h, alt: 0, sx: P.x, sy: P.y, tx: ix, ty: iy, t: 0 }; P.vx = P.vy = 0; sfx('jump'); return true;
+  function surface(b,x,y) {
+    const sampled=api.surface?.(b,x,y);
+    return sampled===undefined ? heightOf(b) : sampled;
   }
-  function launch(boost) { if (!P.pk || P.pk.mode === 'climb') return; P.pk.mode = 'glide'; P.pk.alt += boost ? 0.5 : 0; P.pk.v = boost ? 1.25 : 1; sfx('dash'); burst(P.x, P.y, '#e8f3ff', 6, 30); }
-  function land(b, alt) { if (b) { P.pk = { mode: 'roof', b, h: alt, alt }; sfx('step'); burst(P.x, P.y, '#e8e2d0', 6, 30); return; }
+  // Lot rectangles include sidewalks and cutouts. Search inward for actual
+  // support, keeping the hook on the lip and the landing further in.
+  function ledge(b) {
+    const [i,j,w,d]=b.rect, mx=(i+w/2)*T, my=(j+d/2)*T;
+    const x=Math.max(i*T+3,Math.min((i+w)*T-3,P.x));
+    const y=Math.max(j*T+3,Math.min((j+d)*T-3,P.y));
+    const steps=Math.max(1,Math.ceil(Math.hypot(mx-x,my-y)/4));
+    let lip;
+    for(let n=0;n<=steps;n++){
+      const tx=x+(mx-x)*n/steps, ty=y+(my-y)*n/steps;
+      const h=surface(b,tx,ty);
+      if(!(h>1))continue;
+      if(!lip)lip={ax:tx,ay:ty,anchorH:h};
+      if(n===steps || Math.hypot(tx-lip.ax,ty-lip.ay)>=10)
+        return {...lip,b,tx,ty,h};
+    }
+    return lip && {...lip,b,tx:lip.ax,ty:lip.ay,h:lip.anchorH};
+  }
+  function start(b) {
+    if (!b || P.pk || P.car || P.riding) return false;
+    const target=ledge(b);
+    if(!target)return false;
+    P.pk={...target,mode:'climb',alt:0,sx:P.x,sy:P.y,t:0};
+    P.jT=P.jz=P.vx=P.vy=0;
+    sfx('jump');
+    return true;
+  }
+  function launch(boost) {
+    const k=P.pk;
+    if (!k || (k.mode!=='roof' && k.mode!=='zip')) return;
+    const angle=k.mode==='zip' ? Math.atan2(k.ty-k.sy,k.tx-k.sx) : P.angle;
+    P.pk={mode:'glide',alt:k.alt+(boost ? .5 : 0),v:boost?1.25:1,gx:Math.cos(angle),gy:Math.sin(angle)};
+    sfx('dash'); burst(P.x,P.y,'#e8f3ff',6,30);
+  }
+  function land(b, alt) { if (b) { alt=surface(b,P.x,P.y) ?? alt; P.pk = { mode: 'roof', b, h: alt, alt }; sfx('step'); burst(P.x, P.y, '#e8e2d0', 6, 30); return; }
     P.pk = null; sfx('step'); burst(P.x, P.y, '#e8e2d0', 8, 40); unstick(); onLand(); }
   // movement while climbing, on a roof or gliding; returns true when it took over this frame
   function walk(dx, dy, dt, sp) {
     const k = P.pk; if (!k) return false; k.t = (k.t || 0) + dt;
-    if (k.mode === 'climb') { // hand over hand: rise along the wall, then pull up and over the lip
-      const rate = 5.2 + k.h * 0.22; k.alt = Math.min(k.h, k.alt + rate * dt); // tall towers go quicker const u = Math.min(1, k.t / 0.25); P.x = k.sx + (k.tx - k.sx) * u * 0.6; P.y = k.sy + (k.ty - k.sy) * u * 0.6;
-      if (k.alt >= k.h) { P.x = k.tx; P.y = k.ty; k.mode = 'roof'; k.alt = k.h; sfx('step'); burst(P.x, P.y, '#e8e2d0', 6, 30); }
-      return true; }
-    if (k.mode === 'zip') { // reeling in: fast, rising, a little swing out and over the lip
-      const u = Math.min(1, k.t / k.dur), e = 1 - (1 - u) * (1 - u); P.x = k.sx + (k.tx - k.sx) * e; P.y = k.sy + (k.ty - k.sy) * e; k.alt = k.a0 + (k.h - k.a0) * e + Math.sin(Math.PI * u) * (0.8 + k.d * 0.09);
-      if (u >= 1) { P.pk = { mode: 'roof', b: k.b, h: k.h, alt: k.h }; sfx('step'); burst(P.x, P.y, '#e8e2d0', 8, 36); api.onZip && api.onZip(); } return true; }
-    if (k.mode === 'roof') { // free running inside the roof's edges; past an edge, the glider opens
-      P.x += dx; P.y += dy; if (!inside(k.b, P.x, P.y, -2)) { launch(false); toast('Gliding', 900); } return true; }
+    if (k.mode==='climb' || k.mode==='zip') {
+      const zip=k.mode==='zip', top=Math.max(k.anchorH,k.h);
+      const u=Math.min(1,k.t/(zip ? k.dur : top/(5.2+top*.22)));
+      const ease=u*u*(3-2*u), pull=Math.max(0,(u-.72)/.28);
+      const rise=Math.min(1,u/.72), over=pull*pull*(3-2*pull);
+      const approach=zip ? ease : .18*rise+.82*over;
+      P.x=k.sx+(k.tx-k.sx)*approach;
+      P.y=k.sy+(k.ty-k.sy)*approach;
+      const peak=Math.max(top,k.a0||0)+(zip ? .6+.05*k.d : .18);
+      const progress=zip ? rise*(2-rise) : rise;
+      k.alt=(k.a0||0)*(1-progress)+peak*progress+(k.h-peak)*over;
+      if(u===1){
+        P.x=k.tx; P.y=k.ty;
+        const h=surface(k.b,P.x,P.y);
+        if(h==null){ P.pk={mode:'glide',alt:k.alt,v:1}; return true; }
+        land(k.b,h);
+        if(zip)api.onZip?.();
+      }
+      return true;
+    }
+    if (k.mode==='roof') {
+      if(!dx && !dy && k.checked)return true;
+      const x=P.x+dx,y=P.y+dy;
+      const h=inside(k.b,x,y,-1) ? surface(k.b,x,y) : null;
+      if(h!=null && h>k.alt+.8)return true;
+      P.x=x; P.y=y;
+      if(h==null || h<k.alt-1){
+        launch(false);
+        if(dx||dy){ const d=Math.hypot(dx,dy); P.pk.gx=dx/d; P.pk.gy=dy/d; }
+        toast('Gliding',900);
+      } else { k.h=k.alt=h; k.checked=true; }
+      return true;
+    }
     if (k.mode === 'plunge') { // a plunging attack: drop like a stone, a streak behind you, and a shockwave where you land
       k.alt -= (16 + k.t * 40) * dt; if ((k.sp = (k.sp || 0) - dt) <= 0) { k.sp = 0.03; burst(P.x, P.y - 18, api.plungeCol ? api.plungeCol() : '#e8f3ff', 2, 20, 0.25, -60); }
-      for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = heightOf(b); if (k.alt <= h && k.alt > h - 2.5) { const d = k.h0 - h; land(b, h); api.onPlunge && api.onPlunge(d); return true; } }
+      for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = surface(b,P.x,P.y); if(h==null)continue; if (k.alt <= h && k.alt > h - 2.5) { const d = k.h0 - h; land(b, h); api.onPlunge && api.onPlunge(d); return true; } }
       if (k.alt <= 0) { const d = k.h0; land(null); api.onPlunge && api.onPlunge(d); } return true; }
     if (k.mode === 'glide') { // a long gentle fall: steer, and keep a little of your speed when you let go
       const m = Math.hypot(dx, dy); if (m > 0.01) { k.gx = dx / m; k.gy = dy / m; } const tw = api.tailwind && api.tailwind() ? 1 : 0, g = (sp * 1.45 * (k.v || 1) * (1 + tw * 0.3)) * dt * (m > 0.01 ? 1 : 0.45);
       P.x += (k.gx || 0) * g; P.y += (k.gy || 0) * g; const up = api.updraft ? api.updraft(P.x, P.y) : 0; k.lift = up > k.alt ? 1 : 0; // a wind current carries you up to its top
       if (up > k.alt) k.alt = Math.min(up, k.alt + (5.5 + (up - k.alt) * 0.25) * dt); else if (up && up - k.alt < 0.6) k.alt = Math.max(k.alt - 0.3 * dt, up - 0.4); else k.alt -= (1.7 + k.alt * 0.07) * dt * (tw ? 0.6 : 1); if (k.v > 1) k.v = Math.max(1, k.v - dt * 0.4);
-      for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = heightOf(b); if (k.alt <= h && k.alt > h - 1.2) { land(b, h); return true; } if (k.alt < h - 1.2) { k.alt = 0; break; } } // a roof below you catches you; a wall stops you
+      for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = surface(b,P.x,P.y); if(h==null)continue; if (k.alt <= h && k.alt > h - 1.2) { land(b, h); return true; } if (k.alt < h - 1.2) { k.alt = 0; break; } } // a roof below you catches you; a wall stops you
       if (k.alt <= 0) land(null); return true; }
     if (k.mode === 'fly') { // on the dragon: the stick steers, Jump flaps you higher, and you sink slowly between flaps
       if (k.landing) { const fl = roofUnder(P.x, P.y); k.alt = Math.max(fl, k.alt - 7 * dt); k.cruise = 0; if (k.alt <= fl + 0.25) { const b = fl > 0 && buildings().find(b => inside(b, P.x, P.y, -2) && heightOf(b) === fl); if (b) land(b, fl); else land(null); } return true; }
@@ -51,28 +105,72 @@ export function initParkour(api) {
       const floor = roofUnder(P.x, P.y); k.alt = Math.max(floor + 0.2, k.alt - (k.heli ? 0 : 0.55) * dt); k.low = k.alt - floor < 0.6; return true; }
     return false;
   }
-  // the grapple line: pick the rooftop ahead of you (up to 14 tiles off, within a wide cone of where you face), fire a line
-  // at its lip, and it reels you in along a rising arc and over the edge. Chain it: leap off, glide, fire again mid-air.
+  // Clip the hook segment against intervening building footprints. Reject a
+  // target behind a higher wall, but allow lines over shorter buildings.
+  function clearLine(g,alt) {
+    const dx=g.ax-P.x,dy=g.ay-P.y;
+    for(const b of buildings()){
+      if(b===g.b || b===P.pk?.b || b.gone)continue;
+      const [i,j,w,d]=b.rect;
+      const x0=i*T,x1=(i+w)*T,y0=j*T,y1=(j+d)*T;
+      if(Math.max(P.x,g.ax)<=x0 || Math.min(P.x,g.ax)>=x1 ||
+         Math.max(P.y,g.ay)<=y0 || Math.min(P.y,g.ay)>=y1)continue;
+      const ax=(x0-P.x)/(dx||1e-9),bx=(x1-P.x)/(dx||1e-9);
+      const ay=(y0-P.y)/(dy||1e-9),by=(y1-P.y)/(dy||1e-9);
+      const enter=Math.max(0,Math.min(ax,bx),Math.min(ay,by));
+      const leave=Math.min(1,Math.max(ax,bx),Math.max(ay,by));
+      if(enter>=leave)continue;
+      const z=alt+.95, low=z+(g.anchorH-z)*(z<g.anchorH ? enter : leave);
+      if(heightOf(b)>low)return false;
+    }
+    return true;
+  }
+  let cached;
   function grappleTarget(ang) {
-    const k = P.pk, alt = k ? k.alt : 0, cur = k && k.b; let best = null, bs = 1e9;
-    for (const b of buildings()) { if (b === cur) continue; const h = heightOf(b); if (!(h > 1.5) || h - alt > 16 || inside(b, P.x, P.y)) continue;
-      const x0 = b.rect[0] * T + 5, x1 = (b.rect[0] + b.rect[2]) * T - 5, y0 = b.rect[1] * T + 5, y1 = (b.rect[1] + b.rect[3]) * T - 5;
-      const cx = Math.min(x1, Math.max(x0, P.x)), cy = Math.min(y1, Math.max(y0, P.y)), dx = cx - P.x, dy = cy - P.y, d = Math.hypot(dx, dy) / T; if (d < 1.2 || d > (alt > 1 ? 24 : 15)) continue;
-      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - ang), Math.cos(Math.atan2(dy, dx) - ang))); if (da > 0.95) continue;
-      const sc = d + da * 7 + Math.abs(h - alt) * 0.12; if (sc < bs) { const ux = dx / (d * T), uy = dy / (d * T); bs = sc; best = { b, h, ax: cx, ay: cy, tx: Math.min(x1, Math.max(x0, cx + ux * 14)), ty: Math.min(y1, Math.max(y0, cy + uy * 14)), d }; } }
+    const k=P.pk, alt=k?.alt||0, list=buildings();
+    if(k && k.mode!=='roof' && k.mode!=='glide')return null;
+    if(cached && cached.list===list && cached.x===P.x && cached.y===P.y &&
+       cached.ang===ang && cached.alt===alt && cached.k===k)return cached.best;
+    const fx=Math.cos(ang),fy=Math.sin(ang),reach=alt>1 ? 24 : 15;
+    let best=null,score=Infinity;
+    for(const b of list){
+      if(b===k?.b || b.gone || inside(b,P.x,P.y))continue;
+      const [i,j,w,h]=b.rect;
+      const dx=Math.max(i*T,Math.min((i+w)*T,P.x))-P.x;
+      const dy=Math.max(j*T,Math.min((j+h)*T,P.y))-P.y;
+      const d=Math.hypot(dx,dy)/T;
+      if(d>reach || d>=score || dx*fx+dy*fy<0)continue;
+      const g=ledge(b);
+      if(!g || g.h-alt>16 || g.anchorH-alt>16)continue;
+      const x=g.ax-P.x,y=g.ay-P.y;
+      g.d=Math.hypot(x,y)/T;
+      if(g.d<.65 || g.d>reach)continue;
+      const da=Math.abs(Math.atan2(fx*y-fy*x,fx*x+fy*y));
+      const cost=g.d+da*8+Math.abs(g.h-alt)*.12;
+      if(da>.95 || cost>=score || !clearLine(g,alt))continue;
+      score=cost;best=g;
+    }
+    cached={list,x:P.x,y:P.y,ang,alt,k,best};
     return best;
   }
   function grapple(g) {
-    if (!g || P.car || P.riding) return false; const a0 = P.pk ? P.pk.alt : 0;
-    P.pk = { mode: 'zip', b: g.b, h: g.h, a0, sx: P.x, sy: P.y, tx: g.tx, ty: g.ty, ax: g.ax, ay: g.ay, d: g.d, t: 0, dur: 0.32 + g.d * 0.04 + Math.max(0, g.h - a0) * 0.012 };
-    P.vx = P.vy = 0; P.angle = Math.atan2(g.ty - P.y, g.tx - P.x); sfx('dash'); burst(P.x, P.y - 20, '#bff6ff', 8, 50); return true;
+    if(!g?.b || P.car || P.riding || P.dead || g.b.gone)return false;
+    const current=grappleTarget(P.angle);
+    if(g.b!==current?.b)return false;
+    g=current;
+    const a0=P.pk?.alt || (P.jz||0)*.64;
+    P.pk={...g,mode:'zip',a0,sx:P.x,sy:P.y,t:0,dur:.36+g.d*.036+Math.abs(g.h-a0)*.015};
+    P.jT=P.jz=P.vx=P.vy=P.stuck=P.dashT=P.lungeT=0;
+    P.angle=Math.atan2(g.ty-P.y,g.tx-P.x);
+    sfx('dash');burst(P.x,P.y-20,'#bff6ff',8,50);
+    return true;
   }
   function roofUnder(x, y) { let h = 0; for (const b of buildings()) if (inside(b, x, y, 6)) h = Math.max(h, heightOf(b)); return h; }
   // the sky dragon: up you go, and down again where you choose
   function fly(on, heli) {
     if (on) { if (P.car || P.riding) return false; const base = P.pk ? P.pk.alt : 0; P.pk = { mode: 'fly', alt: Math.max(base, 0) + (heli ? 6 : 2.5), v: 1, cruise: 0, heli: !!heli }; if (heli) { sfx('rev'); return true; } sfx('roar'); burst(P.x, P.y, '#bffff0', 18, 70); return true; }
     if (!P.pk || P.pk.mode !== 'fly') return false; if (P.pk.heli) { if (!P.pk.landing) { P.pk.landing = true; toast('Setting down…', 1400); } return true; } const h = roofUnder(P.x, P.y), b = h > 0 && buildings().find(b => inside(b, P.x, P.y, -2) && heightOf(b) === h);
-    if (b) { P.pk = { mode: 'roof', b, h, alt: h }; sfx('step'); return true; } if (P.pk.alt - h > 3) { P.pk.mode = 'glide'; P.pk.v = 1; toast('Gliding down', 1200); return true; } land(null); return true;
+    if (b) { land(b,h); return true; } if (P.pk.alt - h > 3) { P.pk.mode = 'glide'; P.pk.v = 1; toast('Gliding down', 1200); return true; } land(null); return true;
   }
   // out of the helicopter door: the glider opens and the pilot flies home without you
   function bail() { const k = P.pk; if (!k || k.mode !== 'fly' || !k.heli || k.landing || k.alt - roofUnder(P.x, P.y) < 8) return false; P.pk = { mode: 'glide', alt: k.alt - 0.6, v: 1.2, gx: k.gx || 0, gy: k.gy || 0, dive: k.alt }; sfx('dash'); burst(P.x, P.y, '#e8f3ff', 10, 50); return true; }

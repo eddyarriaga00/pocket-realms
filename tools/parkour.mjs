@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {initParkour} from '../js/parkour.js';
+const T=16;
+const b={rect:[6,1,5,4],height:5};
+const wall={rect:[3,1,1,4],height:22};
+const list=[wall,b];
+const P={x:16,y:48,angle:0,jT:.2,jz:.7};
+const noop=()=>{};
+const surface=(o,x)=>o===b ? (x<103 || x>170 ? null : 3+(x-103)/100) : o.height;
+const pk=initParkour({P,T,buildings:()=>list,heightOf:o=>o.height,surface,sfx:noop,burst:noop,toast:noop,unstick:noop,onLand:noop});
+assert.equal(pk.grappleTarget(0),null);
+list.shift(); P.x++;
+const g=pk.grappleTarget(0);
+assert.ok(g.ax>=103 && g.tx>g.ax);
+assert.ok(pk.grapple(g));
+assert.equal(P.jz+P.jT,0);
+for(let i=0;i<120 && P.pk.mode==='zip';i++)pk.walk(0,0,1/60,64);
+assert.equal(P.pk.mode,'roof');
+assert.equal(P.pk.alt,surface(b,P.x));
+for(let i=0;i<20;i++){
+ pk.walk(1,0,1/60,64);
+ assert.equal(P.pk.alt,surface(b,P.x));
+}
+for(let i=0;i<60 && P.pk.mode==='roof';i++)pk.walk(1,0,1/60,64);
+assert.equal(P.pk.mode,'glide');
+assert.equal(P.pk.gx,1);
+P.pk=null;P.x=92;
+assert.ok(pk.start(b));
+for(let i=0;i<120 && P.pk.mode==='climb';i++)pk.walk(0,0,1/60,64);
+assert.equal(P.pk.mode,'roof');
+assert.equal(P.pk.alt,surface(b,P.x));
+console.log('Occlusion, jump handoff, sloped landing, edge glide and climbing passed');
