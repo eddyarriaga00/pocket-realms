@@ -19,13 +19,13 @@ export function createSky(rnd) {
       d[y * S + x] = Math.round(Math.min(1, v) * 255); }
     const t = new T.DataTexture(d, S, S, T.RedFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
   const skyU = { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uStars: { value: 0 },
-    uN: { value: cloudTex }, uDrift: {value:new T.Vector2()}, uMoon: {value:0}, uCl: { value: new T.Color() }, uCs: { value: new T.Color() }, uCov: { value: 0.5 } };
+    uCloudOffset: {value:new T.Vector2()}, uN: { value: cloudTex }, uDrift: {value:new T.Vector2()}, uMoon: {value:0}, uCl: { value: new T.Color() }, uCs: { value: new T.Color() }, uCov: { value: 0.5 } };
   // The sky is painted, not modelled: a deep zenith fading to a pale horizon, a sun with a soft halo, and a deck of anime cumulus
   // laid on a plane overhead (so they crowd together towards the horizon). Their edges are crisp, the sides facing the sun are
   // lit almost white with a thin bright rim, and their bellies fall into a cool lavender, the way a cel-painted sky is shaded.
   const sky = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ uniforms: skyU, side: T.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSun, uSunDir, uCl, uCs; uniform float uStars, uMoon, uCov; uniform vec2 uDrift; uniform sampler2D uN;
+    fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSun, uSunDir, uCl, uCs; uniform float uStars, uMoon, uCov; uniform vec2 uDrift, uCloudOffset; uniform sampler2D uN;
       float cn(vec2 p){ return texture2D(uN, p * 0.021).r * 0.66 + texture2D(uN, p * 0.05 + 0.31).r * 0.26 + texture2D(uN, p * 0.13 + 0.7).r * 0.08; }
       void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(uHor, uTop, pow(h, 0.42)); float s = max(dot(d, uSunDir), 0.0);
         c = mix(c, uHor * 1.06, pow(1.0 - h, 6.0) * 0.5);                                         // a hazy band right at the horizon
@@ -47,7 +47,7 @@ export function createSky(rnd) {
           vec2 q = d.xz / (d.y + 0.1) * 24.0 + uDrift;
           float n = cn(q), th = 0.64 - uCov * 0.14 + (0.5 - texture2D(uN, q * 0.0045 + 0.5).r) * 0.3, fade = smoothstep(0.0, 0.22, d.y); // big clear gaps between banks
           float body = smoothstep(th, th + 0.025, n) * fade, soft = smoothstep(th - 0.1, th + 0.05, n) * fade * 0.25;
-          float ns = cn(q + normalize(uSunDir.xz + 1e-4) * 1.6);                                   // denser towards the sun = in its own shadow
+          float ns = cn(q + uCloudOffset);                                   // denser towards the sun = in its own shadow
           float lit = clamp(0.5 + (n - ns) * 5.0, 0.0, 1.0), core = smoothstep(th + 0.03, th + 0.2, n);
           vec3 cc = mix(uCs, uCl, clamp(lit * 0.85 + (1.0 - core) * 0.35, 0.0, 1.0));
           cc += uCl * (1.0 - smoothstep(th, th + 0.02, n)) * lit * 0.35 * smoothstep(0.92, 1.0, 1.0 - abs(n - th) * 8.0); // a bright rim on the sunny edge
@@ -66,7 +66,12 @@ export function createSky(rnd) {
     const rain = clock.blizzard ? 1 : (clock.intensity || 0);
     const cover = floor === 2 ? .25 : floor === 5 ? .35 : clock.fog ? .77 : .5;
     skyU.uCov.value = cover + (1-cover)*rain;
-    skyU.uStars.value = night*(1-rain);
+    // Ambient light also falls during daytime storms. Use the solar
+    // transition to keep stars out of a cloudy afternoon.
+    const dusk = night*(1-daylight);
+    skyU.uStars.value = dusk*(1-rain);
+    const dir = skyU.uSunDir.value;
+    skyU.uCloudOffset.value.set(dir.x,dir.z).normalize().multiplyScalar(1.6);
     skyU.uMoon.value = day ? 0 : 1;
     const angle = (clock.front?.direction || 0)*Math.PI/4;
     const speed = (.24 + .22*(clock.wind ?? 1))*(gentle ? .28 : 1);
@@ -78,6 +83,10 @@ export function createSky(rnd) {
     skyU.uSun.value.lerp(blush,sunset*.8).multiplyScalar(disk*(1-rain*.89));
     skyU.uCl.value.lerp(blush,sunset*.42).lerp(stormTint,rain*.55);
     skyU.uCs.value.multiplyScalar(1-rain*.28);
+    if (floor === 1 && dusk > 0) {
+      skyU.uCl.value.multiplyScalar(1-.55*dusk);
+      skyU.uCs.value.multiplyScalar(1-.5*dusk);
+    }
     reflection.uHorizon.value.copy(skyU.uHor.value).lerp(blush,sunset*.24);
     reflection.uZenith.value.copy(skyU.uTop.value);
     reflection.uSolar.value.copy(skyU.uSunDir.value);

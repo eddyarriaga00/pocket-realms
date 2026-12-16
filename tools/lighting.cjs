@@ -51,7 +51,7 @@ const assert=require('node:assert/strict');
    r.dbgCam={yaw:.25,dist:4.8,pitch:-.14,y:1.7};
    window.light=()=>r.scene.children.find(c=>c.isDirectionalLight);
  });
- for (const [name,t,rain] of [['sunrise',.065,0],['noon',.29,0],['storm',.23,1],['night',.81,0]]) {
+ for (const [name,t,rain] of [['sunrise',.065,0],['noon',.29,0],['storm',.23,1],['night',.81,0],['nightRain',.81,1]]) {
    const sample=await p.evaluate(async({name,t,rain})=>{
      const r=__r3,c=__game.clock;
      r.dbgCam.pitch=name==='storm'?.28:-.14;
@@ -66,7 +66,10 @@ const assert=require('node:assert/strict');
        const geo=r.scene.getObjectByName(key).geometry;
        return [geo.drawRange.count/3,geo.index.count/3];
      });
-     return {name,batches,contacts:r.scene.getObjectByName('pavement-contact').count,moon:sky.material.uniforms.uMoon.value,span:sh.camera.right-sh.camera.left,projection:2/sh.camera.projectionMatrix.elements[0],coverage:sky.material.uniforms.uCov.value,ms:Math.round((stats.at(-1)[2]-stats[0][2])/11),...r.perf()};
+     const u=sky.material.uniforms;
+     const luma=({value:c})=>.2126*c.r+.7152*c.g+.0722*c.b;
+     const palette={zenith:luma(u.uTop),horizon:luma(u.uHor),cloud:luma(u.uCl),stars:u.uStars.value};
+     return {name,palette,batches,contacts:r.scene.getObjectByName('pavement-contact').count,moon:sky.material.uniforms.uMoon.value,span:sh.camera.right-sh.camera.left,projection:2/sh.camera.projectionMatrix.elements[0],coverage:sky.material.uniforms.uCov.value,ms:Math.round((stats.at(-1)[2]-stats[0][2])/11),...r.perf()};
    },{name,t,rain});
    scenes.push(sample);
    assert.ok(sample.post && sample.shadows && sample.tier===0);
@@ -78,6 +81,11 @@ const assert=require('node:assert/strict');
  assert.ok(scenes[2].coverage>.9 && scenes[0].coverage<.6);
  assert.equal(scenes[3].moon,1);
  assert.equal(scenes[1].moon,0);
+ const [,noon,storm,night,nightRain]=scenes.map(s=>s.palette);
+ assert.ok(night.zenith<noon.zenith*.25 && night.horizon<noon.horizon*.25);
+ assert.ok(night.cloud>night.zenith && night.cloud<noon.cloud*.2);
+ assert.ok(nightRain.horizon<storm.horizon*.45 && nightRain.cloud<storm.cloud*.5);
+ assert.ok(night.stars>.9 && nightRain.stars<.05 && storm.stars===0);
  assert.ok(scenes.some(s=>s.contacts>0));
  // Sample both sides of each handoff with the same weather and camera.
  const edges=await p.evaluate(async()=>{

@@ -2979,7 +2979,14 @@ export async function createR3D(G) {
       cHor.lerp(colOf('#93a6c5'), cl.intensity * .68);
       sun.intensity *= 1 - cl.intensity * .63;
     }
-    skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
+    // Rain adds scattered light, but a midnight storm still needs a dark
+    // horizon. Tint before copying so fog and reflections match the sky.
+    const dusk = FL === 1 ? (1-daylight)*nightK : 0;
+    if (dusk > 0) {
+      cTop.lerp(colOf('#101941'), dusk*.83);
+      cHor.lerp(colOf('#4b447a'), dusk*.79);
+    }
+    skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
