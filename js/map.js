@@ -8,7 +8,27 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const sm = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (h2(xi, yi) * (1 - u) + h2(xi + 1, yi) * u) * (1 - v) + (h2(xi, yi + 1) * (1 - u) + h2(xi + 1, yi + 1) * u) * v; };
+// Adjacent pixels reuse the same lattice corners. Keep only two rows,
+// tagged by y so jumping between map blocks cannot reuse stale samples.
+function terrainNoise() {
+  const stride = Math.ceil(N * 2.3) + 2;
+  const rows = new Float64Array(2 * stride), tags = new Int32Array(rows.length).fill(-1);
+  function sample(x, y) {
+    const k = (y & 1) * stride + x;
+    if (tags[k] !== y) {
+      tags[k] = y;
+      rows[k] = h2(x, y);
+    }
+    return rows[k];
+  }
+  return (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return (sample(i,j)*(1-u) + sample(i+1,j)*u)*(1-v)
+      + (sample(i,j+1)*(1-u) + sample(i+1,j+1)*u)*v;
+  };
+}
+const grain = terrainNoise();
 // the ground's tint by biome, as in the 3D view (rust under maples, pink under blossom, olive marsh, gold steppe)
 const BMUL = { 3: [1.04, 1.1, 0.9], 5: [1.25, 0.98, 0.66], 6: [1.12, 0.98, 1.08], 7: [0.8, 0.88, 0.72], 11: [1.3, 1.15, 0.72] };
 const TREE_COL = { pine: '#2f6b4a', pineS: '#dfe9f0', oak: '#4f9a52', maple: '#d8405a', blossom: '#ee9cc0', birch: '#6fc49a', willow: '#5f9a5a', charred: '#3a3034' };
@@ -79,33 +99,41 @@ export function createAtlas(w, FL, heightAt) {
     prepare(x0/S,y0/S,(x0+width)/S,(y0+height)/S);
     const im = x.createImageData(width,height), d = im.data;
     for (let py = y0; py < y0+height; py++) for (let px = x0; px < x0+width; px++) {
-      const u = (px + 0.5) / S, v = (py + 0.5) / S, o = ((py-y0)*width+px-x0)*4, L = at(land, u, v) + (vn(u * 0.9, v * 0.9) - 0.5) * 0.22;
+      const u = (px + 0.5) / S, v = (py + 0.5) / S, o = ((py-y0)*width+px-x0)*4;
+      // Noise moves the coastline by at most 0.11. Only the ring and lip
+      // between 0.37 and 0.56 can change outside the land/water cutoff.
+      const mask = at(land, u, v);
+      const L = mask > 0.25 && mask < 0.68
+        ? mask + (grain(u * 0.9, v * 0.9) - 0.5) * 0.22 : mask;
       let r, g, b;
       if (L < 0.5) { // water: deeper further out, with pale rings following the coast
         const dd = at(dl, u, v), k = sm(0.3, 7, dd); r = shal[0] + (deep[0] - shal[0]) * k; g = shal[1] + (deep[1] - shal[1]) * k; b = shal[2] + (deep[2] - shal[2]) * k;
         const rg = Math.max(sm(0.06, 0, Math.abs(L - 0.43)) * 0.9, sm(0.16, 0.02, Math.abs(dd - 1.35)) * 0.32, sm(0.14, 0.02, Math.abs(dd - 2.6)) * 0.16);
         r += (ring[0] - r) * rg; g += (ring[1] - g) * rg; b += (ring[2] - b) * rg;
       } else {
-        r = bil(C, u, v, 0); g = bil(C, u, v, 1); b = bil(C, u, v, 2);
+        // Share the four land-only interpolation weights across RGB.
+        // At four pixels per tile all weights are binary fractions and
+        // their sum is exactly the unperturbed mask (positive on land).
+        const i = clamp(Math.floor(u-.5),0,N-2), j = clamp(Math.floor(v-.5),0,N-2);
+        const fu = clamp(u-.5-i), fv = clamp(v-.5-j), q = j*N+i;
+        const a = land[q]*(1-fu)*(1-fv), east = land[q+1]*fu*(1-fv);
+        const south = land[q+N]*(1-fu)*fv, se = land[q+N+1]*fu*fv;
+        const k = q*3, next = k+N*3;
+        r = (C[k]*a + C[k+3]*east + C[next]*south + C[next+3]*se)/mask;
+        g = (C[k+1]*a + C[k+4]*east + C[next+1]*south + C[next+4]*se)/mask;
+        b = (C[k+2]*a + C[k+5]*east + C[next+2]*south + C[next+5]*se)/mask;
         // relief: light from the north-west, steeper slopes darker or brighter; contours every metre and a half
         const h = hAt(u, v), gx = (hAt(u + 0.35, v) - hAt(u - 0.35, v)) / 0.7, gy = (hAt(u, v + 0.35) - hAt(u, v - 0.35)) / 0.7, sl = Math.hypot(gx, gy);
         let sh = 1 + clamp((gx + gy) * 0.22, -0.4, 0.3); const t = tiles[clamp(v | 0, 0, N - 1) * N + clamp(u | 0, 0, N - 1)];
         if (t === STONE || sl > 1.4) { const rk = FL === 2 ? [96, 76, 80] : [168, 164, 160], q = sm(0.9, 2.2, sl) * (t === STONE ? 1 : 0.6); r += (rk[0] - r) * q; g += (rk[1] - g) * q; b += (rk[2] - b) * q; }
         const ci2 = h / 1.5, f = ci2 - Math.floor(ci2), lw = sl / 1.5 / S * 1.1; if (h > 0.4 && Math.min(f, 1 - f) < lw) sh *= 0.9;
-        const nz = 0.95 + vn(u * 2.3, v * 2.3) * 0.08 + (h2(px, py) - 0.5) * 0.03; sh *= nz;
+        const nz = 0.95 + grain(u * 2.3, v * 2.3) * 0.08 + (h2(px, py) - 0.5) * 0.03; sh *= nz;
         if (L < 0.56) sh *= 0.86 + (L - 0.5) / 0.06 * 0.14; // a darker lip where land meets water
         r *= sh; g *= sh; b *= sh;
         // a soft lift towards a painted look
         r = r * 0.9 + 22; g = g * 0.9 + 22; b = b * 0.9 + 24;
       }
       d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
-    }
-    function bil(A, u, v, c) { u -= 0.5; v -= 0.5; const i = clamp(Math.floor(u), 0, N - 2), j = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - i), fv = clamp(v - j), k = (j * N + i) * 3 + c;
-      // weight land tiles only, so shore colour does not bleed into the sea's edge
-      const q=(k-c)/3, row=3*N;
-      const a=land[q]*(1-fu)*(1-fv), b=land[q+1]*fu*(1-fv);
-      const d=land[q+N]*(1-fu)*fv, e=land[q+N+1]*fu*fv, sum=a+b+d+e;
-      return sum?(A[k]*a+A[k+3]*b+A[k+row]*d+A[k+row+3]*e)/sum:A[k];
     }
     x.putImageData(im,x0,y0);
     x.save();
@@ -129,15 +157,28 @@ export function createAtlas(w, FL, heightAt) {
       x.fillStyle = FL === 2 ? '#7a6a66' : '#ce867d'; for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
       x.fillStyle = FL === 2 ? '#8e7e78' : '#ffb598'; for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S * .22, S * .22); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S * .22, S * .22); } }
 
+    // Cull once, retaining draw order and room for shadows across block edges.
+    const trees = [], rocks = [], roofs = [], houses = [];
+    for (const o of w.objects) {
+      if (o.type === 'tree' || o.type === 'rock') {
+        if (!o.gone && near(o)) {
+          if (o.type === 'rock') rocks.push(o);
+          else if (!o.down) trees.push(o);
+        }
+      } else if (o.rect && (o.type === 'house' || o.type === 'bldg' || o.type === 'relay')) {
+        const [i,j,wid,depth] = o.rect;
+        if (i <= right && j <= bottom && i+wid >= left && j+depth >= top)
+          (o.type === 'house' ? houses : roofs).push(o);
+      }
+    }
     // rocks, then tree crowns (a shadow to the south-east, the crown, a highlight to the north-west)
-    for (const o of w.objects) if (o.type === 'rock' && near(o) && !o.gone) { const X = o.x / T * S, Y = o.y / T * S; x.fillStyle = 'rgba(30,30,40,.35)'; x.beginPath(); x.arc(X + 1.5, Y + 1.5, S * 0.36, 0, 7); x.fill(); x.fillStyle = o.ore ? '#9a8a7a' : FL === 2 ? '#5a4a50' : '#b4b4b8'; x.beginPath(); x.arc(X, Y, S * 0.34, 0, 7); x.fill(); }
-    const trees = w.objects.filter(o => o.type === 'tree' && near(o) && !o.gone && !o.down);
+    for (const o of rocks) { const X = o.x / T * S, Y = o.y / T * S; x.fillStyle = 'rgba(30,30,40,.35)'; x.beginPath(); x.arc(X + 1.5, Y + 1.5, S * 0.36, 0, 7); x.fill(); x.fillStyle = o.ore ? '#9a8a7a' : FL === 2 ? '#5a4a50' : '#b4b4b8'; x.beginPath(); x.arc(X, Y, S * 0.34, 0, 7); x.fill(); }
     for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3); x.fillStyle = 'rgba(10,30,20,.32)'; x.beginPath(); x.arc(X + r * 0.35, Y + r * 0.4, r, 0, 7); x.fill(); }
     for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3), key = o.charred ? 'charred' : o.kind === 'pine' || !o.kind ? (o.snowy ? 'pineS' : 'pine') : o.kind;
       const c = TREE_COL[key] || TREE_COL.oak; x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
       x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(X - r * 0.3, Y - r * 0.3, r * 0.5, 0, 7); x.fill(); }
     // Each roof follows its own collider. Never merge the lots across an alley.
-    for(const o of w.objects)if(o.rect && (o.type==='bldg'||o.type==='relay')){
+    for (const o of roofs) {
       const [i,j,a,b]=o.rect,X=i*S,Y=j*S,width=a*S,height=b*S;
       x.fillStyle='#283850';x.fillRect(X,Y,width,height);
       x.fillStyle=o.tint || (o.ham!==undefined?'#d68f68':FL===2?'#8e7776':'#94adc4');
@@ -151,7 +192,7 @@ export function createAtlas(w, FL, heightAt) {
       }
     }
     // houses: a shadow, the walls, a two-tone roof with its ridge
-    for (const o of w.objects) if (o.type === 'house') { const [i,j,width,depth]=o.rect, X=i*S, Y=j*S, ww=width*S, hh=depth*S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
+    for (const o of houses) { const [i,j,width,depth]=o.rect, X=i*S, Y=j*S, ww=width*S, hh=depth*S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
       x.fillStyle = 'rgba(10,15,30,.35)'; x.fillRect(X + S*.35, Y + S*.45, ww, hh); x.fillStyle = '#efe6d6'; x.fillRect(X - 1, Y - 1, ww + 2, hh + 2);
       x.fillStyle = rc; x.fillRect(X, Y, ww, hh); x.fillStyle = 'rgba(0,0,0,.18)'; if (ns) x.fillRect(X, Y + hh / 2, ww, hh / 2); else x.fillRect(X + ww / 2, Y, ww / 2, hh);
       x.fillStyle = 'rgba(255,255,255,.35)'; if (ns) x.fillRect(X, Y + hh / 2 - 1, ww, 2); else x.fillRect(X + ww / 2 - 1, Y, 2, hh); }
