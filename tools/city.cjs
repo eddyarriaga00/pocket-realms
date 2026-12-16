@@ -51,6 +51,38 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
    const counts=await p.evaluate(()=>JSON.parse(render_game_to_text()).cityTraffic);
    assert.equal(counts.moving+counts.waiting,20);
    assert.equal(counts.walking+counts.crossing,22);
+   // Move car and chase camera together under constant lighting. A highlight
+   // anchored to world coordinates flashes even when the view is unchanged.
+   const glass=await p.evaluate(async()=>{
+     const T=await import('three'),{cityPiece}=await import('./js/r3d/city.js');
+     const r=__r3.renderer,prev=r.getRenderTarget(),scene=new T.Scene();
+     const car=cityPiece('car/sedan',1),cam=new T.PerspectiveCamera(28,2,.05,60);
+     scene.add(car,new T.HemisphereLight(0xffffff,0x777777,1.7));
+     const box=new T.Box3().setFromObject(car),center=box.getCenter(new T.Vector3());
+     const size=box.getSize(new T.Vector3()).length();
+     cam.position.copy(center).addScaledVector(new T.Vector3(.89,.46,1.06),size);
+     cam.lookAt(center);
+     const rt=new T.WebGLRenderTarget(256,128);
+     const capture=()=>{
+       const data=new Uint8Array(256*128*4);
+       r.setRenderTarget(rt);r.clear();r.render(scene,cam);
+       r.readRenderTargetPixels(rt,0,0,256,128,data);
+       return data;
+     };
+     try{
+       const a=capture();
+       car.position.x+=.5;cam.position.x+=.5;
+       const b=capture();
+       let shifted=0,lit=0;
+       for(let i=0;i<a.length;i+=4){
+         if(a[i]+a[i+1]+a[i+2]>45)lit++;
+         if(Math.abs(a[i+2]-b[i+2])>12)shifted++;
+       }
+       return {shifted,lit};
+     }finally{r.setRenderTarget(prev);rt.dispose();}
+   });
+   console.log('Car translation',glass);
+   assert.ok(glass.lit>1000 && glass.shifted<12);
    await p.screenshot({path:'/tmp/sun3d.png'});
    await p.evaluate(()=>{__game.clock.rain=true;__game.clock.intensity=.8;});
    await p.waitForTimeout(1300);

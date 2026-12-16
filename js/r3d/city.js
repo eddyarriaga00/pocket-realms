@@ -50,13 +50,14 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
         ${car ? '{ vec3 c = diffuseColor.rgb; if (c.r > c.b * 1.6 + 0.05 && c.g > c.b * 1.6 + 0.05 && abs(c.r - c.g) < 0.42 * max(c.r, c.g)) diffuseColor.rgb = c.bgr * vec3(0.6, 1.0, 1.05); else if (c.g > c.b * 1.8 + 0.05 && c.r > c.b * 1.4 + 0.03 && c.g >= c.r) diffuseColor.rgb = vec3(c.b, c.g * 0.9, c.r); }' : ''} // no yellows, and no limes either: they turn blue and mint
         {
           // glass and gloss: what the sky would put on a pane or a polished car body, strongest at grazing angles
-          vec3 N = normalize(vCN), V = normalize(vCW - cameraPosition), Rf = reflect(V, N); float fr = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);
+          vec3 N = normalize(vCN), V = normalize(vCW - cameraPosition), Rf = reflect(V, N); float edge = 1.0 - clamp(dot(-V, N), 0.0, 1.0);
+          float fr = edge*edge*edge;
           float height = smoothstep(0.0,.7,Rf.y);
           vec3 sky = mix(mix(vec3(.82,.9,.98),vec3(.36,.58,.92),height),
                          mix(uHorizon,uZenith,height),.48);
           sky += uRadiance*smoothstep(.982,.999,dot(Rf,uSolar));
           sky = mix(vec3(0.22, 0.25, 0.31), sky, smoothstep(-0.06, 0.03, Rf.y));            // the street and the buildings opposite, below the horizon
-          sky += vec3(0.25) * smoothstep(0.985, 0.995, sin(Rf.y * 11.0 + Rf.x * 3.0 + Rf.z * 2.0)); // a long bright streak
+          ${car ? '' : 'sky += vec3(0.25) * smoothstep(0.985, 0.995, sin(Rf.y * 11.0 + Rf.x * 3.0 + Rf.z * 2.0));'}
           sky = mix(sky, vec3(0.04, 0.06, 0.13) + vec3(0.1, 0.06, 0.16) * smoothstep(-0.1, 0.4, Rf.y), uNight);
           ${glow ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.42, c.b) * smoothstep(0.08, 0.2, c.b - c.r);
             float h = vRnd, curtain = step(0.72, fract(h * 13.7));
@@ -82,9 +83,19 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
                 diffuseColor.rgb *= 1.0 - uWet * 0.28 * fl0 - pud * 0.45;
                 vec3 refl = sky + vec3(0.9, 0.5, 1.0) * uNight * 0.12; // at night the puddles carry a little neon
                 cGlass += refl * fl0 * uWet * (0.06 + 0.32 * fr) + pud * refl * (0.3 + 0.7 * fr); } }` // traffic-light housings in charcoal, not yellow
-          : `diffuseColor.rgb = mix(diffuseColor.rgb, sky, 0.12 + 0.5 * fr); cGlass = sky * fr * 0.25; if (cWin > 0.5) { // tinted glass: dark inside, the sky laid over it, stronger at a slant, with a diagonal glint across the pane
-            float gl = smoothstep(0.86, 1.0, sin(dot(vCW, vec3(2.1, 3.4, 1.7)) * 2.2)) * (1.0 - uNight);
-            diffuseColor.rgb = vec3(0.035, 0.045, 0.07); cGlass = sky * (0.22 + 0.7 * fr) * 0.62 + vec3(0.55, 0.6, 0.7) * gl * 0.5; }`}
+          : `// A reflected band follows the viewing angle, so a translating car
+            // keeps a steady highlight under a chase camera.
+            float band = 1.0-smoothstep(.025,.135,abs(dot(Rf,vec3(.28,.90,-.32))-.32));
+            vec3 glint = mix(vec3(.64,.81,1.),vec3(.33,.66,.94),uNight)*band;
+            if (cWin > .5) {
+              diffuseColor.rgb = vec3(.035,.045,.07);
+              cGlass = sky*(.14+.44*fr) + glint*mix(.26,.13,uNight);
+            } else {
+              // Wet clearcoat picks up more sky on upward-facing panels.
+              float coat = uWet*smoothstep(.05,.86,N.y);
+              diffuseColor.rgb = mix(diffuseColor.rgb,sky,.12+.5*fr);
+              cGlass = sky*(.25*fr+.09*coat) + glint*(.04+.09*coat);
+            }`}
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${glow ? `if (cWin > 0.0) {
