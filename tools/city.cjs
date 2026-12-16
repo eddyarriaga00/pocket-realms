@@ -9,6 +9,9 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
  assert.equal(safeCross(w,[{vert:true,line:4,pos:-3,v:5,dir:1}],{},16,green),false);
  const morning=flow({t:2/24}),rain=flow({t:2/24,rain:true});
  assert.equal(morning.name,'Rush hour');
+ assert.equal(morning.roadPace,1);
+ assert.equal(rain.roadPace,.8);
+ assert.equal(flow({t:.25,fog:true}).roadPace,.85);
  assert.ok(rain.pace<morning.pace && rain.gap>morning.gap && rain.walk>morning.walk);
  assert.equal(follow(3,rain.gap,3),0);
  const a={x:1,z:1,dir:1,index:0},bystander={x:2,z:1,dir:-1,index:1};
@@ -22,6 +25,48 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
  const errors=[]; p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
  p.setDefaultTimeout(real?120000:12000);
  if(real){
+   // Run the actual road tick on a straight stretch in the visible chunk.
+   // No permanent game hooks, production traffic or clock changes.
+   await p.route('**/world3d.js*',async route=>{
+     const response=await route.fetch();
+     const body=(await response.text()).replace('  function makeTraffic() {',`
+       window.checkRural=()=>{
+         const original=traffic.find(c=>c.road);
+         if(!original)throw Error('Missing highway traffic');
+         const x=G.P.x/TS,z=G.P.y/TS;
+         const road=Array.from({length:80},(_,i)=>[x+i-40,z-.5]);
+         const c={...original,road,s:40,dir:1,v:5,top:5,yaw:-Math.PI/2,gone:0,
+           m:new T.Group(),lamps:trafficLights(new T.Group())};
+         const tick=(px,pz)=>tickRoadCar(c,1/60,px,pz,{dead:false});
+         tick(x+100,z);
+         const hidden=!c.m.visible;
+         tick(x+3,z);
+         const facing=Math.sin(c.yaw);
+         const braking=c.v<5 && c.lamps.tail.material===brakeLamp;
+         const visible=c.m.visible;
+         c.v=0;
+         tick(x,z+5);
+         const held=c.lamps.tail.material===brakeLamp;
+         c.brakeUntil=cityTime-.01;
+         tick(x,z+5);
+         const released=c.lamps.tail.material===c.lamps.normal;
+         // Simulate both conditions against a waiting car at the same gap.
+         const live=conditions;
+         let dry,wet;
+         traffic.push({road,dir:1,s:43.5,v:0});
+         try{
+           for(const rain of [false,true]){
+             conditions=flow({t:.25,rain});
+             c.s=40;c.v=0;
+             tick(x,z+5);
+             if(rain)wet=c.v;else dry=c.v;
+           }
+         }finally{traffic.pop();conditions=live;}
+         return {wired:!!original.lamps,hidden,visible,facing,braking,held,released,dry,wet};
+       };
+       function makeTraffic() {`);
+     await route.fulfill({response,body});
+   });
    // A legacy low perf score must never suppress graphics on a fresh launch.
    await p.addInitScript(()=>localStorage.setItem('pocketrealms.perf2','{"l":5}'));
    p.on('console',m=>{if(/shader error|VALIDATE_STATUS false|context lost/i.test(m.text()))errors.push(m.text().slice(0,300));});
@@ -44,13 +89,19 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
    assert.equal(perf.lean,false);assert.ok(perf.sun && perf.shadows && perf.post);
    assert.equal(perf.prK,1);
    await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
-   await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+   await p.waitForSelector('body.cut #cutSkip');await p.tap('#cutSkip');
+   await p.waitForSelector('body.cut',{state:'detached'});
  }
  if(real){
    await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length);
    const counts=await p.evaluate(()=>JSON.parse(render_game_to_text()).cityTraffic);
    assert.equal(counts.moving+counts.waiting,20);
    assert.equal(counts.walking+counts.crossing,22);
+   const rural=await p.evaluate(()=>checkRural());
+   console.log('Road car',rural);
+   assert.ok(rural.wired && rural.hidden && rural.visible && rural.facing>.999);
+   assert.ok(rural.braking && rural.held && rural.released);
+   assert.ok(rural.dry>0 && rural.wet===0);
    // Move car and chase camera together under constant lighting. A highlight
    // anchored to world coordinates flashes even when the view is unchanged.
    const glass=await p.evaluate(async()=>{

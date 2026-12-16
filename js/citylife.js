@@ -3,9 +3,10 @@ export function flow(clock) {
   const hour = ((clock.t + .25) % 1) * 24;
   const rush = (hour >= 7 && hour < 9) || (hour >= 16 && hour < 19);
   const wet = clock.rain || clock.storm || clock.blizzard;
+  const roadPace = wet ? .8 : clock.fog ? .85 : 1;
   return {
     name: rush ? 'Rush hour' : hour < 5 || hour >= 22 ? 'Late night' : hour < 12 ? 'Morning' : hour < 17 ? 'Midday' : 'Evening',
-    pace: (rush ? .87 : 1) * (wet ? .8 : clock.fog ? .85 : 1),
+    pace: (rush ? .87 : 1) * roadPace, roadPace,
     walk: wet ? 1.38 : rush ? 1.18 : 1,
     gap: wet || clock.fog ? 3.65 : 2.95, wet
   };

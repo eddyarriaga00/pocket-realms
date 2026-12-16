@@ -640,8 +640,8 @@ export async function createR3D(G) {
       traffic.push({ m, lamps, model, hue, vert, dir, line, pos, v:0, yaw:0, top:(model==='truck'?3:3.8)+R()*1.65 }); }
     // and out on the country roads: a few cars running each road between the city's edge and the town (v0.94)
     for (const H of (world.town.hamlets || [])) { const rd = H.road; if (!rd || rd.length < 60) continue; const path = highwayPath(rd);
-      const cnt = lean ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; carLights(m); m.visible = false; scene.add(m);
-        traffic.push({ m, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
+      const cnt = lean ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; const lamps=trafficLights(m); m.visible = false; scene.add(m);
+        traffic.push({ m, lamps, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
   // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
   function countryRoads() { const Hs = world.town && world.town.hamlets; if (!Hs || !Hs.length) return null; const pos = [], uv = [], idx = []; let vi = 0;
@@ -655,16 +655,29 @@ export async function createR3D(G) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: roadTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m; }
   const ROADM = ['sedan', 'suv', 'van', 'truck', 'hatchback-sports', 'sedan-sports', 'suv-luxury'];
+  // Hold brake lights briefly when the queue starts moving again.
+  // The normal material is shared, so only change this car's binding.
+  function signalTraffic(c,want) {
+    if(want<c.v-.35 || want<.25)c.brakeUntil=cityTime+.32;
+    const material=c.brakeUntil>cityTime?brakeLamp:
+      c.turnUntil>cityTime && (G.gentle || cityTime%1<.5)?turnLamp:c.lamps.normal;
+    if(c.lamps.tail.material!==material)c.lamps.tail.material=material;
+  }
   function tickRoadCar(c, dt, px, pz, P) { const Q = c.road, n = Q.length;
     if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) return; c.gone = 0; const a = Q[10], b = Q[n - 11], farA = Math.hypot(a[0] - px, a[1] - pz) > Math.hypot(b[0] - px, b[1] - pz); c.s = farA ? 10 : n - 11; c.dir = farA ? 1 : -1; c.v = c.top;
-      const md = ROADM[(Math.random() * ROADM.length) | 0], hue = Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { c.lamps=trafficLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; } }
+      const md = ROADM[(Math.random() * ROADM.length) | 0], hue = Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { c.lamps=trafficLights(m); m.visible=false; c.brakeUntil=0; scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; } }
     const k = Math.max(0, Math.min(n - 2, c.s | 0)), f = c.s - k, a = Q[k], b = Q[k + 1], p0 = Q[Math.max(0, k - 2)], p1 = Q[Math.min(n - 1, k + 3)]; let fx = (p1[0] - p0[0]) * c.dir, fz = (p1[1] - p0[1]) * c.dir; const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
-    const x = a[0] + (b[0] - a[0]) * f - fz * 0.5, z = a[1] + (b[1] - a[1]) * f + fx * 0.5, d2 = (x - px) ** 2 + (z - pz) ** 2; let want = c.top;
+    const x = a[0] + (b[0] - a[0]) * f - fz * 0.5, z = a[1] + (b[1] - a[1]) * f + fx * 0.5, d2 = (x - px) ** 2 + (z - pz) ** 2; let want = c.top * (conditions.roadPace ?? 1);
     if (d2 < 900) { const ax = px - x, az = pz - z, ahead = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (ahead > 0 && ahead < 5.5 && side < 1.5 && !P.dead) want = 0; // you are in the road
-      for (const o of traffic) { if (o === c || o.road !== Q || o.dir !== c.dir || o.gone) continue; const ah = (o.s - c.s) * c.dir; if (ah > 0 && ah < 4.5) want = Math.min(want, Math.max(0, (ah - 3) * 2)); } }
+      for (const o of traffic) { if (o === c || o.road !== Q || o.dir !== c.dir || o.gone) continue; const ah = (o.s - c.s) * c.dir; if (ah > 0 && ah < 9) want = Math.min(want, follow(ah,conditions.gap,o.v)); } }
+    signalTraffic(c,want);
     c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); c.s += c.dir * c.v * dt; if (c.s > n - 10) { c.s = n - 10; c.dir = -1; } else if (c.s < 10) { c.s = 10; c.dir = 1; }
+    const wasVisible = c.m.visible;
     const show = d2 < 76 * 76 && (!chunks || chunks.visAt(x, z)) && !(G.cine && Math.hypot(x - G.cine.x / TS, z - G.cine.y / TS) < 6); c.m.visible = show; if (!show) return;
-    c.yaw = lerpAng(c.yaw, Math.atan2(fx, fz), Math.min(1, dt * 5)); c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; }
+    // A car can turn around while its chunk is hidden. Start on the
+    // current heading instead of rotating from the old one in view.
+    const heading=Math.atan2(fx,fz);
+    c.yaw = wasVisible ? lerpAng(c.yaw,heading,Math.min(1,dt*5)) : heading; c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; }
   // people out on the town: they walk round the blocks on the sidewalks and now and then cross at a zebra to the next block
   const walkers = [], W_COAT = ['#2b2f3a', '#e8e9ef', '#3a5f9a', '#9a3a4a', '#4a7a5a', '#d87aa0', '#6a5aa8', '#c8ccd6', '#1f6c68', '#e07a5a'], W_LEGS = ['#2e3e5e', '#1e1e24', '#6a6a72', '#c9c2b4', '#3a3440'],
     W_HAIR = ['#2e3248', '#222640', '#8a5a3a', '#5e3b25', '#e6e2ea', '#f2a7c3', '#6aa8f2', '#c96a4a'], W_STY = ['short', 'bob', 'ponytail', 'long', 'spiky', 'bun', 'twin'], W_ACC = ['#ff4fa3', '#3de8ff', '#a77bff', '#ff5a6e', '#5affc8', '#ffffff', '#7aa8ff'], W_TEE = ['#f4f5f8', '#1e2028', '#e8d8ee', '#bfe3f0', '#f3c6d2', '#cfd4de'];
@@ -1825,9 +1838,7 @@ export async function createR3D(G) {
       { const J = c.vert ? Hs : V, ji0 = c.vert ? V.indexOf(c.line + c.dir) : -1, jj0 = c.vert ? -1 : Hs.indexOf(c.line - c.dir); // the next junction ahead, and its light for this lane
         let best = null; J.forEach((q, n) => { const dd = (q - c.dir * 5.6 - c.pos) * c.dir; if (dd > -0.4 && (!best || dd < best[0])) best = [dd, n]; });
         if (best && best[0] < 8) { const st = c.vert ? sigState(1, ji0, best[1], tNow) : sigState(0, best[1], jj0, tNow); if (st === 'r' || (st === 'w' && best[0] > 1.6)) want = Math.min(want, Math.max(0, best[0] * 1.6)); } }
-      if (want<c.v-.35 || want<.25) c.brakeUntil=cityTime+.32;
-      if(c.lamps) c.lamps.tail.material=c.brakeUntil>cityTime?brakeLamp:
-        c.turnUntil>cityTime && (G.gentle || cityTime%1<.5)?turnLamp:c.lamps.normal;
+      signalTraffic(c,want);
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 6 : 1.5)); const np = c.pos + c.dir * c.v * dt, cross = c.vert ? crossH : crossV, span = (c.vert ? crossV : crossH).map(q => q[0]);
       let turned = false;
       for (const [q, qd] of cross) { if ((q - c.pos) * c.dir <= 0 || (q - np) * c.dir > 0) continue; // passing over a crossing lane this frame
