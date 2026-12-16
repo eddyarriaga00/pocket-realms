@@ -42,15 +42,31 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{__r3.zoom(8);__r3.cam.pitch=.1});
  await p.waitForTimeout(700);
  await p.screenshot({path:'/tmp/sakura-street.png'});
- const stats=await p.evaluate(()=>{
-   const textures=new Set();let count=0;
+ const stats=await p.evaluate(async()=>{
+   const textures=new Set();let count=0,shadows=0,synced=0,clock;
+   const shader=mat=>{
+     const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:''};
+     mat.onBeforeCompile(s,__r3.renderer);
+     return s;
+   };
    __r3.scene.traverse(m=>{if(m.userData.role==='cherry'){
      textures.add(m.material.map);count+=m.count;
+     if(m.castShadow && m.customDepthMaterial){
+       shadows++;
+       const color=shader(m.material),depth=shader(m.customDepthMaterial);
+       clock=color.uniforms.uT;
+       if(color.uniforms.uT && color.uniforms.uT===depth.uniforms.uT &&
+          color.vertexShader===depth.vertexShader && m.material.map===m.customDepthMaterial.map)synced++;
+     }
    }});
-   return {textures:textures.size,count,failures:JSON.parse(render_game_to_text()).failures};
+   const before=clock.value;
+   for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);
+   return {advance:clock.value-before,textures:textures.size,count,shadows,synced,failures:JSON.parse(render_game_to_text()).failures};
  });
  console.log(stats);
  assert.ok(stats.count && stats.textures===1 && !stats.failures);
+ assert.ok(stats.advance>0 && (!compact || stats.advance<=.076));
+ assert.ok(stats.shadows>0 && stats.synced===stats.shadows);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

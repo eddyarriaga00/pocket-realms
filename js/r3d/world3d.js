@@ -66,7 +66,7 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(recovering ? 1024 : 2048);
   { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
-  const UT = { value: 0 }, UP = { value: new T.Vector3() };
+  const UT = { value: 0 }, foliageTime = { value: 0 }, UP = { value: new T.Vector3() };
   let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
   // Never carry a temporary frame-rate dip into a future session.
   const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.8,3]];
@@ -357,8 +357,8 @@ export async function createR3D(G) {
       return (role, hs) => role === 'cherry' ? TC.copy(L[1]).lerp(L[2], .38 + hs*.62)
         : role === 'leafN' || role === 'leafT' || role === 'leafP' ? (TC.copy(L[0]).lerp(L[1], 0.55 + hs * 0.45).lerp(L[2], hs * 0.18), o.snow ? TC.lerp(SN, 0.22 + hs * 0.18) : TC)
         : role === 'flowers' ? F : role === 'rocks' ? TC.copy(Rk).multiplyScalar(0.9 + hs * 0.2) : B; };
-    const kitNat = (key, name, cap, ghost, t, o = {}) => { const near = new KitSet(name, cap, UT, { ...o, tint: t }).addTo(land), far = new KitSet(KIT.parts[name + '_far'] ? name + '_far' : name, cap, UT, { ...o, tint: t, shadow: false }).addTo(land); // far ones stay out of the shadow map
-      const A = { kit: true, lod: [near, far], s: near, g: ghost ? new KitSet(name, 24, UT, { ...o, tint: t, ghost: true }).addTo(land) : null, n: [0, 0], gn: 0, cap }; NAT[key] = A; return A; };
+    const kitNat = (key, name, cap, ghost, t, o = {}) => { const near = new KitSet(name, cap, foliageTime, { ...o, tint: t }).addTo(land), far = new KitSet(KIT.parts[name + '_far'] ? name + '_far' : name, cap, foliageTime, { ...o, tint: t, shadow: false }).addTo(land); // far ones stay out of the shadow map
+      const A = { kit: true, lod: [near, far], s: near, g: ghost ? new KitSet(name, 24, foliageTime, { ...o, tint: t, ghost: true }).addTo(land) : null, n: [0, 0], gn: 0, cap }; NAT[key] = A; return A; };
     if (K) {
       const rockT = c => tint(pal.leaf, { rock: c });
       for (const v of [0, 1]) {
@@ -389,7 +389,7 @@ export async function createR3D(G) {
   function makeDeco() {
     for (const m of [stones, ferns, reeds, shrooms, blooms, blooms2, plants, clover]) dropSet(m);
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
-    const kd = (name, n, sh = false) => new KitSet(name, n, UT, { shadow: sh }).addTo(land);
+    const kd = (name, n, sh = false) => new KitSet(name, n, foliageTime, { shadow: sh }).addTo(land);
     reeds = deco(reedGeo(), 500); blooms = blooms2 = plants = clover = null;
     if (KIT.ready && !/[?&]drawn\b/.test(location.search)) { stones = kd('Pebble_Round_1', 800); ferns = kd('Fern_1', 500, true); shrooms = kd('Mushroom_Common', 260); blooms = kd('Flower_3_Group', 260); blooms2 = kd('Flower_3_Group', 200); plants = kd('Plant_1_Big', 200, true); clover = kd('Clover_1', 300); return; }
     stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), (() => { const m = new T.MeshLambertMaterial(); m.onBeforeCompile = sh => surfPatch(sh, 1); m.customProgramCacheKey = () => 'stone1'; return m; })(), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); ferns = deco(fernGeo(), 500); shrooms = deco(shroomGeo(), 260);
@@ -2726,6 +2726,12 @@ export async function createR3D(G) {
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
     const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
+    // Integrate changes in wind speed without snapping the canopy when the
+    // weather shifts or the player changes their motion preference.
+    if (!G.streetPaused || !G.started) {
+      const breeze = clamp(.72 + .28 * (G.clock.wind ?? 1), .72, 1.5);
+      foliageTime.value += dt * (G.gentle ? .25 : breeze);
+    }
     // camera: orbit the player
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);

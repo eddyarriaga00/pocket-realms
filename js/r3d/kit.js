@@ -38,6 +38,18 @@ export const kitLoad = new Promise(res => {
   }, undefined, e => { console.warn('nature kit did not load; keeping the drawn trees', e); res(KIT); });
 });
 
+// Share vertex displacement between visible foliage and its shadow silhouette.
+// The depth pass already samples the cutout, so no extra geometry is needed.
+function applyWind(s, UT, leaf) {
+  s.uniforms.uT = UT;
+  s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = instanceMatrix[3].xyz; float sw = max(0.0, position.y - 0.9);
+        transformed.x += sin(uT * 1.5 + ip.x * 0.5 + ip.z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + ip.x * 0.3) * 0.02 * sw;
+        ${leaf ? 'transformed += normal * sin(uT * 2.7 + position.x * 3.1 + position.z * 2.3 + ip.x) * 0.035 * min(sw, 1.5);' : ''}
+      #endif`);
+}
+
 const MATS = new Map();
 // toon-shaded like the rest of the world; leaves sway in the wind and let some light through
 export function kitMat(role, tex, ghost, UT) {
@@ -45,21 +57,26 @@ export function kitMat(role, tex, ghost, UT) {
   const cut = CUT.has(role), leaf = LEAF.has(role);
   m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: tex, alphaTest: cut ? 0.5 : 0, side: T.DoubleSide, transparent: ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
   m.customProgramCacheKey = () => 'kit' + cut + leaf + ghost;
-  m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uT = UT;
-    s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        vec3 ip = instanceMatrix[3].xyz; float sw = max(0.0, position.y - 0.9);
-        transformed.x += sin(uT * 1.5 + ip.x * 0.5 + ip.z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + ip.x * 0.3) * 0.02 * sw;
-        ${leaf ? 'transformed += normal * sin(uT * 2.7 + position.x * 3.1 + position.z * 2.3 + ip.x) * 0.035 * min(sw, 1.5);' : ''}
-      #endif`);
+  m.onBeforeCompile = s => { patchAnime(s); applyWind(s, UT, leaf);
     if (cut) { // cards keep the normal they were given (rounded over the crown), lit the same on both faces
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
       if (leaf) s.fragmentShader = s.fragmentShader.replace('aSh = getShadowMask(),', 'aSh = mix(getShadowMask(), 1.0, 0.4),'); } };
   MATS.set(k, m); return m;
 }
 const DEPTH = new Map();
-export function kitDepth(role, tex) { if (!CUT.has(role)) return undefined; let d = DEPTH.get(role);
-  if (!d) DEPTH.set(role, d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex, alphaTest: 0.5, side: T.DoubleSide })); return d; }
+export function kitDepth(role, tex, UT) {
+  if (!CUT.has(role)) return undefined;
+  let d = DEPTH.get(role);
+  if (!d) {
+    d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex, alphaTest: 0.5, side: T.DoubleSide });
+    if (LEAF.has(role)) {
+      d.onBeforeCompile = s => applyWind(s, UT, true);
+      d.customProgramCacheKey = () => 'kitLeafDepth';
+    }
+    DEPTH.set(role, d);
+  }
+  return d;
+}
 
 // One kind of plant drawn as several instanced meshes (bark, leaves, flowers) that move together.
 // It answers to the same calls as an InstancedMesh, so the world can fill it the same way.
@@ -71,7 +88,7 @@ export class KitSet {
     this.cap = cap; this.tint = o.tint || null;
     this.parts = parts.map(p => { const s = new T.InstancedMesh(p.geo, kitMat(p.role, p.tex, !!o.ghost, UT), cap);
       s.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); s.frustumCulled = false; s.count = 0;
-      if (o.ghost) s.renderOrder = 5; else { s.castShadow = o.shadow !== false; s.receiveShadow = true; s.customDepthMaterial = kitDepth(p.role, p.tex); }
+      if (o.ghost) s.renderOrder = 5; else { s.castShadow = o.shadow !== false; s.receiveShadow = true; s.customDepthMaterial = kitDepth(p.role, p.tex, UT); }
       s.userData.role = p.role; return s; });
     const self = this;
     this.instanceMatrix = { set needsUpdate(v) { for (const p of self.parts) p.instanceMatrix.needsUpdate = v; } };
