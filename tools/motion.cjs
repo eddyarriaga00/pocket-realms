@@ -13,6 +13,27 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
  await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ await p.evaluate(()=>{
+   window.jumpReport=new Promise(resolve=>{
+     document.querySelector('#bJump').addEventListener('touchstart',()=>{
+       const {P}=__game, ch=__r3.chars.get(P).ch;
+       const x=P.x,y=P.y;
+       let height=0,weight=0,frames=0;
+       function sample(){
+         const pose=ch.w.Jump_Loop||0;
+         height=Math.max(height,P.jz);
+         weight=Math.max(weight,pose);
+         if(++frames<90 && (P.jT>0 || pose>.001))requestAnimationFrame(sample);
+         else resolve({height,weight,end:[P.jz,pose],drift:Math.hypot(x-P.x,y-P.y)});
+       }
+       requestAnimationFrame(sample);
+     },{once:true});
+   });
+ });
+ await p.tap('#bJump');
+ const hop=await p.evaluate(()=>window.jumpReport);
+ console.log('Standing jump',hop);
+ assert.ok(hop.height>1 && hop.weight>.85 && hop.end[0]===0 && hop.end[1]<.002 && hop.drift<.01);
  await p.keyboard.down("ArrowRight");
  await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.w.Jog_Fwd_Loop>.1 || __r3.chars.get(__game.P).ch.w.Sprint_Loop>.1);
  await p.screenshot({path:'/tmp/motion234-run.png'});

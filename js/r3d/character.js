@@ -501,12 +501,24 @@ export function animate(ch, dt, st = {}) {
   if (st.cast) want.Spell_Simple_Shoot = 1;
   else if (st.crouch) want.Crouch_Idle_Loop = 1;
   else if (st.dance) want.Dance_Loop = 1;
-  else if (st.air) want.Jump_Loop = 1;
   else if (sp < 0.25) want[st.talk ? 'Idle_Talking_Loop' : 'Idle_Loop'] = 1;
   else if (sp < 2.2) { const k = Math.min(1, sp / 1.6); want.Idle_Loop = 1 - k; want.Walk_Loop = k; }
   else if (sp < 5.2) { const k = Math.min(1, (sp - 2.2) / 2); want.Walk_Loop = 1 - k; want.Jog_Fwd_Loop = k; }
   else { const k = Math.min(1, (sp - 5.2) / 2); want.Jog_Fwd_Loop = 1 - k; want.Sprint_Loop = k; }
-  const r = ch.poseReady ? 1-Math.exp(-dt*(sp>.25?11:8)) : 1;
+  // Sample the airborne pose against the actual jump arc. The simulation
+  // owns height and landing, including short automatic obstacle hops.
+  const jumping=st.air && ch.acts.Jump_Loop && !st.cast && !st.crouch && !st.dance;
+  if (jumping) {
+    const phase=st.jumpPhase ?? .5, clip=ch.acts.Jump_Loop;
+    clip.timeScale=0;
+    clip.time=(.1+.75*phase)*clip.getClip().duration;
+    const u=Math.min(1,(1-phase)*4);
+    const weight=u*u*(3-2*u);
+    for (const name in want) want[name]*=1-weight;
+    want.Jump_Loop=weight;
+  }
+  const rate=jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : 8;
+  const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
   for (const n of POSES) {
