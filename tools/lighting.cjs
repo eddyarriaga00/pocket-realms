@@ -43,6 +43,23 @@ const assert=require('node:assert/strict');
  console.log('Signs and windows',signMotion);
  assert.equal(!!signMotion.gentle,gentle);
  assert.ok(gentle ? signMotion.elapsed===0 : signMotion.elapsed>0);
+ // A simultaneous location toast and reward must fit between the
+ // objective and the chat without blocking touch input.
+ const notices=await p.evaluate(()=>{
+   const banner=document.querySelector('#banner'),toast=document.querySelector('#toast');
+   const original=[banner.className,toast.className,toast.textContent];
+   banner.classList.add('on');
+   toast.textContent='◇ Flower fields';
+   toast.classList.add('on');
+   const rect=id=>document.querySelector(id).getBoundingClientRect();
+   const b=rect('#banner'),t=rect('#toast'),q=rect('#quest'),c=rect('#chat');
+   const fits=q.bottom<=b.top && b.bottom<t.top && (!c.height||t.bottom<c.top) &&
+     t.bottom<innerHeight && b.right<=innerWidth && t.right<=innerWidth;
+   const passive=[banner,toast].every(el=>getComputedStyle(el).pointerEvents==='none');
+   [banner.className,toast.className,toast.textContent]=original;
+   return {fits,passive};
+ });
+ assert.deepEqual(notices,{fits:true,passive:true});
  const scenes=[];
  const label=process.env.LABEL||'look';
  await p.evaluate(()=>{
