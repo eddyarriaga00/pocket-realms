@@ -64,6 +64,40 @@ function prepare(vrm) {
 }
 
 const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _ri = new T.Quaternion(), _v = new T.Vector3(), _m = new T.Matrix4();
+// The VRM expression manager owns the original face. Resolve its morph targets
+// once per clone using shared geometry, but only write the clone's own weights.
+function cloneFace(scene, manager) {
+  if (!manager) return null;
+  const weights=new Map(), channels=[];
+  scene.traverse(mesh=>{
+    if(!mesh.morphTargetInfluences?.length)return;
+    mesh.morphTargetInfluences.fill(0);
+    weights.set(mesh.geometry,mesh.morphTargetInfluences);
+  });
+  for(const key of ['blink','aa','happy','sad']) {
+    for(const bind of manager.getExpression(key)?.binds || []) {
+      for(const source of bind.primitives || []) {
+        const values=weights.get(source.geometry);
+        if(values && bind.index<values.length)channels.push({key,values,index:bind.index,scale:bind.weight});
+      }
+    }
+  }
+  if(!channels.length)return null;
+  let next=1+Math.random()*4;
+  const face={blink:0,aa:0,happy:0,sad:0};
+  return (dt,t,talk,panic,gentle)=>{
+    next-=dt;
+    if(next<-.16)next=2.3+Math.random()*3.6;
+    const k=1-Math.exp(-dt*12);
+    face.blink=next<0?Math.sin(-next*Math.PI/.16):0;
+    const syllable=talk && !panic?Math.max(0,Math.sin(t*15)*.35+.26)*(.65+.35*Math.sin(t*4)):0;
+    face.aa+=((panic ? .36 : syllable)-face.aa)*k;
+    face.happy+=((talk && !panic ? .31 : 0)-face.happy)*k;
+    face.sad+=((panic ? (gentle ? .22 : .53) : 0)-face.sad)*k;
+    for(const c of channels)c.values[c.index]=c.scale*face[c.key];
+  };
+}
+
 // make a wearable instance. The first one made with prime gets the original (with hair and skirt physics); the rest are clones
 export function makeSkin(id, prime) {
   const t = TPL.get(id); if (!t || !srcRest) return null;
@@ -77,13 +111,15 @@ export function makeSkin(id, prime) {
   // a node's rotation in the character's own space: mapped bones know theirs, the rest inherit down the chain
   const charQ = (node, out) => { if (node === scene) return out.copy(sceneQ); const b = mapped.get(node); if (b) return out.copy(b.cq); charQ(node.parent, out); return out.multiply(node.quaternion); };
   const hips = byName[t.names.hips], scale = 1 + (1.42 / t.headY - 1) * 0.7; root.scale.setScalar(scale);
+  const expression=own?null:cloneFace(scene,t.vrm.expressionManager);
   const skin = { id, root, scene, scale, own, head: byName[t.names.head], headK: t.rest.head ? t.rest.head.clone().invert() : null, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
-    update(ch, dt) {
+    update(ch, dt, talk=false, panic=false, gentle=false) {
       const sr = ch.root; root.scale.setScalar(scale * sr.scale.x); root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
       sr.updateMatrixWorld(true); sr.getWorldQuaternion(_ri).invert();
       for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.getWorldQuaternion(_q); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
       // the hips ride at the source's height, scaled to this model's legs
       const sh = ch.bones['DEF-hips']; sh.getWorldPosition(_v); sr.worldToLocal(_v); const restY = 1.06 * ch.body.scale.y + ch.body.position.y; _v.multiplyScalar(t.hipsY / restY); hips.position.copy(_v.applyMatrix4(t.hipsParentInv));
+      if(expression)expression(dt,ch.t,talk,panic,gentle);
       if (own) { const em = t.vrm.expressionManager; // a face that lives: blinks every few seconds, eases between moods, talks
         if (em) { skin.bT -= dt; if (skin.bT < -0.14) skin.bT = 2.2 + Math.random() * 3.5; const bk = skin.bT < 0 ? Math.sin(-skin.bT / 0.14 * Math.PI) : 0;
           for (const k in skin.mood) { skin.cur[k] = (skin.cur[k] || 0) + (skin.mood[k] - (skin.cur[k] || 0)) * Math.min(1, dt * 8); try { em.setValue(k, skin.cur[k]); } catch (e) { } }

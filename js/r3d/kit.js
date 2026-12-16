@@ -2,13 +2,14 @@
 // tools/build_nature.mjs into models/nature.glb. Each model comes as a near copy and a lighter "_far" copy.
 // Leaves are white masks: the world tints them per tree (maple red, blossom pink, frosted pines) through instance colours.
 import * as T from 'three';
+import { cherryFlowers } from './sakura.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GRAD, patchAnime } from './character.js';
 
 export const KIT = { ready: false, parts: {} }; // model name -> [{ geo, role, tex }]
-const CUT = new Set(['leafN', 'leafT', 'leafP', 'plants', 'flowers']); // alpha-cut cards
-const LEAF = new Set(['leafN', 'leafT', 'leafP']);
+const CUT = new Set(['cherry', 'leafN', 'leafT', 'leafP', 'plants', 'flowers']); // alpha-cut cards
+const LEAF = new Set(['cherry', 'leafN', 'leafT', 'leafP']);
 
 // the file is quantized and meshopt-packed; unpack every attribute to plain floats in world units
 export function plain(a) { const n = a.count, s = a.itemSize, o = new Float32Array(n * s);
@@ -66,6 +67,7 @@ const WHITE = new T.Color(1, 1, 1);
 export class KitSet {
   constructor(name, cap, UT, o = {}) {
     let parts = KIT.parts[name] || []; if (o.birch) parts = parts.map(p => p.role === 'bark' ? { ...p, role: 'barkB', tex: _birch || (_birch = birchTex()) } : p);
+    if (o.cherry) parts = parts.map(p => LEAF.has(p.role) ? { ...p, role:'cherry', tex:cherryFlowers() } : p);
     this.cap = cap; this.tint = o.tint || null;
     this.parts = parts.map(p => { const s = new T.InstancedMesh(p.geo, kitMat(p.role, p.tex, !!o.ghost, UT), cap);
       s.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); s.frustumCulled = false; s.count = 0;

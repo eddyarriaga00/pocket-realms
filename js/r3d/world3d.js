@@ -319,7 +319,8 @@ export async function createR3D(G) {
     const K = KIT.ready && !/[?&]drawn\b/.test(location.search), LM = FL === 2 ? pal.oak : null, SN = new T.Color(pal.snow);
     // leaves are white; each kind is tinted from the floor's palette, one tree a shade lighter than the next
     const tint = (leaf, o = {}) => { const L = leaf.map(c => new T.Color(c)), B = new T.Color(o.bark || '#ffffff'), F = new T.Color(o.flower || '#ffffff'), Rk = new T.Color(o.rock || '#ffffff');
-      return (role, hs) => role === 'leafN' || role === 'leafT' || role === 'leafP' ? (TC.copy(L[0]).lerp(L[1], 0.55 + hs * 0.45).lerp(L[2], hs * 0.18), o.snow ? TC.lerp(SN, 0.22 + hs * 0.18) : TC)
+      return (role, hs) => role === 'cherry' ? TC.copy(L[1]).lerp(L[2], .38 + hs*.62)
+        : role === 'leafN' || role === 'leafT' || role === 'leafP' ? (TC.copy(L[0]).lerp(L[1], 0.55 + hs * 0.45).lerp(L[2], hs * 0.18), o.snow ? TC.lerp(SN, 0.22 + hs * 0.18) : TC)
         : role === 'flowers' ? F : role === 'rocks' ? TC.copy(Rk).multiplyScalar(0.9 + hs * 0.2) : B; };
     const kitNat = (key, name, cap, ghost, t, o = {}) => { const near = new KitSet(name, cap, UT, { ...o, tint: t }).addTo(land), far = new KitSet(KIT.parts[name + '_far'] ? name + '_far' : name, cap, UT, { ...o, tint: t, shadow: false }).addTo(land); // far ones stay out of the shadow map
       const A = { kit: true, lod: [near, far], s: near, g: ghost ? new KitSet(name, 24, UT, { ...o, tint: t, ghost: true }).addTo(land) : null, n: [0, 0], gn: 0, cap }; NAT[key] = A; return A; };
@@ -328,7 +329,7 @@ export async function createR3D(G) {
       for (const v of [0, 1]) {
         kitNat('oak' + v, ['CommonTree_1', 'CommonTree_2'][v], 260, true, tint(pal.oak));
         kitNat('maple' + v, ['CommonTree_4', 'CommonTree_3'][v], 220, true, tint(LM || LEAF.maple));
-        kitNat('blossom' + v, ['CommonTree_5', 'CommonTree_2'][v], 220, true, tint(LM || LEAF.blossom));
+        kitNat('blossom' + v, ['CommonTree_5', 'CommonTree_2'][v], 220, true, tint(LM || LEAF.blossom), { cherry: !LM });
         kitNat('birch' + v, ['CommonTree_3', 'CommonTree_5'][v], 200, true, tint(LM || LEAF.birch), { birch: true });
         kitNat('pine' + v, ['Pine_1', 'Pine_2'][v], 900, true, tint(pal.leaf));
         kitNat('pineS' + v, ['Pine_4', 'Pine_3'][v], 500, true, tint(pal.leaf, { snow: true }));
@@ -1828,7 +1829,7 @@ export async function createR3D(G) {
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     c.yaw = lerpAng(c.yaw, yaw, Math.min(1, dt * (st.snap || 12)));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { gentle:G.gentle, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt); return c;
+    animate(c.ch, dt, { gentle:G.gentle, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
   let worn = 0; const WORN_MAX = lean ? 6 : 14; let wantD = [], wearCut = Infinity;
@@ -1945,7 +1946,7 @@ export async function createR3D(G) {
     // in the city the other players dress for the street
     for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: false, modern: 1 + n.name.length % 4, shirt: W_TEE[n.name.length % W_TEE.length], boots: '#f0f0f4', avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
-    for (const w of walkers) { if (w.hide) continue; person(w, w.look, w.x * TS, w.z * TS, w.talk ? Math.atan2(P.x / TS - w.x, P.y / TS - w.z) : w.faceTo??null, dt, {talk:!!w.friend && !w.reply}); } // someone you stopped to talk to turns to face you
+    for (const w of walkers) { if (w.hide) continue; person(w, w.look, w.x * TS, w.z * TS, w.talk ? Math.atan2(P.x / TS - w.x, P.y / TS - w.z) : w.faceTo??null, dt, {talk:w.talk || (!!w.friend && !w.hide && !(w.panic>0) && (w.reply ? cityTime>=w.until-1.7 : cityTime<w.until-1.7))}); } // someone you stopped to talk to turns to face you
     rainGear(t);
     for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, avatar: 6, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, avatar: c.relay ? 0 : 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
     for (const o of G.footBeat || []) {
