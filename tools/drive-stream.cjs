@@ -39,6 +39,12 @@ const assert=require('node:assert/strict');
      function buildRig(`);
    await route.fulfill({response:res,body:code});
  });
+ // DOWNED=1 exercises camera turns near a lingering knockout without
+ // changing the standard benchmark or shipping a test API to players.
+ if(process.env.DOWNED==='1')await p.route('**/game.js*',async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,body:await response.text()+'\nwindow.knockout=e=>BRAWL.onDown(e);'});
+ });
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
  await p.waitForSelector('#start.ready');
  await p.tap('#tapGo');await p.tap('#enter');
@@ -56,6 +62,9 @@ const assert=require('node:assert/strict');
    const x=(si+streets[Math.floor(streets.length/2)]+.5)*16;
    const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
    enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
+   const actor=window.knockout && {x:x+32,y:start+32,ty:'punk',i:2,look:{},dead:true};
+   if(actor)window.knockout(actor);
+   let seen=false,hidden=false,returned=false;
    const samples=[], frames=[], rigs=new WeakSet(); let actions=0;
    window.driveStats={boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
    // Force a repeatable path through traffic independent of collisions.
@@ -91,6 +100,12 @@ const assert=require('node:assert/strict');
          } else if(spin){const cam=__r3.cam;cam.yaw+=.22;cam.manualAt=performance.now();cam.pitch=.42+.26*Math.sin(frames.length*.09);}
          await new Promise(requestAnimationFrame);
          const now=performance.now();
+         if(actor && !returned){
+           const attached=!!__r3.chars.get(actor)?.ch.root.parent;
+           if(attached && hidden)returned=true;
+           if(attached)seen=true;
+           if(seen && !attached)hidden=true;
+         }
          frames.push(now-last);
          if(now-last>100)console.log('Slow drive frame',frames.length,now-last);
          last=now;
@@ -107,10 +122,11 @@ const assert=require('node:assert/strict');
    const departure=frames[0],worstFrame=frames.indexOf(Math.max(...frames))+1;
    frames.sort((a,b)=>a-b);
 
-   return {...driveStats,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
+   return {...driveStats,downed:actor?{seen,hidden,returned}:undefined,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
      max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
  },[Number(process.env.LAPS||1),process.env.SPIN]);
  console.log(report);
+ if(process.env.DOWNED==='1')assert.deepEqual(report.downed,{seen:true,hidden:true,returned:true});
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
  assert.equal(report.boundsScans,0,'Newly visible actors should not skin vertices for draw sorting');
  assert.equal(report.perf.recoveryTier,0);

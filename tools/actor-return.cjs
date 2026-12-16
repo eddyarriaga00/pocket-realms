@@ -10,6 +10,11 @@ const assert=require('node:assert/strict');
  p.setDefaultTimeout(120000);
  if(compact)await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',
    JSON.stringify({largeText:true,reduceMotion:true})));
+ p.on('console',m=>{if(m.text().includes('Game frame failed'))errors.push(m.text())});
+ await p.route('**/game.js*',async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,body:await response.text()+'\nwindow.knockout=e=>BRAWL.onDown(e);'});
+ });
  await p.goto('http://127.0.0.1:8175/play.html?nodive');
  await p.waitForSelector('#start.ready');
  await p.tap('#tapGo');await p.tap('#enter');
@@ -56,6 +61,28 @@ const assert=require('node:assert/strict');
  assert.ok(result.walking>.3 && result.detached && result.reused);
  assert.ok(result.speed<.01 && result.idle>.99 && result.walk===0);
  assert.ok(result.returnWalk>.3 && result.facing>.99);
+ // A downed actor stays in BRAWL.view() for 35 seconds. Drive out of
+ // view before it expires, then come back while it is still on the ground.
+ const ko=await p.evaluate(async()=>{
+   const {P,G3}=__game,{chars,cam}=__r3;
+   const tick=()=>new Promise(requestAnimationFrame);
+   const origin={x:P.x,y:P.y};
+   const actor={x:P.x,y:P.y-32,ty:'punk',i:2,look:{},dead:true};
+   window.knockout(actor);
+   const stillDown=()=>G3.thugs.some(h=>h.ref===actor && h.down);
+   await tick();await tick();
+   const present=!!chars.get(actor)?.ch.root.parent;
+   P.x+=70*16;
+   for(let i=0;i<6;i++){cam.yaw+=.7;await tick();}
+   const away={culled:!chars.has(actor),down:stillDown(),failures:JSON.parse(render_game_to_text()).failures};
+   Object.assign(P,origin);cam.yaw=0;
+   for(let i=0;i<6;i++)await tick();
+   const state=JSON.parse(render_game_to_text());
+   return {present,away,returned:!!chars.get(actor)?.ch.root.parent && stillDown(),
+     failures:state.failures,restarts:state.restarts,recovery:!document.querySelector('#recovery').hidden};
+ });
+ console.log(ko,errors);
+ assert.deepEqual(ko,{present:true,away:{culled:true,down:true,failures:0},returned:true,failures:0,restarts:0,recovery:false});
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
