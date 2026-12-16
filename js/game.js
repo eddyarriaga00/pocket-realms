@@ -5391,7 +5391,7 @@ function spireAt() {
 // simulation timer can beat the wall-clock dialogue timer on fast devices.
 let introPending = false;
 let cityCutT = 0; function cityCut(dt) { // the first time you walk into downtown, the camera rises for a look at it
-  if (introPending || P.stats.cutCity || FLOOR !== 1 || P.car || P.dead || boss || cine || busyUi() || document.body.classList.contains('cine') || !inCityPx(P.x, P.y, -4)) { cityCutT = 0; return; } cityCutT += dt; if (cityCutT > 1.2 && cutPlay('city')) P.stats.cutCity = 1; }
+  if (introPending || P.stats.cutCity || P.jT > 0 || P.jz > 0 || FLOOR !== 1 || P.car || P.dead || boss || cine || busyUi() || document.body.classList.contains('cine') || !inCityPx(P.x, P.y, -4)) { cityCutT = 0; return; } cityCutT += dt; if (cityCutT > 1.2 && cutPlay('city')) P.stats.cutCity = 1; }
 function inCityPx(x, y, pad = 0) { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si - 0.5) < C.EXT + 1 + pad && Math.abs(y / T - C.sj - 0.5) < C.EXT + 1 + pad; }
 const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }

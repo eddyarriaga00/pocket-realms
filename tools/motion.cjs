@@ -17,7 +17,10 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('#talk.open');
  if(await p.isVisible('#cineSkip'))await p.tap('#cineSkip');
  await p.tap('[data-talk=accept]');
- await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ // The city intro starts after 1.2 simulation seconds of uninterrupted play.
+ await p.waitForSelector('body.cut #cutSkip',{timeout:15000});
+ await p.tap('#cutSkip');
+ await p.waitForSelector('body.cut',{state:'detached'});
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  // Face away from the shrine NPC, then start a normal touch conversation.
  await p.evaluate(()=>{__game.P.angle=-Math.PI/2;});
