@@ -16,89 +16,145 @@ const ROOF = { guild: '#c8443c', inn: '#3e7cc4', smith: '#5a5f6e', store: '#2f9a
 
 /* ---------- the painted base ---------- */
 export function paintBase(w, FL, heightAt) {
+  return createAtlas(w,FL,heightAt)();
+}
+
+// One backing canvas. Populate the blocks touched by the minimap or viewport,
+// with a border for filtering. Reuse every painted block until the floor changes.
+export function createAtlas(w, FL, heightAt) {
   const W = N * S, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
   const tiles = w.tiles, tc = tileColors(FL), cols = tc.map(c => hex(c[0])), n1 = N + 1;
   // heights at tile corners, and the land mask and tile colours at tile centres
-  const Hc = new Float32Array(n1 * n1); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) Hc[j * n1 + i] = heightAt ? heightAt(i, j) : 0;
-  const land = new Float32Array(N * N), C = new Float32Array(N * N * 3);
-  for (let k = 0; k < N * N; k++) { const t = tiles[k]; land[k] = t > WATER ? 1 : 0; let c = cols[t]; const m = w.biome && BMUL[w.biome[k]] && t >= GRASS && t <= FOREST ? BMUL[w.biome[k]] : null;
-    C[k * 3] = c[0] * (m ? m[0] : 1); C[k * 3 + 1] = c[1] * (m ? m[1] : 1); C[k * 3 + 2] = c[2] * (m ? m[2] : 1); }
-  // how far each water tile is from land, for the depth colour and the rings along the coast
-  const dl = new Float32Array(N * N).fill(99); { let q = []; for (let k = 0; k < N * N; k++) if (land[k]) { dl[k] = 0; q.push(k); }
-    while (q.length) { const nq = []; for (const k of q) { const i = k % N, j = (k / N) | 0; for (const [a, b, c] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [-1, 1, 1.41], [1, -1, 1.41], [-1, -1, 1.41]]) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= N || J >= N) continue; const m = J * N + I, d = dl[k] + c; if (d < dl[m] - 0.01) { dl[m] = d; nq.push(m); } } } q = nq; } }
+  const Hc = new Float32Array(n1*n1);
+  const land = new Uint8Array(N*N), C = new Float32Array(N*N*3);
+  // Water shading saturates seven tiles offshore. Use the same eight-way
+  // distances with a ten-tile apron, without flooding the entire ocean.
+  const dl=new Float32Array(N*N);
+  function prepare(left,top,right,bottom) {
+    const x0=Math.max(0,left-10),y0=Math.max(0,top-10);
+    const x1=Math.min(N,right+10),y1=Math.min(N,bottom+10);
+    if(heightAt)for(let j=Math.max(0,top-2);j<=Math.min(N,bottom+2);j++)
+      for(let i=Math.max(0,left-2);i<=Math.min(N,right+2);i++)Hc[j*n1+i]=heightAt(i,j);
+    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
+      const k=j*N+i,t=tiles[k],c=cols[t];
+      const m=t>=GRASS && t<=FOREST && w.biome && BMUL[w.biome[k]];
+      land[k]=t>WATER?1:0;
+      C[k*3]=c[0]*(m?m[0]:1);C[k*3+1]=c[1]*(m?m[1]:1);C[k*3+2]=c[2]*(m?m[2]:1);
+      dl[k]=land[k]?0:99;
+      if(land[k])continue;
+      if(i>x0)dl[k]=Math.min(dl[k],dl[k-1]+1);
+      if(j>y0)dl[k]=Math.min(dl[k],dl[k-N]+1,
+        i>x0?dl[k-N-1]+1.41:99,i+1<x1?dl[k-N+1]+1.41:99);
+    }
+    for(let j=y1-1;j>=y0;j--)for(let i=x1-1;i>=x0;i--){
+      const k=j*N+i;
+      if(land[k])continue;
+      if(i+1<x1)dl[k]=Math.min(dl[k],dl[k+1]+1);
+      if(j+1<y1)dl[k]=Math.min(dl[k],dl[k+N]+1,
+        i>x0?dl[k+N-1]+1.41:99,i+1<x1?dl[k+N+1]+1.41:99);
+    }
+  }
   const at = (A, u, v) => { u -= 0.5; v -= 0.5; const i = clamp(Math.floor(u), 0, N - 2), j = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - i), fv = clamp(v - j), k = j * N + i; return (A[k] * (1 - fu) + A[k + 1] * fu) * (1 - fv) + (A[k + N] * (1 - fu) + A[k + N + 1] * fu) * fv; };
   const hAt = (u, v) => { const i = clamp(Math.floor(u), 0, N - 1), j = clamp(Math.floor(v), 0, N - 1), fu = u - i, fv = v - j, k = j * n1 + i; return (Hc[k] * (1 - fu) + Hc[k + 1] * fu) * (1 - fv) + (Hc[k + n1] * (1 - fu) + Hc[k + n1 + 1] * fu) * fv; };
   const deep = FL === 2 ? [70, 26, 20] : [38, 84, 150], shal = FL === 2 ? [190, 70, 30] : [96, 180, 214], ring = FL === 2 ? [255, 170, 90] : [214, 242, 250];
-  const im = x.createImageData(W, W), d = im.data;
-  for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
-    const u = (px + 0.5) / S, v = (py + 0.5) / S, o = (py * W + px) * 4, L = at(land, u, v) + (vn(u * 0.9, v * 0.9) - 0.5) * 0.22;
-    let r, g, b;
-    if (L < 0.5) { // water: deeper further out, with pale rings following the coast
-      const dd = at(dl, u, v), k = sm(0.3, 7, dd); r = shal[0] + (deep[0] - shal[0]) * k; g = shal[1] + (deep[1] - shal[1]) * k; b = shal[2] + (deep[2] - shal[2]) * k;
-      const rg = Math.max(sm(0.06, 0, Math.abs(L - 0.43)) * 0.9, sm(0.16, 0.02, Math.abs(dd - 1.35)) * 0.32, sm(0.14, 0.02, Math.abs(dd - 2.6)) * 0.16);
-      r += (ring[0] - r) * rg; g += (ring[1] - g) * rg; b += (ring[2] - b) * rg;
-    } else {
-      r = bil(C, u, v, 0); g = bil(C, u, v, 1); b = bil(C, u, v, 2);
-      // relief: light from the north-west, steeper slopes darker or brighter; contours every metre and a half
-      const h = hAt(u, v), gx = (hAt(u + 0.35, v) - hAt(u - 0.35, v)) / 0.7, gy = (hAt(u, v + 0.35) - hAt(u, v - 0.35)) / 0.7, sl = Math.hypot(gx, gy);
-      let sh = 1 + clamp((gx + gy) * 0.22, -0.4, 0.3); const t = tiles[clamp(v | 0, 0, N - 1) * N + clamp(u | 0, 0, N - 1)];
-      if (t === STONE || sl > 1.4) { const rk = FL === 2 ? [96, 76, 80] : [168, 164, 160], q = sm(0.9, 2.2, sl) * (t === STONE ? 1 : 0.6); r += (rk[0] - r) * q; g += (rk[1] - g) * q; b += (rk[2] - b) * q; }
-      const ci2 = h / 1.5, f = ci2 - Math.floor(ci2), lw = sl / 1.5 / S * 1.1; if (h > 0.4 && Math.min(f, 1 - f) < lw) sh *= 0.9;
-      const nz = 0.95 + vn(u * 2.3, v * 2.3) * 0.08 + (h2(px, py) - 0.5) * 0.03; sh *= nz;
-      if (L < 0.56) sh *= 0.86 + (L - 0.5) / 0.06 * 0.14; // a darker lip where land meets water
-      r *= sh; g *= sh; b *= sh;
-      // a soft lift towards a painted look
-      r = r * 0.9 + 22; g = g * 0.9 + 22; b = b * 0.9 + 24;
+  const block=32, count=Math.ceil(N/block), ready=new Uint8Array(count*count);
+  return function viewport(cx=N/2,cy=N/2,rx=N,ry=N) {
+    const first=Math.max(0,Math.floor((cx-rx-2)/block)), last=Math.min(count,Math.ceil((cx+rx+2)/block));
+    const end=Math.min(count,Math.ceil((cy+ry+2)/block));
+    for(let j=Math.max(0,Math.floor((cy-ry-2)/block));j<end;j++){
+      let i=first;
+      while(i<last){
+        if(ready[j*count+i]){i++;continue;}
+        const start=i;
+        while(i<last && !ready[j*count+i])i++;
+        paint(start*block*S,j*block*S,(Math.min(N,i*block)-start*block)*S,Math.min(block,N-j*block)*S);
+        ready.fill(1,j*count+start,j*count+i);
+      }
     }
-    d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
-  }
-  function bil(A, u, v, c) { u -= 0.5; v -= 0.5; const i = clamp(Math.floor(u), 0, N - 2), j = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - i), fv = clamp(v - j), k = (j * N + i) * 3 + c;
-    // weight land tiles only, so shore colour does not bleed into the sea's edge
-    let s = 0, ws = 0; for (const [dk, wt] of [[0, (1 - fu) * (1 - fv)], [3, fu * (1 - fv)], [N * 3, (1 - fu) * fv], [N * 3 + 3, fu * fv]]) { const kk = (k - c) / 3 + dk / 3; if (!land[kk]) continue; s += A[k + dk] * wt; ws += wt; } return ws ? s / ws : A[k]; }
-  x.putImageData(im, 0, 0);
-
-  // roads: a dark edge then the packed earth, drawn as joined strokes so they read as paths, not tiles
-  const road = w.road, isR = (i, j, v) => i >= 0 && j >= 0 && i < N && j < N && road && road[j * N + i] === v;
-  if (road) { x.lineCap = 'round'; x.lineJoin = 'round';
-    for (const [lw, col] of [[S * 1.25, FL === 2 ? '#3a2c28' : '#684827'], [S * 0.92, FL === 2 ? '#8a7a70' : '#ffda89']]) { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = lw; x.beginPath();
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!isR(i, j, 1)) continue; const cx = (i + 0.5) * S, cy = (j + 0.5) * S; x.moveTo(cx, cy); x.lineTo(cx + 0.01, cy);
-        for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (isR(i + a, j + b, 1) || isR(i + a, j + b, 2)) { if (a && b && (isR(i + a, j, 1) || isR(i, j + b, 1))) continue; x.moveTo(cx, cy); x.lineTo(cx + a * S, cy + b * S); } }
-      x.stroke(); }
-    // the city: asphalt streets with a white centre line, pale sidewalks
-    for (const [v, col] of [[3, FL === 2 ? '#3a3236' : '#303e5c'], [4, FL === 2 ? '#8a7e7a' : '#aecde1']]) { x.fillStyle = col; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, v)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1); }
-    if (w.town && w.town.city) { const C = w.town.city; x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = Math.max(1, S * 0.12); x.setLineDash([S * 0.8, S * 0.8]); x.beginPath();
-      for (const sc of C.streets) { x.moveTo((C.si + sc) * S, (C.sj - C.EXT) * S); x.lineTo((C.si + sc) * S, (C.sj + C.EXT + 1) * S); x.moveTo((C.si - C.EXT) * S, (C.sj + sc) * S); x.lineTo((C.si + C.EXT + 1) * S, (C.sj + sc) * S); } x.stroke(); x.setLineDash([]); }
-    // the plaza: pale paving with a fine edge
-    x.fillStyle = FL === 2 ? '#7a6a66' : '#ce867d'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
-    x.fillStyle = FL === 2 ? '#8e7e78' : '#ffb598'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S * .22, S * .22); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S * .22, S * .22); } }
-
-  // rocks, then tree crowns (a shadow to the south-east, the crown, a highlight to the north-west)
-  for (const o of w.objects) if (o.type === 'rock' && !o.gone) { const X = o.x / T * S, Y = o.y / T * S; x.fillStyle = 'rgba(30,30,40,.35)'; x.beginPath(); x.arc(X + 1.5, Y + 1.5, S * 0.36, 0, 7); x.fill(); x.fillStyle = o.ore ? '#9a8a7a' : FL === 2 ? '#5a4a50' : '#b4b4b8'; x.beginPath(); x.arc(X, Y, S * 0.34, 0, 7); x.fill(); }
-  const trees = w.objects.filter(o => o.type === 'tree' && !o.gone && !o.down);
-  for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3); x.fillStyle = 'rgba(10,30,20,.32)'; x.beginPath(); x.arc(X + r * 0.35, Y + r * 0.4, r, 0, 7); x.fill(); }
-  for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3), key = o.charred ? 'charred' : o.kind === 'pine' || !o.kind ? (o.snowy ? 'pineS' : 'pine') : o.kind;
-    const c = TREE_COL[key] || TREE_COL.oak; x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(X - r * 0.3, Y - r * 0.3, r * 0.5, 0, 7); x.fill(); }
-  // Each roof follows its own collider. Never merge the lots across an alley.
-  for(const o of w.objects)if(o.rect && (o.type==='bldg'||o.type==='relay')){
-    const [i,j,a,b]=o.rect,X=i*S,Y=j*S,width=a*S,height=b*S;
-    x.fillStyle='#283850';x.fillRect(X,Y,width,height);
-    x.fillStyle=o.tint || (o.ham!==undefined?'#d68f68':FL===2?'#8e7776':'#94adc4');
-    const inset=Math.max(.75,S*.3);
-    x.fillRect(X+inset,Y+inset,width-2*inset,height-2*inset);
-    x.fillStyle='rgba(255,255,255,.42)';x.fillRect(X+inset,Y+inset,width-2*inset,S*.42);
-    x.fillStyle='rgba(24,42,71,.28)';x.fillRect(X+width*.26,Y+height*.48,width*.48,height*.24);
-    if(o.shop){
-      x.fillStyle='#fff3b7';
-      x.fillRect(X+width*.5-S*.6,Y+(o.face===2?0:height-S*.52),S*1.2,S*.52);
+    return cv;
+  };
+  function paint(x0,y0,width,height){
+    prepare(x0/S,y0/S,(x0+width)/S,(y0+height)/S);
+    const im = x.createImageData(width,height), d = im.data;
+    for (let py = y0; py < y0+height; py++) for (let px = x0; px < x0+width; px++) {
+      const u = (px + 0.5) / S, v = (py + 0.5) / S, o = ((py-y0)*width+px-x0)*4, L = at(land, u, v) + (vn(u * 0.9, v * 0.9) - 0.5) * 0.22;
+      let r, g, b;
+      if (L < 0.5) { // water: deeper further out, with pale rings following the coast
+        const dd = at(dl, u, v), k = sm(0.3, 7, dd); r = shal[0] + (deep[0] - shal[0]) * k; g = shal[1] + (deep[1] - shal[1]) * k; b = shal[2] + (deep[2] - shal[2]) * k;
+        const rg = Math.max(sm(0.06, 0, Math.abs(L - 0.43)) * 0.9, sm(0.16, 0.02, Math.abs(dd - 1.35)) * 0.32, sm(0.14, 0.02, Math.abs(dd - 2.6)) * 0.16);
+        r += (ring[0] - r) * rg; g += (ring[1] - g) * rg; b += (ring[2] - b) * rg;
+      } else {
+        r = bil(C, u, v, 0); g = bil(C, u, v, 1); b = bil(C, u, v, 2);
+        // relief: light from the north-west, steeper slopes darker or brighter; contours every metre and a half
+        const h = hAt(u, v), gx = (hAt(u + 0.35, v) - hAt(u - 0.35, v)) / 0.7, gy = (hAt(u, v + 0.35) - hAt(u, v - 0.35)) / 0.7, sl = Math.hypot(gx, gy);
+        let sh = 1 + clamp((gx + gy) * 0.22, -0.4, 0.3); const t = tiles[clamp(v | 0, 0, N - 1) * N + clamp(u | 0, 0, N - 1)];
+        if (t === STONE || sl > 1.4) { const rk = FL === 2 ? [96, 76, 80] : [168, 164, 160], q = sm(0.9, 2.2, sl) * (t === STONE ? 1 : 0.6); r += (rk[0] - r) * q; g += (rk[1] - g) * q; b += (rk[2] - b) * q; }
+        const ci2 = h / 1.5, f = ci2 - Math.floor(ci2), lw = sl / 1.5 / S * 1.1; if (h > 0.4 && Math.min(f, 1 - f) < lw) sh *= 0.9;
+        const nz = 0.95 + vn(u * 2.3, v * 2.3) * 0.08 + (h2(px, py) - 0.5) * 0.03; sh *= nz;
+        if (L < 0.56) sh *= 0.86 + (L - 0.5) / 0.06 * 0.14; // a darker lip where land meets water
+        r *= sh; g *= sh; b *= sh;
+        // a soft lift towards a painted look
+        r = r * 0.9 + 22; g = g * 0.9 + 22; b = b * 0.9 + 24;
+      }
+      d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
     }
+    function bil(A, u, v, c) { u -= 0.5; v -= 0.5; const i = clamp(Math.floor(u), 0, N - 2), j = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - i), fv = clamp(v - j), k = (j * N + i) * 3 + c;
+      // weight land tiles only, so shore colour does not bleed into the sea's edge
+      const q=(k-c)/3, row=3*N;
+      const a=land[q]*(1-fu)*(1-fv), b=land[q+1]*fu*(1-fv);
+      const d=land[q+N]*(1-fu)*fv, e=land[q+N+1]*fu*fv, sum=a+b+d+e;
+      return sum?(A[k]*a+A[k+3]*b+A[k+row]*d+A[k+row+3]*e)/sum:A[k];
+    }
+    x.putImageData(im,x0,y0);
+    x.save();
+    x.beginPath(); x.rect(x0,y0,width,height); x.clip();
+    const left=Math.max(0,x0/S-3), right=Math.min(N,(x0+width)/S+3);
+    const top=Math.max(0,y0/S-3), bottom=Math.min(N,(y0+height)/S+3);
+    const near=o=>o.x>=left*T && o.x<=right*T && o.y>=top*T && o.y<=bottom*T;
+
+    // roads: a dark edge then the packed earth, drawn as joined strokes so they read as paths, not tiles
+    const road = w.road, isR = (i, j, v) => i >= 0 && j >= 0 && i < N && j < N && road && road[j * N + i] === v;
+    if (road) { x.lineCap = 'round'; x.lineJoin = 'round';
+      for (const [lw, col] of [[S * 1.25, FL === 2 ? '#3a2c28' : '#684827'], [S * 0.92, FL === 2 ? '#8a7a70' : '#ffda89']]) { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = lw; x.beginPath();
+        for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) { if (!isR(i, j, 1)) continue; const cx = (i + 0.5) * S, cy = (j + 0.5) * S; x.moveTo(cx, cy); x.lineTo(cx + 0.01, cy);
+          for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (isR(i + a, j + b, 1) || isR(i + a, j + b, 2)) { if (a && b && (isR(i + a, j, 1) || isR(i, j + b, 1))) continue; x.moveTo(cx, cy); x.lineTo(cx + a * S, cy + b * S); } }
+        x.stroke(); }
+      // the city: asphalt streets with a white centre line, pale sidewalks
+      for (const [v, col] of [[3, FL === 2 ? '#3a3236' : '#303e5c'], [4, FL === 2 ? '#8a7e7a' : '#aecde1']]) { x.fillStyle = col; for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) if (isR(i, j, v)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1); }
+      if (w.town && w.town.city) { const C = w.town.city; x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = Math.max(1, S * 0.12); x.setLineDash([S * 0.8, S * 0.8]); x.beginPath();
+        for (const sc of C.streets) { x.moveTo((C.si + sc) * S, (C.sj - C.EXT) * S); x.lineTo((C.si + sc) * S, (C.sj + C.EXT + 1) * S); x.moveTo((C.si - C.EXT) * S, (C.sj + sc) * S); x.lineTo((C.si + C.EXT + 1) * S, (C.sj + sc) * S); } x.stroke(); x.setLineDash([]); }
+      // the plaza: pale paving with a fine edge
+      x.fillStyle = FL === 2 ? '#7a6a66' : '#ce867d'; for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
+      x.fillStyle = FL === 2 ? '#8e7e78' : '#ffb598'; for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S * .22, S * .22); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S * .22, S * .22); } }
+
+    // rocks, then tree crowns (a shadow to the south-east, the crown, a highlight to the north-west)
+    for (const o of w.objects) if (o.type === 'rock' && near(o) && !o.gone) { const X = o.x / T * S, Y = o.y / T * S; x.fillStyle = 'rgba(30,30,40,.35)'; x.beginPath(); x.arc(X + 1.5, Y + 1.5, S * 0.36, 0, 7); x.fill(); x.fillStyle = o.ore ? '#9a8a7a' : FL === 2 ? '#5a4a50' : '#b4b4b8'; x.beginPath(); x.arc(X, Y, S * 0.34, 0, 7); x.fill(); }
+    const trees = w.objects.filter(o => o.type === 'tree' && near(o) && !o.gone && !o.down);
+    for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3); x.fillStyle = 'rgba(10,30,20,.32)'; x.beginPath(); x.arc(X + r * 0.35, Y + r * 0.4, r, 0, 7); x.fill(); }
+    for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3), key = o.charred ? 'charred' : o.kind === 'pine' || !o.kind ? (o.snowy ? 'pineS' : 'pine') : o.kind;
+      const c = TREE_COL[key] || TREE_COL.oak; x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(X - r * 0.3, Y - r * 0.3, r * 0.5, 0, 7); x.fill(); }
+    // Each roof follows its own collider. Never merge the lots across an alley.
+    for(const o of w.objects)if(o.rect && (o.type==='bldg'||o.type==='relay')){
+      const [i,j,a,b]=o.rect,X=i*S,Y=j*S,width=a*S,height=b*S;
+      x.fillStyle='#283850';x.fillRect(X,Y,width,height);
+      x.fillStyle=o.tint || (o.ham!==undefined?'#d68f68':FL===2?'#8e7776':'#94adc4');
+      const inset=Math.max(.75,S*.3);
+      x.fillRect(X+inset,Y+inset,width-2*inset,height-2*inset);
+      x.fillStyle='rgba(255,255,255,.42)';x.fillRect(X+inset,Y+inset,width-2*inset,S*.42);
+      x.fillStyle='rgba(24,42,71,.28)';x.fillRect(X+width*.26,Y+height*.48,width*.48,height*.24);
+      if(o.shop){
+        x.fillStyle='#fff3b7';
+        x.fillRect(X+width*.5-S*.6,Y+(o.face===2?0:height-S*.52),S*1.2,S*.52);
+      }
+    }
+    // houses: a shadow, the walls, a two-tone roof with its ridge
+    for (const o of w.objects) if (o.type === 'house') { const [i,j,width,depth]=o.rect, X=i*S, Y=j*S, ww=width*S, hh=depth*S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
+      x.fillStyle = 'rgba(10,15,30,.35)'; x.fillRect(X + S*.35, Y + S*.45, ww, hh); x.fillStyle = '#efe6d6'; x.fillRect(X - 1, Y - 1, ww + 2, hh + 2);
+      x.fillStyle = rc; x.fillRect(X, Y, ww, hh); x.fillStyle = 'rgba(0,0,0,.18)'; if (ns) x.fillRect(X, Y + hh / 2, ww, hh / 2); else x.fillRect(X + ww / 2, Y, ww / 2, hh);
+      x.fillStyle = 'rgba(255,255,255,.35)'; if (ns) x.fillRect(X, Y + hh / 2 - 1, ww, 2); else x.fillRect(X + ww / 2 - 1, Y, 2, hh); }
+    x.restore();
   }
-  // houses: a shadow, the walls, a two-tone roof with its ridge
-  for (const o of w.objects) if (o.type === 'house') { const [i,j,width,depth]=o.rect, X=i*S, Y=j*S, ww=width*S, hh=depth*S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
-    x.fillStyle = 'rgba(10,15,30,.35)'; x.fillRect(X + S*.35, Y + S*.45, ww, hh); x.fillStyle = '#efe6d6'; x.fillRect(X - 1, Y - 1, ww + 2, hh + 2);
-    x.fillStyle = rc; x.fillRect(X, Y, ww, hh); x.fillStyle = 'rgba(0,0,0,.18)'; if (ns) x.fillRect(X, Y + hh / 2, ww, hh / 2); else x.fillRect(X + ww / 2, Y, ww / 2, hh);
-    x.fillStyle = 'rgba(255,255,255,.35)'; if (ns) x.fillRect(X, Y + hh / 2 - 1, ww, 2); else x.fillRect(X + ww / 2 - 1, Y, 2, hh); }
-  return cv;
 }
 
 /* ---------- routes ---------- */

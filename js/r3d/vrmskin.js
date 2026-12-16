@@ -63,7 +63,7 @@ function prepare(vrm) {
   return { vrm, names, rest, hipsY, headY, hipsParentInv, used: false };
 }
 
-const _q = new T.Quaternion(), _q2 = new T.Quaternion(), _ri = new T.Quaternion(), _v = new T.Vector3(), _m = new T.Matrix4();
+const _scale = new T.Vector3(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _ri = new T.Quaternion(), _v = new T.Vector3(), _m = new T.Matrix4();
 // The VRM expression manager owns the original face. Resolve its morph targets
 // once per clone using shared geometry, but only write the clone's own weights.
 function cloneFace(scene, manager) {
@@ -103,7 +103,19 @@ export function makeSkin(id, prime) {
   const t = TPL.get(id); if (!t || !srcRest) return null;
   const own = prime && !t.used, scene = own ? t.vrm.scene : skClone(t.vrm.scene); if (own) t.used = true;
   const root = new T.Group(); root.add(scene);
-  const byName = {}; scene.traverse(o => { byName[o.name] = o; });
+  const byName = {};
+  // The bind-pose mesh bounds miss moving hands. Use one padded body volume,
+  // transformed into each rigid mesh frame once, instead of scanning every
+  // skinned vertex for each camera and shadow test.
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    byName[o.name] = o;
+    if (!o.isSkinnedMesh || own) return;
+    for(let n=o.parent;n && n!==scene;n=n.parent)if(n.isBone)return;
+    const bounds=new T.Sphere(new T.Vector3(0,t.headY*.55,0),Math.max(1.6,t.headY*1.12));
+    o.boundingSphere=bounds.applyMatrix4(_m.copy(o.matrixWorld).invert());
+    o.frustumCulled=true;
+  });
   // the mapped bones, parents before children, each with the constant that turns a source pose into a target pose
   const list = []; for (const [h, src] of Object.entries(MAP)) { const node = byName[t.names[h]]; if (!node || !srcRest[src]) continue; let depth = 0; for (let p = node; p && p !== scene; p = p.parent) depth++; list.push({ h, src, node, depth, K: srcRest[src].clone().invert().multiply(t.rest[h]), cq: new T.Quaternion() }); }
   list.sort((a, b) => a.depth - b.depth); const mapped = new Map(list.map(b => [b.node, b]));
@@ -115,8 +127,10 @@ export function makeSkin(id, prime) {
   const skin = { id, root, scene, scale, own, head: byName[t.names.head], headK: t.rest.head ? t.rest.head.clone().invert() : null, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
     update(ch, dt, talk=false, panic=false, gentle=false) {
       const sr = ch.root; root.scale.setScalar(scale * sr.scale.x); root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
-      sr.updateMatrixWorld(true); sr.getWorldQuaternion(_ri).invert();
-      for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.getWorldQuaternion(_q); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
+      // Read the refreshed pose directly. getWorldQuaternion() on every
+      // bone would recompute its entire chain of ancestors each time.
+      sr.updateMatrixWorld(true); sr.matrixWorld.decompose(_v,_ri,_scale); _ri.invert();
+      for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.matrixWorld.decompose(_v,_q,_scale); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
       // the hips ride at the source's height, scaled to this model's legs
       const sh = ch.bones['DEF-hips']; sh.getWorldPosition(_v); sr.worldToLocal(_v); const restY = 1.06 * ch.body.scale.y + ch.body.position.y; _v.multiplyScalar(t.hipsY / restY); hips.position.copy(_v.applyMatrix4(t.hipsParentInv));
       if(expression)expression(dt,ch.t,talk,panic,gentle);

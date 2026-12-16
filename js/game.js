@@ -77,7 +77,7 @@ import { initWheel } from './wheel.js';
 import { initGolf } from './golf.js';
 import { initBalloon } from './balloon.js';
 import { initStars } from './stars.js';
-import { paintBase, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
+import { createAtlas, costGrid, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -123,7 +123,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.25.0';
+const VERSION_LINE = 'PocketRealms v2.26.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -4371,7 +4371,7 @@ function draw() {
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#48f5d6', 14);
   }
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
-  const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !c || c.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
+  const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !r3?.chars || !!c?.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
   if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
     drawThoughts({ P, T, ux, DPR, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const n of npcs) if (inView(n.x, n.y) && seen3(n)) { const [x, y, d] = toS(n.x, n.y, 22); label(x, y, n.name, '#92f9e7', 10 * ls(d)); }
@@ -5441,10 +5441,10 @@ const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
 function setMark(m) { MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
-function mapBase() {
+function mapBase(...view) {
   const has3 = !!(r3 && r3.gy);
-  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base = paintBase(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
-  return MAP.base;
+  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
+  return MAP.base(...view);
 }
 function mapFog() { const d = discList(), key = FLOOR + ':' + d.join(','); if (MAP.fogKey !== key || !MAP.fog) { MAP.fog = paintFog(regions(), d, RG); MAP.fogKey = key; } return MAP.fog; }
 function caveMouths() { // one entrance per cave, where its tunnel meets open ground
@@ -5568,7 +5568,7 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
-  const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
+  const x = mx, base = mapBase(P.x/T,P.y/T,20,20), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
   drawWard(x,world.wards.zones,toC,z,D,true);
@@ -5626,7 +5626,7 @@ function drawBigMap() {
   mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
 
   x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, H);
-  const [ox, oy] = toC(0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(mapBase(), ox, oy, N * z, N * z);
+  const [ox, oy] = toC(0, 0), base = mapBase(V.x,V.y,W/(2*z),H/(2*z)); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(base, ox, oy, N * z, N * z);
   x.drawImage(mapFog(), ox, oy, N * z, N * z);
   // Public streets stay visible under fog, with one clipped repaint.
   x.save(); x.beginPath();
@@ -5634,7 +5634,7 @@ function drawBigMap() {
     const [cx,cy]=toC(zone.x-zone.rx,zone.y-zone.ry);
     x.rect(cx,cy,2*zone.rx*z,2*zone.ry*z);
   }
-  x.clip(); x.drawImage(mapBase(),ox,oy,N*z,N*z); x.restore();
+  x.clip(); x.drawImage(base,ox,oy,N*z,N*z); x.restore();
   if(V.z>=5)drawBlocks(x,world,toC,z,D);
   drawWard(x,world.wards.zones,toC,z,D);
   if(FLOOR===1 && world.town?.city)streetLabels(x,world.town.city,toC,V.z,D,WORK.street);

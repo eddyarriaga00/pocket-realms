@@ -42,6 +42,8 @@ export function look3(l = {}, o = {}) { // a saved look (palette names) as colou
 }
 
 export async function createR3D(G) {
+  // Start the selected avatar alongside the animation rig, before terrain construction.
+  if(G.P.look?.avatar)loadSkin(G.P.look.avatar);
   await loadCharacters('models/'); setSourceRest(sourceRest());
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
@@ -182,18 +184,33 @@ export async function createR3D(G) {
     const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
     for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
-    for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
+    // Preserve the order of overlapping plateaus. Most rows meet only one or two.
+    const rowFlats=Array.from({length:n1},()=>[]);
+    for(const f of flats){
+      f.push(elev(f[0]|0,f[1]|0));
+      for(let j=Math.max(0,Math.floor(f[1]-f[3]));j<=Math.min(N,f[1]+f[3]);j++)rowFlats[j].push(f);
+    }
+    // Each sample is shared by four vertices. Two rows keep the exact double
+    // precision heights and avoid allocating a second full-island height field.
+    const rows=[new Float64Array(N+2),new Float64Array(N+2)];
+    const sampleRow=j=>{
+      const row=rows[(j+1)&1];
+      for(let i=-1;i<=N;i++)row[i+1]=elev(i,j);
+    };
+    sampleRow(-1);
+    const corners=[[-1,-1],[0,-1],[-1,0],[0,0]];
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      if(i===0)sampleRow(j);
       let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
       // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
-      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += elev(i + di, j + dj) / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
+      for (const [di, dj] of corners) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += rows[(j+dj+1)&1][i+di+1] / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
         if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd >= 2) wP += 0.25; if (t === SNOW) wN += 0.25;
         const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
       if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
       if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1);
-        for (const [fx, fz, r0, r1, sq, fh] of flats) { const d = sq ? Math.max(Math.abs(i - fx), Math.abs(j - fz)) : Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
+        for (const [fx, fz, r0, r1, sq, fh] of rowFlats[j]) { if(Math.abs(i-fx)>=r1)continue; const d = sq ? Math.max(Math.abs(i - fx), Math.abs(j - fz)) : Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
       const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
       if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a)); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, sn(a));
       const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
@@ -1779,6 +1796,9 @@ export async function createR3D(G) {
       let m = props.get(o); const tk = o.piece ? ((o.x / TS) | 0) + ',' + ((o.y / TS) | 0) : null;
       if (o.gone) { if (m) { scene.remove(m); props.delete(o); if (tk && tileMap.get(tk) === o) { tileMap.delete(tk); built++; } } continue; }
       if (m === undefined) {
+        // Keep construction neighbours and collision data independent of streaming.
+        // Prebuild a ring beyond the fog so driving never hits a hard chunk boundary.
+        if (!o.piece && chunks && chunks.at(o.x/TS,o.y/TS).d > scene.fog.far+24) continue;
         m = buildStruct(o, G) || null; props.set(o, m); if (!m) continue;
         if (o.piece) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, flatP = o.type === 'plank'; m.position.set(tx + 0.5, o.piece === 'bridge' ? Math.max(hRaw(tx + 0.5, ty + 0.5), WL) : gy(tx * TS + 8, ty * TS + 8) + (flatP ? 0.02 : -0.05), ty + 0.5); if (o.type !== 'furn' || o.piece === 'fence' || o.piece === 'fgate') { tileMap.set(tk, o); built++; } }
         else m.position.set(o.x / TS, gy(o.x, o.y) - 0.03, o.y / TS);
@@ -1816,14 +1836,78 @@ export async function createR3D(G) {
   }
   /* ---------- people ---------- */
   const chars = new Map(); let frame = 0;
+  // A padded volume for the actor and the ground its shadow can reach.
+  // Reused for every test. The simulation still runs for off-camera actors.
+  const viewFrustum=new T.Frustum(), viewMatrix=new T.Matrix4(), actorBox=new T.Box3();
+  // Extrude the visible volume toward the sun. A shadow caster outside this
+  // hull cannot affect any visible surface, even if the caster is behind us.
+  const shadowHull=[], sunFrustum=sun.shadow.getFrustum();
+  const normalTest=sunFrustum.intersectsObject.bind(sunFrustum);
+  const caster=new T.Sphere();
+  sunFrustum.intersectsObject=function(object){
+    if(!normalTest(object))return false;
+    const sphere=object.boundingSphere || object.geometry.boundingSphere;
+    if(!sphere)return true;
+    caster.copy(sphere).applyMatrix4(object.matrixWorld);
+    for(let i=0;i<hullCount;i++){
+      if(shadowHull[i].distanceToPoint(caster.center)<-caster.radius-.5)return false;
+    }
+    return true;
+  };
+  let hullCount=0;
+  function updateShadowHull(){
+    hullCount=0;
+    const planes=viewFrustum.planes;
+    for(const a of planes){
+      const da=a.normal.dot(sunDir);
+      if(da<0)continue;
+      (shadowHull[hullCount++] ||= new T.Plane()).copy(a);
+      for(const b of planes){
+        const db=b.normal.dot(sunDir);
+        if(db>=0 || Math.abs(a.normal.dot(b.normal))>.99999)continue;
+        // Positive linear combination whose normal is perpendicular to the
+        // light ray. This is also valid for redundant pairs of clip planes.
+        const side=(shadowHull[hullCount++] ||= new T.Plane());
+        side.normal.copy(a.normal).multiplyScalar(-db).addScaledVector(b.normal,da);
+        if(side.normal.lengthSq()<1e-9){hullCount--;continue;}
+        side.constant=da*b.constant-db*a.constant;
+        side.normalize();
+      }
+    }
+  }
+  function inShot(x,y,height,radius,lift=0) {
+    const X=x/TS,Z=y/TS,Y=gy(x,y),top=height+lift;
+    const reach=sun.castShadow ? top/Math.max(.12,sunDir.y) : 0;
+    const dx=-sunDir.x*reach,dz=-sunDir.z*reach;
+    actorBox.min.set(X-radius+Math.min(0,dx),Y-.5,Z-radius+Math.min(0,dz));
+    actorBox.max.set(X+radius+Math.max(0,dx),Y+top+.5,Z+radius+Math.max(0,dz));
+    return viewFrustum.intersectsBox(actorBox);
+  }
   function person(e, look, x, y, yaw, dt, st = {}) {
-    let c = chars.get(e); const key = JSON.stringify(look);
+    let c=chars.get(e);
+    const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
+    const vip=!hero && (e===G.cine || st.vip || e===G.talkNpc || (G.cut && look.avatar && G.cut.A && G.cut.B &&
+      (Math.hypot(x-G.cut.A.x,y-G.cut.A.y)<20 || Math.hypot(x-G.cut.B.x,y-G.cut.B.y)<20)));
+    if (!hero && !vip && !st.always && (dP>(lean?26:40)*TS ||
+        (chunks && !chunks.visAt(x/TS,y/TS)) || !inShot(x,y,2,1.5,st.lift||0))) {
+      if(c){
+        c.px=x;c.py=y;c.ch.root.visible=false;
+        if(c.skin)c.skin.root.visible=false;
+        // Briefly retain a detached rig through camera reversals.
+        if(c.ch.root.parent)scene.remove(c.ch.root);
+        if(c.skin?.root.parent)scene.remove(c.skin.root);
+        if(frame-c.lastInView<90 && dP<46*TS)c.seen=frame;
+      }
+      return null;
+    }
+    const key=JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.skeleton.dispose(); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
-    c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > (lean ? 26 : 40) * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
-    const vip = e !== G.P && (e === G.cine || !!st.vip || !!(G.cut && look.avatar && G.cut.A && G.cut.B && (Math.hypot(x - G.cut.A.x, y - G.cut.A.y) < 20 || Math.hypot(x - G.cut.B.x, y - G.cut.B.y) < 20))); // the one you are talking to: always in their full model, whatever the budget
-    if (look.avatar) { if (e !== G.P && !far && !vip) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || vip || dP <= wearCut)) wear(c, look.avatar, e === G.P, vip); else if (c.skin && e !== G.P && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first /* someone about to get their full model waits out of sight for it (up to 12 s) instead of showing the stand-in body first */
-    if (look.avatar && !c.skin && e !== G.P && !far && dP < 15 * TS && dP <= wearCut) c.waitT = (c.waitT || 0) + dt; else c.waitT = 0;
-    c.ch.root.visible = !(c.waitT > 0 && c.waitT < 12) && !far && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin) && !(vip && look.avatar && !c.skin) && e !== cutHideE && !(cineRes && !c.skin && (e === G.P ? !!look.avatar : Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7)); if (far) { c.px = x; c.py = y; if (c.skin) c.skin.root.visible = false; return c; }
+    c.seen=c.lastInView=frame;
+    if(!c.ch.root.parent)scene.add(c.ch.root);
+    if(c.skin && !c.skin.root.parent)scene.add(c.skin.root);
+    if (look.avatar) { if (e !== G.P && !vip) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || vip || dP <= wearCut)) wear(c, look.avatar, e === G.P, vip); else if (c.skin && e !== G.P && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first /* someone about to get their full model waits out of sight for it (up to 12 s) instead of showing the stand-in body first */
+    if (look.avatar && !c.skin && e !== G.P && dP < 15 * TS && dP <= wearCut) c.waitT = (c.waitT || 0) + dt; else c.waitT = 0;
+    c.ch.root.visible = !(c.waitT > 0 && c.waitT < 12) && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin) && !(vip && look.avatar && !c.skin) && e !== cutHideE && !(cineRes && !c.skin && (e === G.P ? !!look.avatar : Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7));
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 14) - c.sp) * Math.min(1, dt * 10);
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < (lean ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (lean ? 9 : 26); if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > (lean ? 3.5 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
@@ -1834,9 +1918,15 @@ export async function createR3D(G) {
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
   let worn = 0; const WORN_MAX = lean ? 6 : 14; let wantD = [], wearCut = Infinity;
   function wear(c, id, prime, vip) {
-    if (!prime && !vip && worn >= WORN_MAX) return;
+    if (!prime && !vip && worn >= WORN_MAX) {
+      // A cached actor behind the camera must never block a visible one.
+      for(const other of chars.values()){
+        if(other.skin && !other.skin.root.parent){unwear(other);break;}
+      }
+      if(worn>=WORN_MAX)return;
+    }
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
-      if (!prime && !vip && (!G.started || !skinReady(G.P.look && G.P.look.avatar) || skinBusy())) return; loadSkin(id); return; }
+      if (!prime && !vip && (!G.started || (G.P.look?.avatar && !skinReady(G.P.look.avatar)) || skinBusy())) return; loadSkin(id); return; }
     const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
     if (lean && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
@@ -1944,7 +2034,7 @@ export async function createR3D(G) {
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
-    for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
+    for (const b of G.bots) { const nl = b.name.length, c = person(b, look3(b.look || {}, FL === 1 ? { face: nl % 5, modern: 1 + nl % 4, gear: (nl * 7) % 4, shirt: W_TEE[nl % W_TEE.length], boots: '#f0f0f4', cap: nl % 3 === 0 ? '#2c3250' : null } : { face: nl % 5 }), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, look3(n.look || {}, { sword: false, face: n.name.length % 5, skirt: false, modern: 1 + n.name.length % 4, shirt: W_TEE[n.name.length % W_TEE.length], boots: '#f0f0f4', avatar: NPC_AV[n.id] || 1 + n.name.length % 5 }), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
     for (const w of walkers) { if (w.hide) continue; person(w, w.look, w.x * TS, w.z * TS, w.talk ? Math.atan2(P.x / TS - w.x, P.y / TS - w.z) : w.faceTo??null, dt, {talk:w.talk || (!!w.friend && !w.hide && !(w.panic>0) && (w.reply ? cityTime>=w.until-1.7 : cityTime<w.until-1.7))}); } // someone you stopped to talk to turns to face you
     rainGear(t);
@@ -1961,7 +2051,7 @@ export async function createR3D(G) {
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
-    for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
+    for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (!c) continue; if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.skeleton.dispose(); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
 
@@ -1969,9 +2059,20 @@ export async function createR3D(G) {
   const beasts = new Map(), CS = { drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1, ember: 1 };
   const TINT = { 3: { slime: '#6a9a5a', shade: '#3f8a80', wolf: '#5a7a6a' }, 4: { slime: '#bfe6ff', shade: '#c4ccec', wolf: '#c8d4f0', boar: '#9aa6c4' }, 5: { slime: '#b890ff', shade: '#7a62c4', wolf: '#8a7aa6', boar: '#5a4a76' } };
   function beast(e, mk, x, y, dt, t, o = {}) {
+    if(!G.started)return;
     let c = beasts.get(e);
+    if(e!==G.boss && !o.sky && ((o.cull && Math.hypot(x-G.P.x,y-G.P.y)>o.cull*TS) ||
+        (chunks && !chunks.visAt(x/TS,y/TS)) || (e.kind!=='ember' && !inShot(x,y,3,2.5,o.lift||0)))) {
+      if(c){
+        c.px=x;c.py=y;c.outer.visible=false;
+        if(c.outer.parent)scene.remove(c.outer);
+        if(frame-c.lastInView<90)c.seen=frame;
+      }
+      return;
+    }
+    if(c && !c.outer.parent)scene.add(c.outer);
     if (!c) { const cr = mk(), outer = new T.Group(); for (const m of cr.mats) m.userData.o = m.opacity; cr.root.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) m.castShadow = true; }); outer.add(cr.root); scene.add(outer); c = { cr, outer, px: x, py: y, sp: 0, yaw: 0 }; beasts.set(e, c); }
-    c.seen = frame; if ((o.cull && Math.hypot(x - G.P.x, y - G.P.y) > o.cull * TS) || (chunks && e !== G.boss && !o.sky && !chunks.visAt(x / TS, y / TS))) { c.px = x; c.py = y; c.outer.visible = false; return c; } // out of sight: not drawn, not animated
+    c.seen=c.lastInView=frame;
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
     const P = G.P, want = o.yaw !== undefined ? o.yaw : v > 0.5 ? Math.atan2(dx, dy) : Math.hypot(P.x - x, P.y - y) < 160 ? Math.atan2(P.x - x, P.y - y) : c.yaw; c.yaw = lerpAng(c.yaw, want, Math.min(1, dt * 8));
     const r = c.outer, s = o.scale || 1; r.position.set(x / TS, gy(x, y) + (o.lift || 0), y / TS); r.rotation.y = c.yaw; r.scale.setScalar(s);
@@ -2559,9 +2660,11 @@ export async function createR3D(G) {
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
+    viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    updateShadowHull();
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
     syncArrival();
-    if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
+    if (turned || frame % 3 === 1) fillNature(); if (turned || frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8 && !lensHid.has(m); if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     if (!G.streetPaused) {
