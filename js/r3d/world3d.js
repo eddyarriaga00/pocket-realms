@@ -52,15 +52,19 @@ export async function createR3D(G) {
   document.body.insertBefore(cv, document.getElementById('ui'));
   // Start at full quality on every device. Only an explicit saver choice or crash recovery
   // uses smaller allocations for resources created once with the scene.
-  const lean = !!(G.saver || G.interrupted);
+  const recovering = !!G.interrupted;
+  const lean = G.saver || recovering;
   const R = new T.WebGLRenderer({ canvas: cv, antialias: !lean, powerPreference: 'high-performance' });
   const maxTex = R.capabilities.maxTextureSize || 4096; // the street texture is sized to what this GPU can hold
-  R.shadowMap.enabled = true; R.shadowMap.type = lean ? T.PCFShadowMap : T.PCFSoftShadowMap;
+  R.shadowMap.enabled = true;
+  // Shadow and bloom targets allocate on first use. Saver never draws
+  // these passes, so configure them for the quality needed on resume.
+  R.shadowMap.type = recovering ? T.PCFShadowMap : T.PCFSoftShadowMap;
   const scene = new T.Scene(); scene.fog = new T.Fog(0xc4e4f6, 26, 62);
   const camera = new T.PerspectiveCamera(48, 1, 0.3, 600);
   const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 1.4); scene.add(hemi);
-  const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(lean ? 1024 : 2048);
-  { const sb = lean ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
+  const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(recovering ? 1024 : 2048);
+  { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, UP = { value: new T.Vector3() };
   let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null, cineCars = null;
@@ -72,7 +76,7 @@ export async function createR3D(G) {
   let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
   const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
-  const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, lean), _sz = new T.Vector2();
+  const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, recovering), _sz = new T.Vector2();
   // Transient HDR, depth and bloom attachments are recreated by the next draw.
   function suspendEffects() {
     if (!R.getContext().isContextLost()) post?.release();
@@ -82,7 +86,7 @@ export async function createR3D(G) {
   let previousSize = '';
   function resize() { const w = innerWidth, h = innerHeight;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio || 1, lean ? 1.5 : 2) * prK;
+    const ratio = Math.min(devicePixelRatio || 1, saving || recovering ? 1.5 : 2) * prK;
     const size = [w, h, ratio].join('/');
     if (size === previousSize) return;
     previousSize = size;
@@ -2010,7 +2014,7 @@ export async function createR3D(G) {
     if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
       if (!prime && !vip && (!G.started || (G.P.look?.avatar && !skinReady(G.P.look.avatar)) || skinBusy())) return; loadSkin(id); return; }
     const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
-    if (lean && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    if (recovering && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
     if (sw && sk.hand) { c.swHome = sw.parent; const hold = new T.Group(); hold.quaternion.copy(sk.handK); hold.scale.setScalar(c.ch.body.scale.x * 0.86 / sk.scale); sk.hand.add(hold); hold.add(sw); c.swHold = hold; sw.traverse(o => { if (o.isMesh) o.visible = true; }); }
   }
@@ -2665,8 +2669,18 @@ export async function createR3D(G) {
     if (post && !postForce) {
       if (post.on && tier >= 1) post.release();
       post.on = tier < 1;
-    } if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
-    { const every = tier >= 2 ? 3 : lean ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; }
+    }
+    const castShadows = tier < 3;
+    if (sun.castShadow !== castShadows) {
+      sun.castShadow = castShadows;
+      if (!castShadows && sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
+    }
+    const shadowInterval = tier >= 2 ? 3 : 1;
+    R.shadowMap.autoUpdate = shadowInterval === 1;
+    if (shadowInterval > 1) R.shadowMap.needsUpdate = castShadows && (!sun.shadow.map || frame % shadowInterval === 0);
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
