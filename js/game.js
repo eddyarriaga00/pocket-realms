@@ -114,7 +114,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.11.3';
+const VERSION_LINE = 'PocketRealms v2.11.4';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -647,9 +647,9 @@ addEventListener('touchmove', e => {
   }
   if (started && !overlayOpen() && e.cancelable) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
+const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (e.type === 'touchend' && r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
-    if (buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the stick side places too
+    if (e.type === 'touchend' && buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the stick side places too
     stick.id = null; stick.tilt = 0; input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
@@ -4973,9 +4973,9 @@ function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); requestAnimationFrame(mapLoop); }
+  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
 }
-function mapLoop() { if (!$('#map').classList.contains('open')) return; drawBigMap(); requestAnimationFrame(mapLoop); }
+
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
 function mapClampView(c) { // keep the island on screen: centred when it is smaller than the screen, edge to edge when larger
   const [z0, z1] = mapZoomLimits(c), V = MAP.view, r = c.getBoundingClientRect(); V.z = clamp(V.z, z0, z1);
@@ -5265,7 +5265,66 @@ import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
+let lost = false, failures = 0, miniAt = 0, mapAt = 0;
+function releaseControls() {
+  for (const key of Object.keys(keys)) delete keys[key];
+  holdAtk = mouseAtk = false;
+  painting = SIGHT.held = false;
+  stick.id = paintId = aimC = bTap = null;
+  stick.tilt = input.x = input.y = 0;
+  taps.clear();
+  pad.classList.remove('on', 'dir', 'run');
+  padKey = '';
+  document.querySelectorAll('#btns .down').forEach(b => b.classList.remove('down'));
+  r3?.resetInput();
+}
+function resetTiming() { last = performance.now(); acc = 0; }
+addEventListener('blur', releaseControls);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseControls();
+  resetTiming();
+});
+const recovery = document.createElement('div');
+recovery.id = 'recovery';
+recovery.hidden = true;
+recovery.innerHTML = '<span role="status"></span><button type="button">Reload game</button>';
+recovery.lastChild.onclick = () => location.reload();
+document.body.append(recovery);
+document.addEventListener('webglcontextlost', e => {
+  if (e.target.id !== 'gl') return;
+  e.preventDefault();
+  lost = true;
+  releaseControls();
+  save();
+  recovery.firstChild.textContent = 'Restoring graphics…';
+  recovery.hidden = false;
+}, true);
+document.addEventListener('webglcontextrestored', e => {
+  if (e.target.id !== 'gl') return;
+  lost = false;
+  recovery.hidden = true;
+  resetTiming();
+}, true);
+window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
+  coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input });
 function loop(now) {
+  if (failures >= 3) return;
+  requestAnimationFrame(loop);
+  // The GPU can stop responding before the browser delivers webglcontextlost.
+  if (lost || document.hidden || r3?.renderer.getContext().isContextLost()) return;
+  try {
+    runFrame(now);
+    failures = 0;
+  } catch (error) {
+    console.error('Game frame failed', error);
+    resetTiming();
+    if (++failures >= 3) {
+      recovery.firstChild.textContent = 'Game interrupted. Reload to return to your last save.';
+      recovery.hidden = false;
+    }
+  }
+}
+function runFrame(now) {
   if (started) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
@@ -5278,11 +5337,14 @@ function loop(now) {
       acc -= STEP; n++;
     }
     if (n >= 5) acc = 0;
-    hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); if (started) drawMini();
+    hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame);
+    if (now >= miniAt) { drawMini(); miniAt = now + (touchUI ? 65 : 0); }
   } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   draw();
-  requestAnimationFrame(loop);
+  if (now >= mapAt && $('#map').classList.contains('open')) {
+    drawBigMap(); mapAt = now + (touchUI ? 32 : 0);
+  }
 }
 requestAnimationFrame(loop);
 $('#civic').addEventListener('click', e => CIVIC.click(e));

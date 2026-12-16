@@ -56,14 +56,23 @@ export async function createR3D(G) {
   // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
   // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
   /* quality steps, sharpest first: [render scale, effects tier]. Sharpness is given up last and only a little, because a blurry phone screen reads worse than missing bloom or thinner shadows */
-  let tier = 0, lvl = 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
-  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { lvl = Math.max(0, Math.min(STEPS.length - 1, q.l | 0)); prK = STEPS[lvl][0]; tier = STEPS[lvl][1]; } } catch {}
-  const perfSave = () => { try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
+  let tier = 0, lvl = mobile ? 2 : 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
+  try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { lvl = Math.max(0, Math.min(STEPS.length - 1, q.l | 0)); } } catch {}
+  // Start new phones without the multisampled bloom pass until gameplay proves there is headroom.
+  [prK, tier] = STEPS[lvl];
+  const perfSave = () => { if (!mobile) return; try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
   let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
   const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } perfSave(); };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, mobile), _sz = new T.Vector2();
-  function resize() { const w = innerWidth, h = innerHeight; showing = showing ? -1 : 0; R.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes ? Math.max(prK, 1) : prK)); /* a cutscene is always drawn at full sharpness */ R.setSize(w, h, false); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
+  let previousSize = '';
+  function resize() { const w = innerWidth, h = innerHeight;
+    if (!w || !h) return;
+    const ratio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes && !mobile ? 1 : prK);
+    const size = [w, h, ratio].join('/');
+    if (size === previousSize) return;
+    previousSize = size;
+    showing = showing ? -1 : 0; R.setDrawingBufferSize(w, h, ratio); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
   /* ---------- sky ---------- */
@@ -2083,7 +2092,11 @@ export async function createR3D(G) {
   addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) { cam.dist = cam.distT = clamp(cam.pinch.dist * cam.pinch.d / pd, ZMIN, ZMAX); zSave(); } return; }
     for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY;
       const yy = look(dx, dy, 0.0075), ms = Math.max(8, e.timeStamp - cam.lt) / 1000; cam.lt = e.timeStamp; cam.vY = cam.vY * 0.5 + (yy / ms) * 0.5; } }, { passive: true });
-  const endT = e => { if (cam.pinch && !pinchOf(e)) cam.pinch = null;
+  api.resetInput = () => {
+    cam.tid = cam.drag = cam.pinch = null;
+    cam.kq = cam.ke = cam.spin = cam.vY = cam.lastTap = 0;
+  };
+  const endT = e => { if (e.type === 'touchcancel' && !e.touches.length) return api.resetInput(); if (cam.pinch && !pinchOf(e)) cam.pinch = null;
     for (const tc of e.changedTouches) if (tc.identifier === cam.tid) { const now = performance.now();
       if (cam.moved < 10 && now - cam.tapAt < 260) { if (now - (cam.lastTap || 0) < 340) { api.recentre(); cam.lastTap = 0; } else cam.lastTap = now; }
       else if (e.timeStamp - cam.lt < 70 && Math.abs(cam.vY) > 1.5) cam.spin = clamp(cam.vY * 0.5, -4, 4); // let go mid-swipe: the view coasts on a little
@@ -2235,12 +2248,15 @@ export async function createR3D(G) {
   function render() {
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
-    // adaptive resolution: a long run of slow frames steps the resolution down a notch (never below 0.8), a long run of
-    // fast ones steps it back up. One-off hitches (loading, a garbage collection) do not count, nor the first seconds
-    { const cr = !!(G.started && (G.cut || G.cine)); if (cr !== cineRes) { cineRes = cr; slowT = fastT = 0; resize(); } }
-    if (G.started && !cineRes && raw < 0.1 && (startedAt ||= performance.now()) && performance.now() - startedAt > 6000) {
-      if (raw > 0.034) { slowT += raw; fastT = 0; } else if (raw < 0.02) { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); }
-      if (slowT > 1.8 && lvl < STEPS.length - 1) perfStep(1); else if (fastT > upNeed && lvl > 0) perfStep(-1); }
+    // Bound each sample so a single loading hitch cannot force a quality change.
+    const cr = !!(G.started && (G.cut || G.cine));
+    if (cr !== cineRes) { cineRes = cr; if (!mobile) resize(); }
+    if ((mobile || G.started) && (!cineRes || mobile) && now - (startedAt ||= now) > 2500) {
+      if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
+      else { slowT = Math.max(0, slowT - raw); fastT = raw < 0.02 && G.started && !cineRes ? fastT + raw : 0; }
+      if (slowT > 1.5 && lvl < STEPS.length - 1) perfStep(1);
+      else if (fastT > upNeed && lvl > 0) perfStep(-1);
+    }
     if (post && !postForce) post.on = tier < 1; if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
     { const every = tier >= 2 ? 3 : mobile ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; } // phones redraw the shadow map every other frame: half the shadow cost, and nothing you can see
     if (G.world !== world) { build(); first = true; }

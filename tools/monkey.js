@@ -14,18 +14,29 @@ let sd = seed0 >>> 0; const R = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd
   pg.on('pageerror', e => bad.push('PAGE ERROR ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
   pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) bad.push('CONSOLE ' + m.text().slice(0, 200)); });
   await pg.goto(`http://127.0.0.1:${port}/play.html`); await pg.waitForFunction(() => window.__r3, null, { timeout: 150000 });
-  await pg.waitForTimeout(2500); await pg.tap('#enter', { timeout: 150000 }); await pg.waitForTimeout(2500);
+  await pg.waitForSelector('#start.ready', { timeout: 150000 });
+  await pg.tap('#tapGo', { timeout: 150000 });
+  await pg.tap('#start.pick #enter', { timeout: 150000 });
+  await pg.waitForSelector('body.playing', { timeout: 150000 });
+  const session = await pg.context().newCDPSession(pg);
+  const touch = (type, x, y) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }]
+  });
   const t0 = Date.now(), log = []; let lastClock = null, stuck = 0, n = 0;
   while (Date.now() - t0 < SECS * 1000) {
     const k = R(); n++;
     try {
       await pg.evaluate(() => { const a = document.querySelector('#cutSkip'), c = document.querySelector('#cineSkip'); if (a && document.body.classList.contains('cut')) a.click(); if (c && document.body.classList.contains('scene')) c.click(); const by = document.querySelector('#talkBtns [data-talk="bye"]') || (document.body.classList.contains('scene') && document.querySelector('#talkBtns button')); if (by) by.click(); });
-      if (k < 0.5) { const a = R() * 6.283, r = 30 + R() * 25, x0 = 94, y0 = 660; await pg.touchscreen.tap(x0, y0).catch(() => {}); await pg.mouse.move(x0, y0); await pg.evaluate(([x0, y0, x1, y1, ms]) => new Promise(res => { const el = document.elementFromPoint(x0, y0); if (!el) return res(); const mk = (t, x, y) => el.dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: true })); mk('pointerdown', x0, y0); mk('pointermove', x1, y1); setTimeout(() => { (document.elementFromPoint(x1, y1) || el).dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: x1, clientY: y1, bubbles: true })); mk('pointerup', x1, y1); res(); }, ms); }), [x0, y0, x0 + Math.cos(a) * r, y0 + Math.sin(a) * r, 300 + R() * 1200]); }
+      if (k < 0.5) { const a = R() * 6.283, r = 30 + R() * 25, x0 = 94, y0 = 660; await touch('touchStart', x0, y0);
+        try {
+          await touch('touchMove', x0 + Math.cos(a) * r, y0 + Math.sin(a) * r);
+          await pg.waitForTimeout(300 + R() * 1200);
+        } finally { await touch('touchEnd'); } }
       else if (k < 0.92) { const ids = ['#bAtk', '#bUse', '#bDash', '#bJump', '#bSprint', '#bSkill', '#bBurst']; const all = await pg.$$('#btns button'); const el = all.length ? all[(R() * all.length) | 0] : null; if (el && await el.isVisible().catch(() => false)) await el.tap({ timeout: 800, force: true }).catch(() => {}); }
       else await pg.touchscreen.tap(40 + R() * 310, 120 + R() * 600).catch(() => {});
     } catch (e) { bad.push('DRIVER ' + String(e).slice(0, 120)); }
-    if (n % 8 === 0) { const st = await pg.evaluate(() => { const G = window.__game, P = G && G.P; return P ? { x: P.x, y: P.y, hp: P.hp, t: G.clock && G.clock.t, cls: document.body.className } : null; }).catch(() => null);
-      if (st) { if (![st.x, st.y, st.hp].every(Number.isFinite)) bad.push('NaN STATE ' + JSON.stringify(st)); if (st.t === lastClock && !/scene|cut|menu|paused/.test(st.cls)) { if (++stuck === 12) bad.push('CLOCK STUCK at ' + st.t + ' body=' + st.cls); } else stuck = 0; lastClock = st.t; log.push(st.cls); } }
+    if (n % 2 === 0 || n === 1) { const st = await pg.evaluate(() => { const G = window.__game, P = G && G.P; return P ? { x: P.x, y: P.y, hp: P.hp, t: G.clock && G.clock.t, cls: document.body.className } : null; }).catch(() => null);
+      if (st) { if (![st.x, st.y, st.hp].every(Number.isFinite)) bad.push('NaN STATE ' + JSON.stringify(st)); if (st.t === lastClock && !/scene|cut|menu|paused/.test(st.cls)) { if (++stuck === 6) bad.push('CLOCK STUCK at ' + st.t + ' body=' + st.cls); } else stuck = 0; lastClock = st.t; log.push(st.cls); } }
     await pg.waitForTimeout(120 + R() * 250);
   }
   const perf = await pg.evaluate(() => window.__r3.perf()).catch(() => null);

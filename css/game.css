@@ -950,3 +950,10 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 #map .mcats button i { font-style: normal; font-weight: 800; font-size: 11px; margin-left: 6px; opacity: .6; }
 /* attribute cards: the effect line wraps instead of being cut off */
 .attr small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+
+#recovery:not([hidden]) {
+  position: fixed; inset: 0; z-index: 2147483647; background: #10172eee;
+  display: grid; place-content: center; justify-items: center; gap: 18px;
+  color: white; text-align: center; padding: 24px; font: 600 17px/1.5 system-ui;
+}
+#recovery button { border: 0; border-radius: 24px; padding: 14px 24px; background: #8fe9dc; color: #10172e; font: inherit; }
