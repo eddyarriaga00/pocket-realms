@@ -804,6 +804,7 @@ function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
   r.setProperty('--stick-a', (0.55 + o * 0.0045).toFixed(2)); r.setProperty('--stick-g', (o * 0.0042).toFixed(2)); // the stick while held, and its resting hint
   document.body.classList.toggle('lefty', !!SET.lefty);
+  document.body.classList.toggle('enlargedHud', SET.ui > 100);
   document.body.classList.toggle('calm', !!SET.calm);
   stickSize();
 }

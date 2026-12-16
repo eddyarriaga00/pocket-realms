@@ -124,3 +124,23 @@ body:is(.tuning,.stunt,.bursting) #noticeStack #banner {visibility:visible}
   body.r3d.largeText #noticeStack #banner.on span {font-size:14px}
   body.r3d.contrast #noticeStack #banner.on {background:#020815!important}
 }
+
+/* Keep the name inside its status card. Reserve the column between
+   status and map for zoom when the HUD fits at its selected scale. */
+@media (orientation:portrait) and (min-width:320px) {
+  body.r3d .pframe .pmain, body.r3d .pframe .ptop {min-width:0;width:100%}
+  body.r3d .pframe .ptop {gap:4px}
+  body.r3d:not(.lefty,.enlargedHud) .tl {
+    width:min(56vw,212px,100vw - 154px);
+  }
+  body.r3d:not(.lefty,.enlargedHud) #zoomPill {
+    top:calc(var(--st) + 8px);
+    left:calc(var(--sl) + min(56vw,212px,100vw - 154px) + 12px);
+    transform:none;
+    padding:2px;
+  }
+  body.r3d:not(.lefty,.enlargedHud) #zoomLv {height:15px}
+  body.r3d:not(.lefty,.driving,.enlargedHud) .tl > :is(#noticeStack,#chat) {
+    max-width:calc(50vw - 31px);
+  }
+}

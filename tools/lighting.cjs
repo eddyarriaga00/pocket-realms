@@ -55,11 +55,18 @@ const assert=require('node:assert/strict');
    const b=rect('#banner'),t=rect('#toast'),q=rect('#quest'),c=rect('#chat');
    const fits=q.bottom<=b.top && b.bottom<t.top && (!c.height||t.bottom<c.top) &&
      t.bottom<innerHeight && b.right<=innerWidth && t.right<=innerWidth;
+   // Include the optional Sight button, which widens the zoom controls.
+   const hadSight=document.body.classList.contains('tapSight');
+   document.body.classList.add('tapSight');
+   const zoom=rect('#zoomPill'),cash=rect('#pcash'),map=rect('.miniwrap');
+   const clear=zoom.left>cash.right && zoom.right<map.left &&
+     Math.max(b.right,t.right)<Math.min(innerWidth/2,rect('#bStorm').left);
+   document.body.classList.toggle('tapSight',hadSight);
    const passive=[banner,toast].every(el=>getComputedStyle(el).pointerEvents==='none');
    [banner.className,toast.className,toast.textContent]=original;
-   return {fits,passive};
+   return {fits,passive,clear};
  });
- assert.deepEqual(notices,{fits:true,passive:true});
+ assert.deepEqual(notices,{fits:true,passive:true,clear:true});
  const scenes=[];
  const label=process.env.LABEL||'look';
  await p.evaluate(()=>{
