@@ -284,6 +284,49 @@ function mouthTex(kind) {
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return (FACE.tex[key] = t);
 }
 const faceMat = map => { const k = map.uuid; return FACE.mats[k] || (FACE.mats[k] = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); };
+// Shared by all speaking classic rigs. Only the existing mouth plane changes
+// size; the speaker never mutates a material used by another character.
+let speechMaterial;
+function speakingMouth() {
+  if (speechMaterial) return speechMaterial;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128; canvas.height = 64;
+  const x = canvas.getContext('2d');
+  x.scale(2, 2);
+  x.beginPath();
+  x.moveTo(14, 9);
+  x.bezierCurveTo(19, 5, 45, 5, 50, 9);
+  x.bezierCurveTo(46, 34, 18, 34, 14, 9);
+  x.closePath();
+  x.fillStyle = '#632438'; x.fill();
+  x.save(); x.clip();
+  x.fillStyle = '#fff3e9'; x.fillRect(15, 5, 34, 7);
+  x.fillStyle = '#ed8891'; x.beginPath(); x.ellipse(32, 27, 13, 7, 0, 0, Math.PI * 2); x.fill();
+  x.restore();
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return (speechMaterial = faceMat(texture));
+}
+
+function animateMouth(ch, dt, talking) {
+  const mouth = ch.mouth;
+  if (!mouth || (!talking && !ch.speech)) return;
+  if (!mouth.visible || !ch.root.visible) talking = false;
+  // Uneven syllable spacing with a short pause between groups.
+  const t = ch.t;
+  const target = talking ? Math.max(0, .39 + .56 * Math.sin(18*t + .8*Math.sin(5*t))) *
+    Math.min(1, Math.max(0, 1.2 + 1.5*Math.sin(3.4*t))) : 0;
+  const previous = ch.speech || 0;
+  const k = previous + (target - previous) * -Math.expm1(-28 * dt);
+  ch.speech = k < .015 ? 0 : k;
+  if (k > .12) {
+    mouth.material = speakingMouth();
+    mouth.scale.set(.056 + .016*k, .012 + .039*k, 1);
+  } else {
+    mouth.material = ch.restMouth;
+    mouth.scale.set(.07, .035, 1);
+  }
+}
 function makeEyes(ch, look) {
   const head = ch.bones['DEF-head'], col = look.eye || '#3a7be0', hair = look.hair || '#e8e8f0', eyes = [];
   const face = new T.Group(); face.applyMatrix4(TPL.headInv); head.add(face); // authored in the body's rest space
@@ -292,6 +335,7 @@ function makeEyes(ch, look) {
     e.scale.set(0.116, 0.1595, 1); e.position.set(s * 0.079, 1.944, 0.173); e.rotation.set(-0.06, s * 0.34, 0); e.renderOrder = 2; e.userData = { open, shut }; face.add(e); eyes.push(e);
   }
   const m = new T.Mesh(FACE.geo, faceMat(mouthTex([0, 3, 1, 5, 2][(look.face | 0) % 5]))); m.scale.set(0.07, 0.035, 1); m.position.set(0, 1.838, 0.176); m.rotation.x = 0.12; m.renderOrder = 2; face.add(m);
+  ch.mouth = m; ch.restMouth = m.material;
   ch.face = face; return eyes;
 }
 
@@ -613,6 +657,7 @@ export function animate(ch, dt, st = {}) {
     for (let i = 0; i < pa.length; i += 3) { const d = (1.125 - b[i + 1]) * 2, w = Math.sin(ch.t * (2.2 + sp * 0.8) + b[i] * 9 + b[i + 2] * 7) * (0.012 + Math.min(0.03, sp * 0.006)) * d; pa[i] = b[i] * (1 + w); pa[i + 2] = b[i + 2] * (1 + w) - d * d * back; pa[i + 1] = b[i + 1] + d * d * back * 0.35; }
     g.attributes.position.needsUpdate = true; ch.tailsMoved = sp > 0.05; }
   if (ch.gear.tail) ch.gear.tail.rotation.x = 0.25 + Math.min(0.9, sp * 0.16) + Math.sin(ch.t * 4) * 0.08;
+  if (st.talk || ch.speech) animateMouth(ch, dt, st.talk && !st.gentle);
   if ((ch.blinkT -= dt) < 0) { ch.setEyes(ch.blinkT > -0.12); if (ch.blinkT < -0.12) ch.blinkT = 2 + Math.random() * 4; }
 }
 const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('aim') || '0.06,-0.04,-0.32,-0.1').split(',').map(Number); // arm directions (x, y) for right and left, in the body's frame
