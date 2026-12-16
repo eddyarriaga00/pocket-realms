@@ -1585,3 +1585,8 @@ body.driving #gps:not([hidden]){margin-top:2px}
 }
 .txCompose{flex-wrap:wrap;touch-action:pan-y}
 .txCompose button{flex:1 1 auto;min-height:44px}
+.work.echo .wj-foot button{min-height:44px;flex-shrink:0;background:#7134bf;border-radius:14px;padding:7px 12px}
+.work.echo p{font-size:13px;line-height:1.5;opacity:1}
+.work.echo summary{padding:12px;cursor:pointer}
+body:not(.scene) #talkBtns{flex-wrap:wrap}
+#talkBtns [data-talk="echo"]{color:#c4fff1;border-color:#58cdbd}

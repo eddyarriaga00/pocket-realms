@@ -26,7 +26,7 @@ const TS = 16, HK = 0.064, WL = -0.22;
 const PS = 0.64; // people stand 1.15 units tall in a world of 1-unit tiles, so houses, trees and hills are properly bigger than they are
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const DIRS = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
-const SKY = { 1: ['#2a72da', '#bcdff7'], 2: ['#4a2420', '#f08a4a'], 3: ['#2a6670', '#a8d4cc'], 4: ['#6fa0e0', '#f0f6fc'], 5: ['#1c1244', '#d49ac8'] };
+const SKY = { 1: ['#0765ed', '#9bf3ff'], 2: ['#4a2420', '#f08a4a'], 3: ['#2a6670', '#a8d4cc'], 4: ['#6fa0e0', '#f0f6fc'], 5: ['#1c1244', '#d49ac8'] };
 const BASE_H = [-1.5, -0.62, 0.05, 0.22, 0.3, 0.52, 1.2];
 const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return (h2(xi, yi) * (1 - u) + h2(xi + 1, yi) * u) * (1 - v) + (h2(xi, yi + 1) * (1 - u) + h2(xi + 1, yi + 1) * u) * v; };
 const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -364,12 +364,12 @@ export async function createR3D(G) {
     const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(mobile ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
     const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
-      if (rd === 3) { x.fillStyle = '#3d4350'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
-      else if (rd === 4) { x.fillStyle = '#aeb3bd'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
+      if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
+      else if (rd === 4) { x.fillStyle = '#a4b4d8'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
       else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
         const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
         for (let q = 0; q < 4; q++) { const sx = X + (q & 1) * PX / 2, sy = Y + (q >> 1) * PX / 2, d = Math.hypot(i + (q & 1) * 0.5 + 0.25 - C.si - 0.5, j + (q >> 1) * 0.5 + 0.25 - C.sj - 0.5), ring = Math.floor(d / 1.6);
-          x.fillStyle = edge ? '#8f8a86' : d < 1.2 ? '#9c9590' : ring % 2 ? '#b8b2ab' : '#a9a29b'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
+          x.fillStyle = edge ? '#68539d' : d < 1.2 ? '#ffab54' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
       else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
     // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
     x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';
@@ -1622,7 +1622,7 @@ export async function createR3D(G) {
       else { A.s.count = A.n; A.s.instanceMatrix.needsUpdate = true; }
       if (A.g) { A.g.count = A.gn; A.g.instanceMatrix.needsUpdate = true; if (A.kit) A.g.instanceColor.needsUpdate = true; } }
   }
-  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#e6b8ff', '#ff9ac0', '#a8c8ff', '#ffb070'];
+  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ba65ff', '#ff3989', '#63eaff', '#ffb51b'];
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < 2.2 && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const RG = 18, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
@@ -2055,7 +2055,7 @@ export async function createR3D(G) {
     for (const c of chunks.list) { x.fillStyle = c.vis ? 'rgba(95,224,170,0.85)' : c.near ? 'rgba(70,110,160,0.55)' : 'rgba(30,38,52,1)'; x.fillRect(c.i0 * k + 1, c.j0 * k + 1, cs - 2, cs - 2); }
     const F = foc(); x.fillStyle = '#fff'; x.beginPath(); x.arc(F.x / TS * k, F.y / TS * k, 4, 0, 7); x.fill();
     x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 2; x.beginPath(); x.arc(F.x / TS * k, F.y / TS * k, viewD() * k, 0, 7); x.stroke();
-    const yaw = Math.atan2(tgt.x - camera.position.x, tgt.z - camera.position.z), h = camera.fov * Math.PI / 360 * camera.aspect * 1.1, L = 40; x.strokeStyle = '#ff9ac0'; x.beginPath();
+    const yaw = Math.atan2(tgt.x - camera.position.x, tgt.z - camera.position.z), h = camera.fov * Math.PI / 360 * camera.aspect * 1.1, L = 40; x.strokeStyle = '#ff3989'; x.beginPath();
     x.moveTo(camera.position.x * k + Math.sin(yaw - h) * L, camera.position.z * k + Math.cos(yaw - h) * L); x.lineTo(camera.position.x * k, camera.position.z * k); x.lineTo(camera.position.x * k + Math.sin(yaw + h) * L, camera.position.z * k + Math.cos(yaw + h) * L); x.stroke();
     x.fillStyle = '#fff'; x.font = 'bold 15px system-ui'; x.fillText(chunks.seen + ' / ' + chunks.list.length + ' squares', 6, W - 8);
   }
@@ -2362,7 +2362,8 @@ export async function createR3D(G) {
     sC(hemi.color, (ar * 0.85 + 0.15) * 0.9, (ag * 0.85 + 0.15) * 0.96, (ab * 0.85 + 0.15) * 1.08); sC(hemi.groundColor, ar * 0.6, ag * 0.58, ab * 0.55); hemi.intensity = (day ? 1.08 : 1.3) + nightK * 1.5; // a cooler, lower fill by day so the sun's shadows read
     { const Cc = world.town && world.town.city; cityK = Cc ? clamp((Cc.EXT * 1.5 - Math.hypot(px - Cc.si, pz - Cc.sj)) / (Cc.EXT * 0.5)) : 0; hemi.intensity *= 1 - 0.4 * nightK * cityK; } // the city at night is darker, so its own lights carry it
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
-    cTop.multiply(cA).lerp(colOf('#0a1030'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#1a2450'), nk * 0.35); if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
+    cTop.multiply(cA).lerp(colOf('#1b095c'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#743492'), nk * 0.35); if (FL === 1) cHor.lerp(colOf('#ff8678'), Math.max(0, 1 - Math.abs(nightK - 0.5) * 2) * 0.72);
+    if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge

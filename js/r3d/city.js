@@ -59,7 +59,7 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
             cGlass = sky * (0.35 + 0.65 * fr) * (0.8 + 0.4 * fract(h * 5.3));
             // each building's pale walls take one of a few pastel paints, so a street reads as many buildings, not one
             { float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.01); float pw = (1.0 - cWin) * step(0.42, mx) * (1.0 - smoothstep(0.08, 0.18, sat));
-              float b = vBld * 6.0; vec3 tint = b < 1.0 ? vec3(1.0, 0.92, 0.84) : b < 2.0 ? vec3(1.0, 0.86, 0.82) : b < 3.0 ? vec3(0.86, 0.97, 0.92) : b < 4.0 ? vec3(0.86, 0.92, 1.0) : b < 5.0 ? vec3(0.93, 0.88, 1.0) : vec3(1.0);
+              float b = vBld * 6.0; vec3 tint = b < 1.0 ? vec3(1.0, 0.69, 0.35) : b < 2.0 ? vec3(1.0, 0.45, 0.56) : b < 3.0 ? vec3(0.29, 0.98, 0.79) : b < 4.0 ? vec3(0.38, 0.76, 1.0) : b < 5.0 ? vec3(0.69, 0.48, 1.0) : vec3(1.0, 0.94, 0.82);
               c = mix(c, c * tint, pw); }
             diffuseColor.rgb = mix(c, mix(c * vec3(0.32, 0.38, 0.5), vec3(0.85, 0.82, 0.8), curtain * 0.6), cWin);
             // ground contact: walls darken a little toward the pavement, and catch a touch more sky up top

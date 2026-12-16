@@ -1,3 +1,4 @@
+import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
@@ -115,7 +116,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.12.0';
+const VERSION_LINE = 'PocketRealms v2.13.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1144,8 +1145,8 @@ function stormTick(dt) {
     const d = Math.hypot(s.x - P.x, s.y - P.y); bolt(s.x, s.y - 320, s.x, s.y, 12, 0.45); flash = Math.max(flash, d < 14 * T ? 0.45 : 0.18); shake(d < 8 * T ? 0.45 : 0.15);
     if (d < 8 * T) sfx('crack'); else setTimeout(() => sfx('thunder'), Math.min(1800, d / T * 40));
     burst(s.x, s.y, '#d8c4ff', 26, 120, 0.5, -40); burst(s.x, s.y, '#ffffff', 10, 60, 0.3, 0); rings.push({ x: s.x, y: s.y, life: 0.45, max: 0.45, r: 40, col: '#b57aff' });
-    for (const e of enemies) if (!e.dead && e.kind !== 'hare' && Math.hypot(e.x - s.x, e.y - s.y) < 30) damage(e, 6 + Math.floor(P.lvl / 2), Math.atan2(e.y - s.y, e.x - s.x), { el: 'electro', col: EL.electro.col, quiet: true });
-    if (d < 24 && !P.pk && !(P.iT > 0)) { hurt(Math.round(P.maxHp * 0.12), s.x, s.y); toast('Struck by lightning!', 1600); }
+    for (const e of enemies) if (!e.dead && !e.gang && e.kind !== 'hare' && Math.hypot(e.x - s.x, e.y - s.y) < 30) damage(e, 6 + Math.floor(P.lvl / 2), Math.atan2(e.y - s.y, e.x - s.x), { el: 'electro', col: EL.electro.col, quiet: true });
+    if (!warded() && d < 24 && !P.pk && !(P.iT > 0)) { hurt(Math.round(P.maxHp * 0.12), s.x, s.y); toast('Struck by lightning!', 1600); }
     P.stats.strikes = (P.stats.strikes || 0) + 1; }
   if (!clock.storm || !clock.rain || indoor || P.dead || FLOOR !== 1) return;
   if ((stormT -= dt) > 0) return; stormT = rand(3.2, 8);
@@ -1182,7 +1183,12 @@ function damage(e, n, a, o = {}) {
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; P.stats.kills++; petGain(); if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
+    e.dead = true; P.stats.kills++; petGain();
+    if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
+      if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
+      recordHunt();
+    }
+    if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1;
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
@@ -1238,7 +1244,7 @@ function dash() {
   P.dashBuf = 0;
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
-  P.dashT = 0.16; RELIC.onDash(); P.dashCd = PARTY.el() === 'electro' ? 0.45 : 0.7; P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
+  P.dashT = 0.16; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
 }
 // a hero's burst opens with a cinematic: time stops, the camera swings round to the hero's face as they cast, the
 // burst's name sweeps across in the element's colour, and only then does it go off
@@ -1536,7 +1542,7 @@ function updateStag(dt) {
     }
     b.x = nx; b.y = ny; d.trail += sp * dt;
     if (d.trail > 11) { d.trail = 0; flames.push({ x: b.x - Math.cos(d.a) * 12, y: b.y + rand(-2, 2), life: 3.2, max: 3.2 }); }
-    if (!P.dead && !d.hitP && Math.hypot(P.x - b.x, (P.y - b.y) * 1.4) < 19) { hurt(18, b.x, b.y); d.hitP = true; }
+    if (!P.dead && !d.hitP && Math.hypot(P.x - b.x, (P.y - b.y) * 1.4) < 19) { wildHit(18, b.x, b.y); d.hitP = true; }
     for (const bt of bots) if (Math.hypot(bt.x - b.x, (bt.y - b.y) * 1.4) < 19) botHurt(bt, 16);
     return;
   }
@@ -2080,7 +2086,7 @@ const RAIDS = { 5: [[['shade', 4]], [['wolf', 3], ['shade', 2]], [['boar', 2], [
 const raidAt = () => gateAt() || world.spawn;
 function raidSpawn(list) {
   const c = raidAt(), a0 = rand(0, 6.28); let i = 0;
-  for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y))) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
+  for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y)) || warded({x,y})) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
 }
 function startRaid() {
   if (raid || boss || trial || clock.hollowAt || !started) return;
@@ -2451,7 +2457,7 @@ function petTick(dt) {
   pet.t += dt; pet.moving = d > 7;
   if (d > 220) { pet.x = tx; pet.y = ty; burst(pet.x, pet.y - 6, '#ffffff', 8, 30); }
   else if (pet.moving) { const sp = Math.min(120, 20 + d * 3) * dt; pet.x += (tx - pet.x) / d * sp; pet.y += (ty - pet.y) / d * sp; if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1; }
-  if (kind === 'whelp' && (pet.zap = (pet.zap || 0) - dt) <= 0) { let best = null, bd = 90; for (const e of enemies) if (!e.dead && !e.fade) { const d = dist(e, pet); if (d < bd) { bd = d; best = e; } } if (best) { pet.zap = 2.4; damage(best, Math.round(2 + P.lvl * 0.4), Math.atan2(best.y - pet.y, best.x - pet.x), { el: 'pyro', col: '#ff6a2b' }); burst(best.x, best.y - 8, '#d08aff', 10, 50); sfx('zap'); } else pet.zap = 0.5; }
+  if (kind === 'whelp' && (pet.zap = (pet.zap || 0) - dt) <= 0) { let best = null, bd = 90; for (const e of enemies) if (!e.dead && !e.fade && (!e.gang || BRAWL.active)) { const d = dist(e, pet); if (d < bd) { bd = d; best = e; } } if (best) { pet.zap = 2.4; damage(best, Math.round(2 + P.lvl * 0.4), Math.atan2(best.y - pet.y, best.x - pet.x), { el: 'pyro', col: '#ff6a2b' }); burst(best.x, best.y - 8, '#d08aff', 10, 50); sfx('zap'); } else pet.zap = 0.5; }
   if (kind === 'shiba' && (pet.bark = (pet.bark || 0) - dt) <= 0) { pet.bark = 1; if (enemies.some(e => !e.dead && dist(e, P) < 120)) { pet.bark = 9; float(pet.x, pet.y - 22, 'woof!', '#ffd0a0'); sfx('howl'); } }
   if (kind === 'hare' && FLOOR === 1 && !pet.moving && !boss && (pet.dig -= dt) <= 0) { pet.dig = rand(50, 90) / (1 + (petLvl('hare') - 1) * 0.12); give('berry', 1, pet.x, pet.y - 12); burst(pet.x, pet.y, '#6b4630', 6, 25); float(pet.x, pet.y - 20, 'dug up!', '#92f9e7'); }
 }
@@ -2784,7 +2790,7 @@ const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; re
 /* ---------- the story: The Long Dive. One chain of chapters, handed out by the camp folk in order. Each is a quest like any other, with a page of story on either side ---------- */
 const STORY = [
   { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 static slimes', xp: 40, gift: [['cooked', 2]],
-    offer: 'Stop. Phone down, hands where I can see them. I am Ilsa. I mentor the rookies at Aozora Hero Agency. Every hero in this city awakened forty days ago, the night the gates opened, and every one of them is on my licence roll. You are not. You awakened this morning, forty days late, and your reading is the weakest I have ever seen. Gates only open out in the wilds, so nothing will touch you in town. Walk past the city kerb and break three static slimes, where I can see you.',
+    offer: 'Stop. Phone down, hands where I can see them. I am Ilsa. I mentor the rookies at Aozora Hero Agency. Every hero in this city awakened forty days ago, the night the gates opened, and every one of them is on my licence roll. You are not. You awakened this morning, forty days late, and your reading is the weakest I have ever seen. Hear that hum? The ward keeps monsters out. It won’t stop a street fight. This morning it went quiet for one second, right when you woke up. Walk past the city kerb and break three static slimes, where I can see you.',
     wait: 'Three slimes. They slip out of the small gates just past the city kerb, never inside it. I am watching from the window.',
     done: 'They went for you like they go for any of us, and you are still standing. Good. You are a hero, then. A late one, and a weak one, with no line on the licence roll. I will write you in at the bottom myself and sign as your mentor. Until you earn a rank, you are the Unwritten.',
     sys: 'A line of violet text sits at the edge of your sight, where nobody else is looking: “Hero 10,001 found. Record incomplete. Begin.”',
@@ -2793,12 +2799,12 @@ const STORY = [
     offer: 'So you are the one Ilsa wrote in. Sit. First thing nobody tells you: when you fall in this city you do not die. You wake again, and a little of the real world is gone. A street name. Your mother’s laugh. We call it fading. Nine thousand empty apartments out there and not one door will open for us, so the people with nowhere to wake fade fastest. Light a fire and put a bed down. Somewhere that is yours.',
     wait: 'A fire and a bed. Build on your phone has the bed; Craft has the fire. Put them close together.',
     done: 'There. Now the city has to bring you back to a place you chose. I was an architect out there. I think I was. I remember drawing stairs, and a building with a blue roof. Build more than you need. It is how we stay ourselves.',
-    sys: '“Anchor set. Fading rate: reduced.” The violet text again. Bram does not react. He cannot see it.',
+    sys: '“Anchor set. Fading rate: reduced.” A second line blinks. “Roof colour recovered. Blue.” Bram is staring at the fire. He cannot see it.',
     beat: 'Old Bram taught you what falling costs: you wake again, but a piece of your memory of the real world fades. A fire and a bed of your own anchor you. He was an architect once, and builds so he will not forget it.' },
   { id: 's3', ch: 3, from: 'pell', title: 'Pell’s Ledger', t: 'deliver', key: 'gel', n: 4, goal: 'Bring Pell 4 slime gel for ink', xp: 60, gift: [['tonic', 1]],
     offer: 'Ah, the extra one! Look at this. On launch night ten thousand of us logged in for the open beta. I printed the roster off the lobby screen before the logout button went grey, and I have kept it ever since. A cross means faded past knowing their own name. Two thousand and nine crosses. You are not on it, friend, and the shop printer is out of ink. Slime gel boils down black. Bring me four.',
     wait: 'Four gel. The slimes by the canal are fat with it.',
-    done: 'Ten thousand and one. There you are, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. Look. Gone. The ledger has never given one back.',
+    done: 'Ten thousand and one. There you are, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. Look. Gone. The ledger has never given one back. And now the printer is humming the tune from the fountain.',
     sys: '“Record 10,001 written by a third party. Unexpected. Compensating.” For one second every name in the ledger glows.',
     beat: 'Pell runs the corner store and keeps a printed ledger of all ten thousand heroes, with a cross for each who has faded. He wrote you in as 10,001. When he did, another hero’s cross vanished. The ledger had never given one back before.' },
   { id: 's4', ch: 4, from: 'nettle', title: 'The Margin Speaks', n: 1, cnt: () => Object.values(P.stats.caches || {}).reduce((t, l) => t + l.length, 0), goal: 'Find a hidden cache on this floor', xp: 70, gift: [['berry', 4], ['essence', 2]],
@@ -3152,6 +3158,7 @@ function renderTalk() {
   $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   if (n.shop && !cine) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
   if (!cine && BOND) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">💗 Socialize</button>');
+  if (!cine && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">♫ Ask about Yui</button>');
   if (!cine && CV) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo" class="cvGo">💬 Talk</button>');
   if (cine) cineShow();
 }
@@ -3191,6 +3198,14 @@ $('#talk').addEventListener('click', e => {
   if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
+  if (a === 'echo') {
+    $('#talkText').textContent = echoReply(n.id, P.stats.echoEnd);
+    $('#talkQuest').className = 'hide';
+    $('#talkBtns').innerHTML = '<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
+    babble(VOICE[n.id] || 300, 6);
+    return;
+  }
+  if (a === 'echoBack') { talkKey = ''; renderTalk(); return; }
   if (a === 'social') { BOND.open(n); return; }
   if (a === 'convo') { CV.open(n); return; }
   if (a === 'shop' || a === 'back') { shopOn = a === 'shop'; talkKey = ''; sfx('ui'); renderTalk(); return; }
@@ -3634,13 +3649,13 @@ function updateEnemies(dt) {
     if (e.stun > 0) { e.stun -= dt; continue; } // reeling from a broken shield
     if (e.stag > 0) { e.stag -= dt; continue; } // staggered: poise broken, wide open
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
-    let tgt = P.dead ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
-    for (const b of bots) { const d = dist(e, b); if (d < td - 20) { td = d; tgt = b; } }
+    let tgt = P.dead || (warded() && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
+    for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
       e.hop -= dt; e.aim = !!(tgt && td < 110);
       if (e.hop <= 0) { e.hop = rand(0.9, 1.4); const a = tgt && td < 110 ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : rand(0, 7); e.vx = Math.cos(a) * 42; e.vy = Math.sin(a) * 42; e.air = 0.35; }
       if (e.air > 0) { e.air -= dt; move(e, e.vx * dt, e.vy * dt, 3); }
-      if (tgt === P && td < 7) hurt(7, e.x, e.y); else if (tgt && tgt.bot && td < 7) botHurt(tgt, 6);
+      if (tgt === P && td < 7) (e.ramp ? hurt : wildHit)(7, e.x, e.y); else if (tgt && tgt.bot && td < 7) botHurt(tgt, 6);
     } else if (e.kind === 'hare') {
       e.hop -= dt; const pd = dist(e, P);
       if (e.hop <= 0) {
@@ -3668,7 +3683,7 @@ function updateEnemies(dt) {
         if (e.st <= 0) { e.state = 'lunge'; e.st = 0.36; e.la = Math.atan2(e.ly - e.y, e.lx - e.x); sfx('dash'); }
       } else if (e.state === 'lunge') {
         if (!move(e, Math.cos(e.la) * 170 * dt, Math.sin(e.la) * 170 * dt, 4) || wallAt(e.x, e.y)) e.st = 0;
-        if (tgt === P && td < 9) hurt(10, e.x, e.y); else if (tgt && tgt.bot && td < 9) botHurt(tgt, 9);
+        if (tgt === P && td < 9) wildHit(10, e.x, e.y); else if (tgt && tgt.bot && td < 9) botHurt(tgt, 9);
         if (e.st <= 0) { e.state = 'recover'; e.st = 0.6; }
       } else if (e.state === 'recover' && e.st <= 0) { e.state = 'stalk'; e.st = rand(1.2, 2.6); }
     } else if (e.kind === 'ember') { // drifts at a distance, glows white for half a second, then spits a fireball
@@ -3713,7 +3728,7 @@ function updateEnemies(dt) {
         if (!ok || wallAt(e.x, e.y)) {
           e.state = 'daze'; e.st = 1.7; shake(0.12); sfx('chop'); burst(e.x + e.face * 8, e.y - 6, '#48f5d6', 6, 40, 0.4);
           if (dist(e, P) < 220) { P.stats.dazed++; float(e.x, e.y - 22, 'DAZED', '#48f5d6'); }
-        } else if (tgt === P && td < 11) { hurt(13, e.x, e.y); e.state = 'recover'; e.st = 0.9; }
+        } else if (tgt === P && td < 11) { wildHit(13, e.x, e.y); e.state = 'recover'; e.st = 0.9; }
         else if (tgt && tgt.bot && td < 11) { botHurt(tgt, 12); e.state = 'recover'; e.st = 0.9; }
         else if (e.st <= 0) { e.state = 'recover'; e.st = 0.8; }
       } else if (e.st <= 0) { e.state = 'stalk'; e.st = rand(0.9, 1.8); }
@@ -3725,7 +3740,7 @@ function updateEnemies(dt) {
       } else if (e.sd > 0) {
         e.sd -= dt; const nx = e.x + Math.cos(e.sa) * 150 * dt, ny = e.y + Math.sin(e.sa) * 150 * dt; if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } else e.sd = 0;
         if (Math.random() < 0.7) parts.push({ x: e.x + rand(-3, 3), y: e.y - rand(2, 14), vx: 0, vy: -6, life: 0.3, max: 0.3, col: Math.random() < 0.5 ? '#3f74a8' : '#7be08f', grav: 0, sz: 1 });
-        if (tgt === P && td < 10) { hurt(11, e.x, e.y); e.sd = 0; } else if (tgt && tgt.bot && td < 10) { botHurt(tgt, 8); e.sd = 0; }
+        if (tgt === P && td < 10) { wildHit(11, e.x, e.y); e.sd = 0; } else if (tgt && tgt.bot && td < 10) { botHurt(tgt, 8); e.sd = 0; }
         if (e.sd <= 0) e.sr = 0.7;
       } else if (e.sr > 0) { e.sr -= dt;
       } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { e.sw = 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
@@ -3744,7 +3759,7 @@ function updateEnemies(dt) {
 }
 
 /* ---------- sim players ---------- */
-function botHurt(b, n) { // simulated players take hits too (shown in the party frames) but never go below 10%
+function botHurt(b, n) { if (warded(b)) return; // simulated players take hits too (shown in the party frames) but never go below 10%
   if (b.iT > 0) return; b.hp = Math.max(12, b.hp - n); b.iT = 0.6; b.hurtT = 3; burst(b.x, b.y - 12, '#ff6b7a', 4, 30, 0.3);
 }
 function updateBots(dt) {
@@ -3762,7 +3777,7 @@ function updateBots(dt) {
       if (Math.hypot(boss.x - b.x, boss.y - b.y) < 52) swing = () => { hitBoss(0.35, true); if (Math.random() < 0.07) { botArt(b); hitBoss(2, true); } };
     } else {
       if (b.party) { const dp = dist(b, P); if (dp > 460) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(10, 24); burst(b.x, b.y - 10, '#8fd3ff', 10, 40); } b.home = { x: P.x, y: P.y + 6 }; if (dp > 110) { b.tx = P.x + rand(-22, 22); b.ty = P.y + rand(-6, 22); b.t = 0; } }
-      let foe = null, fd = b.party ? 130 : 90; for (const e of enemies) { if (e.kind === 'hare' || e.ramp || (b.party && dist(e, P) > 150)) continue; const d = dist(e, b); if (d < fd) { fd = d; foe = e; } }
+      let foe = null, fd = b.party ? 130 : 90; for (const e of enemies) { if (e.kind === 'hare' || (e.gang && !BRAWL.active) || e.ramp || (b.party && dist(e, P) > 150)) continue; const d = dist(e, b); if (d < fd) { fd = d; foe = e; } }
       if (foe) { goal = { x: foe.x, y: foe.y }; if (fd < 14) swing = () => damage(foe, 1, Math.atan2(foe.y - b.y, foe.x - b.x), { by: 'bot' }); }
       else {
         if (clock.night && !b.party) b.home = { x: world.spawn.x + Math.cos(b.t * 0.05 + b.name.length) * 30, y: world.spawn.y + 22 + Math.sin(b.t * 0.05 + b.name.length) * 16 };
@@ -3871,27 +3886,28 @@ function update(dt) {
   for (const s of impacts) s.life -= dt; impacts = impacts.filter(s => s.life > 0);
 
   if (pdT > 0) { pdT -= dt; if (pdT <= 0) document.body.classList.remove('pdodge'); } if (pdCd > 0) pdCd -= dt; const fdt = foeDt(dt);
-  updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); updateEnemies(fdt); updateBots(dt);
+  updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); cityGuard(); updateEnemies(fdt); updateBots(dt);
   if (boss) updateBoss(fdt);
   updateDoors(dt); if (roomsDirty) findRooms();
   for (const o of orbs) {
     o.x += o.vx * fdt; o.y += o.vy * fdt; o.life -= fdt; if (o.hz !== undefined) o.hz = Math.max(0.8, o.hz - o.dz * fdt);
+    if (warded(o)) { o.life = 0; continue; }
     const oc = o.laser ? '#ff3a6a' : o.fire ? '#ff6a2b' : '#7be08f';
-    if (!P.dead && Math.hypot(o.x - P.x, o.y - (P.y - 12)) < 6) { hurt(o.dmg || 9, o.x, o.y); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
+    if (!P.dead && Math.hypot(o.x - P.x, o.y - (P.y - 12)) < 6) { wildHit(o.dmg || 9, o.x, o.y); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
     for (const b of bots) if (o.life > 0 && Math.hypot(o.x - b.x, o.y - (b.y - 12)) < 6) { botHurt(b, o.dmg || 9); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
     if (walls.length && wallAt(o.x, o.y + 6, 0)) { o.life = 0; burst(o.x, o.y, oc, 4, 20); }
   }
   orbs = orbs.filter(o => o.life > 0);
-  for (const t of teles) { t.t -= fdt; if (t.t <= 0 && !t.lane) { shake(0.6); sfx('slam'); burst(t.x, t.y, '#3f74a8', 18, 80, 0.6); burst(t.x, t.y, '#7be08f', 8, 50); if (Math.hypot(P.x - t.x, (P.y - t.y) * 1.6) < t.r) hurt(22, t.x, t.y); for (const b of bots) if (Math.hypot(b.x - t.x, (b.y - t.y) * 1.6) < t.r) botHurt(b, 22); } }
+  for (const t of teles) { t.t -= fdt; if (t.t <= 0 && !t.lane) { shake(0.6); sfx('slam'); burst(t.x, t.y, '#3f74a8', 18, 80, 0.6); burst(t.x, t.y, '#7be08f', 8, 50); if (Math.hypot(P.x - t.x, (P.y - t.y) * 1.6) < t.r) wildHit(22, t.x, t.y); for (const b of bots) if (Math.hypot(b.x - t.x, (b.y - t.y) * 1.6) < t.r) botHurt(b, 22); } }
   teles = teles.filter(t => t.t > 0);
   for (const w of waves) { // shockwave rings: dash through them (the dash has i-frames)
     w.r += 105 * dt; w.life -= dt;
     const dP = Math.hypot(P.x - w.x, (P.y - w.y) * 1.5);
-    if (!w.hitP && !P.dead && Math.abs(dP - w.r) < 5) { w.hitP = true; hurt(14, w.x, w.y); }
+    if (!w.hitP && !P.dead && Math.abs(dP - w.r) < 5) { w.hitP = true; wildHit(14, w.x, w.y); }
     for (const b of bots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
   }
   waves = waves.filter(w => w.life > 0);
-  for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) hurt(6, f.x, f.y); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
+  for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
   flames = flames.filter(f => f.life > 0);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
@@ -4084,6 +4100,8 @@ function draw() {
   }
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !c || c.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
+  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && !P.car && !(P.sayT > 0))
+    drawThoughts({ P, T, ux, DPR, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const n of npcs) if (inView(n.x, n.y) && seen3(n)) { const [x, y, d] = toS(n.x, n.y, 22); label(x, y, n.name, '#92f9e7', 10 * ls(d)); }
   if (started) for (const b of bots) if (inView(b.x, b.y) && seen3(b)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { if (r3 && !inView(p.rx, p.ry)) continue; const [x, y, d] = toS(p.rx, p.ry, 22); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title && !(r3 && d > 9) ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10 * ls(d)); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
@@ -4285,7 +4303,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  clearSites(); socialTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); cityGuard(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -4342,7 +4360,8 @@ function hud(dt) {
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
     const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9) * inside, (FLOOR === 2 ? 0.25 : 0.45 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
-  $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>F${FLOOR}</span>`;
+  const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
+  $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
   $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
@@ -4475,12 +4494,23 @@ function sitTick(dt) { // on a bench: still, slowly healing, up again the moment
   if ((P.moving && S.t > 0.4) || P.car || P.dead || boss || P.riding || P.pk) { P.sit = null; return; }
   if (P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + dt * 4); P.warm = Math.min(100, (P.warm || 0) + dt * 2);
 }
-function cityGuard(dt) { // wild things that chase you to the kerb stop at the edge and fall back; deep inside, they melt away
-  if (!cityFloor()) return;
-  for (const e of enemies) { if (e.dead || e.gang || e.trial || e.ramp || e.spire || e.rift || e.raid || !inCityPx(e.x, e.y, 0.5)) continue;
-    const C = world.town.city, dx = e.x / T - C.si - 0.5, dy = e.y / T - C.sj - 0.5;
-    if (!inCityPx(e.x, e.y, -4)) { if (Math.abs(dx) > Math.abs(dy)) e.x += Math.sign(dx) * 110 * dt; else e.y += Math.sign(dy) * 110 * dt; if (Math.random() < 0.06) burst(e.x, e.y - 8, '#8fd3ff', 3, 24, 0.4, -10); }
-    else { e.dead = true; e.gone = true; burst(e.x, e.y - 8, '#8fd3ff', 12, 40, 0.6, -20); } }
+// Aozora blocks wild damage at impact, including attacks launched before crossing.
+// Street combat uses hurt directly. Rampage is a timed, player-started slime challenge.
+function warded(at = P) { return FLOOR === 1 && inCityPx(at.x, at.y, 1); }
+function wildHit(n, x, y) { if (!warded()) hurt(n, x, y); }
+function cityGuard() {
+  if (FLOOR !== 1 || !cityFloor()) return;
+  for (const e of enemies) {
+    if (e.dead || e.gang || e.kind === 'hare' || e.trial || e.ramp || e.spire || e.rift || e.wb || e.wbPart || !warded(e)) continue;
+    if (e.raid && gateAt()) {
+      const gate = gateAt();
+      e.x = gate.x; e.y = gate.y; e.kx = e.ky = 0;
+      continue;
+    }
+    // Despawn without a kill, loot or quest credit. Never push a pursuer into a wall.
+    e.dead = e.gone = true;
+    if (dist(e, P) < 160) burst(e.x, e.y - 8, '#59ffdc', 6, 36, 0.45, -16);
+  }
   enemies = enemies.filter(e => !e.gone);
 }
 function openGround(x, y) {
@@ -4654,7 +4684,7 @@ const HEIST = initHeist({ P, T, sfx, toast, banner, burst, float, gainXP, save, 
   busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : RACE.on ? 'Finish the race first.' : WANTED.stars > 0 ? 'Vex: “You are hot. Lose the police first.”' : null });
 const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float, shake, gainXP, save, stop, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), coin: (n, x, y, k = 'coin') => give(k, n, x, y),
   enemies: () => enemies, height: (x, y) => r3 && r3.gy ? r3.gy(x, y) : null, city: () => FLOOR === 1 && world.town && world.town.city || null, walkable: (x, y) => walkable(x, y), blocked: (x, y, r) => blocked(x, y, r),
-  hurt: (n, x, y) => hurt(n, x, y), giveShield: e => giveShield(e), ring: (x, y, r, col) => rings.push({ x, y, life: 0.6, max: 0.6, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),
+  hurt: (n, x, y) => wildHit(n, x, y), giveShield: e => giveShield(e), ring: (x, y, r, col) => rings.push({ x, y, life: 0.6, max: 0.6, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
 const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
@@ -4757,7 +4787,7 @@ SHIFT = initShift({ P, sfx, toast, save, gainXP, life: () => LIFE, skill: (k, n)
   onOpen: () => { closeTalk(); closePhone(); }, onPromote: r => FEED.event('job', r) });
 SK = initSkills({ P, sfx, toast, float, save, gainXP, life: () => LIFE, day: () => clock.day, onOpen: () => { closePhone(); closeTalk(); LIFE.close(); ROOM.close(); } });
 $('#moodChip').addEventListener('click', e => { e.stopPropagation(); if (!started) return; LIFE.openNeeds(); });
-const BRAWL = initBrawl({ P, T, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt, damage, move, dist, rings: () => rings, slashes: () => slashes, enemies: () => enemies,
+const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt, damage, move, dist, rings: () => rings, slashes: () => slashes, enemies: () => enemies,
   day: () => clock.day, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, onBounty: q => { const m = markOf(); if (m && m.bounty === q.i) setMark(null); },
   city: () => FLOOR === 1 && world.town && world.town.city, floor: () => FLOOR, lvl: () => P.lvl, night: () => !!clock.night, inCity: (x, y) => inCityPx(x, y, -2),
   busy: () => !!(P.dead || boss || raid || trial || duel || rift || KON.inside || SUB.inside || HOME.inside || ROOM.inside || HEIST.run || WANTED.stars >= 2 || !started),
@@ -4859,10 +4889,10 @@ const APPS = {
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
   ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], motors: ['Motors', 'car', '#ff6ad5,#7a3cf0', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], lap: ['Laptop', 'lap', '#5fe0c8,#2a3f8c', null], cab: ['Cabs', 'cab', '#ff6ad5,#7a3ad8', null], feed: ['Chirp', 'feed', '#ff6ad5,#5a3ad8', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null], texts: ['Texts', 'talk', '#ff6ad5,#b05cf0', null], gliders: ['Gliders', 'glider', '#5fe0c8,#b57aff', null], shop: ['Shop', 'cart', '#ff6ad5,#2f8cff', null],
-  gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
+  echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
 const HOME_APPS = ['shop', 'daily', 'pass', 'spire', 'feed', 'texts', 'gliders', 'beat', 'lap', 'cab', 'wish', 'relic', 'heroes', 'quest', 'chat', 'friends', 'guide', 'work', 'biz', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
-const PHONE_GROUPS = [['Today', ['daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
+const PHONE_GROUPS = [['Today', ['echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['heroes', 'wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
 const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]).slice(0, 4); } catch { return []; } };
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
@@ -4899,7 +4929,7 @@ function openPhone() {
 function closePhone() { if (!phoneOpen()) return; BEAT.halt(); $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui'); if (k !== 'snd' && !DOCK_APPS.includes(k)) { try { localStorage.setItem('pocketrealms.phrecent', JSON.stringify([k, ...phRecent().filter(q => q !== k)].slice(0, 4))); } catch {} }
-  if (k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
+  if (k === 'echo' || k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
   if (k === 'snd') { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; renderPhone(); return; }
   closePhone(); phoneBack = !A[4]; A[3]();
 }
@@ -4912,7 +4942,11 @@ SHOP = initShop({ P, sfx, toast, save, kitems: () => Object.values(KITEM), kowne
   ammo: k => { WS().res[k] = (WS().res[k] || 0) + WEP[k].box[0]; },
   pets: () => [['hare', 45, '🐇'], ['wisp', 70, '🔥'], ['cat', 180, '🐈'], ['shiba', 220, '🐕'], ['whelp', 1500, '🐉']].map(([k, cost, ic]) => ({ k, cost, ic, name: PETS[k][0], note: PETS[k][1], own: (P.stats.pets || []).includes(k) })),
   pet: k => { (P.stats.pets ||= []).push(k); P.stats.pet = k; toast(`${PETS[k][0]} is yours. ${PETS[k][1]}.`, 3200); } });
+const { recordHunt, echoView, echoAct, echoTick } = initEcho({
+  P, T, npcs: () => npcs, floor: () => FLOOR, markOf: () => markOf(), setMark, save, gainXP, toast, sfx
+});
 function renderPhoneApp() {
+  if (phView === 'echo') { $('#phTitle').textContent = 'Echo'; $('#phBody').innerHTML = echoView(); return; }
   if (phView === 'gps') { $('#phTitle').textContent = 'GPS'; gpsList = gpsPlaces(); $('#phBody').innerHTML = WORK.viewGps(gpsList); return; }
   if (phView === 'work') { $('#phTitle').textContent = 'Work'; $('#phBody').innerHTML = WORK.viewWork(); return; }
   if (phView === 'guide') { $('#phTitle').textContent = 'Island Guide'; $('#phBody').innerHTML = GUIDE.view(); return; }
@@ -4944,6 +4978,8 @@ $('#phone').addEventListener('click', e => {
   { const go = t.closest('[data-go]'); if (go) { phoneLaunch(go.dataset.go); return; } }
   const spb = t.closest('[data-sp]'); if (spb) { SHOP.act(spb.dataset.sp); if (phView === 'shop') renderPhoneApp(); renderInv(); hotbar(true); return; }
   const gl = t.closest('[data-gl]'); if (gl) { GLD.act(gl.dataset.gl); renderPhoneApp(); renderInv(); return; }
+  const echo = t.closest('[data-echo]');
+  if (phView === 'echo' && echo) { if (echoAct(echo.dataset.echo)) closePhone(); else renderPhoneApp(); return; }
   const tx = t.closest('[data-tx]'); if (tx) { TX.act(tx.dataset.tx); renderPhoneApp(); return; }
   if (t.closest('#phBack')) { if (phView === 'texts' && TX.inThread()) { TX.act('back'); renderPhoneApp(); return; } phoneView(null); sfx('ui'); return; }
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }

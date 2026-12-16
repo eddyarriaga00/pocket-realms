@@ -62,7 +62,8 @@ export function initBrawl(api) {
     const d = dist(e, P), a = Math.atan2(P.y - e.y, P.x - e.x), able = !P.dead && !busy();
     if (!gang.aggro) { e.st -= dt; e.ang = Math.atan2(gang.y - e.y, gang.x - e.x) + Math.PI; if (e.st <= 0) { e.st = 2 + Math.random() * 3; e.tx = gang.x + (Math.random() - 0.5) * 30; e.ty2 = gang.y + (Math.random() - 0.5) * 22; }
       if (e.tx !== undefined && Math.hypot(e.tx - e.x, e.ty2 - e.y) > 3) { const b = Math.atan2(e.ty2 - e.y, e.tx - e.x); move(e, Math.cos(b) * 18 * dt, Math.sin(b) * 18 * dt, 4); e.ang = b; }
-      if (able && !P.car && d < 9 * T) aggro(); return; }
+      if (gang.road && able && !P.car && d < 9 * T && !api.warded()) aggro();
+      return; } // only a country road ambush can start by proximity
     if (!able || d > 34 * T) { gang.cut += dt; if (gang.cut > 14) clear(false); if (e.state === 'wind' || e.state === 'strike') { e.state = 'circle'; tokens = Math.max(0, tokens - 1); } return; } gang.cut = 0;
     e.ang = a; e.st -= dt;
     if (e.state === 'circle' || e.state === 'hang') { e.state = 'circle';
@@ -80,6 +81,7 @@ export function initBrawl(api) {
   /* ---------- hits: poise, stagger, guard, style ---------- */
   function onHit(e, n, o) {
     if (!e || e.wb || e.wbPart || o.by === 'bot') return 1;
+    if (gang && e.gang && !gang.aggro) aggro();
     let k = 1; const D = e.gang && TY[e.ty];
     if (D && D.guard && e.state !== 'wind' && e.state !== 'strike' && !(e.stag > 0) && !o.heavy && !o.counter && !o.finisher && (e.state === 'guard' || Math.random() < D.guard)) {
       if (e.state !== 'guard') { e.state = 'guard'; e.st = 0.9; } float(e.x, e.y - 40, 'BLOCK', '#c9d2e4'); sfx('clang'); k = 0.25; }
@@ -163,7 +165,7 @@ export function initBrawl(api) {
   function marks() { const out = []; for (const e of enemies()) { if (e.dead) continue; if ((e.state === 'wind' && e.gang) || (e.kind === 'wolf' && e.state === 'crouch')) out.push({ x: e.x, y: e.y, k: 'warn', big: !!(e.gang && TY[e.ty].big) }); else if (e.stag > 0) out.push({ x: e.x, y: e.y, k: 'stag', big: !!(e.big || (e.gang && TY[e.ty].big)), gang: !!e.gang }); } return out; }
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
-  function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
+  function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; gang.road = true; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
   return { pick, bounties, zones, ambush, get gang() { return !!gang; }, tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }
