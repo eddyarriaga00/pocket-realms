@@ -33,19 +33,24 @@ export function createPost(R, lean) {
         for(int i=0;i<5;i++){
           vec2 o=vec2(float(i-2)*.006,float((i*3)%5-2)*.004);
           vec3 s=textureLod(t,sp.xy+o,0.).rgb;
-          visibility+=.2*smoothstep(1.2,2.2,max(s.r,max(s.g,s.b)));
+          // The solar disk is bright across the warm spectrum, even at
+          // sunset. A saturated neon sign should bloom without lens ghosts.
+          float solar=min(s.r,min(s.g*2.,s.b*3.));
+          visibility+=.2*smoothstep(1.2,2.2,solar);
         }
       }
     }`;
   const mFinal = mat(`varying vec2 vUv; varying float visibility; uniform sampler2D t, b; uniform float k, vig, asp, sat, pd; uniform vec3 tint, sp;
     vec3 glare(){ float vis = visibility; if (vis < 0.01) return vec3(0.0);
       vec2 d = (vUv - sp.xy) * vec2(asp, 1.0); float r = length(d); vec3 g = vec3(1.0, 0.95, 0.9) * (exp(-r * 10.0) * 0.32 + exp(-r * 2.6) * 0.07);
-      g += vec3(1.0, 0.97, 0.94) * pow(max(0.0, 1.0 - abs(d.y) * 60.0), 2.0) * exp(-abs(d.x) * 3.5) * 0.2;        // a thin horizontal streak
+      float streak = max(0.0, 1.0 - abs(d.y) * 60.0);
+      g += vec3(1.0, 0.97, 0.94) * streak * streak * exp(-abs(d.x) * 3.5) * 0.2;        // a thin horizontal streak
       vec2 ax = vec2(0.5) - sp.xy;
       vec2 p1 = sp.xy + ax * 0.7, p2 = sp.xy + ax * 1.3, p3 = sp.xy + ax * 1.75, p4 = sp.xy + ax * 2.3;
       g += vec3(0.45, 0.95, 0.9) * (1.0-smoothstep(0.045, 0.06, length((vUv - p1) * vec2(asp, 1.0)))) * 0.12;
       g += vec3(0.75, 0.6, 1.0) * (1.0-smoothstep(0.022, 0.035, length((vUv - p2) * vec2(asp, 1.0)))) * 0.15;
-      g += vec3(1.0, 0.6, 0.8) * ((1.0-smoothstep(0.1, 0.13, length((vUv - p3) * vec2(asp, 1.0)))) - (1.0-smoothstep(0.07, 0.1, length((vUv - p3) * vec2(asp, 1.0))))) * 0.1;
+      float ring = length((vUv - p3) * vec2(asp, 1.0));
+      g += vec3(1.0, 0.6, 0.8) * (smoothstep(.07,.1,ring)-smoothstep(.1,.13,ring)) * .1;
       g += vec3(0.55, 0.8, 1.0) * (1.0-smoothstep(0.03, 0.05, length((vUv - p4) * vec2(asp, 1.0)))) * 0.1;
       return g * vis * sp.z; }
     vec3 shoulder(vec3 x){ const float K = 0.72; vec3 e = exp(-2.0 * max(x - K, 0.0) / (1.0 - K)); return mix(x, K + (1.0 - K) * (1.0 - e) / (1.0 + e), step(K, x)); }
