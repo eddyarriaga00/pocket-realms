@@ -2297,14 +2297,58 @@ export async function createR3D(G) {
   const ghostBox = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), bm('#5fe08a')); ghostBox.visible = false; fx.add(ghostBox);
   const targetRing = new T.Mesh(G_RING, bm('#ff4a5a')); targetRing.visible = false; fx.add(targetRing);
   // sparks, dust, fireflies and weather are points
-  const PMAX = 900, pg = new T.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 3), pSz = new Float32Array(PMAX), pSpin = new Float32Array(PMAX);
-  pg.setAttribute('position', new T.BufferAttribute(pPos, 3)); pg.setAttribute('pc', new T.BufferAttribute(pCol, 3)); pg.setAttribute('sz', new T.BufferAttribute(pSz, 1));
-  pg.setAttribute('spin',new T.BufferAttribute(pSpin,1));
+  // One contiguous upload per frame for only the live particles.
+  const PMAX = 900, pg = new T.BufferGeometry();
+  const particleData = new Float32Array(PMAX * 8);
+  const stream = new T.InterleavedBuffer(particleData, 8).setUsage(T.DynamicDrawUsage);
+  const liveRange = {start: 0, count: 0};
+  pg.setAttribute('position', new T.InterleavedBufferAttribute(stream, 3, 0));
+  pg.setAttribute('pc', new T.InterleavedBufferAttribute(stream, 3, 3));
+  pg.setAttribute('sz', new T.InterleavedBufferAttribute(stream, 1, 6));
+  pg.setAttribute('spin', new T.InterleavedBufferAttribute(stream, 1, 7));
   const pU = { uScale: { value: 600 } };
   const pMat = new T.ShaderMaterial({ uniforms: pU, transparent: true, depthWrite: false,
-    // a negative size marks a petal: a cleft tip and pale rim, with continuous rotation independent of camera position
-    vertexShader: 'attribute vec3 pc; attribute float sz, spin; varying vec3 vC; varying float vA, vPet, vRot; uniform float uScale; void main(){ vC = pc; vPet = step(sz, 0.0); vRot = spin; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0); vA = smoothstep(0.5, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }', // flakes right at the lens fade rather than fill the screen
-    fragmentShader: 'varying vec3 vC; varying float vA, vPet, vRot; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (vA < 0.01) discard;\n if (vPet > 0.5) { float c = cos(vRot), s = sin(vRot); vec2 q = vec2(c * d.x - s * d.y, s * d.x + c * d.y); float width = 0.31 + 0.18*q.y; float e = q.x*q.x/(width*width) + q.y*q.y*4.6; e = max(e,1.0+5.0*(q.y-0.32-1.3*abs(q.x))); if(e>1.0) discard; vec3 pink = mix(vC*vec3(0.93,0.52,0.68),vC,q.y+0.5); gl_FragColor = vec4(mix(pink,vec3(1.0,0.87,0.91),0.34*smoothstep(0.48,0.95,e)),vA*(1.0-smoothstep(0.82,1.0,e))); }\n else { if (r > 0.25) discard; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.12, 0.25, r) * 0.6) * vA); }\n#include <colorspace_fragment>\n }' });
+    // Negative size marks a petal. Compute its rotation once per point.
+    vertexShader: `
+      attribute vec3 pc;
+      attribute float sz, spin;
+      varying vec3 vC;
+      varying float vA, vPet;
+      varying vec2 vTurn;
+      uniform float uScale;
+      void main(){
+        vC = pc;
+        vPet = step(sz, 0.0);
+        vTurn = vPet > 0.5 ? vec2(cos(spin), sin(spin)) : vec2(1., 0.);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0);
+        vA = smoothstep(0.5, 1.6, -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying vec3 vC;
+      varying float vA, vPet;
+      varying vec2 vTurn;
+      void main(){
+        if (vA < 0.01) discard;
+        vec2 d = gl_PointCoord - 0.5;
+        if (vPet > 0.5) {
+          vec2 q = mat2(vTurn, vec2(-vTurn.y, vTurn.x)) * d;
+          // The petal turns edge-on and catches light along its folded side.
+          float width = (0.31 + 0.18*q.y) * (0.55 + 0.45*abs(vTurn.x));
+          float u = q.x / width;
+          float e = max(u*u + q.y*q.y*4.6, 1.0 + 5.0*(q.y-0.32-1.3*abs(q.x)));
+          if(e>1.0) discard;
+          vec3 pink = mix(vC*vec3(0.93,0.52,0.68),vC,q.y+0.5);
+          float sheen = 0.34*smoothstep(0.48,0.95,e) + 0.19*max(0.0,u*vTurn.y);
+          gl_FragColor = vec4(mix(pink,vec3(1.0,0.87,0.91),sheen),vA*(1.0-smoothstep(0.82,1.0,e)));
+        } else {
+          float r = dot(d,d);
+          if (r > 0.25) discard;
+          gl_FragColor = vec4(vC,(1.0-smoothstep(0.12,0.25,r)*0.6)*vA);
+        }
+        #include <colorspace_fragment>
+      }` });
   const points = new T.Points(pg, pMat); points.frustumCulled = false; fx.add(points);
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
@@ -2353,7 +2397,13 @@ export async function createR3D(G) {
   let blossomTime=0;
   function effects(dt, t, nightK) {
     const P = G.P; let n = 0;
-    const put = (x, y, z, c, s, spin=0) => { if (n >= PMAX) return; pPos[n * 3] = x; pPos[n * 3 + 1] = y; pPos[n * 3 + 2] = z; pCol[n * 3] = c.r; pCol[n * 3 + 1] = c.g; pCol[n * 3 + 2] = c.b; pSpin[n]=spin; pSz[n++] = s; };
+    const put = (x, y, z, c, s, spin=0) => {
+      if (n >= PMAX) return;
+      const i = n++ * stream.stride;
+      particleData[i] = x; particleData[i+1] = y; particleData[i+2] = z;
+      particleData[i+3] = c.r; particleData[i+4] = c.g; particleData[i+5] = c.b;
+      particleData[i+6] = s; particleData[i+7] = spin;
+    };
     for (const p of G.parts) { if (p.col === 'ghost') continue; if (p._z === undefined) p._z = (p.y + 10) / TS; const gyy = gy(p.x, p._z * TS); put(p.x / TS, gyy + Math.max(0, (p._z * TS - p.y)) * HK, p._z, colOf(p.col === 'smoke' ? '#c4ccda' : p.col), p.col === 'smoke' ? 0.3 : 0.07 * (p.sz || 1) + 0.05); }
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
@@ -2383,7 +2433,13 @@ export async function createR3D(G) {
       }
     }
     wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
-    pg.setDrawRange(0, n); pg.attributes.position.needsUpdate = pg.attributes.pc.needsUpdate = pg.attributes.sz.needsUpdate = pg.attributes.spin.needsUpdate = true;
+    pg.setDrawRange(0, n);
+    if (n) {
+      stream.clearUpdateRanges();
+      liveRange.count = n * stream.stride;
+      stream.updateRanges.push(liveRange);
+      stream.needsUpdate = true;
+    }
     pTele.begin(); pLane.begin();
     for (const tl of G.teles) { const u = 1 - tl.t / tl.max;
       if (tl.lane) { const L = tl.len * Math.min(1, u * 1.8) / TS, m = pLane.get(); m.position.set(tl.x / TS + Math.cos(tl.a) * L / 2, gy(tl.x, tl.y) + 0.12, tl.y / TS + Math.sin(tl.a) * L / 2); m.rotation.y = -tl.a; m.scale.set(L || 0.01, 1, 1.15); m.material.opacity = 0.2 + u * 0.4; continue; }

@@ -137,6 +137,30 @@ const assert=require('node:assert/strict');
  const overhead=await checkOak();
  console.log('Overhead camera',overhead);
  assert.equal(overhead.oak?.faded,false);
+ // Measure the actual payload for the shared sparks/weather point stream.
+ const stream=await p.evaluate(async()=>{
+   let geo;
+   __r3.scene.traverse(m=>{if(m.isPoints && m.geometry.attributes.spin)geo=m.geometry});
+   const arrays=new Set(Object.values(geo.attributes).map(a=>a.array));
+   const gl=__r3.renderer.getContext(),upload=gl.bufferSubData;
+   let bytes=0,calls=0;
+   gl.bufferSubData=function(target,offset,src,start,length){
+     if(arrays.has(src)){
+       calls++;
+       bytes+=(length||src.length)*src.BYTES_PER_ELEMENT;
+     }
+     return upload.apply(this,arguments);
+   };
+   try {
+     for(let i=0;i<6 && !calls;i++)await new Promise(requestAnimationFrame);
+   }finally{gl.bufferSubData=upload;}
+   const active=geo.drawRange.count;
+   let petals=0;
+   for(let i=0;i<active;i++)if(geo.attributes.sz.getX(i)<0)petals++;
+   return {active,petals,bytes,calls};
+ });
+ console.log('Particle upload',stream);
+ assert.ok(stream.active>0 && stream.calls===1 && stream.bytes===stream.active*32);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
