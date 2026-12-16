@@ -492,6 +492,9 @@ export function makeCharacter(look = {}) {
   return ch;
 }
 
+const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop',
+  'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop'];
+
 // pick the clips for a state and blend towards them. state: { speed (world units / s), air, crouch, talk, dance }
 export function animate(ch, dt, st = {}) {
   const sp = st.speed || 0, want = {};
@@ -506,11 +509,31 @@ export function animate(ch, dt, st = {}) {
   const r = ch.poseReady ? 1-Math.exp(-dt*(sp>.25?11:8)) : 1;
   ch.poseReady=true;
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
-  for (const n of ['Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Dance_Loop', 'Spell_Simple_Shoot', 'Crouch_Idle_Loop']) { const a = ch.acts[n]; if (!a) continue; const w = (ch.w[n] || 0) + ((want[n] || 0) - (ch.w[n] || 0)) * r; ch.w[n] = w; a.setEffectiveWeight(w * (1 - pw)); }
-  // keep the legs in step with the ground covered
-  if (ch.acts.Walk_Loop) ch.acts.Walk_Loop.timeScale = Math.max(0.6, Math.min(1.6, sp / 1.5));
-  if (ch.acts.Jog_Fwd_Loop) ch.acts.Jog_Fwd_Loop.timeScale = Math.max(0.7, Math.min(1.5, sp / 3.8));
-  if (ch.acts.Sprint_Loop) ch.acts.Sprint_Loop.timeScale = Math.max(.8,Math.min(1.45,sp/7));
+  for (const n of POSES) {
+    const a=ch.acts[n];
+    if (!a) continue;
+    const from=ch.w[n] || 0, target=want[n] || 0;
+    if (!from && !target) continue;
+    const w=from+(target-from)*r;
+    // Exact zero lets Three skip the tracks of clips that finished fading.
+    ch.w[n]=Math.abs(w-target)<.0005 ? target : w;
+    a.setEffectiveWeight(ch.w[n]*(1-pw));
+  }
+  // All three clips start at left-foot contact. Blend cadence in cycles
+  // per second, then sample the same stride phase through speed changes.
+  const walk=ch.acts.Walk_Loop, jog=ch.acts.Jog_Fwd_Loop, sprint=ch.acts.Sprint_Loop;
+  const walkW=ch.w.Walk_Loop || 0, jogW=ch.w.Jog_Fwd_Loop || 0, sprintW=ch.w.Sprint_Loop || 0;
+  const moving=walkW+jogW+sprintW;
+  if (moving>.001 && walk && jog && sprint) {
+    const wd=walk.getClip().duration, jd=jog.getClip().duration, sd=sprint.getClip().duration;
+    const rate=(walkW*Math.max(.6,Math.min(1.6,sp/1.5))/wd +
+                jogW*Math.max(.7,Math.min(1.5,sp/3.8))/jd +
+                sprintW*Math.max(.8,Math.min(1.45,sp/7))/sd)/moving;
+    const phase=ch.stridePhase ?? (ch.t%1);
+    walk.time=phase*wd; jog.time=phase*jd; sprint.time=phase*sd;
+    walk.timeScale=rate*wd; jog.timeScale=rate*jd; sprint.timeScale=rate*sd;
+    ch.stridePhase=(phase+dt*rate)%1;
+  }
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
   const head=ch.bones['DEF-head'];
   if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);

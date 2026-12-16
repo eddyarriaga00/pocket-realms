@@ -1,0 +1,35 @@
+// Exercise transitions on the shared source rig without relying on RAF timing.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const b=await webkit.launch();
+  try {
+    const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/tools/char3d.html');
+    await p.waitForFunction(()=>window.__ready);
+    const results=await p.evaluate(async()=>{
+      const {animate}=await import('/js/r3d/character.js');
+      return [30,60,120].map((hz,index)=>{
+        const c=__chars[index], gaits=['Walk_Loop','Jog_Fwd_Loop','Sprint_Loop'];
+        let delta=0, frames=0;
+        for (const speed of [1.5,3.2,4.1,6,7.3,3.1,1.2,0]) {
+          for(let i=0;i<hz;i++) {
+            animate(c,1/hz,{speed,gentle:hz===30});
+            const phases=gaits.filter(k=>c.w[k]>.001).map(k=>c.acts[k].time/c.acts[k].getClip().duration);
+            if(phases.length<2)continue;
+            frames++;
+            const gap=Math.max(...phases)-Math.min(...phases);
+            delta=Math.max(delta,Math.min(gap,1-gap));
+          }
+        }
+        return {hz,delta,frames,idle:c.w.Idle_Loop,active:gaits.filter(k=>c.acts[k].getEffectiveWeight()>0)};
+      });
+    });
+    console.log(results);
+    for(const r of results){
+      assert.ok(r.frames>r.hz && r.delta<1e-6);
+      assert.ok(r.idle>.999);
+      assert.deepEqual(r.active,[]);
+    }
+  } finally {await b.close()}
+})();
