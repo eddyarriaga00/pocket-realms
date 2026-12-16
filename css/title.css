@@ -1,0 +1,91 @@
+/* The coast before the dive */
+#start {display:none}
+body.r3d #start.on {
+  --mint:#a3f9e9; --pearl:#ffdfab; --edge:#b7dfff36;
+  display:block; position:fixed; inset:0; z-index:55; height:var(--app-h,100%);
+  color:#f7fbff; font:500 14px/1.4 system-ui,sans-serif;
+  background:radial-gradient(ellipse at 15% 0,#285375,transparent 55%),linear-gradient(150deg,#192553,#0b1129 80%);
+}
+#start [hidden],#slowHero[hidden] {display:none!important}
+#start section {
+  width:100%; height:100%; max-width:540px; margin:auto; overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  padding:calc(var(--st) + 12px) 5vw calc(var(--sb) + 15px);
+}
+#start button,#start summary,#slowHero {
+  border-radius:24px; background:#09163285; color:#f4f8ff; border:1px solid var(--edge);
+  min-height:44px; padding:0 13px; font:650 clamp(12px,3.25vw,15px) system-ui; touch-action:manipulation;
+}
+#start button:active {filter:brightness(.85)}
+#start nav {display:flex;align-items:center;justify-content:space-between;gap:5px;flex:none}
+#start small,#start label,#start #kick {display:block;color:var(--pearl);font:bold 11px/1.4 system-ui;letter-spacing:.16em;text-transform:uppercase}
+#start h2 {font:500 clamp(28px,8vw,40px)/1.14 Georgia,serif;letter-spacing:-.025em;margin:3vh 0;text-align:center}
+#start #saves {display:block}
+#start #landing,#start #creator {display:flex;flex-direction:column;text-align:center}
+body.r3d #start.on[data-page=landing] {
+  background:linear-gradient(#070d28c9,#0d183555 31%,transparent 55%,#091129 76%),url(../icons/lantern-coast.svg) 26% center/cover;
+}
+#landing header {margin:clamp(8px,4vh,50px) 0 0;text-shadow:0 3px 15px #050d32}
+#landing header span {display:flex;align-items:center;justify-content:center;gap:9px;font:24px Georgia;color:var(--mint)}
+#landing header span:before,#landing header span:after {content:'';width:56px;height:1px;background:linear-gradient(90deg,transparent,#afeeff)}
+#landing header span:after {transform:rotate(180deg)}
+#landing h1 {margin:0 0 7px;font:600 clamp(34px,11.7vw,64px)/1 Georgia,serif;letter-spacing:-.055em}
+#landing h1 em {font-weight:400;color:var(--mint)}
+#start #landing header small {letter-spacing:.35em}
+.vista {position:relative;flex:1;min-height:128px;margin-top:2vh;display:grid;place-items:center}
+.vista:before {content:'';height:88%;aspect-ratio:1;position:absolute;border:1px solid #ffe5a79c;border-radius:50%;outline:1px dashed #fff5d166;outline-offset:7px;background:radial-gradient(#fff1ab99,transparent 71%)}
+#coverHero {position:absolute;height:100%;width:100%;object-fit:contain;object-position:center bottom;mask-image:linear-gradient(black 70%,transparent 100%);-webkit-mask-image:linear-gradient(black 70%,transparent 100%)}
+#landing footer {position:relative;margin-top:-1vh;text-shadow:0 2px 8px #08122e}
+#start #contName {margin:6px 0;font-weight:600;overflow-wrap:anywhere}
+#contSub,#heroRole {color:#d6e3f7;margin:0;font-size:clamp(12px,3.35vw,16px)}
+#start button.launch {
+  display:flex;align-items:center;justify-content:center;position:relative;flex:none;
+  width:100%;min-height:clamp(48px,6.7vh,64px);margin:2.4vh auto 6px;
+  border:1px solid #edffff;border-radius:17px;box-shadow:0 3px #408caa,0 6px 22px #57d6e521;
+  background:linear-gradient(115deg,#74e5d4,#cbfff2 48%,#8cddfe);color:#0b2542;font:750 17px system-ui
+}
+#start button.launch:after {content:'›';position:absolute;right:6%;font-size:24px}
+#start #editLook {border:none;background:none;color:#bdf4ff;font-size:14px}
+#start #kick {color:#a0b2d1;margin-top:8px;font-size:10px}
+#optAvatar {display:grid;grid-template:repeat(2,minmax(125px,1fr))/repeat(3,minmax(0,1fr));gap:9px;flex:1;min-height:259px}
+#start [data-hero] {
+  --tone:#68cdf2;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:end;
+  border-radius:17px;padding:0 0 9px;overflow:hidden;border:1px solid #c2eaff4d;
+  background:radial-gradient(ellipse at 50% 18%,var(--tone),transparent 78%),#142040
+}
+#start [data-element=pyro] {--tone:#fa987d}
+#start [data-element=cryo] {--tone:#b6f6ff}
+#start [data-element=electro] {--tone:#c798ff}
+#start [data-element=anemo] {--tone:#67edc5}
+#start [data-hero][aria-pressed=true] {border-color:var(--mint);box-shadow:0 0 0 2px var(--mint)}
+#start [aria-pressed=true]:after {content:'✓';position:absolute;right:4px;top:4px;color:#11213c;background:var(--mint);border-radius:50%;width:22px;line-height:22px}
+#optAvatar img {position:absolute;width:100%;height:calc(100% - 34px);top:0;object-fit:cover;object-position:50% 22%;mask-image:linear-gradient(black 75%,transparent)}
+#optAvatar b {position:relative;font:600 clamp(15px,4.4vw,23px) Georgia}
+#optAvatar span {color:var(--tone);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+#start #heroRole {margin:1.8vh 0;color:var(--pearl)}
+#start label {text-align:left;color:var(--mint);margin:0 0 5px}
+#start input,#start textarea,#start select {width:100%;padding:11px 13px;background:#070f27;border:1px solid #98caf16e;color:white;border-radius:12px;user-select:text;-webkit-user-select:text;font:16px system-ui}
+#start input {flex:none}
+.saveEntry {display:flex;align-items:center;margin-bottom:12px;background:#09163099;border:1px solid var(--edge);border-radius:18px}
+#start .saveEntry button {background:none;border:0;display:flex;align-items:center;gap:10px;padding:12px 9px;min-width:0}
+#start .saveEntry button:first-child {flex:1;font-size:20px}
+#start .saveEntry button+button {color:#ffb6c8;border-left:1px solid var(--edge);border-radius:0}
+.saveEntry img,.saveEntry i {width:16vw;max-width:80px;border-radius:12px;background:linear-gradient(#5083ac,#202951)}
+.saveEntry i {line-height:74px;font-style:normal}
+.saveEntry span {flex:1;min-width:0;text-align:left;font:12px system-ui;color:#c7d8f2}
+#start .saveEntry small {font-size:10px;letter-spacing:.08em}
+.saveEntry b {display:block;color:white;font:600 18px Georgia;margin:4px 0;overflow-wrap:anywhere}
+#start summary {line-height:44px;margin:18px 0;cursor:pointer}
+#start textarea {margin:10px 0}
+#helpPop table {border-collapse:collapse}
+#helpPop td {vertical-align:top;padding:12px 0;border-bottom:1px solid var(--edge)}
+#helpPop td:first-child {color:var(--mint);padding-right:14px;font-weight:650}
+#helpPop a {color:var(--pearl)}
+#slowHero {position:absolute;bottom:calc(var(--sb) + 11% + 88px)}
+@media(max-height:670px),(max-width:350px){
+  #start section {padding:calc(var(--st) + 6px) 4vw calc(var(--sb) + 7px)}
+  #start nav button {padding:0 9px}
+  #start h2 {margin:10px 0;font-size:25px}
+  #start button.launch,#landing header {margin-top:10px}
+  #start #heroRole {margin:7px 0}
+  #start #kick {margin-top:1px}
+}

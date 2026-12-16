@@ -9,14 +9,15 @@ const { chromium } = require('playwright');
     await p.route('**/world3d.js*', r => r.fulfill({contentType:'text/javascript', body:'export function createR3D(){return new Promise(()=>{})}'}));
     await p.route('**/game.js*', async r => {
       const res = await r.fetch();
-      await r.fulfill({response:res, body:await res.text() + '\nwindow.testWard={update,warded,cityGuard,updateEnemies,wildHit,echoAct,echoTick,openTalk,closeTalk,recordHunt,markOf,closePhone,dash,summonBoss,updateClock,get boss(){return boss}};'});
+      await r.fulfill({response:res, body:await res.text() + '\nbeginJourney();window.testWard={update,warded,cityGuard,updateEnemies,wildHit,echoAct,echoTick,openTalk,closeTalk,recordHunt,markOf,closePhone,dash,summonBoss,updateClock,get boss(){return boss}};'});
     });
     await p.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html?nodive',{waitUntil:'domcontentloaded'});
+    await p.click('#tapGo');
+    await p.click('#enter');
     await p.waitForFunction(()=>!!window.testWard);
     console.log(await p.evaluate(() => {
       const g = window.__game, w = window.testWard, { P, BRAWL } = g;
       const check = (ok, msg) => { if (!ok) throw Error(msg); };
-      document.querySelector('#enter').click();
       P.iT = 0;
       const hp = P.hp, x = P.x, y = P.y, C = g.world.town.city;
       check(w.warded(), 'spawn protected');

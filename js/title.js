@@ -1,0 +1,171 @@
+import { HEROES } from './party.js';
+import { unlock, isMuted, setMuted } from './audio.js';
+
+const $ = s => document.querySelector(s);
+const portrait = id => 'icons/hero-' + id + '.webp';
+const slotLabel = i => 'Slot 0' + i;
+const stats = d => 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+
+function decodeSave(code) {
+  if (!code.startsWith('PR1:') || code.length > 16e6) throw Error();
+  const raw = decodeURIComponent(escape(atob(code.slice(4)))), d = JSON.parse(raw);
+  if (!d?.inv || typeof d.inv !== 'object' || raw.length > 3e6) throw Error();
+  for (const k of ['x', 'y', 'hp', 'maxHp', 'lvl']) if (!Number.isFinite(d[k])) throw Error();
+  if (d.lvl < 1 || d.lvl > 999 || d.maxHp < 1 || d.maxHp > 1e6) throw Error();
+  for (const n of Object.values(d.inv)) if (!Number.isFinite(+n)) throw Error();
+  return raw;
+}
+
+// No world, render loop or model downloads while the player is choosing.
+export function chooseJourney(initial, slotKey, vault, version, floors, blades) {
+  return new Promise(resolve => {
+    let slot = initial, avatar, saved, draft, interrupted, launching = false;
+    const menu = $('#start'), input = $('#name'), grid = $('#optAvatar');
+    function read(i) {
+      try {
+        const k = slotKey(i);
+        const legacy = i === 1 && !localStorage.getItem('pocketrealms.gone.' + k);
+        return JSON.parse(localStorage.getItem(k) || (legacy && localStorage.getItem('pocketrealms.save.v1')) || 'null');
+      } catch { return null; }
+    }
+    const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 4;
+    function show(id) {
+      for (const section of menu.children) section.hidden = section.id !== id;
+      menu.dataset.page = id;
+      $('#' + id).scrollTop = 0;
+    }
+    function home(i) {
+      slot = i;
+      saved = read(i);
+      // A killed tab can return to the picker without auto-launching 3D again.
+      draft = null;
+      if (!saved) try {
+        const d = JSON.parse(sessionStorage.getItem(slotKey(i) + '.draft'));
+        if (d?.time > Date.now() - 3600000 && HEROES[d.avatar]) draft = d;
+      } catch {}
+      interrupted = !!draft;
+      try {
+        interrupted ||= !!saved && +sessionStorage.getItem(slotKey(i) + '.active') > Date.now() - 3600000 &&
+          (document.wasDiscarded || performance.getEntriesByType('navigation')[0]?.type === 'reload');
+      } catch {}
+      avatar = draft?.avatar || hero(saved);
+      input.value = saved?.name || draft?.name || '';
+      $('#coverHero').src = portrait(avatar);
+      $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? floors[saved.floor || 1]?.name || 'The coast' : 'Prologue');
+      $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Long Dive';
+      $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Six heroes. One hundred floors. One way home.';
+      $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
+      $('#editLook').hidden = !saved;
+      show('landing');
+    }
+    function select(id) {
+      avatar = id;
+      for (const b of grid.children) b.setAttribute('aria-pressed', String(+b.dataset.hero === id));
+      $('#heroRole').textContent = HEROES[id].name + '  ✦  ' + HEROES[id].role;
+    }
+    for (const [id,h] of Object.entries(HEROES)) {
+      const b = document.createElement('button');
+      b.dataset.hero = id;
+      b.dataset.element = h.el;
+      b.innerHTML = '<img alt="" src="' + portrait(id) + '"><b>' + h.name + '</b><span>' + h.el + '</span>';
+      b.onclick = () => select(+id);
+      grid.append(b);
+    }
+    function edit() {
+      select(avatar);
+      $('#pickSlot').textContent = slotLabel(slot);
+      $('#enter').textContent = saved ? 'Save & continue' : 'Begin journey';
+      show('creator');
+    }
+    function launch() {
+      if (launching) return;
+      launching = true;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+      try { unlock(); } catch {}
+      try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
+      const choice = { slot, avatar, name: input.value.trim().slice(0,14), interrupted };
+      if (!saved) try {
+        sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
+      } catch {}
+      input.blur();
+      menu.classList.remove('on');
+      $('#bootMsg').textContent = 'Preparing the islands';
+      $('#boot').style.display = '';
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(choice)));
+    }
+    $('#tapGo').onclick = () => saved ? launch() : edit();
+    $('#editLook').onclick = edit;
+    $('#enter').onclick = launch;
+    $('#shuffle').onclick = () => select((avatar + Math.floor(Math.random()*5)) % 6 + 1);
+    $('#pickBack').onclick = () => home(slot);
+    input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+    $('#bHelp').onclick = () => show('helpPop');
+    for (const b of menu.querySelectorAll('[data-back]')) b.onclick = () => home(slot);
+    const sound = () => { $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; };
+    $('#bSnd').onclick = () => { setMuted(!isMuted()); sound(); };
+    sound();
+
+    const target = $('#targetSlot'), code = $('#saveCode'), status = $('#codeStatus');
+    function slots() {
+      $('#journeys').replaceChildren();
+      for (const i of [1,2,3]) {
+        const d = read(i), row = document.createElement('div');
+        row.className = 'saveEntry';
+        const b = document.createElement('button');
+        b.innerHTML = (d ? '<img alt="" src="' + portrait(hero(d)) + '">' : '<i>＋</i>') +
+          '<span><small>' + slotLabel(i) + (i === slot ? ' · Selected' : '') + '</small><b></b>' +
+          (d ? stats(d) : 'Empty slot') + '</span>›';
+        b.querySelector('b').textContent = d ? d.name || 'Wanderer' : 'New journey';
+        b.onclick = () => { home(i); if (!d) edit(); };
+        row.append(b);
+        if (d) {
+          const del = document.createElement('button');
+          del.textContent = 'Delete';
+          del.onclick = () => {
+            if (!confirm('Delete ' + (d.name || 'Wanderer') + ' from slot ' + i + ' permanently?')) return;
+            localStorage.removeItem(slotKey(i));
+            vault.forget(slotKey(i));
+            try { sessionStorage.removeItem(slotKey(i) + '.draft'); } catch {}
+            slots();
+          };
+          row.append(del);
+        }
+        $('#journeys').append(row);
+      }
+      target.value = slot;
+      code.value = status.textContent = '';
+      $('#saves details').open = false;
+      show('saves');
+    }
+    $('#bSaves').onclick = slots;
+    target.onchange = () => { code.value = status.textContent = ''; };
+    $('#copyCode').onclick = async () => {
+      const d = read(+target.value);
+      if (!d) { status.textContent = 'This slot is empty.'; return; }
+      code.value = 'PR1:' + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+      code.select();
+      try { await navigator.clipboard.writeText(code.value); status.textContent = 'Copied.'; }
+      catch { status.textContent = 'Copy the selected code.'; }
+    };
+    $('#restoreCode').onclick = () => {
+      let raw;
+      try { raw = decodeSave(code.value.trim()); }
+      catch { status.textContent = 'Check your backup code.'; return; }
+      const i = +target.value, k = slotKey(i);
+      if (read(i) && !confirm('Replace the save in slot ' + i + '?')) return;
+      try {
+        localStorage.setItem(k, raw);
+        localStorage.removeItem('pocketrealms.gone.' + k);
+        vault.mirror(k, true);
+      } catch { status.textContent = 'Could not restore. Check storage space.'; return; }
+      home(i);
+    };
+    $('#kick').textContent = version.split(' ')[1];
+    window.render_game_to_text = () => JSON.stringify({started:false, screen:menu.dataset.page, slot, avatar});
+    window.advanceTime = () => {};
+    home(slot);
+    menu.classList.add('ready');
+    $('#boot').style.display = 'none';
+    if (new URLSearchParams(location.search).has('boss')) launch();
+  });
+}

@@ -1,3 +1,4 @@
+import { chooseJourney } from './title.js';
 import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import { front, frontAt, forecastHTML } from './forecast.js';
@@ -119,7 +120,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.17.0';
+const VERSION_LINE = 'PocketRealms v2.18.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -151,7 +152,7 @@ addEventListener('resize', resize); resize();
 
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
-const SLOT = (() => { try { return Math.min(3, Math.max(1, +localStorage.getItem('pocketrealms.slot') || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i), SAVE_KEY = slotKey(SLOT);
+const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
 /* a second copy of every save slot in IndexedDB (as Pocket City does). iPhones can clear a site's localStorage after a few
    weeks away; the copy brings the save back on the next launch. A slot you deleted yourself leaves a marker so it stays deleted */
 const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
@@ -187,7 +188,7 @@ const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
       const primary = localStorage.getItem(k);
       if (backups[k] && !primary) localStorage.setItem(k, backups[k]);
       // Repair an interrupted mirror from the authoritative local checkpoint.
-      if (k === SAVE_KEY && primary && primary !== backups[k]) {
+      if (k === slotKey(initialSlot) && primary && primary !== backups[k]) {
         const checkpoint = JSON.parse(primary);
         if (checkpoint.v === 3 && checkpoint.inv && Number.isFinite(checkpoint.x) &&
             Number.isFinite(checkpoint.y)) VAULT.mirror(k, true);
@@ -195,7 +196,12 @@ const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
     } catch {}
   }
 }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
+const journey = await chooseJourney(initialSlot, slotKey, VAULT, VERSION_LINE, FLOORS, BLADES);
+const SLOT = journey.slot, SAVE_KEY = slotKey(SLOT);
 const sessionKey = SAVE_KEY + '.active';
+markSession(true);
 function markSession(active) {
   try {
     if (active) sessionStorage.setItem(sessionKey, String(Date.now()));
@@ -227,7 +233,6 @@ ART.stump = (() => { const c = canvas(7, 4), x = c.getContext('2d'); x.fillStyle
 const ITEMS = Object.keys(ITEM_NAMES);
 const MATERIALS = ['wood', 'stone', 'iron', 'berry', 'meat', 'cooked', 'hide', 'gel', 'essence', 'ember', 'cinder', 'pepper', 'fish', 'cfish'];
 const SELL = { wood: 1, stone: 1, berry: 1, meat: 2, cooked: 3, hide: 3, gel: 2, iron: 6, essence: 8, ember: 4, cinder: 9, pepper: 2, fish: 3, cfish: 5, tonic: 6 }; // what a trader pays for one
-const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
 const BLADE_DMG = [0, 2, 3, 4, 5, 7];
 const RECIPES = [
   { id: 'fire', name: 'Campfire', note: 'Warmth and light. Keep it fed with wood. Shades and wolves stay out of its light.', cost: { wood: 6, stone: 3 } },
@@ -362,7 +367,7 @@ const P = {
   look: { style: 'spiky', hair: 'silver', coat: 'night', eye: '#3b7be0', scarf: ['#d8403a', '#8f2430'] }, cd: { comet: 0, whirl: 0, flurry: 0, flare: 0, cross: 0 }, art: null,
   slots: ['comet', 'whirl', 'flurry'], floor: FLOOR, maxFloor: FLOOR, cleared: {}, plate: false, floors: {},
 };
-let heroArt = avatar(P.look);
+
 const clock = { t: 0.06, day: 1, night: false, blizzard: false, hollowAt: 0 };
 let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], teles = [], decals = [], critters = [], impacts = [], shards = [], rings = [], ribbons = [];
 let callout = null, flames = [], waves = [];
@@ -4487,8 +4492,7 @@ const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.'
 // the party: four heroes to swap between, each infusing their combo finisher with an element
 const PARTY = initParty({ P, sfx, save: () => save(), glass: n => earnGlass(n), burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
   full: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
-  portrait: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { bust: 1 }); },
-  onSwap: () => { heroArt = avatar(P.look); save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
+  onSwap: () => { save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
 // Wishes: Star Glass earned in the city, spent on the banner in the phone's Wishes app
 const wishArt = {};
 const WISH = initWish({ P, sfx, save, toast, gainXP, give, HEROES: PARTY.HEROES, EL_COL: PARTY.EL_COL,
@@ -5480,6 +5484,10 @@ function save(forceMirror = false) {
     localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
     VAULT.mirror(SAVE_KEY, document.hidden || forceMirror === true);
     markSession(true);
+    if (journey.pendingDraft) {
+      try { sessionStorage.removeItem(SAVE_KEY + '.draft'); } catch {}
+      journey.pendingDraft = false;
+    }
     if (saveWarning) toast('Saving again. Progress saved.', 3000);
     saveWarning = false;
   } catch (error) {
@@ -5493,7 +5501,7 @@ function save(forceMirror = false) {
 function load() {
   try {
     let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    const v1 = !s && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
+    const v1 = !s && SLOT === 1 && !localStorage.getItem('pocketrealms.gone.' + SAVE_KEY) && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; } return false; }
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf }, x: s.x, y: s.y, maxHp: s.maxHp || 100, food: s.food, warm: s.warm, inv: { ...s.inv },
@@ -5521,82 +5529,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 
 /* ---------- start: character creator and the dive ---------- */
 const had = load();
-const interrupted = had && (() => {
-  try {
-    const active = Number(sessionStorage.getItem(sessionKey));
-    return active > Date.now() - 3600000 && (document.wasDiscarded ||
-      performance.getEntriesByType('navigation')[0]?.type === 'reload');
-  } catch { return false; }
-})();
-if (!P.look.avatar) P.look.avatar = 4; // every hero is a full character model (the old Classic body is gone; old saves move onto Vita)
-P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.add('vrm');
-$('#name').value = P.name || '';
-const OPTS = [
-  ['#optAvatar', 'avatar', ['Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 'Fumiriya'].map((t, i) => ({ k: i + 1, v: i + 1, t }))],
-  ['#optStyle', 'style', [...HAIR_STYLES, 'twin', 'bob', 'wild'].map(v => ({ k: v, v, t: v }))],
-  ['#optHair', 'hair', Object.entries(HAIR_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
-  ['#optEye', 'eye', EYE_COLS.map(v => ({ k: v, v, sw: v }))],
-  ['#optCoat', 'coat', Object.entries(COAT_COLS).map(([v, c]) => ({ k: v, v, sw: c[0] }))],
-  ['#scarves', 'scarf', SCARF_COLS.map(v => ({ k: v[0], v, sw: v[0] }))],
-];
-for (const [sel, field, items] of OPTS) {
-  const el = $(sel), cur = () => field === 'scarf' ? P.look.scarf[0] : field === 'avatar' ? (P.look.avatar === undefined ? 4 : P.look.avatar) : P.look[field];
-  el.innerHTML = items.map((it, i) => `<button data-i="${i}" ${it.sw ? `style="--s:${it.sw}"` : ''} class="${cur() === it.k ? 'on' : ''}" aria-label="${field} ${it.t || it.k}">${it.t || ''}</button>`).join('');
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-i]'); if (!b) return;
-    P.look = { ...P.look, [field]: items[b.dataset.i].v }; P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.add('vrm');
-    for (const x of el.children) x.classList.toggle('on', x === b); pvT = 0; sfx('ui');
-  });
-}
-$('#enter').textContent = had ? 'Continue' : 'Begin journey'; $('#tapTxt').textContent = interrupted ? 'Resume last save' : had ? 'Tap to continue' : 'Tap to begin';
-if (had) {
-  $('#start').classList.add('returning'); $('#contName').textContent = P.name || 'Wanderer';
-  $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
-}
-const HERO_SUB = ['Your own colours', 'Quiet blade · Cryo', 'Field scholar · Hydro', 'Bright spark · Pyro', 'Storm dancer · Electro', 'Steady heart · Anemo', 'Night walker · Pyro'];
-function heroCards() { // each hero's portrait on their card; models arrive a moment after the page, so this is called again until all are drawn
-  if (!r3) return; [...$('#optAvatar').children].forEach((b, i0) => { const i = i0 + 1; let c = b.querySelector('canvas'); if (!c) { b.innerHTML = `<canvas width="192" height="248"></canvas><b>${b.textContent}</b><small>${HERO_SUB[i]}</small>`; c = b.querySelector('canvas'); } face(c, { ...P.look, avatar: i }, { bust: 1 }); });
-}
-function stage(pick) { const st = $('#start'); st.classList.toggle('pick', pick); st.classList.toggle('gate', !pick); $('#saves').hidden = true; $('#helpPop').hidden = true; if (pick) { heroCards(); const on = $('#optAvatar .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); } sfx('ui'); }
-$('#editLook').addEventListener('click', e => { e.stopPropagation(); stage(true); });
-$('#pickBack').addEventListener('click', e => { e.stopPropagation(); stage(false); });
-$('#bHelp').addEventListener('click', () => { const h = $('#helpPop'); h.hidden = !h.hidden; $('#saves').hidden = true; sfx('ui'); });
-$('#start').addEventListener('click', e => { // the gate: a tap anywhere begins
-  const st = $('#start'); if (!st.classList.contains('gate')) return; if (e.target.closest('.tbar, .spop, .sheet, #editLook')) return;
-  if (!$('#saves').hidden || !$('#helpPop').hidden) { $('#saves').hidden = true; $('#helpPop').hidden = true; return; }
-  if (had) $('#enter').click(); else stage(true);
-});
-$('#shuffle').addEventListener('click', () => { // a random look, and the chips follow
-  for (const [sel, field, items] of OPTS) { if (field !== 'avatar') continue; const i = Math.floor(Math.random() * items.length); P.look = { ...P.look, [field]: items[i].v }; [...$(sel).children].forEach((x, k) => x.classList.toggle('on', k === i)); }
-  P.scarf = P.look.scarf; heroArt = avatar(P.look); pvT = 0; sfx('ui'); $('#creator').classList.add('vrm');
-});
-/* save slots: three journeys kept side by side, picked on the title screen, with a backup you can copy out and paste back */
-let slotArm = 0;
-function renderSaves() {
-  const rd = i => { try { return JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); } catch { return null; } };
-  $('#saves').innerHTML = [1, 2, 3].map(i => { const d = rd(i), cur = i === SLOT;
-    return `<div class="slotc ${cur ? 'cur' : ''} ${d ? '' : 'empty'}"><i>${i}</i><div><b>${d ? jesc(d.name || 'Wanderer') : 'Empty slot'}</b><small>${d ? `Lv ${d.lvl || 1} · Floor ${d.floor || 1} · Day ${d.day || 1}` : 'Start a new journey here'}</small></div>${cur ? '<em>Playing</em>' : `<button data-slot-go="${i}">${d ? 'Load' : 'New'}</button>`}${d ? `<button class="del" data-slot-del="${i}" aria-label="Delete slot ${i}">${slotArm === i ? 'Sure?' : '🗑'}</button>` : ''}</div>`; }).join('') +
-    `<details class="backup"><summary>Backup this journey</summary><p>Copy the code somewhere safe. Paste a code here to bring a journey back into slot ${SLOT}.</p><textarea id="saveCode" placeholder="Paste a backup code here…"></textarea><div class="srow"><button data-save-copy>Copy my code</button><button data-save-load>Restore from code</button></div></details>`;
-}
-$('#bSaves').addEventListener('click', () => { const s = $('#saves'); s.hidden = !s.hidden; $('#helpPop').hidden = true; slotArm = 0; if (!s.hidden) renderSaves(); sfx('ui'); });
-$('#saves').addEventListener('click', e => { const t = e.target, go = t.closest('[data-slot-go]'), del = t.closest('[data-slot-del]');
-  if (go) { localStorage.setItem('pocketrealms.slot', go.dataset.slotGo); location.href = location.pathname + location.search; return; }
-  if (del) { const i = +del.dataset.slotDel; if (slotArm !== i) { slotArm = i; renderSaves(); return; } localStorage.removeItem(slotKey(i)); VAULT.forget(slotKey(i)); if (i === SLOT) { location.href = location.pathname + location.search; return; } slotArm = 0; renderSaves(); return; }
-  if (t.closest('[data-save-copy]')) { const raw = localStorage.getItem(SAVE_KEY); if (!raw) { toastStart('Nothing saved in this slot yet.'); return; } const code = 'PR1:' + btoa(unescape(encodeURIComponent(raw))); $('#saveCode').value = code; $('#saveCode').select(); (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toastStart('Backup code copied.'), () => toastStart('Code is in the box. Copy it from there.')); return; }
-  if (t.closest('[data-save-load]')) { try { const v = $('#saveCode').value.trim(); if (!v.startsWith('PR1:')) throw 0; const raw = decodeURIComponent(escape(atob(v.slice(4)))), d = JSON.parse(raw); if (!d || typeof d !== 'object' || !d.inv || typeof d.inv !== 'object' || raw.length > 3e6) throw 0; /* a backup code is checked before it replaces a save (as the Mustang log does): the numbers a save cannot work without must be real numbers */ for (const k of ['x', 'y', 'hp', 'maxHp', 'lvl']) if (!Number.isFinite(d[k])) throw 0; if (d.lvl < 1 || d.lvl > 999 || d.maxHp < 1 || d.maxHp > 1e6) throw 0; for (const k in d.inv) if (!Number.isFinite(+d.inv[k])) throw 0; localStorage.setItem(SAVE_KEY, raw); location.href = location.pathname + location.search; } catch { toastStart('That code doesn’t look right.'); } }
-});
-{ const k = $('#kick'), v = /PocketRealms v([\d.]+)/.exec(VERSION_LINE); if (k && v) k.textContent = 'PocketRealms · v' + v[1].replace(/\.0$/, ''); } /* the start screen shows the real version */
-function toastStart(m) { const k = $('#kick'); k.dataset.t ||= k.textContent; k.textContent = m; clearTimeout(toastStart.t); toastStart.t = setTimeout(() => { k.textContent = k.dataset.t; }, 2600); }
-$('#bSnd').addEventListener('click', () => { setMuted(!isMuted()); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; }); $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on';
-const contAv = $('#contAv').getContext('2d');
-const pv = $('#preview'), pvx = pv.getContext('2d');
-let pvT = 0;
-function preview(dt) { // the creator preview turns on the spot and walks, so you see every side of your avatar
-  pvT += dt; const dir = ['down', 'right', 'up', 'left'][Math.floor(pvT / 1.6) % 4], f = [1, 2, 3, 2][Math.floor(pvT * 7) % 4];
-  pvx.clearRect(0, 0, pv.width, pv.height); pvx.imageSmoothingEnabled = false; pvx.drawImage(heroArt[dir][f], 0, 0);
-  if (r3 && $('#start').classList.contains('pick') && (preview.n = (preview.n || 0) + dt) > 0.8) { preview.n = 0; heroCards(); }
-  if (had) { contAv.clearRect(0, 0, 24, 31); contAv.drawImage(heroArt.down[[1, 2, 1, 3][Math.floor(pvT * 3) % 4] ], 0, 0); }
-}
+journey.pendingDraft = !had;
+const interrupted = journey.interrupted;
+P.look = { ...P.look, avatar: journey.avatar };
+P.scarf = P.look.scarf;
+P.name = journey.name || 'Wanderer-' + net.id.slice(0, 3);
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world
   const c = $('#dive'), x = c.getContext('2d'), W = c.width = Math.max(120, VW), H = c.height = Math.max(200, VH);
   c.style.imageRendering = 'pixelated'; c.classList.remove('out'); c.classList.add('on'); sfx('dive');
@@ -5627,12 +5564,8 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
   };
   requestAnimationFrame(frame);
 }
-$('#enter').addEventListener('click', () => {
-  unlock();
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-  P.name = ($('#name').value || '').trim().slice(0, 14) || 'Wanderer-' + net.id.slice(0, 3);
-  heroArt = avatar(P.look);
-  $('#start').classList.remove('on'); renderInv(); renderQuest();
+function beginJourney() {
+  renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
     if (!nq().done.s1 && !nq().on.s1) setTimeout(() => { const n = npcs.find(n => n.id === 'ilsa'); if (n && started && !talkNpc && !overlayOpen() && !P.dead && dist(n, P) < 160) { P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x)); openTalk(n); } }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800); // a new diver: Ilsa stops you on the plaza
@@ -5649,13 +5582,7 @@ $('#enter').addEventListener('click', () => {
   };
   const calm = interrupted || QS.has('boss') || QS.has('nodive') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm) go(); else dive(go);
-});
-if (QS.has('boss')) setTimeout(() => { $('#enter').click(); summonBoss(); }, 400);
-
-/* start screen backdrop: the camera drifts over the land while snow (or ash) falls */
-function attract(dt) {
-  const tx = P.x + Math.sin(time * 0.11) * 70, ty = P.y - 10 + Math.sin(time * 0.17 + 1) * 46, k = 1 - Math.exp(-dt * 1.5);
-  cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  if (QS.has('boss')) summonBoss();
 }
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
@@ -5680,14 +5607,17 @@ const G3 = { interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide,
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
 { const tips = ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
   $('#bootTip').textContent = tips[(Math.random() * tips.length) | 0]; }
+$('#slowHero').onclick = () => { BOOT.skip = true; };
 function bootTick() {
   if (BOOT.done) return; const el = $('#boot'), el2 = $('#bootFill'), msg = $('#bootMsg'), t = (performance.now() - BOOT.t0) / 1000;
   const bar = el2.parentElement;
   const hero = r3?.heroReady?.();
   if (hero) BOOT.frames++;
   const lp = Math.max(0,Math.min(1,r3?.loadP?.() || 0));
-  const ready = !!r3 && (BOOT.frames >= 3 || t > 20);
-  // Milestones, not a byte count. Never advance to the title without a renderer.
+  if (r3 && !hero && t > 20) $('#slowHero').hidden = false;
+  if (hero || BOOT.skip) $('#slowHero').hidden = true;
+  const ready = !!r3 && (BOOT.frames >= 3 || BOOT.skip);
+  // Milestones, not a byte count. Never start play without a renderer.
   const goal = ready ? 100 : !r3 ? 20 : hero ? 94 : 45 + Math.round(40*lp);
   const m = ready ? 'Ready to explore' : !r3 ? 'Preparing the islands' : hero ? 'Lighting the coast' : 'Loading your hero';
   if (msg.textContent !== m) msg.textContent = m;
@@ -5697,7 +5627,7 @@ function bootTick() {
   }
   if (ready) {
     BOOT.done = true;
-    setTimeout(() => { el.classList.add('out'); $('#start').classList.add('ready'); }, 260);
+    setTimeout(() => { el.classList.add('out'); beginJourney(); }, 260);
     return;
   }
   requestAnimationFrame(bootTick);
@@ -5791,7 +5721,7 @@ function runFrame(now) {
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
     if (now >= miniAt) { drawMini(); miniAt = now + (touchUI ? 65 : 0); }
-  } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open') && now >= avatarAt) {
+  } else { time += frame; net.tick(frame); if (started && $('#bag').classList.contains('open') && now >= avatarAt) {
     drawMenuAvatar(.1); avatarAt=now+100;
   } }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
@@ -5825,4 +5755,3 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   world.sitesCleared = n; }
 clearSites();
 window.__game = { RELAY, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

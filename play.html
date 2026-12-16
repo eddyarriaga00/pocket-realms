@@ -40,6 +40,7 @@
 </style>
 <link rel="stylesheet" href="css/coast.css">
 <link rel="stylesheet" href="css/relay.css">
+<link rel="stylesheet" href="css/title.css">
 </head>
 <body class="r3d">
 <div id="boot" aria-live="polite">
@@ -53,6 +54,7 @@
     <header><span id="bootMsg">Opening your save</span><span id="bootPct" aria-hidden="true">…</span></header>
     <div class="bbar" role="progressbar" aria-labelledby="bootMsg" aria-valuemin="0" aria-valuemax="100"><i id="bootFill"></i></div>
   </div>
+  <button hidden id="slowHero">Play while the hero loads</button>
   <p class="btip" id="bootTip"></p>
 </div>
 <canvas id="ui"></canvas>
@@ -191,37 +193,43 @@
   <div id="mcard" class="mcard" hidden></div>
 </div>
 
-<div id="start" class="screen on gate">
-  <div class="tbar">
-    <button id="bSaves" type="button">Saves</button><button id="bSnd" type="button">♪ Sound on</button><button id="bHelp" type="button">How to play</button>
-  </div>
-  <header class="logo">
-    <i class="orn" aria-hidden="true"></i>
-    <h1>Pocket<em>Realms</em></h1>
-    <p>The Lantern Coast</p>
-  </header>
-  <div class="gatefoot">
-    <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
-    <button id="tapGo" class="tap" type="button"><i aria-hidden="true"></i><span id="tapTxt">Tap to begin</span></button>
-    <button id="editLook" class="link" type="button">Change hero or name</button>
-    <p class="kick" id="kick">PocketRealms</p>
-  </div>
-  <div class="sheet" id="pickSheet">
-    <div class="shead"><button id="pickBack" type="button" aria-label="Back">‹</button><b>Choose your hero</b><button id="shuffle" type="button" aria-label="Random hero">⟳</button></div>
-    <div id="optAvatar" class="heroes"></div>
-    <div class="creator vrm" id="creator">
-      <div class="row cl"><span>Hair</span><div id="optStyle" class="chips"></div></div>
-      <div class="row cl"><span>Colour</span><div id="optHair" class="sw"></div></div>
-      <div class="row cl"><span>Eyes</span><div id="optEye" class="sw"></div></div>
-      <div class="row cl"><span>Coat</span><div id="optCoat" class="sw"></div></div>
-      <div class="row cl"><span>Scarf</span><div id="scarves" class="sw"></div></div>
-    </div>
-    <label id="nameRow"><span>Name</span><input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer"></label>
-    <button id="enter" class="begin" type="button">Begin journey</button>
-  </div>
-  <div id="saves" class="spop" hidden></div>
-  <div id="helpPop" class="spop" hidden>
-    <b class="sph">How to play</b>
+<div id="start" class="on">
+  <section id="landing">
+    <nav><button id="bSaves">❖ &nbsp;Saves</button><button id="bSnd"></button><button id="bHelp">How to play</button></nav>
+    <header><span>✧</span><h1>Pocket<em>Realms</em></h1><small>The Lantern Coast</small></header>
+    <div class="vista"><img id="coverHero" alt=""></div>
+    <footer>
+      <small id="chapter"></small>
+      <h2 id="contName"></h2><p id="contSub"></p>
+      <button id="tapGo" class="launch"><span id="tapTxt"></span></button>
+      <button id="editLook">Edit hero &amp; name</button>
+      <div id="kick"></div>
+    </footer>
+  </section>
+  <section id="creator" hidden>
+    <nav><button id="pickBack">‹ Back</button><small id="pickSlot"></small><button id="shuffle">Shuffle</button></nav>
+    <h2>Choose your hero</h2>
+    <div id="optAvatar"></div>
+    <p id="heroRole" aria-live="polite"></p>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer" enterkeyhint="done">
+    <button id="enter" class="launch"></button>
+  </section>
+  <section id="saves" hidden>
+    <nav><button data-back>‹ Back</button><small>Journeys</small></nav>
+    <h2>Save slots</h2>
+    <div id="journeys"></div>
+    <details><summary>Backup &amp; restore</summary>
+      <label for="targetSlot">Save slot</label>
+      <select id="targetSlot"><option value="1">01</option><option value="2">02</option><option value="3">03</option></select>
+      <textarea id="saveCode" placeholder="Paste a backup code" aria-label="Backup code"></textarea>
+      <button id="copyCode">Copy code</button> <button id="restoreCode">Restore</button>
+      <p role="status" id="codeStatus"></p>
+    </details>
+  </section>
+  <section id="helpPop" hidden>
+    <nav><button data-back>‹ Back</button><small>Field guide</small></nav>
+    <h2>How to play</h2>
     <table>
       <tr><td>Move</td><td>drag on the left side; push to the rim, or tap Sprint, to run</td></tr>
       <tr><td>Drive</td><td>Steer with the stick. Hold Gas or Boost, Brake to stop, keep holding to reverse. Adjust steering in Settings. On a standard gamepad use RT for gas and LT to brake.</td></tr>
@@ -238,8 +246,7 @@
     <p>Follow the objective chip. Make camp, get through the night, level up to learn new skills, and beat the district boss to open the next gate.</p>
     <p class="kb">Keyboard: WASD, Space attack, Shift (tap to dash, hold to sprint), X jump, 1 to 5 skills, Q burst, E action, P phone, B backpack, M map. Click the world for mouse look. Left-handed layout, camera speed and more: Phone, Settings.</p>
     <a href="./" class="back">About the game</a>
-  </div>
-  <canvas id="contAv" width="24" height="31" hidden></canvas><canvas id="preview" width="24" height="31" hidden></canvas>
+  </section>
 </div>
 
 <div id="dead" class="screen">

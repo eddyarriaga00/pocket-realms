@@ -82,8 +82,8 @@ const STYLE = { pyro: 'Ember Cuts', hydro: 'Riverflow', electro: 'Thunder Step',
 export const talentCost = L => ({ coin: 60 * L, essence: Math.ceil(L * 1.5) });
 
 export function initParty(api) {
-  const { P, sfx, burst, ring, float, toast, portrait, onSwap, blocked } = api;
-  let cd = 0, key = '', shots = {};
+  const { P, sfx, burst, ring, float, toast, onSwap, blocked } = api;
+  let cd = 0, key = '';
   const cur = () => P.look.avatar | 0;
   function list() {
     if (!Array.isArray(P.party) || !P.party.length) { const me = cur() || 4; P.party = [me, ...[3, 2, 1, 5, 6, 4].filter(i => i !== me)].slice(0, 4); }
@@ -126,13 +126,13 @@ export function initParty(api) {
   function setSlot(slot, id) { const L = list(); if (!HEROES[id]) return; const j = L.indexOf(id); if (j >= 0) L[j] = L[slot]; L[slot] = id; key = ''; resoCheck(); }
 
   // the column on the HUD: a portrait per hero, the active one lifted and ringed, a sigil in its element's colour
-  let retry = 0;
-  function shot(id) { if (!shots[id]) { try { const c = portrait(id); if (c) shots[id] = c.toDataURL('image/png'); } catch (e) { /* the model isn't loaded yet */ } } return shots[id] || ''; }
+  // Shared with the title. A HUD icon must never fetch a full 3D model.
+  function shot(id) { return 'icons/hero-' + id + '.webp'; }
   function hud(elm, hide, dt) {
     if (!hide && cur() && (bondT += dt) >= 12) { bondT = 0; bond(1); }
-    if (!elm) return; if (cd > 0) cd -= dt; if ((retry -= dt) <= 0) { retry = 1.5; if (list().some(i => !shots[i])) key = ''; }
+    if (!elm) return; if (cd > 0) cd -= dt;
     const vis = !hide && (cur() > 0); elm.hidden = !vis; if (!vis) return;
-    const L = list(), k = L.join(',') + '|' + cur() + '|' + Math.ceil(Math.max(0, cd) * 4) + '|' + L.map(i => shots[i] ? 1 : 0).join('');
+    const L = list(), k = L.join(',') + '|' + cur() + '|' + Math.ceil(Math.max(0, cd) * 4);
     if (k === key) return; key = k; resoCheck();
     elm.innerHTML = L.map((id, i) => { const h = HEROES[id], c = EL_COL[h.el], on = id === cur(), src = shot(id);
       return `<button class="pty${on ? ' on' : ''}" data-hero="${id}" style="--c:${c}" aria-label="Swap to ${h.name}, ${EL_NAME[h.el]}"><i>${src ? `<img src="${src}" alt="">` : h.name[0]}</i><em>${i + 1}</em><b></b>${cd > 0 && !on ? '<s></s>' : ''}</button>`; }).join('');

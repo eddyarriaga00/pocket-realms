@@ -10,11 +10,12 @@ const assert=require('node:assert/strict');
     p.on('framenavigated',f=>{if(f===p.mainFrame())loads++});
     p.setDefaultTimeout(150000);
     await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive',{waitUntil:'domcontentloaded'});
-    await p.waitForFunction(()=>!!window.__r3);
+    await p.click('#tapGo');
+    await p.click('#enter');
+    await p.waitForFunction(()=>window.__r3 && JSON.parse(render_game_to_text()).started);
     await p.evaluate(()=>{
       const g=__game;
       g.P.stats.nq ||= {on:{},done:{}};
-      document.querySelector('#enter').click();
       window.frames3d=0;
       const render=__r3.render;
       __r3.render=(...a)=>{frames3d++; return render(...a)};

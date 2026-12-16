@@ -9,13 +9,14 @@ const { chromium } = require('playwright');
     await p.route('**/world3d.js*', r => r.fulfill({contentType:'text/javascript', body:'export function createR3D(){return new Promise(()=>{})}'}));
     await p.route('**/game.js*', async r => {
       const res = await r.fetch();
-      await r.fulfill({response:res, body:await res.text() + '\nwindow.testRelay={ROOM,roomBuildings,blocked,enterCar,exitCar,carHurt,useAction,use,markOf,openPhone,closePhone,phoneLaunch,clock,setMark,checkRegion,save,load};'});
+      await r.fulfill({response:res, body:await res.text() + '\nbeginJourney();window.testRelay={ROOM,roomBuildings,blocked,enterCar,exitCar,carHurt,useAction,use,markOf,openPhone,closePhone,phoneLaunch,clock,setMark,checkRegion,save,load};'});
     });
     await p.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html?nodive',{waitUntil:'domcontentloaded'});
+    await p.click('#tapGo');
+    await p.click('#enter');
     await p.waitForFunction(()=>!!window.testRelay);
     await p.evaluate(()=>{
       document.querySelector('#boot').style.display='none';
-      document.querySelector('#enter').click();
       testRelay.openPhone();
       document.querySelector('[data-app=relay]').click();
       window.check=(ok,msg)=>{if(!ok)throw Error(msg)};

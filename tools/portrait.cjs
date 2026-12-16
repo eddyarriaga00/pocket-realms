@@ -9,14 +9,15 @@ const assert=require('node:assert/strict');
     await p.route('**/world3d.js*',r=>r.fulfill({contentType:'text/javascript',body:'export function createR3D(){return new Promise(()=>{})}'}));
     await p.route('**/game.js*',async r=>{
       const res=await r.fetch();
-      await r.fulfill({response:res,body:await res.text()+'\nwindow.testControls={readKeys};'});
+      await r.fulfill({response:res,body:await res.text()+'\nbeginJourney();window.testControls={readKeys};'});
     });
     await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
     const f=p.frames().find(frame=>frame.parentFrame());
+    await f.click('#tapGo');
+    await f.click('#enter');
     await f.waitForFunction(()=>window.testControls);
     await f.evaluate(()=>{
       document.querySelector('#boot').style.display='none';
-      document.querySelector('#enter').click();
     });
     const screen=()=>p.locator('iframe').boundingBox();
     let box=await screen();

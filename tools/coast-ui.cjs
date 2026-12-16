@@ -9,14 +9,15 @@ const { chromium } = require('playwright');
     await p.route('**/world3d.js*', r => r.fulfill({contentType:'text/javascript', body:'export function createR3D(){return new Promise(()=>{})}'}));
     await p.route('**/game.js*', async r => {
       const res = await r.fetch();
-      await r.fulfill({response:res, body:await res.text() + '\nwindow.testCoast={mapRoute,gpsTick,checkRegion,save,load};'});
+      await r.fulfill({response:res, body:await res.text() + '\nbeginJourney();window.testCoast={mapRoute,gpsTick,checkRegion,save,load};'});
     });
     await p.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html?nodive',{waitUntil:'domcontentloaded'});
+    await p.click('#tapGo');
+    await p.click('#enter');
     await p.waitForFunction(()=>!!window.testCoast);
     console.log(await p.evaluate(() => {
       const g=__game, t=window.testCoast, key='pocketrealms.save.v2';
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};
-      document.querySelector('#enter').click();
       t.save();
       const old=JSON.parse(localStorage.getItem(key));
       delete old.stats.coastAtlas;
