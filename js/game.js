@@ -1,5 +1,5 @@
 import {initRelay} from './relay.js';
-import { Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
+import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import { front, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { travelMode, directMode, routeTolerance, etaSeconds, profileGrid, driveInput, advanceRoute, nextTurn } from './navigation.js';
@@ -119,7 +119,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.16.0';
+const VERSION_LINE = 'PocketRealms v2.17.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -258,7 +258,7 @@ const QUESTS = [
   { text: 'Craft a Stone Pick', goal: 1, prog: () => P.pick ? 1 : 0, xp: 30, tip: 'Phone → Backpack → Craft → Stone Pick.' },
   { text: 'Mine 3 iron in the crags', goal: 3, prog: () => P.stats.got.iron || 0, xp: 40, tip: 'Orange-speckled rocks, up in the grey crags.', target: 'ore' },
   { text: 'Forge the Iron Blade', goal: 1, prog: () => P.blade >= 3 ? 1 : 0, xp: 50, tip: 'Phone → Backpack → Craft → Iron Blade.' },
-  { text: 'Ring the bell and drive back the Hollow', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'The bell is by the shrine. Bring friends.', target: 'bell' },
+  { text: 'Ring the bell and drive back the Hollow', goal: 1, prog: () => P.bossKills, xp: 120, tip: 'Ring the bell by the shrine, then head beyond the green zone.', target: 'bell' },
   { text: 'Forge the Stormglass Blade', goal: 1, prog: () => P.blade >= 4 ? 1 : 0, xp: 100, tip: 'Needs the Hollow’s charm.' },
   { text: 'Climb the Ascent Gate to Floor 2', goal: 1, prog: () => P.maxFloor >= 2 ? 1 : 0, xp: 80, tip: 'The stone arch by the shrine. It opened when the Hollow fell.', target: 'gate' },
   { text: 'Put out 3 ember sprites', goal: 3, prog: () => P.stats.embers, xp: 60, tip: 'Living sparks drift through Ashgrove. Dodge the fireballs.', target: 'ember' },
@@ -1421,6 +1421,15 @@ function botArt(b) { // simulated players fire a whirl of their own now and then
 let introT = 0;
 function summonBoss(why) {
   if (boss) return;
+  // The story bell stays by the shrine. Its fight starts on open ground.
+  if (warded() || nearWard(P.x,P.y,5)) {
+    clock.hollowAt=time+2;
+    const gate=gateAt();
+    if(gate && !markOf())setMark({x:gate.x/T,y:gate.y/T,label:'Beyond the ward',bell:true});
+    toast('Bell answered. Head beyond the green boundary to start the fight.',3400);
+    return;
+  }
+  if(markOf()?.bell)setMark(null);
   const stag = FLOOR === 2, name = FLOORS[FLOOR].boss;
   const hp = stag ? 460 + P.stats.stags * 90 : FLOOR === 5 ? 1300 + (P.stats.lattice || 0) * 150 : FLOOR === 4 ? 900 + (P.stats.mirrors || 0) * 120 : FLOOR === 3 ? 640 + (P.stats.tides || 0) * 100 : 220 + P.bossKills * 60;
   let sx = P.x, sy = P.y - (stag ? 64 : 70);
@@ -1506,7 +1515,7 @@ function updateBoss(dt) {
   }
   if (b.kind === 'stag') return updateStag(dt);
   const tx = P.x + Math.sin(b.t * 0.4) * 30, ty = P.y - 30, d = Math.hypot(tx - b.x, ty - b.y), sp = b.rage ? 30 : 22;
-  if (d > 2 && !b.charge) { const ox = b.x, oy = b.y; b.x += (tx - b.x) / d * Math.min(d, sp * dt); b.y += (ty - b.y) / d * Math.min(d, sp * dt); if (cityFloor() && inCityPx(b.x, b.y, 2)) { b.x = ox; b.y = oy; } }
+  if (d > 2 && !b.charge) { const ox = b.x, oy = b.y; b.x += (tx - b.x) / d * Math.min(d, sp * dt); b.y += (ty - b.y) / d * Math.min(d, sp * dt); if (warded(b)) { b.x = ox; b.y = oy; } }
   for (const q of b.queue) q.t -= dt;
   while (b.queue.length && b.queue[0].t <= 0) b.queue.shift().fn();
   if (b.charge) { // the wind-up: a growing glow and a rising tone before anything is thrown
@@ -1540,7 +1549,7 @@ function updateStag(dt) {
     const d = b.dash; d.t -= dt; b.pose = 'lower';
     if (d.ph === 'tell') { b.run = 0; if (Math.random() < 0.5) parts.push({ x: b.x - b.face * 10, y: b.y, vx: -b.face * rand(10, 30), vy: -rand(5, 15), life: 0.4, max: 0.4, col: '#8a7a70', grav: 40, sz: 1 }); if (d.t <= 0) { d.ph = 'go'; d.t = 0.95; sfx('dash'); shake(0.2); } return; }
     const sp = 255, nx = b.x + Math.cos(d.a) * sp * dt, ny = b.y + Math.sin(d.a) * sp * dt; b.run = 1;
-    if (solidTile(world.tileAt(nx, ny)) || d.t <= 0) {
+    if (nearWard(nx,ny,0) || solidTile(world.tileAt(nx, ny)) || d.t <= 0) {
       b.dash = null; b.pose = 'stand'; b.run = 0; b.pant = 0.9; shake(0.3); burst(b.x + b.face * 16, b.y - 4, '#6e6158', 12, 50, 0.5);
       if (d.chain > 0) b.queue.push({ t: 0.35, fn: () => { if (boss) { boss.pant = 0; startCharge(d.chain - 1); } } });
       return;
@@ -3526,7 +3535,7 @@ const MENU = {
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
         <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
-        <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a keeper. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
+        <details><summary>🗺 Floors, bosses and lands</summary><p>Green boundaries on the map protect you from roaming monsters. Ring the bell by the shrine and travel five tiles beyond the boundary to start the boss fight. Return to safety to make the boss retreat. Each floor has a boss that rises every third night and a trial ring with four waves and a keeper. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
       <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
@@ -3603,7 +3612,7 @@ function spawnEnemies(dt) {
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
       const t = world.tileAt(x, y);
-      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || inCityPx(x, y, 4) || inHamletPx(x, y, 5) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, kind === 'hare' ? 1 : 3)) continue; /* the roads between towns stay clear */
+      if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearWard(x,y,4) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, kind === 'hare' ? 1 : 3)) continue; /* the roads between towns stay clear */
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
       const far = Math.hypot(x - world.spawn.x, y - world.spawn.y) / T, tier = kind === 'hare' ? 0 : far > 58 ? 2 : far > 34 ? 1 : 0; // the wilds get harder the further you walk from town
       for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && P.lvl >= 2 && Math.random() < 0.15) giveShield(e); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
@@ -3648,6 +3657,7 @@ function spawnEnemies(dt) {
   if (clock.night && clock.day >= 2 && near('wolf') === 0 && Math.random() < 0.12) tryAt('wolf', 2 + (clock.day > 4 ? 1 : 0));
 }
 function updateEnemies(dt) {
+  const protectedPlayer=warded();
   for (const e of enemies) {
     e.t += dt; e.hit = Math.max(0, e.hit - dt); if (e.wb || e.wbPart) { e.kx = e.ky = 0; continue; } // the world boss runs itself
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
@@ -3656,7 +3666,7 @@ function updateEnemies(dt) {
     if (e.stun > 0) { e.stun -= dt; continue; } // reeling from a broken shield
     if (e.stag > 0) { e.stag -= dt; continue; } // staggered: poise broken, wide open
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
-    let tgt = P.dead || (warded() && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
+    let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if (e.kind === 'slime') {
       e.hop -= dt; e.aim = !!(tgt && td < 110);
@@ -3836,7 +3846,7 @@ function updateFront(dt) {
 function updateClock(dt) {
   clock.t += dt / DAY;
   if (clock.t >= 1) {
-    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; chat('', 'The Hollow sank back at dawn.', 'sys'); }
+    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; if(markOf()?.bell)setMark(null); chat('', 'The Hollow sank back at dawn.', 'sys'); }
     if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
   }
@@ -3850,8 +3860,8 @@ function updateClock(dt) {
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
   }
-  if (clock.hollowAt && time > clock.hollowAt && !boss) { if (cityFloor() && (inCityPx(P.x, P.y, 2) || KON.inside || SUB.inside || HOME.inside || ROOM.inside)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
-  if (boss && cityFloor() && inCityPx(P.x, P.y, -1) && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The Hollow will not follow you into the city. It sinks back to wait past the kerb.', 3200); }
+  if (clock.hollowAt && time > clock.hollowAt && !boss) { if (warded() || nearWard(P.x,P.y,5)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
+  if (boss && warded() && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The boss retreats. Leave the safe zone to resume the fight.', 3200); }
   clock.night = night;
   updateFront(dt);
   if (!boss) music(clock.night ? 'night' : 'day');
@@ -3909,7 +3919,11 @@ function update(dt) {
 
   if (pdT > 0) { pdT -= dt; if (pdT <= 0) document.body.classList.remove('pdodge'); } if (pdCd > 0) pdCd -= dt; const fdt = foeDt(dt);
   updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); cityGuard(); updateEnemies(fdt); updateBots(dt);
-  if (boss) updateBoss(fdt);
+  if (boss) {
+    const x=boss.x,y=boss.y;
+    updateBoss(fdt);
+    if(boss && warded(boss)){boss.x=x;boss.y=y;}
+  }
   updateDoors(dt); if (roomsDirty) findRooms();
   for (const o of orbs) {
     o.x += o.vx * fdt; o.y += o.vy * fdt; o.life -= fdt; if (o.hz !== undefined) o.hz = Math.max(0.8, o.hz - o.dz * fdt);
@@ -4011,7 +4025,7 @@ function huntGround(kind) {
   const safeR = world.town ? world.town.r + 24 : 100, lim = N * T - 3 * T;
   for (let r = 11; r < 170; r += 4) for (let i = 0; i < 20; i++) {
     const a = i / 20 * 6.2832 + r, x = P.x + Math.cos(a) * r * T, y = P.y + Math.sin(a) * r * T; if (x < 3 * T || y < 3 * T || x > lim || y > lim) continue;
-    if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR + 3 * T || inCityPx(x, y, 7) || inHamletPx(x, y, 7) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, 4)) continue;
+    if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR + 3 * T || nearWard(x,y,6) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, 4)) continue;
     if (kind === 'hare') { const t = world.tileAt(x, y); if (t !== GRASS && t !== SNOW) continue; }
     return huntAt = { x, y, px: P.x, py: P.y, f: FLOOR, hunt: 1 };
   }
@@ -4212,7 +4226,7 @@ function draw() {
     }
   }
   if (trial) { const D = trialDef(), s = Math.floor(time - trial.start); label(ui.width / 2, ui.height * 0.345, `${D.name.toUpperCase()} · WAVE ${Math.min(D.waves.length + 1, Math.max(1, trial.wave))}/${D.waves.length + 1} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, FLOOR === 2 ? '#ffb347' : '#d9c2ff', 12); }
-  if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)), wait = cityFloor() && inCityPx(P.x, P.y, 2); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, wait ? `▲ ${FLOORS[FLOOR].boss.toUpperCase()} WAITS BEYOND THE CITY ▲` : `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
+  if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)), wait = warded() || nearWard(P.x,P.y,5); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, wait ? `▲ ${FLOORS[FLOOR].boss.toUpperCase()} WAITS OUTSIDE ▲` : `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
 }
 // the corners the HUD owns on a phone: the status block top left, the minimap and party column down the right. World
 // labels and speech bubbles that would land there are skipped, so names never sit on top of the portraits.
@@ -4455,8 +4469,7 @@ const WORK = initWork({ hospital: () => { const h = FLOOR === 1 && world.town &&
   spot: (lo, hi, from) => citySpot(lo, hi, from), bounties: () => BRAWL.bounties(), flying: () => PK.flying, heliUp: () => !P.car && !boss && !P.dead && PK.fly(true, true), padFree: (x, y) => { for (const [a, b] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4], [1.7, 1.7], [-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7]]) { const px = (x + a) * T, py = (y + b) * T, k = Math.floor(y + b) * N + Math.floor(x + a); if (!walkable(px, py) || world.tileAt(px, py) === STONE || (world.road && world.road[k]) || blocked(px, py, 6)) return false; } return true; }, ambush: (x, y) => !BRAWL.gang && BRAWL.ambush(x, y), dropCash: (x, y, v, wal) => MONEY.drop(x, y, v, wal), N, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, day: () => clock.day, carInfo: () => P.car, takeCar: () => { P.car = null; engine(false); radio(null); unstick(); },
   setMark: m => setMark(m), markOf: () => markOf(), routeInfo: () => MAP.route ? { m: mapMetres(routeLen(MAP.route)) } : null,
   inCar: () => !!P.car, carSpeed: () => P.car ? Math.abs(P.car.v) : 0, crashes: () => P.stats.crashes || 0,
-  spawnPest: (x, y, n) => { const out = []; for (let k = 0; k < n; k++) { const a = k / n * 6.28 + Math.random(), e = mkEnemy('slime', x + Math.cos(a) * 34, y + Math.sin(a) * 26, true); e.fromBoss = true; enemies.push(e); out.push(e); burst(e.x, e.y, '#7ff5c8', 8, 40); } return out; },
-  pestsLeft: arr => (arr || []).filter(e => !e.dead && enemies.includes(e)).length, npcAt: id => npcs.find(n => n.id === id) });
+  npcAt: id => npcs.find(n => n.id === id) });
 function citySpot(lo, hi, from) { // a random stretch of pavement in the city, between lo and hi tiles from you (or from a point)
   const C = world.town && world.town.city, fx = from ? from.x : P.x / T, fy = from ? from.y : P.y / T; let best = null; if (!C) return { x: fx + 6, y: fy };
   for (let k = 0; k < 400; k++) { const i = C.si + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT, j = C.sj + ((Math.random() * (C.EXT * 2 + 1)) | 0) - C.EXT; if (i < 0 || j < 0 || i >= N || j >= N || world.road[j * N + i] !== 4 || blocked((i + 0.5) * T, (j + 0.5) * T, 5)) continue;
@@ -4501,7 +4514,6 @@ function spireAt() {
 // happen at the Gate, a tear in the air out past the city's west kerb (Solo Leveling style), never on its streets
 let cityCutT = 0; function cityCut(dt) { // the first time you walk into downtown, the camera rises for a look at it
   if (P.stats.cutCity || FLOOR !== 1 || P.car || P.dead || boss || cine || busyUi() || document.body.classList.contains('cine') || !inCityPx(P.x, P.y, -4)) { cityCutT = 0; return; } cityCutT += dt; if (cityCutT > 1.2 && cutPlay('city')) P.stats.cutCity = 1; }
-function inHamletPx(x, y, pad = 0) { const Hs = world.town && world.town.hamlets; if (!Hs) return null; for (const h of Hs) if (Math.abs(x / T - h.i - 0.5) < 13 + pad && Math.abs(y / T - h.j - 0.5) < 10 + pad) return h; return null; } // the towns out on the island
 function inCityPx(x, y, pad = 0) { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si - 0.5) < C.EXT + 1 + pad && Math.abs(y / T - C.sj - 0.5) < C.EXT + 1 + pad; }
 const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }
@@ -4510,7 +4522,7 @@ function gateAt() {
   if (!cityFloor()) return null; if (GATE_AT.has(world)) return GATE_AT.get(world);
   const tr = world.trial, wb = WB.site; let at = null;
   for (let d = 640; d < 2400 && !at; d += 32) for (let k = 0; k < 40 && !at; k++) { const an = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.16, x = Math.round(world.spawn.x + Math.cos(an) * d), y = Math.round(world.spawn.y + Math.sin(an) * d * 0.85);
-    if (inCityPx(x, y, 6) || (tr && Math.hypot(tr.x - x, tr.y - y) < 300) || (wb && Math.hypot(wb.x - x, wb.y - y) < 260)) continue; if (gateGround(x, y)) at = { x, y }; }
+    if (nearWard(x,y,6) || (tr && Math.hypot(tr.x - x, tr.y - y) < 300) || (wb && Math.hypot(wb.x - x, wb.y - y) < 260)) continue; if (gateGround(x, y)) at = { x, y }; }
   GATE_AT.set(world, at); return at;
 }
 function gateGround(x, y) { // land under a 7-tile clearing, off the roads, with nothing solid or leafy right where the Gate stands
@@ -4532,15 +4544,14 @@ function sitTick(dt) { // on a bench: still, slowly healing, up again the moment
 }
 // Aozora blocks wild damage at impact, including attacks launched before crossing.
 // Street combat uses hurt directly. Rampage is a timed, player-started slime challenge.
-function warded(at = P) {
-  if(FLOOR!==1)return false;
-  if(inCityPx(at.x,at.y,1))return true;
-  for(const o of world.sites)if(Math.abs(at.x-o.x)<3.75*T && Math.abs(at.y-o.y-2*T)<6*T)return true;
-  return false;
+function warded(at=P) {
+  if(at===P && (KON.inside || SUB.inside || HOME.inside || ROOM.inside))return true;
+  return !!world.wards.at(at.x/T,at.y/T);
 }
+const nearWard=(x,y,pad)=>!!world.wards.at(x/T,y/T,pad);
 function wildHit(n, x, y) { if (!warded()) hurt(n, x, y); }
 function cityGuard() {
-  if (FLOOR !== 1 || !cityFloor()) return;
+  if (!cityFloor()) return;
   for (const e of enemies) {
     if (e.dead || e.gang || e.kind === 'hare' || e.trial || e.ramp || e.spire || e.rift || e.wb || e.wbPart || !warded(e)) continue;
     if (e.raid && gateAt()) {
@@ -5252,6 +5263,7 @@ function drawMini() {
   const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
+  drawWard(x,world.wards.zones,toC,z,D,true);
   if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,1.5*D,'#ffc3fd',[2*D,3*D]);
   pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
   const rs = RACE.state(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
@@ -5308,15 +5320,16 @@ function drawBigMap() {
   x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, H);
   const [ox, oy] = toC(0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(mapBase(), ox, oy, N * z, N * z);
   x.drawImage(mapFog(), ox, oy, N * z, N * z);
-  if (FLOOR === 1 && world.town?.city) {
-    const city = world.town.city, radius=city.EXT+2;
-    // The city's public street plan stays legible under exploration fog.
-    const [cx,cy]=toC(city.si+.5-radius,city.sj+.5-radius);
-    x.save(); x.beginPath(); x.rect(cx,cy,2*radius*z,2*radius*z); x.clip();
-    x.drawImage(mapBase(),ox,oy,N*z,N*z); x.restore();
-    drawWard(x,city,toC,z,D);
-    streetLabels(x,city,toC,V.z,D,WORK.street);
+  // Public streets stay visible under fog, with one clipped repaint.
+  x.save(); x.beginPath();
+  for(const zone of world.wards.zones){
+    const [cx,cy]=toC(zone.x-zone.rx,zone.y-zone.ry);
+    x.rect(cx,cy,2*zone.rx*z,2*zone.ry*z);
   }
+  x.clip(); x.drawImage(mapBase(),ox,oy,N*z,N*z); x.restore();
+  if(V.z>=5)drawBlocks(x,world,toC,z,D);
+  drawWard(x,world.wards.zones,toC,z,D);
+  if(FLOOR===1 && world.town?.city)streetLabels(x,world.town.city,toC,V.z,D,WORK.street);
   if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,2.4*D,'#ffadf1',[2*D,5*D]);
   // region names: serif, white on a soft shadow; faint when zoomed in close
   const disc = discList(); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -5343,7 +5356,7 @@ function drawBigMap() {
     }
     if (p[0] === 'mark') { const t = performance.now() / 1000, pr = (t % 1.6) / 1.6; x.strokeStyle = `rgba(143,233,220,${1 - pr})`; x.lineWidth = 2 * D; x.beginPath(); x.arc(X, Y, s * (0.5 + pr * 0.8), 0, 7); x.stroke(); }
     if (sel) { const t = performance.now() / 1000; x.strokeStyle = '#fff'; x.lineWidth = 2.6 * D; x.beginPath(); x.arc(X, Y, s * (0.66 + Math.sin(t * 5) * 0.04), 0, 7); x.stroke(); x.strokeStyle = 'rgba(255,106,213,.9)'; x.lineWidth = 1.6 * D; x.beginPath(); x.arc(X, Y, s * 0.8, 0, 7); x.stroke(); }
-    x.drawImage(im, X - s / 2, Y - s / 2); if (p[3] && (sel || p[4] >= 3 || V.z >= 9 && p[4] >= 1 || V.z >= 16)) labels.push({ X, Y, s, l: p[3], prio: sel ? 9 : p[4] }); }
+    x.drawImage(im, X - s / 2, Y - s / 2); if (p[3] && (sel || p[4] >= 3 || V.z >= 9 && p[4] >= 1 || V.z >= 16)) labels.push({ X, Y, s, l: p[0]==='heli' && !sel ? p[3].replace('Helipad: ','').replace(' (hire a helicopter)',' · Helipad') : p[3], prio: sel ? 9 : p[4] }); }
   playerMark(x, PX, PY, D * 1.25);
   x.font = `700 ${Math.round(11.5 * D)}px ui-rounded, system-ui, sans-serif`; x.textAlign = 'left'; const used = [[PX - 14 * D, PY - 14 * D, 28 * D, 28 * D]];
   for(const {X,Y,s} of placed) used.push([X-s/2,Y-s/2,s,s]);
@@ -5367,7 +5380,7 @@ function mapCard(pin) {
     const secs = etaSeconds(mobility(),len);
     const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
     el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? mobility() + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
-  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail　 Gold · quest　 Mint · GPS</small></div>`; el.hidden = false;
+  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail　 Gold · quest　 Mint line · GPS　 Green border · safe</small></div>`; el.hidden = false;
 }
 { const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
   const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; };
@@ -5665,7 +5678,7 @@ const G3 = { interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide,
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
-{ const tips = ['Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
+{ const tips = ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
   $('#bootTip').textContent = tips[(Math.random() * tips.length) | 0]; }
 function bootTick() {
   if (BOOT.done) return; const el = $('#boot'), el2 = $('#bootFill'), msg = $('#bootMsg'), t = (performance.now() - BOOT.t0) / 1000;
@@ -5741,7 +5754,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
-  relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  safeZone:warded(),relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 function loop(now) {

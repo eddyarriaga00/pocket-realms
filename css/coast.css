@@ -101,8 +101,18 @@ body.r3d #start #name{font-size:16px;background:#0a1431;border-color:#7187af}
  #boot *,#start *,#phone *{animation:none!important;transition:none!important}
 }
 @media(orientation:portrait){
- #map:has([data-cat="coast"].on) .mzoom{top:calc(var(--st,0px) + 115px);flex-direction:row;gap:4px;transform:none}
+ #map .mzoom{top:calc(var(--st,0px) + 115px);flex-direction:row;gap:4px;transform:none}
 }
 @media(orientation:portrait) and (max-width:370px){
- #map:has([data-cat="coast"].on) .mzoom{top:auto;bottom:calc(var(--sb,0px) + 124px)}
+ #map .mzoom{top:auto;bottom:calc(var(--sb,0px) + 124px)}
+}
+
+/* Same portrait scene on a mouse display. Side margins contain no controls. */
+body.portrait-stage{
+  display:grid;place-items:center;width:100vw;height:100dvh;overflow:hidden;
+  background:radial-gradient(ellipse at 48% 10%,#254058 0%,#121e38 49%,#070c1c 100%);
+}
+.portrait-stage iframe{
+  width:min(100vw,56.25dvh);height:100dvh;border:none;display:block;
+  box-shadow:0 0 0 1px #abefe321,0 0 80px #020818a8;
 }

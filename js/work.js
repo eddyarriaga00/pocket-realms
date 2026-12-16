@@ -1,7 +1,7 @@
 // Work and the GPS: shifts you pick up on your phone (courier, taxi, ramen runs, street patrol), every stop marked on the map,
 // and turn-by-turn directions along Aozora's streets. Pay grows with your rank in each job.
 export function initWork(api) {
-  const { P, $, esc, sfx, toast, banner, chat, give, gainXP, addGp, save, cash, T, city, spot, setMark, markOf, routeInfo, inCar, carSpeed, crashes, spawnPest, pestsLeft, npcAt, phoneBadge, SOC } = api;
+  const { P, $, esc, sfx, toast, banner, chat, give, gainXP, addGp, save, cash, T, city, spot, setMark, markOf, routeInfo, inCar, carSpeed, crashes, npcAt, phoneBadge, SOC } = api;
 
   const JOBS = {
     courier: { name: 'Courier', ic: '📦', col: '#4f9dff', stops: 3, pay: 12, xp: 18, blurb: 'Collect parcels from shops and drop them across town. On foot, or faster by car.' },
@@ -10,7 +10,7 @@ export function initWork(api) {
     haul: { name: 'Long haul', ic: '🚚', col: '#b58cff', stops: 2, pay: 34, xp: 40, blurb: 'A crate from the city out to one of the island towns, and one back. A long road: take a car or the bike.' },
     air: { name: 'Air taxi', ic: '🛩️', col: '#ff6ad5', stops: 2, pay: 45, xp: 46, blurb: 'Fly passengers between the island’s helipads. The helicopter is on the house while you are on shift.' },
     medic: { name: 'Paramedic', ic: '🚑', col: '#ff6a8a', stops: 3, pay: 30, xp: 34, car: true, timed: true, blurb: 'Race to casualties across the city and get them to Aozora General before the clock runs out. Every crash costs them time.' },
-    patrol: { name: 'Street patrol', ic: '🔦', col: '#45cf9c', stops: 3, pay: 24, xp: 30, blurb: 'Walk the beat for the Agency and clear whatever crawls out of the drains at each checkpoint.' },
+    patrol: { name: 'Street patrol', ic: '🔦', col: '#45cf9c', stops: 3, pay: 24, xp: 30, blurb: 'Check three city fixtures for the Agency. Stop at each marker for two seconds.' },
   };
   const MEDIC_LINES = ['I only looked at my phone for a second...', 'Is it bad? It feels bad.', 'Tell my cat I love her.', 'I slipped on a slime. A slime!', 'Please do not take the bumpy road.'];
   const RANKS = ['Trainee', 'Regular', 'Pro', 'Expert', 'Legend'], NEED = [0, 3, 8, 16, 30];
@@ -76,7 +76,11 @@ export function initWork(api) {
       cur.label = 'Collect crate'; mark(cur.at.x, cur.at.y, 'Crate pick-up'); }
     else if (cur.id === 'air') { const Ps = roadside().filter(q => q.kind === 'pad'), a = cur.lastPad || Ps.slice().sort((p, q) => Math.hypot(p.x - P.x / T, p.y - P.y / T) - Math.hypot(q.x - P.x / T, q.y - P.y / T))[0], rest = Ps.filter(q => q !== a), b = rest[(Math.random() * rest.length) | 0];
       cur.at = { x: a.x, y: a.y }; cur.dest = b; cur.label = 'Meet your passenger'; cur.where = a.name + ' helipad'; const f = { x: (a.x + 1.7) * T, y: (a.y + 0.6) * T, look: LOOK(), name: 'Passenger', wave: true }; extras.push(f); cur.fare = f; mark(a.x, a.y, 'Helipad pick-up'); }
-    else { const a = spot(10, 28); cur.at = a; cur.label = 'Checkpoint'; cur.where = address(a.x, a.y); mark(a.x, a.y, 'Checkpoint'); }
+    else {
+      const a=spot(10,28);
+      cur.at=a;cur.inspected=0;cur.task=['Check streetlight','Inspect drain','Test crossing'][cur.n];
+      cur.label=cur.task;cur.where=address(a.x,a.y);mark(a.x,a.y,cur.task);
+    }
     hud.key = '';
   }
   function arrived(r) { const dx = P.x / T - cur.at.x, dy = P.y / T - cur.at.y; return Math.hypot(dx, dy) < r; }
@@ -165,8 +169,13 @@ export function initWork(api) {
       if (cur.stage === 'pick' && arrived(2.4)) { sfx('pickup'); toast(`🚚 Crate loaded. Take it to ${cur.destName}.`, 3200); const b = cur.dest; cur.from = cur.at; cur.at = b; cur.stage = 'drop'; cur.label = 'Deliver crate'; cur.where = cur.destName; cur.par = Math.hypot(b.x - cur.from.x, b.y - cur.from.y) * (inCar() ? 0.32 : 0.8) + 25; cur.t = 0; mark(b.x, b.y, 'Drop-off'); hud.key = ''; }
       else if (cur.stage === 'drop' && arrived(2.6)) { const d = Math.hypot(cur.at.x - cur.from.x, cur.at.y - cur.from.y), quick = cur.t < cur.par; pay(J.pay + d * 0.3 + (quick ? 15 : 0), quick ? 'Crate delivered, quick bonus' : 'Crate delivered'); stop(); }
     } else {
-      if (cur.stage === 'pick' && arrived(2.4)) { cur.stage = 'clear'; cur.label = 'Clear the checkpoint'; cur.pests = spawnPest(cur.at.x * T, cur.at.y * T, 2 + rank(cur.id)); sfx('roar'); toast('🔦 Something stirs in the drain!'); hud.key = ''; }
-      else if (cur.stage === 'clear' && pestsLeft(cur.pests) === 0) { pay(J.pay, 'Checkpoint clear'); stop(); }
+      const here=arrived(2.4) && (!inCar() || carSpeed()<8);
+      cur.inspected=here ? cur.inspected+dt : 0;
+      cur.label=here ? cur.task+' · '+Math.ceil(Math.max(0,2-cur.inspected))+'s' : cur.task;
+      if(cur.inspected>=2){
+        pay(J.pay,['Lamp online','Drain cleared','Crossing synced'][cur.n]);
+        stop();
+      }
     }
   }
   function stop() {

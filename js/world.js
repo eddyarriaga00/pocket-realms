@@ -1,3 +1,4 @@
+import {settlements} from './settlements.js';
 import {buildSites} from './relay-sites.js';
 /* PocketRealms: the world. Each floor is one seeded island, the same for every player (that is what makes it shared).
    498 x 498 tiles of 16 px. Floor 1, Frostmere: the north is frozen; the Hollow comes from there.
@@ -153,7 +154,7 @@ function coreWorld(seed, floor) {
   const FILL = ['commercial/building-a', 'commercial/building-b', 'commercial/building-c', 'commercial/building-d', 'commercial/building-f', 'commercial/building-g', 'commercial/building-h'];
   const BIG = ['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c', 'commercial/building-skyscraper-e', 'commercial/building-j', 'commercial/building-l', 'commercial/building-m', 'commercial/building-i'];
   const bldg = P => { if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; fill(P.i0, P.j0, P.w, P.h); add({ type: 'bldg', model: P.model, k: P.k, rect: [P.i0, P.j0, P.w, P.h], x: P.x, y: P.y, face: P.face, r: 0, solid: false }); };
-  const Q = [[-2.25, -2.25, 2], [2.25, -2.25, 2], [-2.25, 2.25, 0], [2.25, 2.25, 0]], small = (cx, cy, [a, b, f]) => bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + b, f, 4.3));
+  const Q = [[-2.25, -2.25, 2], [2.25, -2.25, 2], [-2.25, 2.25, 0], [2.25, 2.25, 0]], small = (cx, cy, [a, b, f]) => bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + b, f, 3.92));
   for (const [bx, by] of [[-1, -1], [1, 1], [1, -1]]) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5, role = bx === 1 && by === 1 ? 'park' : bx === 1 ? 'tower' : 'civic';
     city.blocks.push({ bx, by, role });
     if (role === 'park') { for (let b = -HB + SW; b <= HB - SW; b++) for (let a = -HB + SW; a <= HB - SW; a++) { const k = (sj + by * PITCH + b) * N + si + bx * PITCH + a; if (!landT(si + bx * PITCH + a, sj + by * PITCH + b)) continue; lot[k] = 0; road[k] = !a || !b ? 4 : 0; } // grass, crossed by two paths
@@ -161,7 +162,7 @@ function coreWorld(seed, floor) {
       for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) if (landT((cx + a) | 0, (cy + b) | 0)) add({ type: 'tree', x: (cx + a) * T, y: (cy + b) * T, r: 4, solid: true, hp: 4, max: 4, v: (r() * 4) | 0, kind: r() < 0.5 ? 'oak' : 'blossom', oak: true });
       continue; }
     if (role === 'tower') { for (const q of Q.slice(0, 3)) small(cx, cy, q); continue; }
-    if (role === 'civic') { [['school', 'commercial/building-c'], ['library', 'commercial/building-f'], ['police', 'commercial/building-d'], ['hospital', 'commercial/building-h']].forEach(([kind, m], i) => { const [a, b, f] = Q[i]; mkHouse(kind, place(m, cx + a, cy + b, f, 4.3), hn++); }); continue; } // the Academy, the Library, the Police and the Hospital // the water tower has the fourth corner
+    if (role === 'civic') { [['school', 'commercial/building-c'], ['library', 'commercial/building-f'], ['police', 'commercial/building-d'], ['hospital', 'commercial/building-h']].forEach(([kind, m], i) => { const [a, b, f] = Q[i]; mkHouse(kind, place(m, cx + a, cy + b, f, 3.92), hn++); }); continue; } // the Academy, the Library, the Police and the Hospital // the water tower has the fourth corner
     if (r() < 0.55) bldg(place(BIG[(r() * BIG.length) | 0], cx, cy, r() < 0.5 ? 0 : 3)); else for (const q of Q) small(cx, cy, q); }
   { const cx = si + 0.5, cy = sj + PITCH + 0.5; for (const a of [-2.25, 2.25]) bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + 2.6, 0, 3.4)); } // behind the store
   // street furniture: a light in the middle of each side of every block, traffic lights on the corners by the crossings
@@ -327,11 +328,11 @@ export function genWorld(seed, floor = 1) {
   }
   // Wind the highway along the headlands. Its raised shoulders bridge channels.
   const coastRoads=[];
-  function link(a,b) {
+  function link(a,b,approach=0) {
     const dx=b.i-a.i,dy=b.j-a.j, dist=Math.hypot(dx,dy), steps=Math.ceil(dist*1.6), path=[];
-    for(let n=0;n<=steps;n++){
-      const f=n/steps, bend=Math.sin(f*Math.PI*2)*Math.min(8,dist*.08);
-      const x=Math.round(a.i+dx*f-bend*dy/dist),y=Math.round(a.j+dy*f+bend*dx/dist);
+    for(let n=-Math.abs(approach);n<=steps;n++){
+      const f=Math.max(0,n/steps), bend=Math.sin(f*Math.PI*2)*Math.min(8,dist*.08);
+      const x=Math.round(a.i+dx*f-bend*dy/dist)+Math.min(n,0)*Math.sign(approach),y=Math.round(a.j+dy*f+bend*dx/dist);
       const key=y*N+x;
       if(path.at(-1)===key) continue;
       path.push(key);
@@ -349,8 +350,13 @@ export function genWorld(seed, floor = 1) {
   }
   for(let k=1;k<coast.length;k++)link(coast[k-1],coast[k]);
   const east=hamlets.slice().sort((a,b)=>b.i-a.i)[0], south=hamlets.slice().sort((a,b)=>b.j-a.j)[0];
-  if(east)link(east,coast[1]);
-  if(south)link(south,coast[5]);
+  // Meet the main street at its ends. Bending from the town centre cuts
+  // straight through the two rows of homes, even if their lot tiles are skipped.
+  if(east)link({i:east.i+18,j:east.j},coast[1],7);
+  if(south){
+    const dir=south.i<coast[5].i?1:-1;
+    link({i:south.i+dir*20,j:south.j},coast[5],dir*9);
+  }
   for(const q of coast){
     // Clear a level trailhead next to the highway, with a supply cache.
     for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++){
@@ -384,8 +390,10 @@ export function genWorld(seed, floor = 1) {
     }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
   }
   const sites=floor===1?buildSites({town,coast,grid,tiles,road,lot},N,T,add):[];
+  const buildings=objects.filter(o=>o.rect);
+  const wards=settlements(town,coast,sites,N);
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
-  return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,
+  return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,wards,buildings,
     biomeAt:(x,y)=>read(biome,x,y),tileAt:(x,y)=>read(tiles,x,y)};
 }
 

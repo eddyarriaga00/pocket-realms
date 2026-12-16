@@ -1,3 +1,4 @@
+import {roadPath} from '../settlements.js';
 import { coastLights } from './coast.js';
 // PocketRealms 3D: the world renderer. The game still runs as it always did (positions in pixels on a flat map);
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
@@ -494,9 +495,8 @@ export async function createR3D(G) {
         traffic.push({ m, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
   // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
-  function roadPath(rd) { const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]); return raw.map((p, i) => { let x = 0, z = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(raw.length - 1, i + 3); q++) { x += raw[q][0]; z += raw[q][1]; c++; } return [x / c, z / c]; }); }
   function countryRoads() { const Hs = world.town && world.town.hamlets; if (!Hs || !Hs.length) return null; const pos = [], uv = [], idx = []; let vi = 0;
-    for (const H of [...Hs,...world.coastRoads]) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = roadPath(rd), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
+    for (const H of [...Hs,...world.coastRoads]) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = roadPath(rd,N), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
       let len = 0, first = true; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
         for (const s of [-1.3, -0.45, 0.45, 1.3]) { const x = pts[i][0] - tz * s, z = pts[i][1] + tx * s; pos.push(x, hRaw(x, z) + 0.06, z); uv.push((s + 1.3) / 2.6, len / 4); }
         if (!first) { const o = vi - 4; for (let q = 0; q < 3; q++) idx.push(o + q, o + q + 1, vi + q, o + q + 1, vi + q + 1, vi + q); } first = false; vi += 4; } }
@@ -2383,7 +2383,10 @@ export async function createR3D(G) {
           for(let j=y;j<y+depth;j++)for(let i=x;i<x+width;i++)bH[j*N+i]=3.6;
           continue;
         }
-        if (!o.model) continue; const z = CITY.size[o.model.replace('/', '')]; if (!z) continue; const H = z.y * (o.k || 1) + 0.5, i0 = Math.floor(o.x / TS - o.w / 2), j0 = Math.floor(o.y / TS - o.h / 2); for (let j = j0; j < j0 + o.h; j++) for (let i = i0; i < i0 + o.w; i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
+        if (!o.model || !o.rect) continue;
+        const size = CITY.size[o.model.replace('/', '')]; if (!size) continue;
+        const H=size.y*(o.k||1)+.5,[i0,j0,width,depth]=o.rect;
+        for(let j=j0;j<j0+depth;j++)for(let i=i0;i<i0+width;i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
       let fk = 1; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, gy0 = hRaw(tgt.x, tgt.z);
       { const Lh = Math.hypot(cx - tgt.x, cz - tgt.z) || 1, ax = (cx - tgt.x) / Lh * 0.55, az = (cz - tgt.z) / Lh * 0.55; /* facades overhang their footprint: stop half a tile short of the wall, so the lens never sits inside it */
       for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f + ax, z = tgt.z + (cz - tgt.z) * f + az, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.02, (q - 1.5) / 24); break; } } }

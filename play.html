@@ -253,6 +253,27 @@
 </div>
 
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
-<script type="module" src="js/game.js"></script>
+<script type="module">
+// A real portrait viewport keeps camera, HUD, pointer lock and map hit tests
+// in the same coordinates. A desktop resize never replaces a running game.
+if (window === top && matchMedia('(pointer: fine)').matches) {
+  const frame = document.createElement('iframe');
+  const url = new URL(location.href);
+  url.searchParams.set('portrait', '1');
+  frame.title = 'Pocket Realms';
+  frame.allow = 'fullscreen; gamepad; autoplay';
+  frame.src = url.href;
+  document.body.className = 'portrait-stage';
+  document.body.replaceChildren(frame);
+  const focusGame = () => frame.contentWindow.focus();
+  frame.addEventListener('load', focusGame);
+  document.body.addEventListener('pointerdown', focusGame);
+  // Keep the game client’s text and frame controls available to the host page.
+  window.render_game_to_text = () => frame.contentWindow.render_game_to_text?.() || '{}';
+  window.advanceTime = ms => frame.contentWindow.advanceTime?.(ms);
+} else {
+  await import('./js/game.js');
+}
+</script>
 </body>
 </html>

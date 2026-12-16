@@ -70,7 +70,7 @@ export function paintBase(w, FL, heightAt) {
       for (const sc of C.streets) { x.moveTo((C.si + sc) * S, (C.sj - C.EXT) * S); x.lineTo((C.si + sc) * S, (C.sj + C.EXT + 1) * S); x.moveTo((C.si - C.EXT) * S, (C.sj + sc) * S); x.lineTo((C.si + C.EXT + 1) * S, (C.sj + sc) * S); } x.stroke(); x.setLineDash([]); }
     // the plaza: pale paving with a fine edge
     x.fillStyle = FL === 2 ? '#7a6a66' : '#ce867d'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
-    x.fillStyle = FL === 2 ? '#8e7e78' : '#ffb598'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S / 2 - 1.5, S / 2 - 1.5); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S / 2 - 1.5, S / 2 - 1.5); } }
+    x.fillStyle = FL === 2 ? '#8e7e78' : '#ffb598'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S * .22, S * .22); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S * .22, S * .22); } }
 
   // rocks, then tree crowns (a shadow to the south-east, the crown, a highlight to the north-west)
   for (const o of w.objects) if (o.type === 'rock' && !o.gone) { const X = o.x / T * S, Y = o.y / T * S; x.fillStyle = 'rgba(30,30,40,.35)'; x.beginPath(); x.arc(X + 1.5, Y + 1.5, S * 0.36, 0, 7); x.fill(); x.fillStyle = o.ore ? '#9a8a7a' : FL === 2 ? '#5a4a50' : '#b4b4b8'; x.beginPath(); x.arc(X, Y, S * 0.34, 0, 7); x.fill(); }
@@ -79,14 +79,23 @@ export function paintBase(w, FL, heightAt) {
   for (const o of trees) { const X = o.x / T * S, Y = o.y / T * S, r = S * (o.oak ? 0.78 : 0.62) * (0.85 + h2(o.x, o.y) * 0.3), key = o.charred ? 'charred' : o.kind === 'pine' || !o.kind ? (o.snowy ? 'pineS' : 'pine') : o.kind;
     const c = TREE_COL[key] || TREE_COL.oak; x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
     x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(X - r * 0.3, Y - r * 0.3, r * 0.5, 0, 7); x.fill(); }
-  // city buildings: flat roofs seen from above, a shadow to the south-east
-  for (const o of w.objects) if (o.type === 'bldg') {
-    let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9; const ci = (o.x / T) | 0, cj = (o.y / T) | 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= N || j >= N || w.lot[j * N + i] !== 2) continue; if (Math.abs(i + 0.5 - o.x / T) > 4.6 || Math.abs(j + 0.5 - o.y / T) > 4.6) continue; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
-    if (i0 > i1) continue; x.fillStyle = 'rgba(20,24,40,.35)'; x.fillRect(i0 * S + S * 0.3, j0 * S + S * 0.3, (i1 - i0 + 1) * S, (j1 - j0 + 1) * S); x.fillStyle = FL === 2 ? '#6a5a5e' : '#8c94a6'; x.fillRect(i0 * S, j0 * S, (i1 - i0 + 1) * S, (j1 - j0 + 1) * S);
-    x.fillStyle = FL === 2 ? '#7a6a6e' : '#a4acbd'; x.fillRect(i0 * S + S * 0.35, j0 * S + S * 0.35, (i1 - i0 + 1) * S - S * 0.7, (j1 - j0 + 1) * S - S * 0.7); }
+  // Each roof follows its own collider. Never merge the lots across an alley.
+  for(const o of w.objects)if(o.rect && (o.type==='bldg'||o.type==='relay')){
+    const [i,j,a,b]=o.rect,X=i*S,Y=j*S,width=a*S,height=b*S;
+    x.fillStyle='#283850';x.fillRect(X,Y,width,height);
+    x.fillStyle=o.tint || (o.ham!==undefined?'#d68f68':FL===2?'#8e7776':'#94adc4');
+    const inset=Math.max(.75,S*.3);
+    x.fillRect(X+inset,Y+inset,width-2*inset,height-2*inset);
+    x.fillStyle='rgba(255,255,255,.42)';x.fillRect(X+inset,Y+inset,width-2*inset,S*.42);
+    x.fillStyle='rgba(24,42,71,.28)';x.fillRect(X+width*.26,Y+height*.48,width*.48,height*.24);
+    if(o.shop){
+      x.fillStyle='#fff3b7';
+      x.fillRect(X+width*.5-S*.6,Y+(o.face===2?0:height-S*.52),S*1.2,S*.52);
+    }
+  }
   // houses: a shadow, the walls, a two-tone roof with its ridge
-  for (const o of w.objects) if (o.type === 'house') { const X = (o.x / T - o.w / 2) * S, Y = (o.y / T - o.h / 2) * S, ww = o.w * S, hh = o.h * S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
-    x.fillStyle = 'rgba(10,15,30,.35)'; x.fillRect(X + 3, Y + 4, ww, hh); x.fillStyle = '#efe6d6'; x.fillRect(X - 1, Y - 1, ww + 2, hh + 2);
+  for (const o of w.objects) if (o.type === 'house') { const [i,j,width,depth]=o.rect, X=i*S, Y=j*S, ww=width*S, hh=depth*S, ns = o.face === 0 || o.face === 2, rc = ROOF[o.kind] || ROOF.home;
+    x.fillStyle = 'rgba(10,15,30,.35)'; x.fillRect(X + S*.35, Y + S*.45, ww, hh); x.fillStyle = '#efe6d6'; x.fillRect(X - 1, Y - 1, ww + 2, hh + 2);
     x.fillStyle = rc; x.fillRect(X, Y, ww, hh); x.fillStyle = 'rgba(0,0,0,.18)'; if (ns) x.fillRect(X, Y + hh / 2, ww, hh / 2); else x.fillRect(X + ww / 2, Y, ww / 2, hh);
     x.fillStyle = 'rgba(255,255,255,.35)'; if (ns) x.fillRect(X, Y + hh / 2 - 1, ww, 2); else x.fillRect(X + ww / 2 - 1, Y, 2, hh); }
   return cv;

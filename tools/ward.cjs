@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
     await p.route('**/world3d.js*', r => r.fulfill({contentType:'text/javascript', body:'export function createR3D(){return new Promise(()=>{})}'}));
     await p.route('**/game.js*', async r => {
       const res = await r.fetch();
-      await r.fulfill({response:res, body:await res.text() + '\nwindow.testWard={update,warded,cityGuard,updateEnemies,wildHit,echoAct,echoTick,openTalk,closeTalk,recordHunt,markOf,closePhone,dash};'});
+      await r.fulfill({response:res, body:await res.text() + '\nwindow.testWard={update,warded,cityGuard,updateEnemies,wildHit,echoAct,echoTick,openTalk,closeTalk,recordHunt,markOf,closePhone,dash,summonBoss,updateClock,get boss(){return boss}};'});
     });
     await p.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html?nodive',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>!!window.testWard);
@@ -75,7 +75,29 @@ const { chromium } = require('playwright');
       for (let i=0;i<4;i++) w.recordHunt();
       g.phone('echo');
       check(document.querySelector('#phBody').innerText.includes('Copper hunter'),'hunter promotion');
-      return 'Ward, orb, gang, wilderness, GPS, four scans, endings, perks and rank passed.';
+      w.closePhone();
+      for(const z of g.world.wards.zones){
+        P.x=z.x*16;P.y=z.y*16;P.iT=0;
+        const hp=P.hp;
+        const intruder=g.mkEnemy('wolf',P.x,P.y);
+        g.push(intruder);w.cityGuard();w.wildHit(10,P.x,P.y);
+        check(w.warded() && !g.enemies().includes(intruder) && P.hp===hp,z.name);
+      }
+      P.x=x;P.y=y;
+      const count=g.enemies().length;
+      g.WORK.start('patrol');
+      for(let i=0;i<3;i++){
+        const a=g.WORK.cur.at;P.x=a.x*16;P.y=a.y*16;
+        for(let q=0;q<21;q++)g.WORK.tick(.1);
+      }
+      check(!g.WORK.cur && g.enemies().length===count,'peaceful patrol');
+      P.x=x;P.y=y;w.summonBoss();
+      check(!w.boss && g.clock.hollowAt,'queued bell');
+      const gate=w.markOf();check(gate?.bell,'bell route');
+      P.x=gate.x*16;P.y=gate.y*16;
+      w.summonBoss();check(w.boss&&!w.warded(w.boss),'outdoor boss');
+      P.x=x;P.y=y;w.updateClock(.016);check(!w.boss,'boss retreated');
+      return 'All settlements, patrol, bell, orb, gang, wilderness, GPS, four scans, endings, perks and rank passed.';
     }));
     if(errors.length) throw Error(errors.join('\n'));
   } finally { await browser.close(); }
