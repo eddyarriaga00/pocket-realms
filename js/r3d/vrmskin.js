@@ -260,6 +260,27 @@ function updateBounds({mesh,parts}) {
   posedBox.expandByScalar(.08).getBoundingSphere(mesh.boundingSphere).applyMatrix4(mesh.bindMatrixInverse);
 }
 
+// The animated source is hidden under a worn model. Retargeting reads
+// only mapped joints and their ancestors. Leave accessories, secondary
+// bones and meshes for Three's normal scene traversal later in the frame.
+const poseChains=new WeakMap();
+function refreshSource(ch){
+  let chain=poseChains.get(ch);
+  if(!chain){
+    const nodes=new Set();
+    function include(node){
+      if(!node || node===ch.root || nodes.has(node))return;
+      include(node.parent);
+      nodes.add(node);
+    }
+    for(const key of Object.values(MAP))include(ch.bones[key]);
+    chain=Array.from(nodes);
+    poseChains.set(ch,chain);
+  }
+  ch.root.updateWorldMatrix(true,false);
+  for(const node of chain)node.updateWorldMatrix(false,false);
+}
+
 // make a wearable instance. The first one made with prime gets the original (with hair and skirt physics); the rest are clones
 export function makeSkin(id, prime) {
   const t = TPL.get(id); if (!t || !srcRest) return null;
@@ -298,10 +319,11 @@ export function makeSkin(id, prime) {
       const sr = ch.root; root.scale.setScalar(scale * sr.scale.x); root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
       // Read the refreshed pose directly. getWorldQuaternion() on every
       // bone would recompute its entire chain of ancestors each time.
-      sr.updateMatrixWorld(true); sr.matrixWorld.decompose(_v,_ri,_scale); _ri.invert();
+      refreshSource(ch); sr.matrixWorld.decompose(_v,_ri,_scale); _ri.invert();
       for (const b of list) { const sb = ch.bones[b.src]; if (!sb) continue; sb.matrixWorld.decompose(_v,_q,_scale); b.cq.copy(_ri).multiply(_q).multiply(b.K); charQ(b.node.parent, _q2).invert(); b.node.quaternion.copy(_q2).multiply(b.cq); }
       // the hips ride at the source's height, scaled to this model's legs
-      const sh = ch.bones['DEF-hips']; sh.getWorldPosition(_v); sr.worldToLocal(_v); const restY = 1.06 * ch.body.scale.y + ch.body.position.y; _v.multiplyScalar(t.hipsY / restY); hips.position.copy(_v.applyMatrix4(t.hipsParentInv));
+      _v.setFromMatrixPosition(ch.bones['DEF-hips'].matrixWorld).applyMatrix4(_m.copy(sr.matrixWorld).invert());
+      const restY = 1.06 * ch.body.scale.y + ch.body.position.y; _v.multiplyScalar(t.hipsY / restY); hips.position.copy(_v.applyMatrix4(t.hipsParentInv));
       if(expression)expression(dt,ch.t,talk,panic,gentle);
       if (own) { const em = t.vrm.expressionManager; // a face that lives: blinks every few seconds, eases between moods, talks
         if (em) { skin.bT -= dt; if (skin.bT < -0.14) skin.bT = 2.2 + Math.random() * 3.5; const bk = skin.bT < 0 ? Math.sin(-skin.bT / 0.14 * Math.PI) : 0;
