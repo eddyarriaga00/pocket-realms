@@ -1,3 +1,4 @@
+import {buildingDoor, objectHit} from './footprints.js';
 import {settlements} from './settlements.js';
 import {buildSites} from './relay-sites.js';
 /* PocketRealms: the world. Each floor is one seeded island, the same for every player (that is what makes it shared).
@@ -138,8 +139,8 @@ function coreWorld(seed, floor) {
     return { model, k, w, h, i0, j0, x: (i0 + w / 2) * T, y: (j0 + h / 2) * T, face, rot: ROT[face] }; };
   const HOUSES = [['guild', 0, -1, 0, 'commercial/building-skyscraper-d'], ['inn', -1, 0, 3, 'commercial/building-n'], ['smith', 1, 0, 1, 'industrial/building-c'], ['store', 0, 1, 2, 'commercial/building-e'], ['tower', 1, -1, 0, 'industrial/water-tower']];
   const homeAt = [[-1, 1, -2.4, -2.4, 2], [-1, 1, 2.4, -2.4, 2], [-1, 1, -2.4, 2.4, 0], [-1, 1, 2.4, 2.4, 0]];
-  const mkHouse = (kind, P, n) => { const fx = [0, -1, 0, 1][P.face], fy = [1, 0, -1, 0][P.face], half = (P.face & 1 ? P.w : P.h) / 2, hs = { type: 'house', kind, rect: [P.i0, P.j0, P.w, P.h], x: P.x, y: P.y, w: P.face & 1 ? P.h : P.w, h: P.face & 1 ? P.w : P.h, face: P.face, r: 0, solid: false, n, model: P.model, k: P.k,
-      door: { x: P.x + fx * (half + 0.7) * T, y: P.y + fy * (half + 0.7) * T } };
+  const mkHouse = (kind, P, n) => { const hs = { type: 'house', kind, rect: [P.i0, P.j0, P.w, P.h], x: P.x, y: P.y, w: P.face & 1 ? P.h : P.w, h: P.face & 1 ? P.w : P.h, face: P.face, r: 0, solid: false, n, model: P.model, k: P.k };
+    hs.door = buildingDoor(hs,T);
     if (!landT(P.i0 + (P.w >> 1), P.j0 + (P.h >> 1))) return; town.houses.push(hs); fill(P.i0, P.j0, P.w, P.h); add(hs); };
   let hn = 0; for (const [kind, bx, by, face, model] of HOUSES) { const cx = si + bx * PITCH + 0.5, cy = sj + by * PITCH + 0.5; mkHouse(kind, place(model, cx + (kind === 'tower' ? 2.25 : 0), cy + (kind === 'tower' ? 2.25 : kind === 'store' ? -1.8 : 0), face), hn++); }
   for (const [bx, by, ox, oy, face] of homeAt) { const m = 'suburban/' + SUB[(r() * SUB.length) | 0]; mkHouse('home', place(m, si + bx * PITCH + 0.5 + ox, sj + by * PITCH + 0.5 + oy, face, 3.1), hn++); }
@@ -158,6 +159,7 @@ function coreWorld(seed, floor) {
     if (role === 'civic') { [['school', 'commercial/building-c'], ['library', 'commercial/building-f'], ['police', 'commercial/building-d'], ['hospital', 'commercial/building-h']].forEach(([kind, m], i) => { const [a, b, f] = Q[i]; mkHouse(kind, place(m, cx + a, cy + b, f, 3.92), hn++); }); continue; } // the Academy, the Library, the Police and the Hospital // the water tower has the fourth corner
     if (r() < 0.55) bldg(place(BIG[(r() * BIG.length) | 0], cx, cy, r() < 0.5 ? 0 : 3)); else for (const q of Q) small(cx, cy, q); }
   { const cx = si + 0.5, cy = sj + PITCH + 0.5; for (const a of [-2.25, 2.25]) bldg(place(FILL[(r() * FILL.length) | 0], cx + a, cy + 2.6, 0, 3.4)); } // behind the store
+  const cityLots = objects.filter(o => o.rect);
   // street furniture: a light in the middle of each side of every block, traffic lights on the corners by the crossings
   let lampN = 0; for (let by = -1; by <= 1; by++) for (let bx = -1; bx <= 1; bx++) { const cx = si + bx * PITCH, cy = sj + by * PITCH;
     for (const [a, b, f] of [[0, -HB, 2], [0, HB, 0], [-HB, 0, 1], [HB, 0, 3]]) { const i = cx + a, j = cy + b; if (landT(i, j) && lot[j * N + i] !== 2) add({ type: 'lamppost', x: i * T + 8, y: j * T + 8, r: 3, solid: true, n: lampN++, city: true, face: f }); }
@@ -261,6 +263,32 @@ function coreWorld(seed, floor) {
           if ((KERB[q.type] || q.street) && Math.abs(ac) > 6) { const gap = q.type === 'furn' ? 25 : 20; if (Math.abs(ac) >= gap) return; const push = (ac < 0 ? -gap : gap) - ac; move(q, q.x + c * push, q.y - s2 * push); tidy.nudged++; } }); continue; }
       const R = HARD[o.type]; if (R) around(o, R, q => { if (WILD[q.type] && Math.hypot(q.x - o.x, q.y - o.y) < R + (q.type === 'tree' ? 2 : 0) && !(q.street && o.type !== 'stall')) drop(q, 'wild'); });
       if (o.rect) { const [x0, y0, w, h] = o.rect, m = 0.7; for (let j = Math.max(0, Math.floor(y0 - 1)); j <= Math.min(N - 1, Math.ceil(y0 + h)); j++) for (let i = Math.max(0, Math.floor(x0 - 1)); i <= Math.min(N - 1, Math.ceil(x0 + w)); i++) for (const q of grid[j * N + i].slice()) if (WILD[q.type] && !q.gone && !q.street && q.x / T > x0 - m && q.x / T < x0 + w + m && q.y / T > y0 - m && q.y / T < y0 + h + m) drop(q, 'wall'); } }
+    // Parking clearance can push a shelter or bench back into a doorway.
+    // Slide small fixtures along their own curb. A whole shelter needs the
+    // centre bay, so trade places with the narrow lamp on that block face.
+    for (const lot of cityLots) {
+      const door = buildingDoor(lot,T), f = lot.face || 0;
+      let obstruction;
+      around(door, T, q => {
+        if (q.type !== 'furn' || q.face !== f || !objectHit(q,door.x,door.y,5,T)) return;
+        obstruction = q;
+      });
+      if (!obstruction) continue;
+      const {x,y} = obstruction;
+      if (obstruction.kind === 'bus') {
+        let lamp;
+        around(obstruction, 3*T, q => {
+          if (q.city && q.type === 'lamppost' && q.face === f && Math.hypot(q.x-x,q.y-y)<3.5*T) lamp=q;
+        });
+        if (!lamp) continue;
+        move(obstruction,lamp.x,lamp.y);
+        move(lamp,x,y);
+      } else {
+        const shift = .75*T;
+        if (f & 1) move(obstruction,x,y+Math.sign(y-door.y)*shift);
+        else move(obstruction,x+Math.sign(x-door.x)*shift,y);
+      }
+    }
     for (const o of objects) { if (!WILD[o.type] || o.gone) continue; const k = ((o.y / T) | 0) * N + ((o.x / T) | 0);
       if (!o.street && (road[k] === 2 || road[k] === 3 || road[k] === 4)) { drop(o, 'paved'); continue; } // nothing wild on tarmac or paving
       const near = o.type === 'tree' ? 9 : o.type === 'rock' ? 7 : 6; around(o, near, q => { if (o.gone || q.type !== o.type) return; if (Math.hypot(q.x - o.x, q.y - o.y) < near) drop(q.street && !o.street ? o : q, 'twin'); }); } }

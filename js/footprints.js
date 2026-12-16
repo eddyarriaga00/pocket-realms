@@ -1,3 +1,11 @@
+// Generated streets and room exits must agree on the spot in front of a facade.
+export function buildingDoor(o, tile) {
+  if (o.door) return o.door;
+  const [, , w, h] = o.rect, f = o.face || 0;
+  const reach = ((f & 1 ? w : h) / 2 + .7) * tile;
+  return {x:o.x+[0,-1,0,1][f]*reach, y:o.y+[1,0,-1,0][f]*reach};
+}
+
 // Local coordinates in tiles. Match FURN and FACE_ROT in r3d/props.js.
 // Test each solid part separately so the open side of a shelter stays usable.
 function box(x, z, hw, hd, r) {

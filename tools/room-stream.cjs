@@ -78,6 +78,13 @@ const assert=require('node:assert/strict');
  if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ // Include runtime obstacles such as poles and transport stops, in
+ // addition to the seeded grid checked by door-clearance.mjs.
+ const blockedDoors=await p.evaluate(()=>__game.world.buildings.flatMap(o=>{
+   const d=fixture.ROOM.doorOf(o);
+   return __game.blocked(d.x,d.y,4)?[[o.kind||o.model,d.x,d.y]]:[];
+ }));
+ assert.deepEqual(blockedDoors,[],'An exterior room exit is obstructed');
  let nav=0;p.on("framenavigated",f=>{if(f===p.mainFrame())nav++;});
  await p.exposeFunction('clubShot',()=>p.screenshot({path:'/tmp/evclub.png',scale:'css'}).then(()=>true));
  const report=await p.evaluate(async()=>{
