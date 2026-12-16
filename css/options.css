@@ -117,7 +117,11 @@ body:is(.tuning,.stunt,.bursting) #noticeStack #banner {visibility:visible}
   body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner.warn {border-left-color:var(--pink)}
   body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner::before, body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner::after {display:none}
   body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner small {font-size:10px;letter-spacing:.11em}
+  /* Keep long titles on the same lines throughout entry so the toast and
+     chat below them don't jump when the tracking contracts. */
+  @keyframes noticeTitleIn {from {opacity:.82;transform:translateY(2px)}}
   body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner b {font-size:15px;letter-spacing:.035em}
+  body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner.on b {animation:noticeTitleIn .22s ease-out}
   body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner span {font-size:12px}
   body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #noticeStack > #banner :is(b,span,small) {padding:0;text-align:left;max-width:100%}
   body.r3d.largeText #noticeStack #banner.on b {font-size:17px}
