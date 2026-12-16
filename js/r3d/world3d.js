@@ -1780,7 +1780,9 @@ export async function createR3D(G) {
   function fillNature() {
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; A.gn = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    const sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
+    const descent = cy - tgt.y;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const cell = world.grid[j * N + i]; if (!cell.length || (chunks && !chunks.flag(i, j)) || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
@@ -1791,7 +1793,25 @@ export async function createR3D(G) {
         const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? (o.oak ? 0.8 : 0.7) + hs * 0.4 : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.7 + hs * 0.7;
         D.position.set(x, hRaw(x, z) - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
         let ghost = false;
-        if (tree && A.g) { const u = ((x - cx) * sx + (z - cz) * sz) / sl; if (u > 0.03 && u < 1.06) { const dx = x - (cx + sx * u), dz = z - (cz + sz * u), rr = 1.1 * s + 0.5; if (dx * dx + dz * dz < rr * rr && cy + (tgt.y - cy) * u < D.position.y + 4.8 * s) ghost = true; } if ((x - cx) ** 2 + (z - cz) ** 2 < 9) continue; }
+        if (tree && A.g) {
+          const ox = x - cx, oz = z - cz;
+          // Overhead cameras can be close on the map but well above the crown.
+          const top = D.position.y + 4.8 * s;
+          if (ox * ox + oz * oz < 9 && cy < top + 1) continue;
+          const u = (ox * sx + oz * sz) / sl;
+          if (u > .03 && u < 1.06) {
+            const dx = ox - sx * u, dz = oz - sz * u, radius = 1.1 * s + .5;
+            const chord2 = radius * radius - dx * dx - dz * dz;
+            if (chord2 > 0) {
+              // A steep sightline can clear the trunk but intersect the
+              // player-facing edge of the crown. Compare squared distances
+              // along the ray to avoid a square root for each nearby tree.
+              const above = cy - descent * u - top;
+              ghost = above < 0 || (descent > 0 && above < descent * (1 - u) &&
+                above * above * sl < chord2 * descent * descent);
+            }
+          }
+        }
         if (ghost) { if (A.gn < 24) { A.g.setMatrixAt(A.gn, D.matrix); if (A.kit) A.g.setColorAt(A.gn, null, hs); A.gn++; } }
         else if (A.kit) { const L = (x - pcx) ** 2 + (z - pcz) ** 2 > KNEAR2 ? 1 : 0, S = A.lod[L]; if (A.n[L] < A.cap) { S.setMatrixAt(A.n[L], D.matrix); S.setColorAt(A.n[L]++, null, hs); } }
         else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);

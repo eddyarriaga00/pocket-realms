@@ -109,6 +109,34 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{__r3.cam.yaw=Math.PI;__r3.cam.pitch=.85;__r3.zoom(22)});
  await p.waitForTimeout(650);
  await p.screenshot({path:'/tmp/sakura-wide.png'});
+ const checkOak=()=>p.evaluate(()=>{
+   const {scene,camera,T}=__r3,{P,G3}=__game;
+   const oak=G3.world.objects.find(o=>o.type==='tree' && o.kind==='oak' &&
+     o.x===P.x && o.y<P.y && P.y-o.y<100);
+   const matrix=new T.Matrix4();
+   let result=null;
+   scene.traverse(m=>{
+     if(m.userData.role!=='bark')return;
+     for(let i=0;i<m.count;i++){
+       m.getMatrixAt(i,matrix);
+       const v=new T.Vector3().setFromMatrixPosition(matrix);
+       if(Math.hypot(v.x-oak.x/16,v.z-oak.y/16)<.01){
+         result={faded:m.material.transparent,base:v.toArray(),scale:matrix.getMaxScaleOnAxis()};
+       }
+     }
+   });
+   return {camera:camera.position.toArray(),hero:__r3.chars.get(P).ch.root.position.toArray(),oak:result};
+ });
+ const wide=await checkOak();
+ console.log('Wide camera',wide);
+ assert.ok(wide.oak?.faded);
+ // From directly overhead the sightline clears the same tree.
+ await p.evaluate(()=>{__r3.cam.pitch=1.25;});
+ await p.waitForTimeout(650);
+ await p.screenshot({path:'/tmp/sakura-overhead.png'});
+ const overhead=await checkOak();
+ console.log('Overhead camera',overhead);
+ assert.equal(overhead.oak?.faded,false);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
