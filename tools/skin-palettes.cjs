@@ -12,6 +12,7 @@ const engine = require('playwright')[process.env.BROWSER || 'webkit'];
     const rows = await p.evaluate(async () => {
       const {loadSkin, makeSkin, setSourceRest} = await import('./js/r3d/vrmskin.js');
       const {loadCharacters, sourceRest} = await import('./js/r3d/character.js');
+      const {Group} = await import('three');
       const {clone} = await import('three/addons/utils/SkeletonUtils.js');
       await loadCharacters();
       setSourceRest(sourceRest());
@@ -24,7 +25,16 @@ const engine = require('playwright')[process.env.BROWSER || 'webkit'];
       for (let id=1; id<=6; id++) {
         const t = await loadSkin(id);
         const ref = clone(t.vrm.scene);
+        const hero=makeSkin(id,true);
+        const accessory=new Group();
+        accessory.name='runtime-only';
+        hero.hand.add(accessory);
         const a = makeSkin(id,false), b = makeSkin(id,false);
+        if(a.scene.getObjectByName(accessory.name) || b.scene.getObjectByName(accessory.name))
+          throw Error('Hero attachment copied into crowd '+id);
+        if(accessory.parent!==hero.hand)throw Error('Hero lost attachment');
+        accessory.removeFromParent();
+        hero.dispose();
         const before = meshes(ref), after = meshes(a.scene);
         const palettes = new Set(after.map(m=>m.skeleton));
         if (before.length!==after.length || !before.length) throw Error('Mesh count '+id);

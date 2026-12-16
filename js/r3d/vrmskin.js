@@ -110,28 +110,45 @@ function paletteGroups(scene) {
   return groups;
 }
 
-// Object3D.clone keeps the source skeleton references. Remap by node identity,
-// not name, so duplicate bone names and independently animated actors are safe.
-// Upload each pose once per actor, even when it drives many garment meshes.
-function cloneBody(template, skeletons) {
-  const source = template.vrm.scene, scene = source.clone();
-  const bones = new Map(), meshes = [];
-  function index(original, copy) {
-    if (original.isBone) bones.set(original, copy);
-    if (original.isSkinnedMesh) meshes.push(copy);
-    for (let i=0; i<original.children.length; i++) index(original.children[i], copy.children[i]);
+// Record the imported hierarchy before the hero can attach equipment.
+// A fresh actor only copies these nodes, never the hero's live children.
+// Parent and bone indices are stable even when node names repeat.
+function bodyLayout(scene) {
+  const nodes = [], indices = new Map(), bindings = [];
+  const groups = paletteGroups(scene), palettes = new Map();
+  scene.traverse(source => {
+    const index = nodes.length;
+    indices.set(source, index);
+    nodes.push({source, parent: indices.get(source.parent)});
+    if (source.isSkinnedMesh) bindings.push({index, palette: groups.get(source.skeleton)});
+  });
+  for (const palette of new Set(groups.values())) {
+    palettes.set(palette, palette.bones.map(b => indices.get(b)));
   }
-  index(source, scene);
-  for (const mesh of meshes) {
-    const palette = template.groups.get(mesh.skeleton);
-    let local = skeletons.get(palette);
-    if (!local) {
-      local = new T.Skeleton(palette.bones.map(b => bones.get(b)), palette.boneInverses);
-      skeletons.set(palette, local);
+  return {nodes, bindings, palettes};
+}
+
+function cloneBody(layout, skeletons, byName, weights) {
+  const copies = new Array(layout.nodes.length);
+  for (let i=0; i<copies.length; i++) {
+    const {source, parent} = layout.nodes[i];
+    const copy = copies[i] = source.clone(false);
+    if (i) copies[parent].add(copy);
+    byName[copy.name] = copy;
+    if (copy.morphTargetInfluences?.length) {
+      copy.morphTargetInfluences.fill(0);
+      weights.set(copy.geometry, copy.morphTargetInfluences);
     }
-    mesh.bind(local, mesh.bindMatrix);
   }
-  return scene;
+  for (const [palette, indices] of layout.palettes) {
+    const bones = indices.map(index => copies[index]);
+    skeletons.set(palette, new T.Skeleton(bones, palette.boneInverses));
+  }
+  for (const {index, palette} of layout.bindings) {
+    const mesh = copies[index];
+    mesh.bind(skeletons.get(palette), mesh.bindMatrix);
+  }
+  return copies[0];
 }
 
 function prepare(vrm) {
@@ -145,20 +162,15 @@ function prepare(vrm) {
   // fingers: the sword hand closes round the grip, the other hangs relaxed
   for (const [s, curl] of [['right', 1.15], ['left', -0.4]]) for (const f of FINGERS) { const n = vrm.humanoid.getRawBoneNode(s + f); if (n) n.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), curl * (f.endsWith('Proximal') ? 0.8 : 1))); }
   const hips = vrm.humanoid.getRawBoneNode('hips'), hipsY = hips.getWorldPosition(new T.Vector3()).y, hipsParentInv = hips.parent.matrixWorld.clone().invert();
-  return { vrm, groups: paletteGroups(vrm.scene), names, rest, hipsY, headY, hipsParentInv, used: false };
+  return { vrm, layout: bodyLayout(vrm.scene), names, rest, hipsY, headY, hipsParentInv, used: false };
 }
 
 const _scale = new T.Vector3(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _ri = new T.Quaternion(), _v = new T.Vector3(), _m = new T.Matrix4();
 // The VRM expression manager owns the original face. Resolve its morph targets
 // once per clone using shared geometry, but only write the clone's own weights.
-function cloneFace(scene, manager) {
+function cloneFace(weights, manager) {
   if (!manager) return null;
-  const weights=new Map(), channels=[];
-  scene.traverse(mesh=>{
-    if(!mesh.morphTargetInfluences?.length)return;
-    mesh.morphTargetInfluences.fill(0);
-    weights.set(mesh.geometry,mesh.morphTargetInfluences);
-  });
+  const channels=[];
   for(const key of ['blink','aa','happy','sad']) {
     for(const bind of manager.getExpression(key)?.binds || []) {
       for(const source of bind.primitives || []) {
@@ -193,37 +205,56 @@ function influenceBounds(mesh) {
   if (influenceCache.has(geo)) return influenceCache.get(geo);
   const {position, skinIndex, skinWeight} = geo.attributes;
   if (!skinIndex || !skinWeight) return null;
-  const boxes = [], indices = new T.Vector4(), weights = new T.Vector4(), p = new T.Vector3();
+  const boxes = [], weights = new T.Vector4(), p = new T.Vector3();
+  // Most vertices only use one or two bones. Fetch indices only for
+  // nonzero influences, keeping BufferAttribute decoding for packed models.
+  function include(bone) {
+    (boxes[bone] ||= new T.Box3()).expandByPoint(p);
+  }
   const seen = new Uint8Array(position.count);
   const count = geo.index?.count ?? position.count;
   for (let k = 0; k < count; k++) {
     const i = geo.index ? geo.index.getX(k) : k;
     if (seen[i]) continue;
     seen[i] = 1;
-    indices.fromBufferAttribute(skinIndex, i);
     weights.fromBufferAttribute(skinWeight, i);
     if (Math.abs(weights.x + weights.y + weights.z + weights.w - 1) > .0001) {
       influenceCache.set(geo, null);
       return null;
     }
     p.fromBufferAttribute(position, i);
-    for (let j = 0; j < 4; j++) if (weights.getComponent(j) > 0) {
-      const bone = indices.getComponent(j);
-      (boxes[bone] ||= new T.Box3()).expandByPoint(p);
-    }
+    if (weights.x > 0) include(skinIndex.getX(i));
+    if (weights.y > 0) include(skinIndex.getY(i));
+    if (weights.z > 0) include(skinIndex.getZ(i));
+    if (weights.w > 0) include(skinIndex.getW(i));
   }
   const parts = [];
-  boxes.forEach((box, index) => parts.push({box,index}));
+  boxes.forEach((box, index) => parts.push({
+    index, center: box.getCenter(new T.Vector3()),
+    extent: box.getSize(new T.Vector3()).multiplyScalar(.5)
+  }));
   influenceCache.set(geo, parts);
   return parts;
 }
-const posedBox = new T.Box3(), partBox = new T.Box3(), boneTransform = new T.Matrix4();
+const posedBox = new T.Box3(), boneTransform = new T.Matrix4();
+const partCenter = new T.Vector3(), partExtent = new T.Vector3(), corner = new T.Vector3();
 function updateBounds({mesh,parts}) {
   posedBox.makeEmpty();
   const {bones,boneInverses} = mesh.skeleton;
-  for (const {box,index} of parts) {
+  for (const {center,extent,index} of parts) {
     boneTransform.multiplyMatrices(bones[index].matrixWorld,boneInverses[index]).multiply(mesh.bindMatrix);
-    posedBox.union(partBox.copy(box).applyMatrix4(boneTransform));
+    // For an affine transform, the projection of a box on each axis is
+    // the sum of its projected half-edges. This includes negative scale
+    // and shear, without transforming eight corners per bone per frame.
+    partCenter.copy(center).applyMatrix4(boneTransform);
+    const m = boneTransform.elements, {x,y,z} = extent;
+    partExtent.set(
+      Math.abs(m[0])*x + Math.abs(m[4])*y + Math.abs(m[8])*z,
+      Math.abs(m[1])*x + Math.abs(m[5])*y + Math.abs(m[9])*z,
+      Math.abs(m[2])*x + Math.abs(m[6])*y + Math.abs(m[10])*z
+    );
+    posedBox.min.min(corner.subVectors(partCenter,partExtent));
+    posedBox.max.max(corner.addVectors(partCenter,partExtent));
   }
   // Keep a margin for the ink outline and floating point rounding.
   posedBox.expandByScalar(.08).getBoundingSphere(mesh.boundingSphere).applyMatrix4(mesh.bindMatrixInverse);
@@ -233,17 +264,17 @@ function updateBounds({mesh,parts}) {
 export function makeSkin(id, prime) {
   const t = TPL.get(id); if (!t || !srcRest) return null;
   const own = prime && !t.used, skeletons = new Map();
-  const scene = own ? t.vrm.scene : cloneBody(t, skeletons);
+  const byName = {}, posed = [], weights = own ? null : new Map();
+  const scene = own ? t.vrm.scene : cloneBody(t.layout, skeletons, byName, weights);
   if (own) t.used = true;
   const root = new T.Group(); root.add(scene);
-  const byName = {}, posed = [];
   // The bind-pose mesh bounds miss moving hands. Use one padded body volume,
   // transformed into each rigid mesh frame once, instead of scanning every
   // skinned vertex for each camera and shadow test.
   scene.updateMatrixWorld(true);
   scene.traverse(o => {
-    byName[o.name] = o;
-    if (!o.isSkinnedMesh || own) return;
+    if (own) { byName[o.name] = o; return; }
+    if (!o.isSkinnedMesh) return;
     for(let n=o.parent;n && n!==scene;n=n.parent)if(n.isBone)return;
     const bounds=new T.Sphere(new T.Vector3(0,t.headY*.55,0),Math.max(1.6,t.headY*1.12));
     o.boundingSphere=bounds.applyMatrix4(_m.copy(o.matrixWorld).invert());
@@ -258,7 +289,7 @@ export function makeSkin(id, prime) {
   // a node's rotation in the character's own space: mapped bones know theirs, the rest inherit down the chain
   const charQ = (node, out) => { if (node === scene) return out.copy(sceneQ); const b = mapped.get(node); if (b) return out.copy(b.cq); charQ(node.parent, out); return out.multiply(node.quaternion); };
   const hips = byName[t.names.hips], scale = 1 + (1.42 / t.headY - 1) * 0.7; root.scale.setScalar(scale);
-  const expression=own?null:cloneFace(scene,t.vrm.expressionManager);
+  const expression=own?null:cloneFace(weights,t.vrm.expressionManager);
   const anchors={};
   for(const bone of list)anchors[bone.src]=bone.node;
   const skin = { id, root, scene, scale, own, anchors,
