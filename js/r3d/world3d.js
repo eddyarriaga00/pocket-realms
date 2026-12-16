@@ -1807,6 +1807,29 @@ export async function createR3D(G) {
       const x = c.vert ? c.line : c.pos, z = c.vert ? c.pos : c.line, yw = Math.atan2(c.vert ? 0 : c.dir, c.vert ? c.dir : 0); c.yaw = lerpAng(c.yaw, yw, Math.min(1, dt * 7));
       c.m.position.set(x, hRaw(x, z) + 0.02, z); c.m.rotation.y = c.yaw; c.m.visible = !chunks || chunks.visAt(x, z); }
   }
+  // Plants are packed from index zero every refresh. Upload only the live
+  // prefix of each part, including both bark and leaves and their own tints.
+  // Key by attribute so late-created colors and rebuilt floors are independent.
+  const plantUploads = new WeakMap();
+  function uploadPlantAttribute(buffer, count) {
+    let upload = plantUploads.get(buffer);
+    if (!upload) {
+      upload = liveUpload(buffer);
+      plantUploads.set(buffer, upload);
+    }
+    upload(count * buffer.itemSize);
+  }
+  function showPlants(mesh, count) {
+    if (!mesh) return;
+    if (mesh.parts) {
+      for (const part of mesh.parts) showPlants(part, count);
+      return;
+    }
+    mesh.count = count;
+    if (!count) return;
+    uploadPlantAttribute(mesh.instanceMatrix, count);
+    if (mesh.instanceColor) uploadPlantAttribute(mesh.instanceColor, count);
+  }
   function fillNature() {
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; A.gn = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
@@ -1847,10 +1870,14 @@ export async function createR3D(G) {
         else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);
       }
     }
-    for (const k in NAT) { const A = NAT[k];
-      if (A.kit) for (let L = 0; L < 2; L++) { const S = A.lod[L]; S.count = A.n[L]; S.instanceMatrix.needsUpdate = S.instanceColor.needsUpdate = true; }
-      else { A.s.count = A.n; A.s.instanceMatrix.needsUpdate = true; }
-      if (A.g) { A.g.count = A.gn; A.g.instanceMatrix.needsUpdate = true; if (A.kit) A.g.instanceColor.needsUpdate = true; } }
+    for (const k in NAT) {
+      const A = NAT[k];
+      if (A.kit) {
+        showPlants(A.lod[0], A.n[0]);
+        showPlants(A.lod[1], A.n[1]);
+      } else showPlants(A.s, A.n);
+      showPlants(A.g, A.gn);
+    }
   }
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ba65ff', '#ff3989', '#63eaff', '#ffb51b'];
   function fillGrass() {
@@ -1876,9 +1903,16 @@ export async function createR3D(G) {
         if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
       }
     }
-    grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
-    flowers.count = fn; flowers.instanceMatrix.needsUpdate = true; if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
-    for (const [m, c] of [[ferns, nf], [reeds, nr], [shrooms, ns], [stones, ps], [blooms, nb], [blooms2, nb2], [plants, np], [clover, nc]]) { if (!m) continue; m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    showPlants(grass, n);
+    showPlants(flowers, fn);
+    showPlants(ferns, nf);
+    showPlants(reeds, nr);
+    showPlants(shrooms, ns);
+    showPlants(stones, ps);
+    showPlants(blooms, nb);
+    showPlants(blooms2, nb2);
+    showPlants(plants, np);
+    showPlants(clover, nc);
   }
 
   /* ---------- built things and landmarks ---------- */

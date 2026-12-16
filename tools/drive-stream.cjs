@@ -6,6 +6,17 @@ const assert=require('node:assert/strict');
  const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
  p.setDefaultTimeout(120000);
+ // Count actual WebGL updates, including partial typed-array uploads.
+ await p.addInitScript(()=>{
+   const proto=WebGL2RenderingContext.prototype, upload=proto.bufferSubData;
+   proto.bufferSubData=function(target,offset,src,start=0,length=0){
+     if(window.driveStats && target===this.ARRAY_BUFFER && src instanceof Float32Array){
+       driveStats.transferred+=(length || src.length-start)*4;
+       driveStats.capacity+=src.byteLength;
+     }
+     return upload.apply(this,arguments);
+   };
+ });
  // Time rig construction separately from binding and playing animations.
  await p.route('**/character.js*',async route=>{
    const res=await route.fetch();
@@ -35,7 +46,7 @@ const assert=require('node:assert/strict');
    const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
    enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
    const frames=[], rigs=new WeakSet(); let actions=0;
-   window.driveStats={built:0,buildMs:0};
+   window.driveStats={built:0,buildMs:0,transferred:0,capacity:0};
    // Force a repeatable path through traffic independent of collisions.
    let last=performance.now();
    for(const dir of [1,-1]){
@@ -60,6 +71,7 @@ const assert=require('node:assert/strict');
  console.log(report);
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
  assert.equal(report.perf.recoveryTier,0);
+ assert.ok(report.transferred>0 && report.transferred<report.capacity/2, "Expected partial GPU uploads during travel");
  assert.ok(!report.perf.lean && report.perf.shadows && report.perf.post);
  await p.screenshot({path:'/tmp/'+(process.env.LABEL||'city')+'-drive.png'});
  assert.deepEqual(errors,[]);
