@@ -4,6 +4,8 @@ const assert=require('node:assert/strict');
  const b=await webkit.launch();
  try{
  const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ let loads=0;
+ p.on('framenavigated',f=>{if(f===p.mainFrame())loads++});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
  p.setDefaultTimeout(120000);
  // Count actual WebGL updates, including partial typed-array uploads.
@@ -63,9 +65,10 @@ const assert=require('node:assert/strict');
        }
      }
    }
+   const departure=frames[0],worstFrame=frames.indexOf(Math.max(...frames))+1;
    frames.sort((a,b)=>a-b);
 
-   return {...driveStats,actions,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
+   return {...driveStats,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
      max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
  });
  console.log(report);
@@ -74,6 +77,8 @@ const assert=require('node:assert/strict');
  assert.ok(report.transferred>0 && report.transferred<report.capacity/2, "Expected partial GPU uploads during travel");
  assert.ok(!report.perf.lean && report.perf.shadows && report.perf.post);
  await p.screenshot({path:'/tmp/'+(process.env.LABEL||'city')+'-drive.png'});
+ assert.equal(loads,1,'Unexpected navigation during drive');
+ assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

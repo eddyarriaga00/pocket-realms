@@ -22,6 +22,14 @@ function bladeTex(word, col) {
     for (let i = 0; i < n; i++) { const y = 30 + (h - 60) * (i + 0.5) / n; x.shadowBlur = 18; x.fillStyle = col; x.fillText(word[i], w / 2, y); x.shadowBlur = 4; x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText(word[i], w / 2, y); }
   }); TEX.set(k, t); return t;
 }
+// Only stage artwork already created by streamed buildings. The renderer
+// still uploads a visible sign immediately if the camera gets there first.
+const billboardMaps = [];
+export function warmBillboard(renderer, index) {
+  if (index >= billboardMaps.length) return index;
+  renderer.initTexture(billboardMaps[index]);
+  return index + 1;
+}
 export function adTex(i) {
   const k = 'ad' + i; if (TEX.has(k)) return TEX.get(k); const [name, sub, col, bg] = ADS[i];
   const t = canvas(512, 256, (x, w, h) => {
@@ -33,7 +41,9 @@ export function adTex(i) {
     x.globalAlpha = 1; x.shadowBlur = 22; x.fillStyle = '#fff'; x.font = `900 62px ${FONT}`; x.textBaseline = 'alphabetic'; x.fillText(name, 26, h * 0.56);
     x.shadowBlur = 8; x.fillStyle = col; x.font = `700 28px ${FONT}`; x.fillText(sub.toUpperCase(), 30, h * 0.56 + 44);
     x.shadowBlur = 0; x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12);
-  }); TEX.set(k, t); return t;
+  });
+  billboardMaps.push(t);
+  TEX.set(k, t); return t;
 }
 // a screen that plays: scrolling bars and a sweep of light across the ad
 const MATS = new Map();

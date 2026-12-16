@@ -91,6 +91,24 @@ export function createAtlas(w, FL, heightAt) {
   }
   const deep = FL === 2 ? [70, 26, 20] : [38, 84, 150], shal = FL === 2 ? [190, 70, 30] : [96, 180, 214], ring = FL === 2 ? [255, 170, 90] : [214, 242, 250];
   const count=Math.ceil(N/block), ready=new Uint8Array(count*count);
+  // Use one reusable tile buffer for approach, departure and warp work.
+  // A cold visible viewport is always drawn immediately by viewport().
+  let aheadPixels;
+  viewport.prepareOne = function(cx,cy,rx,ry) {
+    const x0=Math.max(0,Math.floor((cx-rx-2)/block));
+    const y0=Math.max(0,Math.floor((cy-ry-2)/block));
+    const x1=Math.min(count,Math.ceil((cx+rx+2)/block));
+    const y1=Math.min(count,Math.ceil((cy+ry+2)/block));
+    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
+      if(ready[j*count+i]) continue;
+      const width=Math.min(block,N-i*block)*S, height=Math.min(block,N-j*block)*S;
+      const pixels=paint(i*block*S,j*block*S,width,height,aheadPixels);
+      if(width===block*S && height===block*S)aheadPixels=pixels;
+      ready[j*count+i]=1;
+      return true;
+    }
+    return false;
+  };
   viewport.release = () => { cv.width = cv.height = 1; };
   return viewport;
   function viewport(cx=N/2,cy=N/2,rx=N,ry=N,dx=0,dy=0) {
@@ -109,18 +127,7 @@ export function createAtlas(w, FL, heightAt) {
     }
     // Only on a warm driving frame, prepare one block from the leading
     // edge. A diagonal crossing can otherwise demand five blocks at once.
-    if (!scratch && (dx || dy)) {
-      const x0=Math.max(0,Math.floor((cx+dx-rx-2)/block));
-      const y0=Math.max(0,Math.floor((cy+dy-ry-2)/block));
-      const x1=Math.min(count,Math.ceil((cx+dx+rx+2)/block));
-      const y1=Math.min(count,Math.ceil((cy+dy+ry+2)/block));
-      for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
-        if(ready[j*count+i]) continue;
-        paint(i*block*S,j*block*S,Math.min(block,N-i*block)*S,Math.min(block,N-j*block)*S);
-        ready[j*count+i]=1;
-        return cv;
-      }
-    }
+    if (!scratch && (dx || dy)) viewport.prepareOne(cx+dx,cy+dy,rx,ry);
     return cv;
   };
   function paint(x0,y0,width,height,scratch){

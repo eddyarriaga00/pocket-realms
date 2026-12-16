@@ -270,7 +270,9 @@ function geoLo(want) {
 const FACE = { tex: {}, mats: {}, geo: new T.PlaneGeometry(1, 1) };
 const hex = c => '#' + c.getHexString(), mixC = (a, b, k) => hex(C(a).lerp(C(b), k));
 function eyeTex(col, hair, side, shut) {
-  const key = [col, hair, side, shut].join('|'); if (FACE.tex[key]) return FACE.tex[key];
+  // A closed eye has no iris. Reuse the same brow and lashes for every
+  // iris colour, keeping the two orientations and every hair tint distinct.
+  const key = [shut ? '' : col, hair, side, shut].join('|'); if (FACE.tex[key]) return FACE.tex[key];
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 176; const x = cv.getContext('2d'), lash = '#2a1a22';
   x.lineCap = 'round'; x.lineJoin = 'round'; x.save(); if (side > 0) { x.translate(128, 0); x.scale(-1, 1); } // painted as a left eye (outer corner on the left), mirrored for the right
   x.strokeStyle = mixC(hair, '#1a1018', 0.45); x.lineWidth = 7; x.beginPath(); x.moveTo(12, 34); x.quadraticCurveTo(58, 6, 116, 24); x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(60, 15); x.quadraticCurveTo(96, 14, 118, 24); x.stroke();

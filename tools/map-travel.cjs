@@ -27,6 +27,32 @@ const baseline = execFileSync('git', ['show', '--end-of-options', ref + ':js/map
       const world = __game.G3.world, height = (i,j) => __r3.gy(i*T,j*T);
       const stops = [[186,184],[258,258],[309,300],[388,312],[215,357],
                      [80,118],[0,0],[511,511],[110,231],[230,190]];
+      // Replay departure from the city spawn. One small upload per spare
+      // frame should cover the first northbound view with no repaint.
+      {
+        const atlas=libs[1].createAtlas(world,1,height);
+        const x=world.spawn.x/T,y=world.spawn.y/T;
+        const cv=atlas(x,y,20,20), ctx=cv.getContext('2d'), put=ctx.putImageData;
+        const buffers=new Set();
+        let writes=0;
+        ctx.putImageData=function(im,...args){
+          if(im.width*im.height>128*128)throw Error('Oversized departure upload');
+          buffers.add(im);
+          writes++;
+          return put.call(this,im,...args);
+        };
+        for(let i=0;i<10;i++){
+          const before=writes;
+          if(!atlas.prepareOne(x,y,26,26))break;
+          if(writes!==before+1)throw Error('Expected one block per preparation');
+        }
+        if(buffers.size!==1 || writes<2)throw Error('Expected departure buffer reuse');
+        const before=writes;
+        atlas(x,y,26,26);
+        if(writes!==before)throw Error('Departure area was not ready');
+        delete ctx.putImageData;
+        atlas.release();
+      }
       const results = [];
       // Alternate order to balance warmup. Both palettes use the same terrain.
       for (let run=0; run<4; run++) {

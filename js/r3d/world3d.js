@@ -24,7 +24,7 @@ import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
-import { carLights, tickGlow } from './signs.js';
+import { carLights, tickGlow, warmBillboard } from './signs.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
@@ -2749,6 +2749,13 @@ export async function createR3D(G) {
     cam.dist += (cam.distT - cam.dist) * Math.min(1, dt * 10);
   }
 
+  let nextBillboard = 0;
+  api.stageCitySign = () => {
+    if (!cityK || saving || recovering) return false;
+    const before = nextBillboard;
+    nextBillboard = warmBillboard(R, nextBillboard);
+    return nextBillboard !== before;
+  };
   let last = performance.now(), first = true;
   const shadowRight = new T.Vector3(), shadowUp = new T.Vector3(), shadowMove = new T.Vector3();
   function followSun() {

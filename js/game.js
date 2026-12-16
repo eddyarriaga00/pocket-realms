@@ -6544,7 +6544,9 @@ function loop(now) {
     }
   }
 }
+let nextDeparturePrep = 0;
 function runFrame(now) {
+  const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
   if (started) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
@@ -6577,6 +6579,18 @@ function runFrame(now) {
     r3?.suspendEffects();
     if (!atlas) releaseFog();
     coveredSince = Infinity;
+  }
+  // At a stop or on foot there is no reliable heading. Use only spare
+  // frame time to cover a six-tile margin for turns and pulling away.
+  // Dialogue and cutscenes still draw the world behind them. Use their
+  // spare time too, but never rebuild an atlas under a menu or in the background.
+  const staging=paused && (talkNpc || cine || CUTS.on);
+  if (started && (!paused || staging) && !covered && !traveling && !warpTarget && !SET.saver &&
+      !P.dead && (!P.car || Math.abs(P.car.v)<40) && MAP.baseW===world && MAP.base &&
+      now>=nextDeparturePrep && performance.now()-frameStart<(staging ? 26 : 18)) {
+    // One job per opportunity. Give map coverage priority over texture uploads.
+    const prepared=MAP.base.prepareOne(P.x/T,P.y/T,26,26) || r3?.stageCitySign?.();
+    nextDeparturePrep=now+(prepared ? 80 : 350);
   }
   if (atlas && now >= mapAt) {
     drawBigMap(); mapAt = now + (MAP.ptr.size ? 32 : 125);
