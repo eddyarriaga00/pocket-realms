@@ -13,29 +13,38 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
  await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
- await p.evaluate(()=>{
+ async function jump(){
+  await p.evaluate(()=>{
    window.jumpReport=new Promise(resolve=>{
      document.querySelector('#bJump').addEventListener('touchstart',()=>{
        const {P}=__game, ch=__r3.chars.get(P).ch;
-       const x=P.x,y=P.y;
+       const x=P.x,y=P.y,fx=P.fx,fy=P.fy;
+       let marks=0;
        let height=0,weight=0,frames=0;
        function sample(){
          const pose=ch.w.Jump_Loop||0;
+         if(P.jT>0 && (P.fx!==fx || P.fy!==fy))marks++;
          height=Math.max(height,P.jz);
          weight=Math.max(weight,pose);
          if(++frames<90 && (P.jT>0 || pose>.001))requestAnimationFrame(sample);
-         else resolve({height,weight,end:[P.jz,pose],drift:Math.hypot(x-P.x,y-P.y)});
+         else resolve({marks,height,weight,end:[P.jz,pose],drift:Math.hypot(x-P.x,y-P.y)});
        }
        requestAnimationFrame(sample);
      },{once:true});
    });
- });
- await p.tap('#bJump');
- const hop=await p.evaluate(()=>window.jumpReport);
+  });
+  await p.tap('#bJump');
+  return p.evaluate(()=>window.jumpReport);
+ }
+ const hop=await jump();
  console.log('Standing jump',hop);
  assert.ok(hop.height>1 && hop.weight>.85 && hop.end[0]===0 && hop.end[1]<.002 && hop.drift<.01);
  await p.keyboard.down("ArrowRight");
  await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.w.Jog_Fwd_Loop>.1 || __r3.chars.get(__game.P).ch.w.Sprint_Loop>.1);
+ const leap=await jump();
+ console.log('Running jump',leap);
+ assert.ok(leap.height>1 && leap.weight>.85 && leap.end[0]===0 && leap.drift>3);
+ assert.equal(leap.marks,0);
  await p.screenshot({path:'/tmp/motion234-run.png'});
  await p.keyboard.up('ArrowRight');
  await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.w.Idle_Loop===1);

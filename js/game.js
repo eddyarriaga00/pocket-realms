@@ -542,10 +542,11 @@ function walk(dx, dy, dt) {
   if (P.pk && PK.walk(dx, dy, dt, 64)) return;
   swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { const sk = P.swim ? 0.6 : SIGHT.on ? 0.55 : 1; walkIn(dx * sk, dy * sk, dt); } finally { swimPass = false; }
 }
+function stepInterval() { return 0.28 / (1 + 0.35 * (P.sprintK || 0)); }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
-    if (P.jT <= 0) { P.jz = 0; P.jT = 0; sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
+    if (P.jT <= 0) { P.jz = 0; P.jT = 0; stepT = stepInterval(); sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
   P.jz = 0; const len = Math.hypot(dx, dy); if (len < 1e-4) { P.stuck = 0; return; }
   if (unstick()) return;
   const x0 = P.x, y0 = P.y; pMove = true; try { move(P, dx, dy); } finally { pMove = false; }
@@ -4143,7 +4144,16 @@ function update(dt) {
     else { const k = Math.min(1, dt * (ix * ix + iy * iy > (P.vx || 0) ** 2 + (P.vy || 0) ** 2 ? 16 : 22)); P.vx = (P.vx || 0) + (ix - (P.vx || 0)) * k; P.vy = (P.vy || 0) + (iy - (P.vy || 0)) * k; if (Math.hypot(P.vx, P.vy) < 0.015) P.vx = P.vy = 0; ix = P.vx; iy = P.vy; }
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
     const sx0 = P.x, sy0 = P.y; if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt); if (SKATE.on) SKATE.after(sx0, sy0, dt);
-    if (P.moving) { P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK); stepT -= dt; if (stepT <= 0 && !P.swim && !P.board) { stepT = 0.28 / (1 + 0.35 * P.sprintK); sfx('step'); if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0); } }
+    // Landing owns its contact sound and dust. Resume the gait on the next step.
+    if (P.moving && !P.jT) {
+      P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK);
+      stepT -= dt;
+      if (stepT <= 0 && !P.swim && !P.board) {
+        stepT = stepInterval();
+        sfx('step');
+        if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
+      }
+    }
     reloadTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
@@ -4159,7 +4169,8 @@ function update(dt) {
   if (chain.t > 0 && (chain.t -= dt) <= 0) chain.n = 0;
   P.trail.unshift({ x: P.x, y: P.y }); if (P.trail.length > 10) P.trail.pop();
   for (const b of bots) { b.trail.unshift({ x: b.x, y: b.y }); if (b.trail.length > 10) b.trail.pop(); }
-  if (!P.dead) stepMark(P); for (const b of bots) stepMark(b);
+  if (!P.dead && !P.jT) stepMark(P);
+  for (const b of bots) stepMark(b);
   updateCritters(dt);
   for (const s of impacts) s.life -= dt; impacts = impacts.filter(s => s.life > 0);
 
