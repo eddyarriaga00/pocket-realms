@@ -1,0 +1,70 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch();
+ try{
+ const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:Number(process.env.DPR||1),isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|context lost/i.test(m.text()))errors.push(m.text())});
+ p.setDefaultTimeout(120000);
+ await p.goto('http://127.0.0.1:8175/play.html?nodive');
+ await p.waitForSelector('#start.ready');
+ await p.tap('#tapGo');await p.tap('#enter');
+ await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
+ const snapshot=()=>p.evaluate(()=>{
+   const r=__r3, visible=[...r.chars.values()].filter(c=>c.ch.root.visible);
+   return {ms:Math.round(performance.now()),rigs:r.chars.size,visible:visible.length,beasts:r.beasts.size,activeBeasts:[...r.beasts.values()].filter(c=>c.outer.visible).length,...r.perf()};
+ });
+ console.log('Start',await snapshot());
+ const geometry=await p.evaluate(()=>{
+   const ground=__r3.chunks().ground;
+   const built=ground.filter(g=>g.m.geometry.index);
+   for(const g of built){
+     if(g.m.geometry.index.count!==(g.i1-g.i0)*(g.j1-g.j0)*6)throw Error('Incomplete terrain');
+   }
+   return {built:built.length,total:ground.length};
+ });
+ console.log('Terrain at entry',geometry);
+ assert.ok(geometry.built>0 && geometry.built<geometry.total);
+ await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
+ await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ const scenes=[];
+ const label=process.env.LABEL||'look';
+ await p.evaluate(()=>{
+   const r=__r3;
+   r.postOn();
+   r.dbgCam={yaw:.25,dist:4.8,pitch:-.14,y:1.7};
+   window.light=()=>r.scene.children.find(c=>c.isDirectionalLight);
+ });
+ for (const [name,t,rain] of [['sunrise',.065,0],['noon',.29,0],['storm',.23,1],['night',.81,0]]) {
+   const sample=await p.evaluate(async({name,t,rain})=>{
+     const r=__r3,c=__game.clock;
+     r.dbgCam.pitch=name==='storm'?.28:-.14;
+     const stats=[];
+     for(let i=0;i<18;i++){
+       Object.assign(c,{t,rain:!!rain,intensity:rain,storm:!!rain,blizzard:false,fog:false});
+       await new Promise(requestAnimationFrame);
+       if(i>=6)stats.push([r.R.info.render.calls,r.R.info.render.triangles,performance.now()]);
+     }
+     const sh=light().shadow,sky=r.scene.children.find(o=>o.material?.uniforms?.uCov);
+     const batches=['utility-wires','signal-housings'].map(key=>{
+       const geo=r.scene.getObjectByName(key).geometry;
+       return [geo.drawRange.count/3,geo.index.count/3];
+     });
+     return {name,batches,contacts:r.scene.getObjectByName('pavement-contact').count,moon:sky.material.uniforms.uMoon.value,span:sh.camera.right-sh.camera.left,projection:2/sh.camera.projectionMatrix.elements[0],coverage:sky.material.uniforms.uCov.value,ms:Math.round((stats.at(-1)[2]-stats[0][2])/11),...r.perf()};
+   },{name,t,rain});
+   scenes.push(sample);
+   assert.ok(sample.post && sample.shadows && sample.tier===0);
+   assert.equal(sample.span,sample.projection);
+   console.log(JSON.stringify(sample));
+   await p.screenshot({path:'/tmp/'+label+name+'.png'});
+ }
+ assert.ok(scenes.some(s=>s.batches.every(([n,max])=>n>0 && n<max)));
+ assert.ok(scenes[2].coverage>.9 && scenes[0].coverage<.6);
+ assert.equal(scenes[3].moon,1);
+ assert.equal(scenes[1].moon,0);
+ assert.ok(scenes.some(s=>s.contacts>0));
+ assert.deepEqual(errors,[]);
+ assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
+ }finally{await b.close()}
+})()

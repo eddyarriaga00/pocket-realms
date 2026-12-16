@@ -1,3 +1,5 @@
+import { streetBatch } from './street-batch.js';
+import { createSky, reflection } from './atmosphere.js';
 import {sports,accessories} from './kitbag.js';
 import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
 import {roadPath} from '../settlements.js';
@@ -93,43 +95,9 @@ export async function createR3D(G) {
     else resize();
   }); resize();
 
-  /* ---------- sky ---------- */
-  // a tileable noise for the painted clouds: four octaves of value noise that wrap at the edges
-  const cloudTex = (() => { const S = 256, d = new Uint8Array(S * S * 4), r = rnd(91);
-    const oct = [[8, 0.5], [16, 0.26], [32, 0.15], [64, 0.09]].map(([n, w]) => { const g = new Float32Array(n * n); for (let i = 0; i < n * n; i++) g[i] = r(); return { n, w, g }; });
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0; for (const { n, w, g } of oct) { const fx = x / S * n, fy = y / S * n, xi = fx | 0, yi = fy | 0, u = fx - xi, t = fy - yi, a = u * u * (3 - 2 * u), b = t * t * (3 - 2 * t), X = (xi + 1) % n, Y = (yi + 1) % n;
-        v += w * ((g[yi * n + xi] * (1 - a) + g[yi * n + X] * a) * (1 - b) + (g[Y * n + xi] * (1 - a) + g[Y * n + X] * a) * b); }
-      const o = (y * S + x) * 4; d[o] = d[o + 1] = d[o + 2] = Math.round(Math.min(1, v) * 255); d[o + 3] = 255; }
-    const t = new T.DataTexture(d, S, S, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
-  const skyU = { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uStars: { value: 0 },
-    uN: { value: cloudTex }, uT: UT, uCl: { value: new T.Color() }, uCs: { value: new T.Color() }, uCov: { value: 0.5 } };
-  // The sky is painted, not modelled: a deep zenith fading to a pale horizon, a sun with a soft halo, and a deck of anime cumulus
-  // laid on a plane overhead (so they crowd together towards the horizon). Their edges are crisp, the sides facing the sun are
-  // lit almost white with a thin bright rim, and their bellies fall into a cool lavender, the way a cel-painted sky is shaded.
-  const sky = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ uniforms: skyU, side: T.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSun, uSunDir, uCl, uCs; uniform float uStars, uT, uCov; uniform sampler2D uN;
-      float cn(vec2 p){ return texture2D(uN, p * 0.021).r * 0.66 + texture2D(uN, p * 0.05 + 0.31).r * 0.26 + texture2D(uN, p * 0.13 + 0.7).r * 0.08; }
-      void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(uHor, uTop, pow(h, 0.42)); float s = max(dot(d, uSunDir), 0.0);
-        c = mix(c, uHor * 1.06, pow(1.0 - h, 6.0) * 0.5);                                         // a hazy band right at the horizon
-        c += uSun * (smoothstep(0.9986, 0.9992, s) * 3.0 + pow(s, 60.0) * 0.4 + pow(s, 6.0) * 0.12);
-        vec3 p = floor(d * 150.0); float st = step(0.997, fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453)); c += st * uStars * smoothstep(0.02, 0.3, h);
-        if (d.y > 0.0) {
-          vec2 q = d.xz / (d.y + 0.1) * 24.0 + vec2(uT * 0.5, uT * 0.16);
-          float n = cn(q), th = 0.64 - uCov * 0.14 + (0.5 - texture2D(uN, q * 0.0045 + 0.5).r) * 0.3, fade = smoothstep(0.0, 0.22, d.y); // big clear gaps between banks
-          float body = smoothstep(th, th + 0.025, n) * fade, soft = smoothstep(th - 0.1, th + 0.05, n) * fade * 0.25;
-          float ns = cn(q + normalize(uSunDir.xz + 1e-4) * 1.6);                                   // denser towards the sun = in its own shadow
-          float lit = clamp(0.5 + (n - ns) * 5.0, 0.0, 1.0), core = smoothstep(th + 0.03, th + 0.2, n);
-          vec3 cc = mix(uCs, uCl, clamp(lit * 0.85 + (1.0 - core) * 0.35, 0.0, 1.0));
-          cc += uCl * smoothstep(th + 0.02, th, n) * lit * 0.35 * smoothstep(0.92, 1.0, 1.0 - abs(n - th) * 8.0); // a bright rim on the sunny edge
-          cc += uSun * pow(s, 8.0) * 0.5 * (1.0 - core);                                         // edges near the sun glow through
-          c = mix(c, cc, max(body, soft));
-        }
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }` }));
-  sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
-  const cloudCol = new T.Color();
+  const {sky, uniforms: skyU, weather} = createSky(rnd);
+  scene.add(sky);
+  const cloudCol = new T.Color(), cloudShade = new T.Color();
 
   /* ---------- the land ---------- */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
@@ -330,7 +298,23 @@ export async function createR3D(G) {
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
     if (roadRib) { land.remove(roadRib); roadRib.geometry.dispose(); roadRib = null; } roadRib = countryRoads(); if (roadRib) land.add(roadRib);
-    if (cityW) { land.remove(cityW); cityW.geometry.dispose(); cityW = null; } if (CY) { cityW = cityWires(CY); land.add(cityW); } if (sigFx) { land.remove(sigFx.g); sigFx = null; } if (CY) { sigFx = citySignals(CY); land.add(sigFx.g); } makeTraffic(); makeWalkers();
+    cityPoles.length = 0;
+    // The land reset already disposed the direct wire geometry.
+    if (cityW) cityW.material.dispose();
+    if (sigFx) {
+      for (const part of sigFx.g.children) {
+        part.geometry.dispose();
+        part.material.dispose();
+      }
+      sigFx.lamps.dispose();
+    }
+    cityW = sigFx = null;
+    if (CY) {
+      cityW = cityWires(CY);
+      sigFx = citySignals(CY);
+      land.add(cityW,sigFx.g);
+    }
+    makeTraffic(); makeWalkers();
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
     for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
@@ -471,9 +455,10 @@ export async function createR3D(G) {
     const gm = new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // close-up detail drawn per pixel in world space: grain and patches in the asphalt, paving slabs with grout lines and a
     // little colour from slab to slab on the sidewalks, bigger stones on the plaza, worn paint; it fades out with distance
-    gm.onBeforeCompile = sh => { sh.uniforms.uNight = NIGHT;
+    gm.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms,reflection,{uWet:WET,uNight:NIGHT});
       sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vGW; uniform float uNight;\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + 1.0), f.x), f.y); }\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vGW; uniform float uNight,uWet; uniform vec3 uZenith,uHorizon,uSolar,uRadiance; vec3 streetLight=vec3(0.);\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + 1.0), f.x), f.y); }\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
         { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); vec2 p = vGW.xz; float fw = length(fwidth(p)), near = 1.0 - smoothstep(0.03, 0.12, fw);
           float asp = 1.0 - smoothstep(0.07, 0.14, l), paint = smoothstep(0.72, 0.8, l), pave = smoothstep(0.25, 0.35, l) * (1.0 - paint);
@@ -485,7 +470,22 @@ export async function createR3D(G) {
           c *= mix(1.0, (0.92 + 0.14 * gH(floor(q))) * (1.0 - 0.3 * (1.0 - smoothstep(0.015, 0.05, e))) * (0.96 + 0.08 * gN(p * 3.1)), pave * near);
           c *= mix(1.0, 0.9 + 0.1 * gN(p * 0.35 + 7.0), pave);                              // big soft patches of wear, even far off
           c *= mix(1.0, 0.92 + 0.12 * gN(p * 9.0), paint);                                  // worn road paint
-          diffuseColor.rgb = c; }`);
+          if (uWet > .001) {
+            // Reuse the road's patch noise to pool water in worn areas.
+            float pool = smoothstep(.46,.64,big) * (1.0-paint*.84);
+            vec3 eye = normalize(cameraPosition-vGW);
+            float grazing = 1.0-clamp(eye.y,0.0,1.0);
+            float sheen = grazing*grazing;
+            vec3 reflected = vec3(-eye.x,eye.y,-eye.z);
+            vec3 skyTint = mix(uZenith,uHorizon,sheen);
+            float glint = smoothstep(.965,1.0,dot(reflected,uSolar));
+            vec3 neon = mix(vec3(.04,.43,.65),vec3(.58,.12,.5),big);
+            streetLight = (skyTint*.38 + neon*uNight*.46 + uRadiance*glint)
+                          * uWet*(.06+.55*pool)*(.26+.74*sheen);
+            c *= 1.0-uWet*(.1+.18*pool)*(1.0-paint);
+          }
+          diffuseColor.rgb = c; }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += streetLight;');
     };
     const m = new T.Mesh(g, gm); m.name = 'city-pavement'; m.receiveShadow = true; return m;
   }
@@ -507,8 +507,8 @@ export async function createR3D(G) {
         parts.push(new T.BoxGeometry(vert ? 0.4 : 0.3, 1.05, vert ? 0.3 : 0.4).translate(hx, y0 + 4.15, hz), new T.BoxGeometry(0.05, 0.42, 0.05).translate(hx, y0 + 4.55, hz));
         for (let q = 0; q < 3; q++) parts.push(new T.BoxGeometry(vert ? 0.3 : 0.12, 0.05, vert ? 0.12 : 0.3).translate(hx + fx * 0.2, y0 + 4.58 - q * 0.3, hz + fz * 0.2)); // little visors over the lamps
         heads.push({ vert, d, ji, jj, x: hx + fx * 0.16, z: hz + fz * 0.16, y: y0 + 4.47 }); } }
-    const g = new T.Group(), body = new T.Mesh(mergeGeo(parts.map(q => q.index ? q.toNonIndexed() : q).map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })), new T.MeshLambertMaterial({ color: '#262a38' }));
-    body.castShadow = true; g.add(body);
+    const g = new T.Group(), body = streetBatch(parts,'#262a38','signal-housings');
+    g.add(body);
     const lamps = new T.InstancedMesh(new T.SphereGeometry(0.115, 12, 8), new T.MeshBasicMaterial({ toneMapped: false }), heads.length * 3), M4 = new T.Matrix4(), cc = new T.Color();
     for (const h of heads) {
       h.bounds = new T.Sphere(new T.Vector3(h.x,h.y-.3,h.z),.43);
@@ -518,7 +518,7 @@ export async function createR3D(G) {
     lamps.frustumCulled = false;
     lamps.count = 0;
     g.add(lamps);
-    return { g, lamps, heads, M4, cc, previous: [] };
+    return { g, body, lamps, heads, M4, cc, previous: [] };
   }
   function tickSignals(t) {
     if (!sigFx) return;
@@ -569,8 +569,7 @@ export async function createR3D(G) {
       for (let q = 0; q < 4; q++) { const [a1, b1] = cs[q], [a2, b2] = cs[(q + 1) % 4]; if (bx === 0 && by === 0) continue; wire(cx + a1, cz + b1, cx + a2, cz + b2); } // round the block (not across the plaza)
       if (bx < 1 && (by + bx) % 2 === 0) wire(cx + E, cz - E, cx + C.PITCH - E, cz - E); // across the street to the next block
       if (by < 1 && (by - bx) % 2 !== 0) wire(cx - E, cz + E, cx - E, cz + C.PITCH - E); }
-    const m = new T.Mesh(mergeGeo(parts.map(g => g.index ? g.toNonIndexed() : g).map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; })), new T.MeshLambertMaterial({ color: '#2a2e3c' }));
-    m.castShadow = true; return m;
+    return streetBatch(parts,'#2a2e3c','utility-wires');
   }
   // traffic: cars that drive the city's lanes on the right, turn at the junctions, and stop for you and for each other
   const traffic = [], CARM = ['sedan', 'sedan-sports', 'suv', 'van', 'hatchback-sports', 'taxi', 'police', 'truck', 'suv-luxury', 'ambulance'];
@@ -2459,7 +2458,7 @@ export async function createR3D(G) {
   api.carShot = (model, hue = 0) => { const key = model + '|' + Math.round(hue * 10); if (shotCache.has(key)) return shotCache.get(key);
     if (R.getContext().isContextLost()) return null;
     const g = cityPiece('car/' + model, 1, hue); if (!g) return null;
-    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: lean ? 0 : 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
+    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
       sc.add(new T.HemisphereLight('#e4eeff', '#3a3550', 2.2)); const d = new T.DirectionalLight('#ffffff', 2.6); d.position.set(4, 6, 5); const d2 = new T.DirectionalLight('#ff8fd8', 1.6); d2.position.set(-5, 2.5, -4); sc.add(d, d2);
       shotKit = { sc, rt, cm, W, H, buf: new Uint8Array(W * H * 4) }; }
     const K = shotKit, box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), r = Math.hypot(sz.x, sz.y, sz.z);
@@ -2506,6 +2505,34 @@ export async function createR3D(G) {
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(235,255,252,1)'); g.addColorStop(0.42, 'rgba(120,240,225,.8)'); g.addColorStop(1, 'rgba(80,220,205,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  // One shared batch grounds nearby characters in the paved city even
+  // when a building blocks direct sunlight. Skip airborne or hidden rigs.
+  const contacts = new T.InstancedMesh(
+    new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:glowTex,color:'#100f25',transparent:true,opacity:.36,depthWrite:false}),64);
+  contacts.name='pavement-contact';
+  contacts.frustumCulled=false;
+  contacts.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  contacts.count=0;
+  scene.add(contacts);
+  const contactMatrix=new T.Matrix4();
+  function groundPeople() {
+    contacts.count=0;
+    if (!cityG || G.indoor) return;
+    for(const {ch} of chars.values()) {
+      if (!ch.root.visible || !ch.root.parent) continue;
+      const p=ch.root.position;
+      if (p.distanceToSquared(camera.position)>144) continue;
+      const tile=Math.floor(p.z)*N+Math.floor(p.x);
+      if (!(world.road?.[tile]>=2 || world.lot?.[tile]===1)) continue;
+      const y=hRaw(p.x,p.z);
+      if (Math.abs(p.y-y)>.18) continue;
+      contactMatrix.makeScale(.84,1,.63).setPosition(p.x,y+.042,p.z);
+      contacts.setMatrixAt(contacts.count++,contactMatrix);
+      if (contacts.count===contacts.instanceMatrix.count) break;
+    }
+    if (contacts.count) contacts.instanceMatrix.needsUpdate=true;
+  }
   // wet streets after dark: under each street lamp a long rippled streak of its light on the asphalt, always laid out
   // towards the camera the way a reflection on a wet road is. Stronger in the rain.
   const stkTex = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 256; const x = c.getContext('2d');
@@ -2745,15 +2772,19 @@ export async function createR3D(G) {
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45); if (farMesh) farMesh.visible = !(G.home || G.kon || G.room || G.sub);
-    skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75); skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cTop.clone().multiplyScalar(0.7), nk * 0.85); // by night: dark banks with moonlit edges skyU.uCov.value = cl.blizzard ? 1 : FL === 2 ? 0.25 : FL === 5 ? 0.35 : 0.5;
+    skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75);
+    skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cloudShade.copy(cTop).multiplyScalar(.7), nk*.85);
+    weather(cl, FL, day, nightK, G.streetPaused ? 0 : dt, G.gentle);
     if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
       const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;
-      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * (cl.blizzard || cl.rain ? 0.3 : 1)); }
+      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     updateShadowHull();
+    cityW?.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
+    sigFx?.body.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
     if (farMesh?.visible) for (const peak of farMesh.children)
       peak.visible = viewFrustum.intersectsBox(peak.geometry.boundingBox);
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
@@ -2767,7 +2798,7 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
-    people(dt, t); creatures(dt, t); NIGHT.value = nightK; CTIME.value = t; WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
+    people(dt, t); groundPeople(); creatures(dt, t); NIGHT.value = nightK; CTIME.value = t; WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
@@ -2805,7 +2836,7 @@ export async function createR3D(G) {
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
     let sk = null; if (avOk && (sk = makeSkin(av, false))) { ch.root.traverse(m => { if (m.isMesh) m.visible = false; }); pScene.add(sk.root); sk.update(ch, 0); sk.root.updateMatrixWorld(true); }
     if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
-    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
+    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
     pScene.remove(ch.root); ch.mesh.skeleton.dispose(); ch.mesh.material.dispose(); if (sk) sk.dispose();
@@ -2825,7 +2856,7 @@ export async function createR3D(G) {
     wrap.rotation.set(0.32, -0.62, id === 'blade' || id === 'bat' ? 0.62 : 0.1, 'YXZ'); pScene.add(wrap); wrap.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(wrap), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), asp = W / H, half = Math.max(sz.x / asp, sz.y) * 0.58;
     Object.assign(iCam, { left: -half * asp, right: half * asp, top: half, bottom: -half }); iCam.position.set(c.x, c.y, c.z + 10); iCam.lookAt(c); iCam.updateProjectionMatrix();
-    iRT = iRT || new T.WebGLRenderTarget(W, H, { samples: lean ? 0 : 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
+    iRT = iRT || new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
     R.setRenderTarget(iRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, iCam); const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(iRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col0, al);
     pScene.remove(wrap);
     const cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H; const x = cv2.getContext('2d'), im = x.createImageData(W, H), d = im.data, gm = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2)), A = new Uint8Array(W * H);

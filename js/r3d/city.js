@@ -1,3 +1,4 @@
+import { reflection } from './atmosphere.js';
 // The modern city's models, from Kenney's City Kits and Car Kit (CC0, kenney.nl): shops, offices, towers, suburban
 // houses, street lights, traffic lights and cars. tools/build_city.mjs packs them into models/city.glb, one mesh per model,
 // each kit coloured from one small palette. Here they become game-sized pieces: windows that light up at night, and car
@@ -39,10 +40,10 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
   const hb = Math.round(((hue % 6.283) + 6.283) % 6.283 / 6.283 * 8) % 8, k = kit + '|' + hb + glow; let m = MATS.get(k); if (m) return m;
   const a = (hb / 8 * 6.2832).toFixed(4), car = /car/.test(kit);
   m = new T.MeshToonMaterial({ gradientMap: GRAD, map: CITY.tex[kit] || null });
-  m.onBeforeCompile = s => { patchAnime(s); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME; s.uniforms.uWet = WET;
+  m.onBeforeCompile = s => { patchAnime(s); Object.assign(s.uniforms,reflection); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME; s.uniforms.uWet = WET;
     s.vertexShader = 'attribute float rnd;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vRnd = rnd; vBld = fract(sin(dot(floor(modelMatrix[3].xz * 0.5), vec2(12.9898, 78.233))) * 43758.5453); vCW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal); vCH = vCW.y - modelMatrix[3][1];`);
-    s.fragmentShader = 'uniform float uNight, uCT, uWet;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
+    s.fragmentShader = 'uniform float uNight, uCT, uWet; uniform vec3 uZenith,uHorizon,uSolar,uRadiance;\nvarying float vRnd, vBld;\nvarying vec3 vCW, vCN;\nvarying float vCH;\nfloat cWin = 0.0;\nvec3 cGlass = vec3(0.0);\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${car ? '{ vec3 c = diffuseColor.rgb; cWin = step(0.4, c.r) * step(0.0, c.g - c.r) * step(0.035, c.b - c.r) * step(0.85, c.b); }' : ''}
         ${hb ? `{ const vec3 K = vec3(0.57735); vec3 c = diffuseColor.rgb; diffuseColor.rgb = c * cos(${a}) + cross(K, c) * sin(${a}) + K * dot(K, c) * (1.0 - cos(${a})); }` : ''}
@@ -50,7 +51,10 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
         {
           // glass and gloss: what the sky would put on a pane or a polished car body, strongest at grazing angles
           vec3 N = normalize(vCN), V = normalize(vCW - cameraPosition), Rf = reflect(V, N); float fr = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);
-          vec3 sky = mix(vec3(0.82, 0.9, 0.98), vec3(0.36, 0.58, 0.92), smoothstep(0.0, 0.7, Rf.y));
+          float height = smoothstep(0.0,.7,Rf.y);
+          vec3 sky = mix(mix(vec3(.82,.9,.98),vec3(.36,.58,.92),height),
+                         mix(uHorizon,uZenith,height),.48);
+          sky += uRadiance*smoothstep(.982,.999,dot(Rf,uSolar));
           sky = mix(vec3(0.22, 0.25, 0.31), sky, smoothstep(-0.06, 0.03, Rf.y));            // the street and the buildings opposite, below the horizon
           sky += vec3(0.25) * smoothstep(0.985, 0.995, sin(Rf.y * 11.0 + Rf.x * 3.0 + Rf.z * 2.0)); // a long bright streak
           sky = mix(sky, vec3(0.04, 0.06, 0.13) + vec3(0.1, 0.06, 0.16) * smoothstep(-0.1, 0.4, Rf.y), uNight);
