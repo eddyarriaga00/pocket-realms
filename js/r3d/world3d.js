@@ -1978,6 +1978,7 @@ export async function createR3D(G) {
         (chunks && !chunks.visAt(x/TS,y/TS)) || !inShot(x,y,2,1.5,st.lift||0))) {
       if(c){
         c.px=x;c.py=y;c.ch.root.visible=false;
+        c.offscreenTime=(c.offscreenTime || 0)+dt;
         if(c.skin)c.skin.root.visible=false;
         // Briefly retain a detached rig through camera reversals.
         if(c.ch.root.parent)scene.remove(c.ch.root);
@@ -1988,6 +1989,12 @@ export async function createR3D(G) {
     }
     const key=JSON.stringify(look);
     if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    // While culled, position samples keep updating but the mixer sleeps.
+    // Resume from the latest velocity after a turn, without replaying old
+    // steps or feeding a long frame into cloth and facial animation.
+    const resume=c.offscreenTime>.18;
+    c.offscreenTime=0;
+    if (resume) c.ch.poseReady=false;
     c.seen=c.lastInView=frame;
     if(!c.ch.root.parent)scene.add(c.ch.root);
     if(c.skin && !c.skin.root.parent)scene.add(c.skin.root);
@@ -2013,12 +2020,13 @@ export async function createR3D(G) {
     const reset=warp || st.still || c.wasStill;
     const v=reset ? 0 : distance/Math.max(dt,.001);
     c.px=x; c.py=y; c.wasStill=!!st.still;
-    c.sp=reset ? 0 : c.sp+(Math.min(v,14)-c.sp)*(-Math.expm1(-11*dt));
+    const speed=Math.min(v,14);
+    c.sp=reset || resume ? speed : c.sp+(speed-c.sp)*(-Math.expm1(-11*dt));
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < (lean ? 5 : 20); c.ch.mesh.castShadow = !c.skin && cd < (lean ? 9 : 26); if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > (lean ? 3.5 : 11));
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     // Approach the shortest turn by elapsed time, independent of frame rate.
     const turn=st.snap || 12;
-    c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || turn>=40 ? 1 : -Math.expm1(-turn*dt));
+    c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || resume || turn>=40 ? 1 : -Math.expm1(-turn*dt));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
   }
