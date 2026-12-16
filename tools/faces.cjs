@@ -16,6 +16,10 @@ const assert=require('node:assert/strict');
       assert.ok(speaker.some(x=>x>.2),'Missing smile');
       assert.ok(startled.some(x=>x>.45),'Missing worried expression');
       assert.notDeepEqual(speaker,startled);
+      const {checked,vertices}=await p.evaluate(()=>checkBounds());
+      assert.ok(checked>0,'Missing skinned vertices');
+      assert.ok(vertices>0 && vertices<50000,'Unexpected welded vertex count for avatar '+id);
+      console.log('Avatar',id,{checked,vertices});
       if(process.env.SHOTS)await p.screenshot({path:'/tmp/face'+id+'.png'});
     }
     assert.deepEqual(errors,[]);

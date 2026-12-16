@@ -34,8 +34,27 @@ function draw(dt){
     skin.update(ch,dt,i===1,i===2);
   }
   r.render(scene,camera);
+  for (const {skin} of actors) skin.refreshBounds();
+
 }
 for(let i=0;i<10;i++)draw(.04);
+window.checkBounds=()=>{
+  const v=new T.Vector3();
+  let checked=0;
+  for(const {skin} of actors.slice(1))skin.scene.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh || !mesh.frustumCulled || mesh.geometry.morphAttributes.position?.length)return;
+    const {index,attributes}=mesh.geometry;
+    for(let k=0;k<(index?.count??attributes.position.count);k++){
+      const i=index?index.getX(k):k;
+      mesh.getVertexPosition(i,v);
+      if(!mesh.boundingSphere.containsPoint(v))throw Error('Clipped '+mesh.name+' vertex '+i);
+      checked++;
+    }
+  });
+  let vertices=0;
+  actors[0].skin.scene.traverse(m=>{if(m.name.endsWith('_welded'))vertices+=m.geometry.attributes.position.count});
+  return {checked,vertices};
+};
 window.inspectFaces=()=>actors.map(({skin})=>{
   const values=[];
   skin.scene.traverse(mesh=>{if(mesh.morphTargetInfluences?.length)values.push([...mesh.morphTargetInfluences]);});

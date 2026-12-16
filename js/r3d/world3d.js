@@ -20,7 +20,7 @@ import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, kitLoad, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
-import { Chunks, CH } from './chunks.js';
+import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
 import { carLights, tickGlow } from './signs.js';
 import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
@@ -157,6 +157,7 @@ export async function createR3D(G) {
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
+    if (farMesh) for (const m of farMesh.children) m.geometry.dispose();
     if (terrain) {
       for (const m of terrain.children) m.geometry.dispose();
       terrain.children[0]?.material.dispose();
@@ -171,8 +172,23 @@ export async function createR3D(G) {
     const n1 = N + 1; H = new Float32Array(n1 * n1); const pos = new Float32Array(n1 * n1 * 3), col = new Float32Array(n1 * n1 * 3), c = new T.Color(), aW = new Float32Array(n1 * n1 * 4);
     // The lie of the land. The tiles say what the ground is; these fields say how high it stands: how far inland a tile is
     // (hills grow away from the shore), how deep into the cold highland, and how deep into the crags, which rise into peaks.
-    const dist = pred => { const d = new Int16Array(N * N).fill(-1); let q = []; for (let k = 0; k < N * N; k++) if (!pred(tiles[k])) { d[k] = 0; q.push(k); }
-      while (q.length) { const nq = []; for (const k of q) { const x = k % N, y = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const m = Y * N + X; if (d[m] < 0) { d[m] = d[k] + 1; nq.push(m); } } } q = nq; } return d; };
+    // Four-connected distance on an unobstructed grid. Two scans give
+    // exact Manhattan distances without building queues of every tile.
+    const dist = pred => {
+      const d = new Int16Array(N*N), far = N*2;
+      let found = false;
+      for (let k=0; k<d.length; k++) {
+        if (!pred(tiles[k])) { found = true; continue; }
+        d[k] = Math.min(k%N ? d[k-1]+1 : far, k>=N ? d[k-N]+1 : far);
+      }
+      if (!found) return d.fill(-1);
+      for (let k=d.length-1; k>=0; k--) {
+        if (!d[k]) continue;
+        if (k%N !== N-1) d[k] = Math.min(d[k], d[k+1]+1);
+        if (k+N<d.length) d[k] = Math.min(d[k], d[k+N]+1);
+      }
+      return d;
+    };
     const dSh = dist(t => t > WATER), dHi = dist(t => t >= SNOW), dSt = dist(t => t === STONE), dTo = dist(t => t !== STONE), sm = (v, a, b) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
     // caves: through every big crag runs a winding tunnel, three tiles wide, with a chamber at its heart
     cave = new Uint8Array(N * N); caveLid = new Uint8Array(N * N);
@@ -222,8 +238,7 @@ export async function createR3D(G) {
       if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a)); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, sn(a));
       const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
     }
-    const idx = new Uint32Array(N * N * 6); let p = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n1 + i, b = a + 1, d = a + n1, e = d + 1; if ((i + j) & 1) { idx[p++] = a; idx[p++] = d; idx[p++] = b; idx[p++] = b; idx[p++] = d; idx[p++] = e; } else { idx[p++] = a; idx[p++] = d; idx[p++] = e; idx[p++] = a; idx[p++] = e; idx[p++] = b; } }
+    const idx = tileIndices(0,0,N,N,n1);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
     tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
@@ -301,8 +316,16 @@ export async function createR3D(G) {
           if (t > snowLine && wy > 0.42 && (SNOWY || FL === 3 || Hm > 70)) cA.copy(snS).lerp(snC, band);
           cA.lerp(haze, Math.min(1, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.75 + 0.18)); col.push(cA.r, cA.g, cA.b); }
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
-      const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; fm.userData.far = 1; farMesh = fm; land.add(fm); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g); }
+      // Keep the original indices and cull each mountain independently.
+      farMesh = new T.Group();
+      for (const part of parts) {
+        part.computeBoundingBox();
+        farMesh.add(new T.Mesh(part, farMat));
+      }
+      farMesh.userData.far = 1;
+      land.add(farMesh);
+    }
     lights.rebuild(world.coast,hRaw,world.sites);
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
@@ -487,14 +510,44 @@ export async function createR3D(G) {
     const g = new T.Group(), body = new T.Mesh(mergeGeo(parts.map(q => q.index ? q.toNonIndexed() : q).map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })), new T.MeshLambertMaterial({ color: '#262a38' }));
     body.castShadow = true; g.add(body);
     const lamps = new T.InstancedMesh(new T.SphereGeometry(0.115, 12, 8), new T.MeshBasicMaterial({ toneMapped: false }), heads.length * 3), M4 = new T.Matrix4(), cc = new T.Color();
-    heads.forEach((h, i) => { for (let q = 0; q < 3; q++) { M4.makeTranslation(h.x, h.y - q * 0.3, h.z); lamps.setMatrixAt(i * 3 + q, M4); lamps.setColorAt(i * 3 + q, cc.setRGB(0.05, 0.05, 0.06)); } });
-    g.add(lamps); return { g, lamps, heads, last: '' };
+    for (const h of heads) {
+      h.bounds = new T.Sphere(new T.Vector3(h.x,h.y-.3,h.z),.43);
+    }
+    // Packed instances change as the camera turns. Never reuse Three's
+    // first-frame bounding sphere for a different subset of lamps.
+    lamps.frustumCulled = false;
+    lamps.count = 0;
+    g.add(lamps);
+    return { g, lamps, heads, M4, cc, previous: [] };
   }
   function tickSignals(t) {
-    if (!sigFx) return; const F = sigFx, cc = new T.Color(); let key = '';
-    for (const h of F.heads) key += sigState(h.vert, h.ji, h.jj, t); if (key === F.last) return; F.last = key; // only when a light changes
-    F.heads.forEach((h, i) => { const st = key[i]; ['r', 'w', 'g'].forEach((k, q) => { const c = SIG_COL[k], on = st === k; F.lamps.setColorAt(i * 3 + q, on ? cc.setRGB(c[0], c[1], c[2]) : cc.setRGB(c[0] * 0.025 + 0.025, c[1] * 0.025 + 0.025, c[2] * 0.025 + 0.03)); }); });
-    F.lamps.instanceColor.needsUpdate = true;
+    if (!sigFx) return;
+    const {heads,lamps,M4,cc,previous} = sigFx;
+    let count = 0, moved = false, changed = false;
+    for (const h of heads) {
+      if (!viewFrustum.intersectsSphere(h.bounds)) continue;
+      const st = sigState(h.vert,h.ji,h.jj,t);
+      const slot = count/3, move = previous[slot] !== h;
+      if (move || st !== h.state) {
+        previous[slot] = h;
+        h.state = st;
+        changed = true;
+        for (let q=0; q<3; q++) {
+          if (move) {
+            lamps.setMatrixAt(count+q, M4.makeTranslation(h.x,h.y-q*.3,h.z));
+            moved = true;
+          }
+          const k = 'rwg'[q], c = SIG_COL[k];
+          lamps.setColorAt(count+q, st===k ? cc.setRGB(...c) :
+            cc.setRGB(c[0]*.025+.025,c[1]*.025+.025,c[2]*.025+.03));
+        }
+      }
+      count += 3;
+    }
+    previous.length = count/3;
+    lamps.count = count;
+    if (moved) lamps.instanceMatrix.needsUpdate = true;
+    if (changed) lamps.instanceColor.needsUpdate = true;
   }
   let cityTime=0, nextPulse=0, conditions=flow(G.clock), hornAt=0;
   api.signal = (vert, ji, jj) => sigState(vert, ji, jj, cityTime);
@@ -1678,7 +1731,7 @@ export async function createR3D(G) {
     const C = world.town && world.town.city; if (!C || !traffic.length) return; const V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v), P = G.P, px = P.x / TS, pz = P.y / TS;
     // the lanes a car moving along one axis crosses: the other axis' lane lines, each with the way it runs
     const crossV = V.flatMap(x => [[x - 1, 1], [x + 1, -1]]), crossH = Hs.flatMap(z => [[z + 1, 1], [z - 1, -1]]);
-    const tNow = cityTime; tickSignals(tNow);
+    const tNow = cityTime;
     // you, behind the wheel: a nearby patrol can request a stop on red
     { const car = P.car && !P.car.boat && !P.car.air; if (car && sigPrev) { const [ox, oz] = sigPrev;
         V.forEach((X, ji) => Hs.forEach((Z, jj) => { for (const vert of [1, 0]) { const a0 = vert ? oz : ox, a1 = vert ? pz : px, side = vert ? px - X : pz - Z, cen = vert ? Z : X; if (Math.abs(side) > 3) continue;
@@ -1861,6 +1914,11 @@ export async function createR3D(G) {
   }
   /* ---------- people ---------- */
   const chars = new Map(); let frame = 0;
+  // Three updates world matrices before this hook, then culls the shadow
+  // and color passes. Use the very same pose for both.
+  scene.onBeforeRender = () => {
+    for (const c of chars.values()) if (c.skin?.root.visible && c.skin.root.parent) c.skin.refreshBounds();
+  };
   // A padded volume for the actor and the ground its shadow can reach.
   // Reused for every test. The simulation still runs for off-camera actors.
   const viewFrustum=new T.Frustum(), viewMatrix=new T.Matrix4(), actorBox=new T.Box3();
@@ -2687,6 +2745,8 @@ export async function createR3D(G) {
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     updateShadowHull();
+    if (farMesh?.visible) for (const peak of farMesh.children)
+      peak.visible = viewFrustum.intersectsBox(peak.geometry.boundingBox);
     const turned = chunks ? chunks.update(camera, px, pz, viewD(), scene.fog.far + 8) : false; if (turned) lastGrass.x = 1e9;
     syncArrival();
     if (turned || frame % 3 === 1) fillNature(); if (turned || frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
@@ -2697,6 +2757,7 @@ export async function createR3D(G) {
       if (cityTime>=nextPulse) { conditions=flow(G.clock);nextPulse=cityTime+1; }
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
+    tickSignals(cityTime);
     people(dt, t); creatures(dt, t); NIGHT.value = nightK; CTIME.value = t; WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }

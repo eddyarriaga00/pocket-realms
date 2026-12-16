@@ -12,6 +12,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
+<link rel="modulepreload" href="./js/game.js">
+<link rel="modulepreload" href="./js/vendor/three.module.min.js">
+<link rel="modulepreload" href="./js/r3d/world3d.js">
+<link rel="modulepreload" href="./js/r3d/character.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
@@ -277,7 +282,6 @@
   </div>
 </div>
 
-<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
 <script type="module">
 // A real portrait viewport keeps camera, HUD, pointer lock and map hit tests
 // in the same coordinates. A desktop resize never replaces a running game.

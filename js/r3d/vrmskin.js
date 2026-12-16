@@ -31,12 +31,30 @@ export function loadSkin(id, base = 'models/avatars/') {
 
 // one model has 70 to 110 little meshes (every lock of hair is its own). Meshes that share a material and a skeleton
 // are welded into one, which takes a character from ~90 draw calls to ~20
+function sharedGeometry(list, names) {
+  // VRM exports each lock as an index range over the same vertex streams.
+  // Joining the ranges avoids duplicating the full head for every lock.
+  const first = list[0].geometry;
+  if (!list.every(({geometry:g}) => g.index &&
+      names.every(n => g.attributes[n] === first.attributes[n]))) return null;
+  const Index = first.attributes.position.count < 65535 ? Uint16Array : Uint32Array;
+  const indices = new Index(list.reduce((n,m) => n + m.geometry.index.count, 0));
+  let offset = 0;
+  for (const {geometry:g} of list) {
+    indices.set(g.index.array, offset);
+    offset += g.index.count;
+  }
+  const result = new T.BufferGeometry();
+  for (const n of names) result.setAttribute(n,first.attributes[n]);
+  result.setIndex(new T.BufferAttribute(indices,1));
+  return result;
+}
 function weld(scene) {
   const groups = new Map();
   scene.traverse(o => { if (!o.isSkinnedMesh || o.geometry.morphAttributes.position) return; const mats = Array.isArray(o.material) ? o.material : [o.material]; const key = o.parent.uuid + '|' + mats.map(m => m.uuid).join(','); (groups.get(key) || groups.set(key, []).get(key)).push(o); });
   for (const list of groups.values()) { if (list.length < 2) continue;
     const names = Object.keys(list[0].geometry.attributes); if (!list.every(m => Object.keys(m.geometry.attributes).length === names.length && names.every(n => m.geometry.attributes[n]))) continue;
-    let geo = null; try { geo = mergeGeometries(list.map(m => { const g = m.geometry.clone(); g.clearGroups(); return g; }), false); } catch (e) { geo = null; } if (!geo) continue;
+    let geo = sharedGeometry(list,names); if (!geo) try { geo = mergeGeometries(list.map(m => { const g = m.geometry.clone(); g.clearGroups(); return g; }), false); } catch (e) { geo = null; } if (!geo) continue;
     const first = list[0], mats = Array.isArray(first.material) ? first.material : [first.material]; if (mats.length > 1) for (let i = 0; i < mats.length; i++) geo.addGroup(0, geo.index.count, i);
     const m = new T.SkinnedMesh(geo, first.material); m.name = first.name + '_welded'; m.bind(first.skeleton, first.bindMatrix); m.frustumCulled = false; first.parent.add(m);
     for (const o of list) { o.parent.remove(o); o.geometry.dispose(); }
@@ -98,12 +116,58 @@ function cloneFace(scene, manager) {
   };
 }
 
+// A weighted vertex lies within the union's bounding box when the bone
+// weights sum to one. Cache bind-space limits once per shared mesh. Facial
+// morphs keep the existing whole-body bound since they move vertices too.
+const influenceCache = new WeakMap();
+function influenceBounds(mesh) {
+  const geo = mesh.geometry;
+  if (geo.morphAttributes.position?.length || mesh.bindMode !== 'attached') return null;
+  if (influenceCache.has(geo)) return influenceCache.get(geo);
+  const {position, skinIndex, skinWeight} = geo.attributes;
+  if (!skinIndex || !skinWeight) return null;
+  const boxes = [], indices = new T.Vector4(), weights = new T.Vector4(), p = new T.Vector3();
+  const seen = new Uint8Array(position.count);
+  const count = geo.index?.count ?? position.count;
+  for (let k = 0; k < count; k++) {
+    const i = geo.index ? geo.index.getX(k) : k;
+    if (seen[i]) continue;
+    seen[i] = 1;
+    indices.fromBufferAttribute(skinIndex, i);
+    weights.fromBufferAttribute(skinWeight, i);
+    if (Math.abs(weights.x + weights.y + weights.z + weights.w - 1) > .0001) {
+      influenceCache.set(geo, null);
+      return null;
+    }
+    p.fromBufferAttribute(position, i);
+    for (let j = 0; j < 4; j++) if (weights.getComponent(j) > 0) {
+      const bone = indices.getComponent(j);
+      (boxes[bone] ||= new T.Box3()).expandByPoint(p);
+    }
+  }
+  const parts = [];
+  boxes.forEach((box, index) => parts.push({box,index}));
+  influenceCache.set(geo, parts);
+  return parts;
+}
+const posedBox = new T.Box3(), partBox = new T.Box3(), boneTransform = new T.Matrix4();
+function updateBounds({mesh,parts}) {
+  posedBox.makeEmpty();
+  const {bones,boneInverses} = mesh.skeleton;
+  for (const {box,index} of parts) {
+    boneTransform.multiplyMatrices(bones[index].matrixWorld,boneInverses[index]).multiply(mesh.bindMatrix);
+    posedBox.union(partBox.copy(box).applyMatrix4(boneTransform));
+  }
+  // Keep a margin for the ink outline and floating point rounding.
+  posedBox.expandByScalar(.08).getBoundingSphere(mesh.boundingSphere).applyMatrix4(mesh.bindMatrixInverse);
+}
+
 // make a wearable instance. The first one made with prime gets the original (with hair and skirt physics); the rest are clones
 export function makeSkin(id, prime) {
   const t = TPL.get(id); if (!t || !srcRest) return null;
   const own = prime && !t.used, scene = own ? t.vrm.scene : skClone(t.vrm.scene); if (own) t.used = true;
   const root = new T.Group(); root.add(scene);
-  const byName = {};
+  const byName = {}, posed = [];
   // The bind-pose mesh bounds miss moving hands. Use one padded body volume,
   // transformed into each rigid mesh frame once, instead of scanning every
   // skinned vertex for each camera and shadow test.
@@ -115,6 +179,8 @@ export function makeSkin(id, prime) {
     const bounds=new T.Sphere(new T.Vector3(0,t.headY*.55,0),Math.max(1.6,t.headY*1.12));
     o.boundingSphere=bounds.applyMatrix4(_m.copy(o.matrixWorld).invert());
     o.frustumCulled=true;
+    const parts = influenceBounds(o);
+    if (parts?.length) posed.push({mesh:o,parts});
   });
   // the mapped bones, parents before children, each with the constant that turns a source pose into a target pose
   const list = []; for (const [h, src] of Object.entries(MAP)) { const node = byName[t.names[h]]; if (!node || !srcRest[src]) continue; let depth = 0; for (let p = node; p && p !== scene; p = p.parent) depth++; list.push({ h, src, node, depth, K: srcRest[src].clone().invert().multiply(t.rest[h]), cq: new T.Quaternion() }); }
@@ -126,7 +192,8 @@ export function makeSkin(id, prime) {
   const expression=own?null:cloneFace(scene,t.vrm.expressionManager);
   const anchors={};
   for(const bone of list)anchors[bone.src]=bone.node;
-  const skin = { id, root, scene, scale, own, anchors, head: byName[t.names.head], headK: t.rest.head ? t.rest.head.clone().invert() : null, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
+  const skin = { id, root, scene, scale, own, anchors,
+    refreshBounds() { for (const entry of posed) updateBounds(entry); }, head: byName[t.names.head], headK: t.rest.head ? t.rest.head.clone().invert() : null, hand: byName[t.names.rightHand], handK: t.rest.rightHand.clone().invert().multiply(srcRest['DEF-handR']),
     update(ch, dt, talk=false, panic=false, gentle=false) {
       const sr = ch.root; root.scale.setScalar(scale * sr.scale.x); root.position.copy(sr.position); root.quaternion.copy(sr.quaternion); root.visible = sr.visible; if (!sr.visible) return;
       // Read the refreshed pose directly. getWorldQuaternion() on every

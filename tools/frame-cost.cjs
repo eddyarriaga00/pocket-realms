@@ -15,6 +15,16 @@ const assert=require('node:assert/strict');
    return {ms:Math.round(performance.now()),rigs:r.chars.size,visible:visible.length,beasts:r.beasts.size,activeBeasts:[...r.beasts.values()].filter(c=>c.outer.visible).length,...r.perf()};
  });
  console.log('Start',await snapshot());
+ const geometry=await p.evaluate(()=>{
+   const ground=__r3.chunks().ground;
+   const built=ground.filter(g=>g.m.geometry.index);
+   for(const g of built){
+     if(g.m.geometry.index.count!==(g.i1-g.i0)*(g.j1-g.j0)*6)throw Error('Incomplete terrain');
+   }
+   return {built:built.length,total:ground.length};
+ });
+ console.log('Terrain at entry',geometry);
+ assert.ok(geometry.built>0 && geometry.built<geometry.total);
  await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
  await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
@@ -39,6 +49,7 @@ const assert=require('node:assert/strict');
    for(const yaw of [0,1.57,3.14,4.71,0]){
      r.dbgCam={yaw,dist:5.5,pitch:.32};
      for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
+     if(r.chunks().ground.some(g=>g.m.visible && !g.m.geometry.index))throw Error('Missing visible terrain');
      const active=[...r.chars.values()].filter(c=>c.ch.root.visible);
      if(!r.heroReady() || active.some(c=>!c.ch.root.parent || (c.skin && !c.skin.root.parent)))throw Error('detached visible rig');
      for(const c of active)seen.add(c);

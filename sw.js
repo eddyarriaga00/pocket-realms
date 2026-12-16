@@ -3,7 +3,7 @@
    name (character models, sounds, textures, icons, the 3D library) are cache first and kept across updates, so they are
    downloaded once and an update no longer fetches 20 MB of models again. */
 const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textures|icons|js\/vendor)\//;
-const CACHE = 'pocketrealms-v262';
+const CACHE = 'pocketrealms-v263';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pocketrealms-v') && k !== CACHE && k !== ASSETS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
