@@ -28,6 +28,26 @@ const assert = require('node:assert/strict');
     await p.waitForSelector('#pocketAccount .main:enabled');
     await snap('login');
     assert.match(await p.textContent('#pocketAccount .main'),/Google/);
+    // Exercise popup failures and retry without selecting a personal account.
+    await p.evaluate(()=>{
+      const auth=firebase.auth();
+      window.popup=auth.signInWithPopup;
+      auth.signInWithPopup=async provider=>{
+        if(provider.providerId!=='google.com')throw Error('Wrong provider');
+        throw {code:'auth/popup-blocked'};
+      };
+    });
+    await tap('#pocketAccount .main');
+    await p.waitForFunction(()=>document.querySelector('#pocketAccount [role=status]').textContent.includes('pop-ups'));
+    assert.ok(await p.isEnabled('#pocketAccount .main'));
+    await p.evaluate(()=>{firebase.auth().signInWithPopup=()=>new Promise((resolve,reject)=>window.cancelLogin=()=>reject({code:'auth/popup-closed-by-user'}))});
+    await tap('#pocketAccount .main');
+    assert.ok(await p.isDisabled('#pocketAccount .main'));
+    await tap('#pocketAccount .dismiss');
+    await tap('#pocketLogin');
+    await p.waitForSelector('#pocketAccount .main:enabled');
+    await p.evaluate(()=>{cancelLogin();firebase.auth().signInWithPopup=window.popup});
+    assert.equal(await p.textContent('#pocketAccount [role=status]'),'Playing as a guest');
     await tap('#pocketAccount .dismiss');
     await tap('#tapGo');await tap('#enter');
     await p.waitForFunction(()=>JSON.parse(render_game_to_text()).started);

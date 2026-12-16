@@ -17,6 +17,8 @@ const LIBS = {
   fb: [
     ['firebase/13.3.0/firebase-app-compat.min.js', 'sha512-oHf9Mxpj4w5nAfX1hYuR7S/0Lej2ss39sFE1Xf24qW3sv8S7/4zEM+OyHehoTi1WgvRFNiDcsAyw6RUVHAksVw=='],
     ['firebase/13.3.0/firebase-auth-compat.min.js', 'sha512-8vw8IBHALgT6QTxD2B51SnqO3SvxZHyhkBQjFlJno/anAWikb6/9qHg3OvuIXbSPNLFT/r0FunXFllMMYlUfSA=='],
+  ],
+  chat: [
     ['firebase/13.3.0/firebase-database-compat.min.js', 'sha512-SC1sn3CB7/UoeTW2YolbaA3c1yW739R1jbHLsiLIrvSadZKgUa8ZaOKU3Qqczs4ctuKXVr3zozZ/k1Hi5MhfZg==']
   ]
 };
@@ -27,8 +29,14 @@ const script = ([path, sri]) => new Promise((ok, no) => {
   s.integrity = sri;
   s.crossOrigin = 'anonymous';
   s.referrerPolicy = 'no-referrer';
-  s.onload = ok;
-  s.onerror = () => no(new Error('could not load ' + path));
+  const fail = () => {
+    clearTimeout(timer);
+    s.remove();
+    no(new Error('could not load ' + path));
+  };
+  const timer = setTimeout(fail, 15000);
+  s.onload = () => { clearTimeout(timer); ok(); };
+  s.onerror = fail;
   document.head.appendChild(s);
 });
 const libs = k => (loaded[k] = loaded[k] || LIBS[k].reduce((p, f) => p.then(() => {
@@ -77,7 +85,9 @@ function connect() {
       }
     const auth = app.auth();
     await new Promise((resolve,reject) => {
-      const off = auth.onAuthStateChanged(() => { off(); resolve(); },reject);
+      const timer = setTimeout(() => { off(); reject(new Error('Session timed out')); },15000);
+      const off = auth.onAuthStateChanged(() => { clearTimeout(timer); off(); resolve(); },
+        error => { clearTimeout(timer); reject(error); });
     });
     return auth;
   }).catch(e => { ready = null; throw e; });
@@ -85,7 +95,11 @@ function connect() {
 
 function errorText(e) {
   return ({
-    'auth/popup-blocked':'Allow pop-ups for this site and try again.',
+    'auth/popup-blocked':'Open the game directly in Safari or Chrome and allow pop-ups for sign-in.',
+    'auth/web-storage-unsupported':'Sign-in needs browser storage. Open the game in a regular browser tab with cookies enabled.',
+    'auth/network-request-failed':'Google sign-in lost connection. Reconnect and tap again.',
+    'auth/operation-not-supported-in-this-environment':'Open the game in Safari or Chrome to sign in.',
+    'auth/cancelled-popup-request':'A newer sign-in window opened. Finish there.',
     'auth/popup-closed-by-user':'Sign-in cancelled. You can still play.',
     'auth/unauthorized-domain':'Open the game on GitHub Pages to sign in.',
     'auth/account-exists-with-different-credential':'That address already has another sign-in method in a Pocket game.',
@@ -116,21 +130,38 @@ for (const type of ['keydown','keyup']) window.addEventListener(type,e=>{
   if (account.open) e.stopImmediatePropagation();
 },true);
 
+let accountVisit = 0;
 export async function openAccount() {
   if (!account.open) account.showModal();
+  const visit = ++accountVisit;
+  const active = () => account.open && visit === accountVisit;
   const status = account.querySelector('[role=status]'), action = account.querySelector('.main');
   status.textContent = 'Checking your session…';
   action.hidden = true;
   try {
     const auth = await connect();
+    if (!active()) return;
+    let attempt = 0, timer;
     const show = user => {
+      if (!active()) return;
+      ++attempt;
+      clearTimeout(timer);
       const signed = user && !user.isAnonymous;
-      status.textContent = signed ? 'Signed in · '+(user.email || 'Pocket player') : 'Playing as a guest';
-      action.hidden = false;
-      action.disabled = false;
+      status.textContent = signed ? 'Signed in · '+(user.email || user.displayName || 'Pocket player') : 'Playing as a guest';
+      action.hidden = action.disabled = false;
       action.textContent = signed ? 'Sign out of Pocket games' : 'Continue with Google';
       action.onclick = async () => {
+        const id = ++attempt;
         action.disabled = true;
+        status.textContent = signed ? 'Signing out…' : 'Choose your account in the Google window, then return here.';
+        // Safari may suspend the opener or lose the popup-close event. Keep
+        // the auth observer alive so a late successful login still wins.
+        timer = setTimeout(() => {
+          if (active() && id === attempt) {
+            status.textContent = 'Still waiting. Finish in the other window or tap again to retry.';
+            action.disabled = false;
+          }
+        },45000);
         try {
           if (signed) await auth.signOut();
           else {
@@ -138,14 +169,20 @@ export async function openAccount() {
             provider.setCustomParameters({prompt:'select_account'});
             await auth.signInWithPopup(provider);
           }
-        } catch(e) { status.textContent = errorText(e); }
-        finally { action.disabled = false; }
+          if (active() && id === attempt) show(auth.currentUser);
+        } catch(e) {
+          if (active() && id === attempt) {
+            clearTimeout(timer);
+            status.textContent = errorText(e);
+            action.disabled = false;
+          }
+        }
       };
     };
     const off = auth.onAuthStateChanged(show);
-    account.addEventListener('close',off,{once:true});
-    if (!account.open) off();
+    account.addEventListener('close',()=>{ clearTimeout(timer); off(); },{once:true});
   } catch(e) {
+    if (!active()) return;
     status.textContent = errorText(e);
     action.hidden = action.disabled = false;
     action.textContent = 'Retry';
@@ -173,6 +210,7 @@ export function openLobby(host) {
     status.textContent = '';
     try {
       const auth = await connect();
+      await libs('chat');
       if (closed) return;
       const off = auth.onAuthStateChanged(user=>{
         if (closed) return;
