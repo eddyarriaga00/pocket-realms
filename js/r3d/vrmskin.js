@@ -17,15 +17,40 @@ const FINGERS = ['Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Proximal', 
 const TPL = new Map(), LOADING = new Map(); let loader = null, srcRest = null;
 export function setSourceRest(map) { srcRest = map; } // the game rig's rest pose: bone key -> world quaternion
 export const skinReady = id => TPL.has(id);
-export const skinBusy = () => LOADING.size > TPL.size; // a model still downloading
+const failures = new Map();
+export const skinFailed = id => failures.has(id);
+export const skinBusy = () => LOADING.size > 0; // a model still downloading
 export const LOADP = {}; // download progress of each model, 0 to 1
 // Do not decompress all six hero previews at once on memory-constrained phones.
 let mobileQueue = Promise.resolve();
 export function loadSkin(id, base = 'models/avatars/') {
-  if (TPL.has(id)) return Promise.resolve(TPL.get(id)); if (LOADING.has(id)) return LOADING.get(id);
+  if (TPL.has(id)) return Promise.resolve(TPL.get(id));
+  if (LOADING.has(id)) return LOADING.get(id);
+  const failure = failures.get(id);
+  if (failure && performance.now() < failure.retryAt) return failure.result;
   if (!loader) { loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p)); }
-  const load = () => loader.loadAsync(`${base}a${id}.vrm`, e => { if (e.total) LOADP[id] = e.loaded / e.total; }).then(g => { const t = prepare(g.userData.vrm); TPL.set(id, t); return t; }).catch(e => { console.warn('avatar', id, e); LOADING.delete(id); return null; });
-  const pr = matchMedia('(pointer: coarse)').matches ? (mobileQueue = mobileQueue.then(load)) : load();
+  // Render and portrait requests share one retry budget. A missing file
+  // must not monopolize the mobile download queue on every animation frame.
+  const load = async () => {
+    try {
+      const g = await loader.loadAsync(`${base}a${id}.vrm`, e => {
+        if (e.total) LOADP[id] = e.loaded / e.total;
+      });
+      const t = prepare(g.userData.vrm);
+      TPL.set(id, t);
+      failures.delete(id);
+      return t;
+    } catch (e) {
+      const delay = Math.min(30000, failure ? failure.delay * 2 : 1000);
+      failures.set(id, {delay, retryAt: performance.now() + delay, result: Promise.resolve(null)});
+      delete LOADP[id];
+      console.warn('avatar', id, e);
+      return null;
+    } finally {
+      LOADING.delete(id);
+    }
+  };
+  const pr = matchMedia('(pointer: coarse)').matches ? (mobileQueue = mobileQueue.then(load)) : Promise.resolve().then(load);
   LOADING.set(id, pr); return pr;
 }
 

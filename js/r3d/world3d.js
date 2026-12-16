@@ -11,7 +11,7 @@ import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
-import { loadSkin, makeSkin, skinReady, skinBusy, setSourceRest, LOADP } from './vrmskin.js';
+import { loadSkin, makeSkin, skinReady, skinBusy, skinFailed, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
@@ -1991,9 +1991,21 @@ export async function createR3D(G) {
     c.seen=c.lastInView=frame;
     if(!c.ch.root.parent)scene.add(c.ch.root);
     if(c.skin && !c.skin.root.parent)scene.add(c.skin.root);
-    if (look.avatar) { if (e !== G.P && !vip) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || vip || dP <= wearCut)) wear(c, look.avatar, e === G.P, vip); else if (c.skin && e !== G.P && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first /* someone about to get their full model waits out of sight for it (up to 12 s) instead of showing the stand-in body first */
-    if (look.avatar && !c.skin && e !== G.P && dP < 15 * TS && dP <= wearCut) c.waitT = (c.waitT || 0) + dt; else c.waitT = 0;
-    c.ch.root.visible = !(c.waitT > 0 && c.waitT < 12) && !st.hide && !((showing || G.burstCine) && e !== G.P) && !(showing && e === G.P && look.avatar && !c.skin) && !(vip && look.avatar && !c.skin) && e !== cutHideE && !(cineRes && !c.skin && (e === G.P ? !!look.avatar : Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7));
+    if (look.avatar) {
+      if (!hero && !vip) wantD.push(dP);
+      if (!c.skin && dP < 15 * TS && (hero || vip || dP <= wearCut)) wear(c, look.avatar, hero, vip);
+      else if (c.skin && !hero && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c);
+    }
+    // A failed download must not leave an invisible speaker. Keep the
+    // animated classic rig visible through retries until the model is ready.
+    const pending = look.avatar && !c.skin && !skinFailed(look.avatar);
+    const waiting = pending && !hero && dP < 15 * TS && dP <= wearCut && !skinReady(look.avatar);
+    c.waitT = waiting ? (c.waitT || 0) + dt : 0;
+    const closeUp = cineRes && !c.skin && (hero ? !!look.avatar :
+      (!look.avatar || pending) && Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7);
+    c.ch.root.visible = !st.hide && e !== cutHideE && !closeUp &&
+      !((showing || G.burstCine) && !hero) && !(showing && hero && look.avatar && !c.skin) &&
+      !(pending && vip) && !(waiting && c.waitT < 12);
     // A seat, a door exit and a warp move the rig without a footstep.
     // Ignore the first displacement after dismounting, including short exits.
     const dx=x-c.px, dy=y-c.py, distance=Math.hypot(dx,dy)/TS;

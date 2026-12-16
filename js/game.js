@@ -3301,11 +3301,20 @@ $('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = c
 function openTalk(n) { if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = false; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
+let pendingTalkFace = 0;
+function drawTalkFace(n) {
+  const extra = npcX(n);
+  pendingTalkFace = r3?.skinOk(extra.avatar) ? 0 : extra.avatar;
+  face('#talkFace', n.look || {}, { bust: 1, extra });
+}
 function renderTalk() {
   const n = talkNpc; if (!n) return;
+  // Refresh just the portrait when the model arrives. Rebuilding the sheet
+  // would reset the player's scroll position and interrupt dialogue.
+  if (pendingTalkFace && r3?.skinOk(pendingTalkFace)) drawTalkFace(n);
   if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = npcState(n), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
-  face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
+  drawTalkFace(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
@@ -3331,7 +3340,7 @@ function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n;
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('AGENCY STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the agency.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + tradePage + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
-  face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
+  drawTalkFace(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have $${P.inv.coin || 0}</small>`;
   $('#talkText').textContent = '';
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em>$${price}</em></button>`;
