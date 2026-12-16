@@ -55,10 +55,22 @@ const assert=require('node:assert/strict');
    const sample=await p.evaluate(async({name,t,rain})=>{
      const r=__r3,c=__game.clock;
      r.dbgCam.pitch=name==='storm'?.28:-.14;
+     const {Frustum,Matrix4,Sphere}=await import('three');
+     const view=new Frustum(),projection=new Matrix4(),bounds=new Sphere();
+     const lamps=r.scene.children.filter(o=>o.isPointLight);
+     let active=0,outside=0;
      const stats=[];
      for(let i=0;i<18;i++){
        Object.assign(c,{t,rain:!!rain,intensity:rain,storm:!!rain,blizzard:false,fog:false});
        await new Promise(requestAnimationFrame);
+       view.setFromProjectionMatrix(projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse));
+       for(const lamp of lamps){
+         if(!lamp.intensity || !lamp.distance)continue;
+         active++;
+         bounds.center.copy(lamp.position);
+         bounds.radius=lamp.distance;
+         if(!view.intersectsSphere(bounds))outside++;
+       }
        if(i>=6)stats.push([r.R.info.render.calls,r.R.info.render.triangles,performance.now()]);
      }
      const sh=light().shadow,sky=r.scene.children.find(o=>o.material?.uniforms?.uCov);
@@ -69,9 +81,10 @@ const assert=require('node:assert/strict');
      const u=sky.material.uniforms;
      const luma=({value:c})=>.2126*c.r+.7152*c.g+.0722*c.b;
      const palette={zenith:luma(u.uTop),horizon:luma(u.uHor),cloud:luma(u.uCl),stars:u.uStars.value};
-     return {name,palette,batches,contacts:r.scene.getObjectByName('pavement-contact').count,moon:sky.material.uniforms.uMoon.value,span:sh.camera.right-sh.camera.left,projection:2/sh.camera.projectionMatrix.elements[0],coverage:sky.material.uniforms.uCov.value,ms:Math.round((stats.at(-1)[2]-stats[0][2])/11),...r.perf()};
+     return {name,active,outside,palette,batches,contacts:r.scene.getObjectByName('pavement-contact').count,moon:sky.material.uniforms.uMoon.value,span:sh.camera.right-sh.camera.left,projection:2/sh.camera.projectionMatrix.elements[0],coverage:sky.material.uniforms.uCov.value,ms:Math.round((stats.at(-1)[2]-stats[0][2])/11),...r.perf()};
    },{name,t,rain});
    scenes.push(sample);
+   assert.equal(sample.outside,0);
    assert.ok(sample.post && sample.shadows && sample.tier===0);
    assert.equal(sample.span,sample.projection);
    console.log(JSON.stringify(sample));
@@ -79,6 +92,7 @@ const assert=require('node:assert/strict');
  }
  assert.ok(scenes.some(s=>s.batches.every(([n,max])=>n>0 && n<max)));
  assert.ok(scenes[2].coverage>.9 && scenes[0].coverage<.6);
+ assert.ok(scenes[3].active>0);
  assert.equal(scenes[3].moon,1);
  assert.equal(scenes[1].moon,0);
  const [,noon,storm,night,nightRain]=scenes.map(s=>s.palette);

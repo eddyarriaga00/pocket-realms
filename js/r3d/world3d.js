@@ -2520,8 +2520,44 @@ export async function createR3D(G) {
   }
 
   /* ---------- lights that follow the nearest fires and lamps ---------- */
-  const LN = lean ? 3 : 5, lamps = Array.from({ length: LN }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); return l; }), wantL = [];
-  function lightAt(x, y, z, col, k, r) { wantL.push([x, y, z, col, k, r, (x - tgt.x) ** 2 + (z - tgt.z) ** 2]); }
+  const LN = lean ? 3 : 5, lamps = Array.from({ length: LN }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); return l; });
+  // Maintain only the nearest lights that can reach the view. Recycle the
+  // last slot on insertion and preserve submission order at equal distances.
+  const lightBounds = new T.Sphere();
+  const wantL = Array.from({length:LN},()=>({x:0,y:0,z:0,col:null,k:0,r:0,d:0}));
+  let lightCount = 0;
+  function lightAt(x, y, z, col, k, r) {
+    if (!(k > 0)) return;
+    const d = (x-tgt.x)**2 + (z-tgt.z)**2;
+    if (lightCount === LN && d >= wantL[LN-1].d) return;
+    if (r > 0) {
+      lightBounds.center.set(x,y,z);
+      lightBounds.radius = r;
+      if (!viewFrustum.intersectsSphere(lightBounds)) return;
+    }
+    let i = Math.min(lightCount, LN-1);
+    const slot = wantL[i];
+    while (i > 0 && wantL[i-1].d > d) {
+      wantL[i] = wantL[i-1];
+      i--;
+    }
+    slot.x=x; slot.y=y; slot.z=z; slot.col=col; slot.k=k; slot.r=r; slot.d=d;
+    wantL[i] = slot;
+    if (lightCount < LN) lightCount++;
+  }
+  function applyLights(px,py,pz) {
+    for (let i=0; i<LN; i++) {
+      const lamp = lamps[i];
+      if (i >= lightCount) { lamp.intensity=0; continue; }
+      const w = wantL[i];
+      lamp.position.set(w.x,w.y,w.z);
+      lamp.color.set(w.col);
+      lamp.distance=w.r;
+      // Ease the light closest to the hero's head to protect pale hair.
+      const hd = Math.hypot(w.x-px,w.y-(py+.25),w.z-pz);
+      lamp.intensity = w.k * clamp((hd-.35)/1.5,.2,1);
+    }
+  }
 
   /* ---------- camera ---------- */
   const startEl = document.getElementById("start"); let showK = 0; let cineK = 0, cineN = null, cineYaw = 0;
@@ -2888,7 +2924,7 @@ export async function createR3D(G) {
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
-    const P = G.P, t = G.time; UT.value = t; wantL.length = 0;
+    const P = G.P, t = G.time; UT.value = t; lightCount = 0;
     // Integrate changes in wind speed without snapping the canopy when the
     // weather shifts or the player changes their motion preference.
     if (!G.streetPaused || !G.started) {
@@ -2989,6 +3025,7 @@ export async function createR3D(G) {
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;
+    NIGHT.value = nightK;
     // One shadow light serves both celestial bodies. Hide the disk while
     // the light crosses the sky, blending its colour and bounce in linear space.
     const horizon = Math.min(cl.t - .04, .64 - cl.t), day = horizon > 0;
@@ -3081,7 +3118,7 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
-    people(dt, t); groundPeople(); creatures(dt, t); NIGHT.value = nightK;
+    people(dt, t); groundPeople(); creatures(dt, t);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);
@@ -3092,8 +3129,7 @@ export async function createR3D(G) {
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
     trail(t);
-    wantL.sort((a, b) => a[6] - b[6]);
-    for (let i = 0; i < LN; i++) { const l = lamps[i], w = wantL[i]; if (!w) { l.intensity = 0; continue; } l.position.set(w[0], w[1], w[2]); l.color.set(w[3]); const hd = Math.hypot(w[0] - px, w[1] - (py + 0.25), w[2] - pz); l.intensity = w[4] * Math.min(1, Math.max(0.2, (hd - 0.35) / 1.5)); l.distance = w[5]; } // a lamp right by the hero's head fades, so pale hair never clips to white
+    applyLights(px,py,pz);
     if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
   }
