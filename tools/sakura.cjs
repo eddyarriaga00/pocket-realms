@@ -161,6 +161,51 @@ const assert=require('node:assert/strict');
  });
  console.log('Particle upload',stream);
  assert.ok(stream.active>0 && stream.calls===1 && stream.bytes===stream.active*32);
+ // Day one's showers give way to a breeze. Check both sides of the
+ // transition and the actual indexed draw and upload sizes.
+ const shower=await p.evaluate(async()=>{
+   let rain,points;
+   __r3.scene.traverse(m=>{
+     if(m.geometry?.attributes.sd && m.geometry.attributes.al)rain=m;
+     if(m.isPoints && m.geometry.attributes.spin)points=m;
+   });
+   const gl=__r3.renderer.getContext(),upload=gl.bufferSubData;
+   const pos=rain.geometry.attributes.position;
+   let floats=0;
+   gl.bufferSubData=function(target,offset,src,start,length){
+     if(src===pos.array)floats=length||src.length;
+     return upload.apply(this,arguments);
+   };
+   const wait=async check=>{
+     for(let frame=0;frame<360;frame++){
+       await new Promise(requestAnimationFrame);
+       const {k,vis}=__r3.rainDbg();
+       if(check(k,vis))return {k,alpha:points.material.uniforms.petalOpacity.value,
+         indices:rain.geometry.drawRange.count,capacity:pos.count/4,floats};
+     }
+     throw Error('Weather transition timed out');
+   };
+   const clock=__game.G3.clock;
+   try{
+     clock.t=.18;
+     const onset=await wait((k,v)=>v && k>.08);
+     const wet=await wait(k=>k>.36);
+     clock.t=.34;
+     const clearing=await wait(k=>k<.24);
+     const dry=await wait((k,v)=>!v);
+     return {onset,wet,clearing,dry};
+   } finally {gl.bufferSubData=upload;}
+ });
+ console.log('Shower',shower);
+ for(const state of [shower.onset,shower.wet,shower.clearing]){
+   const live=Math.round(state.capacity*(state.k+.1));
+   assert.equal(state.indices,live*6);
+   assert.equal(state.floats,live*12);
+ }
+ assert.ok(shower.onset.alpha>0 && shower.onset.alpha<1);
+ assert.equal(shower.wet.alpha,0);
+ assert.ok(shower.clearing.alpha>0 && shower.clearing.alpha<1);
+ assert.ok(shower.dry.alpha>.94);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

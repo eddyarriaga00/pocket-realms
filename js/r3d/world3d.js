@@ -2331,12 +2331,24 @@ export async function createR3D(G) {
   const PMAX = 900, pg = new T.BufferGeometry();
   const particleData = new Float32Array(PMAX * 8);
   const stream = new T.InterleavedBuffer(particleData, 8).setUsage(T.DynamicDrawUsage);
-  const liveRange = {start: 0, count: 0};
+  // Both effects have a fixed capacity. Reuse a single range per buffer
+  // and leave the inactive tail untouched on the CPU and GPU.
+  function liveUpload(buffer) {
+    const range = {start: 0, count: 0};
+    return count => {
+      if (!count) return;
+      buffer.clearUpdateRanges();
+      range.count = count;
+      buffer.updateRanges.push(range);
+      buffer.needsUpdate = true;
+    };
+  }
+  const uploadPoints = liveUpload(stream);
   pg.setAttribute('position', new T.InterleavedBufferAttribute(stream, 3, 0));
   pg.setAttribute('pc', new T.InterleavedBufferAttribute(stream, 3, 3));
   pg.setAttribute('sz', new T.InterleavedBufferAttribute(stream, 1, 6));
   pg.setAttribute('spin', new T.InterleavedBufferAttribute(stream, 1, 7));
-  const pU = { uScale: { value: 600 } };
+  const pU = { uScale: { value: 600 }, petalOpacity: { value: 1 } };
   const pMat = new T.ShaderMaterial({ uniforms: pU, transparent: true, depthWrite: false,
     // Negative size marks a petal. Compute its rotation once per point.
     vertexShader: `
@@ -2345,14 +2357,14 @@ export async function createR3D(G) {
       varying vec3 vC;
       varying float vA, vPet;
       varying vec2 vTurn;
-      uniform float uScale;
+      uniform float uScale, petalOpacity;
       void main(){
         vC = pc;
         vPet = step(sz, 0.0);
         vTurn = vPet > 0.5 ? vec2(cos(spin), sin(spin)) : vec2(1., 0.);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0);
-        vA = smoothstep(0.5, 1.6, -mv.z);
+        vA = smoothstep(0.5, 1.6, -mv.z) * mix(1., petalOpacity, vPet);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -2386,6 +2398,7 @@ export async function createR3D(G) {
   const RN = 760, RBOX = 8, rPos = new Float32Array(RN * 12), rAl = new Float32Array(RN * 4), rSd = new Float32Array(RN * 4), rIx = new Uint16Array(RN * 6), rG = new T.BufferGeometry();
   for (let i = 0; i < RN; i++) { const a = 0.55 + h2(i, 9) * 0.45, v = i * 4; rAl.set([0, 0, a, a], v); rSd.set([-1, 1, -1, 1], v); rIx.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6); }
   rG.setAttribute('position', new T.BufferAttribute(rPos, 3)); rG.setAttribute('al', new T.BufferAttribute(rAl, 1)); rG.setAttribute('sd', new T.BufferAttribute(rSd, 1)); rG.setIndex(new T.BufferAttribute(rIx, 1));
+  const uploadRain = liveUpload(rG.attributes.position.setUsage(T.DynamicDrawUsage));
   const rU = { uOp: { value: 0 }, uCol: { value: new T.Color('#cfe2f6') } };
   const rMat = new T.ShaderMaterial({ uniforms: rU, transparent: true, depthWrite: false, fog: false,
     // a ribbon that always faces the camera, a little wider far off so it never thins to nothing
@@ -2400,11 +2413,10 @@ export async function createR3D(G) {
     const on = !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
     rainL.visible = rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
     const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
-    const wind = (G.clock.wind || 1) * (1 + .25 * Math.sin(t * 1.7)), angle = (G.clock.front?.direction || 0) * Math.PI/4;
+    const wind = (G.clock.wind ?? 1) * (1 + .25 * Math.sin(t * 1.7)), angle = (G.clock.front?.direction || 0) * Math.PI/4;
     const wx2 = wind * Math.sin(angle), wz2 = -wind * Math.cos(angle), len = .33 + .43*rainK, sp = 14 + 10*rainK;
     const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
-    for (let i = 0; i < RN; i++) { const d = drops[i], o = i * 12;
-      if (i >= live) { rPos[o + 1] = rPos[o + 4] = rPos[o + 7] = rPos[o + 10] = -999; continue; }
+    for (let i = 0; i < live; i++) { const d = drops[i], o = i * 12;
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
       if (d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
         if (d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
@@ -2412,7 +2424,9 @@ export async function createR3D(G) {
         d.x = cx + (Math.random() * 2 - 1) * RBOX; d.z = cz + (Math.random() * 2 - 1) * RBOX; d.g = gy(d.x * TS, d.z * TS);
         d.y = d.v ? top + Math.random() * 3 : d.g + Math.random() * (top - d.g + 3); d.v = sp * (0.85 + Math.random() * 0.3); }
       rPos[o] = rPos[o + 3] = d.x - lx; rPos[o + 1] = rPos[o + 4] = d.y + ly; rPos[o + 2] = rPos[o + 5] = d.z - lz; rPos[o + 6] = rPos[o + 9] = d.x; rPos[o + 7] = rPos[o + 10] = d.y; rPos[o + 8] = rPos[o + 11] = d.z; }
-    rG.attributes.position.needsUpdate = true; rU.uOp.value = 0.4 + rainK * 0.35 + NIGHT.value * 0.1;
+    rG.setDrawRange(0, live * 6);
+    uploadRain(live * 12);
+    rU.uOp.value = 0.4 + rainK * 0.35 + NIGHT.value * 0.1;
     let n = 0; const bead = colOf('#e4f1ff');
     for (const q of spl) { if (q.t >= 1) continue; q.t += dt * 4.2; if (q.t >= 1) continue; const u = q.t, r = 0.02 + u * 0.09;
       _sm.makeScale(r, 1, r); _sm.setPosition(q.x, q.y, q.z); splM.setMatrixAt(n, _sm); _rsc.setRGB(0.75, 0.85, 1).multiplyScalar((1 - u) * (0.6 + rainK * 0.4)); splM.setColorAt(n++, _rsc);
@@ -2439,10 +2453,13 @@ export async function createR3D(G) {
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
     rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
+    // Follow the rendered shower as it builds and clears, so a change of
+    // forecast doesn't switch every petal on or off in the same frame.
+    pU.petalOpacity.value = 1 - clamp(rainK / .36);
     if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
-    else if (cityK > 0.3 && FL === 1 && !cl.rain && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
+    else if (cityK > 0.3 && FL === 1 && pU.petalOpacity.value > 0 && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
       const step=G.streetPaused?0:dt*(G.gentle ? .32 : 1);
       blossomTime+=step;
       const b=blossomTime, gust=Math.pow(.5+.5*Math.sin(b*.63),4);
@@ -2464,12 +2481,7 @@ export async function createR3D(G) {
     }
     wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
     pg.setDrawRange(0, n);
-    if (n) {
-      stream.clearUpdateRanges();
-      liveRange.count = n * stream.stride;
-      stream.updateRanges.push(liveRange);
-      stream.needsUpdate = true;
-    }
+    uploadPoints(n * stream.stride);
     pTele.begin(); pLane.begin();
     for (const tl of G.teles) { const u = 1 - tl.t / tl.max;
       if (tl.lane) { const L = tl.len * Math.min(1, u * 1.8) / TS, m = pLane.get(); m.position.set(tl.x / TS + Math.cos(tl.a) * L / 2, gy(tl.x, tl.y) + 0.12, tl.y / TS + Math.sin(tl.a) * L / 2); m.rotation.y = -tl.a; m.scale.set(L || 0.01, 1, 1.15); m.material.opacity = 0.2 + u * 0.4; continue; }
