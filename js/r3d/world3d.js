@@ -2122,6 +2122,7 @@ export async function createR3D(G) {
   // and kept as an image for the phone's dealership pages
   const shotCache = new Map(); let shotKit = null;
   api.carShot = (model, hue = 0) => { const key = model + '|' + Math.round(hue * 10); if (shotCache.has(key)) return shotCache.get(key);
+    if (R.getContext().isContextLost()) return null;
     const g = cityPiece('car/' + model, 1, hue); if (!g) return null;
     if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
       sc.add(new T.HemisphereLight('#e4eeff', '#3a3550', 2.2)); const d = new T.DirectionalLight('#ffffff', 2.6); d.position.set(4, 6, 5); const d2 = new T.DirectionalLight('#ff8fd8', 1.6); d2.position.set(-5, 2.5, -4); sc.add(d, d2);
@@ -2392,6 +2393,7 @@ export async function createR3D(G) {
   { pScene.add(new T.HemisphereLight(0xffffff, 0x9aa4c8, 2.1)); const k = new T.DirectionalLight(0xfff4e0, 2.2); k.position.set(1.4, 2.6, 3); pScene.add(k); }
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
     const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, o.hi | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
+    if (R.getContext().isContextLost()) return null;
     const av = look.avatar, avOk = av && skinReady(av); if (av && !avOk) loadSkin(av);
     if (pCache.size > 60) pCache.clear();
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
@@ -2410,7 +2412,9 @@ export async function createR3D(G) {
   // how tall a city building stands, in tiles (for climbing); null until the kit has loaded
   api.bldgH = o => { const p = o.model && CITY.ready && CITY.parts[o.model.replace('/', '')]; return p ? p.geo.boundingBox.max.y * (o.k || 1) : null; };
   api.wepIcon = (id, col = '#dfe9f5') => {
-    const key = id + col; if (iCache.has(key)) return iCache.get(key); const g = weaponModel(id, col); if (!g) return null;
+    const key = id + col; if (iCache.has(key)) return iCache.get(key);
+    if (R.getContext().isContextLost()) return null;
+    const g = weaponModel(id, col); if (!g) return null;
     const W = 192, H = 120, wrap = new T.Group(); wrap.add(g); g.quaternion.setFromRotationMatrix(iBasis); if (id === 'blade' || id === 'bat') g.rotateX(0);
     wrap.rotation.set(0.32, -0.62, id === 'blade' || id === 'bat' ? 0.62 : 0.1, 'YXZ'); pScene.add(wrap); wrap.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(wrap), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), asp = W / H, half = Math.max(sz.x / asp, sz.y) * 0.58;

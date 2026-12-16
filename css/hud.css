@@ -1491,3 +1491,23 @@ body.r3d #btns #bUse{max-width:168px}
 /* chat: the six tabs and the history stay inside the panel on a narrow phone */
 body.r3d #chatbar { grid-template-columns: minmax(0, 1fr); } body.r3d #chatHist { min-width: 0; }
 body.r3d #chatHist .htabs { gap: 3px; } body.r3d #chatHist .htabs button { min-width: 0; padding: 5px 0; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Keep the party clear of the combat arc on short phone screens. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  body.r3d .tl { width: min(36vw, 230px); grid-template-columns: minmax(0, 1fr); }
+  body.r3d.lefty .tl { left: auto; right: calc(var(--sr) + 8px); top: calc(var(--st) + 86px); }
+  body.r3d.lefty .pframe { position: fixed; top: calc(var(--st) + 8px); left: calc(var(--sl) + 8px); width: min(36vw, 230px); }
+  body.r3d .miniwrap { width: 70px; height: 70px; }
+  #heroes { position: absolute; top: 4px; right: 82px; grid-auto-flow: column; gap: 8px; }
+  #bPhone { position: absolute; right: 278px; top: 0; }
+  #zoomPill { top: auto; bottom: calc(var(--sb) + 4px); transform: none; flex-direction: row; }
+  #zoomLv { display: none; }
+  body.r3d #btns #bUse { --x: 206px; --y: 142px; max-width: 134px; }
+}
+@media (orientation: landscape) and (max-height: 360px) and (pointer: coarse) {
+  body.r3d .tl { gap: 3px; }
+  body.r3d #btns { bottom: calc(var(--sb) + 44px); }
+  body.r3d #btns #bUse { --y: 134px; }
+  body.r3d #btns #bA3 { --y: 112px; }
+  body.r3d #btns #bA2 { --y: 104px; }
+}
