@@ -55,7 +55,31 @@ const MATS = new Map();
 export function kitMat(role, tex, ghost, UT) {
   const k = role + '|' + ghost; let m = MATS.get(k); if (m) return m;
   const cut = CUT.has(role), leaf = LEAF.has(role);
-  m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: tex, alphaTest: cut ? 0.5 : 0, side: T.DoubleSide, transparent: ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
+  // Alpha testing runs after texture alpha is multiplied by opacity.
+  // Keep the same cutout shape as the solid canopy. Many leaf cards overlap
+  // along the sightline, so each needs much less opacity than the trunk.
+  if (ghost && leaf) {
+    // Only the translucent silhouette is needed here. Avoid lighting every
+    // overlapping card and keep a clear window over the player at screen center.
+    const opacity = .012;
+    m = new T.MeshBasicMaterial({ vertexColors: true, map: tex, side: T.DoubleSide,
+      transparent: true, depthWrite: false, forceSinglePass: true, opacity, alphaTest: opacity * .5 });
+    m.onBeforeCompile = s => {
+      applyWind(s, UT, true);
+      s.vertexShader = 'varying float vClearance;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vec2 screen = gl_Position.xy / max(gl_Position.w, 0.001);
+        vClearance = smoothstep(.06, .52, dot(screen, screen));`);
+      s.fragmentShader = 'varying float vClearance;\n' + s.fragmentShader.replace('#include <alphatest_fragment>',
+        '#include <alphatest_fragment>\n diffuseColor.a *= vClearance;');
+    };
+    m.customProgramCacheKey = () => 'kitCanopySilhouette';
+    MATS.set(k, m);
+    return m;
+  }
+  const opacity = ghost ? .13 : 1;
+  m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: tex,
+    alphaTest: cut ? opacity * .5 : 0, side: T.DoubleSide, transparent: ghost,
+    opacity, depthWrite: !ghost, forceSinglePass: ghost });
   m.customProgramCacheKey = () => 'kit' + cut + leaf + ghost;
   m.onBeforeCompile = s => { patchAnime(s); applyWind(s, UT, leaf);
     if (cut) { // cards keep the normal they were given (rounded over the crown), lit the same on both faces

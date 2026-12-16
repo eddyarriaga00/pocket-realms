@@ -67,6 +67,22 @@ const assert=require('node:assert/strict');
  assert.ok(stats.count && stats.textures===1 && !stats.failures);
  assert.ok(stats.advance>0 && (!compact || stats.advance<=.076));
  assert.ok(stats.shadows>0 && stats.synced===stats.shadows);
+ // Orbit behind the same tree so it sits between the camera and hero.
+ await p.evaluate(()=>{__r3.cam.yaw=0;__r3.cam.pitch=.82;__r3.zoom(12)});
+ await p.waitForTimeout(750);
+ const ghost=await p.evaluate(()=>{
+   let result;
+   __r3.scene.traverse(m=>{
+     if(m.userData.role==='cherry' && m.count && m.material.transparent){
+       const {opacity,alphaTest,depthWrite,forceSinglePass}=m.material;
+       result={opacity,alphaTest,depthWrite,forceSinglePass};
+     }
+   });
+   return {camera:__r3.camera.position.toArray(),...result};
+ });
+ console.log('Obstructing foliage',ghost);
+ await p.screenshot({path:'/tmp/sakura-through.png'});
+ assert.ok(ghost && ghost.opacity>ghost.alphaTest && !ghost.depthWrite && ghost.forceSinglePass);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
