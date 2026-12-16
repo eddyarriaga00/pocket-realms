@@ -20,6 +20,13 @@ function model(kind){
   const round=(r,...args)=>add(new T.SphereGeometry(r,9,6),...args);
   const cream='#fff3d2',dark='#283348',gold='#ffbb46',teal='#22cbbb',pink='#ff5379';
   switch(kind){
+    case 'cargoTray':
+      box(1.42,.08,.76,dark,0,.04,0);
+      for(const sign of [-1,1]){
+        box(.05,.15,.76,teal,sign*.69,.08,0);
+        box(1.34,.045,.045,gold,0,.08,sign*.36);
+      }
+      break;
     case 'parcel':
       box(.58,.38,.44,'#cd8444',0,.19,0);
       box(.12,.39,.45,'#f8c57b',0,.195,0);
@@ -119,7 +126,7 @@ function model(kind){
   return mergeGeometries(parts);
 }
 
-export function groundItems(scene,G,tile,gy,inShot){
+export function groundItems(scene,G,tile,gy,inShot,indoorBase,carMesh){
   const shrink=new T.Vector3();
   const batches=new Map(), matrix=new T.Matrix4(), birth=new WeakMap();
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.78});
@@ -194,15 +201,33 @@ export function groundItems(scene,G,tile,gy,inShot){
       write(shadow);
     }
   }
+  const roofs=new WeakMap(),bounds=new T.Box3();
+  function putStorage(q){
+    if(!inShot(q.x,q.y,2.6,.65))return;
+    let h=indoorBase+q.top;
+    if(q.car){
+      const mesh=carMesh(q.car);
+      if(!mesh)return;
+      if(!roofs.has(mesh))roofs.set(mesh,bounds.setFromObject(mesh).max.y);
+      h=roofs.get(mesh)+(q.item==='cargoTray'?0:.08);
+    }
+    if(q.angle)matrix.makeRotationY(q.angle);
+    else matrix.makeScale(q.scale,q.scale,q.scale);
+    matrix.setPosition(q.x/tile,h+.009,q.y/tile);
+    write(batch(q.item));
+  }
   return t=>{
-    group.visible=G.started && !G.indoor;
+    group.visible=G.started && (!G.indoor || G.storageLoot.interior);
     if(!group.visible)return;
     shadow.count=0;
     for(const m of batches.values())m.count=0;
-    if(!G.gentle)for(const q of G.pickupFX)put(q,t);
-    for(const q of G.remains)put(q,t);
-    for(const q of G.deposits())put(q,t);
-    for(const q of G.streetItems())if(!G.opened(q))put(q,t);
+    G.storageLoot.visible(putStorage);
+    if(!G.indoor){
+      if(!G.gentle)for(const q of G.pickupFX)put(q,t);
+      for(const q of G.remains)put(q,t);
+      for(const q of G.deposits())put(q,t);
+      for(const q of G.streetItems())if(!G.opened(q))put(q,t);
+    }
     flush(shadow);
     for(const m of batches.values())flush(m);
   };

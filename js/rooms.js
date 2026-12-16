@@ -9,6 +9,22 @@ export const RW = 14, RH = 10, RDOOR = 7;
 // a layout: name, floor and wall look, pieces [type, x, y, w, d, opts] (centre, size, in tiles), and people
 // opts: walk (not solid), act { k, sub, do } (what you can do there), col, rot, wall (on the north wall), n (count)
 const L = {
+  cottage:{name:'Coast cottage',sub:'Search the pantry, fridge and drawers',floor:'wood',wall:'#f3e9d5',acc:'#48beae',people:[],
+    clutter:['cup','plate','book'], pieces:[
+      ['coldcase',1.35,.83,1.35,.9,{}],['cupboard',3.48,.8,2.38,.83,{}],
+      ['counter',5.94,.8,2.25,.8,{col:'#426b76',bare:true}],
+      ['bulbs',3.8,2.15,0,0,{walk:1,n:3,span:4}],
+      ['rug',3.7,4.65,4.8,3.3,{walk:1,col:'#ad5362'}],
+      ['table',3.65,4.5,2.2,1.12,{}],['chair',3.65,5.55,.55,.54,{}],
+      ['chair',3.65,3.45,.55,.54,{rot:1}],
+      ['sofa',2.4,8.2,3,.95,{col:'#427678',act:{k:'Sit',sub:'Window seat',do:'sit'}}],
+      ['plant',.75,7.6,.65,.65,{}],['plant',8.65,.85,.7,.7,{}],
+      ['hbed',11.7,1.95,2.45,3.1,{}],['crate',9.6,1.5,.84,.84,{}],
+      ['desk',11.9,5.9,2.65,.95,{col:'#b97953',bare:true}],
+      ['shelf',11.5,9.3,3.4,.55,{fill:'books'}],
+      ['rug',10.8,5.3,4.4,3.4,{walk:1,col:'#537f8e'}],
+      ['poster',11.7,.12,1.45,.15,{wall:1,text:'COAST'}]
+    ]},
   guild: { name: 'Hunter Association', sub: 'Aozora branch', floor: 'marble', wall: '#e9edf5', acc: '#5fe0c8', clutter: ['cup', 'phone', 'book'], pieces: [
     ['counter', 7, 2.3, 5.2, 0.8, { col: '#2a3150', act: { k: 'Jobs', sub: 'Agency reception', do: 'guild' } }],
     ['board', 2.6, 0.12, 3.2, 0.2, { wall: 1, act: { k: 'Board', sub: 'Gate notices & jobs', do: 'guild' } }],
@@ -146,15 +162,24 @@ export function initRooms(api) {
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
-  function kindOf(o, list) { if (o.shop) return o.shop; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
+  function kindOf(o, list) { if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { if (o.door) return o.door; const [, , w, h] = o.rect, f = o.face || 0, fx = [0, -1, 0, 1][f], fy = [1, 0, -1, 0][f], half = (f & 1 ? w : h) / 2; return (o.door = { x: o.x + fx * (half + 0.7) * T, y: o.y + fy * (half + 0.7) * T }); }
   const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
-  function doorNear(objs, x, y, r) { const shops = objs.filter(o => o.type === 'bldg'); for (const o of objs) { if (!kindOf(o, shops)) continue; const d = doorOf(o); if (Math.hypot(d.x - x, d.y - y) < r) return true; } return false; } // is any building's door within r px of a point
-  function near(objs) { // the building door you are standing at, if any
-    const shops = objs.filter(o => o.type === 'bldg');
-    for (const o of objs) { const k = kindOf(o, shops); if (!k) continue; const d = doorOf(o); if (Math.hypot(d.x - P.x, d.y - P.y) < 22) return { k: 'Enter', sub: nameOf(o, k), room: { o, kind: k } }; }
+  // The building list is stable for a floor. Only resolve a layout on approach
+  // so the arcade can still change at night without filtering every frame.
+  let buildings,shops;
+  function nearby(objs,x,y,r,checkOnly){
+    if(buildings!==objs){buildings=objs;shops=objs.filter(o=>o.type==='bldg');}
+    for(const o of objs){
+      const d=doorOf(o), dx=d.x-x, dy=d.y-y;
+      if(dx*dx+dy*dy>=r*r)continue;
+      const k=kindOf(o,shops);
+      if(k)return checkOnly || {k:'Enter',sub:nameOf(o,k),room:{o,kind:k}};
+    }
     return null;
   }
+  const doorNear=(objs,x,y,r)=>!!nearby(objs,x,y,r,true);
+  const near=objs=>nearby(objs,P.x,P.y,22,false);
   function blocked(x, y, r) {
     const [lx, ly] = Lc(x, y), rr = r / T; if (lx < -3 || ly < -3 || lx > RW + 3 || ly > RH + 3) return null;
     if (lx < rr + 0.22 || ly < rr + 0.22 || lx > RW - rr - 0.22 || ly > RH - rr - 0.15) return true;

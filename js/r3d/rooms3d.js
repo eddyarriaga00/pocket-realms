@@ -42,6 +42,27 @@ export function buildRoom(L, tm, glowTex, title) {
     switch (type) {
       case 'tv': K.tv(x, z, { ...o, w: o.w || lw }); break;
       case 'pc': K.pc(x, z, { ...o, w: lw, d: ld }); break;
+      case 'coldcase':
+      case 'cupboard': {
+        const cold=type==='coldcase', base=cold ? .79 : .58, height=cold?2.02:1.18;
+        const frame=cold?'#b1d5e2':'#a86945';
+        box(w,height,.07,x,height/2,z-d/2+.035,cold?'#285476':'#58362c');
+        for(const side of [-1,1])box(.075,height,d,x+side*(w/2-.0375),height/2,z,frame);
+        box(w-.12,base,d-.03,x,base/2,z,frame);
+        box(w,.06,d,x,base,z,cold?'#d2fafa':'#ffc38c');
+        box(w,.08,d,x,height-.04,z,frame);
+        box(w-.17,.025,.025,x,height-.1,z+d*.4,basic(cold?'#8cffff':'#ffdf9b'),false);
+        for(const side of [-1,1]){
+          box(w*.45,base-.12,.04,x+w*side*.236,base/2,z+d*.5,cold?'#edf6ff':'#e5aa72');
+          box(.14,.045,.05,x+w*side*.11,base*.72,z+d*.5+.04,'#3c4054');
+        }
+        if(cold){
+          box(w-.1,.045,d-.02,x,1.39,z,'#d2fafa');
+          box(w-.1,.48,d-.02,x,1.67,z,'#edf6ff');
+          box(.25,.09,.025,x+.22,1.74,z+d/2,'#ff879f');
+        }
+        break;
+      }
       case 'fridge': K.fridge(x, z, { ...o, w: lw, d: ld }); break;
       case 'icemaker': K.icemaker(x, z, { ...o, w: lw, d: ld }); break;
       case 'barshelf': K.barshelf(x, z, { ...o, w: lw }); break;

@@ -1,3 +1,4 @@
+import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
 import { droppable, streetFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
@@ -546,6 +547,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
+  if (document.getElementById('findBox')?.open) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
@@ -671,7 +673,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 function stickSize() { R = Math.round(43 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
@@ -2007,14 +2009,22 @@ let curUse = null; const grappleOk = () => FLOOR === 1 && cityFloor() && !boss &
 // Everything in reach, not just the first thing: the main button shows the nearest action, and the others stack above it.
 let useSkip = null; const useKey = a => a.k + '|' + useLabel(a).join('|'), useOk = a => !!a && !(useSkip && useSkip.has(useKey(a)));
 const USE_SOLO = new Set(['Riding', 'Diving', 'Eat', 'Exit', 'Stand', 'Reel!', 'Wait…', 'Washing', 'Land', 'Leap', 'Gliding', 'Plunging', 'Zipping', 'Climbing', 'Bus stop', 'Get out']);
-function useMore(first) { if(first.relay && P.car)return [{k:"Exit"}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside || HOME.inside || ROOM.inside) return []; const out = []; useSkip = new Set([useKey(first)]);
+function useMore(first) { if(first.relay && P.car)return [{k:"Exit"}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside) return [];
+  if(HOME.inside || ROOM.inside){
+    const other=first.fixture?(HOME.inside?HOME.action():ROOM.action()):storageLoot.action();
+    return other && first.k!=='Leave'?[other]:[];
+  }
+  const out = []; useSkip = new Set([useKey(first)]);
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
   if (P.pk?.mode==='zip') return {k:'Zipping'};
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
-  if (HOME.inside) return HOME.action() || { k: 'Eat' };
-  if (ROOM.inside) return ROOM.action() || { k: 'Eat' };
+  if(HOME.inside || ROOM.inside){
+    const normal=HOME.inside?HOME.action():ROOM.action();
+    if(normal && normal.k!=='Buy home')return normal;
+    return storageLoot.action() || normal || {k:'Eat'};
+  }
   if (BUS.riding) return { k: 'Bus stop', sub: `Next: ${BUS.nextName()}` };
   if (MONO.riding) return { k: 'Riding', sub: `Next: ${MONO.dest}` };
   if (WHEEL.riding) return { k: 'Riding', sub: `Sky Wheel · ${WHEEL.left}s` };
@@ -2065,7 +2075,8 @@ function useAction() {
   { const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
   { const an = !boss && FAUNA.pettable(); if (an) { const _a = { k: 'Pet', an }; if (useOk(_a)) return _a; } }
   { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) { const _a = { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; if (useOk(_a)) return _a; } } // a car in traffic: pull the driver out
-  { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) { const _a = { k: 'Drive', cr }; if (useOk(_a)) return _a; } }
+  { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) { const _a = { k: 'Drive', cr }; if (useOk(_a)) return _a;
+    const search=storageLoot.action(cr); if(useOk(search))return search; } }
   { const hs = !boss && world.town && world.town.houses.find(h => h.kind === 'store' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) { const _a = { k: 'Shop', hs, sub: 'Aozora Mart' }; if (useOk(_a)) return _a; } }
   { const rq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && RMPG.near(); if (rq) { const _a = { k: 'Rampage', rq, sub: rq.name + (rq.medal ? ' · ' + ['', 'Bronze', 'Silver', 'Platinum'][rq.medal] : '') }; if (useOk(_a)) return _a; } } // after every door and counter, so a totem never takes the button from one
   { const b = FLOOR === 1 && !boss && !P.riding && PK.wallAhead(P.angle, 12); if (b) { const _a = { k: 'Climb', b }; if (useOk(_a)) return _a; } }
@@ -2093,6 +2104,7 @@ function useAction() {
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.fixture){storageLoot.open(a.fixture);return;}
   if(a.loot){collectGround(a.loot);return;}
   if(a.watch){openPhone();WATCH.open(a.watch);phoneView('streets');return;}
   if(a.relay){a.relay();return;}
@@ -2631,7 +2643,7 @@ function carjack(tc) {
 function enterCar(o) {
   if (P.dead || P.art || P.jT > 0) return; if (P.riding) ride(false);
   o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
-  P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0, hp: o.hp ?? 100 }; TUNE.fit(P.car, o);
+  P.car = { model: o.model, lootId:o.lootId, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0, hp: o.hp ?? 100 }; TUNE.fit(P.car, o);
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; RELAY.board(o); closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
   if (P.stats.drives===1) toast('Steer with the stick. Brake and hold to reverse.');
   else if (P.stats.drives===2) toast('Tap the speedometer to honk. Phone → Controls for more.');
@@ -2687,7 +2699,7 @@ function exitCar() {
   if (c.boat) { let land = null; for (let r = 8; r <= 40 && !land; r += 4) for (let k = 0; k < 16 && !land; k++) { const a = k / 16 * Math.PI * 2, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r; if (!blocked(x, y, 5)) land = { x, y }; }
     P.car = null; engine(false); radio(null); sfx('splash'); if (land) { P.x = land.x; P.y = land.y; toast('Jet ski moored. Launch it again from the Garage app.'); } else toast('You slip into the water. Swim for the shore!'); return; }
   if (c.bike) { P.car = null; engine(false); radio(null); unstick(); sfx('door'); toast('Kaze 600 parked. Summon it again from the Garage app.'); return; } // the bike goes back to the garage
-  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false); if(c.courtesy)RELAY.park(o);
+  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, lootId:c.lootId, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false); if(c.courtesy)RELAY.park(o);
   P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   let out = false; for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; out = true; break; } }
   /* wedged in after a crash: both doors blocked, so step out at the nearest clear ground instead of standing on the roof */
@@ -5767,7 +5779,7 @@ document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="t
 CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1), heroName: () => (PARTY.HEROES[P.look.avatar] || { name: 'You' }).name,
   hold: on => { if (on) { paused = true; holdAtk = false; input.x = input.y = 0; closeTalk(); } else paused = overlayOpen(); } });
 // every other building downtown: the named houses (bar the store and the homes) and the five side-street buildings
-let roomB = null, roomW = null; const roomBuildings = () => { if (roomW !== world) { roomW = world; roomB = world.objects.filter(o => o.rect && (o.type==='relay' || (o.type === 'house' && o.kind !== 'store' && o.kind !== 'home') || (o.type === 'bldg' && (o.ham === undefined || o.shop)))); } return roomB; };
+let roomB = null, roomW = null; const roomBuildings = () => { if (roomW !== world) { roomW = world; roomB = world.objects.filter(o => o.rect && (o.type==='relay' || (o.type === 'house' && o.kind !== 'store' && o.kind !== 'home') || o.type === 'bldg')); } return roomB; };
 const RELAY = initRelay({
   P,T,N,world:()=>world,clock,toast,save,sfx,banner,mark:setMark,marker:()=>markOf(),blocked,move,
   cars:myCars,carName:m=>CAR_NAME[m]||'Car',time:gameTime,spot:citySpot,city:()=>inCityPx(P.x,P.y,0),
@@ -5784,6 +5796,15 @@ const ROOM = initRooms({ host:RELAY.host,arrive:RELAY.arrive,P, T, sfx, toast, f
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
   eat: fx => { if (fx.f) P.food = Math.min(100, P.food + fx.f); if (fx.h) P.hp = Math.min(P.maxHp, P.hp + fx.h); if (fx.w) P.warm = Math.min(100, (P.warm || 0) + fx.w); if (fx.s) { P.stam = 100; LIFE.nrg(25); } renderInv(); }, onIng: (k, n) => LIFE.pantry(k, n),
   busy: () => !!(P.dead || boss || trial || duel || P.car || !started), night: () => !!clock.night, dj: () => nextStation(), onDance: () => { FEED.event('club'); SK.gain('groove', 15); }, gym: () => SK.gym(), skill: (k, n) => SK.gain(k, n) });
+const storageLoot=storage({
+  P,T,day:()=>clock.day,icons:ICON_URL,names:ITEM_NAMES,
+  home:()=>HOME.inside?HOME:null,room:()=>ROOM.inside?ROOM:null,
+  ready:()=>started && !P.dead && !P.car && !P.riding && !P.pk && !P.sit && !P.swim && !traveling && !KON.inside && !SUB.inside,
+  pause(){pauseForMenu();paused=true;sfx('open');},
+  resume(){paused=overlayOpen();releaseControls();resetTiming();useMoreT=0;},
+  grant:q=>give(q.item,q.n,q.x,q.y,true,true),
+  checkpoint(){renderInv();sfx('pickup');save();}
+});
 // hero work in town: a cat stuck on a rooftop (js/rescue.js)
 const RESCUE = initRescue({ roofCenter, P, T, sfx, toast, float, burst, save, gainXP, give: (k, n, x, y) => give(k, n, x, y),
   buildings: cityRoofs, heightOf: buildingHeight,
@@ -6608,6 +6629,7 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  storageLoot,
   remains, pickupFX, deposits, streetItems, opened,
   ballBlocked:(x,y)=>blocked(x,y,1,false),
   get streetPaused(){return paused || traveling || !started || P.dead;},

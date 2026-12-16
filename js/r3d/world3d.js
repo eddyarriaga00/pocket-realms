@@ -1136,7 +1136,7 @@ export async function createR3D(G) {
       for (const sx of [-1, 1]) { const cup = add(new T.CylinderGeometry(0.038, 0.038, 0.03, 16), L(c), sx * 0.118, 0.055, 0); cup.rotation.z = Math.PI / 2; const glow = add(new T.CylinderGeometry(0.026, 0.026, 0.032, 14), new T.MeshBasicMaterial({ color: a }), sx * 0.122, 0.055, 0); glow.rotation.z = Math.PI / 2; } }
     sk.head.add(g); me.hg = g;
   }
-  const drawGroundItems=groundItems(scene,G,TS,gy,inShot);
+  const drawGroundItems=groundItems(scene,G,TS,gy,inShot,WL+.04,car=>props.get(car));
   const outfit=accessories(),sport=sports(scene,G,TS,gy,camera);
   api.playBall=sport.launch;
   function gearDraw(me) {

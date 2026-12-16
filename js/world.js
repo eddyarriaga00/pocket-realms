@@ -173,7 +173,7 @@ function coreWorld(seed, floor) {
     if (city.streets.some(q => Math.abs(d - q) < 4.2) || r() > 0.42) continue; // keep the crossings clear
     const lat = sc + side * 2.45, x = (vert ? si + lat : si + d) * T, y = (vert ? sj + d : sj + lat) * T, i = (x / T) | 0, j = (y / T) | 0; if (!landT(i, j) || road[j * N + i] !== 3) continue;
     const yaw = vert ? (side < 0 ? 0 : Math.PI) : (side < 0 ? -Math.PI / 2 : Math.PI / 2), model = CARS[(r() * CARS.length) | 0], hue = model === 'taxi' ? 4.712 : r() < 0.5 ? 0 : (r() * 6.283); // taxis: sakura pink, never the kit's yellow
-    add({ type: 'car', model, x, y, yaw, hue, r: 0, solid: false });
+    add({ type: 'car', lootId:'park/'+x+'/'+y, model, x, y, yaw, hue, r: 0, solid: false });
     for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + (vert ? 0 : s2 * T), y: y + (vert ? s2 * T : 0), r: 9.5, solid: true, car: true }); }
   for (const [a, b, v] of [[-4, 2, 0], [4, -3, 1]]) if (landT(si + a, sj + b)) add({ type: 'stall', x: (si + a) * T + 8, y: (sj + b) * T + 8, r: 7, solid: true, v, truck: true });
   // Greater Aozora: the island is three times the size it was, and the city is no longer the only place on it. Up to four
@@ -197,7 +197,7 @@ function coreWorld(seed, floor) {
       for (const [a, b, f, kind] of [[-3, -2, 2, 'bench'], [3, 2, 0, 'vend'], [-10, 2, 0, 'bin'], [10, -2, 2, 'bench'], [6, -2, 2, 'hydrant']]) add({ type: 'furn', kind, x: (ci + a) * T + 8, y: (cj + b) * T + 8, r: 3, solid: true, face: f, n: (r() * 8) | 0 });
       for (const [a, b] of [[-6, -2], [2, 2], [-2, 2], [11, 2], [-11, -2]]) add({ type: 'tree', x: (ci + a) * T + 8, y: (cj + b) * T + 8, r: 4, solid: true, hp: 4, max: 4, v: (r() * 4) | 0, kind: r() < 0.6 ? 'blossom' : 'oak', oak: true, street: true });
       for (const [a, side] of [[-7, -1], [3, 1], [7.5, -1]]) { if (r() < 0.25) continue; const x = (ci + a) * T, y = (cj + 0.5 + side * 1.05) * T, model = CARS[(r() * (CARS.length - 1)) | 0], hue = model === 'taxi' ? 4.712 : r() < 0.5 ? 0 : r() * 6.283;
-        add({ type: 'car', model, x, y, yaw: side < 0 ? -Math.PI / 2 : Math.PI / 2, hue, r: 0, solid: false }); for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + s2 * T, y, r: 9.5, solid: true, car: true }); }
+        add({ type: 'car', lootId:'park/'+x+'/'+y, model, x, y, yaw: side < 0 ? -Math.PI / 2 : Math.PI / 2, hue, r: 0, solid: false }); for (const s2 of [-0.75, 0.75]) add({ type: 'block', x: x + s2 * T, y, r: 9.5, solid: true, car: true }); }
       for (const side of [-1, 1]) for (const a of [-11.5, 11.5]) add({ type: 'bush', x: (ci + a) * T + 8, y: (cj + side * 7) * T + 8, r: 4, solid: true, berries: 3, regrow: 0 });
       add({ type: 'stall', x: (ci - 6.5) * T + 8, y: (cj + 3.3) * T + 8, r: 7, solid: true, v: hamlets.length % 2, truck: true, town: name, dish: kind === 'snow' ? 'hotpot' : kind === 'sea' ? 'squid' : hamlets.length % 2 ? 'dango' : 'soba' }); // the town's food truck, with a dish you only get here
     }

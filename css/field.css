@@ -272,3 +272,31 @@ body.scene #talkBtns button {padding-inline:14px}
 #bag .fieldKit small {display:block;font:500 12px/1.4 system-ui}
 #bag .fieldKit [role=status] {color:#9ef4df}
 #bag .fieldKit button:focus-visible {outline:2px solid #ffcb76}
+
+/* Keep the shelf in view while choosing a stack. */
+#findBox {
+  position:fixed; inset:auto 0 max(10px,env(safe-area-inset-bottom)); margin:0 auto;
+  width:min(94vw,380px);max-height:55dvh;overflow:auto;box-sizing:border-box;
+  background:linear-gradient(150deg,#1b3652,#0b142b 78%);color:#f8faff;
+  padding:14px 16px;border:1px solid #7deedd77;border-radius:22px;
+  font:600 15px var(--sans,system-ui);box-shadow:0 8px 28px #050c2380;
+}
+#findBox::backdrop{background:linear-gradient(transparent 38%,#070d26da)}
+#findBox header,#findBox button{display:flex;align-items:center;justify-content:space-between}
+#findBox h2{font-size:21px;margin:2px 0 6px}
+#findBox small{font-size:12px;color:#bfd6ec;display:block;text-align:center}
+#findBox header small{text-align:left;letter-spacing:1.5px;font-size:10px;color:#9cf3df}
+#findBox button{border:1px solid #b7d8ff33;background:#a0c8ff10;color:inherit;font:inherit;min-height:44px;min-width:44px;border-radius:13px;justify-content:center}
+#findBox [data-done]{font-size:24px}
+#findBox .findSlot,#findBox .findAll{width:100%;margin:7px 0;padding:5px 12px;gap:10px}
+#findBox img{width:34px;height:34px;image-rendering:pixelated}
+#findBox span{margin-left:auto;color:#9cf3df}
+#findBox .findAll{background:#9cf3df;color:#0a2138;font-weight:800}
+#findBox button:active{filter:brightness(1.25)}
+body:has(> #findBox[open]) #hud{visibility:hidden}
+@media (max-height:650px) {
+  #findBox{padding:6px 12px}
+  #findBox h2{font-size:17px;margin:0}
+  #findBox .findSlot,#findBox .findAll{margin:3px 0;padding:3px 10px}
+  #findBox .findAll + small{font-size:11px}
+}
