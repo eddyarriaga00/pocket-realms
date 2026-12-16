@@ -5,21 +5,66 @@
 const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textures|icons|js\/vendor)\//;
 const CACHE = 'pocketrealms-v264';
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pocketrealms-v') && k !== CACHE && k !== ASSETS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k.startsWith('pocketrealms-v') && k !== CACHE).map(k => caches.delete(k)));
+    } catch { /* Storage can be unavailable in a restricted browsing session. */ }
+    await self.clients.claim();
+  })());
 });
 const OURS = u => u.origin === self.location.origin || /^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname);
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET' || !/^https?:/.test(req.url) || !OURS(new URL(req.url))) return;
-  const own = new URL(req.url).origin === self.location.origin;
-  if (own && HEAVY.test('/x' + new URL(req.url).pathname) && !req.headers.has('range')) { // downloaded once, then always from the device
-    e.respondWith(caches.open(ASSETS).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => { if (res && res.ok && res.status === 200) c.put(req, res.clone()).catch(() => {}); return res; }))));
-    return; }
-  e.respondWith(
-    (own ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req)).then(res => {
-      if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
-      return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || Response.error()))
-  );
+
+// Keep writes alive after returning a response. A full or blocked cache
+// must never turn a successful download into a failed model or script.
+function remember(event, response, existing) {
+  const copy = response.clone();
+  event.waitUntil((async () => {
+    try {
+      const cache = existing || await caches.open(CACHE);
+      await cache.put(event.request, copy);
+    } catch { /* Still usable online. */ }
+  })());
+}
+
+async function asset(event) {
+  const req = event.request;
+  let cache;
+  try {
+    cache = await caches.open(ASSETS);
+    const hit = await cache.match(req, {ignoreSearch:true});
+    if (hit) return hit;
+  } catch { /* Fall through to the network. */ }
+  const response = await fetch(req);
+  if (cache && response.status === 200) remember(event, response, cache);
+  return response;
+}
+
+async function networkFirst(event, own) {
+  const req = event.request;
+  let response;
+  try {
+    // A media seek must carry its original Range header to the server.
+    response = own && !req.headers.has('range')
+      ? await fetch(req.url, {cache:'no-cache', credentials:'same-origin'})
+      : await fetch(req);
+  } catch {
+    try { return await caches.match(req, {ignoreSearch:true}) || Response.error(); }
+    catch { return Response.error(); }
+  }
+  if ((response.ok || response.type === 'opaque') && response.status !== 206 && !req.headers.has('range')) {
+    remember(event, response);
+  }
+  return response;
+}
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET' || !/^https?:/.test(req.url)) return;
+  const url = new URL(req.url);
+  if (!OURS(url)) return;
+  const own = url.origin === self.location.origin;
+  const heavy = own && HEAVY.test('/x' + url.pathname) && !req.headers.has('range');
+  event.respondWith(heavy ? asset(event) : networkFirst(event, own));
 });

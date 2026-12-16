@@ -1,0 +1,63 @@
+// Use a private local origin and the actual service worker. Simulate storage
+// failures in its scope without touching the player's browser or save data.
+const {createServer}=require('node:http');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const engine=require('playwright')[process.env.BROWSER||'chromium'];
+const worker=readFileSync(require.resolve('../sw.js'),'utf8');
+(async()=>{
+  const browser=await engine.launch();
+  let fault='',version=1,hits=0,offline=false;
+  const server=createServer((req,res)=>{
+    if(offline)return req.socket.destroy();
+    res.setHeader('Cache-Control','no-store');
+    if(req.url==='/game/sw.js'){
+      res.setHeader('Content-Type','application/javascript');
+      if(fault)res.write('self.'+fault+'=async()=>{throw new DOMException("Storage blocked","QuotaExceededError")};\n');
+      return res.end(worker);
+    }
+    if(req.url==='/game/'){
+      res.setHeader('Content-Type','text/html');
+      return res.end('<!doctype html><title>Cache test</title>');
+    }
+    if(req.url.startsWith('/game/models/'))hits++;
+    if(req.headers.range)res.writeHead(206,{'Content-Range':'bytes 0-0/2'});
+    res.end(String(version));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const root='http://127.0.0.1:'+server.address().port+'/game/';
+  try{
+    for(fault of ['','caches.open','Cache.prototype.match','Cache.prototype.put','caches.keys']){
+      const ctx=await browser.newContext({serviceWorkers:'allow'});
+      try{
+        hits=0;version=1;offline=false;
+        const page=await ctx.newPage();
+        await page.goto(root);
+        await page.evaluate(async()=>{
+          await navigator.serviceWorker.register('sw.js');
+          await navigator.serviceWorker.ready;
+        });
+        await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,null,{timeout:6000});
+        const get=(path,range=false)=>page.evaluate(async([path,range])=>{
+          const r=await fetch(path,range?{headers:{Range:'bytes=0-0'}}:{});
+          return [r.status,await r.text()];
+        },[path,range]);
+        assert.deepEqual(await get('models/car.glb'),[200,'1']);
+        assert.deepEqual(await get('js/game.js'),[200,'1']);
+        if(!fault){
+          await page.waitForFunction(async()=>!!await caches.match('models/car.glb'));
+          version=2;
+          assert.deepEqual(await get('models/car.glb?x=1'),[200,'1']);
+          assert.equal(hits,1);
+          assert.deepEqual(await get('models/car.glb',true),[206,'2']);
+          assert.deepEqual(await get('js/game.js'),[200,'2']);
+          await page.waitForFunction(async()=>(await (await caches.match('js/game.js'))?.text())==='2');
+          offline=true;
+          assert.deepEqual(await get('js/game.js'),[200,'2']);
+          assert.deepEqual(await get('models/car.glb'),[200,'1']);
+        }
+        console.log(fault||'offline, updates, model reuse, range','passed');
+      }finally{await ctx.close()}
+    }
+  }finally{server.close();await browser.close()}
+})();
