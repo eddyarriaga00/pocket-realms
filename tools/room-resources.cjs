@@ -1,0 +1,68 @@
+// Check GPU resource ownership on every room layout without booting a save.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch();
+ try{
+  const p=await b.newPage({viewport:{width:440,height:956},isMobile:true,hasTouch:true});
+  await p.route('**/room-test.html',r=>r.fulfill({contentType:'text/html',body:'<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>'}));
+  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/room-test.html');
+  const result=await p.evaluate(async()=>{
+    const T=await import('three'), {LAYOUTS}=await import('./js/rooms.js'),{buildRoom}=await import('./js/r3d/rooms3d.js');
+    const cache=new Map(),glow=new T.Texture(),shared=new Set([glow]);
+    function tm(color){
+      if(!cache.has(color))cache.set(color,new T.MeshToonMaterial({color}));
+      const m=cache.get(color);shared.add(m);return m;
+    }
+    let duplicates=0,borrowed=0,missed=0,instances=0,groups=0;
+    for(const layout of Object.values(LAYOUTS)){
+      const fx=buildRoom(layout,tm,glow),seen=new Set(),released=new Set();
+      if(layout===LAYOUTS.club){
+        const tiles=fx.g.getObjectByName('Dance floor'),color=new T.Color();
+        if(tiles.count!==24)throw Error('Missing dance tiles');
+        for(let beat=0;beat<100;beat++){
+          fx.floorT[0](beat);
+          const version=tiles.instanceColor.version;
+          fx.floorT[0](beat);
+          if(version!==tiles.instanceColor.version)throw Error('Redundant upload');
+          for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+            color.setHSL(.47+((i*.13+j*.21+beat*.17)%1)*.47,.85,(i+j+beat)%3===0 ? .62 : .32);
+            const actual=new T.Color();
+            tiles.getColorAt(i*4+j,actual);
+            if(actual.getHex()!==color.getHex())throw Error('Beat color mismatch');
+          }
+        }
+      }
+      const watch=e=>{
+        if(shared.has(e.target))borrowed++;
+        if(released.has(e.target))duplicates++;
+        released.add(e.target);
+      };
+      fx.g.traverse(o=>{
+        if(o.isSprite)shared.add(o.geometry);
+        if(o.isInstancedMesh){seen.add(o);instances++;}
+        if(o.geometry)seen.add(o.geometry);
+        for(const m of [].concat(o.material||[])){
+          seen.add(m);
+          if(m.map){
+            seen.add(m.map);
+            if(m.map.image?.width===128 && m.map.image.height===80)shared.add(m.map);
+            if(m.map.wrapS===T.RepeatWrapping)groups+=o.geometry.groups.length;
+          }
+        }
+      });
+      for(const r of seen)r.addEventListener('dispose',watch);
+      fx.dispose();
+      for(const r of seen){
+        r.removeEventListener('dispose',watch);
+        if(!shared.has(r)&&!released.has(r))missed++;
+      }
+    }
+    return {layouts:Object.keys(LAYOUTS).length,groups,instances,borrowed,duplicates,missed};
+  });
+  console.log(result);
+  assert.ok(result.layouts>10 && result.instances>0);
+  assert.equal(result.borrowed+result.duplicates+result.missed,0);
+  assert.equal(result.groups,3*result.layouts);
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

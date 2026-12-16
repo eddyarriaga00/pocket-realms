@@ -8,22 +8,77 @@ const FLOORS = {
   marble: x => { x.fillStyle = '#e9ecf2'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#dde1ea'; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64); x.strokeStyle = 'rgba(160,170,190,.5)'; x.lineWidth = 1.5; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(Math.random() * 128, Math.random() * 128); x.bezierCurveTo(Math.random() * 128, Math.random() * 128, Math.random() * 128, Math.random() * 128, Math.random() * 128, Math.random() * 128); x.stroke(); } },
   carpet: x => { x.fillStyle = '#5a2a4e'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#7a3a6a'; x.lineWidth = 3; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(64, 64, 14 + i * 16, 0, 7); x.stroke(); } x.fillStyle = '#b57aff'; for (const [a, b] of [[0, 0], [128, 0], [0, 128], [128, 128]]) { x.beginPath(); x.arc(a, b, 10, 0, 7); x.fill(); } },
   concrete: x => { x.fillStyle = '#9aa1ad'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 400; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.06)'; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); } x.strokeStyle = 'rgba(60,66,80,.4)'; x.lineWidth = 2; x.strokeRect(0, 0, 128, 128); },
-  wood: x => { for (let i = 0; i < 4; i++) { x.fillStyle = ['#c99a6a', '#bf8f5f', '#d4a676', '#c4935f'][i]; x.fillRect(0, i * 32, 128, 32); x.fillStyle = 'rgba(90,60,30,.25)'; x.fillRect(0, i * 32, 128, 2); x.fillRect((i * 53) % 110 + 8, i * 32, 2, 32); } },
-  tile: x => { x.fillStyle = '#eef2f6'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(140,155,175,.5)'; x.lineWidth = 2; for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, 128); x.moveTo(0, i * 64); x.lineTo(128, i * 64); x.stroke(); } },
+  wood: x => {
+    for(let i=0;i<4;i++){
+      const y=i*32, joint=[14,69,112,52][i];
+      x.fillStyle=['#c99a6a','#bf8f5f','#d4a676','#c4935f'][i];
+      x.fillRect(0,y,128,32);
+      // Match the grain at opposite edges so the repeating tile has no seam.
+      for(let n=0;n<7;n++){
+        const v=y+4+n*4;
+        x.strokeStyle=n%2?'#713b2019':'#fff1bc29';
+        x.beginPath();x.moveTo(0,v);
+        x.bezierCurveTo(36,v-4,90,v+((n+i)%4)*2,128,v);x.stroke();
+      }
+      x.fillStyle='#6d382555';x.fillRect(0,y,128,2);x.fillRect(joint,y,2,32);
+      x.fillStyle='#fff0b955';x.fillRect(0,y+2,128,1);x.fillRect(joint+2,y+3,1,29);
+      x.fillStyle='#66412c88';
+      for(const a of [-4,5])for(const b of [7,26])x.fillRect(joint+a,y+b,1.5,1.5);
+    }
+  },
+  tile: x => {
+    x.fillStyle='#b3c1cb';x.fillRect(0,0,128,128);
+    for(let i=0;i<4;i++){
+      const a=i%2*64,b=(i>>1)*64;
+      x.fillStyle='#d6dee6';x.fillRect(a+1,b+1,62,62);
+      x.fillStyle='#ffffff';x.fillRect(a+1,b+1,61,61);
+      x.fillStyle=['#eef2f6','#eff4f7','#ebf1f5','#edf2f6'][i];x.fillRect(a+3,b+3,59,59);
+      x.fillStyle='#ffffff66';x.fillRect(a+6,b+5,15,1);
+    }
+  },
   check: x => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#2a2f3c' : '#f4f1ea'; x.fillRect(i * 32, j * 32, 32, 32); } },
   dark: x => { x.fillStyle = '#141826'; x.fillRect(0, 0, 128, 128); x.fillStyle = 'rgba(255,106,213,.35)'; for (let i = 0; i < 18; i++) x.fillRect(Math.random() * 128, Math.random() * 128, 4, 4); x.fillStyle = 'rgba(95,224,200,.35)'; for (let i = 0; i < 18; i++) x.fillRect(Math.random() * 128, Math.random() * 128, 3, 3); },
   rubber: x => { x.fillStyle = '#2f343f'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 300; i++) { x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); } x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = 3; x.strokeRect(0, 0, 128, 128); },
 };
 const textTex = (txt, bg, fg, w = 512, h = 96) => canvasTex(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; let s = h * 0.56; x.font = `900 ${s}px system-ui, sans-serif`; while (x.measureText(txt).width > w * 0.92 && s > 10) { s -= 2; x.font = `900 ${s}px system-ui, sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 2); });
-import { makeClutter } from './clutter.js';
-export function buildRoom(L, tm, glowTex, title) {
+import { makeClutter, isSharedMonitor } from './clutter.js';
+export function buildRoom(L, sharedMaterial, glowTex, title) {
+  const borrowed=new Set();
+  function tm(...args){
+    const m=sharedMaterial(...args);
+    borrowed.add(m);
+    return m;
+  }
+  function dispose(){
+    const owned=new Set();
+    g.traverse(o=>{
+      // Three sprites share one quad. Instanced mesh buffers have a separate lifetime.
+      if(o.geometry && !o.isSprite)owned.add(o.geometry);
+      if(o.isInstancedMesh)owned.add(o);
+      if(!o.material)return;
+      if(Array.isArray(o.material))o.material.forEach(collect);
+      else collect(o.material);
+    });
+    function collect(m){
+      if(borrowed.has(m) || owned.has(m))return;
+      owned.add(m);
+      if(m.map && m.map!==glowTex && !isSharedMonitor(m.map))owned.add(m.map);
+    }
+    for(const resource of owned)resource.dispose();
+  }
   const g = new T.Group(), lam = c => new T.MeshLambertMaterial({ color: c }), basic = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o }), acc = L.acc, glows = [], screens = [];
   const box = (w, h, d, x, y, z, m, cast = true, parent = g) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), typeof m === 'string' ? tm(m) : m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; parent.add(b); return b; };
   const cyl = (r1, r2, h, x, y, z, m, seg = 14, parent = g) => { const c = new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg), typeof m === 'string' ? tm(m) : m); c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; parent.add(c); return c; };
   const plane = (w, h, m, x, y, z, ry = 0) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
   // the shell
   { const ft = canvasTex(128, 128, FLOORS[L.floor] || FLOORS.tile); ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W / (L.floor === 'check' ? 1 : 2), H / (L.floor === 'check' ? 1 : 2)); const s = lam('#5a6274');
-    const f = new T.Mesh(new T.BoxGeometry(W, 0.3, H), [s, s, new T.MeshLambertMaterial({ map: ft }), s, s, s]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
+    // Box faces are +X, -X, +Y, -Y, +Z, -Z. Only +Y has the floor finish.
+    const slab=new T.BoxGeometry(W,.3,H);
+    slab.clearGroups();
+    slab.addGroup(0,12,0);
+    slab.addGroup(12,6,1);
+    slab.addGroup(18,18,0);
+    const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft})]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
   const wallM = lam(L.wall), capM = basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
   wall(W + t * 2, WH, t, W / 2, WH / 2, -t / 2); wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);
@@ -125,7 +180,26 @@ export function buildRoom(L, tm, glowTex, title) {
       case 'bag': cyl(0.22, 0.22, 1.0, x, 1.0, z, '#a8323a', 14); cyl(0.02, 0.02, 0.6, x, 1.8, z, '#9aa4b8', 4); box(0.06, 2.4, 0.06, x - 0.5, 1.2, z, '#3a4152', false); box(0.6, 0.06, 0.06, x - 0.25, 2.2, z, '#3a4152', false); break;
       case 'kitchen': box(w, 0.95, d, x, 0.475, z, '#c9d2e4'); for (let i = 0; i < 4; i++) { cyl(0.22, 0.2, 0.32, x - w / 2 + 1.2 + i * 2.4, 1.12, z, '#9aa4b8', 14); const st = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, opacity: 0.25, depthWrite: false })); st.scale.set(0.6, 0.9, 1); st.position.set(x - w / 2 + 1.2 + i * 2.4, 1.7, z); g.add(st); } break;
       case 'noren': for (let i = 0; i < 4; i++) box(w / 4 - 0.04, 0.55, 0.02, x - w / 2 + w / 8 + i * w / 4, 1.95, z, tm('#2a3150'), false); break;
-      case 'dfloor': { const nx = Math.round(w), nz = Math.round(d); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const tl = box(w / nx - 0.05, 0.04, d / nz - 0.05, x - w / 2 + (i + 0.5) * w / nx, 0.02, z - d / 2 + (j + 0.5) * d / nz, basic('#ff6ad5'), false); tl.receiveShadow = false; floorT.push([tl, i, j]); }
+      case 'dfloor': {
+        const nx=Math.round(w),nz=Math.round(d);
+        const tiles=new T.InstancedMesh(new T.BoxGeometry(w/nx-.05,.04,d/nz-.05),basic('#ffffff'),nx*nz);
+        const matrix=new T.Matrix4(),color=new T.Color();
+        tiles.name='Dance floor';
+        for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+          matrix.makeTranslation(x-w/2+(i+.5)*w/nx,.02,z-d/2+(j+.5)*d/nz);
+          tiles.setMatrixAt(i*nz+j,matrix);
+        }
+        let lastBeat=-1;
+        floorT.push(beat=>{
+          if(beat===lastBeat)return;
+          lastBeat=beat;
+          for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+            color.setHSL(.47+((i*.13+j*.21+beat*.17)%1)*.47,.85,(i+j+beat)%3===0 ? .62 : .32);
+            tiles.setColorAt(i*nz+j,color);
+          }
+          tiles.instanceColor.needsUpdate=true;
+        });
+        g.add(tiles);
         box(w + 0.12, 0.03, d + 0.12, x, 0.012, z, basic('#16182a'), false); } break;
       case 'discoball': { const ball = new T.Mesh(new T.IcosahedronGeometry(0.32, 1), new T.MeshStandardMaterial({ color: '#e8eef8', metalness: 0.9, roughness: 0.15, flatShading: true, emissive: '#5a5a7a' })); ball.position.set(x, 2.25, z); g.add(ball); spin.push(ball); cyl(0.01, 0.01, 0.4, x, 2.6, z, '#9aa4b8', 4); } break;
       case 'dj': { box(w, 1.0, d, x, 0.5, z, '#1c2034'); box(w + 0.06, 0.05, d + 0.08, x, 1.02, z, tm('#2a2f3c')); const fr = box(w * 0.9, 0.5, 0.02, x, 0.55, z + d / 2 + 0.01, basic('#b57aff'), false); screens.push(fr);
@@ -144,5 +218,5 @@ export function buildRoom(L, tm, glowTex, title) {
     else if (type === 'bench') K.surface(x, z, w * 0.9, d * 0.75, 0.92, ['bottle', 'can', 'cup'], 3); }
   K.finish();
   if (inst.length) { const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
-  return { g, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick };
+  return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick };
 }

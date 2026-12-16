@@ -44,6 +44,7 @@ function posterTex(kind) { const [a, b, bg, fg] = POSTERS[kind] || POSTERS.anime
   else { x.globalAlpha = 0.9; x.fillStyle = fg; x.beginPath(); x.arc(64, 82, 34, 0, 7); x.fill(); x.globalAlpha = 1; x.fillStyle = bg; x.beginPath(); x.arc(64, 72, 14, 0, 7); x.fill(); x.fillRect(48, 86, 32, 40); x.fillStyle = '#fff'; for (let i = 0; i < 6; i++) x.fillRect((i * 41) % w, (i * 67) % 50 + 6, 2, 2); }
   x.fillStyle = light ? '#16182a' : '#ffffff'; x.font = `900 ${a.length > 9 ? 13 : 18}px system-ui`; x.textAlign = 'center'; x.fillText(a, 64, 30); x.font = '700 10px system-ui'; x.fillStyle = fg === '#ffffff' ? '#16182a' : fg; x.fillText(b, 64, h - 16); }); }
 const CODE = []; // shared monitor textures
+export const isSharedMonitor = texture => CODE.includes(texture);
 function codeTex() { if (CODE.length < 2) CODE.push(canvasTex(128, 80, (x, w, h) => paintShow(x, w, h, CODE.length ? 'game' : 'code', CODE.length * 3))); return CODE[(Math.random() * CODE.length) | 0]; }
 
 export function makeClutter(g, tm, glowTex, WH = 2.6) {
