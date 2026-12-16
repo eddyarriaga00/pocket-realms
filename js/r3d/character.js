@@ -599,14 +599,17 @@ const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprin
 
 // pick the clips for a state and blend towards them. state: { speed (world units / s), air, crouch, talk, dance }
 export function animate(ch, dt, st = {}) {
-  const sp = st.speed || 0, want = {};
-  if (st.cast) want.Spell_Simple_Shoot = 1;
-  else if (st.crouch) want.Crouch_Idle_Loop = 1;
-  else if (st.dance) want.Dance_Loop = 1;
-  else if (sp < 0.25) want[st.talk ? 'Idle_Talking_Loop' : 'Idle_Loop'] = 1;
-  else if (sp < 2.2) { const k = Math.min(1, sp / 1.6); want.Idle_Loop = 1 - k; want.Walk_Loop = k; }
-  else if (sp < 5.2) { const k = Math.min(1, (sp - 2.2) / 2); want.Walk_Loop = 1 - k; want.Jog_Fwd_Loop = k; }
-  else { const k = Math.min(1, (sp - 5.2) / 2); want.Jog_Fwd_Loop = 1 - k; want.Sprint_Loop = k; }
+  // At most two ground clips contribute to a pose. Keep the blend local
+  // without allocating a differently shaped target object for every actor.
+  const sp = st.speed || 0;
+  let base='Idle_Loop', next=null, blend=0, jumpWeight=0;
+  if (st.cast) base='Spell_Simple_Shoot';
+  else if (st.crouch) base='Crouch_Idle_Loop';
+  else if (st.dance) base='Dance_Loop';
+  else if (sp < .25) { if (st.talk) base='Idle_Talking_Loop'; }
+  else if (sp < 2.2) { next='Walk_Loop'; blend=Math.min(1,sp/1.6); }
+  else if (sp < 5.2) { base='Walk_Loop'; next='Jog_Fwd_Loop'; blend=Math.min(1,(sp-2.2)/2); }
+  else { base='Jog_Fwd_Loop'; next='Sprint_Loop'; blend=Math.min(1,(sp-5.2)/2); }
   // Sample the airborne pose against the actual jump arc. The simulation
   // owns height and landing, including short automatic obstacle hops.
   const jumping=st.air && !st.cast && !st.crouch && !st.dance && action(ch, 'Jump_Loop');
@@ -615,23 +618,25 @@ export function animate(ch, dt, st = {}) {
     clip.timeScale=0;
     clip.time=(.1+.75*phase)*clip.getClip().duration;
     const u=Math.min(1,(1-phase)*4);
-    const weight=u*u*(3-2*u);
-    for (const name in want) want[name]*=1-weight;
-    want.Jump_Loop=weight;
+    jumpWeight=u*u*(3-2*u);
   }
   const rate=jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : 8;
   const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
+  const baseWeight=(1-blend)*(1-jumpWeight), nextWeight=blend*(1-jumpWeight);
   for (const n of POSES) {
-    const from=ch.w[n] || 0, target=want[n] || 0;
+    const from=ch.w[n] || 0;
+    const target=n===base ? baseWeight : n===next ? nextWeight : n==='Jump_Loop' ? jumpWeight : 0;
     if (!from && !target) continue;
     const a=action(ch,n);
     if (!a) continue;
     const w=from+(target-from)*r;
     // Exact zero lets Three skip the tracks of clips that finished fading.
     ch.w[n]=Math.abs(w-target)<.0005 ? target : w;
-    a.setEffectiveWeight(ch.w[n]*(1-pw));
+    // We own the fades here. The mixer still advances stable clips.
+    const weight=ch.w[n]*(1-pw);
+    if (a.weight!==weight) a.setEffectiveWeight(weight);
   }
   // All three clips start at left-foot contact. Blend cadence in cycles
   // per second, then sample the same stride phase through speed changes.

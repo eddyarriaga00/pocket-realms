@@ -33,6 +33,11 @@ const assert=require('node:assert/strict');
  await p.route('**/character.js*',async route=>{
    const res=await route.fetch();
    const code=(await res.text()).replace('export function makeCharacter(',`
+     const setWeight=T.AnimationAction.prototype.setEffectiveWeight;
+     T.AnimationAction.prototype.setEffectiveWeight=function(weight){
+       if(window.driveStats)driveStats.weightWrites++;
+       return setWeight.call(this,weight);
+     };
      const bounds=T.SkinnedMesh.prototype.computeBoundingSphere;
      T.SkinnedMesh.prototype.computeBoundingSphere=function(){
        if(window.driveStats)driveStats.boundsScans++;
@@ -46,7 +51,8 @@ const assert=require('node:assert/strict');
        }
        return ch;
      }
-     function buildRig(`);
+     function buildRig(`).replace('export function animate(ch, dt, st = {}) {',`export function animate(ch, dt, st = {}) {
+        if(window.driveStats)driveStats.poses++;`);
    await route.fulfill({response:res,body:code});
  });
  // DOWNED=1 exercises camera turns near a lingering knockout without
@@ -76,7 +82,7 @@ const assert=require('node:assert/strict');
    if(actor)window.knockout(actor);
    let seen=false,hidden=false,returned=false;
    const samples=[], frames=[], rigs=new WeakSet(); let actions=0;
-   window.driveStats={looks:0,lookKeys:0,boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
+   window.driveStats={poses:0,weightWrites:0,looks:0,lookKeys:0,boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
    // Force a repeatable path through traffic independent of collisions.
    function swipe(type,x,y){
      const target=__r3.canvas;
