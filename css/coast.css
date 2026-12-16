@@ -1,0 +1,108 @@
+/* Lantern Coast. The horizon is kept clear between the wordmark and status rail. */
+#boot{
+  background:linear-gradient(180deg,#07122b55,transparent 43%,transparent 65%,#08122fde 90%,#09132f),url('../icons/lantern-coast.svg') center/cover #101d42;
+}
+#boot .bmid{position:absolute;top:calc(env(safe-area-inset-top) + 12%);transform:none;gap:10px}
+#boot h1,#start .logo h1{font-family:Georgia,'Iowan Old Style',serif;font-size:clamp(37px,10.7vw,78px);font-weight:600;letter-spacing:-.055em;text-shadow:0 3px 5px #0a133d88,0 8px 30px #0c1435}
+#boot h1 em,#start .logo h1 em{font-weight:400;color:#a9f9ed;letter-spacing:-.065em;padding-right:.09em}
+#boot .edition,#start .logo p{font:700 clamp(10px,2.7vw,12px)/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.3em;color:#ffe9c1;text-shadow:0 1px 8px #172446;margin:4px 0}
+#boot .journey{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 11%);width:min(410px,82%);padding:14px 18px 16px;border:1px solid #b6dfff42;border-radius:18px;background:#0b1736eb;box-shadow:0 8px 32px #0c132955;box-sizing:border-box}
+#boot .journey header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#boot #bootMsg{font:600 12px system-ui;letter-spacing:.025em;text-transform:none;color:#fff}
+#boot #bootPct{font:700 13px ui-monospace,monospace;color:#8df5da}
+#boot .bbar{height:6px;width:100%;background:#354166;margin:11px 0 0;border-radius:8px}
+#boot .bbar i{background:linear-gradient(90deg,#8464f9,#75edff 72%,#befff1);border-radius:8px;transition:width .16s}
+#boot .bbar i:after{background:#ffecbd;box-shadow:0 0 11px #ffd697}
+#boot .btip{bottom:calc(env(safe-area-inset-bottom) + 2.6%);max-width:580px;margin:auto;font:500 12px/1.45 system-ui;color:#edf2ff}
+#boot .bmotes{pointer-events:none}
+body.r3d #start.on{background:linear-gradient(180deg,#07112de0 0%,#0f1e46a8 19%,transparent 44%,transparent 55%,#07132ccc 87%,#060d24f5)}
+#start .logo{top:calc(var(--st) + 11vh)}
+#start .logo .orn{margin-bottom:6px}
+#start .tbar{gap:7px;top:calc(var(--st) + 14px);right:calc(var(--sr) + 16px)}
+#start .tbar button,#start .shead button{background:#0a173edb;border:1px solid #c7edff55;min-height:38px;font:650 12px system-ui;color:#f1f6ff;backdrop-filter:none}
+#start .gatefoot{gap:10px;bottom:calc(var(--sb) + 4vh)}
+#start .cont{padding:8px 18px;border-radius:18px;background:#091733d6;border:1px solid #a8e8ff47}
+#start .cont small{color:#ffdef3}
+#start .cont b{font-size:24px}
+#start .tap,#start .begin{
+  animation:none;display:flex;align-items:center;justify-content:center;gap:14px;
+  background:linear-gradient(112deg,#93efdc,#c3fff4 54%,#93dffc);color:#071c38;
+  border:1px solid #d8fff7;box-shadow:0 4px 0 #4294aa,0 9px 28px #05143588;
+  min-height:51px;border-radius:18px;letter-spacing:.02em;text-transform:none;
+  font:750 16px system-ui;text-shadow:none
+}
+#start .tap{min-width:min(266px,76vw);padding:12px 24px}
+#start .tap i{width:11px;height:11px;border:2px solid #184364;box-shadow:inset 0 0 0 2px #aef9ef;background:#347d8f}
+#start .tap:after{content:'›';font-size:23px;line-height:12px}
+#start .tap:active,#start .begin:active{transform:translateY(3px);box-shadow:0 1px 0 #4294aa}
+#start .link{color:#fff;min-height:34px}
+#start .kick{color:#c0d1ee;font:650 10px system-ui;letter-spacing:.17em}
+#start .sheet,#start .spop{background:linear-gradient(156deg,#183751,#171d3b 48%,#111731);border-color:#8fe7f18a;backdrop-filter:none}
+#start .heroes button{border:1px solid #7295bb78;border-radius:18px;background:#122243}
+#start .heroes button.on{border:2px solid #96ffeb;box-shadow:0 3px 13px #50f7cd30;background:#174652}
+#start .heroes canvas{background:radial-gradient(ellipse at bottom,#fec09b 0%,#9575bd 46%,#394d96)}
+#start .heroes button.on canvas{background:radial-gradient(ellipse at bottom,#ffdb92,#4ec8bf 60%,#155477)}
+body.r3d #start #name{font-size:16px;background:#0a1431;border-color:#7187af}
+#start .spop .sph{color:#b4ffed}
+#start .spop td:first-child{color:#8fead9}
+@media (orientation:landscape) and (min-width:720px){
+ body.r3d #start.on{background:linear-gradient(90deg,#06132eea,#0a173b91 37%,transparent 66%),linear-gradient(0deg,#091436aa,transparent 25%)}
+ #start .logo,#start .gatefoot{right:46%}
+ #start .logo{top:24vh}
+ #start .logo h1{font-size:clamp(42px,6vw,84px)}
+ #start .gatefoot{bottom:12vh}
+}
+@media(max-height:540px){
+ #boot .bmid{top:5%;gap:0}#boot h1{font-size:36px}#boot .orn{display:none}
+ #boot .journey{bottom:15%;padding:8px 14px 12px}
+ #boot .btip{font-size:10px}#start .logo{top:14vh}
+ #start .gatefoot{gap:4px;bottom:calc(var(--sb) + 8px)}
+ #start .cont{padding:4px 14px}#start .cont small,#start .kick,#start .logo .orn{display:none}
+ #start .cont b{font-size:16px}#start .cont span{font-size:10px}
+ #start .tap{min-height:42px}
+}
+@media(max-height:540px) and (max-width:719px){
+ #start .logo,#start .gatefoot{right:41%}
+ #start .logo h1{font-size:32px}#start .tbar button{min-height:30px}
+}
+#phone{align-items:center}
+#phone .dev{width:min(320px,100%);height:min(660px,96%);padding:8px;border-radius:39px}
+#phone .dev::before{inset:8px;border-radius:32px;background:linear-gradient(165deg,#1b38599c 0%,#142143ef 53%,#211c42 90%),url('../icons/lantern-coast.svg') center/cover}
+#phone .island{top:17px;height:22px}
+#phone .sbar{height:39px;padding:4px 21px 0}
+#phone .scr{padding:6px 12px 12px}
+#phone .home{gap:12px}
+#phone .wid{padding:10px 12px;border-radius:20px;background:linear-gradient(119deg,#112144de,#36548b88);border-color:#9ce9ff57}
+#phone .wid .wt{font:360 34px/1.05 system-ui}
+#phone .wid .wd{font-size:12px}
+#phone .wid .wr{gap:4px}
+#phone .wid .wr span{font-size:10px;padding:3px 7px}
+#phone .app i{width:47px;height:47px;border-radius:15px;box-shadow:inset 0 1px 1px #ffffff8a,0 4px 9px #06102a63}
+#phone .app i .ic{width:24px;height:24px}
+#phone .apps{gap:12px 5px}
+#phone .dock{padding:8px 6px 7px;background:#101b36e8;border-color:#89c3ea55;border-radius:23px}
+#phone .homebar{height:25px}
+#phone .outlook{margin-top:7px}
+#phone .outlook b{font-size:10px}
+#phone .outlook div{padding:5px 1px}
+#phApp header{background:#142544f7}
+#phTitle{font-size:19px}
+#map .mcats button[data-cat="coast"]{color:#ffe2af;background:#392c50ed;border-color:#ffcf8b}
+#map .mcats button[data-cat="coast"].on{color:#251932;background:#ffd6a3}
+#map .mcard{background:#101c38f5;color:#f5fbff;border:1px solid #9be9ee66}
+#map .mci small{color:#bdd7f1}
+#map .mcb{color:#102c35;background:#8ff7e4}
+#map .mcb.ghost{background:#2c3b5e;color:#eeeefa;box-shadow:none}
+@media(max-height:520px){
+ #phone .dev{height:100%}#phone .app i{width:42px;height:42px}
+ #phone .dock{padding:4px}#phone .sbar{height:32px}#phone .homebar{height:24px}
+}
+@media(prefers-reduced-motion:reduce){
+ #boot *,#start *,#phone *{animation:none!important;transition:none!important}
+}
+@media(orientation:portrait){
+ #map:has([data-cat="coast"].on) .mzoom{top:calc(var(--st,0px) + 115px);flex-direction:row;gap:4px;transform:none}
+}
+@media(orientation:portrait) and (max-width:370px){
+ #map:has([data-cat="coast"].on) .mzoom{top:auto;bottom:calc(var(--sb,0px) + 124px)}
+}

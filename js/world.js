@@ -1,9 +1,9 @@
 /* PocketRealms: the world. Each floor is one seeded island, the same for every player (that is what makes it shared).
-   128 x 128 tiles of 16 px. Floor 1, Frostmere: the north is frozen; the Hollow comes from there.
+   498 x 498 tiles of 16 px. Floor 1, Frostmere: the north is frozen; the Hollow comes from there.
    Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
 import { canvas } from './art.js';
 
-export const T = 16, N = 352;
+export const T = 16, N = 498;
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
 export const TILE_NAMES = ['Deep water', 'Water', 'Shore', 'Meadow', 'Pinewood', 'Frostfield', 'Crag'];
 export const TILE_COLORS = [
@@ -61,7 +61,8 @@ function fbm(x, y, s) { let v = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) {
 // north and uphill), moisture, and two slow noises that lay out the groves and the flower fields.
 export const BIOME = { SEA: 0, SHORE: 1, MEADOW: 2, FLOWER: 3, PINE: 4, AUTUMN: 5, BLOSSOM: 6, MARSH: 7, FROST: 8, FROZEN: 9, CRAG: 10, STEPPE: 11 };
 export const BIOME_NAMES = ['Open water', 'Shore', 'Meadow', 'Flower fields', 'Pinewood', 'Autumn grove', 'Blossom grove', 'Marsh', 'Frostfield', 'Frozen wood', 'Crags', 'Gold steppe'];
-export function genWorld(seed, floor = 1) {
+function coreWorld(seed, floor) {
+  const N = 352;
   const tiles = new Uint8Array(N * N), biome = new Uint8Array(N * N), r = rng(seed), hf = new Float32Array(N * N), tf = new Float32Array(N * N), mf = new Float32Array(N * N);
   const sm = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -269,6 +270,121 @@ export function genWorld(seed, floor = 1) {
       if (!o.street && (road[k] === 2 || road[k] === 3 || road[k] === 4)) { drop(o, 'paved'); continue; } // nothing wild on tarmac or paving
       const near = o.type === 'tree' ? 9 : o.type === 'rock' ? 7 : 6; around(o, near, q => { if (o.gone || q.type !== o.type) return; if (Math.hypot(q.x - o.x, q.y - o.y) < near) drop(q.street && !o.street ? o : q, 'twin'); }); } }
   return { seed, floor, trial, tiles, biome, objects, grid, spawn, add, tidy, town, road, lot, biomeAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? 0 : biome[j * N + i]; }, tileAt: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i]; } };
+}
+
+// Keep the original random stream, object IDs and save coordinates intact.
+// 498 is the closest whole-tile side length to 352 × sqrt(2).
+export function genWorld(seed, floor = 1) {
+  const old = coreWorld(seed,floor), width = 352;
+  const widen = src => {
+    const dst = new Uint8Array(N*N);
+    for(let y=0;y<width;y++) dst.set(src.subarray(y*width,(y+1)*width),y*N);
+    return dst;
+  };
+  const tiles=widen(old.tiles), biome=widen(old.biome), road=widen(old.road), lot=widen(old.lot);
+  const {objects,spawn,trial,tidy,town}=old;
+  const empty=Object.freeze([]), grid=new Array(N*N).fill(empty);
+  function index(o) {
+    const k=Math.floor(o.y/T)*N+Math.floor(o.x/T);
+    if(grid[k]===empty) grid[k]=[];
+    grid[k].push(o);
+  }
+  for(const o of objects) index(o);
+  const add=o=>{objects.push(o);index(o);return o};
+  const hamlets=town.hamlets || [];
+  for(const h of hamlets) if(h.road) h.road=h.road.map(k=>Math.floor(k/width)*N+k%width);
+  const B=BIOME, random=rng(seed+739);
+  const coast=[
+    [416,68,'Glassbell Summit',B.FROST,'#9beeff','The bronze bell still rings when the snow gets heavy.'],
+    [430,167,'Crane Orchard',B.BLOSSOM,'#ff8bd6','A paper crane in every branch, folded by the night shift.'],
+    [403,264,'Amber Narrows',B.AUTUMN,'#ffab59','The leaves here turn before the rest of the island.'],
+    [427,390,'Moonpool Head',B.PINE,'#8cfad5','Look east. The sea has swallowed the last mile of rail.'],
+    [330,424,'Sunwheel Downs',B.STEPPE,'#ffe680','The wind always finds the gaps in the old stone walls.'],
+    [225,409,'Iris Sound',B.FLOWER,'#c297ff','There is a second sunset in the salt pools.'],
+    [111,424,'Heron Fen',B.MARSH,'#71e3ff','Herons nest in the drowned willow trees.'],
+    [49,391,'Last Light Cape',B.MEADOW,'#ff896b','The last lantern on the mail route was never put out.']
+  ].map(([i,j,name,b,color,note],id)=>({i,j,name,b,color,note,id}));
+  const high = floor===2;
+  for(let j=4;j<N-4;j++) for(let i=j<width?width:4;i<N-4;i++){
+    let best=Infinity, zone;
+    for(const q of coast){
+      const d=((i-q.i)/67)**2+((j-q.j)/70)**2;
+      if(d<best){best=d;zone=q;}
+    }
+    if(best>1.5) continue;
+    const k=j*N+i, ripple=fbm(i/17,j/17,seed+42);
+    const margin=Math.min(i,j,N-1-i,N-1-j,Math.max(i,j)-width);
+    const edge=Math.max(best+(ripple-.5)*.86,1.38-margin*.042+(ripple-.5)*.95);
+    if(edge>1.09)continue;
+    if(edge>.92){tiles[k]=WATER;continue;}
+    if(edge>.82){tiles[k]=SHORE;biome[k]=B.SHORE;continue;}
+    const b=zone.b, grove=fbm(i/11,j/10,seed+59);
+    const pools=b===B.MARSH || b===B.FLOWER;
+    const t=pools && grove<.31 ? WATER : grove>.72 ? STONE :
+      b===B.FROST ? SNOW : grove>.53 ? FOREST : GRASS;
+    tiles[k]=t;biome[k]=t===STONE?B.CRAG:t===WATER?B.SEA:b;
+  }
+  // Wind the highway along the headlands. Its raised shoulders bridge channels.
+  const coastRoads=[];
+  function link(a,b) {
+    const dx=b.i-a.i,dy=b.j-a.j, dist=Math.hypot(dx,dy), steps=Math.ceil(dist*1.6), path=[];
+    for(let n=0;n<=steps;n++){
+      const f=n/steps, bend=Math.sin(f*Math.PI*2)*Math.min(8,dist*.08);
+      const x=Math.round(a.i+dx*f-bend*dy/dist),y=Math.round(a.j+dy*f+bend*dx/dist);
+      const key=y*N+x;
+      if(path.at(-1)===key) continue;
+      path.push(key);
+      for(let v=-2;v<=3;v++)for(let u=-2;u<=3;u++){
+        const k=key+u+v*N;
+        if(lot[k])continue;
+        if(tiles[k]<=SHORE || tiles[k]===STONE){tiles[k]=GRASS;biome[k]=B.MEADOW;}
+        if(u>=-1 && u<=2 && v>=-1 && v<=2){
+          if(!road[k])road[k]=1;
+          for(const o of grid[k]) if(['tree','rock','bush'].includes(o.type)){o.gone=o.cleared=true;o.solid=false;}
+        }
+      }
+    }
+    coastRoads.push({road:path});
+  }
+  for(let k=1;k<coast.length;k++)link(coast[k-1],coast[k]);
+  const east=hamlets.slice().sort((a,b)=>b.i-a.i)[0], south=hamlets.slice().sort((a,b)=>b.j-a.j)[0];
+  if(east)link(east,coast[1]);
+  if(south)link(south,coast[5]);
+  for(const q of coast){
+    // Clear a level trailhead next to the highway, with a supply cache.
+    for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++){
+      const k=(q.j+j)*N+q.i+i;tiles[k]=q.b===B.FROST?SNOW:GRASS;biome[k]=q.b;
+    }
+    // Put the deck and cache on clear shoulders even at a fork in the road.
+    const pads=[];
+    for(const a of [-5,0,5])for(const b of [-5,0,5]){
+      if(!a && !b)continue;
+      let clearance=10;
+      for(let u=-5;u<=5;u++)for(let v=-5;v<=5;v++)
+        if(road[(q.j+b+v)*N+q.i+a+u]) clearance=Math.min(clearance,Math.hypot(u,v));
+      pads.push({x:q.i+a+.5,y:q.j+b+.5,clearance});
+    }
+    const [tower,post]=pads.sort((a,b)=>b.clearance-a.clearance);
+    q.tx=tower.x; q.ty=tower.y;
+    q.x=post.x; q.y=post.y;
+    add({type:'coastTower',x:q.tx*T,y:q.ty*T,r:16,solid:true});
+    add({type:'cache',id:100+q.id,x:(q.x+(q.x>q.i?1.8:-1.8))*T,y:q.y*T,r:4,solid:true});
+  }
+  for(let j=4;j<N-4;j++) for(let i=j<width?width:4;i<N-4;i++){
+    const k=j*N+i,t=tiles[k],b=biome[k];
+    if(t<GRASS || road[k] || random()>.075 || coast.some(q=>Math.abs(q.i-i)<8 && Math.abs(q.j-j)<8))continue;
+    const x=(i+.5)*T,y=(j+.5)*T,v=random()*4|0,snowy=t===SNOW;
+    if(t===STONE || random()<.13){
+      const ore=random()<.32,hp=ore?6:5;
+      add({type:'rock',x,y,r:5,solid:true,ore,hp,max:hp,snowy,basalt:high});
+    }else if(random()<(t===FOREST ? .8 : .26)){
+      const kind=({[B.BLOSSOM]:'blossom',[B.AUTUMN]:'maple',[B.MARSH]:'willow',[B.FLOWER]:'oak',[B.MEADOW]:'birch'})[b]||'pine';
+      add({type:'tree',x,y,r:4,solid:true,hp:4,max:4,v,kind,oak:kind!=='pine',snowy,ember:high,charred:high&&kind==='pine'});
+    }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
+  }
+  const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
+  return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,
+    biomeAt:(x,y)=>read(biome,x,y),tileAt:(x,y)=>read(tiles,x,y)};
 }
 
 const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];

@@ -29,6 +29,7 @@ export function initWaypoints(api) {
     const FAR = ['Eastern', 'Southeastern', 'Southern', 'Southwestern', 'Western', 'Northwestern', 'Northern', 'Northeastern'];
     for (let s = 0; s < 8; s += 1) { const a = s * Math.PI / 4 + 0.39; let ok = false;
       for (let d = 150; d >= 104 && !ok; d -= 6) ok = put('f' + s, FAR[s] + ' Wilds', (C.si + 0.5) * T + Math.cos(a) * d * T, (C.sj + 0.5) * T + Math.sin(a) * d * T, 12); }
+    for (const q of W.coast) put('coast'+q.id, q.name, q.x*T, q.y*T);
   }
   function ensure() { if (floor() !== 1) return null; const W = world(); if (!list || forW !== W) gen(); return list; }
   // walking up to one attunes it

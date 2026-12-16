@@ -38,6 +38,7 @@
 @keyframes bmote { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-80vh); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #boot .bmotes, #boot .orn::after { animation: none; display: none; } }
 </style>
+<link rel="stylesheet" href="css/coast.css">
 </head>
 <body class="r3d">
 <div id="boot" aria-live="polite">
@@ -45,8 +46,11 @@
   <div class="bmid">
     <i class="orn" aria-hidden="true"></i>
     <h1>Pocket<em>Realms</em></h1>
-    <div class="bbar"><i id="bootFill"></i></div>
-    <p id="bootMsg">Waking the world</p>
+    <p class="edition">The Lantern Coast</p>
+  </div>
+  <div class="journey">
+    <header><span id="bootMsg">Opening your save</span><span id="bootPct" aria-hidden="true">…</span></header>
+    <div class="bbar" role="progressbar" aria-labelledby="bootMsg" aria-valuemin="0" aria-valuemax="100"><i id="bootFill"></i></div>
   </div>
   <p class="btip" id="bootTip"></p>
 </div>
@@ -193,7 +197,7 @@
   <header class="logo">
     <i class="orn" aria-hidden="true"></i>
     <h1>Pocket<em>Realms</em></h1>
-    <p>Survive the Hollow</p>
+    <p>The Lantern Coast</p>
   </header>
   <div class="gatefoot">
     <div class="cont" id="cont"><small>Welcome back</small><b id="contName">Wanderer</b><span id="contSub"></span></div>
@@ -220,7 +224,8 @@
     <table>
       <tr><td>Move</td><td>drag on the left side; push to the rim, or tap Sprint, to run</td></tr>
       <tr><td>Drive</td><td>Steer with the stick. Hold Gas or Boost, Brake to stop, keep holding to reverse. Adjust steering in Settings. On a standard gamepad use RT for gas and LT to brake.</td></tr>
-      <tr><td>GPS</td><td>Gold arrows follow quests. Pin a destination for mint arrows and turn instructions.</td></tr>
+      <tr><td>GPS</td><td>Gold arrows follow quests. Mint arrows lead to your pin. GPS switches automatically when you get in or out of a vehicle.</td></tr>
+      <tr><td>Coast</td><td>Choose Coast on the map. Visit all eight beacons for stamps and XP. Walk up to a waypoint to unlock fast travel.</td></tr>
       <tr><td>Friends</td><td>Socialize, swap numbers, then open Texts to start a conversation or arrange a meetup.</td></tr>
       <tr><td>Look</td><td>drag on the right side, pinch to zoom, double-tap to look ahead</td></tr>
       <tr><td>Attack</td><td>tap or hold the big round button</td></tr>

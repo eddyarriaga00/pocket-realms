@@ -1,3 +1,4 @@
+import { coastLights } from './coast.js';
 // PocketRealms 3D: the world renderer. The game still runs as it always did (positions in pixels on a flat map);
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
@@ -130,6 +131,7 @@ export async function createR3D(G) {
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
+  const lights = coastLights(); scene.add(lights.group);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   const gy = (px, py) => Math.max(hRaw(px / TS, py / TS), WL + 0.04); // where feet stand: the ground, or just over the water on a bridge
   const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
@@ -148,6 +150,10 @@ export async function createR3D(G) {
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
+    if (terrain) {
+      for (const m of terrain.children) m.geometry.dispose();
+      terrain.children[0]?.material.dispose();
+    }
     world = G.world; FL = G.FLOOR; pal = NATURE[FL] || NATURE[1];
     for (const c of [...land.children]) { land.remove(c); c.geometry && c.geometry.dispose(); } lidTop = lidUnder = null; for (const k in NAT) delete NAT[k];
     for (const [, m] of props) if (m) scene.remove(m); props.clear(); structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
@@ -176,6 +182,7 @@ export async function createR3D(G) {
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
+    for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
     for (const f of flats) f.push(elev(f[0] | 0, f[1] | 0));
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
@@ -273,6 +280,7 @@ export async function createR3D(G) {
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
       const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; fm.userData.far = 1; farMesh = fm; land.add(fm); }
+    lights.rebuild(world.coast,hRaw);
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
     if (roadRib) { land.remove(roadRib); roadRib.geometry.dispose(); roadRib = null; } roadRib = countryRoads(); if (roadRib) land.add(roadRib);
@@ -487,7 +495,7 @@ export async function createR3D(G) {
   // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
   function roadPath(rd) { const raw = rd.map(k => [(k % N) + 1, Math.floor(k / N) + 1]); return raw.map((p, i) => { let x = 0, z = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(raw.length - 1, i + 3); q++) { x += raw[q][0]; z += raw[q][1]; c++; } return [x / c, z / c]; }); }
   function countryRoads() { const Hs = world.town && world.town.hamlets; if (!Hs || !Hs.length) return null; const pos = [], uv = [], idx = []; let vi = 0;
-    for (const H of Hs) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = roadPath(rd), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
+    for (const H of [...Hs,...world.coastRoads]) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = roadPath(rd), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
       let len = 0, first = true; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
         for (const s of [-1.3, -0.45, 0.45, 1.3]) { const x = pts[i][0] - tz * s, z = pts[i][1] + tx * s; pos.push(x, hRaw(x, z) + 0.06, z); uv.push((s + 1.3) / 2.6, len / 4); }
         if (!first) { const o = vi - 4; for (let q = 0; q < 3; q++) idx.push(o + q, o + q + 1, vi + q, o + q + 1, vi + q + 1, vi + q); } first = false; vi += 4; } }

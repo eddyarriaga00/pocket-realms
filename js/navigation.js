@@ -48,3 +48,38 @@ export function nextTurn(path, x, y) {
   }
   return best;
 }
+
+// Nominal speeds in tiles/second. State comes from the active vehicle/ability,
+// never from instantaneous velocity (a stopped car is still driving).
+const modes = {
+  Walk: [4,1.05], Drive:[10,1.65], Bike:[12,1.4], Ride:[6.6,1.2],
+  Skate:[6,1.15], Fly:[13,2], Glide:[8,2], Boat:[9,1.4], Swim:[2,1],
+  Transit:[9,2]
+};
+export function travelMode(p,skate=false,transit=false) {
+  if (transit) return 'Transit';
+  if (p.car?.air || p.pk?.mode==='fly') return 'Fly';
+  if (p.pk?.mode==='glide') return 'Glide';
+  if (p.car?.boat) return 'Boat';
+  if (p.car) return p.car.bike ? 'Bike' : 'Drive';
+  return p.swim ? 'Swim' : p.riding ? 'Ride' : skate ? 'Skate' : 'Walk';
+}
+export const directMode = m => ['Fly','Glide','Transit'].includes(m);
+export const routeTolerance = m => modes[m][1];
+export const etaSeconds = (mode,len) => Math.max(1,Math.round(len/modes[mode][0]));
+export function profileGrid(base,world,mode) {
+  const c = new Float32Array(base.length);
+  for(let k=0;k<c.length;k++){
+    const rd=world.road[k], water=world.tiles[k]<=1;
+    if(mode==='Boat'){ c[k]=water?1:0; continue; }
+    if(mode==='Swim' && water){ c[k]=1.5; continue; }
+    if(!base[k]) continue;
+    const obstacle=base[k]>=2.6?6:0;
+    if(mode==='Drive'||mode==='Bike')
+      c[k]=(rd===3 ? .45:rd===1 ? .52:rd===4?2.4:rd?2:mode==='Drive'?4:3)+obstacle;
+    else if(mode==='Ride') c[k]=rd ? .72:base[k];
+    else if(mode==='Skate') c[k]=rd ? .58:base[k]*2;
+    else c[k]=rd===4?.7:rd===3?1.3:rd ? .79:base[k];
+  }
+  return c;
+}

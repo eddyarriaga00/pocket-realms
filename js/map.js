@@ -3,7 +3,7 @@
 // routes: A* over the tiles, preferring roads, from you to a marker you place.
 import { T, N, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE, tileColors, solidTile } from './world.js';
 
-const S = globalThis.matchMedia?.('(pointer: coarse)').matches ? 3 : 5; // pixels per tile
+const S = globalThis.matchMedia?.('(pointer: coarse)').matches ? 2 : 4; // pixels per tile
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const sm = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -107,22 +107,68 @@ export function costGrid(w, bridges, extraBlocked) {
 let workspace;
 export function findRoute(cost, si, sj, ti, tj) {
   const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && cost[j * N + i] > 0;
-  const near = (i, j) => { if (ok(i, j)) return [i, j]; for (let r = 1; r < 8; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (ok(i + a, j + b)) return [i + a, j + b]; return null; };
+  const near = (i,j) => {
+    if(ok(i,j))return [i,j];
+    let best=null,d=64;
+    for(let y=j-7;y<=j+7;y++)for(let x=i-7;x<=i+7;x++){
+      const dist=(y-j)**2+(x-i)**2;
+      if(dist<d && ok(x,y)){best=[x,y];d=dist;}
+    }
+    return best;
+  };
   const s = near(si, sj), t = near(ti, tj); if (!s || !t) return null;
-  const {G, from, closed} = workspace ||= {G:new Float32Array(N*N), from:new Int32Array(N*N), closed:new Uint8Array(N*N)};
-  G.fill(1e9); from.fill(-1); closed.fill(0);
-  const heap = [];
-  const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-  const sk = s[1] * N + s[0], tk = t[1] * N + t[0], hs = k => Math.hypot(k % N - t[0], ((k / N) | 0) - t[1]) * 0.45;
-  G[sk] = 0; push(sk, hs(sk)); let n = 0;
-  while (heap.length && n++ < 40000) { const [, k] = pop(); if (closed[k]) continue; closed[k] = 1; if (k === tk) break; const i = k % N, j = (k / N) | 0;
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const I = i + a, J = j + b; if (!ok(I, J)) continue; if (a && b && (!ok(i + a, j) || !ok(i, j + b))) continue;
-      const m = J * N + I, g = G[k] + (a && b ? 1.414 : 1) * (cost[k] + cost[m]) / 2; if (g < G[m]) { G[m] = g; from[m] = k; push(m, g + hs(m)); } } }
+  // Indexed priority queue. Each tile has at most one live entry, including
+  // when a cheaper path is found. Negative indices distinguish closed nodes.
+  const {G,from,pos,heap,score} = workspace ||= {
+    G:new Float32Array(N*N),from:new Int32Array(N*N),pos:new Int32Array(N*N),
+    heap:new Int32Array(N*N),score:new Float32Array(N*N)
+  };
+  pos.fill(-1); G.fill(Infinity); from.fill(-1);
+  let size=0;
+  function offer(k) {
+    let i=pos[k]<0?size++:pos[k];
+    const x=Math.abs(k%N-t[0]), y=Math.abs(Math.floor(k/N)-t[1]);
+    // Weighted octile distance favours forward progress on long coastal routes.
+    score[k]=G[k]+(Math.max(x,y)+.4142*Math.min(x,y))*.83;
+    while(i>0){
+      const p=(i-1)>>1, other=heap[p];
+      if(score[other]<=score[k])break;
+      heap[i]=other;pos[other]=i;i=p;
+    }
+    heap[i]=k;pos[k]=i;
+  }
+  function pop(){
+    const k=heap[0], last=heap[--size];
+    if(size){
+      let i=0;
+      while(2*i+1<size){
+        let j=2*i+1;
+        if(j+1<size && score[heap[j+1]]<score[heap[j]]) j++;
+        if(score[last]<=score[heap[j]])break;
+        heap[i]=heap[j];pos[heap[i]]=i;i=j;
+      }
+      heap[i]=last;pos[last]=i;
+    }
+    pos[k]=-2;
+    return k;
+  }
+  const sk=s[1]*N+s[0],tk=t[1]*N+t[0];
+  G[sk]=0;offer(sk);
+  while(size){
+    const k=pop();if(k===tk) break;
+    const x=k%N,y=Math.floor(k/N);
+    for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){
+      const m=k+b*N+a;
+      if(pos[m]===-2 || !ok(x+a,y+b)) continue;
+      if(a && b && (!cost[k+a] || !cost[k+b*N])) continue;
+      const g=Math.fround(G[k]+(a && b ? .70710678 : .5)*(cost[k]+cost[m]));
+      if(g<G[m]){G[m]=g;from[m]=k;offer(m);}
+    }
+  }
   if (from[tk] < 0 && tk !== sk) return null;
   const pts = []; for (let k = tk; k >= 0; k = from[k]) { pts.push([k % N + 0.5, ((k / N) | 0) + 0.5]); if (k === sk) break; } pts.reverse();
   // smooth the stair-steps: a few passes of averaging, the ends held
-  for (let p = 0; p < 3; p++) for (let i = 1; i < pts.length - 1; i++) { pts[i] = [(pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4]; }
+  for (let p = 0; p < 3; p++) for (let i = 1; i < pts.length - 1; i++) { const next = [(pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4]; if(ok(Math.floor(next[0]),Math.floor(next[1])))pts[i]=next; }
   return pts;
 }
 export const routeLen = pts => { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return d; };
@@ -184,7 +230,7 @@ export function icon(kind, px, ring = '#ffffff', fill = '#1b2240') { // a canvas
 /* ---------- fog over regions not yet found ---------- */
 export function paintFog(regions, disc, RG) {
   // a veil of cloud over the regions you have not walked yet: the island's shape still shows through
-  const W = N * 2, M = N / RG, known = new Set(disc), has = new Set(regions.map(r => r.k));
+  const W = N * 2, M = Math.ceil(N / RG), known = new Set(disc), has = new Set(regions.map(r => r.k));
   const m = document.createElement('canvas'); m.width = m.height = W; const q = m.getContext('2d');
   for (let cy = 0; cy < M; cy++) for (let cx = 0; cx < M; cx++) { const k = cx + cy * M; if (!has.has(k) || known.has(k)) continue;
     q.fillStyle = 'rgba(26,36,78,.6)'; q.fillRect(cx * RG * 2, cy * RG * 2, RG * 2, RG * 2);

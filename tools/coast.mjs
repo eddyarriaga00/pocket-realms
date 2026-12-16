@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {genWorld,N,FLOORS} from '../js/world.js';
+import {profileGrid,travelMode} from '../js/navigation.js';
+import {costGrid,findRoute} from '../js/map.js';
+const start=[[2984,2920],[3240,3016],[2648,3704],[2520,3304],[2360,3624]];
+let routes=0,slow=0;
+for(const [k,f] of Object.entries(FLOORS)){
+  const w=genWorld(f.seed,+k);
+  assert.deepEqual([w.spawn.x,w.spawn.y],start[k-1]);
+  assert.equal(w.tiles.length,498**2);
+  assert.ok(w.tiles.filter(v=>v>=2).length>105000);
+  for(const q of w.coast){
+    const center=(q.ty|0)*N+(q.tx|0);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)assert.equal(w.road[center+i+j*N],0,q.name);
+  }
+  const cost=costGrid(w);
+  for(const mode of ['Walk','Drive','Bike','Ride','Skate']){
+    const c=profileGrid(cost,w,mode);
+    for(const q of w.coast){
+      const t=performance.now(), path=findRoute(c,w.spawn.x>>4,w.spawn.y>>4,q.i,q.j);
+      slow=Math.max(slow,performance.now()-t);
+      assert.ok(path?.length>1,k+' '+q.name+' '+mode);
+      for(const [x,y] of path)assert.ok(c[(y|0)*N+(x|0)]>0);
+      routes++;
+    }
+  }
+}
+for(const [p,m] of [[{},'Walk'],[{swim:true},'Swim'],[{car:{v:0}},'Drive'],[{car:{bike:true}},'Bike'],[{car:{boat:true}},'Boat'],[{pk:{mode:'fly'}},'Fly'],[{pk:{mode:'glide'}},'Glide'],[{riding:true},'Ride']]) assert.equal(travelMode(p),m);
+assert.equal(travelMode({},true),'Skate');assert.equal(travelMode({},false,true),'Transit');
+console.log(routes+' routes, 10 modes, 5 original spawns. Slowest route '+slow.toFixed(1)+' ms.');

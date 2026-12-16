@@ -1,7 +1,7 @@
 import { Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import { front, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
-import { driveInput, advanceRoute, nextTurn } from './navigation.js';
+import { travelMode, directMode, routeTolerance, etaSeconds, profileGrid, driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
@@ -118,7 +118,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.14.0';
+const VERSION_LINE = 'PocketRealms v2.15.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -4024,25 +4024,38 @@ const RG = 32, REGION_WORDS = {
   5: [['Last', 'Quiet', 'Iron', 'Gray', 'Rook', 'Margin', 'Lattice', 'Author'], ['stair', 'court', 'walk', 'deep', 'ward', 'gate', 'hall', 'edge']] };
 function regions() {
   if (world._reg) return world._reg;
-  const out = [], M = N / RG, W = REGION_WORDS[FLOOR] || REGION_WORDS[1], used = new Set();
+  const out = [], M = Math.ceil(N / RG), W = REGION_WORDS[FLOOR] || REGION_WORDS[1], used = new Set();
   for (let cy = 0; cy < M; cy++) for (let cx = 0; cx < M; cx++) {
-    let land = 0; for (let j = cy * RG; j < (cy + 1) * RG; j++) for (let i = cx * RG; i < (cx + 1) * RG; i++) if (!solidTile(world.tiles[j * N + i])) land++;
+    let land = 0; for (let j = cy * RG; j < Math.min(N,(cy + 1) * RG); j++) for (let i = cx * RG; i < Math.min(N,(cx + 1) * RG); i++) if (!solidTile(world.tiles[j * N + i])) land++;
     if (land < RG * RG * 0.12) continue;
     let h = (world.seed * 31 + cx * 7 + cy * 13 + FLOOR * 101) >>> 0, name;
     const C = FLOOR === 1 && world.town && world.town.city; // the city's squares are its districts
     if (C && Math.abs((cx + 0.5) * RG - C.si) < C.EXT + 8 && Math.abs((cy + 0.5) * RG - C.sj) < C.EXT + 8) { const D = ['Downtown', 'Neon Row', 'Sakura Park', 'Midtown', 'Tower Hill', 'Station Square', 'Old Market', 'Harbor Gate', 'Riverside']; name = Math.floor(C.si / RG) === cx && Math.floor(C.sj / RG) === cy ? 'Downtown' : D.find(d => d !== 'Downtown' && !used.has(d)) || 'Uptown'; used.add(name); out.push({ k: cx + cy * M, cx, cy, name, city: true }); continue; }
+    const cape = world.coast.find(q => Math.floor(q.i/RG)===cx && Math.floor(q.j/RG)===cy);
+    if (cape) { out.push({k:cx+cy*M,cx,cy,name:cape.name}); continue; }
     const HM = FLOOR === 1 && world.town && (world.town.hamlets || []).find(q => Math.floor(q.i / RG) === cx && Math.floor(q.j / RG) === cy && !used.has(q.name)); if (HM) { used.add(HM.name); out.push({ k: cx + cy * M, cx, cy, name: HM.name, town: true }); continue; } // a square with a town in it takes the town's name
     let tries = 0; do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; if (++tries > 24) name = ['North ', 'East ', 'South ', 'West ', 'Far ', 'Upper ', 'Lower ', 'Old '][(h >>> 24) % 8] + name; } while (used.has(name) && tries < 400); used.add(name); // a bigger island has more squares than word pairs: the later ones take a compass word
     out.push({ k: cx + cy * M, cx, cy, name: name[0] + name.slice(1) });
   }
   return (world._reg = out);
 }
-const discList = () => ((P.stats.disc ||= {})[FLOOR] ||= []);
+const discList = () => { P.stats.coastAtlas=true; return ((P.stats.disc ||= {})[FLOOR] ||= []); };
 let regT = 0, regAt = -1;
 function checkRegion(dt) {
   if ((regT -= dt) > 0 || traveling) return; regT = 0.5;
-  const M = N / RG, k = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M;
-  if (FLOOR * 100 + k === regAt) return; regAt = FLOOR * 100 + k;
+  if (!P.dead && !P.pk && !G3.indoor) {
+    const stops = (P.stats.coastStops ||= {});
+    const site = world.coast.find(q=>Math.hypot(q.i+.5-P.x/T,q.j+.5-P.y/T)<10);
+    if (site && !((stops[FLOOR] || 0) & (1<<site.id))) {
+      stops[FLOOR] = (stops[FLOOR] || 0) | (1<<site.id);
+      const total = stops[FLOOR].toString(2).split('1').length-1;
+      gainXP(total===8 ? 200 : 25);
+      sfx('attune'); banner('COAST LOG · '+total+'/8',site.name.toUpperCase(),site.note,'level',4100);
+      save();
+    }
+  }
+  const M = Math.ceil(N / RG), k = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M;
+  if (FLOOR * 1000 + k === regAt) return; regAt = FLOOR * 1000 + k;
   const r = regions().find(r => r.k === k), list = discList(); if (!r || list.includes(k)) return;
   list.push(k); const all = regions().length;
   if (list.length === 1) return; // the land you arrive in is found for free
@@ -4322,7 +4335,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
-  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); gpsTick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
+  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
@@ -4774,8 +4787,8 @@ const BUS = initBus({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toas
   onBoard: () => { P.sit = null; P.target = null; P.riding = false; P.pk = null; closeTalk(); }, onLeave: q => { if (q) float(P.x, P.y - 34, `🚏 ${q.name}`, '#5fe0c8'); } });
 // a route for a car between two tile points, keeping to the asphalt
 function carRoute(a, b) {
-  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = null; }
-  if (!MAP.costCar && world.road) { const c = MAP.cost.slice(); for (let k = 0; k < c.length; k++) if (c[k] > 0) c[k] = world.road[k] === 3 ? 0.3 : world.road[k] === 4 ? 1.6 : world.road[k] ? 1 : 3.5; MAP.costCar = c; }
+  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = MAP.profile = null; }
+  MAP.costCar ||= profileGrid(MAP.cost,world,'Drive');
   const r = findRoute(MAP.costCar || MAP.cost, a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); if (r) { r[0] = [a[0], a[1]]; r[r.length - 1] = [b[0], b[1]]; } return r;
 }
 const CAB = initTaxi({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, float, save, route: carRoute, crime: (n, w) => { WANTED.crime(n, w); FEED.event('cabrun'); },
@@ -4868,20 +4881,22 @@ function gpsPlaces() {
   for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);
   for (const n of npcs) if (n.id === 'kaji') add('Aozora Arms', 'Guns, ammo and the bat', '🎯', '#ff7aa4', n.x / T, n.y / T + 1); else if (n.id === 'nettle') add('Nettle’s Ramen', 'Hot bowls, cheap', '🍜', '#ff9a6b', n.x / T, n.y / T + 1); else if (n.id === 'mei') add('Paws & Claws', 'Pets: shiba, cat, sky whelp', '🐾', '#ff8ad8', n.x / T, n.y / T + 1);
   const f = world.objects.find(o => o.fountain); if (f) add('Sakura Park', 'The fountain and the trees', '🌸', '#ff7aa4', f.x / T, f.y / T + 2.4);
+  for (const q of world.coast) add(q.name, q.note, '✧',q.color,q.i+.5,q.j+.5);
   return out.sort((a, b) => a.m - b.m);
 }
 // turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
 let gpsT = 0, gpsKey = '';
+function mobility() { return travelMode(P,SKATE.on,BUS.riding || MONO.riding || CAB.riding); }
 function gpsTick(dt) {
   if ((gpsT -= dt) > 0) return; gpsT = P.car ? 0.1 : 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = WORK.status();
   if (!m || !started || G3.indoor) { if (!el.hidden) { el.hidden = true; gpsKey = ''; } return; }
   if (!R || R.length < 2) {
     const metres = mapMetres(Math.hypot(m.x-P.x/T,m.y-P.y/T));
-    const key = 'direct' + metres;
+    const key = 'direct' + mobility() + metres;
     if (key !== gpsKey) {
       el.hidden = false;
       gpsKey = key;
-      el.innerHTML = `<div class="gtop"><b>${metres} m</b><span>Direct distance</span></div><small>Finding a path…</small>`;
+      el.innerHTML = `<div class="gtop"><b>${metres} m</b><span>${mobility()} · direct</span></div><small>${mobility()==='Boat'?'Choose a point on the water':'No connected path'}</small>`;
     }
     return;
   }
@@ -4890,13 +4905,13 @@ function gpsTick(dt) {
   const dx = forward[0]-P.x/T, dy = forward[1]-P.y/T;
   const wrongWay = car && !car.boat && car.v > 32 && Math.hypot(dx,dy)>1.5 &&
     dx*Math.sin(car.a) + dy*Math.cos(car.a) < -0.6*Math.hypot(dx,dy);
-  if (turn) turn.onto = WORK.street(turn.x, turn.y);
+  if (turn && inCityPx(turn.x*T,turn.y*T)) turn.onto = WORK.street(turn.x, turn.y);
   const left = routeLen(R) - Math.hypot(R[1][0]-R[0][0], R[1][1]-R[0][1]) + Math.hypot(R[1][0]-P.x/T,R[1][1]-P.y/T), dm = mapMetres(turn ? turn.d : left), arrive = !turn && left < 10, icon = wrongWay ? 'u' : arrive ? 'arrive' : turn ? (turn.sharp ? 'u' : turn.dir) : 'up';
-  const txt = wrongWay ? 'Turn around' : arrive ? 'Arriving' : turn ? (turn.sharp ? 'Turn back' : `Turn ${turn.dir}`) : 'Continue', sub = wrongWay ? 'Route behind you' : turn && turn.onto ? `onto ${turn.onto}` : m.label || WORK.street(m.x, m.y);
+  const txt = wrongWay ? 'Turn around' : arrive ? 'Arriving' : turn ? (turn.sharp ? 'Turn back' : `Turn ${turn.dir}`) : 'Continue', sub = wrongWay ? 'Route behind you' : turn && turn.onto ? `onto ${turn.onto}` : m.label || (inCityPx(m.x*T,m.y*T) ? WORK.street(m.x,m.y) : 'Destination');
   const remaining = mapMetres(left);
-  const key = [icon, dm, txt, sub, remaining, st && st.text, st && st.time, st && st.step].join('|'); if (key === gpsKey) return; gpsKey = key; el.hidden = false;
+  const key = [mobility(), icon, dm, txt, sub, remaining, st && st.text, st && st.time, st && st.step].join('|'); if (key === gpsKey) return; gpsKey = key; el.hidden = false;
   const ARW = { up: 'M12 20V5M6 11l6-6 6 6', left: 'M17 20v-7a4 4 0 0 0-4-4H5M10 4 5 9l5 5', right: 'M7 20v-7a4 4 0 0 1 4-4h8M14 4l5 5-5 5', u: 'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4', arrive: 'M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' };
-  el.innerHTML = `<div class="gtop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARW[icon]}"/></svg><div><b>${arrive || wrongWay ? '' : dm + ' m'}</b><span>${esc(txt)}</span></div></div><small>${esc(sub)} · ${remaining} m left</small>${st ? `<div class="gjob" style="--c:${st.col}"><i>${st.ic}</i><span>${esc(st.text)}</span><em>${st.step}</em>${st.time != null ? `<u class="${st.time < 10 || st.late ? 'hot' : ''}">${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}</u>` : ''}</div>` : ''}`;
+  el.innerHTML = `<div class="gtop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARW[icon]}"/></svg><div><b>${arrive || wrongWay ? '' : dm + ' m'}</b><span>${esc(txt)}</span></div></div><small>${mobility()} · ${esc(sub)} · ${remaining} m left</small>${st ? `<div class="gjob" style="--c:${st.col}"><i>${st.ic}</i><span>${esc(st.text)}</span><em>${st.step}</em>${st.time != null ? `<u class="${st.time < 10 || st.late ? 'hot' : ''}">${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}</u>` : ''}</div>` : ''}`;
 }
 const APPS = {
   map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
@@ -5060,7 +5075,7 @@ $('#phShot').addEventListener('click', () => {
     const src = r3.canvas, W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     x.filter = PH_FILTERS[phF][1] || 'none'; x.drawImage(src, 0, 0); x.filter = 'none';
     const vg = PH_VIG[phF]; if (vg) { const g = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.56); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(8,6,20,${vg})`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
-    const u = Math.max(1, W / 390), M = N / RG, rk = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M, place = ((regions().find(r => r.k === rk) || {}).name) || FLOORS[FLOOR].name; x.font = `700 ${13 * u}px system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.88)'; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6 * u;
+    const u = Math.max(1, W / 390), M = Math.ceil(N / RG), rk = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M, place = ((regions().find(r => r.k === rk) || {}).name) || FLOORS[FLOOR].name; x.font = `700 ${13 * u}px system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.88)'; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6 * u;
     x.fillText(`PocketRealms · ${place}`, 16 * u, H - 34 * u); x.font = `500 ${11 * u}px system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillText(`${P.name || 'Wanderer'} · Day ${clock.day} · ${new Date().toLocaleDateString()}`, 16 * u, H - 16 * u);
     const name = `pocketrealms-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`;
     c.toBlob(b => { if (!b) return; const file = new File([b], name, { type: 'image/jpeg' });
@@ -5088,11 +5103,11 @@ function caveMouths() { // one entrance per cave, where its tunnel meets open gr
   return (MAP.caves = out);
 }
 // everything the map marks: [kind, tileX, tileY, label, priority, ring colour]
-const mapSeen = p => { if (FLOOR === 1 && HOUSE_NAME[p[0]] && inCityPx(p[1]*T,p[2]*T,1)) return true; if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = N / RG, k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
-const MAP_CATS = [['all', 'All'], ['travel', 'Travel'], ['places', 'Places'], ['play', 'Activities'], ['people', 'People']];
+const mapSeen = p => { if (FLOOR === 1 && HOUSE_NAME[p[0]] && inCityPx(p[1]*T,p[2]*T,1)) return true; if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = Math.ceil(N / RG), k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
+const MAP_CATS = [['all', 'All'], ['coast', 'Coast'], ['travel', 'Travel'], ['places', 'Places'], ['play', 'Activities'], ['people', 'People']];
 const MAP_CAT = { wp: 'travel', metro: 'travel', bus: 'travel', heli: 'travel', car: 'travel', home: 'travel', bed: 'travel', cave: 'travel', gate: 'travel', fuel: 'travel',
   tt: 'play', jump: 'play', spray: 'play', goal: 'play', star: 'play', wboss: 'play', trial: 'play', boss: 'play', cam: 'play', van: 'play', drop: 'play', chest: 'play', friend: 'people', quest: 'people', turnin: 'people' };
-const mapCatOk = p => { const c = MAP.cat || 'all'; return c === 'all' || p[0] === 'mark' || p[0] === 'grave' || p[4] >= 4 || (MAP_CAT[p[0]] || 'places') === c; };
+const mapCatOk = p => { const c = MAP.cat || 'all'; if(c==='coast')return p[0]==='mark'||(p[0]==='goal' && world.coast.some(q=>q.name===p[3])); return c === 'all' || p[0] === 'mark' || p[0] === 'grave' || p[4] >= 4 || (MAP_CAT[p[0]] || 'places') === c; };
 const samePin = (a, b) => !!a && !!b && a[0] === b[0] && Math.abs(a[1] - b[1]) < 0.05 && Math.abs(a[2] - b[2]) < 0.05;
 function mapPins() {
   const now = performance.now();
@@ -5140,6 +5155,7 @@ function collectPins() {
     for (const q of BRAWL.bounties()) if (!q.done) out.push(['goal', q.x / T, q.y / T, `Wanted: ${q.name} · $${q.pay}+`, 3, '#ff5a8a']); }
   for (const t of TAGS.all()) out.push(['spray', t.x, t.y, t.done ? `Neon tag: ${t.name} ✓` : 'Bare wall (spray a neon tag)', t.done ? 1 : 2, t.done ? '#9aa6bd' : '#ff6ad5']);
   for (const r of STUNT.all()) out.push(['jump', r.x, r.y, r.done ? 'Stunt jump (done)' : 'Stunt jump', r.done ? 1 : 2, r.done ? '#9aa6bd' : '#ff6ad5']);
+  for (const q of world.coast) out.push(['goal',q.i+.5,q.j+.5,q.name,3,q.color]);
   for (const q of WP.all()) out.push(['wp', q.x, q.y, q.on ? q.name : 'Waypoint (not attuned)', q.on ? 3 : 1, q.on ? WP_COL : '#7d8aa6', q.id]);
   for (const o of world.objects) if (o.type === 'car' && o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
   for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
@@ -5173,20 +5189,22 @@ function mapRoute(dt) {
   if (G3.indoor) return;
   if (m.job && !WORK.cur) { setMark(null); return; } // a stop from a shift that ended (or a reload)
   const px = P.x / T, py = P.y / T; if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
-  if (MAP.carOn !== !!P.car) { MAP.carOn = !!P.car; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
+  const mode = mobility();
+  if (MAP.mode !== mode) { MAP.mode = mode; MAP.profile = null; gpsKey=''; gpsT=0; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
+  if (directMode(mode)) { MAP.route=[[px,py],[m.x,m.y]]; MAP.goal={...m,floor:FLOOR}; return; }
   if ((MAP.routeT -= dt) > 0) return;
   MAP.routeT = P.car ? 0.12 : 0.24;
   if (!changed && MAP.route?.length > 1 && MAP.costW === world &&
       MAP.costKey === FLOOR + ':' + walls.length + ':' + bridgeSet.size &&
-      advanceRoute(MAP.route, px, py, P.car ? 1.6 : 1.05)) return;
+      advanceRoute(MAP.route, px, py, routeTolerance(mode))) return;
   MAP.goal = { ...m, floor:FLOOR };
   if (m.quest) MAP.routeT = 0.38;
 
-  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = null; }
-  if (P.car && !MAP.costCar && world.road) { const c = MAP.cost.slice(); for (let k = 0; k < c.length; k++) if (c[k] > 0) c[k] = world.road[k] === 3 ? 0.3 : world.road[k] === 4 ? 1.6 : world.road[k] ? 1 : 3.5; MAP.costCar = c; } // driving: keep to the asphalt
-  const r = findRoute(P.car && MAP.costCar ? MAP.costCar : MAP.cost, px | 0, py | 0, m.x | 0, m.y | 0); MAP.routeAt = [px, py];
+  const key = FLOOR + ':' + walls.length + ':' + bridgeSet.size; if (!MAP.cost || MAP.costKey !== key || MAP.costW !== world) { MAP.cost = costGrid(world, bridgeSet, wallSet); MAP.costKey = key; MAP.costW = world; MAP.costCar = MAP.profile = null; }
+  MAP.profile ||= profileGrid(MAP.cost,world,mode);
+  const r = findRoute(MAP.profile,px|0,py|0,m.x|0,m.y|0); MAP.routeAt=[px,py];
   if (!r) MAP.routeT = 1.5;
-  if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
+  if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; if (MAP.profile[(m.y|0)*N+(m.x|0)]) r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
 }
 const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
 function pathOn(x, pts, toC, w, col, dash, off = 0) { if (!pts || pts.length < 2) return; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(p[0], p[1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.lineWidth = w + 3 * (w / 3); x.strokeStyle = 'rgba(12,20,48,.55)'; x.setLineDash([]); x.stroke(); x.lineWidth = w; x.strokeStyle = col; if (dash) { x.setLineDash(dash); x.lineDashOffset = off; } x.stroke(); x.setLineDash([]); }
@@ -5235,9 +5253,14 @@ function toggleMap(open) {
   }
   if (on) {
     MAP.pins=null; MAP.vis=null;
-    $('#mapFloor').textContent = 'F' + FLOOR + ' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
+    $('#mapFloor').textContent = mobility() + ' · F' + FLOOR + ' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
     $('#mapName').textContent = FLOORS[FLOOR].name;
-    MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
+    MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7;
+    if (MAP.cat==='coast') {
+      const c=$('#bigmap');
+      MAP.view=fitPath(world.coast.map(q=>[q.i,q.j]),c.clientWidth,c.clientHeight);
+    }
+    MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
 }
 
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
@@ -5281,11 +5304,16 @@ function drawBigMap() {
   MAP.vis = [placed.map(q => q.p), dots.map(q => q.p)];
   for (const q of dots) { x.fillStyle = 'rgba(18,26,58,.8)'; x.beginPath(); x.arc(q.X, q.Y, 4.4 * D, 0, 7); x.fill(); x.fillStyle = q.p[5] || '#fff'; x.beginPath(); x.arc(q.X, q.Y, 2.9 * D, 0, 7); x.fill(); }
   for (let n = placed.length - 1; n >= 0; n--) { const { p, X, Y, s, sel } = placed[n], im = mapIcon(p[0], s, p[5] || '#fff');
+    const stamp = world.coast.find(a=>a.name===p[3]);
+    if (stamp && (P.stats.coastStops?.[FLOOR] & (1<<stamp.id))) {
+      x.strokeStyle='#6fffee';x.lineWidth=3*D;x.beginPath();x.arc(X,Y,s*.57,0,Math.PI*2);x.stroke();
+    }
     if (p[0] === 'mark') { const t = performance.now() / 1000, pr = (t % 1.6) / 1.6; x.strokeStyle = `rgba(143,233,220,${1 - pr})`; x.lineWidth = 2 * D; x.beginPath(); x.arc(X, Y, s * (0.5 + pr * 0.8), 0, 7); x.stroke(); }
     if (sel) { const t = performance.now() / 1000; x.strokeStyle = '#fff'; x.lineWidth = 2.6 * D; x.beginPath(); x.arc(X, Y, s * (0.66 + Math.sin(t * 5) * 0.04), 0, 7); x.stroke(); x.strokeStyle = 'rgba(255,106,213,.9)'; x.lineWidth = 1.6 * D; x.beginPath(); x.arc(X, Y, s * 0.8, 0, 7); x.stroke(); }
     x.drawImage(im, X - s / 2, Y - s / 2); if (p[3] && (sel || p[4] >= 3 || V.z >= 9 && p[4] >= 1 || V.z >= 16)) labels.push({ X, Y, s, l: p[3], prio: sel ? 9 : p[4] }); }
   playerMark(x, PX, PY, D * 1.25);
   x.font = `700 ${Math.round(11.5 * D)}px ui-rounded, system-ui, sans-serif`; x.textAlign = 'left'; const used = [[PX - 14 * D, PY - 14 * D, 28 * D, 28 * D]];
+  for(const {X,Y,s} of placed) used.push([X-s/2,Y-s/2,s,s]);
   const hit = q => used.some(u => q[0] < u[0] + u[2] && q[0] + q[2] > u[0] && q[1] < u[1] + u[3] && q[1] + q[3] > u[1]);
   for (const l of labels.sort((a, b) => b.prio - a.prio)) { const w = x.measureText(l.l).width + 12 * D, h = 19 * D, g = l.s / 2 + 3 * D;
     const spot = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]].find(q => q[0] > 4 * D && q[0] + w < W - 4 * D && !hit([q[0], q[1], w, h])); if (!spot) continue; used.push([spot[0], spot[1], w, h]);
@@ -5296,12 +5324,16 @@ function drawBigMap() {
 // the card along the bottom: what you tapped, how far, and what you can do with it
 function mapCard(pin) {
   const el = $('#mcard'), m = markOf();
+  if (!pin && MAP.cat==='coast' && !m) {
+    el.innerHTML='<div class="mci hint">The Lantern Coast<small>Visit eight beacons to collect stamps. Tap one to plot a route.</small></div>';
+    el.hidden=false; return;
+  }
   if (pin && pin[0] === 'wp') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T), on = WP.attuned(pin[6]); el.innerHTML = `<div class="mci">${on ? esc(pin[3]) : 'Waypoint'}<small>${on ? 'Waypoint · ' + mapMetres(d) + ' m' : 'Walk up to it to attune · ' + mapMetres(d) + ' m'}</small></div>${on ? `<button class="mcb warp" data-warp="${pin[6]}">Teleport</button>` : `<button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`}`; el.hidden = false; return; }
-  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${esc(pin[3] || 'Here')}<small>${mapMetres(d)} m from you</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
+  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${esc(pin[3] || 'Here')}<small>${mapMetres(d)} m from you${world.coast.some(q=>q.name===pin[3])?' · '+world.coast.find(q=>q.name===pin[3]).note:''}</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
   if (m) { const len = MAP.route ? routeLen(MAP.route) : Math.hypot(m.x - P.x / T, m.y - P.y / T);
-    const secs = Math.max(1, Math.round(len / (P.car ? 10 : P.riding ? 6.6 : 4)));
+    const secs = etaSeconds(mobility(),len);
     const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
-    el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? (P.car ? 'Drive' : P.riding ? 'Ride' : 'Walk') + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
+    el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? mobility() + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
   el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail　 Gold · quest　 Mint · GPS</small></div>`; el.hidden = false;
 }
 { const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
@@ -5316,15 +5348,18 @@ function mapCard(pin) {
       const [tx, ty] = tc(e), V = MAP.view; let best = null, bd = 18 / V.z;
       for (const set of MAP.vis || []) { if (best) break; for (const p of set) { const dd = Math.hypot(p[1] - tx, p[2] - ty); if (dd < bd) { bd = dd; best = p; } } }
       if (best) { MAP.sel = best[0] === 'mark' ? null : best; mapCard(MAP.sel); sfx('ui'); }
-      else { MAP.sel = null; const t = world.tiles[clamp(ty | 0, 0, N - 1) * N + clamp(tx | 0, 0, N - 1)]; if (tx < 0 || ty < 0 || tx >= N || ty >= N) return; if (solidTile(t)) { toast('You can\'t walk on water'); sfx('deny'); } else { setMark({ x: +tx.toFixed(2), y: +ty.toFixed(2) }); mapRoute(1); mapCard(); sfx('pickup'); } } }
+      else { MAP.sel = null; const t = world.tiles[clamp(ty | 0, 0, N - 1) * N + clamp(tx | 0, 0, N - 1)]; if (tx < 0 || ty < 0 || tx >= N || ty >= N) return; if (solidTile(t) && !['Boat','Swim','Fly','Glide'].includes(mobility())) { toast('You can\'t walk on water'); sfx('deny'); } else { setMark({ x: +tx.toFixed(2), y: +ty.toFixed(2) }); mapRoute(1); mapCard(); sfx('pickup'); } } }
     MAP.down = null; };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   c.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
   $('#mzIn').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.4); sfx('ui'); });
   $('#mzOut').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.4); sfx('ui'); });
   { const nav = $('#mcats'); try { const c = localStorage.getItem('pocketrealms.mapcat'); if (MAP_CATS.some(q => q[0] === c)) MAP.cat = c; } catch {}
-    const paint = () => { const seen = mapPins().filter(p => mapSeen(p) && p[0] !== 'mark'), cnt = k => k === 'all' ? seen.length : seen.filter(p => (MAP_CAT[p[0]] || 'places') === k).length; nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}<i>${cnt(k)}</i></button>`).join(''); }; paint(); MAP.paintCats = paint;
-    nav.addEventListener('click', e => { const t = e.target.closest('[data-cat]'); if (!t) return; MAP.cat = t.dataset.cat; try { localStorage.setItem('pocketrealms.mapcat', MAP.cat); } catch {} MAP.sel = null; mapCard(); paint(); sfx('ui'); }); }
+    const paint = () => { const seen = mapPins().filter(p => mapSeen(p) && p[0] !== 'mark'), cnt = k => k === 'coast' ? ((P.stats.coastStops?.[FLOOR]||0).toString(2).split('1').length-1)+'/8' : k === 'all' ? seen.length : seen.filter(p => (MAP_CAT[p[0]] || 'places') === k).length; nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}<i>${cnt(k)}</i></button>`).join(''); }; paint(); MAP.paintCats = paint;
+    nav.addEventListener('click', e => { const t = e.target.closest('[data-cat]'); if (!t) return; MAP.cat = t.dataset.cat;
+      if (MAP.cat==='coast') MAP.view=fitPath(world.coast.map(q=>[q.i,q.j]),c.clientWidth,c.clientHeight);
+      else if (MAP.view.z < 1.5) MAP.view={x:P.x/T,y:P.y/T,z:7};
+      try { localStorage.setItem('pocketrealms.mapcat', MAP.cat); } catch {} MAP.sel = null; mapCard(); paint(); sfx('ui'); }); }
   const search = $('#mQuery'), panel = $('#atlasPanel'), hits = $('#mHits');
   let choices = [];
   function findPlaces() {
@@ -5421,6 +5456,11 @@ function load() {
     if (P.bossKills > 0) P.cleared[1] = true;
     if (FLOOR > 1) P.cleared[1] = true; if (FLOOR > 2 || P.stats.stags > 0) P.cleared[2] = true; if (FLOOR > 3 || P.stats.tides > 0) P.cleared[3] = true; if (FLOOR > 4 || P.stats.mirrors > 0) P.cleared[4] = true;
     P.hp = Math.max(30, Math.min(P.maxHp, s.hp)); Object.assign(P.stats, s.stats || {}); P.stats.got = { ...(s.stats && s.stats.got) };
+    if (!s.stats?.coastAtlas && P.stats.disc) {
+      for (const list of Object.values(P.stats.disc)) if (Array.isArray(list))
+        for (let i=0;i<list.length;i++) list[i]=Math.floor(list[i]/11)*16+list[i]%11;
+    }
+    P.stats.coastAtlas = true;
     clock.t = s.t; clock.day = s.day;
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
@@ -5592,13 +5632,28 @@ const G3 = { interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide,
   get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
-{ const tips = ['Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
+{ const tips = ['Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
   $('#bootTip').textContent = tips[(Math.random() * tips.length) | 0]; }
 function bootTick() {
   if (BOOT.done) return; const el = $('#boot'), el2 = $('#bootFill'), msg = $('#bootMsg'), t = (performance.now() - BOOT.t0) / 1000;
-  let goal, m; if (!r3) { goal = 0.08 + 0.34 * (1 - Math.exp(-t / 2.2)); m = 'Waking the world'; } else { const lp = r3.loadP ? r3.loadP() : 1; goal = 0.45 + 0.5 * lp; m = lp < 1 ? 'Calling your hero' : 'Shaping the land'; if (r3.heroReady && r3.heroReady()) BOOT.frames++; }
-  BOOT.shown += (Math.max(BOOT.shown, goal) - BOOT.shown) * 0.25; el2.style.width = (BOOT.shown * 100).toFixed(1) + '%'; if (msg.textContent !== m) msg.textContent = m;
-  if (BOOT.frames > 8 || t > 20) { BOOT.done = true; if (r3) try { mapBase(); } catch (e) { console.warn(e); } el2.style.width = '100%'; setTimeout(() => { el.classList.add('out'); $('#start').classList.add('ready'); }, 260); return; }
+  const bar = el2.parentElement;
+  const hero = r3?.heroReady?.();
+  if (hero) BOOT.frames++;
+  const lp = Math.max(0,Math.min(1,r3?.loadP?.() || 0));
+  const ready = !!r3 && (BOOT.frames >= 3 || t > 20);
+  // Milestones, not a byte count. Never advance to the title without a renderer.
+  const goal = ready ? 100 : !r3 ? 20 : hero ? 94 : 45 + Math.round(40*lp);
+  const m = ready ? 'Ready to explore' : !r3 ? 'Preparing the islands' : hero ? 'Lighting the coast' : 'Loading your hero';
+  if (msg.textContent !== m) msg.textContent = m;
+  if (goal > BOOT.shown) {
+    BOOT.shown=goal; el2.style.width=goal+'%';
+    bar.setAttribute('aria-valuenow',String(goal)); $('#bootPct').textContent=goal+'%';
+  }
+  if (ready) {
+    BOOT.done = true;
+    setTimeout(() => { el.classList.add('out'); $('#start').classList.add('ready'); }, 260);
+    return;
+  }
   requestAnimationFrame(bootTick);
 }
 requestAnimationFrame(bootTick);
@@ -5653,7 +5708,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
-  weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 function loop(now) {
@@ -5688,7 +5743,7 @@ function runFrame(now) {
       acc -= STEP; n++;
     }
     if (n >= 5) acc = 0;
-    hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame);
+    hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
     if (now >= miniAt) { drawMini(); miniAt = now + (touchUI ? 65 : 0); }
   } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open') && now >= avatarAt) {
     drawMenuAvatar(.1); avatarAt=now+100;
