@@ -108,6 +108,7 @@ export async function createR3D(G) {
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
   const api = {}, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
@@ -252,7 +253,7 @@ export async function createR3D(G) {
           cA.lerp(haze, Math.min(1, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.75 + 0.18)); col.push(cA.r, cA.g, cA.b); }
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g.toNonIndexed()); }
-      const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; land.add(fm); }
+      const fm = new T.Mesh(mergeGeo(parts), farMat); fm.frustumCulled = false; fm.userData.far = 1; farMesh = fm; land.add(fm); }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
     if (roadRib) { land.remove(roadRib); roadRib.geometry.dispose(); roadRib = null; } roadRib = countryRoads(); if (roadRib) land.add(roadRib);
@@ -2283,12 +2284,15 @@ export async function createR3D(G) {
     // and in the city, never inside a building: pull in to just short of the first wall between the hero and the lens
     if (!show && !ind && CITY.ready && world.town && world.town.city) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) { if (!o.model) continue; const z = CITY.size[o.model.replace('/', '')]; if (!z) continue; const H = z.y * (o.k || 1) + 0.5, i0 = Math.floor(o.x / TS - o.w / 2), j0 = Math.floor(o.y / TS - o.h / 2); for (let j = j0; j < j0 + o.h; j++) for (let i = i0; i < i0 + o.w; i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
       let fk = 1; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, gy0 = hRaw(tgt.x, tgt.z);
-      for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f, z = tgt.z + (cz - tgt.z) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.12, (q - 1.5) / 24); break; } }
-      camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) { camera.position.lerpVectors(tgt, camera.position, camPull); const dN = camera.position.distanceTo(tgt); if (dN < 2.3) camera.position.y += (2.3 - dN) * 1.15; /* backed against a wall: the lens rises to look down at you instead of pressing into your face */ } } else camPull = 1;
+      { const Lh = Math.hypot(cx - tgt.x, cz - tgt.z) || 1, ax = (cx - tgt.x) / Lh * 0.55, az = (cz - tgt.z) / Lh * 0.55; /* facades overhang their footprint: stop half a tile short of the wall, so the lens never sits inside it */
+      for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f + ax, z = tgt.z + (cz - tgt.z) * f + az, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.02, (q - 1.5) / 24); break; } } }
+      camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : 3)); if (camPull < 0.999) { camera.position.lerpVectors(tgt, camera.position, camPull); const dN = camera.position.distanceTo(tgt); if (dN < 2.3) camera.position.y = Math.min(camera.position.y + (2.3 - dN) * 1.15, Math.max(camera.position.y, gy0 + 2.15)); /* but never above a shop awning, which would hide them */ /* backed against a wall: the lens rises to look down at you instead of pressing into your face */ } } else camPull = 1;
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
-    { const kv = G.kon; if (kv && !show) { camera.position.x = clamp(camera.position.x, kv.x + 0.4, kv.x + 11.6); camera.position.z = clamp(camera.position.z, kv.y + 0.5, kv.y + 8.7); } }
-    { const hv = G.home; if (hv && !show) { camera.position.x = clamp(camera.position.x, hv.x + 0.4, hv.x + 13.6); camera.position.z = clamp(camera.position.z, hv.y + 0.5, hv.y + 9.6); } }
-    { const rv = G.room; if (rv && !show) { camera.position.x = clamp(camera.position.x, rv.x + 0.4, rv.x + 13.6); camera.position.z = clamp(camera.position.z, rv.y + 0.5, rv.y + 19); } }
+    /* inside a room the lens stays within the walls; if that squeezes it onto the hero (just through the door, back to the wall) it looks in from the room side instead of at a blank wall */
+    const roomCam = (x0, x1, z0, z1) => { const c = camera.position; c.x = clamp(c.x, x0, x1); c.z = clamp(c.z, z0, z1); const dx = c.x - tgt.x, dz = c.z - tgt.z; if (dx * dx + dz * dz < 2.6) { const ux = (x0 + x1) / 2 - tgt.x, uz = (z0 + z1) / 2 - tgt.z, L = Math.hypot(ux, uz) || 1; c.x = clamp(tgt.x + ux / L * 2.6, x0, x1); c.z = clamp(tgt.z + uz / L * 2.6, z0, z1); } };
+    { const kv = G.kon; if (kv && !show) roomCam(kv.x + 0.4, kv.x + 11.6, kv.y + 0.5, kv.y + 8.7); }
+    { const hv = G.home; if (hv && !show) roomCam(hv.x + 0.4, hv.x + 13.6, hv.y + 0.5, hv.y + 9.6); }
+    { const rv = G.room; if (rv && !show) roomCam(rv.x + 0.4, rv.x + 13.6, rv.y + 0.5, rv.y + 19); }
     { const sv = G.sub; if (sv && !show) { camera.position.x = clamp(camera.position.x, sv.x + 0.4, sv.x + 23.6); camera.position.z = clamp(camera.position.z, sv.y + 1.0, sv.y + 14.5); } } // down in the station, the lens stays in the hall // in the store, the lens stays over the room
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
     const air = !show && P.car && P.car.air; let look = tgt;
@@ -2328,7 +2332,7 @@ export async function createR3D(G) {
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
-    farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45);
+    farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45); if (farMesh) farMesh.visible = !(G.home || G.kon || G.room || G.sub);
     skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75); skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cTop.clone().multiplyScalar(0.7), nk * 0.85); // by night: dark banks with moonlit edges skyU.uCov.value = cl.blizzard ? 1 : FL === 2 ? 0.25 : FL === 5 ? 0.35 : 0.5;
     if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
       const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;

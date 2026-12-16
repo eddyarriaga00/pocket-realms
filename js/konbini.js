@@ -52,7 +52,7 @@ export const KITEM = ITEM;
 const TIPS = {
   weekly: ['Food trucks downtown: one dish, one buff. Ramen for crits before a Gate.', 'The Sakura Line runs under all four districts: $4 a ride.', 'Spray the blank walls around town; each tag pays out once.',
     'The Tune Shop fixes a burning car for free. Get out first.', 'Benches heal you slowly; sit, breathe, then go.', 'Mart Chicken is half the price of a bento and almost as filling.'],
-  hunter: ['Gates open west of the city. Nothing comes through into town.', 'Flash Step right before a hit lands and the world slows for you.', 'Breaks come at night; Rift raids take a party.',
+  hunter: ['Gates open west of the city. Nothing comes through into town.', 'Flash Step right before a hit lands and the world slows for you.', 'Breaks come at night; Rift runs take a party.',
     'Relic sets of four beat four strong odd pieces.', 'The Hollow waits beyond the city. Meet it on open ground.'],
 };
 export function initKonbini(api) {

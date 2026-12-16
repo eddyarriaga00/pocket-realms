@@ -20,7 +20,7 @@ const CHATTER = [
   ['eats', 'Ramen tip: spicy broth = crit buff. Trust us. #NeonRowEats'], ['metro', 'Neon Row station looking gorgeous tonight 🌃 #SakuraLine'], ['busk', 'new spot on the platform today. come say hi, bring requests 🎸'], ['metro', 'Tip: tap Wait on the platform and the next train is never far. #SakuraLine'],
 ];
 const FRIEND = [['Kestrel', '#b47cff'], ['ashfern', '#7ad08a'], ['tobi_77', '#8fd3ff'], ['Mira', '#ff6ad5'], ['Duun', '#ff8a5a']];
-const FRIEND_LINES = ['anyone up for a Rift raid later?', 'the view from the bus at sunset >>>', 'just lost all my cash to a hospital bill. use the bank kids', 'konbini chicken is elite. that is all',
+const FRIEND_LINES = ['anyone up for a Rift run later?', 'the view from the bus at sunset >>>', 'just lost all my cash to a hospital bill. use the bank kids', 'konbini chicken is elite. that is all',
   'who keeps tagging the walls downtown, they are actually good', 'flash step timing finally clicked for me', 'saw a dropped wallet on the sidewalk and someone got there first. pain', 'Neon Beat high score: do not ask'];
 export function initFeed(api) {
   const { P, sfx, toast, save, badge, name, clock, stars, rerender, onCash } = api;

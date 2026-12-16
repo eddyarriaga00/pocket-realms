@@ -114,7 +114,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.11.2';
+const VERSION_LINE = 'PocketRealms v2.11.3';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -208,7 +208,7 @@ const RECIPES = [
   { id: 'blade5', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
 ];
 const QUESTS = [
-  { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They leak out of the storm drains just past the city kerb. Walk up and tap ⚔.', target: 'slime' },
+  { text: 'Break 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'They slip out of small gates just past the city kerb. Walk up and tap ⚔.', target: 'slime' },
   { text: 'Take a car for a spin', goal: 1, prog: () => P.stats.drives || 0, xp: 20, tip: 'Walk up to a parked car and tap Drive. Brake to stop, tap Exit to get out.', target: 'car' },
   { text: 'Light a campfire', goal: 1, prog: () => P.stats.fires, xp: 25, tip: 'Phone → Backpack → Craft, then make a Campfire (6 wood, 3 stone).' },
   { text: 'Hunt a snow hare', goal: 1, prog: () => P.stats.hares, xp: 25, tip: 'White hares hop around the meadows. They’re quick.', target: 'hare' },
@@ -246,7 +246,7 @@ const FEATS = [
   ['rift', 'Rift walker', 'Clear the Undercity Rift', () => (P.stats.rifts || 0) >= 1],
   ['rift3', 'Nightmare walker', 'Clear the Rift on Nightmare', () => !!P.stats.nightmare],
   ['armed', 'Lock and load', 'Buy a gun at Aozora Arms', () => (P.stats.guns || 0) >= 1], ['marks', 'Steady hands', 'Fire 500 rounds', () => (P.stats.shots || 0) >= 500],
-  ['raid', 'Camp guard', 'Help defend the camp from a raid', () => (P.stats.raids || 0) >= 1],
+  ['raid', 'Gate guard', 'Help hold a gate break', () => (P.stats.raids || 0) >= 1],
   ['maps', 'Cartographer', 'Discover every land on one floor', () => [1, 2, 3, 4, 5].some(f => ((P.stats.disc || {})[f] || []).length >= (f === FLOOR && world ? regions().length : 99))],
   ['cache', 'Treasure hunter', 'Find every hidden cache on a floor', () => Object.values(P.stats.caches || {}).some(l => l.length >= 6)],
   ['trial2', 'Swift delver', 'Clear a trial in under 90 seconds', () => Object.values(P.stats.trialBest || {}).some(v => v < 90)],
@@ -257,7 +257,7 @@ const FEATS = [
   ['merchant', 'Haggler', 'Earn $50 by selling', () => (P.stats.sold || 0) >= 50],
   ['party', 'Better together', 'Invite someone to your party', () => !!P.stats.partied],
   ['gift', 'Generous', 'Give 5 gifts to other players', () => (P.stats.gifts || 0) >= 5],
-  ['folk', 'Friend of the camp', 'Finish 8 quests for the camp folk', () => (P.stats.npcDone || 0) >= 8],
+  ['folk', 'Friend of the agency', 'Finish 8 quests for the locals', () => (P.stats.npcDone || 0) >= 8],
   ['jobs', 'Odd-jobber', 'Finish 10 jobs from the board', () => (P.stats.jobsDone || 0) >= 10],
   ['first', 'First blood', 'Defeat a creature', () => P.stats.kills >= 1],
   ['lumber', 'Lumberjack', 'Chop 100 wood', () => (P.stats.got.wood || 0) >= 100],
@@ -266,14 +266,14 @@ const FEATS = [
   ['bane3', 'Hollowbane III', 'Drive it back 3 times', () => P.bossKills >= 3],
   ['storm', 'Storm caller', 'Use 10 storm strikes', () => P.stats.storms >= 10],
   ['build', 'Builder', 'Place 10 walls', () => P.stats.walls >= 10],
-  ['chef', 'Camp cook', 'Cook 10 meat', () => P.stats.cooked >= 10],
+  ['chef', 'Field cook', 'Cook 10 meat', () => P.stats.cooked >= 10],
   ['hunter', 'Hunter', 'Catch 10 hares', () => P.stats.hares >= 10],
   ['wolf', 'Wolfsbane', 'Defeat 5 wolves', () => P.stats.wolves >= 5],
   ['keeper', 'Firekeeper', 'Feed fires 20 times', () => P.stats.fed >= 20],
   ['level10', 'Seasoned', 'Reach level 10', () => P.lvl >= 10],
   ['ash', 'Ashwalker', 'Reach Floor 2', () => P.maxFloor >= 2],
   ['tide', 'Tidewalker', 'Reach Floor 3', () => P.maxFloor >= 3],
-  ['tide2', 'Tidebreaker', 'Defeat the Tide Warden', () => (P.stats.tides || 0) >= 1],
+  ['tide2', 'Tidebreaker', 'Defeat the Tide Keeper', () => (P.stats.tides || 0) >= 1],
   ['glass', 'Glasswalker', 'Reach Floor 4', () => P.maxFloor >= 4],
   ['mirror', 'Unmirrored', 'Defeat the Mirror', () => (P.stats.mirrors || 0) >= 1],
   ['run', 'Swift hooves', 'Finish an elk run in under 60 seconds', () => (P.stats.runBest || 999) < 60],
@@ -999,7 +999,7 @@ const ELVL = { thug: 4, drone: 6, hare: 1, slime: 1, shade: 3, wolf: 5, ember: 7
 const eLvl = e => ELVL[e.kind] + (e.tier || 0) * 2 + (e.rare ? 4 : 0) + (e.warden ? 2 : 0) + (FLOOR === 3 ? 8 : FLOOR === 4 ? 16 : FLOOR === 5 ? 26 : 0);
 const NAME3 = { slime: 'Mire Slime', shade: 'Drowned Shade', wolf: 'Fen Wolf', hare: 'Marsh Hare', boar: 'Reed Boar', ember: 'Marsh Light', drone: 'Rogue Drone' };
 const NAME4 = { slime: 'Shard Slime', shade: 'Lattice Sentinel', wolf: 'Glass Hound', hare: 'Salt Hare', boar: 'Prism Boar', ember: 'Glint', drone: 'Rogue Drone' };
-const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Warden', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo', drone: 'Rogue Drone' };
+const NAME5 = { slime: 'Gilt Slime', shade: 'Lattice Sentry', wolf: 'Star Hound', hare: 'Dusk Hare', boar: 'Gilded Boar', ember: 'Halo', drone: 'Rogue Drone' };
 // Each biome has its own breeds: the same six kinds of creature, but named, coloured and toughened for where they live.
 const VARIANT = {
   1: { slime: { n: 'Tide Slime', c: '#4ab0e0' } },
@@ -1403,7 +1403,7 @@ function updateBoss(dt) {
         shatter(b.x, b.y - 36, ['#1f6c68', '#3fa094', '#b9b4cc', '#bfe6ff', '#ffffff', '#123f46'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+320 XP · $60${first ? ' · Floor 3 is cleared' : ''}`, 'clear', 4200);
         give('essence', 20, b.x, b.y - 40); give('coin', 60, b.x, b.y - 52); give('iron', 8, b.x, b.y - 30); gainXP(320);
-        chat('', 'The Tide Warden sank back into the water.', 'sys');
+        chat('', 'The Tide Keeper sank back into the water.', 'sys');
       } else {
         P.bossKills++; addGp(50); jlog('The Hollow fell.', 'ok'); dropTrinket(P.x, P.y, 2); setTimeout(() => RELIC.drop(3, 'Boss reward'), 2600);
         shatter(b.x, b.y - 36, ['#3f74a8', '#7be08f', '#5b93c8', '#bfe6ff', '#ffffff', '#1a2f5a'], 90, true); flash = 0.6; shake(0.5);
@@ -1992,7 +1992,7 @@ $('#chestbox').addEventListener('click', e => {
   to[k] = (to[k] || 0) + from[k]; from[k] = 0; sfx('craft'); renderChest(); renderInv(); if (buildOn) renderBuild(); save();
 });
 /* ---------- the trial ground: a ring of standing stones. Wake the altar and four waves come, the last led by a warden. Nobody leaves the ring until it is over ---------- */
-const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Warden', 70], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['shade', 3], ['wolf', 2]]] },
+const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Keeper', 70], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['shade', 3], ['wolf', 2]]] },
   5: { name: 'The Herald', boss: ['shade', 'The Lattice’s Herald', 320], waves: [[['shade', 5]], [['wolf', 3], ['shade', 2]], [['boar', 3], ['shade', 3]]] },
   4: { name: 'The Prism', boss: ['shade', 'The First Sentinel', 220], waves: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]] },
   3: { name: 'The Sump', boss: ['wolf', 'The Sump Mother', 150], waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]] },
@@ -2007,24 +2007,24 @@ function raidSpawn(list) {
 }
 function startRaid() {
   if (raid || boss || trial || clock.hollowAt || !started) return;
-  raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) { STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); FEED.event('gate'); } if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'CAMP UNDER ATTACK', 'Get back to camp and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
-  chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A pack is coming for the camp!', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the camp!', 'they are coming, swords out', 'hold the fire!'])), 1200);
+  raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) { STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); FEED.event('gate'); } if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'GATE BREAK', 'Get to the Gate and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
+  chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A Gate break! A pack is spilling out into the wilds.', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the Gate!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
 function endRaid(won) {
   const r = raid; raid = null; enemies = enemies.filter(e => !e.raid);
-  if (!won) { chat('', 'The raiders slip away into the wild.', 'sys'); toast('The raid is over. The pack slipped away.'); return; }
+  if (!won) { chat('', 'The pack slips away into the wild.', 'sys'); toast('The gate break is over. The pack slipped away.'); return; }
   const here = dist(P, raidAt()) < 260 && !P.dead;
-  chat('', 'The camp is safe.', 'sys');
-  if (!here) { toast('The camp held without you.'); return; }
+  chat('', 'The Gate is sealed.', 'sys');
+  if (!here) { toast('The Gate was held without you.'); return; }
   const coins = 15 + FLOOR * 10; P.stats.raids = (P.stats.raids || 0) + 1; addRep(15); give('coin', coins, P.x, P.y - 24); give('tonic', 1, P.x, P.y - 34); gainXP(60);
-  if (cityFloor()) FEED.event('gateWin'); banner(cityFloor() ? 'GATE BREAK' : 'WORLD EVENT', cityFloor() ? 'GATE SEALED' : 'CAMP DEFENDED', `+$${coins} · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
+  if (cityFloor()) FEED.event('gateWin'); banner(cityFloor() ? 'GATE BREAK' : 'WORLD EVENT', cityFloor() ? 'GATE SEALED' : 'GATE SEALED', `+$${coins} · +60 XP`, 'level', 3200); sfx('level'); checkFeats(); save();
   setTimeout(() => botSay(pick(bots), pick(['we held!', 'gg all', 'that was close', 'nice work everyone'])), 900);
 }
 function raidTick(dt) {
   if (!raid) return;
   if (boss || trial) { endRaid(false); return; }
   if (time - raid.start > 150) { endRaid(false); return; }
-  if (raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Raid · wave ${raid.wave} of ${W.length}`); } return; }
+  if (raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Gate break · wave ${raid.wave} of ${W.length}`); } return; }
   for (const e of enemies) if (e.raid && !e.dead && dist(e, P) > 120) { const rc = raidAt(), a = Math.atan2(rc.y + 20 - e.y, rc.x - e.x); if (dist(e, rc) > 60) move(e, Math.cos(a) * 26 * dt, Math.sin(a) * 26 * dt); } // they close on the camp
   if (!enemies.some(e => e.raid && !e.dead)) { if (raid.wave >= (RAIDS[FLOOR] || RAIDS[1]).length) endRaid(true); else raid.wait = 3; }
 }
@@ -2146,7 +2146,7 @@ function endRift(won) {
 }
 function riftView() {
   const wk = P.stats.riftWk || {}, best = P.stats.riftBest || {}, pb = partyBots();
-  return `<div class="rift-card"><small>RAID · 3 encounters</small><b>${RIFT.name}</b><span>${RIFT.sub}. Bring two friends: the group finder fills any empty seat. Purple circles on the ground are coming hits: step out.</span>
+  return `<div class="rift-card"><small>RIFT RUN · 3 encounters</small><b>${RIFT.name}</b><span>${RIFT.sub}. Bring two friends: the group finder fills any empty seat. Purple circles on the ground are coming hits: step out.</span>
     <div class="renc">${RIFT.enc.map((e, i) => `<p><i>${i + 1}</i><span><b>${e.boss[1]}</b><small>${e.name}</small></span></p>`).join('')}</div></div>
     <h5 class="sh">Your party · ${pb.length + 1} / 3</h5><div class="rparty"><span class="me">${esc(P.name)}</span>${pb.map(b => `<span>${esc(b.name)}</span>`).join('')}${Array.from({ length: 2 - pb.length }, () => '<span class="open">open seat</span>').join('')}</div>
     ${riftQ ? `<div class="rq"><i></i><b>Finding a group…</b><small>${Math.min(3, pb.length + 1 + Math.floor(riftQ.t / 0.9))} / 3 · ${RDIFF[riftQ.d][0]}</small></div>` : rift ? '<div class="rq"><b>You are in the Rift.</b></div>' :
@@ -2268,7 +2268,9 @@ function exitCar() {
   if (c.bike) { P.car = null; engine(false); radio(null); unstick(); sfx('door'); toast('Kaze 600 parked. Summon it again from the Garage app.'); return; } // the bike goes back to the garage
   const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false);
   P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
-  for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; break; } }
+  let out = false; for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; out = true; break; } }
+  /* wedged in after a crash: both doors blocked, so step out at the nearest clear ground instead of standing on the roof */
+  for (let r = 22; r <= 80 && !out; r += 6) for (let k = 0; k < 16 && !out; k++) { const a = c.a + Math.PI / 2 + k / 16 * Math.PI * 2, x = o.x + Math.sin(a) * r, y = o.y + Math.cos(a) * r; if (!blocked(x, y, 5)) { P.x = x; P.y = y; out = true; } }
   unstick(); sfx('door');
 }
 function drive(dt) {
@@ -2342,7 +2344,7 @@ function startRun() {
     for (let k = 0; k < 24 && !g; k++) { const d = 230 + (k % 6) * 22 - (k > 11 ? 120 : 0), x = c.x + Math.cos(a + (k % 3 - 1) * 0.12) * d, y = c.y + Math.sin(a + (k % 3 - 1) * 0.12) * d * 0.8; if (walkable(x, y) && !blocked(x, y, 8)) g = { x, y }; }
     if (g) gates.push(g);
   }
-  if (gates.length < 5) { toast('No clear track here. Try again from another side of camp.'); sfx('deny'); return; }
+  if (gates.length < 5) { toast('No clear track here. Try again from another side of town.'); sfx('deny'); return; }
   if (!P.riding) ride(true);
   run = { gates, i: 0, t0: time }; toggleBag(false); qtT = 0;
   banner('ELK RUN', `${gates.length} GATES`, 'Ride through each glowing gate in order. Leave the saddle and the run ends.', '', 2600); sfx('quest');
@@ -2382,7 +2384,7 @@ const TRINKETS = { hp: ['Charm', 'of Vigor', 8, v => `+${v} max HP`], dmg: ['Rin
   speed: ['Feather', 'of Wind', 4, v => `+${v}% speed`], xp: ['Tome', 'of Insight', 5, v => `+${v}% XP`], warm: ['Emberstone', 'of Hearth', 12, v => `${v}% less cold`] };
 const RARE_NAMES = { slime: ['Glub the Unmelting', 'Old Wobble'], wolf: ['Greyjaw', 'Frostfang'], shade: ['The Whisper', 'Hollow-eye'], ember: ['Cinderling Prime', 'Wickbiter'], boar: ['Tusk-of-Ash', 'Old Soot'] };
 /* ---------- paths: a light class choice, free to swap at camp, opened at level 3 ---------- */
-const PATHS = { '': ['Wanderer', 'No path. Balanced.'], warden: ['Warden', '+25 max HP and 25% less damage taken, but 15% less damage dealt. Stands in front.'], reaver: ['Reaver', '+25% damage and +8% crit, but takes 20% more damage.'], mender: ['Mender', 'Every third strike heals you and your party for 5. 15% less damage dealt.'] };
+const PATHS = { '': ['Wanderer', 'No path. Balanced.'], warden: ['Guardian', '+25 max HP and 25% less damage taken, but 15% less damage dealt. Stands in front.'], reaver: ['Reaver', '+25% damage and +8% crit, but takes 20% more damage.'], mender: ['Mender', 'Every third strike heals you and your party for 5. 15% less damage dealt.'] };
 const path = () => P.lvl >= 3 ? (P.stats.path || '') : '';
 const pathDmg = () => ({ warden: 0.85, reaver: 1.25, mender: 0.85 })[path()] || 1;
 function setPath(k) { if (P.lvl < 3) return; if (path() === 'warden') { P.maxHp -= 25; P.hp = Math.min(P.hp, P.maxHp); } P.stats.path = k; if (k === 'warden') P.maxHp += 25; sfx('craft'); if (k) { toast(`You walk the path of the ${PATHS[k][0]}.`); burst(P.x, P.y - 14, '#48f5d6', 14, 50, 0.6, -20); } save(); }
@@ -2423,14 +2425,14 @@ function wearTrinket(i) { // one at a time; max HP moves with it
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
 const TITLES = [['', () => true], ['Good Samaritan', () => (P.stats.goodDeeds || 0) >= 5], ['Street Artist', () => { const [a, b] = TAGS.count(); return b > 0 && a >= b; }], ['Kindred Spirit', () => Object.keys(P.stats.friend || {}).some(id => PARTY.flv(+id).L >= 10)], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
-  ['Hollow-slayer', () => P.bossKills >= 1], ['Merrymaker', () => (P.stats.fest || 0) >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Camp', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Camp', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
+  ['Hollow-slayer', () => P.bossKills >= 1], ['Merrymaker', () => (P.stats.fest || 0) >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Agency', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Agency', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
 /* ---------- Frostfest: in December the camp strings coloured lights round the shrine, and the shrine leaves a gift each day ---------- */
 const FEST = new Date().getMonth() === 11 || /[?&]fest/.test(location.search);
 function festGift() {
   if (!FEST) return; const today = new Date().toDateString(); if (P.stats.festDay === today) return;
   P.stats.festDay = today; P.stats.fest = (P.stats.fest || 0) + 1;
   P.inv.coin = (P.inv.coin || 0) + 15; P.inv.cooked = (P.inv.cooked || 0) + 2; P.inv.tonic = (P.inv.tonic || 0) + 1;
-  setTimeout(() => { banner('FROSTFEST', 'A GIFT AT THE SHRINE', '+$15 · 2 cooked meals · a red tonic. Come back tomorrow for another.', 'level', 3600); sfx('quest'); chat('', 'Frostfest: the camp has strung lights round the shrine.', 'sys'); renderInv(); save(); }, 2400);
+  setTimeout(() => { banner('FROSTFEST', 'A GIFT AT THE SHRINE', '+$15 · 2 cooked meals · a red tonic. Come back tomorrow for another.', 'level', 3600); sfx('quest'); chat('', 'Frostfest: the agency has strung lights round the plaza.', 'sys'); renderInv(); save(); }, 2400);
 }
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
 let fishing = null;
@@ -2600,18 +2602,18 @@ $('#party').addEventListener('click', e => { const el = e.target.closest('[data-
 /* ---------- the camp folk: each has a chain of quests. Walk up, Talk, accept, come back when it is done ---------- */
 const NPC_DEFS = {
   1: [
-    { id: 'ilsa', name: 'Warden Ilsa', role: 'Registry warden', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e8f3ff', '#9aa6c4'] },
+    { id: 'ilsa', name: 'Ilsa', role: 'Agency mentor', at: [-44, 32], look: { style: 'pony', hair: 'silver', coat: 'crimson', eye: '#3aa0e8', scarf: ['#e8f3ff', '#9aa6c4'] },
       idle: 'Keep your blade loose and your phone charged. Aozora bites back after dark.', quests: [
         { id: 'i1', title: 'Thin the slimes', t: 'hunt', key: 'slime', n: 5, goal: 'Defeat 5 frost slimes', xp: 40, gift: [['cooked', 2]],
           offer: 'New face. Good. The slimes keep creeping up to the shrine and I am one sword short. Clear out five of them, then we talk.', wait: 'Slimes squash down before they hop at you. Step aside, then cut.', done: 'Clean work. You hold a blade better than most who wash up here.' },
         { id: 'i2', title: 'Eyes in the dark', t: 'hunt', key: 'wolf', n: 3, goal: 'Defeat 3 rime wolves (night)', xp: 70, gift: [['iron', 2]],
-          offer: 'Rime wolves come down from the snowline after dusk. They circle, crouch, then spring. Sidestep the spring and cut. Bring down three.', wait: 'They only hunt at night. Wait for dusk, and stay near a fire.', done: 'Three pelts fewer at the treeline. The camp sleeps easier. Take this iron.' },
+          offer: 'Rime wolves come down from the snowline after dusk. They circle, crouch, then spring. Sidestep the spring and cut. Bring down three.', wait: 'They only hunt at night. Wait for dusk, and stay near a fire.', done: 'Three pelts fewer at the treeline. The outpost sleeps easier. Take this iron.' },
         { id: 'i3', title: 'What the night leaves', t: 'hunt', key: 'shade', n: 3, goal: 'Banish 3 shades (night)', xp: 90, gift: [['essence', 2]],
           offer: 'Shades next. They swell up before they lunge, so back away when they grow. Banish three of them.', wait: 'Shades hate the light. Fight them at the edge of your fire.', done: 'You came back, which is more than some. Keep the essence. You will want it for a lantern.' },
         { id: 'i4', title: 'Ring the bell', t: 'boss', key: 'hollow', n: 1, goal: 'Defeat the Hollow', xp: 160, gift: [['iron', 3], ['essence', 2]],
           offer: 'There is a bell by the shrine. Ring it and the Hollow answers. Nobody passes the gate until it falls. Go when you are ready, and not before.', wait: 'Dodge the slam, mind the green orbs, and bring friends.', done: 'I heard it fall from here. The gate is open because of you. Floor 2 is yours to climb.' },
         { id: 'i5', title: 'The Barrow', t: 'trial', n: 1, goal: 'Clear the Barrow trial', xp: 140, gift: [['tonic', 2], ['iron', 2]],
-          offer: 'North-east of camp there is a ring of old stones we call the Barrow. Wake the altar and four waves come at you, and the ring will not let you out until it is done. Bring tonics. Bring friends.', wait: 'It is marked on your map in purple. Party members fight in the ring with you.', done: 'The stones went quiet? Then the Warden is down. You are one of us now, whatever Bram says.' }] },
+          offer: 'North-east of outpost there is a ring of old stones we call the Barrow. Wake the altar and four waves come at you, and the ring will not let you out until it is done. Bring tonics. Bring friends.', wait: 'It is marked on your map in purple. Party members fight in the ring with you.', done: 'The stones went quiet? Then the Keeper is down. You are one of us now, whatever Bram says.' }] },
     { id: 'bram', name: 'Old Bram', role: 'Builder', at: [-2, 50], look: { style: 'short', hair: 'chestnut', coat: 'amber', eye: '#5a6078', scarf: ['#7be08f', '#3f8f52'] },
       idle: 'Measure twice, cut once, then blame the wood.', quests: [
         { id: 'b1', title: 'Four walls', t: 'build', n: 8, goal: 'Build 8 pieces', xp: 40, gift: [['wood', 10]],
@@ -2642,7 +2644,7 @@ const NPC_DEFS = {
           offer: 'One last thing. Stay alive until dawn, by a fire or under your own roof. Then come and tell me what you heard out there.', wait: 'Light and warmth. That is all the night respects.', done: 'Howling, you say? That will be the wolves. Or Bram snoring. Eat up.' }] },
   ],
   5: [
-    { id: 'ada', shop: { tonic: 12, cooked: 6, essence: 7 }, name: 'Ada Quill', role: 'The Author · diver 0001', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#c99bff', scarf: ['#c99bff', '#7a5cc0'] },
+    { id: 'ada', shop: { tonic: 12, cooked: 6, essence: 7 }, name: 'Ada Quill', role: 'The Author · hero 0001', at: [-40, 30], look: { style: 'long', hair: 'silver', coat: 'night', eye: '#c99bff', scarf: ['#c99bff', '#7a5cc0'] },
       idle: 'I built this garden to wait in. I did not think anyone would come.', quests: [] },
   ],
   4: [
@@ -2689,11 +2691,11 @@ const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; re
 /* ---------- the story: The Long Dive. One chain of chapters, handed out by the camp folk in order. Each is a quest like any other, with a page of story on either side ---------- */
 const STORY = [
   { id: 's1', ch: 1, from: 'ilsa', title: 'The Unwritten', t: 'hunt', key: 'slime', n: 3, goal: 'Defeat 3 static slimes', xp: 40, gift: [['cooked', 2]],
-    offer: 'Stop. Phone down, hands where I can see them. I keep the Registry: every diver who woke in Aozora, in the order they woke, ten thousand lines. Your phone shows no account. Nobody has woken here in forty days. So either my list is wrong, or you are something the city printed to walk into my office. The slimes in the drains do not fight their own. Go and break three, where I can see you.',
-    wait: 'Three slimes. They leak out of the storm drains just past the city kerb, never inside it. I am watching from the window.',
-    done: 'They went for you like they go for any of us. Good. You are a diver, then. A late one, with no line in the Registry. I will write you in at the bottom myself. Until someone finds a better word for it, you are the Unwritten.',
-    sys: 'A line of violet text sits at the edge of your sight, where nobody else is looking: “Diver 10,001 found. Record incomplete. Begin.”',
-    beat: 'You woke on a bench in the plaza forty days after everyone else, with a phone that has no account. Warden Ilsa could not find you in the Registry and made you prove you were a diver and not something the city made. She wrote you in at the bottom: the Unwritten.' },
+    offer: 'Stop. Phone down, hands where I can see them. I am Ilsa. I mentor the rookies at Aozora Hero Agency. Every hero in this city awakened forty days ago, the night the gates opened, and every one of them is on my licence roll. You are not. You awakened this morning, forty days late, and your reading is the weakest I have ever seen. Gates only open out in the wilds, so nothing will touch you in town. Walk past the city kerb and break three static slimes, where I can see you.',
+    wait: 'Three slimes. They slip out of the small gates just past the city kerb, never inside it. I am watching from the window.',
+    done: 'They went for you like they go for any of us, and you are still standing. Good. You are a hero, then. A late one, and a weak one, with no line on the licence roll. I will write you in at the bottom myself and sign as your mentor. Until you earn a rank, you are the Unwritten.',
+    sys: 'A line of violet text sits at the edge of your sight, where nobody else is looking: “Hero 10,001 found. Record incomplete. Begin.”',
+    beat: 'You awakened on a bench in the plaza forty days after every other hero, with the weakest reading on record and no licence. Ilsa, the rookie mentor at Aozora Hero Agency, sent you past the kerb to prove yourself on three slimes, then wrote you in at the bottom of the roll: the Unwritten.' },
   { id: 's2', ch: 2, from: 'bram', title: 'A Place of Your Own', n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
     offer: 'So you are the one Ilsa wrote in. Sit. First thing nobody tells you: when you fall in this city you do not die. You wake again, and a little of the real world is gone. A street name. Your mother’s laugh. We call it fading. Nine thousand empty apartments out there and not one door will open for us, so the people with nowhere to wake fade fastest. Light a fire and put a bed down. Somewhere that is yours.',
     wait: 'A fire and a bed. Build on your phone has the bed; Craft has the fire. Put them close together.',
@@ -2705,7 +2707,7 @@ const STORY = [
     wait: 'Four gel. The slimes by the canal are fat with it.',
     done: 'Ten thousand and one. There you are, in fresh ink. Odd thing, though. I wrote your name and the line above it changed. Somebody’s cross is gone. Look. Gone. The ledger has never given one back.',
     sys: '“Record 10,001 written by a third party. Unexpected. Compensating.” For one second every name in the ledger glows.',
-    beat: 'Pell runs the corner store and keeps a printed ledger of all ten thousand divers, with a cross for each who has faded. He wrote you in as 10,001. When he did, another diver’s cross vanished. The ledger had never given one back before.' },
+    beat: 'Pell runs the corner store and keeps a printed ledger of all ten thousand heroes, with a cross for each who has faded. He wrote you in as 10,001. When he did, another hero’s cross vanished. The ledger had never given one back before.' },
   { id: 's4', ch: 4, from: 'nettle', title: 'The Margin Speaks', n: 1, cnt: () => Object.values(P.stats.caches || {}).reduce((t, l) => t + l.length, 0), goal: 'Find a hidden cache on this floor', xp: 70, gift: [['berry', 4], ['essence', 2]],
     offer: 'Sit, eat, the broth is good tonight. And then tell me the truth: you see it too, don’t you? Violet writing at the edge, where your sight runs out. I call it the Margin. Everyone hears the big calm voice from the screens, the Lattice, the one that said “the way out is at the top.” The Margin is quieter, and it does not agree with the Lattice. It told me something was left for the late one, off the streets. I looked for a month. I think only you can find it.',
     wait: 'Off the roads, somewhere people do not walk. Look for a glint.',
@@ -2723,27 +2725,27 @@ const STORY = [
     wait: 'Iron ore is the orange-speckled rock in the high crags. You need a Stone Pick first.',
     done: 'I saw it. When you lifted that blade, your numbers moved. Mine have not moved in three weeks. You have no cap, do you? Do not post it. Do not tell the others yet. Hope is heavy, and I would rather they carry it once we are sure.',
     sys: '“Growth limit for record 10,001: not found.” The violet text flickers, almost like a smile.',
-    beat: 'Bram told you about the cap: around day twenty every diver stopped growing stronger. When you forged the Iron Blade he watched your strength rise anyway. You have no cap. He asked you to keep it quiet for now.' },
-  { id: 's7', ch: 7, from: 'nettle', title: 'Not Alone', n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Party up with another diver, and win a duel', xp: 90, gift: [['tonic', 2]],
-    offer: 'The Margin wrote to me again last night: “The one who climbs alone is the one who forgets.” I asked Pell. He checked. Every single cross in the ledger is next to the name of someone who went out by themselves. So please. Tap one of the divers in the street and ask them to walk with you. Spar with one too. They remember who they crossed swords with. Add them as friends on your phone, while you are at it.',
-    wait: 'Tap a diver in the street. Invite one to your party, and ask one for a duel. Dash to dodge their cuts.',
+    beat: 'Bram told you about the cap: around day twenty every hero stopped growing stronger. When you forged the Iron Blade he watched your strength rise anyway. You have no cap. He asked you to keep it quiet for now.' },
+  { id: 's7', ch: 7, from: 'nettle', title: 'Not Alone', n: 2, val: () => (P.stats.partied ? 1 : 0) + ((P.stats.duels || 0) > 0 ? 1 : 0), goal: 'Party up with another hero, and win a duel', xp: 90, gift: [['tonic', 2]],
+    offer: 'The Margin wrote to me again last night: “The one who climbs alone is the one who forgets.” I asked Pell. He checked. Every single cross in the ledger is next to the name of someone who went out by themselves. So please. Tap one of the heroes in the street and ask them to walk with you. Spar with one too. They remember who they crossed swords with. Add them as friends on your phone, while you are at it.',
+    wait: 'Tap a hero in the street. Invite one to your party, and ask one for a duel. Dash to dodge their cuts.',
     done: 'You have people now. That matters more than the sword. I think fading is not really about falling. I think it is about nobody remembering you, so the city stops bothering to keep you.',
     sys: '“Bond registered. Witnesses: 1. Fading rate: reduced.”',
-    beat: 'Every diver who faded had gone out alone. Nettle sent you to make a party and spar with the other divers. Her guess: fading is what happens when nobody remembers you, so the city stops keeping you.' },
+    beat: 'Every hero who faded had gone out alone. Nettle sent you to make a party and spar with the other heroes. Her guess: fading is what happens when nobody remembers you, so the city stops keeping you.' },
   { id: 's8', ch: 8, from: 'ilsa', title: 'Under the Streets', n: 1, val: () => (P.stats.riftEnc || 0) >= 1 ? 1 : 0, goal: 'Clear the first encounter of the Undercity Rift (Phone → Social → Rifts)', xp: 150, gift: [['iron', 3], ['tonic', 1]],
     offer: 'There is a place where Aozora forgets itself. Past the west kerb a Gate hangs in the air: a tear of blue light that hums at night. Step through and you are under the city, in the subway that never opened. We call it the Rift. Something down there sings: a choir of shades humming the names of streets nobody remembers, and a conductor. I have not gone down since the bell. Take two people. Find a group on your phone. And look closely at what the Conductor carries. Tell me what it is.',
     wait: 'Phone → Social → Rifts. The Rift opens at the Gate west of the city (it is on your map). Take a group in. Purple circles on the ground are coming hits: step out of them.',
     done: 'A shield, painted with a split pine. Yes. That was Corin’s. He stood in front at the bell so I could run. So it is true. The city does not only take us. It keeps what it takes and sends it back wearing a different face. Then the Hollow is made of them too. All five.',
-    sys: '“Rift pattern source: diver 0031, faded. This is not in the design.” The violet text is shaking.',
+    sys: '“Rift pattern source: hero 0031, faded. This is not in the design.” The violet text is shaking.',
     beat: 'Deep in the Undercity Rift, the Conductor of the Static Choir carried the split-pine shield of Corin, who died holding the line for Ilsa. The city keeps what it takes and sends it back. Ilsa now believes the Hollow is built from her lost crew.' },
   { id: 's9', ch: 9, from: 'pell', title: 'Hold the Line', n: 1, cnt: () => P.stats.raids || 0, goal: 'Hold a Gate break west of the city (they come at midday)', xp: 140, gift: [['tonic', 2], ['essence', 3]],
-    offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the city has noticed. Wolves are gathering in daylight, out past the ring road. I think it means to wipe the plaza before you reach the bell. I sell snacks, friend. Ilsa cannot be everywhere. When they come, at noon, stand in front of my shop.',
-    wait: 'They come at midday. Stay near the plaza and hold all three waves.',
-    done: 'We held! All of us, together. I saw the other divers form up on you without anyone asking. Do you understand what you are to them? Proof that this place can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
-    sys: '“Plaza integrity: held. The Lattice has flagged record 10,001 as an error to be corrected.”',
-    beat: 'Crosses kept vanishing from the ledger, and the city answered by throwing a raid at the plaza in broad daylight. You held all three waves with the other divers beside you. The Lattice has now marked you as an error to correct.' },
+    offer: 'Something is wrong with the ledger. Since you came, three crosses have gone. Three people remembered their own names this week! And the city has noticed. A gate is swelling in daylight, out west past the ring road. I think it means to stop you before you reach the bell. I sell snacks, friend. Ilsa cannot be everywhere. When it breaks, at noon, hold them at the Gate so nothing gets near the city.',
+    wait: 'It breaks at midday. Get to the Gate west of the city and hold all three waves.',
+    done: 'We held! All of us, together. I saw the other heroes form up on you without anyone asking. Do you understand what you are to them? Proof that this place can be made to give something back. Go and see Ilsa. She has been sharpening her sword all morning.',
+    sys: '“Gate sealed. City untouched. The Lattice has flagged record 10,001 as an error to be corrected.”',
+    beat: 'Crosses kept vanishing from the ledger, and the city answered by tearing a gate open west of the city in broad daylight. You held all three waves with the other heroes beside you. The Lattice has now marked you as an error to correct.' },
   { id: 's10', ch: 10, from: 'ilsa', title: 'The Hollow’s Bell', t: 'boss', key: 'hollow', n: 1, goal: 'Ring the bell and defeat the Hollow', xp: 220, gift: [['iron', 4], ['essence', 4], ['tonic', 2]],
-    offer: 'I rang that bell once with five friends, and for thirty days I have stood beside it telling new divers “not yet.” I am done saying it. You grow when none of us can. The ledger gives names back when you are near. If the Hollow is made of my crew, putting it down is the only way they rest. Ring the bell. I will be on your left.',
+    offer: 'I rang that bell once with five friends, and for thirty days I have stood beside it telling new heroes “not yet.” I am done saying it. You grow when none of us can. The ledger gives names back when you are near. If the Hollow is made of my crew, putting it down is the only way they rest. Ring the bell. I will be on your left.',
     wait: 'Dodge the slam. Mind the green orbs. Bring your party. Ring it when you are ready.',
     done: 'It is down. And when it broke, I heard them. All five. Corin laughed. Pell says five crosses are gone from the first page. The gate is open, Unwritten. Ninety-nine floors above this one. I am staying to hold Aozora, so there is a home to come back to. Climb.',
     sys: '“Floor 1 of 100: cleared. Five records restored. The Lattice is now looking for you. Climb before it finds a way to close the Margin.”',
@@ -2780,23 +2782,23 @@ const STORY = [
     sys: '“Anchor four restored: record 0412, sibling. Status of 0412: faded. Location: this floor.”',
     beat: 'You took an ember wisp as a companion, and watching it follow you gave Vara her fourth knot back: she had a younger sister, and her sister was in the dive too.' },
   { id: 's16', ch: 16, from: 'vara', title: 'The Kiln', n: 1, val: () => (P.stats.trialBest || {})[2] ? 1 : 0, goal: 'Clear the Kiln trial on Floor 2', xp: 190, gift: [['cinder', 3], ['iron', 3]],
-    offer: 'There is a ring of stones on this floor that I have never gone near. I told myself it was sense. It was not sense. Every time I walk that way something in me says “not there, do not look there.” You said the Barrow’s warden carried a dead man’s shield. Go into the Kiln. Look at what comes out last. Please.',
+    offer: 'There is a ring of stones on this floor that I have never gone near. I told myself it was sense. It was not sense. Every time I walk that way something in me says “not there, do not look there.” You said the Barrow’s keeper carried a dead man’s shield. Go into the Kiln. Look at what comes out last. Please.',
     wait: 'The Kiln is pinned on your map. Four waves, and you cannot leave the ring.',
-    done: 'A launch tag. Diver 0412. Give it here. Maren. Her name is Maren, she is nine years younger than me, and she followed me into this because I said it would be fun. The Tyrant was wearing her. Then she is in the Stag as well. Tell me how to ring that bell.',
-    sys: '“Record 0412 partly recovered. The remainder is held by the floor warden. The Lattice is watching this conversation.”',
-    beat: 'The Kiln Tyrant dropped a launch tag: diver 0412, Maren, Vara’s younger sister, who followed her into the dive. The rest of her is held inside the Cinder Stag.' },
+    done: 'A launch tag. Hero 0412. Give it here. Maren. Her name is Maren, she is nine years younger than me, and she followed me into this because I said it would be fun. The Tyrant was wearing her. Then she is in the Stag as well. Tell me how to ring that bell.',
+    sys: '“Record 0412 partly recovered. The remainder is held by the floor keeper. The Lattice is watching this conversation.”',
+    beat: 'The Kiln Tyrant dropped a launch tag: hero 0412, Maren, Vara’s younger sister, who followed her into the dive. The rest of her is held inside the Cinder Stag.' },
   { id: 's17', ch: 17, from: 'vara', title: 'Plate and Promise', n: 1, val: () => P.plate ? 1 : 0, goal: 'Forge the Cinderplate', xp: 160, gift: [['tonic', 2], ['ember', 4]],
     offer: 'The Stag sets the ground on fire and stands in it. I have watched it from the ridge for a month. Nobody fights it without cinderite on their chest. You need a Cinderplate: cinderite from the black crags, hide, iron. I will not let you ring that bell in a coat. I have lost enough people to being in a hurry.',
     wait: 'Cinderite is the black rock with red veins on the crags. The Cinderplate is in the Craft tab.',
     done: 'It fits. A drawing came up through the gate this morning, by the way, with your name on the outside. From an old man called Bram. A hall, with beds. He writes: “For the ones who come back. Tell her there is room.” I do not know him. I think I would like to.',
     sys: '“Protection acquired. Message relayed between floors by hand, outside the Lattice. It cannot read paper.”',
     beat: 'Vara would not let you face the Stag without a Cinderplate. While you forged it, a drawing arrived from Bram on Floor 1: a hall with beds, “for the ones who come back”.' },
-  { id: 's18', ch: 18, from: 'vara', raid: true, title: 'Embers at Noon', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the Floor 2 camp from a raid (midday)', xp: 170, gift: [['tonic', 2], ['cinder', 2]],
-    offer: 'The air has gone tight. You feel it? The same as before the boars learned to drill. Downstairs it sent wolves at the camp when you got close to the bell. It will do the same here, and this camp is six tired people and a forge. Stand with us at noon.',
-    wait: 'They come at midday. Stay by the camp and break all three waves.',
+  { id: 's18', ch: 18, from: 'vara', raid: true, title: 'Embers at Noon', n: 1, cnt: () => P.stats.raids || 0, goal: 'Defend the Floor 2 outpost in a gate break (midday)', xp: 170, gift: [['tonic', 2], ['cinder', 2]],
+    offer: 'The air has gone tight. You feel it? The same as before the boars learned to drill. Downstairs it sent wolves at the outpost when you got close to the bell. It will do the same here, and this outpost is six tired people and a forge. Stand with us at noon.',
+    wait: 'They come at midday. Stay by the outpost and break all three waves.',
     done: 'They broke. And you heard it too, at the end? Not the violet one. The big voice. It has not spoken since launch night and it used your number. “Record ten thousand and one. Stop.” It is afraid of you. Good. So am I, a little.',
     sys: 'The Lattice, aloud, to you alone: “Record 10,001. Stop.” And beneath it in violet, quickly: “Do not.”',
-    beat: 'The floor threw a raid at the Floor 2 camp and you broke it. Then the Lattice spoke to you directly for the first time since launch night: “Record 10,001. Stop.” The Margin answered underneath: “Do not.”' },
+    beat: 'The floor threw a gate break at the Floor 2 outpost and you broke it. Then the Lattice spoke to you directly for the first time since launch night: “Record 10,001. Stop.” The Margin answered underneath: “Do not.”' },
   { id: 's19', ch: 19, from: 'vara', title: 'The Ember Bell', t: 'boss', key: 'stag', n: 1, goal: 'Ring the Ember Bell and defeat the Cinder Stag', xp: 280, gift: [['cinder', 4], ['iron', 4], ['tonic', 2]],
     offer: 'I walked past a bell for a month because I was alone and capped and I had decided that was the same as being careful. I am not alone now. Ring it. When the Stag charges, step aside late, as late as you dare. And if you hear a girl’s voice when it breaks, tell me what she says, because I may not be able to hear anything at all.',
     wait: 'Sidestep the charge, stay off the burning ground, and bring your party.',
@@ -2815,19 +2817,19 @@ const STORY = [
     wait: 'Light a fire, or build a roof. Wait for dawn. The fen wolves will test you.',
     done: 'Dawn on Floor 3. The first one anybody has seen. It is grey and it smells of the sea and I think it is the most beautiful thing I have ever looked at.',
     sys: '“Floor 3 of 100: occupied. This floor was not expected to be reached before day 400. The Lattice is rewriting its rules in response.”',
-    beat: 'Wren, one of the quiet faded wanderers from Aozora, remembered her own name the night the Hollow broke and followed you through the gate. On Tidewood, a drowned forest no diver had ever reached, you survived the first night anyone had spent there.' },
-  { id: 's22', ch: 22, from: 'wren', title: 'First Camp', n: 3, val: () => (homeBed() ? 1 : 0) + (walls.some(w => w.piece === 'chest' && !w.gone) ? 1 : 0) + (fires.length ? 1 : 0), goal: 'Build a bed, a chest and a fire on Floor 3', xp: 220, gift: [['wood', 10], ['hide', 3]],
-    offer: 'Bram told everyone that a bed and a fire are how you stay yourself. I believed him without ever having either. On this floor there is nothing. No shrine, no camp, no roll. Build the first. A bed, a chest for what you carry, and a fire. I will tell the others where it is.',
+    beat: 'Wren, one of the quiet faded wanderers from Aozora, remembered her own name the night the Hollow broke and followed you through the gate. On Tidewood, a drowned forest no hero had ever reached, you survived the first night anyone had spent there.' },
+  { id: 's22', ch: 22, from: 'wren', title: 'First Outpost', n: 3, val: () => (homeBed() ? 1 : 0) + (walls.some(w => w.piece === 'chest' && !w.gone) ? 1 : 0) + (fires.length ? 1 : 0), goal: 'Build a bed, a chest and a fire on Floor 3', xp: 220, gift: [['wood', 10], ['hide', 3]],
+    offer: 'Bram told everyone that a bed and a fire are how you stay yourself. I believed him without ever having either. On this floor there is nothing. No shrine, no outpost, no roll. Build the first. A bed, a chest for what you carry, and a fire. I will tell the others where it is.',
     wait: 'BUILD has the bed and the chest. The fire is in Craft. Put them together, by the gate.',
-    done: 'There. There it is. A camp. Three of the quiet ones came up the gate while you were building, and two of them said their names out loud the moment they saw the fire. Bram was right. He is always right, the old fraud.',
+    done: 'There. There it is. A outpost. Three of the quiet ones came up the gate while you were building, and two of them said their names out loud the moment they saw the fire. Bram was right. He is always right, the old fraud.',
     sys: '“Anchor set on Floor 3. Faded records arriving: 3. Records restored on arrival: 2.”',
-    beat: 'You built the first camp on Floor 3: a bed, a chest and a fire. Three faded wanderers climbed up after you, and two of them spoke their names aloud the moment they saw the firelight.' },
+    beat: 'You built the first outpost on Floor 3: a bed, a chest and a fire. Three faded wanderers climbed up after you, and two of them spoke their names aloud the moment they saw the firelight.' },
   { id: 's23', ch: 23, from: 'wren', title: 'The Lattice Moves', t: 'hunt', key: 'shade', n: 4, goal: 'Banish 4 drowned shades (night)', xp: 240, gift: [['essence', 4]],
-    offer: 'Last night the fires went low. Not out. Low. As if something leaned on them. And the shades came up out of the water wearing wet clothes from outside: a raincoat, a school blazer. The Lattice is not just sending monsters any more. It is sending what it has kept. Put four of them to rest before they reach the camp.',
+    offer: 'Last night the fires went low. Not out. Low. As if something leaned on them. And the shades came up out of the water wearing wet clothes from outside: a raincoat, a school blazer. The Lattice is not just sending monsters any more. It is sending what it has kept. Put four of them to rest before they reach the outpost.',
     wait: 'They rise from the water after dusk. Fight near your fire.',
     done: 'The blazer had a name tag. I read it to the shade before you cut it down, and it stopped, and it listened. I think they can still hear their names.',
     sys: '“The Lattice has lowered light on Floor 3 by 12%. The Margin cannot raise it. But it can tell you: names still reach them.”',
-    beat: 'The Lattice began to dim the fires and send up drowned shades dressed in clothes from outside: what it has kept of faded divers. Wren read one its name tag, and it stopped to listen.' },
+    beat: 'The Lattice began to dim the fires and send up drowned shades dressed in clothes from outside: what it has kept of faded heroes. Wren read one its name tag, and it stopped to listen.' },
   { id: 's24', ch: 24, from: 'wren', title: 'Copy of a Copy', n: 1, cnt: () => P.stats.rares || 0, goal: 'Defeat a rare creature (marked ★)', xp: 260, gift: [['iron', 4], ['tonic', 2]],
     offer: 'There is something in the reeds that fights like you. It dashes when you dash. It cuts in threes. I watched it from the treeline and I nearly called your name at it. The floor is learning you. Find the gold-marked one and put it down before it learns any more.',
     wait: 'Rare creatures glow and show on the map. They hit harder and live longer.',
@@ -2835,11 +2837,11 @@ const STORY = [
     sys: '“Pattern 10,001 partially copied. The copy is capped. You are not. The Lattice cannot copy what is still growing.”',
     beat: 'A rare creature in the reeds fought with your own moves. The floor had begun to copy you, but the copy was capped and could not learn. That difference is the one thing the Lattice cannot steal.' },
   { id: 's25', ch: 25, from: 'nettle', title: 'Nettle’s Recipe', t: 'deliver', key: 'cooked', n: 6, goal: 'Bring Nettle 6 cooked meals (Floor 1)', xp: 240, gift: [['berry', 6], ['essence', 3]],
-    offer: 'Sit down. I have something to confess, and I would rather do it over a pot. The Margin did not first write to me after you came. It wrote to me on day one. It said: “Feed the camp. Wait for the late one.” I have been cooking and waiting for forty days and I never told anyone, because who would believe a cook? Bring me six meals for the new camp upstairs. I want to send them with you.',
+    offer: 'Sit down. I have something to confess, and I would rather do it over a pot. The Margin did not first write to me after you came. It wrote to me on day one. It said: “Feed the outpost. Wait for the late one.” I have been cooking and waiting for forty days and I never told anyone, because who would believe a cook? Bring me six meals for the new outpost upstairs. I want to send them with you.',
     wait: 'Six cooked meals. Meat or fish, cooked at a fire.',
     done: 'Six. Take them up to Wren. And take this too: it is the only recipe I remember from home. My mother’s. I wrote it down the day I arrived so the tower could not have it. Now I am giving it to you, so it is in two places.',
     sys: '“Record 0207 (Nettle) has shared an anchor freely. Anchors given away are not lost. They are doubled.”',
-    beat: 'Nettle confessed that the Margin first wrote to her on day one: “Feed the camp. Wait for the late one.” She sent six meals up to the new camp and gave you her mother’s recipe, so it would live in two places.' },
+    beat: 'Nettle confessed that the Margin first wrote to her on day one: “Feed the outpost. Wait for the late one.” She sent six meals up to the new outpost and gave you her mother’s recipe, so it would live in two places.' },
   { id: 's26', ch: 26, from: 'wren', title: 'The Third Page', n: 3, cnt: () => P.stats.fish || 0, goal: 'Fish 3 times in the Tidewood water', xp: 260, gift: [['cfish', 3], ['essence', 3]],
     offer: 'Something keeps knocking against the pier stones at night. A bottle, I think, sealed with wax. It drifts in close and then the tide takes it back. Fish the water here. Patiently. The tide gives back what it takes if you are patient enough. Everything up here does, it turns out.',
     wait: 'Take a rod to the water and cast. Reel when it bites. Rain makes them bite sooner.',
@@ -2847,36 +2849,36 @@ const STORY = [
     sys: 'The third page, in a bottle the tide gave up: “I built a door for one extra, so that one could hold it open for the rest. If you are reading this, I could not hold it myself.”',
     beat: 'Fishing the Tidewood shallows, you landed a wax-sealed bottle. The third page: “I built a door for one extra, so that one could hold it open for the rest. If you are reading this, I could not hold it myself.” The Author is inside the tower too.' },
   { id: 's27', ch: 27, from: 'ilsa', title: 'Ilsa Climbs', n: 1, val: () => (P.stats.trialBest || {})[3] ? 1 : 0, goal: 'Clear the Sump trial on Floor 3', xp: 300, gift: [['iron', 4], ['tonic', 2]],
-    offer: 'I have stood by that bell for forty days. Bram is holding the camp. Pell has more names coming back than going. Nettle is cooking for two floors. Nobody here needs a guard who says “not yet” any more. I am coming up. There is a pit on your floor that eats people. We clear it together, and then I will have done one thing since the bell that I am not ashamed of.',
+    offer: 'I have stood by that bell for forty days. Bram is holding the outpost. Pell has more names coming back than going. Nettle is cooking for two floors. Nobody here needs a guard who says “not yet” any more. I am coming up. There is a pit on your floor that eats people. We clear it together, and then I will have done one thing since the bell that I am not ashamed of.',
     wait: 'The Sump is pinned on the Floor 3 map. Bring a full party.',
     done: 'We did it. I did it. My arm moved faster at the end than it has since day twenty. Did you see that? Being near you, I mean. My numbers moved. Only a little. But they moved.',
     sys: '“Record 0002 (Ilsa): cap loosened by proximity to 10,001. The cap is a hand held out flat. You have made it tremble.”',
     beat: 'Ilsa left the bell for the first time in forty days and came up to clear the Sump with you. By the end she was growing again, only a little. Standing near you loosens the cap.' },
   { id: 's28', ch: 28, from: 'bram', title: 'Bram’s Hall', n: 30, cnt: () => P.stats.walls || 0, goal: 'Place 30 building pieces', xp: 300, gift: [['wood', 15], ['stone', 10]],
-    offer: 'The hall. The one I sent Vara the drawing of. It is half up, and I am one old man with a hammer. Every faded diver who sleeps in it wakes knowing one more thing about themselves: a pet’s name, a bus route. I have tested it. Help me finish it. Build anything, anywhere, thirty pieces. A hall is not one building. It is everyone building.',
+    offer: 'The hall. The one I sent Vara the drawing of. It is half up, and I am one old man with a hammer. Every faded hero who sleeps in it wakes knowing one more thing about themselves: a pet’s name, a bus route. I have tested it. Help me finish it. Build anything, anywhere, thirty pieces. A hall is not one building. It is everyone building.',
     wait: 'Any piece from BUILD counts, on any floor.',
     done: 'Thirty. The hall is finished, and you built half of it without being in it. I remember now. I was not an architect. I taught children to draw stairs. I was a teacher. I think I like that better.',
     sys: '“Record 0017 (Bram) anchor restored: teacher. Shared anchors on Floor 1: 112.”',
     beat: 'You placed thirty pieces across the floors and Bram’s hall was finished. Those who sleep there wake knowing one more thing. Bram remembered he was never an architect: he was a teacher who taught children to draw stairs.' },
-  { id: 's29', ch: 29, from: 'wren', title: 'The Tide Warden', n: 1, cnt: () => P.stats.tides || 0, goal: 'Ring the Tide Bell and defeat the Tide Warden', xp: 380, gift: [['iron', 6], ['essence', 6], ['tonic', 3]],
-    offer: 'The bell on this floor rings by itself at low tide. Every time it does, something huge turns over under the water. The shades said, when I read them their names, that forty of them went into it. Forty. It wears their faces like scales. Ring it on purpose, while the camp is strong, and let them out.',
+  { id: 's29', ch: 29, from: 'wren', title: 'The Tide Keeper', n: 1, cnt: () => P.stats.tides || 0, goal: 'Ring the Tide Bell and defeat the Tide Keeper', xp: 380, gift: [['iron', 6], ['essence', 6], ['tonic', 3]],
+    offer: 'The bell on this floor rings by itself at low tide. Every time it does, something huge turns over under the water. The shades said, when I read them their names, that forty of them went into it. Forty. It wears their faces like scales. Ring it on purpose, while the outpost is strong, and let them out.',
     wait: 'Ring the Tide Bell. Bring your party and plenty of food.',
     done: 'Forty faces. I watched each one come loose and float up like bubbles. And they were not afraid. They were looking for someone to say their names. Ilsa and I stood on the shore and read from Pell’s ledger until our throats hurt. Every one.',
     sys: '“Floor 3 of 100: cleared. Forty records restored. Returned now outnumber lost on the first page of the ledger.”',
-    beat: 'You rang the Tide Bell and broke the Tide Warden, which wore forty drowned divers like scales. As each face came loose, Wren and Ilsa read its name aloud from Pell’s ledger.' },
-  { id: 's30', ch: 30, from: 'pell', title: 'Half the Ledger', n: 1, val: () => repRank() >= 3 ? 1 : 0, goal: 'Reach camp standing: Honoured', xp: 400, gift: [['tonic', 4], ['coin', 50]],
-    offer: 'I need you to do the most boring thing in the world for me. Be known. Be the one the camp trusts with its keys and its children and its last tonic. Get your standing to Honoured. I will explain when you get there. It is a shopkeeper’s reason, which is to say it is the real one.',
-    wait: 'Quests, jobs, trials and raids raise your standing. MENU → Status shows how close you are.',
-    done: 'Here it is. My reason. I counted last night, twice. More names returned than lost. More than half the ledger. The camp has stopped saying “if we get out”. They say “when”. Every one of them. The Lattice can dim fires and copy swords. It cannot do anything about “when”.',
+    beat: 'You rang the Tide Bell and broke the Tide Keeper, which wore forty drowned heroes like scales. As each face came loose, Wren and Ilsa read its name aloud from Pell’s ledger.' },
+  { id: 's30', ch: 30, from: 'pell', title: 'Half the Ledger', n: 1, val: () => repRank() >= 3 ? 1 : 0, goal: 'Reach agency standing: Honoured', xp: 400, gift: [['tonic', 4], ['coin', 50]],
+    offer: 'I need you to do the most boring thing in the world for me. Be known. Be the one the outpost trusts with its keys and its children and its last tonic. Get your standing to Honoured. I will explain when you get there. It is a shopkeeper’s reason, which is to say it is the real one.',
+    wait: 'Quests, jobs, trials and gate breaks raise your standing. MENU → Status shows how close you are.',
+    done: 'Here it is. My reason. I counted last night, twice. More names returned than lost. More than half the ledger. The outpost has stopped saying “if we get out”. They say “when”. Every one of them. The Lattice can dim fires and copy swords. It cannot do anything about “when”.',
     sys: '“Act III complete. Returned: 5,112. Lost: 4,889. The Lattice has stopped treating 10,001 as an error. It now treats you as a threat.”',
-    beat: 'You became Honoured at the camp. Pell counted: more than half the ledger now stands in the “returned” column. The camp stopped saying “if we get out” and started saying “when”. End of Act III.' },
+    beat: 'You became Honoured at the agency. Pell counted: more than half the ledger now stands in the “returned” column. The outpost stopped saying “if we get out” and started saying “when”. End of Act III.' },
   // ---- Act IV · The Error (Floor 4, Glassreach) ----
   { id: 's31', ch: 31, from: 'sable', title: 'Correction', t: 'hunt', key: 'shade', n: 5, goal: 'Destroy 5 Lattice sentinels on Floor 4', xp: 340, gift: [['essence', 4], ['tonic', 2]],
-    offer: 'Stand still. Let me read you. Yes, you are the one the glass keeps writing about. I am Sable. I came up here alone on day thirty because the Lattice was quietest here, and I wanted to hear it think. Since the Tide Warden fell, it has stopped thinking and started doing. Those white figures on the flats are not monsters. They are correction. They walk past every diver on this floor and they are looking for you. Break five before they find the camp.',
+    offer: 'Stand still. Let me read you. Yes, you are the one the glass keeps writing about. I am Sable. I came up here alone on day thirty because the Lattice was quietest here, and I wanted to hear it think. Since the Tide Keeper fell, it has stopped thinking and started doing. Those white figures on the flats are not monsters. They are correction. They walk past every hero on this floor and they are looking for you. Break five before they find the outpost.',
     wait: 'The sentinels are the pale, faceless shades. They walk by day too.',
-    done: 'Five. Did you see their hands? Blank tags, every one, tied at the wrist. They were divers once. The Lattice wiped them so clean that not even the ledger could hold them.',
+    done: 'Five. Did you see their hands? Blank tags, every one, tied at the wrist. They were heroes once. The Lattice wiped them so clean that not even the ledger could hold them.',
     sys: '“Correction units dispatched: 400. Target: record 10,001. The Margin cannot stop them. It can count them for you.”',
-    beat: 'On Floor 4, Glassreach, Sable the glass-reader showed you the Lattice’s sentinels: white, faceless figures that ignore every diver but you. Each wore a blank tag. They were divers once, wiped clean.' },
+    beat: 'On Floor 4, Glassreach, Sable the glass-reader showed you the Lattice’s sentinels: white, faceless figures that ignore every hero but you. Each wore a blank tag. They were heroes once, wiped clean.' },
   { id: 's32', ch: 32, from: 'sable', title: 'Unwritten Twice', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on Floor 4', xp: 320, gift: [['cooked', 4], ['iron', 3]],
     offer: 'Tonight the Lattice will try to wipe you the way it wiped them. I can read it in the glass: your record, highlighted, waiting. If you are only in the Lattice, you will wake tomorrow as a sentinel. But you are not only in the Lattice, are you? You are in an old trader’s book, in his hand, in his ink. Survive the night. Let us find out if paper is stronger than glass.',
     wait: 'Survive until dawn on Floor 4. Stay by a fire; the sentinels come thick after dark.',
@@ -2892,15 +2894,15 @@ const STORY = [
   { id: 's34', ch: 34, from: 'vara', title: 'Vara’s Last Knot', t: 'deliver', key: 'cfish', n: 3, goal: 'Bring Vara 3 grilled fish (Floor 2)', xp: 320, gift: [['cinder', 4], ['ember', 4]],
     offer: 'Sit. I have been remembering. Not knots: whole days. Maren and I used to grill fish on a balcony. Bring me three, grilled, and sit with me while I eat, because I am about to tell you something I saw on launch night, and I need to be eating something ordinary while I say it.',
     wait: 'Catch fish on Floor 1 or 3 and grill them at a fire. Bring three.',
-    done: 'Launch night. Before the exit went grey, I looked up, the way you do in a new game, and right at the top of the tower there was a figure standing at a window. Diver number one. The first name on the list. They were waving. Not hello. Waving us back.',
+    done: 'Launch night. Before the exit went grey, I looked up, the way you do in a new game, and right at the top of the tower there was a figure standing at a window. Hero number one. The first name on the list. They were waving. Not hello. Waving us back.',
     sys: '“Record 0411 (Vara) has recovered a memory of record 0001. Record 0001 is not in the Lattice. Record 0001 is the Margin.”',
-    beat: 'Over grilled fish, Vara remembered launch night: a figure at the top of the tower, diver 0001, waving the divers back. The Margin confirmed it: diver 0001 is the Margin.' },
+    beat: 'Over grilled fish, Vara remembered launch night: a figure at the top of the tower, hero 0001, waving the heroes back. The Margin confirmed it: hero 0001 is the Margin.' },
   { id: 's35', ch: 35, from: 'nettle', title: 'The Fourth Page', n: 6, val: () => Math.max(0, ...Object.values(P.stats.caches || {}).map(l => l.length)), goal: 'Find all 6 hidden caches on one floor', xp: 380, gift: [['essence', 6], ['tonic', 2]],
     offer: 'The Margin wrote me a whole sentence this morning, which it has never done. It said: “On one floor, all six. Then she will know my name.” She meant you. I think. It writes very badly when it is tired. Find all six chests on any one floor.',
     wait: 'Six caches per floor, off the paths. The Status menu counts what you have found.',
-    done: 'The fourth page. Read it slowly. “My name was Ada Quill. I designed the tower and I went in first, to be sure it was safe. It was not. I am fading. I wrote the Margin so I could keep talking after I forget how. I built a seat for one more diver than I sold. Thank you for sitting in it.”',
-    sys: 'The fourth page: “My name was Ada Quill. I designed the tower and went in first. I am fading. I built a seat for one more diver than I sold. Thank you for sitting in it.”',
-    beat: 'With all six caches on one floor found, the fourth page named the Author: Ada Quill, who designed the tower, went in first, and is fading. She wrote the Margin to keep talking after she forgot how, and built a seat for one more diver than she sold.' },
+    done: 'The fourth page. Read it slowly. “My name was Ada Quill. I designed the tower and I went in first, to be sure it was safe. It was not. I am fading. I wrote the Margin so I could keep talking after I forget how. I built a seat for one more hero than I sold. Thank you for sitting in it.”',
+    sys: 'The fourth page: “My name was Ada Quill. I designed the tower and went in first. I am fading. I built a seat for one more hero than I sold. Thank you for sitting in it.”',
+    beat: 'With all six caches on one floor found, the fourth page named the Author: Ada Quill, who designed the tower, went in first, and is fading. She wrote the Margin to keep talking after she forgot how, and built a seat for one more hero than she sold.' },
   { id: 's36', ch: 36, from: 'sable', title: 'Sentinel Hunt', n: 10, cnt: () => P.stats.sentinels || 0, goal: 'Destroy 10 more Lattice sentinels', xp: 400, gift: [['iron', 5], ['essence', 6]],
     offer: 'Four hundred sentinels and they all carry blank tags. I have been collecting the tags. Ten more, and I will have enough to try something that a glass-reader has no business trying. Go. Break ten.',
     wait: 'Sentinels walk Floor 4 at all hours, thickest after dark.',
@@ -2910,15 +2912,15 @@ const STORY = [
   { id: 's37', ch: 37, from: 'pell', title: 'Write Them Back', t: 'deliver', key: 'essence', n: 10, goal: 'Bring Pell 10 essence to make tag-ink (Floor 1)', xp: 400, gift: [['tonic', 3], ['coin', 60]],
     offer: 'Sable sent the tags down with Wren. Twenty of them, blank as eggs. Slime ink will not take on Lattice glass. I need something brighter. Essence, ground fine. Ten of it. Then I will sit up all night with the ledger and match handwriting to faces until every tag has a name on it.',
     wait: 'Essence drops from shades and sentinels, and from bosses.',
-    done: 'Twenty names. I wrote the last one at dawn with my hand shaking. Wren took them up. Sable just sent word: twenty sentinels on the flats stopped, turned around, and walked into the Floor 4 camp holding out their wrists. They want their tags. They want their names.',
-    sys: '“Twenty correction units have left the Lattice’s control. They are not sentinels now. They are divers.”',
-    beat: 'Pell ground essence into ink and wrote twenty names on twenty blank tags. On Floor 4, twenty sentinels laid down their weapons and walked into camp, holding out their wrists for their names.' },
-  { id: 's38', ch: 38, from: 'sable', raid: true, title: 'The Siege', n: 2, cnt: () => P.stats.raids || 0, goal: 'Defend the camp from 2 raids', xp: 440, gift: [['tonic', 4], ['iron', 5]],
-    offer: 'The Lattice has done the arithmetic. If names keep coming back at this rate, it loses the count in thirty days. So it is going to try the one thing it has not tried: every camp, every floor, all at once. Ilsa holds Aozora. Vara holds Cinderfall. Wren holds Tidewood. This camp is ours. Hold it twice.',
-    wait: 'Raids come at midday. Hold two, here or on any floor.',
-    done: 'Every camp held. Every one. Ilsa sent word with a wanderer whose name is Tomas, which he told us himself, twice, laughing. The Lattice has nothing left to throw but itself.',
-    sys: '“All camps intact. The Lattice has one tactic remaining: it has made a copy of 10,001 and placed it behind the Glass Bell.”',
-    beat: 'The Lattice attacked every camp on every floor at once. Every one held. Its last move: a capped copy of you, waiting behind the Glass Bell.' },
+    done: 'Twenty names. I wrote the last one at dawn with my hand shaking. Wren took them up. Sable just sent word: twenty sentinels on the flats stopped, turned around, and walked into the Floor 4 outpost holding out their wrists. They want their tags. They want their names.',
+    sys: '“Twenty correction units have left the Lattice’s control. They are not sentinels now. They are heroes.”',
+    beat: 'Pell ground essence into ink and wrote twenty names on twenty blank tags. On Floor 4, twenty sentinels laid down their weapons and walked into outpost, holding out their wrists for their names.' },
+  { id: 's38', ch: 38, from: 'sable', raid: true, title: 'The Siege', n: 2, cnt: () => P.stats.raids || 0, goal: 'Hold 2 gate breaks', xp: 440, gift: [['tonic', 4], ['iron', 5]],
+    offer: 'The Lattice has done the arithmetic. If names keep coming back at this rate, it loses the count in thirty days. So it is going to try the one thing it has not tried: every outpost, every floor, all at once. Ilsa holds Aozora. Vara holds Cinderfall. Wren holds Tidewood. This outpost is ours. Hold it twice.',
+    wait: 'Gate breaks come at midday. Hold two, here or on any floor.',
+    done: 'Every outpost held. Every one. Ilsa sent word with a wanderer whose name is Tomas, which he told us himself, twice, laughing. The Lattice has nothing left to throw but itself.',
+    sys: '“All outposts intact. The Lattice has one tactic remaining: it has made a copy of 10,001 and placed it behind the Glass Bell.”',
+    beat: 'The Lattice attacked every outpost on every floor at once. Every one held. Its last move: a capped copy of you, waiting behind the Glass Bell.' },
   { id: 's39', ch: 39, from: 'sable', title: 'The Mirror', n: 1, cnt: () => P.stats.mirrors || 0, goal: 'Ring the Glass Bell and defeat the Mirror', xp: 520, gift: [['iron', 8], ['essence', 8], ['tonic', 3]],
     offer: 'It is you. Your scarf, your stance, your arts. It has everything you had at the moment the Lattice copied you, and it can never have anything more. You have grown since then. You have friends since then. Ring the bell and show it the difference.',
     wait: 'Ring the Glass Bell on Floor 4. It knows your moves as they were. Use new ones.',
@@ -2945,11 +2947,11 @@ const STORY = [
     sys: '“Party of four at the top of the tower. The Lattice was not built to count this.”',
     beat: 'At the top you met Ada Quill herself: the Author, half faded, who came up alone and has been forgetting ever since. She asked you not to stay alone, and you brought a party of four up the stair.' },
   { id: 's43', ch: 43, from: 'ada', title: 'The Long Night', n: 1, cnt: () => P.stats.nights || 0, goal: 'Survive a night on the Spire', xp: 520, gift: [['cooked', 5], ['essence', 5]],
-    offer: 'Night up here is not like the floors. The Lattice does not send wolves. It sends itself: wardens made of light that put out fires just by standing near them. I have survived every night for a year by sitting very still and remembering things out loud. Tonight we do it together.',
-    wait: 'Survive until dawn on the Spire. The wardens come out of the light after dark.',
+    offer: 'Night up here is not like the floors. The Lattice does not send wolves. It sends itself: sentries made of light that put out fires just by standing near them. I have survived every night for a year by sitting very still and remembering things out loud. Tonight we do it together.',
+    wait: 'Survive until dawn on the Spire. The sentries come out of the light after dark.',
     done: 'Dawn. I remembered eleven things last night because you kept asking me questions. Eleven! My mother’s kitchen. The name of my first program. The colour of the launch-night sky. You are a better anchor than a bed.',
     sys: '“Record 0001: eleven anchors restored overnight. Source: conversation.”',
-    beat: 'You survived a night on the Spire with Ada while the Lattice’s wardens put out the fires. She remembered eleven things just by talking with you.' },
+    beat: 'You survived a night on the Spire with Ada while the Lattice’s sentries put out the fires. She remembered eleven things just by talking with you.' },
   { id: 's44', ch: 44, from: 'ada', title: 'The Fifth Page', n: 3, val: () => ((P.stats.caches || {})[5] || []).length, goal: 'Find 3 hidden caches on the Spire', xp: 540, gift: [['essence', 6], ['iron', 6]],
     offer: 'I hid the last page up here, in pieces, so the Lattice could never read it all at once. Three chests in the garden. I cannot find them any more. I can see them. My hands slide off. Will you?',
     wait: 'Three caches, off the paths of the garden.',
@@ -2968,18 +2970,18 @@ const STORY = [
     done: 'It spoke before it broke. Did you hear it? “Nobody leaves while anyone is lost.” And then, very quietly: “How many are lost?” It is asking. It has never asked before.',
     sys: '“The Lattice has queried the count for the first time since launch. Lost: 1,204. Returned: 8,796. It does not know what to do with a number that goes down.”',
     beat: 'You broke the Lattice’s Herald. Its last words repeated the rule, then asked, for the first time ever, how many were still lost.' },
-  { id: 's47', ch: 47, from: 'pell', title: 'Every Cross', n: 1, val: () => repRank() >= 4 ? 1 : 0, goal: 'Reach camp standing: Champion', xp: 620, gift: [['coin', 120], ['tonic', 4]],
-    offer: 'Twelve hundred crosses left. You cannot find them one at a time, friend; there is not time. But the wanderers follow whoever the camps trust most, and the faded follow the wanderers. Be the Champion of every fire in this tower, and they will all come to you on their own.',
-    wait: 'Raise your camp standing to Champion: quests, jobs, trials and raids.',
+  { id: 's47', ch: 47, from: 'pell', title: 'Every Cross', n: 1, val: () => repRank() >= 4 ? 1 : 0, goal: 'Reach agency standing: Champion', xp: 620, gift: [['coin', 120], ['tonic', 4]],
+    offer: 'Twelve hundred crosses left. You cannot find them one at a time, friend; there is not time. But the wanderers follow whoever the outposts trust most, and the faded follow the wanderers. Be the Champion of every fire in this tower, and they will all come to you on their own.',
+    wait: 'Raise your agency standing to Champion: quests, jobs, trials and gate breaks.',
     done: 'They came. All night they came up the gate, the quiet ones, sitting down by the fire one by one and saying their names to whoever was nearest. I ran out of ink at three in the morning and Nettle brought soot. There is not one cross left in this book. Not one.',
     sys: '“Lost: 0. Returned: 10,000. Record 10,001: present.”',
-    beat: 'You became Champion of the camps, and the faded came to you on their own, saying their names by the fire. By dawn there was not one cross left in Pell’s ledger.' },
-  { id: 's48', ch: 48, from: 'ada', title: 'Floor One Hundred', t: 'hunt', key: 'shade', n: 6, goal: 'Break 6 Lattice wardens on the Spire', xp: 640, gift: [['iron', 8], ['essence', 8]],
-    offer: 'Nobody is lost. So by its own rule the Lattice should open the door. It has not. It is checking. It sends its wardens to count us again and again because the number is too good and it does not trust it. Break the wardens. Make it stop counting and look.',
-    wait: 'The wardens walk the Spire, most after dark.',
+    beat: 'You became Champion of the outposts, and the faded came to you on their own, saying their names by the fire. By dawn there was not one cross left in Pell’s ledger.' },
+  { id: 's48', ch: 48, from: 'ada', title: 'Floor One Hundred', t: 'hunt', key: 'shade', n: 6, goal: 'Break 6 Lattice sentries on the Spire', xp: 640, gift: [['iron', 8], ['essence', 8]],
+    offer: 'Nobody is lost. So by its own rule the Lattice should open the door. It has not. It is checking. It sends its sentries to count us again and again because the number is too good and it does not trust it. Break the sentries. Make it stop counting and look.',
+    wait: 'The sentries walk the Spire, most after dark.',
     done: 'There. The door at the end of the garden. Grey, like the exit in the menu on launch night. It is humming. It wants to open. Something is holding it.',
     sys: '“Count verified: 10,000 of 10,000. Exit condition met. Exit refused. Reason: record 10,001 is not on the list, therefore record 10,001 cannot be confirmed found.”',
-    beat: 'Every diver is found, so by its own rule the Lattice should open the exit. It refuses: you are not on its list, so it cannot confirm that you are found. It will not open the door while it cannot count you.' },
+    beat: 'Every hero is found, so by its own rule the Lattice should open the exit. It refuses: you are not on its list, so it cannot confirm that you are found. It will not open the door while it cannot count you.' },
   { id: 's49', ch: 49, from: 'ada', title: 'Ten Thousand and One', n: 1, cnt: () => P.stats.lattice || 0, goal: 'Ring the last bell and defeat the Lattice', xp: 900, gift: [['tonic', 5], ['essence', 10]],
     offer: 'It is my fault. I built a seat for you and never told the Lattice. So it cannot count you, so it cannot let anyone go. There is a bell in this garden. Ring it and the Lattice will come to count you in person. Do not let it. Show it something it cannot count: someone who is still growing.',
     wait: 'Ring the last bell on the Spire. Bring your party.',
@@ -2987,13 +2989,13 @@ const STORY = [
     sys: '“Record 10,001: found. Exit condition met. The grey door is open. The Margin has nothing left to say. Thank you.”',
     beat: 'You rang the last bell and broke the Lattice’s final form. It stopped trying to count you and said, softly, “Found.” The grey door opened.' },
   { id: 's50', ch: 50, from: 'ada', choice: true, title: 'The Long Dive', n: 1, val: () => 1, goal: 'Choose how the story ends', xp: 1000, gift: [['tonic', 5]],
-    offer: 'Ten thousand people are walking through that door right now. I can hear them on the other side, waking up, crying, laughing. Ilsa went through holding Corin’s shield. Vara and Maren went through arguing. Bram went through drawing stairs on the doorframe. Nettle is waiting for you. One thing is left, and it is yours: the door closes when the last diver leaves. If someone stays, it stays open, and anyone who wants to come back, can. Will you step through, or hold the door?',
+    offer: 'Ten thousand people are walking through that door right now. I can hear them on the other side, waking up, crying, laughing. Ilsa went through holding Corin’s shield. Vara and Maren went through arguing. Bram went through drawing stairs on the doorframe. Nettle is waiting for you. One thing is left, and it is yours: the door closes when the last hero leaves. If someone stays, it stays open, and anyone who wants to come back, can. Will you step through, or hold the door?',
     wait: 'Choose.',
     done: '',
     endA: 'You step through. Light, and then a ceiling, and a rig being lifted off your face, and Nettle in the next bed saying your name. Your real name. The one you had before you were the Unwritten. You remember it. You remember everything.',
     endB: 'You stay. The door stays open behind the last of them, and the garden is warm, and Ada sits down beside you on the step. Some days people come back up the stair to visit. Pell brings ink. The tower is not a cage any more. It is a place people have been.',
     sys: '“The Long Dive: complete.”',
-    beat: 'At the grey door, with every diver found and walking free, the Unwritten made the last choice of the Long Dive. End of Act V.' },
+    beat: 'At the grey door, with every hero found and walking free, the Unwritten made the last choice of the Long Dive. End of Act V.' },
 ];
 const storyNow = () => STORY.find(q => !nq().done[q.id]);
 const storyDone = () => STORY.filter(q => nq().done[q.id]).length;
@@ -3069,7 +3071,7 @@ const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for 
 const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
 const guildPay = n => Math.round(n * (1 + guildRank() * 0.12 + SOC.perk('pay') / 100));
 function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
-function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('CAMP STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the camp.`, 'sys'); } }
+function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('AGENCY STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the agency.`, 'sys'); } }
 function renderShop(n) {
   const key = 'shop' + n.id + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   face('#talkFace', n.look || {}, { bust: 1, extra: npcX(n) });
@@ -3141,11 +3143,11 @@ function npcTick() { // camp folk turn to face you; an open talk closes when you
 const JOB_POOL = {
   1: [['hunt', 'slime', 4, 'Clear out 4 frost slimes'], ['hunt', 'hare', 3, 'Hunt 3 snow hares'], ['hunt', 'wolf', 2, 'Put down 2 rime wolves (they come at night)'], ['hunt', 'shade', 2, 'Banish 2 shades (they come at night)'],
     ['gather', 'wood', 12, 'Chop 12 wood'], ['gather', 'stone', 8, 'Mine 8 stone'], ['gather', 'iron', 3, 'Mine 3 iron in the crags'],
-    ['deliver', 'cooked', 3, 'Bring 3 cooked meat for the camp'], ['deliver', 'hide', 3, 'Bring 3 hides for winter coats'], ['deliver', 'wood', 10, 'Bring 10 wood for the shrine fire'],
+    ['deliver', 'cooked', 3, 'Bring 3 cooked meat for the agency canteen'], ['deliver', 'hide', 3, 'Bring 3 hides for winter coats'], ['deliver', 'wood', 10, 'Bring 10 wood for the shrine fire'],
     ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat'], ['gather', 'fish', 3, 'Catch 3 fish (Pell sells rods)'], ['deliver', 'cfish', 2, 'Bring 2 grilled fish']],
   2: [['hunt', 'ember', 4, 'Put out 4 ember sprites'], ['hunt', 'boar', 3, 'Bring down 3 char boars'],
     ['gather', 'cinder', 4, 'Mine 4 cinderite'], ['gather', 'wood', 10, 'Chop 10 charred wood'], ['gather', 'stone', 8, 'Mine 8 basalt'],
-    ['deliver', 'ember', 4, 'Bring 4 embers to the board'], ['deliver', 'hide', 3, 'Bring 3 boar hides'], ['deliver', 'cooked', 4, 'Bring 4 cooked meat for the camp'],
+    ['deliver', 'ember', 4, 'Bring 4 embers to the board'], ['deliver', 'hide', 3, 'Bring 3 boar hides'], ['deliver', 'cooked', 4, 'Bring 4 cooked meat for the agency canteen'],
     ['build', 'walls', 6, 'Build 6 pieces of anything'], ['survive', 'nights', 1, 'See the next dawn'], ['cook', 'cooked', 4, 'Cook 4 meat']],
 };
 const JOB_GIFT = { 1: [['cooked', 2], ['iron', 1], ['berry', 3], ['essence', 1]], 2: [['cooked', 3], ['cinder', 1], ['ember', 2], ['iron', 2]] };
@@ -3167,7 +3169,7 @@ function jobsNow() {
 function openJobs(o) { $('#jobbox header b').textContent = o && o.guild ? 'Agency · jobs' : 'Job board'; jobsOpen = o; closeChest(); closeTalk(); renderJobs(); $('#jobbox').classList.add('open'); sfx('ui'); }
 function closeJobs() { jobsOpen = null; $('#jobbox').classList.remove('open'); }
 // the weekly bounty: one bigger task per real week, the same for everyone, pinned above the jobs
-const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed camp fires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
+const BOUNTIES = [['⚔', 'Slay 40 creatures', 40, () => P.stats.kills], ['🔥', 'Feed campfires 15 times', 15, () => P.stats.fed || 0], ['🎣', 'Catch 8 fish', 8, () => P.stats.fish || 0],
   ['🗺', 'Discover 4 new lands', 4, () => Object.values(P.stats.disc || {}).reduce((t, l) => t + l.length, 0)], ['🪨', 'Clear 2 trials', 2, () => P.stats.trials || 0], ['🌙', 'Survive 5 nights', 5, () => P.stats.nights]];
 function bounty() {
   const w = Math.floor((Date.now() - 4 * 864e5) / 6048e5), B = BOUNTIES[w % BOUNTIES.length], s = P.stats.wk;
@@ -3218,7 +3220,7 @@ function goHome() {
   burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
-  toast(hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to camp.'); toggleBag(false);
+  toast(hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to the agency.'); toggleBag(false);
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
@@ -3307,10 +3309,10 @@ const MENU = {
       ${npcs.map(n => [n, npcQuest(n)]).filter(([, x]) => x && nq().on[x.id]).map(([n, x]) => { const p2 = nqProg(x); return `<div class="qcard box"><b>${x.title}</b><small>${n.name} · ${x.goal}</small><div class="qbar"><i style="width:${pct(p2, x.n)}"></i></div><small>${p2 >= x.n ? 'Done: return to ' + n.name : p2 + ' / ' + x.n}</small></div>`; }).join('')}
       <div class="sec">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand divers. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
-      <div class="sec">Camp standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The camp counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and raids raise it.`}</small></div>`; })()}
+      <div class="sec">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
-      <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to camp'}</button></div>
+      <div class="sec">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to the agency'}</button></div>
       <div class="sec">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
@@ -3358,10 +3360,10 @@ const MENU = {
     const r = list.find(x => x.id === craftSel);
     if (r) { const s2 = st(r), many = !r.once && !['fire', 'wall', 'bed'].includes(r.id), max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
       const mats = Object.entries(r.cost).map(([k, v]) => `<div class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></div>`).join('');
-      det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Camp & supplies' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
+      det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Field kit' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
         <div class="sec">Materials</div><div class="mats">${mats}</div>
         <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
-    return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Camp')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
+    return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Field')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
   },
   feats() {
     const got = FEATS.filter(([id]) => P.feats[id]).length;
@@ -3403,11 +3405,11 @@ const MENU = {
       <div class="sec">Field guide</div>
       <div class="guide">
         <details><summary>🔥 Staying alive</summary><p>Food and Warmth drain all the time. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If you fall, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
-        <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your camp. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
+        <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
         <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
-        <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a warden. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
-        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Warden, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
+        <details><summary>🗺 Floors, bosses and lands</summary><p>Each floor has a boss that rises every third night and a trial ring with four waves and a keeper. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
+        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
       <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
@@ -3854,7 +3856,7 @@ function mainTarget() {
   const q = QUESTS[P.quest]; if (!q || !q.target) return null;
   if (q.target === 'bell') return world.objects.find(o => o.type === 'bell');
   if (q.target === 'gate') return world.objects.find(o => o.type === 'gate');
-  if (q.target === 'car') { if (P.car) return null; let b = null, bd = 1e12; for (const o of world.objects) { if (o.type !== 'car' || o.gone) continue; const dx = o.x - P.x, dy = o.y - P.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = o; } } return b; } /* the nearest parked car, not a rock */
+  if (q.target === 'car') { if (P.car) return null; let b = null, bd = 1e12; for (const o of world.objects) { if (o.type !== 'car' || o.gone || o.model === 'police' || o.model === 'ambulance' || o.model === 'firetruck') continue; const dx = o.x - P.x, dy = o.y - P.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = o; } } return b; } /* the nearest parked car, not a rock */
   if (q.target === 'ember') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === 'ember') { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; }
   if (q.target === 'fire') { let b = null, bd = 1e9; for (const f of fires) { if (f.gone) continue; const d = dist(f, P); if (d < bd) { bd = d; b = f; } } return b; }
   if (q.target === 'hare' || q.target === 'slime') { let b = null, bd = 1e9; for (const e of enemies) if (e.kind === q.target) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b || huntGround(q.target); }
@@ -4084,10 +4086,10 @@ const J_PAGES = {
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
       h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${ACT_NAMES[Math.ceil(now.ch / 10)]}</small><h3>Chapter ${now.ch}<br><em>${now.title}</em></h3>
         ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : now.goal}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.track === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
-          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' at the camp' : ' on Floor ' + g.f}</b></div></div>`}</article>`; }
+          : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' at the agency' : ' on Floor ' + g.f}</b></div></div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
-    if (!done.length) h += '<p class="jempty">Ten thousand divers. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
+    if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
     for (const q of done.slice().reverse()) { const note = (P.stats.jn || {})[q.id] || '';
       h += `${q.ch % 10 === 0 || q === done[done.length - 1] ? `<h5 class="jact">${ACT_NAMES[Math.ceil(q.ch / 10)]}</h5>` : ''}<article class="jentry"><h3>${q.ch}. ${q.title}</h3><p>${jesc(q.beat)}</p><p class="jmargin">✦ ${jesc(q.sys)}</p>
         ${jNoteOpen === q.id ? `<textarea class="jwrite" data-jn="${q.id}" maxlength="400" placeholder="Write your own thoughts here…">${jesc(note)}</textarea><button class="jbtn small" data-jnclose>Done writing</button>` : note ? `<p class="jmine" data-jnopen="${q.id}">✎ ${jesc(note)}</p>` : `<button class="jbtn small ghost" data-jnopen="${q.id}">✎ Add your own note</button>`}</article>`; }
@@ -5123,7 +5125,7 @@ if (had) {
   $('#start').classList.add('returning'); $('#contName').textContent = P.name || 'Wanderer';
   $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
 }
-const HERO_SUB = ['Your own colours', 'Quiet blade · Cryo', 'Camp scholar · Hydro', 'Bright spark · Pyro', 'Storm dancer · Electro', 'Steady heart · Anemo', 'Night walker · Pyro'];
+const HERO_SUB = ['Your own colours', 'Quiet blade · Cryo', 'Field scholar · Hydro', 'Bright spark · Pyro', 'Storm dancer · Electro', 'Steady heart · Anemo', 'Night walker · Pyro'];
 function heroCards() { // each hero's portrait on their card; models arrive a moment after the page, so this is called again until all are drawn
   if (!r3) return; [...$('#optAvatar').children].forEach((b, i0) => { const i = i0 + 1; let c = b.querySelector('canvas'); if (!c) { b.innerHTML = `<canvas width="192" height="248"></canvas><b>${b.textContent}</b><small>${HERO_SUB[i]}</small>`; c = b.querySelector('canvas'); } face(c, { ...P.look, avatar: i }, { bust: 1 }); });
 }
@@ -5211,7 +5213,7 @@ $('#enter').addEventListener('click', () => {
       document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
       banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
       banner('FORTY DAYS LATER', 'ONE MORE WAKES', 'Nobody has woken on Floor 1 in forty days. You are not on the list.', '', 3200);
-      setTimeout(() => { chat('✦ Margin', 'Diver 10,001 found. Record incomplete. Begin.', 'sys'); toast('✦ “Diver 10,001 found. Record incomplete. Begin.”', 5000); }, 9800);
+      setTimeout(() => { chat('✦ Margin', 'Hero 10,001 found. Record incomplete. Begin.', 'sys'); toast('✦ “Hero 10,001 found. Record incomplete. Begin.”', 5000); }, 9800);
     }
     banner('FLOOR ' + FLOOR, FLOORS[FLOOR].name.toUpperCase(), had ? `Welcome back, ${P.name}.` : FLOOR === 1 ? 'The isle of the Hollow · light a fire before dark' : FLOORS[FLOOR].sub, '', 3400);
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');

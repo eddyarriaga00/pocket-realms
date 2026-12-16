@@ -13,22 +13,22 @@ const ago = ms => { const m = Math.round(ms / 60000); return m < 60 ? `${Math.ma
 // [name, colour, level, path, personality, crew, hours online [from, to), short bio]
 const CAST = [
   ['Mira', '#ff5a7a', 7, 'Reaver', 'pro', 'neon', [0, 24], 'Speedruns the Rift. Will not admit she plays support.'],
-  ['tobi_77', '#47b8ff', 4, 'Warden', 'hype', 'blue', [0, 24], 'Seventeen. Here every day after school. Loves cars more than swords.'],
+  ['tobi_77', '#47b8ff', 4, 'Guardian', 'hype', 'blue', [0, 24], 'Seventeen. Here every day after school. Loves cars more than swords.'],
   ['Kestrel', '#b47cff', 6, 'Mender', 'chill', 'night', [0, 24], 'Heals first, asks questions never. Collects city photos.'],
   ['ashfern', '#ff7aa8', 5, 'Reaver', 'meme', 'neon', [0, 24], 'Posts every crit. Somehow always has snacks.'],
-  ['Duun', '#7be08f', 8, 'Warden', 'shy', 'mint', [0, 24], 'Tank. Types slowly. Has never once left a party mid-fight.'],
+  ['Duun', '#7be08f', 8, 'Guardian', 'shy', 'mint', [0, 24], 'Tank. Types slowly. Has never once left a party mid-fight.'],
   ['Sora', '#5fd0ff', 11, 'Mender', 'chill', 'blue', [17, 26], 'Night-owl medic. Knows every ramen counter on Neon Row.'],
   ['Vix', '#ff6a9a', 13, 'Reaver', 'pro', 'neon', [19, 28], 'Crew officer of the Neon Saints. Keeps a spreadsheet of boss timers.'],
-  ['Juno', '#9a8bff', 9, 'Warden', 'hype', 'night', [15, 23], 'Shouts “LET’S GO” before every pull. Usually right.'],
-  ['Pip', '#5fe0c8', 3, 'Mender', 'shy', 'mint', [9, 17], 'New diver. Asks good questions. Remembers everyone’s birthday.'],
-  ['Hatch', '#8fb4ff', 15, 'Warden', 'pro', 'night', [21, 30], 'Night Shift leader. Calm on voice, terrifying in the Rift.'],
+  ['Juno', '#9a8bff', 9, 'Guardian', 'hype', 'night', [15, 23], 'Shouts “LET’S GO” before every pull. Usually right.'],
+  ['Pip', '#5fe0c8', 3, 'Mender', 'shy', 'mint', [9, 17], 'New hero. Asks good questions. Remembers everyone’s birthday.'],
+  ['Hatch', '#8fb4ff', 15, 'Guardian', 'pro', 'night', [21, 30], 'Night Shift leader. Calm on voice, terrifying in the Rift.'],
   ['Lumen', '#c99bff', 12, 'Mender', 'chill', 'blue', [7, 15], 'Paints the skyline at dawn. Leads the Bluebell Club tea runs.'],
   ['Rook', '#6fa0d8', 10, 'Reaver', 'meme', 'mint', [12, 20], 'Lost a duel to a slime once. Has not lived it down.'],
   ['Nami', '#ff8fb8', 8, 'Mender', 'hype', 'neon', [16, 24], 'Streams her runs. Her chat thinks you are cool.'],
-  ['Calder', '#7ad0a8', 14, 'Warden', 'pro', 'mint', [6, 14], 'Mint Condition’s founder. Crafts everything. Sells nothing.'],
+  ['Calder', '#7ad0a8', 14, 'Guardian', 'pro', 'mint', [6, 14], 'Mint Condition’s founder. Crafts everything. Sells nothing.'],
   ['Wisp', '#a8c8ff', 6, 'Reaver', 'shy', 'blue', [22, 32], 'Only logs in after midnight. Nobody has seen Wisp in daylight.'],
   ['Bex', '#ff7a7a', 9, 'Reaver', 'meme', 'night', [13, 21], 'Drives like the speed limit is a suggestion. It is.'],
-  ['Orrin', '#8fe0d0', 16, 'Warden', 'chill', 'mint', [18, 26], 'The oldest diver anyone knows. Tells stories about launch night.'],
+  ['Orrin', '#8fe0d0', 16, 'Guardian', 'chill', 'mint', [18, 26], 'The oldest hero anyone knows. Tells stories about launch night.'],
   ['Kaida', '#d68fff', 12, 'Mender', 'pro', 'night', [10, 18], 'Theorycrafts the Lattice. Thinks the Margin is a person.'],
 ];
 const BY = Object.fromEntries(CAST.map(c => [c[0], { name: c[0], col: c[1], lvl: c[2], cls: c[3], p: c[4], crew: c[5], hrs: c[6], bio: c[7] }]));
@@ -38,7 +38,7 @@ const STATUS = ['in the Undercity Rift', 'cruising the ring road', 'at the ramen
 /* ---------- how they talk. A topic you send, by personality ---------- */
 const QUICK = [['hi', 'Hey! 👋'], ['rift', 'Rift tonight?'], ['gg', 'GG earlier'], ['tip', 'Any tips?'], ['story', 'What do you remember?'], ['crew', 'Join my crew?']];
 const REPLY = {
-  hi: { pro: ['hey. you warmed up?', 'yo. good timing'], hype: ['HEYYY 👋👋', 'omg hi!! what are we doing'], chill: ['heyy :)', 'oh hi, nice to see you on'], meme: ['hello fellow diver', 'it is I. the guy.'], shy: ['hi :)', 'oh! hi'] },
+  hi: { pro: ['hey. you warmed up?', 'yo. good timing'], hype: ['HEYYY 👋👋', 'omg hi!! what are we doing'], chill: ['heyy :)', 'oh hi, nice to see you on'], meme: ['hello fellow hero', 'it is I. the guy.'], shy: ['hi :)', 'oh! hi'] },
   rift: { pro: ['yes. bring tonics, the Choir hits hard', 'sure. i call the dodges'], hype: ['YES. RIFT. NOW.', 'say less, queueing'], chill: ['sure, after my ramen', 'yeah ok, i will heal'], meme: ['only if i get the loot (i will not get the loot)', 'rift? i hardly know her'], shy: ['ok… i will try not to die', 'i can tank if you want'] },
   gg: { pro: ['gg. your dodge on the slam was clean', 'gg. we can shave 20 s off that'], hype: ['GGGG that was insane', 'gg!! did you see my crit'], chill: ['gg, that was fun', 'gg :) good vibes'], meme: ['gg no re (re pls)', 'gg ez (it was not ez)'], shy: ['gg… thanks for carrying', 'gg :)'] },
   tip: { pro: ['dash THROUGH rings, not away. i-frames', 'save your burst for the boss, not the adds'], hype: ['hold attack, it combos!! also cars are fast', 'grab a car to cross town, way quicker'], chill: ['eat before fights, the heal adds up', 'nights are calmer near the lamps'], meme: ['step 1: dont get hit. step 2: see step 1', 'the secret is to hit them until they stop'], shy: ['the job board at the Agency is good early', 'i always carry two tonics'] },
@@ -57,7 +57,7 @@ const CREWS = {
   neon: { name: 'Neon Saints', tag: 'NEON', col: '#ff5fa2', motto: 'Loud lights, louder blades.', lead: 'Vix' },
   blue: { name: 'Bluebell Club', tag: 'BLUE', col: '#4fa8ff', motto: 'Tea first. Then the Rift.', lead: 'Lumen' },
   night: { name: 'Night Shift', tag: 'NGHT', col: '#8f7bff', motto: 'We run when the city sleeps.', lead: 'Hatch' },
-  mint: { name: 'Mint Condition', tag: 'MINT', col: '#3fd6b0', motto: 'Collectors, crafters, cozy raiders.', lead: 'Calder' },
+  mint: { name: 'Mint Condition', tag: 'MINT', col: '#3fd6b0', motto: 'Collectors, crafters, cozy gate-runners.', lead: 'Calder' },
 };
 const SWATCH = ['#ff5fa2', '#4fa8ff', '#8f7bff', '#3fd6b0', '#ff7a5a', '#5fd0ff'];
 const RANKS = [[0, 'Recruit'], [120, 'Member'], [500, 'Officer'], [1400, 'Vice-captain']];
@@ -194,7 +194,7 @@ export function initSocial(api) {
     const s = S(), fr = Object.keys(s.fr), on = fr.filter(onlineAt).sort((a, b) => api.inWorld(b) - api.inWorld(a) || hearts(b) - hearts(a)), off = fr.filter(n => !onlineAt(n));
     const here = api.worldNames().filter(n => !s.fr[n]);
     const row = (n, extra = '') => { const c = BY[n], last = (s.dm[n] || []).slice(-1)[0]; return `<button class="srow" data-who="${esc(n)}">${av(n, c.col)}${dot(n)}<span><b>${esc(n)} <small class="lv">Lv ${lvlOf(n)}</small></b><small>${s.seen[n] === 0 && last ? '<em class="new">●</em> ' + esc(last[1]) : esc(statusOf(n))}</small></span>${extra || (s.fr[n] ? heartBar(hearts(n)) : '')}</button>`; };
-    let h = `<p class="phnote">${fr.length} friend${fr.length === 1 ? '' : 's'} · ${on.length} online. Party, duel, gift and raid with people to become friends.</p>`;
+    let h = `<p class="phnote">${fr.length} friend${fr.length === 1 ? '' : 's'} · ${on.length} online. Party, duel, gift and run gates with people to become friends.</p>`;
     if (s.rq.length) h += `<h5 class="sh">Friend requests</h5>` + s.rq.map(n => `<div class="srow req">${av(n, BY[n].col)}<span><b>${esc(n)} <small class="lv">Lv ${lvlOf(n)}</small></b><small>${esc(BY[n].bio)}</small></span><div class="rq2"><button data-acc="${esc(n)}" class="go">✓</button><button data-dec="${esc(n)}">✕</button></div></div>`).join('');
     if (on.length) h += `<h5 class="sh">Online</h5>` + on.map(n => row(n)).join('');
     if (here.length) h += `<h5 class="sh">Nearby</h5>` + here.map(n => row(n, `<em class="m">${api.distOf(n)}</em>`)).join('');

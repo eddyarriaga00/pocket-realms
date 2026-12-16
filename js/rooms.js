@@ -19,7 +19,7 @@ const L = {
     ['logo', 7, 0.12, 3, 0.2, { wall: 1, text: 'HUNTER ASSOCIATION' }],
     ['fridge', 13.4, 2.1, 0.9, 0.7, { glass: 1, text: 'DRINKS' }], ['tv', 0.12, 4.0, 0.2, 1.6, { side: 'w', wall: 1, show: 'news' }], ['poster', 13.88, 3.6, 0.2, 0.7, { side: 'e', wall: 1, kind: 'anime' }], ['poster', 13.88, 7.8, 0.2, 0.7, { side: 'e', wall: 1, kind: 'map' }], ['bulbs', 7, 5.6, 0, 0, { walk: 1, n: 3, span: 1.5, shade: '#2a3150' }]],
     people: [['Receptionist Aya', 7, 1.4, 0, { hair: 'ink', style: 'bob' }, { shirt: '#ffffff', coat: '#2a3150', trim: '#5fe0c8' }, ['Welcome, hunter. Jobs are posted at the desk.', 'Gates only open outside the city. Stay sharp out there.']],
-      ['Hunter Ren', 10.8, 4.9, 2.2, { hair: 'silver', style: 'spiky' }, { coat: '#3a2a6e' }, ['Heard an S-rank cleared a Gate solo last night.', 'Bring tonics. Always.']], ['Hunter Mio', 3.4, 4.6, -2.2, { hair: 'rose', style: 'ponytail' }, { coat: '#5a1f6e' }, ['Rift raids need a party. Want in?']]] },
+      ['Hunter Ren', 10.8, 4.9, 2.2, { hair: 'silver', style: 'spiky' }, { coat: '#3a2a6e' }, ['Heard an S-rank cleared a Gate solo last night.', 'Bring tonics. Always.']], ['Hunter Mio', 3.4, 4.6, -2.2, { hair: 'rose', style: 'ponytail' }, { coat: '#5a1f6e' }, ['Rift runs need a party. Want in?']]] },
   inn: { name: 'Hotel Aozora', sub: 'Rooms, lounge, a hot meal', floor: 'carpet', wall: '#f3ece4', acc: '#b57aff', clutter: ['cup', 'plate', 'phone'], counter: ['cup', 'bottle', 'phone'], pieces: [
     ['counter', 3.6, 2.2, 4, 0.8, { col: '#6a4a3a', act: { k: 'Check in', sub: 'A room and a hot meal', do: 'legacy:Rest' } }],
     ['counter', 11.3, 2.2, 4, 0.8, { col: '#2a2f3c', act: { k: 'Lounge', sub: 'Drinks & light meals', do: 'menu:bar' } }],
@@ -137,7 +137,7 @@ const MENUS = {
   vend: ['Vending Machine', [['ramune', 'Ramune', '🫧', 2, { h: 22 }, 'Heal 22'], ['water', 'Ion Water', '💧', 2, { h: 14, s: 1 }, 'Heal 14, stamina']]],
 };
 const TIPS = ['Flash Step right before a hit lands and the world slows.', 'Relic sets of four beat four strong odd pieces.', 'The Sakura Line goes under all four districts.', 'Gates open in the west clearing. Nothing comes through into town.',
-  'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift raids take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
+  'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift runs take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
 export function initRooms(api) {
   const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
   const OX = (N - 32) * T, OY = 8 * T;

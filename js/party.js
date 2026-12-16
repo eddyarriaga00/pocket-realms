@@ -2,7 +2,7 @@
 // carries an element that infuses the last cut of their combo, so a quick swap sets up reactions with the next hero's
 // arts. The column of portraits sits on the right edge; tap one (or press ` to cycle) to swap in with a burst.
 export const HEROES = {
-  1: { name: 'Shibu', el: 'cryo', role: 'Quiet blade' }, 2: { name: 'Shino', el: 'hydro', role: 'Camp scholar' }, 3: { name: 'Vivi', el: 'pyro', role: 'Bright spark' },
+  1: { name: 'Shibu', el: 'cryo', role: 'Quiet blade' }, 2: { name: 'Shino', el: 'hydro', role: 'Field scholar' }, 3: { name: 'Vivi', el: 'pyro', role: 'Bright spark' },
   4: { name: 'Vita', el: 'electro', role: 'Storm dancer' }, 5: { name: 'Victoria', el: 'anemo', role: 'Steady heart' }, 6: { name: 'Fumiriya', el: 'pyro', role: 'Night walker' },
 };
 // what each hero says as they swap in, and as they let their burst go
@@ -48,7 +48,7 @@ const STORY = {
     ['Cold hands', 'She runs cold, always has. Vending-machine coffee goes lukewarm in her grip within a minute, so she buys two and drinks the second. The frost along her edge is not a trick she learned: it is just what happens when she stops holding back.'],
     ['The letter', 'There is one letter she keeps in her jacket, never opened, from a sister in the north. She says she will read it when she has something worth writing back about. Lately she has started carrying a pen.']],
   2: [['Field notes', 'Shino has filled forty-one notebooks on the rifts, the slimes in the storm drains and the way the bay glows on certain nights. The university says her theories are charming. She has stopped sending them chapters and started sending samples.'],
-    ['The camp', 'She lives half the year in a tent by the river, because \u201cyou cannot study water from a library.\u201d The tent has a reading lamp, a kettle and a shelf of waterlogged paperbacks she refuses to throw away.'],
+    ['The tent', 'She lives half the year in a tent by the river, because \u201cyou cannot study water from a library.\u201d The tent has a reading lamp, a kettle and a shelf of waterlogged paperbacks she refuses to throw away.'],
     ['Current', 'Water remembers, she says: every drop that ever touched the city is still in it somewhere. When she lets the Hydro go it feels less like a weapon and more like asking an old friend for a favour.']],
   3: [['Spark', 'Vivi set off the sprinklers at her own graduation and called it a fireworks show. She has worked at four caf\u00e9s since and been asked to leave three, but the fourth put her photo on the wall and calls her the house heater.'],
     ['Too fast', 'She talks quickly, walks quickly and fights like the floor is lava. Under it is someone who hates silence, because silence is when she remembers the fire at the old arcade. Nobody was hurt. She still checks every exit.'],

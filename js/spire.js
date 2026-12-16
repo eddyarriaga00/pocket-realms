@@ -8,7 +8,7 @@ export const FLOORS = [
   { n: 'Stairwell of Echoes', ley: 'pyro', waves: [[['slime', 5]], [['wolf', 3], ['slime', 2]]] },
   { n: 'Hall of Lost Names', ley: 'electro', waves: [[['shade', 4], ['wolf', 2]], [['boar', 2], ['shade', 2]]] },
   { n: 'The Drowned Atrium', ley: 'hydro', waves: [[['ember', 4], ['shade', 2]], [['ember', 3], ['wolf', 3]]], shields: 1 },
-  { n: 'First Gate', ley: 'cryo', waves: [[['wolf', 4], ['shade', 3]]], boss: ['boar', 'Warden Okuro', 420], shields: 1 },
+  { n: 'First Gate', ley: 'cryo', waves: [[['wolf', 4], ['shade', 3]]], boss: ['boar', 'Keeper Okuro', 420], shields: 1 },
   { n: 'Gallery of Glass', ley: 'electro', waves: [[['wolf', 5], ['shade', 3]], [['boar', 2], ['drone', 3]]], shields: 2 },
   { n: 'The Ember Choir', ley: 'hydro', waves: [[['ember', 6]], [['ember', 4], ['boar', 2]]], shields: 2 },
   { n: 'Moonless Terrace', ley: 'pyro', waves: [[['shade', 5], ['drone', 2]], [['boar', 3], ['shade', 3], ['drone', 2]]], shields: 3 },
@@ -67,7 +67,7 @@ export function initSpire(api) {
     for (const e of api.enemies()) if (e.spire) { const de = Math.hypot(e.x - c.x, (e.y - c.y) * 1.13); if (de > 72) { const k = 72 / de; e.x = c.x + (e.x - c.x) * k; e.y = c.y + (e.y - c.y) * k; } }
     if ((run.edge = (run.edge || 0) - dt) <= 0) { run.edge = 0.5; ring(c.x, c.y, 72, run.t > LIMIT - STAR_AT[1] ? '#ff6a8a' : '#7ab8ff'); }
     const F = FLOORS[run.f]; hud();
-    if (run.wait > 0) { if ((run.wait -= dt) <= 0) { run.wave++; const last = run.wave > F.waves.length; spawn(last ? [] : F.waves[run.wave - 1], last ? F.boss : null); if (last) banner('WARDEN', F.boss[1].toUpperCase(), 'Break its shield with the right element', 'warn', 2000); } return; }
+    if (run.wait > 0) { if ((run.wait -= dt) <= 0) { run.wave++; const last = run.wave > F.waves.length; spawn(last ? [] : F.waves[run.wave - 1], last ? F.boss : null); if (last) banner('KEEPER', F.boss[1].toUpperCase(), 'Break its shield with the right element', 'warn', 2000); } return; }
     run.t += dt; if (run.t >= LIMIT) { end(false); return; }
     mech(dt);
     if (!api.enemies().some(e => e.spire && !e.dead)) { if (run.wave < F.waves.length + (F.boss ? 1 : 0)) { run.wait = 1.2; return; } end(true); }
@@ -85,11 +85,11 @@ export function initSpire(api) {
   function view() {
     const s = S(), tot = total(), max = FLOORS.length * 3;
     const rows = FLOORS.map((F, i) => { const st = s.stars[i] || 0, ok = open(i), L = EL[F.ley];
-      return `<div class="spf${ok ? '' : ' lock'}${st === 3 ? ' full' : ''}" style="--c:${L[1]}"><div class="spn">${i + 1}</div><div class="spi"><b>${F.n}${F.boss ? ' <u>WARDEN</u>' : ''}</b><span><i>${L[0]} +50%</i> · ${F.waves.length} wave${F.waves.length > 1 ? 's' : ''}${F.boss ? ' + warden' : ''}${F.shields ? ` · ${F.shields} shield${F.shields > 1 ? 's' : ''}` : ''}</span><small>${s.best[i] ? 'Best ' + fmt(s.best[i]) : ok ? 'Not cleared this cycle' : 'Clear floor ' + i + ' first'}</small></div>
+      return `<div class="spf${ok ? '' : ' lock'}${st === 3 ? ' full' : ''}" style="--c:${L[1]}"><div class="spn">${i + 1}</div><div class="spi"><b>${F.n}${F.boss ? ' <u>KEEPER</u>' : ''}</b><span><i>${L[0]} +50%</i> · ${F.waves.length} wave${F.waves.length > 1 ? 's' : ''}${F.boss ? ' + keeper' : ''}${F.shields ? ` · ${F.shields} shield${F.shields > 1 ? 's' : ''}` : ''}</span><small>${s.best[i] ? 'Best ' + fmt(s.best[i]) : ok ? 'Not cleared this cycle' : 'Clear floor ' + i + ' first'}</small></div>
         <div class="sps"><em>${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></em>${ok ? `<button data-sp="${i}">${st ? 'Retry' : 'Enter'}</button>` : ''}</div></div>`; }).join('');
     return `<div class="spire"><div class="sphero"><div><small>HOLLOW SPIRE · RESETS IN ${daysLeft()} DAY${daysLeft() > 1 ? 'S' : ''}</small><b>${tot} / ${max} ★</b><span>${fmt(LIMIT)} per floor · 3★ with ${fmt(STAR_AT[0])} left, 2★ with ${fmt(STAR_AT[1])}</span></div><div class="spbar"><s style="width:${(tot / max * 100).toFixed(1)}%"></s></div></div>
       ${run ? `<button class="spleave" data-sp="leave">Leave the Spire</button>` : ''}
-      <div class="spnote">Every new star this cycle: <b>+20 Star Glass</b>. Three stars on a warden floor: <b>a relic</b>. Fought at the ring of stones beyond the city.</div>${rows}</div>`;
+      <div class="spnote">Every new star this cycle: <b>+20 Star Glass</b>. Three stars on a keeper floor: <b>a relic</b>. Fought at the ring of stones beyond the city.</div>${rows}</div>`;
   }
   function appClick(e) { const b = e.target.closest('[data-sp]'); if (!b) return false; const v = b.dataset.sp; if (v === 'leave') { leave(); return true; } if (start(+v)) { api.close(); return false; } return true; }
   return { tick, view, appClick, leave, start, get on() { return !!(run && run.on); }, get active() { return !!run; }, ley, total, S };

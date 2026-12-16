@@ -20,7 +20,7 @@ export function initCivic(api) {
     blade: { name: 'Kendo club', ic: '⚔️', cost: 160, lvl: 4, does: '+10% melee damage' },
   };
   const BOOKS = [
-    ['The Long Dive', 'A. Kurose', 'Nobody remembers the first diver. The Agency keeps a list, and the list starts on page two. What we know: the fountain in Sakura Park was dry for a hundred years, and then one spring it was not.'],
+    ['The Long Dive', 'A. Kurose', 'Nobody remembers the first hero. The Agency keeps a list, and the list starts on page two. What we know: the fountain in Sakura Park was dry for a hundred years, and then one spring it was not.'],
     ['Slimes of the Storm Drains', 'Dr. M. Ueda', 'Static slimes are not dangerous so much as rude. They feed on stray charge: phone chargers, traffic lights, the hum under the train line. Stamp, do not swat.'],
     ['A Pocket History of Aozora', 'City Archive', 'Aozora was a fishing town, then a rail town, then a city that forgot it was either. The old harbour wall still runs under Umi Ave; you can feel it in the dip by the crossing.'],
     ['Hollow Things', 'anonymous', 'They say the Hollow at the bottom of every floor is the same creature, walking down ahead of us. They say it is waiting. They do not say what for.'],

@@ -160,12 +160,12 @@ export function initConvo(api) {
     ilsa: n => ({
       start: c => c.first ? 'first' : pts() >= 55 && !c.f.f.ilsa2 && c.f.f.ilsa1 ? 'deepHi' : 'hi',
       first: { s: "You again. Good. People who come back are people who survive. What do you want?", o: null },
-      hi: { s: c => pts() >= 30 ? `${P.name}. The registry has your line now, in ink. That doesn't happen often.` : "Registry's open. Questions are free. Answers depend on my mood.", o: null },
+      hi: { s: c => pts() >= 30 ? `${P.name}. The registry has your line now, in ink. That doesn't happen often.` : "licence roll's open. Questions are free. Answers depend on my mood.", o: null },
       hub: { s: "What else?", o: null },
-      reg: { s: "Ten thousand lines. Every diver who woke here, the hour they woke, what they remembered. Most remember nothing. You?", o: [
+      reg: { s: "Ten thousand lines. Every hero who woke here, the hour they woke, what they remembered. Most remember nothing. You?", o: [
         { t: 'warm', l: 'Bits and pieces. A voice. Rain.', b: 4, go: 'regW' }, { t: 'cool', l: 'Nothing. And I\'m fine with that.', b: 1, go: 'regC' }, { t: 'fun', l: 'I remember being devastatingly handsome.', chk: 0.4, bY: 6, bN: -2, ok: 'regJY', no: 'regJN' }] },
       regW: { s: "Rain. Write that down somewhere. The ones who hold on to one small thing tend to hold on to the rest.", o: [back] },
-      regC: { s: "Fine is a strong word. Keep it, though. Fine has kept a lot of divers alive.", o: [back] },
+      regC: { s: "Fine is a strong word. Keep it, though. Fine has kept a lot of heroes alive.", o: [back] },
       regJY: { s: "…Ha. That's the first time anyone's made me laugh at this desk. Don't tell anyone.", o: [back] },
       regJN: { s: "I'll put 'delusional' in the margin.", o: [back] },
       you: { s: "I keep the list. I keep the gate. That's all anyone needs to know about me.", o: [
@@ -179,7 +179,7 @@ export function initConvo(api) {
       deepHi: { s: c => `${P.name}. I've been thinking about line one. I found something.`, o: [
         { t: 'ask', l: 'What did you find?', go: 'arc2' }, { t: 'bye', l: 'Tell me later. I\'m in a hurry.', go: null }] },
       arc2: { s: "A pen mark. Faint. The first letter is an I. Either I wrote my own name and erased it, or someone erased it for me. Both are bad.", o: [
-        { t: 'warm', l: 'Whatever happened, you\'re still you.', b: 8, once: 'ilsa2', fx: reward('coin', 150, '🎁 Ilsa gives you her old warden pay: $150. "I never spend it."'), go: 'arc2b' },
+        { t: 'warm', l: 'Whatever happened, you\'re still you.', b: 8, once: 'ilsa2', fx: reward('coin', 150, '🎁 Ilsa gives you her old agency pay: $150. "I never spend it."'), go: 'arc2b' },
         { t: 'fun', l: 'I is for Incredible. Obviously.', chk: 0.55, bY: 8, bN: 0, once: 'ilsa2', ok: 'arc2j', no: 'arc2b' }] },
       arc2b: { s: "Still me. Right. Thank you. Take this. I never spend it, and you look like someone who will.", o: [back] },
       arc2j: { s: "…You are impossible. And right, maybe. Here. Don't argue.", o: [{ ...back, fx: reward('coin', 150, '🎁 Ilsa gives you $150. "Don\'t argue."') }] },
@@ -195,8 +195,8 @@ export function initConvo(api) {
         { t: 'warm', l: 'How do you do that part?', b: 3, go: 'build2' }, { t: 'fun', l: 'Step one: blame the wood.', chk: 0.6, bY: 6, bN: -1, ok: 'buildJY', no: 'buildJN' }, back] },
       build2: { s: "Plants. Light. A chair by a window. People think homes are walls. Homes are places to sit.", o: [{ t: 'warm', l: 'I\'ll remember that.', b: 2, fx: () => gainXP(10), go: 'hub' }] },
       buildJY: { s: "HAH! Stealing my lines now? You'll go far.", o: [back] }, buildJN: { s: "That's MY line. Get your own.", o: [back] },
-      you: { s: "Me? I've built half this camp. Hands like sandpaper, back like a creaky door.", o: [
-        { t: 'ask', l: 'Do you have family?', need: () => pts() >= 30, go: 'arc1' }, { t: 'warm', l: 'The camp is lucky to have you.', b: 3, go: 'lucky' }, back] },
+      you: { s: "Me? I've built half this outpost. Hands like sandpaper, back like a creaky door.", o: [
+        { t: 'ask', l: 'Do you have family?', need: () => pts() >= 30, go: 'arc1' }, { t: 'warm', l: 'The agency is lucky to have you.', b: 3, go: 'lucky' }, back] },
       lucky: { s: "Lucky? Ha! Tell that to my knees.", o: [back] },
       arc1: { s: "A daughter. Hana. She went out past the city limits years ago, after a fight about… well, about nothing. I built her a dollhouse once. It's still in my workshop.", o: [
         { t: 'warm', l: 'Have you tried writing to her?', b: 6, once: 'bram1', go: 'arc1b' }, { t: 'cool', l: 'Some people don\'t come back.', b: -3, once: 'bram1', go: 'arc1c' }] },
@@ -220,7 +220,7 @@ export function initConvo(api) {
       discN: { s: "Discounts are for people I've known longer than five minutes.", o: [back] },
       you: { s: "Me? I'm the guy who sells the rope you climb out with. That's all I've ever been.", o: [
         { t: 'ask', l: 'Who did you used to be?', need: () => pts() >= 30, go: 'arc1' }, back] },
-      arc1: { s: "Between us? I was a diver too. Ran with a crew in the Rift, floor three. Lost them all in the Sump. I came back up and opened a shop, because a shop doesn't die on you.", o: [
+      arc1: { s: "Between us? I was a hero too. Ran with a crew in the Rift, floor three. Lost them all in the Sump. I came back up and opened a shop, because a shop doesn't die on you.", o: [
         { t: 'warm', l: 'I\'m sorry, Pell.', b: 6, once: 'pell1', go: 'arc1b' }, { t: 'ask', l: 'Would you ever go back down?', b: 2, once: 'pell1', go: 'arc1c' }] },
       arc1b: { s: "Don't be. They'd laugh at me, selling rods. Here. A tonic, on the house. For when you go further than I did.", o: [{ ...back, fx: reward('tonic', 2, '🧪 Pell gives you 2 tonics. "Go further than I did."') }] },
       arc1c: { s: "Back down? …If someone I trusted asked me to. Ask me again when you're stronger.", o: [back] },
@@ -259,7 +259,7 @@ export function initConvo(api) {
       you: { s: "Me? I talk to animals all day and to humans when I have to. I'm a simple girl.", o: [
         { t: 'ask', l: 'Where did the whelp really come from?', need: () => pts() >= 30, go: 'arc1' }, { t: 'flirt', l: 'Simple is not the word I\'d use.', chk: 0.5, bY: 6, bN: -2, ok: 'flY', no: 'flN' }, back] },
       flY: { s: "Oh! Um. Oh. Okay. I'll be red for an hour now. Thanks.", o: [back] }, flN: { s: "Hm? Is that a pet joke? I don't get it.", o: [back] },
-      arc1: { s: "Okay, truth? A diver brought the egg from the Rift. Floor five. She said, 'Keep it warm, I'll come back.' That was two years ago. She never came back.", o: [
+      arc1: { s: "Okay, truth? A hero brought the egg from the Rift. Floor five. She said, 'Keep it warm, I'll come back.' That was two years ago. She never came back.", o: [
         { t: 'warm', l: 'Maybe I can find out what happened to her.', b: 7, once: 'mei1', go: 'arc1b' }, { t: 'ask', l: 'What was her name?', b: 3, once: 'mei1', go: 'arc1c' }] },
       arc1b: { s: "You'd do that? …Okay, I'm crying. Take these treats. They're for your pet. Or for you, I don't judge.", o: [{ ...back, fx: reward('cooked', 3, '🍖 Mei gives you 3 "treats". They look like good meat.') }] },
       arc1c: { s: "Ada. She said her name was Ada. She had silver hair and very sad eyes.", o: [{ ...back, fx: reward('cooked', 2, '🍖 Mei gives you 2 treats.') }] },
@@ -275,7 +275,7 @@ export function initConvo(api) {
         { t: 'ask', l: 'Teach me something.', go: 'teach' }, { t: 'fun', l: 'Konbini rice balls are elite.', chk: 0.45, bY: 5, bN: -3, ok: 'onY', no: 'onN' }, back] },
       teach: { s: "At home, watch the pan, not your phone. Pull it the second it turns gold. Late is burnt, early is raw. Perfect is a heartbeat.", o: [{ t: 'warm', l: 'A heartbeat. Got it.', b: 2, fx: () => { api.skill('cook', 12); toast('🍳 Cooking skill up from Nettle\'s lesson.', 2200); }, go: 'hub' }] },
       onY: { s: "…The salmon ones are acceptable. Fine. You win this round.", o: [back] }, onN: { s: "Get out of my shop. …Sit back down. I'm joking. Mostly.", o: [back] },
-      you: { s: "I've cooked for divers since the first ones woke. Fed ten thousand. Remembered every order.", o: [
+      you: { s: "I've cooked for heroes since the first ones woke. Fed ten thousand. Remembered every order.", o: [
         { t: 'ask', l: 'What\'s in the broth, really?', need: () => pts() >= 30, go: 'arc1' }, { t: 'warm', l: 'That\'s a lot of love in bowls.', b: 4, go: 'love' }, back] },
       love: { s: "Love. Hm. It's salt, mostly. But you're not wrong.", o: [back] },
       arc1: { s: "…Nobody's asked in years. Bones, ginger, a burnt onion, and one memory. Every cook puts one in. Mine is my mother's kitchen. I don't know if it was real.", o: [
