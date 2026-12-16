@@ -51,6 +51,7 @@ export function createPost(R, mobile) {
   const pass = (m, src, dst, extra) => { quad.material = m; U.t.value = src.texture; U.px.value.set(1 / src.width, 1 / src.height); if (extra) U.b.value = extra.texture; R.setRenderTarget(dst); R.render(quad, cam); };
   let W = 0, Hh = 0;
   return { U, main, on: true,
+    release() { for (const target of [main, ...down, ...up]) target.dispose(); },
     setSize(w, h) { if (w === W && h === Hh) return; W = w; Hh = h; U.asp.value = w / h; main.setSize(w, h); let a = w, b = h; for (let i = 0; i < LV; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); up[i].setSize(a, b); } },
     render(scene, camera) {
       R.setRenderTarget(main); R.render(scene, camera);

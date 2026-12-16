@@ -114,7 +114,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.11.4';
+const VERSION_LINE = 'PocketRealms v2.11.5';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -131,7 +131,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
-  DPR = Math.min(2, devicePixelRatio || 1);
+  DPR = Math.min(matchMedia('(pointer: coarse)').matches ? 1.5 : 2, devicePixelRatio || 1);
   ui.width = w * DPR; ui.height = h * DPR; ui.style.width = w + 'px'; ui.style.height = h + 'px';
   // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
   document.documentElement.style.setProperty('--app-h', h + 'px');
@@ -148,19 +148,54 @@ addEventListener('resize', resize); resize();
 const SLOT = (() => { try { return Math.min(3, Math.max(1, +localStorage.getItem('pocketrealms.slot') || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i), SAVE_KEY = slotKey(SLOT);
 /* a second copy of every save slot in IndexedDB (as Pocket City does). iPhones can clear a site's localStorage after a few
    weeks away; the copy brings the save back on the next launch. A slot you deleted yourself leaves a marker so it stays deleted */
-const VAULT = (() => { let dbp = null, lastPut = 0, pend = 0;
-  const db = () => dbp || (dbp = new Promise((res, rej) => { try { const q = indexedDB.open('pocketrealms', 1); q.onupgradeneeded = () => q.result.createObjectStore('saves'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }));
-  const put = (k, v) => db().then(d => { d.transaction('saves', 'readwrite').objectStore('saves').put(v, k); }).catch(() => {});
+const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
+  const db = () => dbp || (dbp = new Promise((res, rej) => { try { const q = indexedDB.open('pocketrealms', 1); q.onupgradeneeded = () => q.result.createObjectStore('saves'); q.onsuccess = () => { connection = q.result; res(connection); }; q.onerror = () => rej(q.error); } catch (e) { rej(e); } }));
+  // Start the transaction synchronously during pagehide. A queued promise
+  // callback may never run once the browser freezes the document.
+  function put(k, v) {
+    const write = d => {
+      const tx = d.transaction('saves', 'readwrite');
+      tx.objectStore('saves').put(v, k);
+      tx.commit?.();
+    };
+    if (connection) write(connection);
+    else db().then(write).catch(() => {});
+  }
   const del = k => db().then(d => { d.transaction('saves', 'readwrite').objectStore('saves').delete(k); }).catch(() => {});
   const all = () => db().then(d => new Promise(res => { const out = {}, q = d.transaction('saves').objectStore('saves').openCursor(); q.onsuccess = () => { const c = q.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); }; q.onerror = () => res({}); })).catch(() => ({}));
   const mirror = (k, now) => { const t = Date.now(); if (!now && t - lastPut < 15000) { if (!pend) pend = setTimeout(() => { pend = 0; mirror(k, true); }, 15000); return; } lastPut = t; try { const v = localStorage.getItem(k); if (v) put(k, v); } catch {} };
   const forget = k => { try { localStorage.setItem('pocketrealms.gone.' + k, '1'); } catch {} del(k); };
   return { mirror, forget, del, all };
 })();
-VAULT.all().then(m => { let back = false; for (const k in m) { if (!/^pocketrealms\.save/.test(k)) continue; try {
-  if (localStorage.getItem('pocketrealms.gone.' + k)) { VAULT.del(k); localStorage.removeItem('pocketrealms.gone.' + k); continue; }
-  if (!localStorage.getItem(k)) { localStorage.setItem(k, m[k]); if (k === SAVE_KEY) back = true; } } catch {} }
-  if (back && !started) location.reload(); });
+// Resolve the active slot before constructing the world. Restoring a backup must
+// never navigate away from the player or race the first autosave.
+{
+  const backups = await Promise.race([VAULT.all().catch(() => ({})),
+    new Promise(resolve => setTimeout(() => resolve({}), 2500))]);
+  for (const k of [slotKey(1), slotKey(2), slotKey(3)]) {
+    try {
+      if (localStorage.getItem('pocketrealms.gone.' + k)) {
+        VAULT.del(k);
+        continue;
+      }
+      const primary = localStorage.getItem(k);
+      if (backups[k] && !primary) localStorage.setItem(k, backups[k]);
+      // Repair an interrupted mirror from the authoritative local checkpoint.
+      if (k === SAVE_KEY && primary && primary !== backups[k]) {
+        const checkpoint = JSON.parse(primary);
+        if (checkpoint.v === 3 && checkpoint.inv && Number.isFinite(checkpoint.x) &&
+            Number.isFinite(checkpoint.y)) VAULT.mirror(k, true);
+      }
+    } catch {}
+  }
+}
+const sessionKey = SAVE_KEY + '.active';
+function markSession(active) {
+  try {
+    if (active) sessionStorage.setItem(sessionKey, String(Date.now()));
+    else sessionStorage.removeItem(sessionKey);
+  } catch {}
+}
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
 let FLOOR = (() => { try { const q = +new URLSearchParams(location.search).get('floor'); if (FLOORS[q]) return q; const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return FLOORS[s && s.floor] ? s.floor : 1; } catch { return 1; } })();
 let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
@@ -694,7 +729,7 @@ function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text,
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
 // settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
 // joystick size and visibility (%), and mouse look (pointer lock) on a computer
-const SET_DEF = { shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46 };
+const SET_DEF = { shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, saver: false };
 const SET = (() => { try { return { ...SET_DEF, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { ...SET_DEF }; } })();
 function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
@@ -3376,7 +3411,7 @@ const MENU = {
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
-      <div class="sec">Display</div>${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
+      <div class="sec">Display</div>${tg('saver', !!SET.saver, 'Battery saver', 'Limit play to 30 FPS and reduce shadows and effects')}${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec">Controls <em>touch · mouse · controller</em></div>
@@ -3449,7 +3484,7 @@ $('#tabbody').addEventListener('click', e => {
     sfx('ui'); renderBag(); return;
   }
   const ac = t.closest('[data-act]'); if (ac) {
-    if (ac.dataset.act === 'title') { save(); location.reload(); }
+    if (ac.dataset.act === 'title') { save(); markSession(false); location.reload(); }
     if (ac.dataset.act === 'wipe') {
       if (!wipeArm) { wipeArm = 1; sfx('deny'); renderBag(); setTimeout(() => { if (wipeArm) { wipeArm = 0; renderBag(); } }, 3000); return; }
       started = false; localStorage.removeItem(SAVE_KEY); VAULT.forget(SAVE_KEY); location.href = location.pathname;
@@ -3827,7 +3862,7 @@ function update(dt) {
   else { const k = 1 - Math.exp(-dt * 8); cam.x += (P.x + cam.lx - cam.x) * k; cam.y += (P.y - 10 + cam.ly - cam.y) * k; }
   net.tick(dt);
   if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl, hp: Math.round(P.hp), maxHp: P.maxHp, title: P.stats.title || '' }); }
-  if ((saveT -= dt) <= 0) { saveT = 5; save(); }
+  if (performance.now() >= saveT) save();
   if ((featT -= dt) <= 0) { featT = 1; checkFeats(); checkQuest(); RELIC.sync(); }
 }
 let netT = 0;
@@ -4953,7 +4988,7 @@ function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
   const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
-  x.imageSmoothingEnabled = true; const sw = W / z * 8; x.drawImage(base, (cx - W / 2 / z) * 8, (cy - W / 2 / z) * 8, sw, sw, 0, 0, W, W);
+  x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
   pathOn(x, MAP.route, toC, 2.2 * D, '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
   const rs = RACE.state(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
@@ -4973,6 +5008,7 @@ function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
+  if (!on) { const canvas = $('#bigmap'); canvas.width = canvas.height = 1; }
   if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
 }
 
@@ -4981,7 +5017,7 @@ function mapClampView(c) { // keep the island on screen: centred when it is smal
   const [z0, z1] = mapZoomLimits(c), V = MAP.view, r = c.getBoundingClientRect(); V.z = clamp(V.z, z0, z1);
   const hx = r.width / 2 / V.z, hy = r.height / 2 / V.z, m = 6; V.x = hx * 2 >= N + m * 2 ? N / 2 : clamp(V.x, hx - m, N + m - hx); V.y = hy * 2 >= N + m * 2 ? N / 2 : clamp(V.y, hy - m, N + m - hy); }
 function drawBigMap() {
-  const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
+  const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(touchUI ? 1.5 : 2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
   $('#mapFloor').textContent = `FLOOR ${FLOOR} · DAY ${clock.day}`; $('#mapName').textContent = FLOORS[FLOOR].name;
@@ -5067,14 +5103,27 @@ function restoreFloor(d) {
   if (d.bed) { bed = { x: d.bed[0], y: d.bed[1], type: 'bed', r: 0, solid: false }; world.add(bed); }
   if (d.grave) { grave = { x: d.grave[0], y: d.grave[1], items: d.grave[2], type: 'grave', r: 0, solid: false }; world.add(grave); }
 }
-function save() {
+let saveWarning = false;
+function save(forceMirror = false) {
   if (!started) return;
+  // Use elapsed time even when a slow device drops simulation steps.
+  saveT = performance.now() + 5000;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
-    VAULT.mirror(SAVE_KEY, document.hidden);
-  } catch {}
+    localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
+    VAULT.mirror(SAVE_KEY, document.hidden || forceMirror === true);
+    markSession(true);
+    if (saveWarning) toast('Saving again. Progress saved.', 3000);
+    saveWarning = false;
+  } catch (error) {
+    if (!saveWarning) {
+      console.warn('Checkpoint failed', error);
+      toast('Could not save. Check browser storage before leaving.', 6500);
+    }
+    saveWarning = true;
+  }
 }
 function load() {
   try {
@@ -5096,10 +5145,19 @@ function load() {
     return true;
   } catch (e) { console.warn('save could not load', e); return false; }
 }
-addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', () => save(true));
+document.addEventListener('freeze', () => save(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 /* ---------- start: character creator and the dive ---------- */
 const had = load();
+const interrupted = had && (() => {
+  try {
+    const active = Number(sessionStorage.getItem(sessionKey));
+    return active > Date.now() - 3600000 && (document.wasDiscarded ||
+      performance.getEntriesByType('navigation')[0]?.type === 'reload');
+  } catch { return false; }
+})();
 if (!P.look.avatar) P.look.avatar = 4; // every hero is a full character model (the old Classic body is gone; old saves move onto Vita)
 P.scarf = P.look.scarf; heroArt = avatar(P.look); $('#creator').classList.add('vrm');
 $('#name').value = P.name || '';
@@ -5120,7 +5178,7 @@ for (const [sel, field, items] of OPTS) {
     for (const x of el.children) x.classList.toggle('on', x === b); pvT = 0; sfx('ui');
   });
 }
-$('#enter').textContent = had ? 'Continue' : 'Begin journey'; $('#tapTxt').textContent = had ? 'Tap to continue' : 'Tap to begin';
+$('#enter').textContent = had ? 'Continue' : 'Begin journey'; $('#tapTxt').textContent = interrupted ? 'Resume last save' : had ? 'Tap to continue' : 'Tap to begin';
 if (had) {
   $('#start').classList.add('returning'); $('#contName').textContent = P.name || 'Wanderer';
   $('#contSub').textContent = `Lv ${P.lvl} · ${BLADES[P.blade]} · Floor ${FLOOR}, ${FLOORS[FLOOR].name} · Day ${clock.day}`;
@@ -5219,7 +5277,7 @@ $('#enter').addEventListener('click', () => {
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
   };
-  const calm = QS.has('boss') || QS.has('nodive') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = interrupted || QS.has('boss') || QS.has('nodive') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm) go(); else dive(go);
 });
 if (QS.has('boss')) setTimeout(() => { $('#enter').click(); summonBoss(); }, 400);
@@ -5236,7 +5294,7 @@ let redT = 0; function redLight(cop) { const now = performance.now(); if (now - 
   if (cop && WANTED.stars < 1) { WANTED.crime(0.6, 'You ran a red light right in front of a police car.'); FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = { redLight, route: () => (markOf() ? { mark: markOf(), pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
-  camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
+  get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get burstCine() { return burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
@@ -5295,7 +5353,7 @@ document.addEventListener('webglcontextlost', e => {
   e.preventDefault();
   lost = true;
   releaseControls();
-  save();
+  save(true);
   recovery.firstChild.textContent = 'Restoring graphics…';
   recovery.hidden = false;
 }, true);
@@ -5313,6 +5371,7 @@ function loop(now) {
   // The GPU can stop responding before the browser delivers webglcontextlost.
   if (lost || document.hidden || r3?.renderer.getContext().isContextLost()) return;
   try {
+    if (SET.saver && now - last < 1000 / 30 - 1) return;
     runFrame(now);
     failures = 0;
   } catch (error) {

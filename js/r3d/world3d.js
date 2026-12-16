@@ -56,10 +56,10 @@ export async function createR3D(G) {
   // how hard the picture is pushed: 0 everything on; 1 no bloom pass; 2 shadows redrawn less often and a nearer view; 3 no
   // shadows at all. A phone that ran slow last time starts where it ended up, so the first minute is not spent finding out again
   /* quality steps, sharpest first: [render scale, effects tier]. Sharpness is given up last and only a little, because a blurry phone screen reads worse than missing bloom or thinner shadows */
-  let tier = 0, lvl = mobile ? 2 : 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
+  let saving = G.saver, tier = 0, lvl = mobile ? 2 : 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
   try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { lvl = Math.max(0, Math.min(STEPS.length - 1, q.l | 0)); } } catch {}
   // Start new phones without the multisampled bloom pass until gameplay proves there is headroom.
-  [prK, tier] = STEPS[lvl];
+  [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
   const perfSave = () => { if (!mobile) return; try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
   let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
   const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } perfSave(); };
@@ -68,7 +68,7 @@ export async function createR3D(G) {
   let previousSize = '';
   function resize() { const w = innerWidth, h = innerHeight;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes && !mobile ? 1 : prK);
+    const ratio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) * (cineRes && !mobile && !saving ? 1 : prK);
     const size = [w, h, ratio].join('/');
     if (size === previousSize) return;
     previousSize = size;
@@ -361,7 +361,7 @@ export async function createR3D(G) {
   // the city's streets, painted once onto one big texture laid over the flat ground: asphalt with a dashed centre line,
   // zebra crossings at every junction, kerbs, paved sidewalks and the plaza. Grass (the park) is left see-through.
   function cityGround(C) {
-    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
+    const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(mobile ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
     const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
     for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
       if (rd === 3) { x.fillStyle = '#3d4350'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
@@ -1725,7 +1725,7 @@ export async function createR3D(G) {
   const chars = new Map(); let frame = 0;
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c = chars.get(e); const key = JSON.stringify(look);
-    if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    if (!c || c.key !== key) { if (c) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.skeleton.dispose(); c.ch.mesh.material.dispose(); } c = { ch: makeCharacter(look), key, px: x, py: y, sp: 0, yaw, atk: 0 }; c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     c.seen = frame; const dP = e === G.P ? 0 : Math.hypot(x - G.P.x, y - G.P.y), far = dP > (mobile ? 26 : 40) * TS || (e !== G.P && !st.always && chunks && !chunks.visAt(x / TS, y / TS)); // far off or out of sight: hidden and not animated
     const vip = e !== G.P && (e === G.cine || !!st.vip || !!(G.cut && look.avatar && G.cut.A && G.cut.B && (Math.hypot(x - G.cut.A.x, y - G.cut.A.y) < 20 || Math.hypot(x - G.cut.B.x, y - G.cut.B.y) < 20))); // the one you are talking to: always in their full model, whatever the budget
     if (look.avatar) { if (e !== G.P && !far && !vip) wantD.push(dP); if (!c.skin && dP < 15 * TS && (e === G.P || vip || dP <= wearCut)) wear(c, look.avatar, e === G.P, vip); else if (c.skin && e !== G.P && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c); } // the nearest people wear their full models first /* someone about to get their full model waits out of sight for it (up to 12 s) instead of showing the stand-in body first */
@@ -1835,7 +1835,7 @@ export async function createR3D(G) {
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
-    for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.material.dispose(); chars.delete(e); }
+    for (const [e, c] of chars) if (c.seen !== frame) { unwear(c); scene.remove(c.ch.root); c.ch.mesh.skeleton.dispose(); c.ch.mesh.material.dispose(); chars.delete(e); }
   }
 
   /* ---------- creatures ---------- */
@@ -2124,7 +2124,7 @@ export async function createR3D(G) {
   api.carShot = (model, hue = 0) => { const key = model + '|' + Math.round(hue * 10); if (shotCache.has(key)) return shotCache.get(key);
     if (R.getContext().isContextLost()) return null;
     const g = cityPiece('car/' + model, 1, hue); if (!g) return null;
-    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
+    if (!shotKit) { const sc = new T.Scene(), W = 360, H = 200, rt = new T.WebGLRenderTarget(W, H, { samples: mobile ? 0 : 4 }), cm = new T.PerspectiveCamera(26, W / H, 0.05, 60);
       sc.add(new T.HemisphereLight('#e4eeff', '#3a3550', 2.2)); const d = new T.DirectionalLight('#ffffff', 2.6); d.position.set(4, 6, 5); const d2 = new T.DirectionalLight('#ff8fd8', 1.6); d2.position.set(-5, 2.5, -4); sc.add(d, d2);
       shotKit = { sc, rt, cm, W, H, buf: new Uint8Array(W * H * 4) }; }
     const K = shotKit, box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), r = Math.hypot(sz.x, sz.y, sz.z);
@@ -2252,13 +2252,22 @@ export async function createR3D(G) {
     // Bound each sample so a single loading hitch cannot force a quality change.
     const cr = !!(G.started && (G.cut || G.cine));
     if (cr !== cineRes) { cineRes = cr; if (!mobile) resize(); }
-    if ((mobile || G.started) && (!cineRes || mobile) && now - (startedAt ||= now) > 2500) {
+    if (saving !== G.saver) {
+      saving = G.saver;
+      [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
+      slowT = fastT = 0;
+      resize();
+    }
+    if (!saving && (mobile || G.started) && (!cineRes || mobile) && now - (startedAt ||= now) > 2500) {
       if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
       else { slowT = Math.max(0, slowT - raw); fastT = raw < 0.02 && G.started && !cineRes ? fastT + raw : 0; }
       if (slowT > 1.5 && lvl < STEPS.length - 1) perfStep(1);
       else if (fastT > upNeed && lvl > 0) perfStep(-1);
     }
-    if (post && !postForce) post.on = tier < 1; if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
+    if (post && !postForce) {
+      if (post.on && tier >= 1) post.release();
+      post.on = tier < 1;
+    } if (sun.castShadow !== tier < 3) sun.castShadow = tier < 3;
     { const every = tier >= 2 ? 3 : mobile ? 2 : 1; R.shadowMap.autoUpdate = every === 1; if (every > 1) R.shadowMap.needsUpdate = frame % every === 0; } // phones redraw the shadow map every other frame: half the shadow cost, and nothing you can see
     if (G.world !== world) { build(); first = true; }
     if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
@@ -2399,10 +2408,10 @@ export async function createR3D(G) {
     const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
     let sk = null; if (avOk && (sk = makeSkin(av, false))) { ch.root.traverse(m => { if (m.isMesh) m.visible = false; }); pScene.add(sk.root); sk.update(ch, 0); sk.root.updateMatrixWorld(true); }
     if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
-    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { samples: 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
+    if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { samples: mobile ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
-    pScene.remove(ch.root); ch.mesh.material.dispose(); if (sk) { sk.scene.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); sk.dispose(); }
+    pScene.remove(ch.root); ch.mesh.skeleton.dispose(); ch.mesh.material.dispose(); if (sk) sk.dispose();
     c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data, g = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2));
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
     x.putImageData(im, 0, 0); if (!av || avOk) pCache.set(key, c); return c;
@@ -2419,7 +2428,7 @@ export async function createR3D(G) {
     wrap.rotation.set(0.32, -0.62, id === 'blade' || id === 'bat' ? 0.62 : 0.1, 'YXZ'); pScene.add(wrap); wrap.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(wrap), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), asp = W / H, half = Math.max(sz.x / asp, sz.y) * 0.58;
     Object.assign(iCam, { left: -half * asp, right: half * asp, top: half, bottom: -half }); iCam.position.set(c.x, c.y, c.z + 10); iCam.lookAt(c); iCam.updateProjectionMatrix();
-    iRT = iRT || new T.WebGLRenderTarget(W, H, { samples: 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
+    iRT = iRT || new T.WebGLRenderTarget(W, H, { samples: mobile ? 0 : 4 }); const prev = R.getRenderTarget(), col0 = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col0);
     R.setRenderTarget(iRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, iCam); const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(iRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col0, al);
     pScene.remove(wrap);
     const cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H; const x = cv2.getContext('2d'), im = x.createImageData(W, H), d = im.data, gm = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2)), A = new Uint8Array(W * H);

@@ -19,10 +19,13 @@ export function setSourceRest(map) { srcRest = map; } // the game rig's rest pos
 export const skinReady = id => TPL.has(id);
 export const skinBusy = () => LOADING.size > TPL.size; // a model still downloading
 export const LOADP = {}; // download progress of each model, 0 to 1
+// Do not decompress all six hero previews at once on memory-constrained phones.
+let mobileQueue = Promise.resolve();
 export function loadSkin(id, base = 'models/avatars/') {
   if (TPL.has(id)) return Promise.resolve(TPL.get(id)); if (LOADING.has(id)) return LOADING.get(id);
   if (!loader) { loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p)); }
-  const pr = loader.loadAsync(`${base}a${id}.vrm`, e => { if (e.total) LOADP[id] = e.loaded / e.total; }).then(g => { const t = prepare(g.userData.vrm); TPL.set(id, t); return t; }).catch(e => { console.warn('avatar', id, e); LOADING.delete(id); return null; });
+  const load = () => loader.loadAsync(`${base}a${id}.vrm`, e => { if (e.total) LOADP[id] = e.loaded / e.total; }).then(g => { const t = prepare(g.userData.vrm); TPL.set(id, t); return t; }).catch(e => { console.warn('avatar', id, e); LOADING.delete(id); return null; });
+  const pr = matchMedia('(pointer: coarse)').matches ? (mobileQueue = mobileQueue.then(load)) : load();
   LOADING.set(id, pr); return pr;
 }
 
@@ -89,6 +92,9 @@ export function makeSkin(id, prime) {
     },
     bT: 2, mood: { happy: 0, aa: 0, angry: 0, surprised: 0 }, cur: {},
     blink(k) { if (own && t.vrm.expressionManager) t.vrm.expressionManager.setValue('blink', k); },
-    dispose() { if (root.parent) root.parent.remove(root); if (own) t.used = false; } };
+    dispose() { if (root.parent) root.parent.remove(root); if (own) t.used = false;
+      // Clones share geometry and materials, but each owns GPU bone textures.
+      else scene.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
+    } };
   return skin;
 }
