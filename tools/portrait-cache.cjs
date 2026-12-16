@@ -57,6 +57,30 @@ const assert=require('node:assert/strict');
       });
     });
     assert.deepEqual(clipped,[]);
+    // New angles force studio renders without introducing new shared meshes.
+    const retained=await p.evaluate(()=>{
+      const {portrait,renderer}=__r3;
+      const render=yaw=>portrait({style:'spiky'},{yaw,extra:{cape:'#993344'}});
+      render(.1);
+      const before=renderer.info.memory.geometries;
+      for(let i=1;i<=8;i++)render(i*.022);
+      return renderer.info.memory.geometries-before;
+    });
+    console.log('Retained geometries after eight classic portraits:',retained);
+    assert.equal(retained,0);
+    const recovered=await p.evaluate(()=>{
+      const {portrait,renderer:r}=__r3;
+      const target=r.getRenderTarget(), read=r.readRenderTargetPixels;
+      const count=r.info.memory.geometries;
+      let failed=false;
+      r.readRenderTargetPixels=()=>{throw Error('test readback');};
+      try { portrait({style:'spiky'},{yaw:.71}); }
+      catch(e){failed=e.message==='test readback';}
+      finally {r.readRenderTargetPixels=read;}
+      return failed && target===r.getRenderTarget() && count===r.info.memory.geometries &&
+        !!portrait({style:'spiky'},{yaw:.71});
+    });
+    assert.ok(recovered);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })();

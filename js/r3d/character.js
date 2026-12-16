@@ -422,6 +422,15 @@ export function makeCharacter(look = {}, poseOnly = false) {
   for (const [name, clip] of Object.entries(TPL.clips)) { const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[name] = a; }
   for (const n of ['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']) if (acts[n]) { acts[n].setLoop(T.LoopOnce, 1); acts[n].clampWhenFinished = true; }
   const ch = { root, body, mesh, bones, mixer, acts, cur: null, w: {}, look, gear: {}, blinkT: 2 + Math.random() * 3, swingT: 0, swingK: 0, t: Math.random() * 10 };
+  // Track only per-rig allocations at creation. Body and hair geometry,
+  // face textures and toon materials are shared, as are some attachments.
+  // Traversing the rig at removal would also catch borrowed scene objects.
+  const owned = [mesh.skeleton, mesh.material];
+  const own = resource => { owned.push(resource); return resource; };
+  ch.dispose = () => {
+    for (const resource of owned) resource.dispose();
+    owned.length = 0;
+  };
   ch.hairStyle = style;
   // A full-model studio portrait only needs this skeleton for retargeting.
   if (poseOnly) { ch.blinkT = Infinity; return ch; }
@@ -429,22 +438,22 @@ export function makeCharacter(look = {}, poseOnly = false) {
   const hang = (bone, m) => { bones[bone].add(m); return m; };
   if (look.scarf) { // a scarf round the neck, its tail down the back
     const s = new T.Group(), m = toon(look.scarf, { side: T.DoubleSide });
-    const ring = new T.Mesh(new T.TorusGeometry(0.105, 0.05, 8, 16), m); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1.15, 0.8); s.add(ring);
-    const tail = new T.Mesh(new T.BoxGeometry(0.09, 0.42, 0.03), m); tail.geometry.translate(0, -0.21, 0); tail.position.set(0.07, -0.02, -0.11); tail.rotation.x = 0.25; s.add(tail); ch.gear.tail = tail;
+    const ring = new T.Mesh(own(new T.TorusGeometry(0.105, 0.05, 8, 16)), m); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1.15, 0.8); s.add(ring);
+    const tail = new T.Mesh(own(new T.BoxGeometry(0.09, 0.42, 0.03)), m); tail.geometry.translate(0, -0.21, 0); tail.position.set(0.07, -0.02, -0.11); tail.rotation.x = 0.25; s.add(tail); ch.gear.tail = tail;
     s.position.y = 0.03; hang('DEF-neck', s); ch.gear.scarf = s;
   }
   if (look.cape) { // a short cape off the shoulders, in panels so it can sway
-    const m = toon(look.cape, { side: T.DoubleSide }), cg = new T.PlaneGeometry(0.5, 0.8, 4, 6); cg.translate(0, -0.4, 0);
+    const m = toon(look.cape, { side: T.DoubleSide }), cg = own(new T.PlaneGeometry(0.5, 0.8, 4, 6)); cg.translate(0, -0.4, 0);
     const cape = new T.Mesh(cg, m); cape.position.set(0, 0.16, -0.13); cape.rotation.x = 0.16; hang('DEF-spine003', cape); ch.gear.cape = cape; cape.castShadow = true;
   }
   if (look.sword !== false) { // a blade for the right hand
     const sw = new T.Group(), bladeG = new T.Group(), steel = toon(look.blade || '#dfe9f5', {}, 2), dark = toon('#2a3148'), gold = toon('#b9a6ff', {}, 2); sw.add(bladeG);
-    const blade = new T.Mesh(new T.BoxGeometry(0.045, 0.82, 0.012), steel); blade.position.y = 0.5; bladeG.add(blade);
-    const tip = new T.Mesh(new T.ConeGeometry(0.0225, 0.09, 4), steel); tip.position.y = 0.955; tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4; bladeG.add(tip);
-    const guard = new T.Mesh(new T.BoxGeometry(0.2, 0.03, 0.04), gold); guard.position.y = 0.085; bladeG.add(guard);
-    const grip = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 0.16, 6), dark); bladeG.add(grip);
-    const pom = new T.Mesh(new T.SphereGeometry(0.024, 6, 5), gold); pom.position.y = -0.09; bladeG.add(pom);
-    const edge = new T.Mesh(new T.BoxGeometry(0.058, 0.84, 0.02), inkMaterial(0, 0x161a2a)); edge.position.y = 0.5; bladeG.add(edge);
+    const blade = new T.Mesh(own(new T.BoxGeometry(0.045, 0.82, 0.012)), steel); blade.position.y = 0.5; bladeG.add(blade);
+    const tip = new T.Mesh(own(new T.ConeGeometry(0.0225, 0.09, 4)), steel); tip.position.y = 0.955; tip.scale.z = 0.3; tip.rotation.y = Math.PI / 4; bladeG.add(tip);
+    const guard = new T.Mesh(own(new T.BoxGeometry(0.2, 0.03, 0.04)), gold); guard.position.y = 0.085; bladeG.add(guard);
+    const grip = new T.Mesh(own(new T.CylinderGeometry(0.016, 0.016, 0.16, 6)), dark); bladeG.add(grip);
+    const pom = new T.Mesh(own(new T.SphereGeometry(0.024, 6, 5)), gold); pom.position.y = -0.09; bladeG.add(pom);
+    const edge = new T.Mesh(own(new T.BoxGeometry(0.058, 0.84, 0.02)), own(inkMaterial(0, 0x161a2a))); edge.position.y = 0.5; bladeG.add(edge);
     // the rest of the hotbar, built only for the hero (look.arms): each hangs in the same hand and shows when held
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
     ch.wep = 'blade'; ch.setWep = id => {
@@ -456,36 +465,36 @@ export function makeCharacter(look = {}, poseOnly = false) {
   }
   ch.eyes = makeEyes(ch, look); makeHair(ch, look, style);
   if (look.modern) { // street gear instead of armour: headphones, a backpack or a cross-body bag, sometimes a cap
-    const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest); const dark = toon('#23262f'), accM = toon(look.trim || '#3de8ff'), ink2 = inkMaterial(0.006, 0x1a1c26), g = look.gear || 0;
-    if (g === 1) { const band = new T.Mesh(new T.TorusGeometry(0.205, 0.016, 6, 18, Math.PI), dark); band.position.set(0, 1.95, -0.01); const cups = [-1, 1].map(sx => { const c = new T.Mesh(new T.CylinderGeometry(0.055, 0.055, 0.04, 12), accM); c.rotation.z = Math.PI / 2; c.position.set(sx * 0.205, 1.93, -0.01); return c; }); ch.face.add(band, ...cups); }
-    if (g === 2) { const pack = new T.Mesh(new T.BoxGeometry(0.26, 0.3, 0.12), toon(look.legs || '#2e3e5e')); pack.position.set(0, 1.42, -0.2); const pi = new T.Mesh(pack.geometry, ink2); pi.position.copy(pack.position); const fl = new T.Mesh(new T.BoxGeometry(0.2, 0.1, 0.02), accM); fl.position.set(0, 1.36, -0.265); rest.add(pack, pi, fl);
-      for (const sx of [-1, 1]) { const st = new T.Mesh(new T.BoxGeometry(0.035, 0.32, 0.02), dark); st.position.set(sx * 0.1, 1.48, 0.125); st.rotation.x = -0.12; rest.add(st); } }
-    if (g === 3) { const bag = new T.Mesh(new T.BoxGeometry(0.15, 0.11, 0.05), accM); bag.position.set(0.17, 1.14, 0.1); bag.rotation.y = 0.7; const bi = new T.Mesh(bag.geometry, ink2); bi.position.copy(bag.position); bi.rotation.copy(bag.rotation);
-      const strap = new T.Mesh(new T.BoxGeometry(0.03, 0.62, 0.015), dark); strap.position.set(0.02, 1.4, 0.128); strap.rotation.z = 0.62; rest.add(bag, bi, strap); }
-    if (look.cap) { const cap = new T.Mesh(new T.SphereGeometry(0.215, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), toon(look.cap)); cap.position.set(0, 2.0, -0.01); cap.scale.set(1.02, 0.72, 1.05); const brim = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.018, 14, 1, false, -Math.PI / 2, Math.PI), toon(look.cap)); brim.position.set(0, 2.02, 0.12); brim.scale.z = 1.3; ch.face.add(cap, brim); }
+    const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest); const dark = toon('#23262f'), accM = toon(look.trim || '#3de8ff'), ink2 = own(inkMaterial(0.006, 0x1a1c26)), g = look.gear || 0;
+    if (g === 1) { const band = new T.Mesh(own(new T.TorusGeometry(0.205, 0.016, 6, 18, Math.PI)), dark); band.position.set(0, 1.95, -0.01); const cups = [-1, 1].map(sx => { const c = new T.Mesh(own(new T.CylinderGeometry(0.055, 0.055, 0.04, 12)), accM); c.rotation.z = Math.PI / 2; c.position.set(sx * 0.205, 1.93, -0.01); return c; }); ch.face.add(band, ...cups); }
+    if (g === 2) { const pack = new T.Mesh(own(new T.BoxGeometry(0.26, 0.3, 0.12)), toon(look.legs || '#2e3e5e')); pack.position.set(0, 1.42, -0.2); const pi = new T.Mesh(pack.geometry, ink2); pi.position.copy(pack.position); const fl = new T.Mesh(own(new T.BoxGeometry(0.2, 0.1, 0.02)), accM); fl.position.set(0, 1.36, -0.265); rest.add(pack, pi, fl);
+      for (const sx of [-1, 1]) { const st = new T.Mesh(own(new T.BoxGeometry(0.035, 0.32, 0.02)), dark); st.position.set(sx * 0.1, 1.48, 0.125); st.rotation.x = -0.12; rest.add(st); } }
+    if (g === 3) { const bag = new T.Mesh(own(new T.BoxGeometry(0.15, 0.11, 0.05)), accM); bag.position.set(0.17, 1.14, 0.1); bag.rotation.y = 0.7; const bi = new T.Mesh(bag.geometry, ink2); bi.position.copy(bag.position); bi.rotation.copy(bag.rotation);
+      const strap = new T.Mesh(own(new T.BoxGeometry(0.03, 0.62, 0.015)), dark); strap.position.set(0.02, 1.4, 0.128); strap.rotation.z = 0.62; rest.add(bag, bi, strap); }
+    if (look.cap) { const cap = new T.Mesh(own(new T.SphereGeometry(0.215, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)), toon(look.cap)); cap.position.set(0, 2.0, -0.01); cap.scale.set(1.02, 0.72, 1.05); const brim = new T.Mesh(own(new T.CylinderGeometry(0.16, 0.16, 0.018, 14, 1, false, -Math.PI / 2, Math.PI)), toon(look.cap)); brim.position.set(0, 2.02, 0.12); brim.scale.z = 1.3; ch.face.add(cap, brim); }
   } else { // jewellery and armour: the little asymmetric pieces that make an outfit read as designed
-    const acc = look.accent || look.eye || '#3a7be0', gold = toon('#cfc4ff', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) }), ink2 = inkMaterial(0.006, 0x241a26);
+    const acc = look.accent || look.eye || '#3a7be0', gold = toon('#cfc4ff', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = own(new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) })), ink2 = own(inkMaterial(0.006, 0x241a26));
     const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest);
     // a glowing gem in a gold ring at the hip, on a short chain
-    const gem = new T.Group(); const ring = new T.Mesh(new T.TorusGeometry(0.034, 0.009, 6, 14), gold); const core = new T.Mesh(new T.OctahedronGeometry(0.026, 0), gemM); core.scale.z = 0.6; gem.add(ring, core, new T.Mesh(ring.geometry, ink2));
+    const gem = new T.Group(); const ring = new T.Mesh(own(new T.TorusGeometry(0.034, 0.009, 6, 14)), gold); const core = new T.Mesh(own(new T.OctahedronGeometry(0.026, 0)), gemM); core.scale.z = 0.6; gem.add(ring, core, new T.Mesh(ring.geometry, ink2));
     gem.position.set(0.155, 1.075, 0.115); gem.rotation.set(0.1, 0.75, 0); rest.add(gem); ch.gear.gem = core;
     // a pouch on the other hip
-    const pouch = new T.Mesh(new T.BoxGeometry(0.07, 0.075, 0.04), toon(look.belt || '#5a3c24')); pouch.position.set(-0.17, 1.09, 0.06); pouch.rotation.y = -0.9; { const pi = new T.Mesh(pouch.geometry, ink2); pi.position.copy(pouch.position); pi.rotation.copy(pouch.rotation); rest.add(pouch, pi); }
-    const flap = new T.Mesh(new T.BoxGeometry(0.074, 0.03, 0.044), gold); flap.position.set(-0.17, 1.118, 0.06); flap.rotation.y = -0.9; rest.add(flap);
+    const pouch = new T.Mesh(own(new T.BoxGeometry(0.07, 0.075, 0.04)), toon(look.belt || '#5a3c24')); pouch.position.set(-0.17, 1.09, 0.06); pouch.rotation.y = -0.9; { const pi = new T.Mesh(pouch.geometry, ink2); pi.position.copy(pouch.position); pi.rotation.copy(pouch.rotation); rest.add(pouch, pi); }
+    const flap = new T.Mesh(own(new T.BoxGeometry(0.074, 0.03, 0.044)), gold); flap.position.set(-0.17, 1.118, 0.06); flap.rotation.y = -0.9; rest.add(flap);
     // one pauldron, on the left shoulder: two layered plates edged in gold
-    const sh = new T.Group(), plate = new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const sh = new T.Group(), plate = own(new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52));
     for (const [r2, y2, mat] of [[0.098, 0, trimM], [0.104, -0.006, gold], [0.078, 0.022, trimM]]) { const pm = new T.Mesh(plate, mat); pm.scale.set(r2, r2 * (mat === gold ? 0.5 : 0.62), r2 * 0.95); pm.position.y = y2; sh.add(pm); }
-    const stud = new T.Mesh(new T.SphereGeometry(0.016, 8, 6), gemM); stud.position.y = 0.07; sh.add(stud);
+    const stud = new T.Mesh(own(new T.SphereGeometry(0.016, 8, 6)), gemM); stud.position.y = 0.07; sh.add(stud);
     const shHold = new T.Group(); shHold.applyMatrix4(new T.Matrix4().copy(TPL.armInv)); bones['DEF-upper_armL'].add(shHold); sh.position.set(0.225, 1.625, -0.065); sh.rotation.z = -0.5; shHold.add(sh);
     // in the hair: a star pin, or ribbons where the tails are tied
-    if (style === 'twin') for (const s2 of [-1, 1]) { const bow = new T.Group(); for (const q of [-1, 1]) { const w = new T.Mesh(new T.ConeGeometry(0.04, 0.085, 4), toon(acc, { side: T.DoubleSide })); w.rotation.z = q * Math.PI / 2; w.position.x = q * 0.04; w.scale.z = 0.4; bow.add(w); } bow.add(new T.Mesh(new T.SphereGeometry(0.016, 6, 5), gold)); bow.position.set(s2 * 0.2, 2.1, -0.07); bow.rotation.y = s2 * 1.2; ch.face.add(bow); }
-    else if (look.pin !== false) { const pin = new T.Mesh(new T.OctahedronGeometry(0.034, 0), gold); pin.scale.set(1, 1, 0.4); pin.position.set(0.16, 2.02, 0.13); pin.rotation.set(0, 0.9, 0.5); const pg = new T.Mesh(new T.OctahedronGeometry(0.014, 0), gemM); pg.position.copy(pin.position).add(new T.Vector3(0.008, 0, 0.012)); ch.face.add(pin, pg); }
+    if (style === 'twin') for (const s2 of [-1, 1]) { const bow = new T.Group(); for (const q of [-1, 1]) { const w = new T.Mesh(own(new T.ConeGeometry(0.04, 0.085, 4)), toon(acc, { side: T.DoubleSide })); w.rotation.z = q * Math.PI / 2; w.position.x = q * 0.04; w.scale.z = 0.4; bow.add(w); } bow.add(new T.Mesh(own(new T.SphereGeometry(0.016, 6, 5)), gold)); bow.position.set(s2 * 0.2, 2.1, -0.07); bow.rotation.y = s2 * 1.2; ch.face.add(bow); }
+    else if (look.pin !== false) { const pin = new T.Mesh(own(new T.OctahedronGeometry(0.034, 0)), gold); pin.scale.set(1, 1, 0.4); pin.position.set(0.16, 2.02, 0.13); pin.rotation.set(0, 0.9, 0.5); const pg = new T.Mesh(own(new T.OctahedronGeometry(0.014, 0)), gemM); pg.position.copy(pin.position).add(new T.Vector3(0.008, 0, 0.012)); ch.face.add(pin, pg); }
   }
   if (look.tails !== false && !look.modern) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
     const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#cfc4ff'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
     for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : j === YS - 1 ? cg2 : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
     for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g = own(new T.BufferGeometry()); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const tails = new T.Mesh(g, animeMat('#ffffff', { vertexColors: true, side: T.DoubleSide })); tails.castShadow = true; tails.userData.base = Float32Array.from(pos);
     const hold = new T.Group(); hold.applyMatrix4(TPL.hipsInv); hold.add(tails, new T.Mesh(g, hairInk)); bones['DEF-hips'].add(hold); ch.gear.tails = tails;
   }
