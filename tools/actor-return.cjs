@@ -61,6 +61,37 @@ const assert=require('node:assert/strict');
  assert.ok(result.walking>.3 && result.detached && result.reused);
  assert.ok(result.speed<.01 && result.idle>.99 && result.walk===0);
  assert.ok(result.returnWalk>.3 && result.facing>.99);
+ // A cache hit must not mask changes to the same outfit object, a
+ // nested scarf palette, an equivalent replacement or the hero's gear.
+ const changes=await p.evaluate(async()=>{
+   const {P,G3}=__game,{chars}=__r3;
+   const actor=G3.npcs.find(n=>n.id==='bram');
+   const frame=()=>new Promise(requestAnimationFrame);
+   const original=actor.look, eye=P.look.eye;
+   actor.look={...original,scarf:['#00beed']};
+   await frame();
+   const before=chars.get(actor);
+   actor.look.scarf[0]='#fe9944';
+   await frame();
+   const after=chars.get(actor);
+   actor.look={...actor.look};
+   await frame();
+   const unchanged=after===chars.get(actor);
+   actor.look.eye='#12fe87';
+   P.look.eye='#f75792';
+   await frame();
+   const result={
+     scarf:before!==after && JSON.parse(after.key).scarf==='#fe9944',
+     unchanged,
+     npc:JSON.parse(chars.get(actor).key).eye==='#12fe87',
+     hero:JSON.parse(chars.get(P).key).eye==='#f75792'
+   };
+   actor.look=original;
+   P.look.eye=eye;
+   await frame();
+   return result;
+ });
+ assert.deepEqual(changes,{scarf:true,unchanged:true,npc:true,hero:true});
  // A downed actor stays in BRAWL.view() for 35 seconds. Drive out of
  // view before it expires, then come back while it is still on the ground.
  const ko=await p.evaluate(async()=>{

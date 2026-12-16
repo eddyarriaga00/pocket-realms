@@ -19,6 +19,16 @@ const assert=require('node:assert/strict');
      return upload.apply(this,arguments);
    };
  });
+ // Count appearance work on the renderer hot path, without tracking
+ // unrelated serialization of saves, HUD state or network messages.
+ await p.route('**/world3d.js*',async route=>{
+   const response=await route.fetch();
+   const body=(await response.text())
+     .replace('export function look3(l = {}, o = {}) {',`export function look3(l = {}, o = {}) {
+       if(window.driveStats)driveStats.looks++;`)
+     .replace('JSON.stringify(look)', '(window.driveStats && driveStats.lookKeys++, JSON.stringify(look))');
+   await route.fulfill({response,body});
+ });
  // Time rig construction separately from binding and playing animations.
  await p.route('**/character.js*',async route=>{
    const res=await route.fetch();
@@ -66,7 +76,7 @@ const assert=require('node:assert/strict');
    if(actor)window.knockout(actor);
    let seen=false,hidden=false,returned=false;
    const samples=[], frames=[], rigs=new WeakSet(); let actions=0;
-   window.driveStats={boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
+   window.driveStats={looks:0,lookKeys:0,boundsScans:0,built:0,buildMs:0,transferred:0,capacity:0};
    // Force a repeatable path through traffic independent of collisions.
    function swipe(type,x,y){
      const target=__r3.canvas;
@@ -128,6 +138,8 @@ const assert=require('node:assert/strict');
  console.log(report);
  if(process.env.DOWNED==='1')assert.deepEqual(report.downed,{seen:true,hidden:true,returned:true});
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
+ assert.ok(report.looks>=report.frames,'Missing appearance samples');
+ assert.ok(report.lookKeys>0 && report.lookKeys<report.frames,'Repeated appearance serialization');
  assert.equal(report.boundsScans,0,'Newly visible actors should not skin vertices for draw sorting');
  assert.equal(report.perf.recoveryTier,0);
  assert.ok(report.transferred>0 && report.transferred<report.capacity/2, "Expected partial GPU uploads during travel");
