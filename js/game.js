@@ -1,5 +1,6 @@
 import { installOptions } from './options.js';
 import { chooseJourney } from './title.js';
+import {dashboard} from './dashboard.js';
 import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import { front, frontAt, forecastHTML } from './forecast.js';
@@ -121,7 +122,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.21.0';
+const VERSION_LINE = 'PocketRealms v2.22.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -581,6 +582,10 @@ addEventListener('keydown', e => {
   if ($('#map').classList.contains('open')) {
     if (e.code === 'Escape' || e.code === 'KeyM') { toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
+  if (DASH.auto() && !paused && !buildOn) {
+    if (e.code==='KeyH') { DASH.honk(); return; }
+    if (e.code==='KeyC') { DASH.action('cruise'); return; }
+  }
   if (buildOn && aimC && /^(Key[WASD]|Arrow)/.test(e.code) && performance.now() - aimAt > 1500) aimC = null; // walking with the keys: go back to the tile you face
   if (buildOn && e.code === 'KeyQ') { const t = buildTile(), w = pieceAt(t.tx, t.ty), k = w && (w.piece || 'wall'); if (k && groupOf(k)) { buildGroup = groupOf(k); setPiece(k); } return; } // pick the piece you point at
   if (buildOn && /^Digit[1-9]$/.test(e.code)) { const k = GROUPS.find(g => g[0] === buildGroup)[2][+e.code.slice(5) - 1]; if (k) setPiece(k); return; }
@@ -2360,7 +2365,8 @@ function enterCar(o) {
   o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
   P.car = { model: o.model, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0, hp: o.hp ?? 100 }; TUNE.fit(P.car, o);
   P.x = o.x; P.y = o.y; P.vx = P.vy = 0; RELAY.board(o); closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
-  toast(`${CAR_NAME[o.model] || 'Car'}: steer with the stick, pull back to brake or reverse, hold Boost to accelerate.`);
+  if (P.stats.drives===1) toast('Steer with the stick. Brake and hold to reverse.');
+  else if (P.stats.drives===2) toast('Tap the speedometer to honk. Phone → Controls for more.');
   radioOn();
 }
 // the Nami jet ski: rides only on open water, drifts wide through the turns, throws spray and leaves a wake. Run it onto
@@ -2420,9 +2426,11 @@ function exitCar() {
   for (let r = 22; r <= 80 && !out; r += 6) for (let k = 0; k < 16 && !out; k++) { const a = c.a + Math.PI / 2 + k / 16 * Math.PI * 2, x = o.x + Math.sin(a) * r, y = o.y + Math.cos(a) * r; if (!blocked(x, y, 5)) { P.x = x; P.y = y; out = true; } }
   unstick(); sfx('door');
 }
+const DASH=dashboard({P,T,sfx,toast,save,blocked,settings:SET,
+  traffic:(x,y)=>r3?.trafficNear?.(x,y,1.05),walkers:()=>r3?.walkers?.()});
 function drive(dt) {
-  const c = P.car; if (RACE.held || TUNE.open) { c.v = 0; c.steer = 0; engine(true, 0, 0); P.moving = false; return; }
-  if (c.air) { airTick(c, dt); return; } if (c.boat) { boatDrive(c, dt); return; }
+  const c = P.car; if (RACE.held || TUNE.open) { c.cruise=0; c.v = 0; c.steer = 0; engine(true, 0, 0); P.moving = false; return; }
+  if (c.air) { c.cruise=0; airTick(c, dt); return; } if (c.boat) { boatDrive(c, dt); return; }
   // proper driving: the stick steers left and right and pushes forward for gas, back to brake and reverse; or the GAS and
   // BRAKE pedals. Steering is eased in and out, gentler at speed, and the throttle and brakes ramp rather than snap.
   const [kx, ky] = readKeys(), sx = clamp(input.x + kx, -1, 1), sy = clamp(input.y + ky, -1, 1);
@@ -2431,9 +2439,14 @@ function drive(dt) {
   let target = 0, brake = false;
   if (thr > 0) { if (c.v < -6) brake = true; else target = c.max * boost * (perk('drive') ? 1.12 : 1) * thr; }
   else if (thr < 0) { if (c.v > 4) brake = true; else target = -c.max * 0.4 * -thr; }
+  if (!bk) {
+    DASH.control(c,thr,boost>1,dt,RACE.on,clock.rain || clock.fog || clock.blizzard);
+    if (c.cruise && !brake) target=Math.max(target,c.cruise);
+    if (c.cap) target=Math.min(target,c.cap);
+  }
   const acc = bk ? 245 : 175, brk = bk ? 520 : 440, coast = 55;
   if (brake) c.v += clamp(-c.v, -brk * dt, brk * dt) * Math.min(1, -thr * Math.sign(c.v) || 1);
-  else if (thr === 0) c.v += clamp(-c.v, -coast * dt, coast * dt);
+  else if (thr === 0 && !c.cruise) c.v += clamp(-c.v, -coast * dt, coast * dt);
   else c.v += clamp(target - c.v, -(Math.abs(target) < Math.abs(c.v) ? coast * 2 : acc) * dt, acc * boost * dt);
   const sp = Math.abs(c.v), rate = (bk ? 2.7 : 2.2) * Math.min(1, sp / 38) * (1 - 0.5 * Math.min(1, sp / c.max)); // no turning on the spot; a calmer wheel at speed
   c.a -= c.steer * rate * dt * Math.sign(c.v || 1); const target0 = target;
@@ -2442,6 +2455,10 @@ function drive(dt) {
   if (!r3hit) move(P, dx, dy, bk ? 6 : 9);
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
   if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200 && !bk) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20); if (bk && Math.abs(c.v) > 165) c.thrown = Math.abs(c.v); } c.v *= -0.25; }
+  if (!bk) {
+    if (r3hit || got < meant*.55) c.cruise=0;
+    DASH.record(c,got);
+  }
   P.angle = Math.atan2(fy, fx); P.face = faceAngle(P.angle); P.moving = Math.abs(c.v) > 8;
   { const r = STUNT.onRamp(P.x, P.y, c.a, c.v); if (r) launch(c, r); }
   if (HEIST.ram(P.x + Math.sin(c.a) * T * 0.6, P.y + Math.cos(c.a) * T * 0.6, c.v)) { c.v *= -0.3; P.vx = P.vy = 0; }
@@ -4352,7 +4369,7 @@ function draw() {
   }
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !c || c.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
-  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && !P.car && !(P.sayT > 0))
+  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
     drawThoughts({ P, T, ux, DPR, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const n of npcs) if (inView(n.x, n.y) && seen3(n)) { const [x, y, d] = toS(n.x, n.y, 22); label(x, y, n.name, '#92f9e7', 10 * ls(d)); }
   if (started) for (const b of bots) if (inView(b.x, b.y) && seen3(b)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
@@ -4604,13 +4621,27 @@ function hud(dt) {
       b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;
       e.classList.toggle('empty', !f); e.querySelector('img').src = ICON_URL[f || 'berry']; e.querySelector('em').textContent = f ? P.inv[f] : 0; e.setAttribute('aria-label', f ? 'Eat: ' + ITEM_NAMES[f] : 'Nothing to eat'); } }
   // the speedometer: a lit arc and the speed in km/h, only while you drive
-  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo'; sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small><i class="chp"><em></em></i>'; document.body.appendChild(sp);
+  { let sp = $('#speedo'); if (!sp) { sp = document.createElement('div'); sp.id = 'speedo';
+      sp.addEventListener('click',()=>{ if (!paused && DASH.auto()) DASH.honk(); });
+      sp.addEventListener('keydown',e=>{if (e.key==='Enter' || e.key===' ') {e.stopPropagation();e.preventDefault();if (!e.repeat) sp.click();}});
+       sp.innerHTML = '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fl" cx="50" cy="50" r="42"/></svg><b>0</b><small>KM/H</small><i class="chp"><em></em></i>'; document.body.appendChild(sp);
       const rb = document.createElement('button'); rb.id = 'bRadio'; rb.setAttribute('aria-label', 'Car radio: next station (R)'); rb.innerHTML = svgI('radio'); rb.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); nextStation(); }); document.body.appendChild(rb);
       const rc = document.createElement('div'); rc.id = 'radioCard'; document.body.appendChild(rc); }
     { const rb = $('#bRadio'); if (!P.car && radioNow()) radio(null); rb.classList.toggle('on', !!P.car); rb.classList.toggle('off', !!P.car && !P.stats.radio && P.stats.radio !== undefined); }
     const c = P.car; sp.classList.toggle('on', !!c); document.body.classList.toggle('driving', !!(c && !c.boat && !c.air)); if ((!c || c.air || c.boat || paused) && pedalPointers.size) resetPedals();
+    const usable=!!(DASH.auto() && !paused && !c.air && !photoOn);
+    if (sp.classList.contains('honkable')!==usable) {
+      sp.classList.toggle('honkable',usable); sp.tabIndex=usable?0:-1;
+      sp.setAttribute('role',usable?'button':'status');sp.setAttribute('aria-label',usable?'Honk (H)':'Speed');
+    }
+    const warn=usable ? c.proximity||0 : 0;
+    const readout=warn?['','NEAR','CLOSE','STOP'][warn]:usable && c.hornTime>0?'BEEP':usable && c.hazard?'⚠':'KM/H';
+    if (sp.dataset.readout!==readout || (+sp.dataset.alert||0)!==warn) {
+      sp.dataset.readout=readout;sp.querySelector('small').textContent=readout;
+      if (warn) sp.dataset.alert=warn; else delete sp.dataset.alert;
+    }
     if (c && !c.boat) {
-      const gear = c.v < -4 ? 'R' : drivePad.brake || triggerBrake > 0.14 ? 'STOP' : drivePad.boost || keys.ShiftLeft || keys.ShiftRight ? 'BOOST' : 'D';
+      const gear = c.cruise ? 'SET '+Math.round(c.cruise*.33) : c.v < -4 ? 'R' : drivePad.brake || triggerBrake > 0.14 ? 'STOP' : drivePad.boost || keys.ShiftLeft || keys.ShiftRight ? 'BOOST' : 'D';
       if (sp.dataset.gear !== gear) sp.dataset.gear = gear;
     } else delete sp.dataset.gear; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
@@ -4852,7 +4883,7 @@ function sightTick(dt) {
 /* ---------- car damage: every hard knock dents the engine. Under half it smokes white, under a quarter black, and under a tenth it
    catches fire and burns down: get out, or ride it to the bang. The Tune Shop fixes it for nothing ---------- */
 const wrecks = [];
-function carHurt(c, n) { if (!c || c.loan || n <= 0) return; const was = c.hp ?? 100; c.hp = Math.max(0, was - n); RELAY.damage();
+function carHurt(c, n) { if (!c || c.loan || n <= 0) return; c.cruise=0; const was = c.hp ?? 100; c.hp = Math.max(0, was - n); RELAY.damage();
   if (was >= 55 && c.hp < 55) toast('The engine is smoking. The Tune Shop on the east avenue fixes it free.', 2400);
   if (was >= 10 && c.hp < 10) { c.burn = 0; toast('Engine fire! Get out before it blows!', 2600); sfx('steam'); } }
 function carTick(dt) {
@@ -4885,7 +4916,7 @@ function roadSpot(lo, hi) {
 }
 // the Garage app: your tuned car brought round, your mount, the dragon
 function garageView() {
-  const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [];
+  const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [DASH.view(CAR_NAME[P.car?.model] || 'Car')];
   const L = myCars(), sel = P.stats.carSel || 0, mm = c => [c.mods && c.mods.glow ? 'underglow' : '', c.mods && c.mods.wing ? 'spoiler' : '', c.mods && c.mods.tune ? 'engine +' + c.mods.tune * 8 + '%' : ''].filter(Boolean).join(' · ');
   rows.push('<div class="rcard" style="--c:#ffad70"><div class="rinfo"><b>Relay</b><span>Courtesy car · dispatch · repairs</span></div><button class="rgo" data-g="relay">Call</button></div>');
   L.forEach((c, i) => { const on = P.car && P.car.mine && i === sel, img = r3 && r3.carShot ? r3.carShot(c.model, c.hue) : null;
@@ -5219,7 +5250,7 @@ function renderPhone() {
   if (!$('#phone')) return; const t = gameTime();
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
   const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
-  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="lobby">Public Chat ›</button></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
+  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
   $('#phone [data-app="build"]').classList.toggle('on', buildOn);
@@ -5334,6 +5365,12 @@ $('#phone').addEventListener('click', e => {
   if (phView === 'race' && t.closest('#phBody')) { if (RACE.click(e) === 'close') closePhone(); return; }
   if (phView === 'feed' && t.closest('#phBody')) { FEED.click(e); return; }
   if (phView === 'cab' && t.closest('#phBody')) { const b = t.closest('[data-cabto]'); if (b) { const q = cabList[+b.dataset.cabto]; if (q && CAB.call(q)) closePhone(); } return; }
+  if (phView==='ride' && t.closest('[data-dash]')) {
+    DASH.action(t.closest('[data-dash]').dataset.dash);
+    const old=$('#phBody .carDesk');
+    if (old) old.outerHTML=DASH.view(CAR_NAME[P.car?.model] || 'Car');
+    return;
+  }
   if (phView === 'ride' && t.closest('#phBody')) { const b = t.closest('[data-g]'); if (b) garageGo(b.dataset.g); return; }
   if (phView === 'motors' && t.closest('#phBody')) { const b = t.closest('[data-mo]'); if (b) motorsGo(b.dataset.mo, b.dataset.v); return; }
   if ((phView === 'gps' || phView === 'work') && t.closest('#phBody')) { const r = WORK.click(e, gpsList); if (r === 'close') closePhone(); else if (r === 'render') renderPhoneApp(); return; }
@@ -5931,7 +5968,7 @@ document.addEventListener('webglcontextrestored', e => {
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
   safeZone:warded(),relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
-  driving: P.car ? { speed:P.car.v, heading:P.car.a, steering:P.car.steer, pedals:drivePad } : null,
+  driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 function loop(now) {
   if (failures >= 3) return;

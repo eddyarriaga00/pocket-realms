@@ -62,6 +62,10 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  honk0: () => {for (const f of [330,415]) tone({type:'sawtooth',f,dur:.32,vol:.075,a:.02});},
+  honk1: () => {for (const at of [0,.18]) tone({type:'square',f:442,dur:.14,vol:.09,at});},
+  honk2: () => [440,554,659].forEach((f,i)=>bell(f,i*.09,.095,.26)),
+  parkPing: () => tone({type:'sine',f:925,dur:.075,vol:.055}),
   boom: () => { noise({ dur: 1.8, vol: 0.5, f: 380, f2: 40, q: 0.5, type: 'lowpass', a: 0.003 }); tone({ type: 'sine', f: 90, f2: 28, dur: 1.2, vol: 0.4 }); noise({ dur: 0.3, vol: 0.25, f: 3000, f2: 800, q: 0.6, a: 0.002 }); for (let i = 0; i < 6; i++) noise({ dur: 0.08, vol: 0.06, f: 2500 + Math.random() * 2000, f2: 1500, q: 1, at: 0.15 + Math.random() * 0.8 }); },
   crack2: () => { noise({ dur: 0.06, vol: 0.05, f: vary(3200, 0.3), f2: 1800, q: 1.2 }); },
   wishFall: () => { noise({ dur: 1.9, vol: 0.07, f: 600, f2: 5000, q: 0.8, a: 1.2 }); tone({ type: 'sine', f: 220, f2: 880, dur: 1.8, vol: 0.05, a: 1.2 }); for (let i = 0; i < 8; i++) bell(1568 + i * 220, 0.2 + i * 0.18, 0.015, 0.5); },

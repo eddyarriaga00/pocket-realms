@@ -1,0 +1,23 @@
+#phBody .carDesk{border:1px solid #80e2ef61;border-radius:20px;padding:13px;background:radial-gradient(ellipse at 100% 0%,#266a78,transparent 55%),linear-gradient(145deg,#19264b,#09162a);font:500 13px/1.4 system-ui;color:#edf9ff;text-align:left;margin:0 0 12px}
+.carDesk .vin{font:800 10px system-ui;color:#81f4db;letter-spacing:2px}
+.carDesk h3{margin:5px 0 10px;font:800 23px system-ui}
+.carDesk .odo,.carDesk .tripRow{display:flex;gap:6px;justify-content:space-between;align-items:center}
+.carDesk .odo span,.carDesk button small{color:#b8d5e7;font:600 12px system-ui}
+.carDesk .odo b{display:block;color:white;font:700 13px/1.6 system-ui}
+.carDesk .switches{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+#phone .carDesk button{background:#162c48;color:white;padding:8px;border:1px solid #91cfff44;border-radius:12px;min-height:44px;text-align:left;font:650 13px system-ui}
+.carDesk strong{display:block;font-size:15px}
+#phone .carDesk button.lit{color:#8effdf;border-color:#75f4dc;background:#0d4349}
+.carDesk p{margin:10px 0;color:#cde2ff}
+body.largeText #phone .carDesk :is(p,small,strong,span,b){font-size:16px}
+body.driving #speedo.honkable{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#speedo.honkable:active{background:#196666}
+#speedo[data-alert] .tr{stroke:#ffa960}
+#speedo[data-alert="3"] .tr{stroke:#ff4a59}
+#speedo[data-alert] .fl{stroke:#ffe2aa}
+#speedo[data-alert] small{color:#fff;opacity:1;letter-spacing:0}
+body:is(.phone-on,.menu-open,.scene,.cut) :is(#speedo,#bRadio,#radioCard),
+body:has(#banner.on) #radioCard{visibility:hidden;pointer-events:none}
+body.driving #speedo{background:#08152cde}
+body.driving #speedo[data-alert="2"] .tr{stroke:#ff7839}
+body.driving #speedo[data-alert="3"] small{background:#aa243c;padding:0 4px;border-radius:5px}

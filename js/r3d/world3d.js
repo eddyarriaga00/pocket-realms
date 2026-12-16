@@ -594,10 +594,28 @@ export async function createR3D(G) {
     drv.spin += c.v / TS * dt / (0.32 * PS); u.front.rotation.x = u.rear.rotation.x = drv.spin; u.fork.rotation.y = c.steer * 0.35 * (1 - Math.min(0.8, sp / 220));
     u.beam.material.opacity = 0.25 + NIGHT.value * 0.6; if (NIGHT.value > 0.25) lightAt(x + Math.sin(c.a) * 1.6, y + 0.4, z + Math.cos(c.a) * 1.6, '#dff6ff', 2.4 * NIGHT.value, 5);
   }
+  // The player uses private materials so brake and beam changes never affect traffic.
+  let driverLights;
+  function updateLamps(c,lamps) {
+    const {head,tail,beam}=lamps;
+    driverLights ||= {front:head.material.clone(),rear:tail.material.clone(),pool:beam.material.clone()};
+    const {front,rear,pool}=driverLights;
+    head.material=front; tail.material=rear; beam.material=pool;
+    const lit=c.lights===1 || (!c.lights && (NIGHT.value>.13 || c.rainLights));
+    const amber=c.hazard && (c.calm || performance.now()%950<475);
+    head.visible=lit || !!amber;
+    if (amber) front.color.setRGB(2.5,.7,.025); else front.color.setScalar(2.8);
+    pool.visible=!!lit && !c.air; pool.opacity=.24+.34*NIGHT.value;
+    if (c.braking) rear.color.setRGB(4,.025,.03);
+    else if (c.v < -4) rear.color.setRGB(2,2,2.4);
+    else if (amber) rear.color.setRGB(2.5,.7,.025);
+    else rear.color.setRGB(lit?1.55:.42,.025,.055);
+  }
   function driveMesh(P, dt) {
     const c = P.car; if (!c) { if (drv) { scene.remove(drv.m); drv = null; } return; }
     if (c.bike) return bikeMesh(c, P, dt); if (c.boat) return skiMesh(c, P, dt);
-    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; carLights(m); scene.add(m); drv = { m, key: c.model + c.hue, lv: c.v, pitch: 0, air: 0, mk: '' }; }
+    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; const lamps=carLights(m); scene.add(m); drv = { m, lamps, key: c.model + c.hue, lv: c.v, pitch: 0, air: 0, mk: '' }; }
+    updateLamps(c,drv.lamps);
     const mk = c.mods ? c.mods.glow + '|' + c.mods.wing : ''; if (drv.mk !== mk) { drv.mk = mk; carMods(drv.m, c.mods); }
     if (c.mods && c.mods.glow && NIGHT.value > 0.2) lightAt(P.x / TS, hRaw(P.x / TS, P.y / TS) + 0.15, P.y / TS, GLOW_COL[c.mods.glow], 3 * NIGHT.value, 4.5);
     const x = P.x / TS, z = P.y / TS, acc = (c.v - drv.lv) / Math.max(dt, 1e-3); drv.lv = c.v; drv.pitch += (clamp(-acc / 2400, -0.05, 0.05) - drv.pitch) * Math.min(1, dt * 6);
