@@ -216,6 +216,22 @@ const assert=require('node:assert/strict');
  assert.ok(shower.before*shower.first>0 && shower.before*shower.reversed<0);
  assert.ok(shower.clearing.alpha>0 && shower.clearing.alpha<1);
  assert.ok(shower.dry.alpha>.94);
+ // Cross the city boundary in both directions. Check the actual point shader.
+ const fringe=await p.evaluate(async()=>{
+   const {P,G3}=__game, city=G3.world.town.city;
+   let alpha;
+   __r3.scene.traverse(m=>{if(m.material?.uniforms?.petalOpacity)alpha=m.material.uniforms.petalOpacity});
+   const readings=[];
+   for(const k of [.55,.4,.29,.4,.55]){
+     P.x=(city.si+city.EXT*(1.5-.5*k))*16;
+     P.y=city.sj*16;
+     for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);
+     readings.push(alpha.value);
+   }
+   return readings;
+ });
+ console.log('City fringe',fringe);
+ for(const [i,want] of [1,.5,0,.5,1].entries())assert.ok(Math.abs(fringe[i]-want)<.08);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

@@ -2500,7 +2500,10 @@ export async function createR3D(G) {
     rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
     // Follow the rendered shower as it builds and clears, so a change of
     // forecast doesn't switch every petal on or off in the same frame.
-    pU.petalOpacity.value = 1 - clamp(rainK / .36);
+    // Fade before the city boundary so the whole swarm never pops out
+    // together when a car crosses into the countryside.
+    const fringe = clamp((cityK - .3) * 5);
+    pU.petalOpacity.value = fringe * fringe * (3 - 2 * fringe) * (1 - clamp(rainK / .36));
     if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
