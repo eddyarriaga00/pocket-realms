@@ -1590,3 +1590,39 @@ body.driving #gps:not([hidden]){margin-top:2px}
 .work.echo summary{padding:12px;cursor:pointer}
 body:not(.scene) #talkBtns{flex-wrap:wrap}
 #talkBtns [data-talk="echo"]{color:#c4fff1;border-color:#58cdbd}
+
+/* Avoid stacking full-screen blur surfaces above WebGL on small GPUs. */
+@media (pointer:coarse), (max-width:760px) {
+  #phone.open, #phone .wid, #phone .dock, #phone .dev, #phone .app i, #phApp .stabs {
+    backdrop-filter:none; -webkit-backdrop-filter:none; animation:none;
+  }
+  #phone.open {background:rgba(6,11,26,.78); overscroll-behavior:none}
+  #phone .dev {box-shadow:0 0 0 2px #424d68}
+  #phone .scr {overscroll-behavior:none}
+  #phone #phFind {font-size:16px}
+}
+.outlook{display:flex;gap:3px;margin-top:10px;border-radius:12px;overflow:hidden}
+.outlook div{flex:1;min-width:0;padding:7px 2px;text-align:center;background:#10193260}
+.outlook div:first-child{background:#056d708c}
+.outlook small,.outlook b{display:block;color:#fff;font-size:11px;line-height:1.55}
+.outlook small{font-size:10px;color:#b6f6ff}
+#map .atlasBar,#atlasPanel{position:absolute;left:calc(var(--sl) + 14px);top:calc(var(--st) + 116px);display:flex;gap:6px}
+#map .atlasBar button,#mHits button{color:white;background:#121d37ee;border:1px solid #ffffff38;border-radius:14px;font:700 13px system-ui;padding:0 13px;min-height:40px}
+#map .atlasBar [aria-pressed=true]{color:#ffc2f1;border-color:#ff96dd}
+#map .atlasBar [aria-expanded=true]{color:#88ffe4;border-color:#6dffd8}
+#atlasPanel{z-index:2;top:calc(var(--st) + 161px);bottom:calc(var(--sb) + 98px);flex-direction:column;width:min(324px,90%);max-height:395px;border:1px solid #92ffff55;border-radius:17px;background:#121d37f7;padding:10px;box-sizing:border-box}
+#atlasPanel[hidden]{display:none}
+#mQuery{font:16px system-ui;color:white;border:1px solid #ffffff36;border-radius:10px;background:#233357;padding:10px;min-width:0}
+#mHits{overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#mHits button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;border:0;border-bottom:1px solid #ffffff18;border-radius:0;background:none}
+#mHits small{color:#9fffea;white-space:nowrap}
+#map .mci{overflow-wrap:anywhere}
+@media(max-height:520px){
+ #map .atlasBar{top:calc(var(--st) + 12px);right:calc(var(--sr) + 70px);left:auto}
+ #atlasPanel{top:calc(var(--st) + 61px);bottom:calc(var(--sb) + 16px)}
+ #map .mzoom{top:56%}
+}
+body.r3d #map.open{animation:none}
+#mQuery::placeholder{color:#becbe1}
+@media(max-height:520px) and (max-width:600px){#map .mtop b{display:none} #map .mtop small{max-width:84px}}
+#map .mcb.ghost{display:block;margin:0;width:auto}

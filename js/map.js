@@ -60,17 +60,17 @@ export function paintBase(w, FL, heightAt) {
   // roads: a dark edge then the packed earth, drawn as joined strokes so they read as paths, not tiles
   const road = w.road, isR = (i, j, v) => i >= 0 && j >= 0 && i < N && j < N && road && road[j * N + i] === v;
   if (road) { x.lineCap = 'round'; x.lineJoin = 'round';
-    for (const [lw, col] of [[S * 1.25, FL === 2 ? '#3a2c28' : '#7a6a58'], [S * 0.92, FL === 2 ? '#8a7a70' : '#d9c9a8']]) { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = lw; x.beginPath();
+    for (const [lw, col] of [[S * 1.25, FL === 2 ? '#3a2c28' : '#684827'], [S * 0.92, FL === 2 ? '#8a7a70' : '#ffda89']]) { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = lw; x.beginPath();
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!isR(i, j, 1)) continue; const cx = (i + 0.5) * S, cy = (j + 0.5) * S; x.moveTo(cx, cy); x.lineTo(cx + 0.01, cy);
         for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (isR(i + a, j + b, 1) || isR(i + a, j + b, 2)) { if (a && b && (isR(i + a, j, 1) || isR(i, j + b, 1))) continue; x.moveTo(cx, cy); x.lineTo(cx + a * S, cy + b * S); } }
       x.stroke(); }
     // the city: asphalt streets with a white centre line, pale sidewalks
-    for (const [v, col] of [[3, FL === 2 ? '#3a3236' : '#4a5160'], [4, FL === 2 ? '#8a7e7a' : '#c9cdd6']]) { x.fillStyle = col; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, v)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1); }
+    for (const [v, col] of [[3, FL === 2 ? '#3a3236' : '#303e5c'], [4, FL === 2 ? '#8a7e7a' : '#aecde1']]) { x.fillStyle = col; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, v)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1); }
     if (w.town && w.town.city) { const C = w.town.city; x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = Math.max(1, S * 0.12); x.setLineDash([S * 0.8, S * 0.8]); x.beginPath();
       for (const sc of C.streets) { x.moveTo((C.si + sc) * S, (C.sj - C.EXT) * S); x.lineTo((C.si + sc) * S, (C.sj + C.EXT + 1) * S); x.moveTo((C.si - C.EXT) * S, (C.sj + sc) * S); x.lineTo((C.si + C.EXT + 1) * S, (C.sj + sc) * S); } x.stroke(); x.setLineDash([]); }
     // the plaza: pale paving with a fine edge
-    x.fillStyle = FL === 2 ? '#7a6a66' : '#b7bcc8'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
-    x.fillStyle = FL === 2 ? '#8e7e78' : '#d4d8e0'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S / 2 - 1.5, S / 2 - 1.5); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S / 2 - 1.5, S / 2 - 1.5); } }
+    x.fillStyle = FL === 2 ? '#7a6a66' : '#ce867d'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) x.fillRect(i * S - 0.5, j * S - 0.5, S + 1, S + 1);
+    x.fillStyle = FL === 2 ? '#8e7e78' : '#ffb598'; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isR(i, j, 2)) { x.fillRect(i * S + 1, j * S + 1, S / 2 - 1.5, S / 2 - 1.5); x.fillRect(i * S + S / 2 + 0.5, j * S + S / 2 + 0.5, S / 2 - 1.5, S / 2 - 1.5); } }
 
   // rocks, then tree crowns (a shadow to the south-east, the crown, a highlight to the north-west)
   for (const o of w.objects) if (o.type === 'rock' && !o.gone) { const X = o.x / T * S, Y = o.y / T * S; x.fillStyle = 'rgba(30,30,40,.35)'; x.beginPath(); x.arc(X + 1.5, Y + 1.5, S * 0.36, 0, 7); x.fill(); x.fillStyle = o.ore ? '#9a8a7a' : FL === 2 ? '#5a4a50' : '#b4b4b8'; x.beginPath(); x.arc(X, Y, S * 0.34, 0, 7); x.fill(); }
@@ -103,11 +103,15 @@ export function costGrid(w, bridges, extraBlocked) {
   return c;
 }
 // A* from tile (si, sj) to (ti, tj); returns tile centres in tile units, smoothed, or null
+// Synchronous searches share the same workspace. Only the result escapes.
+let workspace;
 export function findRoute(cost, si, sj, ti, tj) {
   const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && cost[j * N + i] > 0;
   const near = (i, j) => { if (ok(i, j)) return [i, j]; for (let r = 1; r < 8; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (ok(i + a, j + b)) return [i + a, j + b]; return null; };
   const s = near(si, sj), t = near(ti, tj); if (!s || !t) return null;
-  const G = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), closed = new Uint8Array(N * N), heap = [];
+  const {G, from, closed} = workspace ||= {G:new Float32Array(N*N), from:new Int32Array(N*N), closed:new Uint8Array(N*N)};
+  G.fill(1e9); from.fill(-1); closed.fill(0);
+  const heap = [];
   const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
   const sk = s[1] * N + s[0], tk = t[1] * N + t[0], hs = k => Math.hypot(k % N - t[0], ((k / N) | 0) - t[1]) * 0.45;

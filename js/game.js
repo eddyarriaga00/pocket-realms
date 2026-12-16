@@ -1,3 +1,5 @@
+import { Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
+import { front, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
@@ -116,7 +118,7 @@ const ICO = {
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
-const VERSION_LINE = 'PocketRealms v2.13.0';
+const VERSION_LINE = 'PocketRealms v2.14.0';
 const svgI = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k] || ICO.hand}</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -134,7 +136,8 @@ function resize() {
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
   DPR = Math.min(matchMedia('(pointer: coarse)').matches ? 1.5 : 2, devicePixelRatio || 1);
-  ui.width = w * DPR; ui.height = h * DPR; ui.style.width = w + 'px'; ui.style.height = h + 'px';
+  if (ui.width !== Math.floor(w * DPR)) ui.width = Math.floor(w * DPR);
+  if (ui.height !== Math.floor(h * DPR)) ui.height = Math.floor(h * DPR); ui.style.width = w + 'px'; ui.style.height = h + 'px';
   // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
   document.documentElement.style.setProperty('--app-h', h + 'px');
 }
@@ -557,7 +560,8 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyM') { toggleBag(false); toggleMap(true); }
     return;
   }
-  if ($('#map').classList.contains('open')) { if (e.code === 'Escape' || e.code === 'KeyM') { toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
+  if ($('#map').classList.contains('open')) {
+    if (e.code === 'Escape' || e.code === 'KeyM') { toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
   if (buildOn && aimC && /^(Key[WASD]|Arrow)/.test(e.code) && performance.now() - aimAt > 1500) aimC = null; // walking with the keys: go back to the tile you face
   if (buildOn && e.code === 'KeyQ') { const t = buildTile(), w = pieceAt(t.tx, t.ty), k = w && (w.piece || 'wall'); if (k && groupOf(k)) { buildGroup = groupOf(k); setPiece(k); } return; } // pick the piece you point at
@@ -1733,7 +1737,7 @@ function enterFloor(f) {
   restoreFloor(P.floors[f]);
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
-  clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
+  clock.front = null; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
@@ -3368,7 +3372,7 @@ function toggleBag(open) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
+  if (on) { pauseForMenu(); itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
 }
 function setTab(t) {
   if (!TABS.includes(t)) return;
@@ -3556,7 +3560,7 @@ $('#tabbody').addEventListener('click', e => {
   const cs = t.closest('[data-cset]'); if (cs) { SET[cs.dataset.cset] = +cs.dataset.v; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
     if (st.dataset.set === 'sound') { setMuted(!isMuted()); renderPhone(); }
-    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
+    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if (st.dataset.set === 'saver') qualityDirty = true; if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
     sfx('ui'); renderBag(); return;
   }
   const ac = t.closest('[data-act]'); if (ac) {
@@ -3806,16 +3810,32 @@ function updateBots(dt) {
 
 /* ---------- clock ---------- */
 let duskWarned = false;
+function updateFront(dt) {
+  const prev = clock.front, slot = frontAt(clock.t);
+  if (!prev || prev.day !== clock.day || prev.floor !== FLOOR || prev.slot !== slot) {
+    const next = clock.front = front(clock.day, FLOOR, slot);
+    clock.fog = next.kind === 'Mist';
+    clock.rain = next.rain > 0;
+    clock.storm = next.kind === 'Thunderstorm';
+    clock.blizzard = next.kind === 'Blizzard';
+    if (prev && prev.floor === FLOOR && prev.kind !== next.kind) {
+      const line = ({Mist:'Mist settles in. Creatures notice you later.', Thunderstorm:'Thunderstorm approaching. Watch for purple rings outside the ward.',
+        Rain:'Steady rain. Crops grow faster and fish bite sooner.', Showers:'Showers rolling in. Good time to fish.',
+        Clear:'The sky clears.', Breezy:'A fresh breeze picks up.', Blizzard:'Blizzard rolling in. Find warmth.'})[next.kind];
+      chat('', line, 'sys');
+      if (clock.storm || clock.blizzard) toast(line,3200);
+    }
+  }
+  const f = clock.front, k = Math.min(1, dt * .65);
+  clock.intensity = (clock.intensity || 0) + (f.rain - (clock.intensity || 0)) * k;
+  clock.wind = (clock.wind || 0) + (f.wind - (clock.wind || 0)) * k;
+}
 function updateClock(dt) {
   clock.t += dt / DAY;
   if (clock.t >= 1) {
     clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; chat('', 'The Hollow sank back at dawn.', 'sys'); }
-    if (clock.blizzard) { clock.blizzard = false; chat('', 'The blizzard has passed.', 'sys'); }
     if (!P.dead) { P.stats.nights++; gainXP(20); checkQuest(); checkFeats(); }
     toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
-    clock.fog = !boss && Math.random() < (FLOOR === 3 ? 0.55 : FLOOR === 1 ? 0.3 : FLOOR === 4 ? 0.3 : 0.12);
-    if (clock.fog) setTimeout(() => { toast('Morning fog. Creatures will notice you later until it lifts.', 3000); chat('', 'Fog settles over the floor.', 'sys'); }, 1400);
-    if (FLOOR !== 2 && FLOOR !== 4 && FLOOR !== 5 && (FLOOR === 3 ? Math.random() < 0.6 : clock.day >= 2 && Math.random() < 0.3)) { clock.rain = true; clock.storm = FLOOR === 1 && Math.random() < 0.45; setTimeout(() => { toast(clock.storm ? 'A thunderstorm breaks over the city. Lightning strikes wet ground: watch for the purple rings.' : `Rain sweeps over ${FLOORS[FLOOR].name}. Crops drink it up and the fish rise.`, 3200); chat('', 'It starts to rain.', 'sys'); }, 2600); }
   }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > 0.56) {
@@ -3824,14 +3844,13 @@ function updateClock(dt) {
   }
   const night = clock.t > 0.64 || clock.t < 0.02;
   if (night && !clock.night) {
-    if (clock.rain) { clock.rain = false; clock.storm = false; chat('', 'The rain has stopped.', 'sys'); }
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
-    if (FLOOR === 1 && clock.day >= 2 && Math.random() < 0.35) { clock.blizzard = true; toast('A blizzard rolls in. The cold bites twice as hard.', 3200); chat('', 'A blizzard rolls in.', 'sys'); }
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
   }
   if (clock.hollowAt && time > clock.hollowAt && !boss) { if (cityFloor() && (inCityPx(P.x, P.y, 2) || KON.inside || SUB.inside || HOME.inside || ROOM.inside)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
   if (boss && cityFloor() && inCityPx(P.x, P.y, -1) && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The Hollow will not follow you into the city. It sinks back to wait past the kerb.', 3200); }
   clock.night = night;
+  updateFront(dt);
   if (!boss) music(clock.night ? 'night' : 'day');
 }
 
@@ -4033,7 +4052,7 @@ function checkRegion(dt) {
 }
 
 /* ---------- morning fog: soft banks that drift across the floor from dawn until mid-morning, thinner right around you ---------- */
-function fogK() { if (!clock.fog) return 0; const t = clock.t; return clamp(t / 0.03, 0, 1) * clamp((0.26 - t) / 0.06, 0, 1); }
+function fogK() { if (!clock.fog) return 0; const t = clock.t; return clamp(t / 0.03, 0, 1) * clamp((1/6 - t) / 0.04, 0, 1); }
 
 /* ---------- light, shadow, water, life ---------- */
 const AMB = [[0, [50, 62, 128]], [0.025, [92, 86, 150]], [0.06, [255, 176, 160]], [0.11, [255, 236, 220]], [0.18, [255, 255, 255]],
@@ -4042,7 +4061,7 @@ function ambient() {
   const t = clock.t; let k = 1; while (k < AMB.length - 1 && AMB[k][0] < t) k++;
   const [t0, a] = AMB[k - 1], [t1, b] = AMB[k], u = clamp((t - t0) / (t1 - t0 || 1), 0, 1);
   let c = a.map((v, i) => v + (b[i] - v) * u);
-  if (clock.rain) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.55 + g * 0.36, c[1] * 0.55 + g * 0.4, c[2] * 0.55 + g * 0.46]; if (clock.storm) c = [c[0] * 0.72, c[1] * 0.72, c[2] * 0.8]; }
+  if (clock.intensity > .001) { const clear = c; const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.55 + g * 0.36, c[1] * 0.55 + g * 0.4, c[2] * 0.55 + g * 0.46]; if (clock.storm) c = [c[0] * 0.72, c[1] * 0.72, c[2] * 0.8]; c = clear.map((v,i)=>v+(c[i]-v)*clock.intensity); }
   if (clock.blizzard) { const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.5 + g * 0.42, c[1] * 0.5 + g * 0.47, c[2] * 0.5 + g * 0.55]; }
   if (FLOOR === 2) { const n = clamp((560 - (c[0] + c[1] + c[2])) / 300, 0, 1); c = [Math.min(255, c[0] * 1.0 + 26 * n), c[1] * 0.85, c[2] * 0.74]; } // a smoky, ember-lit haze
   if (boss) c = boss.kind === 'stag' ? [c[0] * 0.95, c[1] * 0.8, c[2] * 0.72] : [c[0] * 0.8, c[1] * 0.92, c[2] * 0.86];
@@ -4358,7 +4377,7 @@ function hud(dt) {
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
     tension(P.dead || !started ? 0 : 1 - P.hp / (P.maxHp * 0.4));
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
-    const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9) * inside, (FLOOR === 2 ? 0.25 : 0.45 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
+    const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
   $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
@@ -4446,7 +4465,7 @@ const WISH = initWish({ P, sfx, save, toast, gainXP, give, HEROES: PARTY.HEROES,
   wepsMissing: () => ['bat', 'pistol', 'smg', 'shotgun', 'rifle'].filter(k => !WS().own.includes(k)), wepName: k => WEP[k].name, wepHtml: k => wepArt(k),
   ownWep: id => { const s = WS(); if (s.own.includes(id)) return; s.own.push(id); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); if (WEP[id].gun) { s.mag[id] = WEP[id].mag; s.res[id] = (s.res[id] || 0) + WEP[id].mag * 2; } hotbar(true); },
   petsMissing: () => ['shiba', 'cat', 'whelp'].filter(k => !(P.stats.pets || []).includes(k)), petName: k => PETS[k][0], ownPet: k => { const own = (P.stats.pets ||= []); if (!own.includes(k)) own.push(k); if (!P.stats.pet) P.stats.pet = k; },
-  iconUrl: k => ICON_URL[k], pause: () => {}, done: () => { if (phView === 'wish') renderPhoneApp(); },
+  iconUrl: k => ICON_URL[k], pause: () => {}, done: () => { if (phoneOpen() && phView === 'wish') renderPhoneApp(); },
   heroArt: id => heroArtOf(id) });
 function heroArtOf(id) { if (wishArt[id]) return wishArt[id]; if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); return c ? (wishArt[id] = c.toDataURL('image/png')) : null; } catch (e) { return null; } }
 const RELIC = initRelics({ P, sfx, save, toast, float, heroArt: id => heroArtOf(id) });
@@ -4907,9 +4926,10 @@ function phoneBadge(k, on) { // a dot on an app (and on the phone button) when s
   $('#bPhone').classList.toggle('has', Object.values(s).some(Boolean));
 }
 function renderPhone() {
-  if (!$('#phone')) return; const t = gameTime(); $('#phClock').textContent = t;
-  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'], here = 1 + bots.length + net.peers.size;
-  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span><div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><span>● ${here} online</span></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
+  if (!$('#phone')) return; const t = gameTime();
+  if (!clock.front) updateFront(0); $('#phClock').textContent = t;
+  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'], here = 1 + bots.length + net.peers.size;
+  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><span>● ${here} online</span></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
   $('#phone [data-app="build"]').classList.toggle('on', buildOn);
@@ -4921,12 +4941,21 @@ function renderPhone() {
     const h = (need.length ? `<div class="prow"><small>For you</small>${need.slice(0, 4).map(k => chip(k, 'new', k === 'craft' && nc ? ` · ${nc}` : '')).join('')}</div>` : '') + (rec.length ? `<div class="prow"><small>Recent</small>${rec.map(k => chip(k, '')).join('')}</div>` : '');
     const el = $('#phNow'); if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
 }
+let menuCheckpointAt = -Infinity;
+function pauseForMenu() {
+  releaseControls();
+  const now = performance.now();
+  if (started && !traveling && !P.dead && now - menuCheckpointAt >= 2000) {
+    save(true);
+    menuCheckpointAt = now;
+  }
+}
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
   closeTalk(); closeJobs(); closeSocial(); closeChat(); closeChest(); toggleBag(false); toggleMap(false); closeJournal(); if (photoOn) photoMode(false);
-  holdAtk = false; input.x = input.y = 0; phoneView(null); { const f = $('#phFind'); if (f && f.value) { f.value = ''; f.dispatchEvent(new Event('input')); } $('#phHome').scrollTop = 0; } renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
+  pauseForMenu(); phoneView(null); { const f = $('#phFind'); if (f && f.value) { f.value = ''; f.dispatchEvent(new Event('input')); } $('#phHome').scrollTop = 0; } renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
 }
-function closePhone() { if (!phoneOpen()) return; BEAT.halt(); $('#phone').classList.remove('open'); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
+function closePhone() { if (!phoneOpen()) return; phoneView(null); $('#phone').classList.remove('open'); resetTiming(); document.body.classList.remove('phone-on'); paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); }
 function phoneLaunch(k) {
   const A = APPS[k]; if (!A) return; sfx('ui'); if (k !== 'snd' && !DOCK_APPS.includes(k)) { try { localStorage.setItem('pocketrealms.phrecent', JSON.stringify([k, ...phRecent().filter(q => q !== k)].slice(0, 4))); } catch {} }
   if (k === 'echo' || k === 'friends' || k === 'gps' || k === 'work' || k === 'biz' || k === 'guide' || k === 'race' || k === 'daily' || k === 'heroes' || k === 'ride' || k === 'motors' || k === 'wish' || k === 'relic' || k === 'heist' || k === 'pass' || k === 'beat' || k === 'spire' || k === 'lap' || k === 'cab' || k === 'feed' || k === 'texts' || k === 'gliders' || k === 'shop') { if (k === 'motors') motorsAt = null; if (k === 'texts') TX.reset(); if (k === 'feed') phoneBadge('feed', false); if (k === 'daily') DAILY.open(); if (k === 'pass') phoneBadge('pass', false); if (k === 'heroes') PARTY.open(); phoneView(k); return; }
@@ -4934,7 +4963,11 @@ function phoneLaunch(k) {
   closePhone(); phoneBack = !A[4]; A[3]();
 }
 function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
-function phoneView(v) { if (v !== 'beat') BEAT.halt(); phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
+function phoneView(v) {
+  clearTimeout(renderPhoneApp.t);
+  if (v !== 'beat') BEAT.halt();
+  if (!v && phView) $('#phBody').replaceChildren();
+  phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
 let gpsList = [], cabList = [];
 SHOP = initShop({ P, sfx, toast, save, kitems: () => Object.values(KITEM), kowned: I => KON.owned(I), grant: I => KON.grant(I), refresh: () => { if (phView === 'shop' && phoneOpen()) renderPhoneApp(); },
   glide: id => { GLD.act(id); }, motors: () => { motorsAt = null; phoneView('motors'); },
@@ -4955,7 +4988,7 @@ function renderPhoneApp() {
   if (phView === 'ride') { $('#phTitle').textContent = 'Garage'; $('#phBody').innerHTML = garageView(); return; }
   if (phView === 'motors') { $('#phTitle').textContent = 'Aozora Motors'; $('#phBody').innerHTML = motorsView(); return; }
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
-  if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
+  if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phoneOpen() && phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
   if (phView === 'cab') { $('#phTitle').textContent = 'Aozora Cabs'; const m = markOf(), L = gpsPlaces().slice(0, 7); cabList = (m ? [{ name: m.label || 'Your map marker', sub: 'The marker you set', ic: '📍', col: '#ff6ad5', x: m.x, y: m.y }] : []).concat(L);
     const est = q => Math.round(CAB_BASE + Math.hypot(q.x - P.x / T, q.y - P.y / T) * 1.3 * CAB_RATE);
     $('#phBody').innerHTML = `<div class="cabApp"><div class="cabHero"><i class="cabIc">${svgI('cab')}</i><div><b>Where to?</b><small>A sakura-pink cab to the kerb near you. $${CAB_BASE} + about 50¢ a block. Skip the ride for the full fare.</small></div></div>${CAB.busy ? '<div class="cabNote">Your cab is on its way. Watch the card at the top.</div>' : ''}
@@ -4969,8 +5002,8 @@ function renderPhoneApp() {
   if (phView === 'spire') { $('#phTitle').textContent = 'Hollow Spire'; $('#phBody').innerHTML = SPIRE.view(); return; }
   if (phView === 'beat') { $('#phTitle').textContent = 'Neon Beat'; $('#phBody').innerHTML = BEAT.view(); BEAT.mount($('#phBody')); return; }
   if (phView === 'pass') { $('#phTitle').textContent = 'Neon Pass'; $('#phBody').innerHTML = PASS.view(); const tr = $('#phBody .nptrack'); if (tr) tr.scrollLeft = Math.max(0, +tr.dataset.scroll * 96 - 40); return; }
-  if (phView === 'relic') { $('#phTitle').textContent = 'Relics'; $('#phBody').innerHTML = RELIC.view(); if (!$('#phBody .rhero img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'relic') renderPhoneApp(); }, 1200); } return; }
-  if (phView === 'wish') { $('#phTitle').textContent = 'Wishes'; $('#phBody').innerHTML = WISH.view(); if (!$('#phBody .wban img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phView === 'wish') renderPhoneApp(); }, 1200); } return; }
+  if (phView === 'relic') { $('#phTitle').textContent = 'Relics'; $('#phBody').innerHTML = RELIC.view(); if (!$('#phBody .rhero img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phoneOpen() && phView === 'relic') renderPhoneApp(); }, 1200); } return; }
+  if (phView === 'wish') { $('#phTitle').textContent = 'Wishes'; $('#phBody').innerHTML = WISH.view(); if (!$('#phBody .wban img')) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phoneOpen() && phView === 'wish') renderPhoneApp(); }, 1200); } return; }
   if (phView !== 'friends') return; $('#phTitle').textContent = 'Social'; SOC.mount($('#phBody'));
 }
 $('#phone').addEventListener('click', e => {
@@ -5041,7 +5074,7 @@ $('#phShot').addEventListener('click', () => {
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, cost: null, costKey: '', route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
-function setMark(m) { (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
+function setMark(m) { MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
 function mapBase() {
   const has3 = !!(r3 && r3.gy);
   if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base = paintBase(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.cost = null; MAP.fogKey = ''; }
@@ -5055,13 +5088,22 @@ function caveMouths() { // one entrance per cave, where its tunnel meets open gr
   return (MAP.caves = out);
 }
 // everything the map marks: [kind, tileX, tileY, label, priority, ring colour]
-const mapSeen = p => { if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = N / RG, k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
+const mapSeen = p => { if (FLOOR === 1 && HOUSE_NAME[p[0]] && inCityPx(p[1]*T,p[2]*T,1)) return true; if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = N / RG, k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
 const MAP_CATS = [['all', 'All'], ['travel', 'Travel'], ['places', 'Places'], ['play', 'Activities'], ['people', 'People']];
 const MAP_CAT = { wp: 'travel', metro: 'travel', bus: 'travel', heli: 'travel', car: 'travel', home: 'travel', bed: 'travel', cave: 'travel', gate: 'travel', fuel: 'travel',
   tt: 'play', jump: 'play', spray: 'play', goal: 'play', star: 'play', wboss: 'play', trial: 'play', boss: 'play', cam: 'play', van: 'play', drop: 'play', chest: 'play', friend: 'people', quest: 'people', turnin: 'people' };
 const mapCatOk = p => { const c = MAP.cat || 'all'; return c === 'all' || p[0] === 'mark' || p[0] === 'grave' || p[4] >= 4 || (MAP_CAT[p[0]] || 'places') === c; };
 const samePin = (a, b) => !!a && !!b && a[0] === b[0] && Math.abs(a[1] - b[1]) < 0.05 && Math.abs(a[2] - b[2]) < 0.05;
 function mapPins() {
+  const now = performance.now();
+  if (MAP.pinWorld !== world || !MAP.pins || now >= MAP.pinsUntil) {
+    MAP.pinWorld=world;
+    MAP.pins=collectPins();
+    MAP.pinsUntil=now+(paused ? 700 : 130);
+  }
+  return MAP.pins;
+}
+function collectPins() {
   const out = [], tt = o => [o.x / T, o.y / T];
   out.push(['shrine', ...tt(world.spawn), 'Shrine', 3]);
   for (const o of world.objects) { if (o.gone) continue;
@@ -5110,11 +5152,14 @@ function mapPins() {
   for (const e of enemies) if (e.rare && !e.dead) out.push(['trial', ...tt(e), '★ ' + e.rare, 2, '#8fe9dc']);
   if (qtCache && !(qtCache.dead || qtCache.gone || qtCache.down)) out.push(['goal', ...tt(qtCache), 'Quest goal', 4, '#8fe9dc']);
   if (boss) out.push(['boss', ...tt(boss), 'Boss', 5, '#ff6a6a']);
-  const m = markOf(); if (m) out.push(['mark', m.x, m.y, 'Marker', 5, '#8fe9dc']);
+  const m = markOf(); if (m) out.push(['mark', m.x, m.y, m.label || 'Marker', 5, '#8fe9dc']);
   return out;
 }
 // the route to your marker, kept fresh as you walk; arriving clears the marker
+const historyTrail = new Footprints();
+let showTrail = true;
 function mapRoute(dt) {
+  if (!G3.indoor && !P.dead && !P.pk && !traveling) historyTrail.record(FLOOR,P.x/T,P.y/T);
   const manual = markOf();
   const q = SET.guidance && !G3.indoor && !manual && !P.dead && !RACE.on && qtCache;
   const m = manual || (q && !q.dead && !q.down && !q.gone && Number.isFinite(q.x + q.y)
@@ -5156,6 +5201,7 @@ function drawMini() {
   const x = mx, base = mapBase(), z = W / 40, cx = P.x / T, cy = P.y / T, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
+  if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,1.5*D,'#ffc3fd',[2*D,3*D]);
   pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
   const rs = RACE.state(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
@@ -5174,9 +5220,24 @@ function drawMini() {
 function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
+  if (on) {
+    if (phoneOpen()) { closePhone(); phoneBack = true; }
+    pauseForMenu();
+  }
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (!on) { const canvas = $('#bigmap'); canvas.width = canvas.height = 1; }
-  if (on) { MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
+  $('#atlasPanel').hidden = true;
+  $('#mQuery').blur();
+  $('#mFind').setAttribute('aria-expanded','false');
+  if (!on) {
+    MAP.ptr.clear(); MAP.pinch = MAP.down = null;
+    const canvas = $('#bigmap');
+    if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
+  }
+  if (on) {
+    MAP.pins=null; MAP.vis=null;
+    $('#mapFloor').textContent = 'F' + FLOOR + ' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
+    $('#mapName').textContent = FLOORS[FLOOR].name;
+    MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7; MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); }
 }
 
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
@@ -5187,21 +5248,34 @@ function drawBigMap() {
   const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(touchUI ? 1.5 : 2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
-  $('#mapFloor').textContent = `FLOOR ${FLOOR} · DAY ${clock.day}`; $('#mapName').textContent = FLOORS[FLOOR].name;
+
   x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, H);
   const [ox, oy] = toC(0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(mapBase(), ox, oy, N * z, N * z);
   x.drawImage(mapFog(), ox, oy, N * z, N * z);
+  if (FLOOR === 1 && world.town?.city) {
+    const city = world.town.city, radius=city.EXT+2;
+    // The city's public street plan stays legible under exploration fog.
+    const [cx,cy]=toC(city.si+.5-radius,city.sj+.5-radius);
+    x.save(); x.beginPath(); x.rect(cx,cy,2*radius*z,2*radius*z); x.clip();
+    x.drawImage(mapBase(),ox,oy,N*z,N*z); x.restore();
+    drawWard(x,city,toC,z,D);
+    streetLabels(x,city,toC,V.z,D,WORK.street);
+  }
+  if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,2.4*D,'#ffadf1',[2*D,5*D]);
   // region names: serif, white on a soft shadow; faint when zoomed in close
   const disc = discList(); x.textAlign = 'center'; x.textBaseline = 'middle';
   for (const rg of regions()) { if (!disc.includes(rg.k) || (V.z * RG < 96 && !rg.town)) continue; const [X, Y] = toC((rg.cx + 0.5) * RG, (rg.cy + 0.5) * RG); x.globalAlpha = clamp(1.3 - V.z / 14, 0.25, 0.95);
     x.font = `italic 600 ${Math.round(clamp(V.z * 2.4, 13, 22) * D)}px 'Iowan Old Style', Palatino, Georgia, serif`; x.lineWidth = 4 * D; x.strokeStyle = 'rgba(14,22,50,.55)'; x.strokeText(rg.name, X, Y); x.fillStyle = '#fff'; x.fillText(rg.name, X, Y); }
   x.globalAlpha = 1;
   pathOn(x, MAP.route, toC, 3.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
+  directions(x,MAP.route,toC,z,D);
   // icons, the important ones on top and larger; labels when zoomed in, dodging each other
   const [PX, PY] = toC(P.x / T, P.y / T);
   // the most important first: a pin that would sit on top of a more important one shrinks to a dot until you zoom in
   const labels = [], placed = [], dots = [];
-  for (const p of mapPins().filter(p => mapSeen(p) && mapCatOk(p)).sort((a, b) => b[4] - a[4])) { const [X, Y] = toC(p[1], p[2]); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue;
+  const visiblePins = mapPins().filter(p => mapSeen(p) && mapCatOk(p));
+  if (MAP.sel && !visiblePins.some(p=>samePin(p,MAP.sel))) visiblePins.push(MAP.sel);
+  for (const p of visiblePins.sort((a, b) => b[4] - a[4])) { const [X, Y] = toC(p[1], p[2]); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue;
     const s = Math.round((p[4] >= 3 ? 30 : p[4] >= 1 ? 25 : 19) * D), sel = samePin(p, MAP.sel);
     if (!sel && p[0] !== 'mark' && (placed.some(q => Math.hypot(q.X - X, q.Y - Y) < (q.s + s) * 0.47) || (p[4] < 4 && Math.hypot(PX - X, PY - Y) < s * 0.5 + 13 * D))) { dots.push({ p, X, Y }); continue; } placed.push({ p, X, Y, s, sel }); }
   MAP.vis = [placed.map(q => q.p), dots.map(q => q.p)];
@@ -5217,29 +5291,32 @@ function drawBigMap() {
     const spot = [[l.X + g, l.Y - h / 2], [l.X - g - w, l.Y - h / 2], [l.X - w / 2, l.Y + g], [l.X - w / 2, l.Y - g - h]].find(q => q[0] > 4 * D && q[0] + w < W - 4 * D && !hit([q[0], q[1], w, h])); if (!spot) continue; used.push([spot[0], spot[1], w, h]);
     x.fillStyle = 'rgba(18,26,58,.82)'; x.beginPath(); x.roundRect ? x.roundRect(spot[0], spot[1], w, h, h / 2) : x.rect(spot[0], spot[1], w, h); x.fill(); x.fillStyle = '#fff'; x.fillText(l.l, spot[0] + 6 * D, spot[1] + h / 2 + D * 0.5); }
   // a scale bar
-  { const m = 20, px = m / 1.6 * z, X = 16 * D, Y = H - 18 * D; x.fillStyle = 'rgba(18,26,58,.6)'; x.fillRect(X - 6 * D, Y - 14 * D, px + 12 * D, 22 * D); x.fillStyle = '#fff'; x.fillRect(X, Y, px, 2 * D); x.fillRect(X, Y - 4 * D, 2 * D, 6 * D); x.fillRect(X + px - 2 * D, Y - 4 * D, 2 * D, 6 * D); x.font = `700 ${10 * D}px ui-rounded, system-ui, sans-serif`; x.fillText(m + ' m', X + 2 * D, Y - 7 * D); }
+  { const m = [2,5,10,20,50,100,200,500].find(v=>v*z/1.6>=48*D) || 500, px = m / 1.6 * z, X = 18 * D, Y = H - (Math.max(100, $('#mcard').offsetHeight+42)) * D; x.fillStyle = 'rgba(18,26,58,.6)'; x.fillRect(X - 6 * D, Y - 14 * D, px + 12 * D, 22 * D); x.fillStyle = '#fff'; x.fillRect(X, Y, px, 2 * D); x.fillRect(X, Y - 4 * D, 2 * D, 6 * D); x.fillRect(X + px - 2 * D, Y - 4 * D, 2 * D, 6 * D); x.font = `700 ${10 * D}px ui-rounded, system-ui, sans-serif`; x.fillText(m + ' m', X + 2 * D, Y - 7 * D); }
 }
 // the card along the bottom: what you tapped, how far, and what you can do with it
 function mapCard(pin) {
   const el = $('#mcard'), m = markOf();
-  if (pin && pin[0] === 'wp') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T), on = WP.attuned(pin[6]); el.innerHTML = `<div class="mci">${on ? pin[3] : 'Waypoint'}<small>${on ? 'Waypoint · ' + mapMetres(d) + ' m' : 'Walk up to it to attune · ' + mapMetres(d) + ' m'}</small></div>${on ? `<button class="mcb warp" data-warp="${pin[6]}">Teleport</button>` : `<button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`}`; el.hidden = false; return; }
-  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${pin[3] || 'Here'}<small>${mapMetres(d)} m from you</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
-  if (m) { const len = MAP.route ? routeLen(MAP.route) : Math.hypot(m.x - P.x / T, m.y - P.y / T), mins = Math.max(1, Math.round(len / 7.5 / 60 * 1.1));
-    el.innerHTML = `<div class="mci">Marker<small>${mapMetres(len)} m by ${MAP.route ? 'the path' : 'the crow'} · about ${mins} min</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
-  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>A path to it shows here, on the minimap and on the ground</small></div>`; el.hidden = false;
+  if (pin && pin[0] === 'wp') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T), on = WP.attuned(pin[6]); el.innerHTML = `<div class="mci">${on ? esc(pin[3]) : 'Waypoint'}<small>${on ? 'Waypoint · ' + mapMetres(d) + ' m' : 'Walk up to it to attune · ' + mapMetres(d) + ' m'}</small></div>${on ? `<button class="mcb warp" data-warp="${pin[6]}">Teleport</button>` : `<button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`}`; el.hidden = false; return; }
+  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${esc(pin[3] || 'Here')}<small>${mapMetres(d)} m from you</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
+  if (m) { const len = MAP.route ? routeLen(MAP.route) : Math.hypot(m.x - P.x / T, m.y - P.y / T);
+    const secs = Math.max(1, Math.round(len / (P.car ? 10 : P.riding ? 6.6 : 4)));
+    const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
+    el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? (P.car ? 'Drive' : P.riding ? 'Ride' : 'Walk') + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
+  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail　 Gold · quest　 Mint · GPS</small></div>`; el.hidden = false;
 }
 { const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
   const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; };
   c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); if (MAP.ptr.size === 1) MAP.down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; else { MAP.down = null; const [a, b] = [...MAP.ptr.values()]; MAP.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; } });
   c.addEventListener('pointermove', e => { const was = MAP.ptr.get(e.pointerId); if (!was) return; const V = MAP.view;
-    if (MAP.ptr.size >= 2 && MAP.pinch) { MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...MAP.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / MAP.pinch.d); MAP.pinch.d = d; return; }
+    mapAt = 0;
+    if (MAP.ptr.size >= 2 && MAP.pinch) { MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...MAP.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.max(1, d) / Math.max(1, MAP.pinch.d)); MAP.pinch.d = d; return; }
     const dx = e.clientX - was[0], dy = e.clientY - was[1]; MAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); V.x -= dx / V.z; V.y -= dy / V.z; if (MAP.down) MAP.down.moved += Math.abs(dx) + Math.abs(dy); });
   const up = e => { const d = MAP.down; MAP.ptr.delete(e.pointerId); if (MAP.ptr.size < 2) MAP.pinch = null;
     if (d && e.type === 'pointerup' && d.moved < 9 && performance.now() - d.t < 400) { // a tap: an icon, or open ground for a marker
       const [tx, ty] = tc(e), V = MAP.view; let best = null, bd = 18 / V.z;
       for (const set of MAP.vis || []) { if (best) break; for (const p of set) { const dd = Math.hypot(p[1] - tx, p[2] - ty); if (dd < bd) { bd = dd; best = p; } } }
       if (best) { MAP.sel = best[0] === 'mark' ? null : best; mapCard(MAP.sel); sfx('ui'); }
-      else { MAP.sel = null; const t = world.tiles[clamp(ty | 0, 0, N - 1) * N + clamp(tx | 0, 0, N - 1)]; if (solidTile(t)) { toast('You can\'t walk on water'); sfx('deny'); } else { setMark({ x: +tx.toFixed(2), y: +ty.toFixed(2) }); mapRoute(1); mapCard(); sfx('pickup'); } } }
+      else { MAP.sel = null; const t = world.tiles[clamp(ty | 0, 0, N - 1) * N + clamp(tx | 0, 0, N - 1)]; if (tx < 0 || ty < 0 || tx >= N || ty >= N) return; if (solidTile(t)) { toast('You can\'t walk on water'); sfx('deny'); } else { setMark({ x: +tx.toFixed(2), y: +ty.toFixed(2) }); mapRoute(1); mapCard(); sfx('pickup'); } } }
     MAP.down = null; };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   c.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
@@ -5248,10 +5325,50 @@ function mapCard(pin) {
   { const nav = $('#mcats'); try { const c = localStorage.getItem('pocketrealms.mapcat'); if (MAP_CATS.some(q => q[0] === c)) MAP.cat = c; } catch {}
     const paint = () => { const seen = mapPins().filter(p => mapSeen(p) && p[0] !== 'mark'), cnt = k => k === 'all' ? seen.length : seen.filter(p => (MAP_CAT[p[0]] || 'places') === k).length; nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}<i>${cnt(k)}</i></button>`).join(''); }; paint(); MAP.paintCats = paint;
     nav.addEventListener('click', e => { const t = e.target.closest('[data-cat]'); if (!t) return; MAP.cat = t.dataset.cat; try { localStorage.setItem('pocketrealms.mapcat', MAP.cat); } catch {} MAP.sel = null; mapCard(); paint(); sfx('ui'); }); }
+  const search = $('#mQuery'), panel = $('#atlasPanel'), hits = $('#mHits');
+  let choices = [];
+  function findPlaces() {
+    const query = search.value.trim().toLowerCase();
+    const d = p => Math.hypot(p[1]-P.x/T,p[2]-P.y/T);
+    const known = mapPins().slice();
+    if (FLOOR === 1) for(const spot of gpsPlaces()) {
+      if (!known.some(p=>p[3]===spot.name)) known.push(['goal',spot.x,spot.y,spot.name,3,spot.col]);
+    }
+    for (const n of npcs) if (!known.some(p=>p[3]===n.name)) known.push(['friend',n.x/T,n.y/T,n.name,2,'#87ffdc']);
+    choices = known.filter(p => p[3] && p[0] !== 'mark' && mapSeen(p) && String(p[3]).toLowerCase().includes(query))
+      .sort((a,b)=>d(a)-d(b)).slice(0,40);
+    hits.innerHTML = choices.map((p,i)=>`<button data-place="${i}"><span>${esc(p[3])}</span><small>${mapMetres(d(p))} m</small></button>`).join('') || '<p>No discovered places match.</p>';
+  }
+  function toggleSearch(open) {
+    panel.hidden = !open;
+    $('#mFind').setAttribute('aria-expanded',String(open));
+    if (open) { search.value = ''; findPlaces(); if (!touchUI) search.focus(); }
+    else search.blur();
+  }
+  $('#mFind').onclick = () => toggleSearch(panel.hidden);
+  search.oninput = findPlaces;
+  hits.onclick = e => {
+    const p = choices[e.target.closest('[data-place]')?.dataset.place];
+    if (!p) return;
+    toggleSearch(false);
+    MAP.cat = 'all'; MAP.paintCats();
+    MAP.view = {x:p[1],y:p[2],z:14}; MAP.sel=p; mapCard(p);
+    mapAt=0;
+  };
+  $('#mTrail').onclick = e => {
+    showTrail = !showTrail; e.currentTarget.setAttribute('aria-pressed',String(showTrail));
+    mapAt=0;
+  };
+  $('#mFit').onclick = () => {
+    toggleSearch(false);
+    const pts=MAP.route || (MAP.guide ? [[P.x/T,P.y/T],[MAP.guide.x,MAP.guide.y]] : historyTrail.points);
+    if (pts.length < 2) { toast('Track a destination first.'); return; }
+    MAP.view=fitPath(pts,c.clientWidth,c.clientHeight); mapAt=0;
+  };
   $('#mzMe').addEventListener('click', () => { MAP.view.x = P.x / T; MAP.view.y = P.y / T; sfx('ui'); });
-  $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.warp) { warpTo(t.dataset.warp); return; } if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number); setMark({ x: a, y: b }); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
-    else if ('unmark' in t.dataset) { setMark(null); sfx('ui'); } mapCard(); });
-  setInterval(() => { if ($('#map').classList.contains('open') && markOf()) mapCard(MAP.sel && MAP.sel[0] !== 'mark' ? MAP.sel : null); }, 1000); }
+  $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.warp) { warpTo(t.dataset.warp); return; } if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number); setMark({ x: a, y: b, label:MAP.sel?.[3] }); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
+    else if ('unmark' in t.dataset) { setMark(null); MAP.sel = null; mapRoute(1); sfx('ui'); } mapCard(); });
+}
 
 $('#who').addEventListener('click', () => { // open the nearest player; tap again to step through everyone here
   const all = [...net.peers.values(), ...bots.slice().sort((a, b) => dist(a, P) - dist(b, P))]; if (!all.length) return;
@@ -5459,7 +5576,7 @@ function attract(dt) {
 const shakeNow = [0, 0];
 let redT = 0; function redLight(cop) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (cop && WANTED.stars < 1) { WANTED.crime(0.6, 'You ran a red light right in front of a police car.'); FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
-const G3 = { redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+const G3 = { interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
@@ -5490,6 +5607,7 @@ import('./r3d/world3d.js').then(m => m.createR3D(G3)).then(r => { r3 = r; window
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
+let qualityDirty = false, avatarAt = 0;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const key of Object.keys(keys)) delete keys[key];
@@ -5535,7 +5653,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, floor: FLOOR,
-  coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 function loop(now) {
@@ -5572,11 +5690,17 @@ function runFrame(now) {
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame);
     if (now >= miniAt) { drawMini(); miniAt = now + (touchUI ? 65 : 0); }
-  } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open')) drawMenuAvatar(frame); }
+  } else { time += frame; net.tick(frame); if (!started) { preview(frame); attract(frame); } else if ($('#bag').classList.contains('open') && now >= avatarAt) {
+    drawMenuAvatar(.1); avatarAt=now+100;
+  } }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
-  draw();
-  if (now >= mapAt && $('#map').classList.contains('open')) {
-    drawBigMap(); mapAt = now + (touchUI ? 32 : 0);
+  // Menus already pause simulation. Keep network, controller and phone callbacks
+  // alive, but don't render a hidden world or continuously rebuild map pins.
+  const atlas = $('#map').classList.contains('open');
+  const covered = atlas || phoneOpen() || $('#bag').classList.contains('open');
+  if (qualityDirty || !started || !paused || !covered) { draw(); qualityDirty = false; }
+  if (atlas && now >= mapAt) {
+    drawBigMap(); mapAt = now + (MAP.ptr.size ? 32 : 125);
   }
 }
 requestAnimationFrame(loop);

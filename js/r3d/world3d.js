@@ -58,9 +58,13 @@ export async function createR3D(G) {
   /* quality steps, sharpest first: [render scale, effects tier]. Sharpness is given up last and only a little, because a blurry phone screen reads worse than missing bloom or thinner shadows */
   let saving = G.saver, tier = 0, lvl = mobile ? 2 : 0; const STEPS = mobile ? [[1, 0], [0.85, 0], [0.85, 1], [0.75, 1], [0.75, 2], [0.7, 3]] : [[1, 0], [0.9, 0], [0.8, 0], [0.8, 1], [0.8, 2], [0.8, 3]], PERF_KEY = 'pocketrealms.perf2';
   try { const q = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (q && mobile) { lvl = Math.max(0, Math.min(STEPS.length - 1, q.l | 0)); } } catch {}
+  // On a recent interruption leave room for the browser to recover. Keep
+  // this session's ceiling separate from the player's saved preferences.
+  const recoveryTier = mobile && G.interrupted ? 4 : 0;
+  lvl = Math.max(recoveryTier,lvl);
   // Start new phones without the multisampled bloom pass until gameplay proves there is headroom.
   [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
-  const perfSave = () => { if (!mobile) return; try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
+  const perfSave = () => { if (!mobile || recoveryTier) return; try { localStorage.setItem(PERF_KEY, JSON.stringify({ l: lvl })); } catch {} };
   let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
   const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } perfSave(); };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
@@ -73,7 +77,13 @@ export async function createR3D(G) {
     if (size === previousSize) return;
     previousSize = size;
     showing = showing ? -1 : 0; R.setDrawingBufferSize(w, h, ratio); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
-  addEventListener('resize', resize); resize();
+  // A phone search keyboard can generate a stream of viewport sizes.
+  // Keep the WebGL targets intact until play resumes.
+  let pendingSize = false;
+  addEventListener('resize', () => {
+    if (document.body.classList.contains('phone-on') || document.querySelector('#map.open')) pendingSize = true;
+    else resize();
+  }); resize();
 
   /* ---------- sky ---------- */
   // a tileable noise for the painted clouds: four octaves of value noise that wrap at the edges
@@ -1949,11 +1959,12 @@ export async function createR3D(G) {
   splM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(RSPL * 3), 3); splM.frustumCulled = false; splM.count = 0; fx.add(splM);
   const spl = Array.from({ length: RSPL }, () => ({ x: 0, y: 0, z: 0, t: 1 })); let splI = 0, rainK = 0; const _sm = new T.Matrix4(), _rsc = new T.Color();
   function rainTick(dt, t, put) {
-    const on = G.clock.rain && !G.indoor && FL !== 2; rainK += ((on ? (G.clock.storm ? 1 : 0.75) : 0) - rainK) * Math.min(1, dt * 1.2);
+    const on = !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
     rainL.visible = rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
     const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
-    const wind = G.clock.storm ? 3.2 : 1.4, wx2 = wind * 0.8, wz2 = wind * 0.6, len = G.clock.storm ? 0.75 : 0.55, sp = G.clock.storm ? 24 : 19;
-    const nl = Math.hypot(wx2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
+    const wind = (G.clock.wind || 1) * (1 + .25 * Math.sin(t * 1.7)), angle = (G.clock.front?.direction || 0) * Math.PI/4;
+    const wx2 = wind * Math.sin(angle), wz2 = -wind * Math.cos(angle), len = .33 + .43*rainK, sp = 14 + 10*rainK;
+    const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
     for (let i = 0; i < RN; i++) { const d = drops[i], o = i * 12;
       if (i >= live) { rPos[o + 1] = rPos[o + 4] = rPos[o + 7] = rPos[o + 10] = -999; continue; }
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
@@ -1982,7 +1993,9 @@ export async function createR3D(G) {
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
     else if (cityK > 0.3 && FL === 1 && !cl.rain) { const pk = [colOf('#ff9cc8'), colOf('#ff7eb6'), colOf('#ffd6e8')]; // sakura petals drifting through the streets, tumbling as they fall
-      for (let i = 0; i < 90; i++) { const w = wx[i]; w.y -= (0.4 + h2(i, 7) * 0.3) * dt; w.x += (0.55 + Math.sin(t * 0.7 + w.p) * 0.45) * dt; w.z += Math.cos(t * 1.3 + w.p * 2.0) * 0.3 * dt;
+      const drift = (cl.wind || 1)*.53, angle = (cl.front?.direction || 0)*Math.PI/4;
+      const dx = drift*Math.sin(angle), dz = -drift*Math.cos(angle);
+      for (let i = 0; i < 90; i++) { const w = wx[i]; w.y -= (0.4 + h2(i, 7) * 0.3) * dt; w.x += (dx + Math.sin(t * 0.7 + w.p) * 0.45) * dt; w.z += (dz + Math.cos(t * 1.3 + w.p * 2.0) * 0.3) * dt;
         const px = ((w.x % 20) + 30) % 20 - 10, pz = ((w.z % 20) + 30) % 20 - 10, py = ((w.y % 7) + 7) % 7; // a box of air round the view
         put(tgt.x + px + Math.sin(t * 2.3 + w.p) * 0.25, tgt.y - 1.2 + py, tgt.z + pz, pk[i % 3], -(0.16 + 0.06 * Math.abs(Math.sin(t * 3.1 + w.p)))); } }
     wetStreaks(nightK * cityK * (cl.rain ? 1.3 : 0.75));
@@ -2199,15 +2212,41 @@ export async function createR3D(G) {
   const beam = new T.Mesh(new T.CylinderGeometry(0.2, 0.34, 18, 16, 1, true).translate(0, 9, 0), beamMat), core = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 18, 8, 1, true).translate(0, 9, 0), new T.MeshBasicMaterial({ color: '#ffffff', map: beamTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
   const ringM = new T.Mesh(new T.RingGeometry(0.45, 0.6, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#9ff7ea', transparent: true, depthWrite: false, fog: false, toneMapped: false })), pool0 = new T.Mesh(new T.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#9ff7ea', map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
   ringM.position.y = pool0.position.y = 0.06; beacon.add(beam, core, ringM, pool0); beacon.visible = false; beacon.renderOrder = 3; scene.add(beacon);
-  api.trailDbg = () => ({ vis: beacon.visible, n: trailM.count, pos: beacon.position.toArray() });
+  // One reusable strip under the chevrons, following the local ground height.
+  const stripData = new Float32Array(96*6), stripGeo = new T.BufferGeometry(), stripIdx=[];
+  stripGeo.setAttribute('position',new T.BufferAttribute(stripData,3).setUsage(T.DynamicDrawUsage));
+  for(let i=0;i<190;i+=2) stripIdx.push(i,i+1,i+2,i+1,i+3,i+2);
+  stripGeo.setIndex(stripIdx);
+  const strip = new T.Mesh(stripGeo,new T.MeshBasicMaterial({transparent:true,opacity:.52,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
+  strip.frustumCulled=false; strip.renderOrder=2; scene.add(strip);
+  function paintStrip(pts,driving) {
+    let count=0, length=0;
+    const width = driving ? .21 : .115;
+    for(let i=0;i<pts.length && count<96;i++) {
+      const [x,z]=pts[i], a=pts[Math.max(i-1,0)], b=pts[Math.min(i+1,pts.length-1)];
+      length+=Math.hypot(x-a[0],z-a[1]);
+      if(length>(driving?55:32)) break;
+      const dx=b[0]-a[0], dz=b[1]-a[1], scale=width/(Math.hypot(dx,dz)||1), y=gy(x*TS,z*TS)+.105;
+      const k=count++*6;
+      stripData[k]=x-dz*scale; stripData[k+1]=y; stripData[k+2]=z+dx*scale;
+      stripData[k+3]=x+dz*scale; stripData[k+4]=y; stripData[k+5]=z-dx*scale;
+    }
+    strip.visible=count>1;
+    stripGeo.setDrawRange(0,Math.max(0,count-1)*6);
+    stripGeo.attributes.position.needsUpdate=true;
+  }
+  api.trailDbg = () => ({ strip:strip.visible ? stripGeo.drawRange.count : 0, vis: beacon.visible, n: trailM.count, pos: beacon.position.toArray() });
   const tM = new T.Matrix4(), tQ = new T.Quaternion(), tS = new T.Vector3(), tV = new T.Vector3();
   function trail(t) {
-    const R = G.route && G.started ? G.route() : null; trailM.count = 0; beacon.visible = false; if (!R || G.indoor) return;
+    const R = G.route && G.started ? G.route() : null; trailM.count = 0; strip.visible = false; beacon.visible = false; if (!R || G.indoor) return;
     const mx = R.mark.x, mz = R.mark.y, pxT = G.P.x / TS, pzT = G.P.y / TS, md = Math.hypot(mx - pxT, mz - pzT);
+    const tint = R.mark.quest ? 0xffc343 : 0x28ffe3;
+    beamMat.color.set(tint); ringM.material.color.set(tint); strip.material.color.set(tint);
     if (md > 2) { beacon.visible = true; beacon.position.set(mx, gy(mx * TS, mz * TS), mz); const pr = (t * 0.7) % 1; ringM.scale.setScalar(0.6 + pr * 1.6); ringM.material.opacity = 0.9 * (1 - pr); beamMat.opacity = 0.55 + Math.sin(t * 3) * 0.12; beam.rotation.y = t * 0.4; }
     const pts = R.pts; if (!pts || pts.length < 2) return;
     let walked = 0, n = 0; const driving = !!G.P.car;
-    trailM.material.color.set(R.mark.quest ? 0xffda70 : 0x52ffea);
+    paintStrip(pts, driving);
+    trailM.material.color.set(R.mark.quest ? 0xffe792 : 0xa3fff8);
     const step = driving ? 2.35 : 1.55, start = driving ? 2.5 : 1.25, maxD = driving ? 55 : 32;
     for (let i = 1; i < pts.length && n < TRN; i++) { const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], L = Math.hypot(bx - ax, bz - az); if (!L) continue;
       for (let s0 = (walked < start ? start - walked : (step - (walked - start) % step) % step); s0 < L && n < TRN; s0 += step) { const along = walked + s0; if (along > maxD) break; const f = s0 / L, x = ax + (bx - ax) * f, z = az + (bz - az) * f;
@@ -2256,6 +2295,7 @@ export async function createR3D(G) {
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
   function render() {
+    if (pendingSize) { pendingSize = false; resize(); }
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > WORN_MAX) { wantD.sort((a, b) => a - b); wearCut = wantD[WORN_MAX - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
@@ -2271,7 +2311,7 @@ export async function createR3D(G) {
       if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
       else { slowT = Math.max(0, slowT - raw); fastT = raw < 0.02 && G.started && !cineRes ? fastT + raw : 0; }
       if (slowT > 1.5 && lvl < STEPS.length - 1) perfStep(1);
-      else if (fastT > upNeed && lvl > 0) perfStep(-1);
+      else if (fastT > upNeed && lvl > recoveryTier) perfStep(-1);
     }
     if (post && !postForce) {
       if (post.on && tier >= 1) post.release();
@@ -2364,6 +2404,11 @@ export async function createR3D(G) {
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
     cTop.multiply(cA).lerp(colOf('#1b095c'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#743492'), nk * 0.35); if (FL === 1) cHor.lerp(colOf('#ff8678'), Math.max(0, 1 - Math.abs(nightK - 0.5) * 2) * 0.72);
     if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }
+    if (cl.intensity) {
+      cTop.lerp(colOf('#455479'), cl.intensity * .86);
+      cHor.lerp(colOf('#93a6c5'), cl.intensity * .68);
+      sun.intensity *= 1 - cl.intensity * .63;
+    }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff'); skyU.uStars.value = nightK;
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
@@ -2380,7 +2425,7 @@ export async function createR3D(G) {
     if (turned || frame % 3 === 1) fillNature(); if (frame % 8 === 2) syncStructs(); syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
     for (const [o, m] of props) { if (!m) continue; const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z); if (ck) { m.visible = ck.d < scene.fog.far + 8 && !lensHid.has(m); if (!ck.vis) continue; } // past the mist: not drawn; out of sight: not ticked
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
-    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; WET.value += ((G.clock.rain && FL !== 2 ? 1 : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
+    tickWalkers(dt); people(dt, t); creatures(dt, t); tickTraffic(dt); NIGHT.value = nightK; CTIME.value = t; WET.value += ((FL !== 2 ? (G.clock.intensity || 0) : 0) - WET.value) * Math.min(1, dt * 0.25); tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
