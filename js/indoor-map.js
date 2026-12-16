@@ -1,0 +1,42 @@
+import { HW, HH, HDOOR, HRECTS } from './home.js';
+import { RW, RH, RDOOR } from './rooms.js';
+
+// Use the collision layout, not the remote sea coordinates of the interior.
+// Reuse the HUD canvas and orient north exactly like the outdoor minimap.
+export function drawInterior(ctx,size,player,tile,view,home,storage,playerMark){
+  const width=home?HW:RW,height=home?HH:RH;
+  const scale=size/(Math.hypot(width,height)+2);
+  const left=(size-width*scale)/2,top=(size-height*scale)/2;
+  ctx.save();
+  ctx.clearRect(0,0,size,size);
+  ctx.fillStyle='#111d35';
+  ctx.fillRect(0,0,size,size);
+  ctx.translate(left,top);
+  ctx.scale(scale,scale);
+  ctx.fillStyle='#324b67';
+  ctx.fillRect(0,0,width,height);
+  ctx.strokeStyle='#bcdaef';
+  ctx.lineWidth=.26;
+  ctx.strokeRect(0,0,width,height);
+  ctx.fillStyle='#172942';
+  if(home){
+    for(const [x,y,right,bottom] of HRECTS)ctx.fillRect(x,y,right-x,bottom-y);
+  }else{
+    for(const [kind,x,y,w,h,o] of view.L.pieces){
+      if(!o.walk && !o.wall && kind!=='stool')ctx.fillRect(x-w/2,y-h/2,w,h);
+    }
+  }
+  // One gold pip per container, even if both stacks remain.
+  ctx.fillStyle='#ffcf67';
+  storage.markers((x,y)=>ctx.fillRect(x-view.x-.38,y-view.y-.38,.76,.76));
+  const door=home?HDOOR:RDOOR;
+  ctx.fillStyle='#83ffe3';
+  ctx.fillRect(door-1,height-.18,2,.36);
+  ctx.beginPath();
+  ctx.moveTo(door-1,height+.65);
+  ctx.lineTo(door+1,height+.65);
+  ctx.lineTo(door,height+1.7);
+  ctx.fill();
+  ctx.restore();
+  playerMark(ctx,left+(player.x/tile-view.x)*scale,top+(player.y/tile-view.y)*scale,size/135);
+}

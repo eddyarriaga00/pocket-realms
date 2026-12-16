@@ -9,7 +9,29 @@ const assert=require('node:assert/strict');
  p.setDefaultTimeout(60000);
  await p.route('**/game.js*',async r=>{
    const response=await r.fetch();
-   await r.fulfill({response,body:await response.text()+'\nwindow.fixture={ROOM,roomBuildings};'});
+   await r.fulfill({response,body:await response.text()+`
+     window.fixture={ROOM,roomBuildings};
+     function meter(name,fn){
+       return function(...args){
+         if(!window.timing)return fn(...args);
+         const t=performance.now();
+         const out=fn(...args);
+         window.timing[name]=(window.timing[name]||0)+performance.now()-t;
+         return out;
+       };
+     }
+     update=meter('simulation',update);
+     drawMini=meter('mini',drawMini);
+     hud=meter('hud',hud);
+     const route=mapRoute;
+     mapRoute=meter('route',function(dt){
+       const saved=MAP.returnPath;
+       route(dt);
+       if(saved && MAP.route===saved.route)window.reused=(window.reused||0)+1;
+     });
+     draw=meter('scene',draw);
+     runFrame=meter('totalCPU',runFrame);
+   `});
  });
  // Test-only CPU markers. Keep renderer telemetry out of shipping builds.
  await p.route('**/world3d.js*',async route=>{
@@ -89,7 +111,7 @@ const assert=require('node:assert/strict');
      stats[phase]={p95:sorted[Math.floor(sorted.length*.95)].ms,worst:sorted.at(-1)};
    }
    // The warm cottage reuses the same room as the cold pass.
-   return {samples,failures,restarts,stats,baseline,ringFrames:window.ringFrames,lateProp:!!window.lateProp,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
+   return {samples,failures,restarts,stats,baseline,reused:window.reused||0,ringFrames:window.ringFrames,lateProp:!!window.lateProp,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
  });
  console.log(JSON.stringify({report,errors,nav},null,2));assert.equal(nav,0);assert.equal(report.builds,report.expected);
  assert.ok(report.ringFrames>0);assert.equal(report.lateProp,false);

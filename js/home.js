@@ -124,5 +124,5 @@ export function initHome(api) {
   function view3() { return inside ? { x: OX / T, y: OY / T, tv: tvOn || (isOpen() && view === 'tv'), feats: touring() ? 0 : Object.keys(P.feats || {}).length, laptop: touring() ? 0 : laptop(), ...life().view() } : null; }
   const chair = () => { if (!inside || touring()) return null; const [lx, ly] = L(P.x, P.y); const c = CHAIRS.slice().sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly))[0], q = px(c.x, c.y), pl = px(c.px, c.py); return { x: q.x, y: q.y, a: c.a, face: c.face, px: pl.x / T, py: pl.y / T }; };
   const showerAt = () => inside && !touring() ? px(SHOWER.x, SHOWER.y) : null;
-  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, chair, showerAt, get touring() { return touring(); }, wardrobe: () => open('ward'), get inside() { return inside; }, get out() { return out; }, get owned() { return mine(); } };
+  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, chair, showerAt, get touring() { return touring(); }, wardrobe: () => open('ward'), get inside() { return inside; }, exitPoint: px(HDOOR,HH), get out() { return out; }, get owned() { return mine(); } };
 }

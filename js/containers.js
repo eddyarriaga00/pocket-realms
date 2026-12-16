@@ -164,5 +164,9 @@ export function storage({P,T,day,home,room,ready,icons,names,grant,checkpoint,pa
       }
     }
   }
-  return {action,open,visible,get interior(){return !!(home()||room());}};
+  function markers(put){
+    refresh();
+    for(const f of fixtures)if(mask(f)!==3)put(f.x,f.z);
+  }
+  return {action,open,visible,markers,get interior(){return !!(home()||room());}};
 }

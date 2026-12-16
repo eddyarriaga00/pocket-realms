@@ -1,3 +1,4 @@
+import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
 import { droppable, streetFinds, dropSpot } from './ground-items.js';
@@ -5031,7 +5032,9 @@ function draw() {
   if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   for (const t of texts) { const [x, y] = toS(t.x, t.y + 14, 14); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
   // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
-  if ((qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
+  // Indoor scenes are stored offshore. Never pick a nearest world
+  // target from there. Refresh it at the actual door before routing.
+  if (!ROOM.inside && !HOME.inside && (qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const pin = markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
   const arrowColor = pin ? '#52ffea' : '#ffda70';
   if (qt && started && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
@@ -5204,10 +5207,12 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
   $('#quest').classList.toggle('brief', performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
-  const g = $('#quest .gps'); if (!g) return; const t = !P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null; g.hidden = !t; if (!t) return;
+  const g = $('#quest .gps'); if (!g) return;
+  const exit=ROOM.inside?ROOM.exitPoint:HOME.inside?HOME.exitPoint:null;
+  const t = exit || (!P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null); g.hidden = !t; if (!t) return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  g.querySelector('b').textContent = m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
+  g.querySelector('b').textContent = exit ? 'Exit' : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function hud(dt) {
   clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
@@ -6124,7 +6129,7 @@ $('#phShot').addEventListener('click', () => {
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, profile: null, route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
-function setMark(m) { MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
+function setMark(m) { MAP.returnPath=null; MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
 function mapBase(...view) {
   const has3 = !!(r3 && r3.gy);
   if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.fogKey = ''; }
@@ -6237,13 +6242,39 @@ function collectPins() {
 const historyTrail = new Footprints();
 let showTrail = true;
 function mapRoute(dt) {
+  if(ROOM.inside || HOME.inside)MAP.inBuilding=true;
+  else if(MAP.inBuilding){
+    MAP.inBuilding=false;
+    qtCache=questTarget();
+    qtT=.5;
+  }
   if (!G3.indoor && !P.dead && !P.pk && !traveling) historyTrail.record(FLOOR,P.x/T,P.y/T);
   const manual = markOf();
   const q = SET.guidance && !G3.indoor && !manual && !P.dead && !RACE.on && qtCache;
   const m = manual || (q && !q.dead && !q.down && !q.gone && Number.isFinite(q.x + q.y)
     ? { x:q.x/T, y:q.y/T, quest:true } : null);
   MAP.guide = m;
-  if (!m) { MAP.route = MAP.goal = null; return; }
+  if(!m){
+    // Hide outdoor guidance indoors. Retain one quest path for the
+    // same exit, subject to the normal navigation profile check below.
+    if(!ROOM.inside && !HOME.inside)MAP.returnPath=null;
+    else if(MAP.goal?.quest && MAP.route?.length>1){
+      MAP.returnPath={goal:MAP.goal,route:MAP.route,profile:MAP.profile,mode:MAP.mode};
+    }
+    MAP.route=MAP.goal=null;
+    return;
+  }
+  const saved=MAP.returnPath;
+  MAP.returnPath=null;
+  if(saved && m.quest && saved.goal.floor===FLOOR && saved.goal.x===m.x && saved.goal.y===m.y &&
+      saved.mode===mobility() && saved.profile===navigationProfile(saved.mode) &&
+      advanceRoute(saved.route,P.x/T,P.y/T,routeTolerance(saved.mode))){
+    MAP.route=saved.route;
+    MAP.goal=saved.goal;
+    MAP.profile=saved.profile;
+    MAP.routeT=.38;
+    return;
+  }
   const changed = !MAP.goal || MAP.goal.floor !== FLOOR || !!MAP.goal.quest !== !!m.quest ||
     Math.hypot(m.x-MAP.goal.x, m.y-MAP.goal.y) > 1.5;
   if (changed && (!m.quest || !MAP.goal?.quest)) MAP.routeT = 0;
@@ -6279,6 +6310,11 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round(mini.clientWidth * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
+  if(ROOM.inside || HOME.inside){
+    const view=ROOM.inside?ROOM.view():HOME.view();
+    drawInterior(mx,W,P,T,view,HOME.inside,storageLoot,playerMark);
+    return;
+  }
   const cx=P.x/T, cy=P.y/T, car=P.car;
   const ahead=car && !SET.saver && Math.abs(car.v)>80 ? car.v*.4/T : 0;
   const heading=ahead ? car.a-(car.drift || 0) : 0;
@@ -6810,7 +6846,8 @@ function runFrame(now) {
       !P.dead && (!P.car || Math.abs(P.car.v)<40) && MAP.baseW===world && MAP.base &&
       now>=nextDeparturePrep && performance.now()-frameStart<(staging ? 26 : 18)) {
     // One job per opportunity. Give map coverage priority over texture uploads.
-    const prepared=MAP.base.prepareOne(P.x/T,P.y/T,26,26) || r3?.stageCitySign?.();
+    const origin=ROOM.inside?ROOM.out:HOME.inside?HOME.out:P;
+    const prepared=MAP.base.prepareOne(origin.x/T,origin.y/T,26,26) || r3?.stageCitySign?.();
     nextDeparturePrep=now+(prepared ? 80 : 350);
   }
   if (atlas && now >= mapAt) {
