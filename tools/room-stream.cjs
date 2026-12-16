@@ -1,0 +1,82 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await webkit.launch();
+ try {
+ const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:Number(process.env.WIDTH||440),height:Number(process.env.HEIGHT||956)},deviceScaleFactor:3,serviceWorkers:'block'});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.setDefaultTimeout(60000);
+ await p.route('**/game.js*',async r=>{
+   const response=await r.fetch();
+   await r.fulfill({response,body:await response.text()+'\nwindow.fixture={ROOM,roomBuildings};'});
+ });
+ // Test-only CPU markers. Keep renderer telemetry out of shipping builds.
+ await p.route('**/world3d.js*',async route=>{
+   const response=await route.fetch();
+   let body=await response.text();
+   for(const [statement,name] of [
+     ['roomFx.dispose();','cleanup'],
+     ['roomFx=buildRoom(v.L,tm,glowTex,v.title);','build'],
+     ['people(dt, t); groundPeople(); creatures(dt, t);','actors'],
+     ['if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }','render']
+   ]){
+     assert.ok(body.includes(statement),statement);
+     body=body.replace(statement,`{const t0=performance.now();${statement}if(window.timing)window.timing.${name}=performance.now()-t0;}`);
+   }
+   await route.fulfill({response,body});
+ });
+ await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
+ await p.waitForSelector('#start.ready');
+ await p.tap('#tapGo');await p.tap('#enter');
+ await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
+ await p.waitForSelector('body.scene');
+ assert.equal(await p.isVisible('body.cut #cutTap'),false,'City cutscene intercepts dialogue');
+ await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
+ await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'),null,{timeout:12000});
+ if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
+ await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ let nav=0;p.on("framenavigated",f=>{if(f===p.mainFrame())nav++;});
+ await p.exposeFunction('clubShot',()=>p.screenshot({path:'/tmp/evclub.png',scale:'css'}).then(()=>true));
+ const report=await p.evaluate(async()=>{
+   const {LAYOUTS}=await import('./js/rooms.js');
+   const {ROOM,roomBuildings}=fixture, o=roomBuildings().find(o=>o.ham!==undefined&&!o.shop);
+   const samples=[],rows=[],baseline=JSON.parse(render_game_to_text()).restarts;
+   let prev;
+   async function measure(kind,pass,phase,run){
+     window.timing={kind,pass,phase};
+     if(run)run();
+     await new Promise(requestAnimationFrame);
+     const now=performance.now();
+     rows.push({...window.timing,ms:now-prev});
+     prev=now;
+   }
+   await new Promise(requestAnimationFrame);
+   prev=performance.now();
+   for(let pass=0;pass<3;pass++){
+     for(const kind of Object.keys(LAYOUTS)){
+       await measure(kind,pass,'entry',()=>ROOM.enter({o,kind}));
+       for(let n=1;n<6;n++)await measure(kind,pass,'inside');
+       if(ROOM.view()?.key!==kind)throw Error(kind);
+       if(kind==='club' && pass===2){
+         await window.clubShot();
+         prev=performance.now();
+       }
+       await measure(kind,pass,'exit',()=>ROOM.leave());
+     }
+     const {geo,tex,progs}=__r3.perf();
+     samples.push({geo,tex,progs});
+   }
+   const {failures,restarts}=JSON.parse(render_game_to_text());
+   const stats={};
+   for(const phase of ['entry','inside','exit']){
+     const sorted=rows.filter(r=>r.phase===phase).sort((a,b)=>a.ms-b.ms);
+     stats[phase]={p95:sorted[Math.floor(sorted.length*.95)].ms,worst:sorted.at(-1)};
+   }
+   return {samples,failures,restarts,stats,baseline,expected:3*Object.keys(LAYOUTS).length,builds:rows.filter(r=>r.build!==undefined).length};
+ });
+ console.log(JSON.stringify({report,errors,nav},null,2));assert.equal(nav,0);assert.equal(report.builds,report.expected);
+ assert.deepEqual(errors,[]);assert.equal(report.failures,0);assert.equal(report.restarts,0);
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

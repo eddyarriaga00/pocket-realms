@@ -14,7 +14,7 @@ const assert=require('node:assert/strict');
       if(!cache.has(color))cache.set(color,new T.MeshToonMaterial({color}));
       const m=cache.get(color);shared.add(m);return m;
     }
-    let duplicates=0,borrowed=0,missed=0,instances=0,groups=0;
+    let unique=0,refs=0,duplicates=0,borrowed=0,missed=0,instances=0,groups=0;
     for(const layout of Object.values(LAYOUTS)){
       const fx=buildRoom(layout,tm,glow),seen=new Set(),released=new Set();
       if(layout===LAYOUTS.club){
@@ -41,7 +41,11 @@ const assert=require('node:assert/strict');
       fx.g.traverse(o=>{
         if(o.isSprite)shared.add(o.geometry);
         if(o.isInstancedMesh){seen.add(o);instances++;}
-        if(o.geometry)seen.add(o.geometry);
+        if(o.geometry){
+          if(!seen.has(o.geometry))unique++;
+          refs++;
+          seen.add(o.geometry);
+        }
         for(const m of [].concat(o.material||[])){
           seen.add(m);
           if(m.map){
@@ -58,9 +62,10 @@ const assert=require('node:assert/strict');
         if(!shared.has(r)&&!released.has(r))missed++;
       }
     }
-    return {layouts:Object.keys(LAYOUTS).length,groups,instances,borrowed,duplicates,missed};
+    return {unique,refs,layouts:Object.keys(LAYOUTS).length,groups,instances,borrowed,duplicates,missed};
   });
   console.log(result);
+  assert.ok(result.unique<result.refs*.7,"Repeated furniture should reuse geometry");
   assert.ok(result.layouts>10 && result.instances>0);
   assert.equal(result.borrowed+result.duplicates+result.missed,0);
   assert.equal(result.groups,3*result.layouts);

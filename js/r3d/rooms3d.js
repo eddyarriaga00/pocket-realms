@@ -41,9 +41,9 @@ const FLOORS = {
   rubber: x => { x.fillStyle = '#2f343f'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 300; i++) { x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); } x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = 3; x.strokeRect(0, 0, 128, 128); },
 };
 const textTex = (txt, bg, fg, w = 512, h = 96) => canvasTex(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; let s = h * 0.56; x.font = `900 ${s}px system-ui, sans-serif`; while (x.measureText(txt).width > w * 0.92 && s > 10) { s -= 2; x.font = `900 ${s}px system-ui, sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 2); });
-import { makeClutter, isSharedMonitor } from './clutter.js';
+import { makeClutter, isSharedMonitor, interiorShapes } from './clutter.js';
 export function buildRoom(L, sharedMaterial, glowTex, title) {
-  const borrowed=new Set();
+  const shapes=interiorShapes(),borrowed=new Set();
   function tm(...args){
     const m=sharedMaterial(...args);
     borrowed.add(m);
@@ -67,8 +67,8 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     for(const resource of owned)resource.dispose();
   }
   const g = new T.Group(), lam = c => new T.MeshLambertMaterial({ color: c }), basic = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o }), acc = L.acc, glows = [], screens = [];
-  const box = (w, h, d, x, y, z, m, cast = true, parent = g) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), typeof m === 'string' ? tm(m) : m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; parent.add(b); return b; };
-  const cyl = (r1, r2, h, x, y, z, m, seg = 14, parent = g) => { const c = new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg), typeof m === 'string' ? tm(m) : m); c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; parent.add(c); return c; };
+  const box = (w, h, d, x, y, z, m, cast = true, parent = g) => { const b = new T.Mesh(shapes.box(w, h, d), typeof m === 'string' ? tm(m) : m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; parent.add(b); return b; };
+  const cyl = (r1, r2, h, x, y, z, m, seg = 14, parent = g) => { const c = new T.Mesh(shapes.cylinder(r1, r2, h, seg), typeof m === 'string' ? tm(m) : m); c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; parent.add(c); return c; };
   const plane = (w, h, m, x, y, z, ry = 0) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
   // the shell
   { const ft = canvasTex(128, 128, FLOORS[L.floor] || FLOORS.tile); ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W / (L.floor === 'check' ? 1 : 2), H / (L.floor === 'check' ? 1 : 2)); const s = lam('#5a6274');
@@ -90,7 +90,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   // small helpers for filling shelves
   const inst = []; const addI = (x, y, z, w, h, d, c) => inst.push([x, y, z, w, h, d, c]);
   // the pieces
-  const spin = [], floorT = [], K = makeClutter(g, tm, glowTex, WH);
+  const spin = [], floorT = [], K = makeClutter(g, tm, glowTex, WH, shapes);
   for (let [type, x, z, w, d, o] of L.pieces) {
     const col = o.col || acc, rot = o.rot ? Math.PI : 0;
     const sd = o.side === 'w' || o.side === 'e', lw = sd ? d : w, ld = sd ? w : d; // side-wall pieces: size given in the room's axes
@@ -139,7 +139,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'stool': cyl(0.2, 0.2, 0.06, x, 0.72, z, col === acc ? '#ff6ad5' : col); cyl(0.03, 0.03, 0.7, x, 0.35, z, '#9aa4b8', 8); break;
       case 'rug': { const r = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ map: canvasTex(128, 96, (c) => { c.fillStyle = col; c.fillRect(0, 0, 128, 96); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 5; c.strokeRect(8, 8, 112, 80); c.strokeStyle = 'rgba(0,0,0,.15)'; c.lineWidth = 2; c.strokeRect(16, 16, 96, 64); }) })); r.position.set(x, 0.01, z); r.receiveShadow = true; g.add(r); } break;
       case 'mat': { const r = box(w, 0.03, d, x, 0.015, z, col, false); } break;
-      case 'plant': { cyl(0.2, 0.15, 0.34, x, 0.17, z, '#f4f1ea'); for (let k = 0; k < 6; k++) { const l = new T.Mesh(new T.SphereGeometry(0.2, 8, 6), tm(k % 2 ? '#5fae6a' : '#3f8f52')); l.position.set(x + Math.cos(k * 1.1) * 0.14, 0.5 + (k % 3) * 0.17, z + Math.sin(k * 1.1) * 0.14); l.scale.y = 1.35; l.castShadow = true; g.add(l); } } break;
+      case 'plant': { cyl(0.2, 0.15, 0.34, x, 0.17, z, '#f4f1ea'); for (let k = 0; k < 6; k++) { const l = new T.Mesh(shapes.sphere(0.2, 8, 6), tm(k % 2 ? '#5fae6a' : '#3f8f52')); l.position.set(x + Math.cos(k * 1.1) * 0.14, 0.5 + (k % 3) * 0.17, z + Math.sin(k * 1.1) * 0.14); l.scale.y = 1.35; l.castShadow = true; g.add(l); } } break;
       case 'pillar': box(w, WH, d, x, WH / 2, z, lam(L.wall)); box(w + 0.04, 0.1, d + 0.04, x, 1.9, z, basic(acc), false); break;
       case 'elevator': { box(w + 0.3, 2.1, 0.08, x, 1.05, 0.05, '#9aa4b8', false); for (const s of [-1, 1]) box(w / 2 - 0.04, 1.95, 0.04, x + s * w / 4, 0.98, 0.1, tm('#c9d2e4'), false); box(0.5, 0.18, 0.02, x, 2.25, 0.1, basic(acc), false); } break;
       case 'cart': { for (const s of [-1, 1]) cyl(0.025, 0.025, 1.3, x + s * w / 2, 0.75, z, '#c9a24a', 6); box(w, 0.05, d, x, 0.15, z, '#c9a24a'); for (let i = 0; i < 3; i++) box(0.55, 0.38 - i * 0.06, 0.3, x - 0.15 + i * 0.12, 0.38 + i * 0.36, z, tm(PAL[(i * 3 + 1) % PAL.length])); } break;
@@ -157,7 +157,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'desk': box(w, 0.05, d, x, 0.74, z, col); for (const s of [-1, 1]) box(0.06, 0.72, d - 0.1, x + s * (w / 2 - 0.05), 0.36, z, '#3a4152', false); if (o.pc) { box(0.6, 0.38, 0.04, x, 1.0, z - 0.2, '#16181f'); const s = plane(0.54, 0.32, basic(acc), x, 1.0, z - 0.175); screens.push(s); addI(x, 0.775, z + 0.06, 0.44, 0.02, 0.14, '#1c2034'); addI(x + 0.33, 0.772, z + 0.07, 0.06, 0.02, 0.1, '#1c2034'); addI(x, 0.79, z - 0.17, 0.05, 0.08, 0.05, '#2a2f3c'); } break;
       case 'sdesk': box(w * 0.8, 0.04, d * 0.8, x, 0.68, z, '#d8c2a8'); box(w * 0.75, 0.62, 0.04, x, 0.34, z - d * 0.3, '#9aa4b8', false); box(0.42, 0.06, 0.42, x, 0.42, z + d * 0.75, '#3a8fd8'); box(0.42, 0.42, 0.05, x, 0.65, z + d * 0.95, '#3a8fd8', false); break;
       case 'locker': for (let i = 0; i < Math.floor(d / 0.6); i++) { box(w, 1.9, 0.56, x, 0.95, z - d / 2 + 0.3 + i * 0.6, col); box(0.02, 0.3, 0.06, x + w / 2 + 0.005, 1.1, z - d / 2 + 0.45 + i * 0.6, '#c9d2e4', false); } break;
-      case 'globe': cyl(0.04, 0.2, 0.7, x, 0.35, z, '#8a5e3a', 8); { const s = new T.Mesh(new T.SphereGeometry(0.28, 18, 12), tm('#3a8fd8')); s.position.set(x, 0.95, z); s.castShadow = true; g.add(s); } break;
+      case 'globe': cyl(0.04, 0.2, 0.7, x, 0.35, z, '#8a5e3a', 8); { const s = new T.Mesh(shapes.sphere(0.28, 18, 12), tm('#3a8fd8')); s.position.set(x, 0.95, z); s.castShadow = true; g.add(s); } break;
       case 'hbed': box(w, 0.5, d, x, 0.4, z, '#c9d2e4'); box(w - 0.1, 0.14, d - 0.1, x, 0.72, z, '#ffffff'); box(w - 0.2, 0.1, 0.4, x, 0.84, z - d / 2 + 0.3, '#f4f6fa', false); K.sheets(x, z + 0.05, w - 0.12, d - 0.1, 0.78, '#cfe8ff'); for (const s of [-1, 1]) box(0.04, 0.25, d * 0.5, x + s * w / 2, 0.9, z, '#9aa4b8', false); break;
       case 'curtain': box(w, 1.8, 0.04, x, 1.0, z, new T.MeshLambertMaterial({ color: '#bfe2f0', transparent: true, opacity: 0.8 }), false); break;
       case 'vending': box(w, 1.8, d, x, 0.9, z, '#ff6ad5'); { const f = box(w * 0.82, 1.1, 0.02, x - 0.05, 1.1, z + d / 2 + 0.01, basic('#eaf6ff'), false); for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) addI(x - w * 0.32 + q * w * 0.17, 0.68 + r * 0.26, z + d / 2 - 0.05, 0.1, 0.18, 0.1, PAL[(r + q) % 5]); } break;
@@ -172,9 +172,9 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
         for (const s of [-1, 1]) cyl(0.025, 0.025, 1.5, x + s * w / 2, 0.75, z, '#9aa4b8', 6); const bar = cyl(0.02, 0.02, w, x, 1.45, z, '#9aa4b8', 6); bar.rotation.z = Math.PI / 2;
         for (let i = 0; i < Math.floor(w / 0.22); i++) { const sh = box(0.06, 0.75, 0.5, x - w / 2 + 0.2 + i * 0.22, 1.02, z, tm(PAL[(i * 5 + (x | 0)) % PAL.length])); sh.rotation.y = 0.15; } } break;
       case 'mirror': { const vert = x < 0.5; const m = new T.Mesh(new T.PlaneGeometry(vert ? d : w, 1.9), new T.MeshLambertMaterial({ color: '#cfeaff', emissive: '#9fc8e8', emissiveIntensity: 0.35 })); m.position.set(vert ? 0.03 : x, 1.15, vert ? z : 0.03); if (vert) m.rotation.y = Math.PI / 2; g.add(m); } break;
-      case 'mannequin': cyl(0.05, 0.05, 0.9, x, 0.5, z, '#9aa4b8', 6); { const b2 = new T.Mesh(new T.ConeGeometry(0.32, 0.8, 14), tm(col)); b2.position.set(x, 0.95, z); b2.castShadow = true; g.add(b2); const hd = new T.Mesh(new T.SphereGeometry(0.13, 12, 8), tm('#f4f1ea')); hd.position.set(x, 1.6, z); g.add(hd); box(0.4, 0.04, 0.4, x, 0.02, z, '#2a2f3c'); } break;
+      case 'mannequin': cyl(0.05, 0.05, 0.9, x, 0.5, z, '#9aa4b8', 6); { const b2 = new T.Mesh(new T.ConeGeometry(0.32, 0.8, 14), tm(col)); b2.position.set(x, 0.95, z); b2.castShadow = true; g.add(b2); const hd = new T.Mesh(shapes.sphere(0.13, 12, 8), tm('#f4f1ea')); hd.position.set(x, 1.6, z); g.add(hd); box(0.4, 0.04, 0.4, x, 0.02, z, '#2a2f3c'); } break;
       case 'cabinet': { const c = new T.Group(); c.position.set(x, 0, z); c.rotation.y = rot; g.add(c); box(w, 1.8, d, 0, 0.9, 0, '#1c2034', true, c); box(w + 0.02, 0.3, d * 0.6, 0, 1.95, 0.1, basic(PAL[(x * 3 | 0) % 5]), false, c); const s = box(w - 0.2, 0.6, 0.02, 0, 1.3, d / 2 + 0.01, basic(['#5fe0c8', '#ff6ad5', '#8fd3ff', '#b57aff'][(x | 0) % 4]), false, c); screens.push(s); box(w, 0.1, 0.4, 0, 0.95, d / 2 + 0.15, '#2a2f3c', false, c); for (const sx of [-0.2, 0.15]) cyl(0.04, 0.04, 0.12, sx, 1.05, d / 2 + 0.2, '#ff5a7a', 8, c); glows.push([x, 1.3, z + (rot ? -0.8 : 0.8), '#ff6ad5']); } break;
-      case 'claw': box(w, 0.8, d, x, 0.4, z, '#ff6ad5'); box(w, 1.0, d, x, 1.3, z, new T.MeshLambertMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.25, depthWrite: false }), false); box(w + 0.04, 0.2, d + 0.04, x, 1.9, z, basic('#5fe0c8'), false); for (let i = 0; i < 8; i++) { const p = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), tm(PAL[(i * 3) % PAL.length])); p.position.set(x - 0.35 + (i % 4) * 0.23, 0.92, z - 0.25 + ((i / 4) | 0) * 0.4); g.add(p); } cyl(0.01, 0.01, 0.5, x, 1.55, z, '#9aa4b8', 4); break;
+      case 'claw': box(w, 0.8, d, x, 0.4, z, '#ff6ad5'); box(w, 1.0, d, x, 1.3, z, new T.MeshLambertMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.25, depthWrite: false }), false); box(w + 0.04, 0.2, d + 0.04, x, 1.9, z, basic('#5fe0c8'), false); for (let i = 0; i < 8; i++) { const p = new T.Mesh(shapes.sphere(0.13, 10, 8), tm(PAL[(i * 3) % PAL.length])); p.position.set(x - 0.35 + (i % 4) * 0.23, 0.92, z - 0.25 + ((i / 4) | 0) * 0.4); g.add(p); } cyl(0.01, 0.01, 0.5, x, 1.55, z, '#9aa4b8', 4); break;
       case 'treadmill': box(w, 0.15, d, x, 0.1, z, '#2a2f3c'); box(w - 0.2, 0.02, d - 0.4, x, 0.18, z + 0.1, '#16181f', false); for (const s of [-1, 1]) box(0.06, 1.1, 0.06, x + s * (w / 2 - 0.05), 0.65, z - d / 2 + 0.2, '#9aa4b8', false); { const c = box(w, 0.3, 0.2, x, 1.2, z - d / 2 + 0.2, '#2a2f3c'); const s = box(w * 0.5, 0.15, 0.01, x, 1.25, z - d / 2 + 0.31, basic(acc), false); screens.push(s); } break;
       case 'weights': box(0.4, 0.4, w * 0.5, x, 0.2, z, '#2a2f3c'); box(0.45, 0.08, w * 0.55, x, 0.44, z, '#ff6ad5'); for (const s of [-1, 1]) box(0.06, 1.1, 0.06, x + s * 0.6, 0.55, z - 0.5, '#9aa4b8', false); { const bar = cyl(0.025, 0.025, 1.8, x, 1.05, z - 0.5, '#c9d2e4', 6); bar.rotation.z = Math.PI / 2; for (const s of [-1, 1]) { const pl = cyl(0.25, 0.25, 0.08, x + s * 0.8, 1.05, z - 0.5, '#16181f', 16); pl.rotation.z = Math.PI / 2; } } break;
       case 'bag': cyl(0.22, 0.22, 1.0, x, 1.0, z, '#a8323a', 14); cyl(0.02, 0.02, 0.6, x, 1.8, z, '#9aa4b8', 4); box(0.06, 2.4, 0.06, x - 0.5, 1.2, z, '#3a4152', false); box(0.6, 0.06, 0.06, x - 0.25, 2.2, z, '#3a4152', false); break;
@@ -182,7 +182,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'noren': for (let i = 0; i < 4; i++) box(w / 4 - 0.04, 0.55, 0.02, x - w / 2 + w / 8 + i * w / 4, 1.95, z, tm('#2a3150'), false); break;
       case 'dfloor': {
         const nx=Math.round(w),nz=Math.round(d);
-        const tiles=new T.InstancedMesh(new T.BoxGeometry(w/nx-.05,.04,d/nz-.05),basic('#ffffff'),nx*nz);
+        const tiles=new T.InstancedMesh(shapes.box(w/nx-.05,.04,d/nz-.05),basic('#ffffff'),nx*nz);
         const matrix=new T.Matrix4(),color=new T.Color();
         tiles.name='Dance floor';
         for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
@@ -205,7 +205,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'dj': { box(w, 1.0, d, x, 0.5, z, '#1c2034'); box(w + 0.06, 0.05, d + 0.08, x, 1.02, z, tm('#2a2f3c')); const fr = box(w * 0.9, 0.5, 0.02, x, 0.55, z + d / 2 + 0.01, basic('#b57aff'), false); screens.push(fr);
         for (const s2 of [-1, 1]) { const tt = cyl(0.22, 0.22, 0.04, x + s2 * 0.75, 1.07, z, '#16181f', 18); const lab = cyl(0.07, 0.07, 0.045, x + s2 * 0.75, 1.08, z, '#ff6ad5', 12); spin.push(tt); } box(0.5, 0.05, 0.3, x, 1.07, z, '#3a4152', false); glows.push([x, 1.4, z + 0.8, '#b57aff']); } break;
       case 'speaker': box(w, 1.6, d, x, 0.8, z, '#16181f'); for (const [y2, r2] of [[1.2, 0.3], [0.55, 0.18]]) { const cone = cyl(r2, r2, 0.04, x, y2, z + d / 2 + 0.01, '#2a2f3c', 16); cone.rotation.x = Math.PI / 2; const rim = cyl(r2 * 0.4, r2 * 0.4, 0.05, x, y2, z + d / 2 + 0.02, '#5a5f6e', 12); rim.rotation.x = Math.PI / 2; } break;
-      case 'lantern': { const l = new T.Mesh(new T.SphereGeometry(0.22, 12, 10), new T.MeshLambertMaterial({ color: '#ff5a7a', emissive: '#ff5a7a', emissiveIntensity: 0.6 })); l.scale.y = 1.3; l.position.set(x, 1.9, 0.35); g.add(l); glows.push([x, 1.9, 0.6, '#ff8a9a']); } break;
+      case 'lantern': { const l = new T.Mesh(shapes.sphere(0.22, 12, 10), new T.MeshLambertMaterial({ color: '#ff5a7a', emissive: '#ff5a7a', emissiveIntensity: 0.6 })); l.scale.y = 1.3; l.position.set(x, 1.9, 0.35); g.add(l); glows.push([x, 1.9, 0.6, '#ff8a9a']); } break;
     }
   }
   // what people leave lying about: on every table, counter and desk, chosen to suit the room
@@ -217,6 +217,6 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     else if (type === 'sdesk') K.surface(x, z, w * 0.72, d * 0.65, 0.70, ['book', 'phone', 'can', 'book'], 2);
     else if (type === 'bench') K.surface(x, z, w * 0.9, d * 0.75, 0.92, ['bottle', 'can', 'cup'], 3); }
   K.finish();
-  if (inst.length) { const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
+  if (inst.length) { const im = new T.InstancedMesh(shapes.box(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
   return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick };
 }

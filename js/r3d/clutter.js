@@ -47,11 +47,27 @@ const CODE = []; // shared monitor textures
 export const isSharedMonitor = texture => CODE.includes(texture);
 function codeTex() { if (CODE.length < 2) CODE.push(canvasTex(128, 80, (x, w, h) => paintShow(x, w, h, CODE.length ? 'game' : 'code', CODE.length * 3))); return CODE[(Math.random() * CODE.length) | 0]; }
 
-export function makeClutter(g, tm, glowTex, WH = 2.6) {
+// Per interior, never global. Identical dimensions share immutable buffers.
+// Keep native vertex positions since surface shaders sample local coordinates.
+export function interiorShapes(){
+  const shapes=new Map();
+  function get(key,Type,args){
+    let shape=shapes.get(key);
+    if(!shape){shape=new Type(...args);shapes.set(key,shape);}
+    return shape;
+  }
+  return {
+    box:(...dims)=>get('b'+dims.join(','),T.BoxGeometry,dims),
+    cylinder:(...dims)=>get('c'+dims.join(','),T.CylinderGeometry,dims),
+    sphere:(...dims)=>get('s'+dims.join(','),T.SphereGeometry,dims)
+  };
+}
+
+export function makeClutter(g, tm, glowTex, WH = 2.6, shapes=interiorShapes()) {
   const I = [], C = [], tvs = [], glows = [], basic = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
   const M = c => typeof c === 'string' ? tm(c) : c;
-  const box = (P, w, h, d, x, y, z, m, cast = true) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), M(m)); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; P.add(b); return b; };
-  const cyl = (P, r1, r2, h, x, y, z, m, seg = 12) => { const c = new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg), M(m)); c.position.set(x, y, z); c.castShadow = true; P.add(c); return c; };
+  const box = (P, w, h, d, x, y, z, m, cast = true) => { const b = new T.Mesh(shapes.box(w, h, d), M(m)); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; P.add(b); return b; };
+  const cyl = (P, r1, r2, h, x, y, z, m, seg = 12) => { const c = new T.Mesh(shapes.cylinder(r1, r2, h, seg), M(m)); c.position.set(x, y, z); c.castShadow = true; P.add(c); return c; };
   const ryOf = o => o.side === 'w' ? Math.PI / 2 : o.side === 'e' ? -Math.PI / 2 : o.rot ? Math.PI : (o.ry || 0);
   const grp = (x, z, o = {}) => { const q = new T.Group(); q.position.set(x, 0, z); q.rotation.y = ryOf(o); g.add(q); return q; };
   const wp = (q, lx, lz) => { const c = Math.cos(q.rotation.y), s = Math.sin(q.rotation.y); return [q.position.x + lx * c + lz * s, q.position.z - lx * s + lz * c]; };
@@ -123,9 +139,9 @@ export function makeClutter(g, tm, glowTex, WH = 2.6) {
   /* ---------- hanging bulbs ---------- */
   function bulbs(x, z, o = {}) { const n = o.n || 3, span = o.span ?? 1.2, bm = basic(o.col || '#fff4fb'), cord = tm('#16181f');
     for (let i = 0; i < n; i++) { const bx = x + (n > 1 ? (i / (n - 1) - 0.5) * span * (n - 1) : 0), drop = 0.7 + ((i * 37) % 3) * 0.15, by = WH - drop;
-      const cd = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, drop, 4), cord); cd.position.set(bx, WH - drop / 2, z); g.add(cd);
+      const cd = new T.Mesh(shapes.cylinder(0.008, 0.008, drop, 4), cord); cd.position.set(bx, WH - drop / 2, z); g.add(cd);
       if (o.shade) { const sh = new T.Mesh(new T.ConeGeometry(0.17, 0.14, 14, 1, true), new T.MeshLambertMaterial({ color: o.shade, side: T.DoubleSide })); sh.position.set(bx, by - 0.02, z); g.add(sh); }
-      const b = new T.Mesh(new T.SphereGeometry(0.055, 10, 8), bm); b.position.set(bx, by - 0.1, z); g.add(b); const cap = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 0.05, 8), tm('#c9d2e4')); cap.position.set(bx, by - 0.04, z); g.add(cap);
+      const b = new T.Mesh(shapes.sphere(0.055, 10, 8), bm); b.position.set(bx, by - 0.1, z); g.add(b); const cap = new T.Mesh(shapes.cylinder(0.022, 0.022, 0.05, 8), tm('#c9d2e4')); cap.position.set(bx, by - 0.04, z); g.add(cap);
       if (glowTex) { const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: o.col || '#ffe6f6', transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(bx, by - 0.1, z); sp.scale.setScalar(0.5); g.add(sp); } }
     glows.push([x, WH - 0.9, z, o.col || '#fff0f8']); }
   /* ---------- cables on the floor ---------- */
@@ -142,13 +158,13 @@ export function makeClutter(g, tm, glowTex, WH = 2.6) {
     for (let k = 0; k < Math.max(1, Math.floor(w / 0.32)); k++) shoePair(q, -w / 2 + 0.16 + k * 0.32 + (rnd() - 0.5) * 0.05, 0, (rnd() - 0.5) * 0.08, pk(SHOE)); return q; }
   /* ---------- rumpled sheets on a bed (top of the mattress at y) ---------- */
   function sheets(x, z, w, d, y, col = '#ffd6e8') { seed(x + z * 9); const q = new T.Group(); q.position.set(x, y, z); g.add(q);
-    for (let i = 0; i < 4; i++) { const s = new T.Mesh(new T.BoxGeometry(w * (0.96 - i * 0.05), 0.05, d * 0.16), tm(i % 2 ? col : '#ffffff')); s.position.set((rnd() - 0.5) * 0.06, 0.025 + (i % 2) * 0.03, -d * 0.08 + i * d * 0.13); s.rotation.set((rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.12, (rnd() - 0.5) * 0.1); s.castShadow = true; q.add(s); }
-    const fold = new T.Mesh(new T.BoxGeometry(w * 0.98, 0.07, d * 0.12), tm('#ffffff')); fold.position.set(0, 0.06, -d * 0.18); q.add(fold);
-    const pl = new T.Mesh(new T.BoxGeometry(w * 0.6, 0.1, d * 0.16), tm('#f4f6fa')); pl.position.set(0, 0.07, -d * 0.4); pl.rotation.y = 0.05; q.add(pl); return q; }
+    for (let i = 0; i < 4; i++) { const s = new T.Mesh(shapes.box(w * (0.96 - i * 0.05), 0.05, d * 0.16), tm(i % 2 ? col : '#ffffff')); s.position.set((rnd() - 0.5) * 0.06, 0.025 + (i % 2) * 0.03, -d * 0.08 + i * d * 0.13); s.rotation.set((rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.12, (rnd() - 0.5) * 0.1); s.castShadow = true; q.add(s); }
+    const fold = new T.Mesh(shapes.box(w * 0.98, 0.07, d * 0.12), tm('#ffffff')); fold.position.set(0, 0.06, -d * 0.18); q.add(fold);
+    const pl = new T.Mesh(shapes.box(w * 0.6, 0.1, d * 0.16), tm('#f4f6fa')); pl.position.set(0, 0.07, -d * 0.4); pl.rotation.y = 0.05; q.add(pl); return q; }
   /* ---------- batch the small things ---------- */
   function finish() { const m4 = new T.Matrix4(), c = new T.Color();
-    if (I.length) { const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), I.length); I.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; g.add(im); }
-    if (C.length) { const im = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 10), new T.MeshLambertMaterial(), C.length); C.forEach(([x, y, z, r, h, col], i) => { m4.makeScale(r, h, r); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; g.add(im); } }
+    if (I.length) { const im = new T.InstancedMesh(shapes.box(1, 1, 1), new T.MeshLambertMaterial(), I.length); I.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; g.add(im); }
+    if (C.length) { const im = new T.InstancedMesh(shapes.cylinder(1, 1, 1, 10), new T.MeshLambertMaterial(), C.length); C.forEach(([x, y, z, r, h, col], i) => { m4.makeScale(r, h, r); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; g.add(im); } }
   // repaint the TV shows now and then (a few times a second is plenty)
   function tick(t) { for (const v of tvs) { const c = v.tex.userData.c; paintShow(c.getContext('2d'), c.width, c.height, v.kind, t + v.ph); v.tex.needsUpdate = true; } }
   return { surface, tv, pc, fridge, icemaker, barshelf, poster, bulbs, cables, cable, shoes, sheets, finish, tick, tvs, glows, items: ITEMS, seed };
