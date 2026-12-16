@@ -2899,20 +2899,45 @@ export async function createR3D(G) {
   const pScene = new T.Scene(), pCam = new T.PerspectiveCamera(26, 96 / 124, 0.1, 20), pCache = new Map(); let pRT = null;
   { pScene.add(new T.HemisphereLight(0xffffff, 0x9aa4c8, 2.1)); const k = new T.DirectionalLight(0xfff4e0, 2.2); k.position.set(1.4, 2.6, 3); pScene.add(k); }
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
-    const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248, look = look3(rawLook || {}, o.extra || {}), key = JSON.stringify([look, o.bust | 0, o.hi | 0, +(o.yaw || 0).toFixed(1)]); let c = pCache.get(key); if (c) return c;
+    const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248;
+    const look = look3(rawLook || {}, o.extra || {}), av = look.avatar;
+    const yaw = o.yaw ?? .38;
+    // Full models replace the classic outfit, but still inherit rig proportions.
+    // Preserve exact turn angles: a front view is distinct from the default.
+    const identity = av ? [av, look.height, look.leg, look.head] : look;
+    const key = JSON.stringify([identity, !!o.bust, !!o.hi, yaw]);
+    let c = pCache.get(key);
+    if (c) {
+      pCache.delete(key);
+      pCache.set(key, c);
+      return c;
+    }
     if (R.getContext().isContextLost()) return null;
-    const av = look.avatar, avOk = av && skinReady(av); if (av && !avOk) loadSkin(av);
-    if (pCache.size > 60) pCache.clear();
-    const ch = makeCharacter(look); ch.root.rotation.y = o.yaw === undefined ? 0.38 : o.yaw; pScene.add(ch.root); for (let k = 0; k < 4; k++) animate(ch, 0.2, { speed: 0 }); ch.root.updateMatrixWorld(true);
-    let sk = null; if (avOk && (sk = makeSkin(av, false))) { ch.root.traverse(m => { if (m.isMesh) m.visible = false; }); pScene.add(sk.root); sk.update(ch, 0); sk.root.updateMatrixWorld(true); }
+    const avOk = av && skinReady(av);
+    if (av && !avOk) loadSkin(av);
+    const sk = avOk ? makeSkin(av, false) : null;
+    const ch = makeCharacter(look, !!sk);
+    ch.root.rotation.y = yaw;
+    ch.t = 0;
+    for (let k = 0; k < 4; k++) animate(ch, .2, { speed: 0 });
+    if (sk) sk.update(ch, 0);
+    const model = sk ? sk.root : ch.root;
+    pScene.add(model);
+    model.updateMatrixWorld(true);
     if (o.bust) { pCam.position.set(0, 1.52, 1.5); pCam.lookAt(0, 1.5, 0); } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
     if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     R.setRenderTarget(pRT); R.setClearColor(0x000000, 0); R.clear(); R.render(pScene, pCam);
     const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(pRT, 0, 0, W, H, px); R.setRenderTarget(prev); R.setClearColor(col, al);
-    pScene.remove(ch.root); ch.mesh.skeleton.dispose(); ch.mesh.material.dispose(); if (sk) sk.dispose();
+    pScene.remove(model); ch.mesh.skeleton.dispose(); ch.mesh.material.dispose(); if (sk) sk.dispose();
     c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data, g = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2));
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
-    x.putImageData(im, 0, 0); if (!av || avOk) pCache.set(key, c); return c;
+    x.putImageData(im, 0, 0);
+    if (!av || sk) {
+      // Evict the coldest entry instead of losing every warm portrait at once.
+      if (pCache.size >= 32) pCache.delete(pCache.keys().next().value);
+      pCache.set(key, c);
+    }
+    return c;
   }
   // weapon icons for the hotbar: the real model, three-quarter view, lit in the portrait studio, with a thin dark rim (cached as image URLs)
   const iCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 30), iCache = new Map(), iBasis = new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)); let iRT = null;

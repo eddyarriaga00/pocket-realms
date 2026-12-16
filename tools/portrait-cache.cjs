@@ -1,0 +1,45 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch();
+  try {
+    const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
+    await p.waitForSelector('#start.ready');
+    await p.tap('#tapGo');await p.tap('#enter');
+    await p.waitForFunction(()=>window.__r3?.heroReady());
+    await p.evaluate(()=>__r3.skinLoad(4));
+    await p.waitForFunction(()=>__r3.skinOk(4));
+    const report=await p.evaluate(()=>{
+      const {portrait,renderer}=__r3;
+      const draw=(yaw,style='spiky')=>portrait({avatar:4,style},{bust:1,yaw});
+      const standard=draw(), front=draw(0), angled=draw(.32);
+      const before=renderer.info.memory.geometries;
+      const same=draw(0,'short')===front;
+      const distinct=draw(.34)!==angled;
+      const growth=renderer.info.memory.geometries-before;
+      const classic=portrait({style:'spiky'},{bust:1});
+      const other=portrait({style:'short'},{bust:1});
+      const full=portrait({avatar:4},{hi:1});
+      const strip=document.createElement('div');
+      strip.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111;display:grid;grid-template-columns:repeat(3,125px);align-content:start';
+      document.body.append(strip);
+      for(const c of [standard,front,angled,classic,other,full]){
+        const copy=document.createElement('canvas');
+        copy.width=c.width;copy.height=c.height;
+        copy.getContext('2d').drawImage(c,0,0);
+        copy.style.cssText='position:relative;width:125px;background:#243859';
+        strip.append(copy);
+      }
+      return {same,distinct,front:standard!==front,defaultYaw:draw(.38)===standard,
+        growth,classic:classic!==other,full:full.width===300 && full.height===388};
+    });
+    console.log(report);
+    await p.screenshot({path:'/tmp/portraits.png',clip:{x:0,y:0,width:390,height:330}});
+    assert.ok(report.same && report.distinct && report.front && report.defaultYaw);
+    assert.ok(report.classic && report.full && report.growth===0);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+})();

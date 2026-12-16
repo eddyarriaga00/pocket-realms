@@ -404,7 +404,7 @@ export function weaponModel(id, bladeCol = '#dfe9f5') {
     const fuller = add(new T.BoxGeometry(0.012, 0.62, 0.016), animeMat('#9fb4d8', {}, 2), 0.46); fuller.position.z = 0.001; return g; }
   const g = gunModels()[id]; if (!g) return null; g.rotation.set(0, 0, 0); if (g.userData.muzzle) g.remove(g.userData.muzzle); return g;
 }
-export function makeCharacter(look = {}) {
+export function makeCharacter(look = {}, poseOnly = false) {
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const style = HAIR[look.style] ? look.style : STYLE_MAP[look.style] || 'spiky', fN = (look.face | 0) % 5;
@@ -422,6 +422,8 @@ export function makeCharacter(look = {}) {
   for (const [name, clip] of Object.entries(TPL.clips)) { const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[name] = a; }
   for (const n of ['Jump_Start', 'Jump_Land', 'Punch_Jab', 'Hit_Chest', 'Spell_Simple_Shoot']) if (acts[n]) { acts[n].setLoop(T.LoopOnce, 1); acts[n].clampWhenFinished = true; }
   const ch = { root, body, mesh, bones, mixer, acts, cur: null, w: {}, look, gear: {}, blinkT: 2 + Math.random() * 3, swingT: 0, swingK: 0, t: Math.random() * 10 };
+  // A full-model studio portrait only needs this skeleton for retargeting.
+  if (poseOnly) { ch.blinkT = Infinity; return ch; }
   const toon = (color, o = {}, kind = 0) => animeMat(color, o, kind);
   const hang = (bone, m) => { bones[bone].add(m); return m; };
   if (look.scarf) { // a scarf round the neck, its tail down the back
