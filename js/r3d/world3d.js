@@ -665,6 +665,10 @@ export async function createR3D(G) {
     return s < 11 ? [cx - h + s, cz - h] : s < 22 ? [cx + h, cz - h + (s - 11)] : s < 33 ? [cx + h - (s - 22), cz + h] : [cx - h, cz + h - (s - 33)]; };
   // the car you are driving: the city kit's model at your position, leaning into turns and squatting under braking
   let drv = null;
+  // These are player-only vehicles. Keep one detached rig per authored
+  // paint and reset its motion state on boarding, independent of traffic.
+  const bikes = new Map();
+  let jetSki;
   // the Kaze 600: a sport bike built from primitives in metres, then scaled to the characters. Pink fairing, tank and
   // tail, a dark engine and seat, a teal stripe, a front wheel that steers, a lit headlight. It rolls into the turns
   const BIKE_PAINT = { sakura: ['#ff4f9a', '#3de8ff'], aurora: ['#2fd6c0', '#b57aff'] };
@@ -718,14 +722,19 @@ export async function createR3D(G) {
     body.scale.setScalar(PS * 1.25); g.userData = { body }; return g;
   }
   function skiMesh(c, P, dt) {
-    if (!drv || drv.key !== 'ski') { if (drv) scene.remove(drv.m); const m = mkSki(); scene.add(m); drv = { m, key: 'ski', lv: c.v, pitch: 0, air: 0, roll: 0, bikeY: 0.2 }; }
+    if (!drv || drv.key !== 'ski') { if (drv) scene.remove(drv.m); const m = jetSki ??= mkSki(); scene.add(m); drv = { m, key: 'ski', lv: c.v, pitch: 0, air: 0, roll: 0, bikeY: 0.2 }; }
     const x = P.x / TS, z = P.y / TS, sp = Math.abs(c.v), t = performance.now() / 1000, k = Math.min(1, sp / c.max);
     drv.roll += (-c.steer * Math.min(1, sp / 120) * 0.38 - drv.roll) * Math.min(1, dt * 5);
     const bob = Math.sin(t * 2.2) * 0.03 * (1 - k * 0.6), y = WL + 0.02 + bob + k * 0.06; drv.pitch += (-(0.05 + k * 0.12) * (sp > 15 ? 1 : 0.3) + Math.sin(t * 1.7) * 0.02 - drv.pitch) * Math.min(1, dt * 4);
     drv.m.position.set(x, y, z); drv.m.rotation.set(drv.pitch, c.a - (c.drift || 0) * 0.6, drv.roll, 'YXZ'); drv.bikeY = (y - gy(P.x, P.y) + 0.12) / PS; // the rider stands on gy, which over water is the surface
   }
   function bikeMesh(c, P, dt) {
-    if (!drv || !drv.bike || drv.key !== 'bike' + c.paint) { if (drv) scene.remove(drv.m); const m = mkBike(c.paint); scene.add(m); drv = { m, bike: true, key: 'bike' + c.paint, lv: c.v, pitch: 0, air: 0, roll: 0, spin: 0, bikeY: 0.3 }; }
+    const paint = Object.hasOwn(BIKE_PAINT,c.paint) ? c.paint : 'sakura';
+    if (!drv || !drv.bike || drv.key !== 'bike' + paint) {
+      if (drv) scene.remove(drv.m);
+      if (!bikes.has(paint)) bikes.set(paint,mkBike(paint));
+      const m = bikes.get(paint);
+      scene.add(m); drv = { m, bike: true, key: 'bike' + paint, lv: c.v, pitch: 0, air: 0, roll: 0, spin: 0, bikeY: 0.3 }; }
     const u = drv.m.userData, x = P.x / TS, z = P.y / TS, sp = Math.abs(c.v);
     drv.roll += (-c.steer * Math.min(1, sp / 160) * 0.42 - drv.roll) * Math.min(1, dt * 6);
     let y = hRaw(x, z) + 0.02, pt = 0; const rr = G.rampRise ? G.rampRise(P.x, P.y) : 0;

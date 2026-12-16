@@ -27,7 +27,13 @@ const assert=require('node:assert/strict');
      .replace('export function look3(l = {}, o = {}) {',`export function look3(l = {}, o = {}) {
        if(window.driveStats)driveStats.looks++;`)
      .replace('JSON.stringify(look)', '(window.driveStats && driveStats.lookKeys++, JSON.stringify(look))');
-   await route.fulfill({response,body});
+   const probe=process.env.VEHICLES ? body.replace('let drv = null;',`
+     let drv = null;
+     window.previewDriver=car=>{
+       driveMesh({x:G.P.x,y:G.P.y,car},1/60);
+       return drv?.m;
+     };`) : body;
+   await route.fulfill({response,body:probe});
  });
  // Time rig construction separately from binding and playing animations.
  await p.route('**/character.js*',async route=>{
@@ -73,7 +79,41 @@ const assert=require('node:assert/strict');
  await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  p.on("console",m=>{if(m.text().startsWith("Slow drive")) console.log(m.text())});
- const report=await p.evaluate(async ([laps,spin])=>{
+ if(process.env.VEHICLES){
+   const counts=await p.evaluate(()=>{
+     const rows=[], seen=new Set(), shapes=[];
+     const base={a:0,v:0,steer:0,max:270,hue:0};
+     for(let pass=0;pass<6;pass++){
+       const signature=[];
+       for(const option of [{bike:true,paint:'sakura'},{bike:true,paint:'aurora'},{boat:true},
+          {model:'sedan-sports',mods:{glow:1,wing:1}},{model:'sedan-sports',mods:{glow:2,wing:2}}]){
+         const m=previewDriver({...base,...option});
+         if(!m?.parent)throw Error('Missing vehicle');
+         const parts=option.model?m.userData.mods:m;
+         parts.traverse(o=>{
+           if(!o.isMesh)return;
+           seen.add(o.geometry);
+           signature.push([o.geometry.attributes.position.count,o.material.color.getHex(),...o.position.toArray()]);
+         });
+         if(option.bike){
+           const {front,rear,fork}=m.userData;
+           if(front.rotation.x || rear.rotation.x || fork.rotation.y)throw Error('Stale wheel pose');
+           previewDriver({...base,...option,v:90,steer:.6});
+           if(!front.rotation.x || !fork.rotation.y)throw Error('Wheel motion lost');
+         }
+         previewDriver(null);
+         if(m.parent)throw Error('Vehicle still attached');
+       }
+       shapes.push(JSON.stringify(signature));
+       rows.push(seen.size);
+     }
+     if(new Set(shapes).size!==1)throw Error('Vehicle appearance drift');
+     return rows;
+   });
+   console.log('Distinct bike, ski and mod geometries',counts);
+   assert.ok(counts[0]>20 && counts.every(n=>n===counts[0]),'Repeated boarding rebuilt vehicle buffers');
+ }
+ const report=await p.evaluate(async ([laps,spin,staged])=>{
    const {world,P,enterCar}=__game, {si,sj,EXT,streets}=world.town.city;
    const x=(si+streets[Math.floor(streets.length/2)]+.5)*16;
    const start=(sj-EXT+2)*16, end=(sj+EXT-2)*16;
@@ -81,7 +121,26 @@ const assert=require('node:assert/strict');
    const width=Object.getOwnPropertyDescriptor(Element.prototype,'clientWidth').get;
    let layoutReads=0;
    Object.defineProperty(mini,'clientWidth',{configurable:true,get(){layoutReads++;return width.call(this)}});
-   enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
+   // Separate switching into a car from the benchmark's abrupt move
+   // to a distant street. Keep the original combined stress case by default.
+   const phases={};
+   if(staged){
+     async function sample(name,change){
+       const times=phases[name]=[];
+       let previous=performance.now();
+       change?.();
+       for(let i=0;i<12;i++){
+         await new Promise(requestAnimationFrame);
+         const now=performance.now();
+         times.push(Math.round(now-previous));
+         previous=now;
+       }
+     }
+     await sample('onFoot');
+     await sample('board',()=>enterCar({model:'sedan-sports',hp:100000,x:P.x,y:P.y,yaw:0,hue:0}));
+     if(!P.car || !document.body.classList.contains('driving'))throw Error('Failed to board locally');
+     await sample('relocate',()=>{P.x=x;P.y=start;});
+   }else enterCar({model:'sedan-sports',hp:100000,x,y:start,yaw:0,hue:0});
    const actor=window.knockout && {x:x+32,y:start+32,ty:'punk',i:2,look:{},dead:true};
    if(actor)window.knockout(actor);
    let seen=false,hidden=false,returned=false;
@@ -143,9 +202,9 @@ const assert=require('node:assert/strict');
    frames.sort((a,b)=>a-b);
 
    delete mini.clientWidth;
-   return {...driveStats,layoutReads,downed:actor?{seen,hidden,returned}:undefined,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
+   return {...driveStats,phases,layoutReads,downed:actor?{seen,hidden,returned}:undefined,samples,actions,departure,worstFrame,frames:frames.length,p95:frames[Math.floor(frames.length*.95)],
      max:frames.at(-1),over100:frames.filter(x=>x>100).length,perf:__r3.perf()};
- },[Number(process.env.LAPS||1),process.env.SPIN]);
+ },[Number(process.env.LAPS||1),process.env.SPIN,!!process.env.STAGED]);
  console.log(report);
  if(process.env.DOWNED==='1')assert.deepEqual(report.downed,{seen:true,hidden:true,returned:true});
  assert.ok(report.built>0 && report.actions>0 && report.frames>50);
