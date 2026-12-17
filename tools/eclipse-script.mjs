@@ -14,10 +14,13 @@ const direction=[
   'Six places at a table for four. The sixth place is an upturned crate with a cushion. Let the refrigerator motor swallow the sound of Daniel crying over the form.',
   'Track the history notebook across three school years. Amelia’s handwriting gradually gives way to the player’s. The small envelope stays in the same jar above the sink.',
   'No boss music. Let the pen scratch and the clock tick. Sen writes down what the applicant asks for before looking at the answer sheet.',
-  'Cut between the empty corridor and the crowded kitchen. The moment the call ends, return to the camera position from scene four. Let the audience count the marks.'
+  'Cut between the empty corridor and the crowded kitchen. The moment the call ends, return to the camera position from scene four. Let the audience count the marks.',
+  'Follow the last student down one flight. Reverse direction as Mara climbs back up. Stay close to the floor for the arrival of the bird.',
+  'Hold the horizon level as the kitchen turns upside down. Let the ticking spoon set the pace until Niko interrupts the count.',
+  'Let the reunion play in the rain. Carry the sound of the first wingbeat into the call home. End on the sixth plate.'
 ];
 const sections=[`# Pocket Realms · Eclipse
-## Opening screenplay · Draft 2
+## Opening screenplay · Draft 3
 
 The Lost Forest of Magic, the Arlen home and the first day at Aetheris. This is the complete dialogue for the interactive preview. The camera, sound and performance directions describe a future cinematic production. The preview uses still illustrations and text.
 
@@ -53,7 +56,7 @@ for(const [i,scene] of scenes.entries()){
     }else if(beat.jump){
       sections.push('*Wait for the player to advance to age '+beat.jump+'.'+(beat.jump===15?' Offer repeatable north trail hunts here.':'')+'*');
     }else if(beat.cut){
-      sections.push('*Hold on the incoming lash. Let the player trace a rising cut or use the accessible button. Never kill the player for a missed gesture.*');
+      sections.push(beat.cut==='cord'?'*Wait for a rising slash or the button. Keep the player’s level intact.*':'*Hold on the incoming lash. Let the player trace a rising cut or use the accessible button. Never kill the player for a missed gesture.*');
     }else if(typeof beat==='function'){
       const reads=new Set();
       beat(new Proxy(flags,{get:(obj,k)=>{reads.add(k);return obj[k];}}));

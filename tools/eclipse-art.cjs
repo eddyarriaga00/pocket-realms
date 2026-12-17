@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
     await ready();
     assert.equal(requests.length,1);
     const seen=new Set();
-    for(let i=0;i<220;i++){
+    for(let i=0;i<300;i++){
       await ready();
       const name=await p.locator('canvas').getAttribute('data-picture');
       assert.notEqual(name,'fallback','Illustration did not load');
@@ -23,7 +23,7 @@ const assert=require('node:assert/strict');
       if(await p.evaluate(()=>document.querySelector('main').dataset.page==='end'))break;
       await p.evaluate(()=>document.querySelector('#actions button').click());
     }
-    assert.equal(seen.size,37);
+    assert.equal(seen.size,46);
     console.log('Unique illustrations',seen.size);
     await p.route('**/icons/eclipse/cover.webp*',r=>r.abort());
     await p.reload();await ready();

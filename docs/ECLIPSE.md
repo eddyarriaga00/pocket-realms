@@ -1,5 +1,5 @@
 # Pocket Realms · Eclipse
-## Opening screenplay · Draft 2
+## Opening screenplay · Draft 3
 
 The Lost Forest of Magic, the Arlen home and the first day at Aetheris. This is the complete dialogue for the interactive preview. The camera, sound and performance directions describe a future cinematic production. The preview uses still illustrations and text.
 
@@ -138,7 +138,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Elias**  A sound objection. I shall measure the house tomorrow.
 
-**The cottage**  He cuts a twelfth notch. Below the boards, something knocks twelve times in reply. The spoon in his tea falls straight through the table.
+**The cottage**  He cuts a twelfth notch and slips the pencil into a crack beside it. Below the boards, something knocks twelve times in reply. The spoon in his tea falls straight through the table.
 
 **You**  The boards are still there. How did it fall through?
 
@@ -539,7 +539,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **The east wing**  A bell rings behind the wall. You know that sound. The same warning Elias hung above your door. Where the corridor ended a minute ago, there’s another room.
 
-**Room 306**  There are twelve notches on the inside of the door. You take a step back into the corridor and close it.
+**Room 306**  There are twelve notches on the inside of the door. You run a finger over the smooth wood beside the last one. You take a step back into the corridor and close it.
 
 **You**  If you’re going to pretend you’re him, you should have measured the house.
 
@@ -550,3 +550,145 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 **You**  I was twelve the last time I heard that bell. This time I know what to do.
 
 **The corridor**  You pull the fire alarm. As the first students come out of their rooms, you count them. Someone behind door 306 counts along.
+
+### 14. One short
+
+*Age 18  /  Aetheris · East wing*
+
+> Follow the last student down one flight. Reverse direction as Mara climbs back up. Stay close to the floor for the arrival of the bird.
+
+**The stairwell**  Twenty-nine students pass you on the stairs. Behind the door, the counting stops at twenty-eight.
+
+**You**  Twenty-nine.
+
+**Behind the door**  I know. I was hoping you’d say thirty.
+
+**The landing**  A girl in a yellow coat comes back up with a lantern. She checks each face on the stairs, then takes your place at the door.
+
+**Mara**  Niko? If that’s you in there, tell me where you put my good scissors.
+
+**Behind the door**  I’ll buy you new ones.
+
+**Mara**  That’s my brother.
+
+**You**  How did he get in?
+
+**Mara**  He went to fetch water. I saw him turn the corner and then I heard our dad calling him to supper. Dad’s three days away by train.
+
+**At your feet**  A paper bird slips under the door. Its wings are folded from a college room assignment. Niko has circled 306.
+
+**You**  They gave us both the same room.
+
+**Mara**  He folds one of those every time he’s scared. When we moved here I found a whole flock in his suitcase.
+
+**Optional questions**
+
+- *Unfold the bird* — **Housing office**  Your own assignment has the same signature, the same ink stain and the same tear along the bottom. Only the names differ.
+- *Ask about the count* — **Mara**  Thirty beds on this floor, including my brother’s. You’re still carrying your bags. You’re the extra one.
+
+**Player choice**
+
+- Ask Niko to fold another bird
+- Ask Mara to lift the lantern
+
+- *Ask Niko to fold another bird* — **Under the door**  A second bird comes through. Its tail is soaking wet. A line of black water follows it uphill toward your boots.
+- *Ask Mara to lift the lantern* — **On the wall**  Two shadows lean over the lantern. A third stretches out from under the door and tries to put the flame out.
+
+**You**  The breach is reaching through. Get everyone off this landing. Leave me the lamp.
+
+**Mara**  You can have the lamp. I’m staying at this end of it.
+
+### 15. The kitchen at low tide
+
+*Age 18  /  Inside Room 306*
+
+> Hold the horizon level as the kitchen turns upside down. Let the ticking spoon set the pace until Niko interrupts the count.
+
+**Beyond the threshold**  The key turns. Black water laps against the boards of Elias’s kitchen. The chairs hang upside down. A spoon ticks against the rim of a cup.
+
+**A familiar voice**  Back against the door. Heels flat.
+
+**You**  You remembered all twelve marks. You forgot the pencil beside the last one.
+
+**The kitchen**  For a moment the only sound is the spoon. Then it starts saying your name in your own voice.
+
+**Niko**  Please tell me you can see the table.
+
+**Across the water**  A boy in a teal sweater is crouched on the kitchen table. A black cord coils around one ankle. It tightens every time the spoon hits the cup.
+
+**You**  I can see it. What do you see?
+
+**Niko**  The roof of our train. We’re about to go into a tunnel.
+
+**You**  Stay low, then. When I tell you to jump, jump toward the light. We can both see that.
+
+**At the threshold**  You knot your scarf around the lantern handle. Mara braces her boots against the frame. You take the loose end.
+
+- *Keep the brass bell* — **Your keepsake**  You move the bell along the floor. It rings at the threshold. The black cord runs back through the gap under the door.
+- *Keep the measuring thread* — **Your keepsake**  You float the white thread on the water. It catches on a black cord running back to the door.
+- *Keep his book of anatomy* — **Your keepsake**  You remember Elias’s drawing of a hand. Follow the tendon away from the finger. The cord around Niko’s ankle runs back to the door.
+
+- *Study loads and bridges* — **You**  The cord is carrying the weight of the table. Cut it by his foot and the table tips.
+- *Study healing and anatomy* — **You**  His toes still move. I can give him a second to jump before the cord tightens again.
+
+**Mara**  There’s a brass plate under the hinge. A list of names. His is the last one.
+
+**Optional questions**
+
+- *Inspect the hinge* — **The hinge**  The cord passes through the hinge. Cut here and the whole doorway collapses. The names will survive, but you’ll lose the way back.
+- *Read the plate* — **The plate**  A fine black strand runs through each engraved name. Cut them free and the doorway stays. The lettering will be destroyed.
+
+**Player choice**
+
+- Cut the hinge · keep the nameplate
+- Cut through the names · keep the door standing
+
+- *Cut the hinge · keep the nameplate* — **You**  Mara, the door’s coming off. Catch the plate when it falls. Niko, on three.
+- *Cut through the names · keep the door standing* — **You**  Mara, hold the door open. I’m cutting straight through the plate. Niko, on three.
+
+**Niko**  Can we skip one and two?
+
+**You**  Three.
+
+*Wait for a rising slash or the button. Keep the player’s level intact.*
+
+- *Cut the hinge · keep the nameplate* — **The landing**  The door falls flat. Mara scoops up the brass plate. Where the kitchen stood there’s a blank wall and a boy on his hands and knees.
+- *Cut through the names · keep the door standing* — **The landing**  The last name splits down the middle. Niko tumbles through. The door stays upright, opening onto a small, perfectly dry cupboard.
+
+**Niko**  Thirty.
+
+### 16. A light in the window
+
+*Age 18  /  Aetheris · Before dawn*
+
+> Let the reunion play in the rain. Carry the sound of the first wingbeat into the call home. End on the sixth plate.
+
+**The courtyard**  Mara wraps both arms around her brother. Rain runs down the back of her collar. Neither of them moves.
+
+**Niko**  They’re in the left pocket of my winter coat.
+
+**Mara**  What?
+
+**Niko**  Your scissors. I cut wire with them. They’re absolutely ruined.
+
+**Mara**  I’m going to give you about ten more seconds of this and then I’m going to be furious.
+
+**A private window**  Eclipse  /  Precision learned  /  Sever a binding without cutting its bearer.
+
+- *Sign the objection publicly* — **Examiner Sen**  Forty students signed your objection. They’re downstairs asking why we assigned two people to a room that doesn’t exist. I’d like an answer too.
+- *Put the plan in the dispatch log* — **Examiner Sen**  That driver you spoke to kept his dispatch logs. Every autumn someone calls a carriage for room 306. Every autumn it leaves empty.
+
+- *Cut the hinge · keep the nameplate* — **The brass plate**  Sen dries the plate on her sleeve. Above Niko’s name are twenty-nine others. She recognizes the first one. “My sister. I was told she left school.”
+- *Cut through the names · keep the door standing* — **The empty cupboard**  Sen puts a guard beside the door. In daylight a train whistle sounds behind it. She asks you to listen. A woman is calling her by her childhood name.
+
+**Sen**  I’m going to need your help. But you’ve had a long night. Is there someone you should call?
+
+**At sunrise**  On the dormitory roof you dial home. Below, the rescued first years launch a flock of paper birds from the windows.
+
+**Daniel**  If this is about the hot water, it’s glorious. Your mother’s been in there half an hour.
+
+**You**  Can you leave the kitchen light on? I’d like to come home for breakfast.
+
+**Daniel**  It’s on.
+
+**On the line**  You hear his bad knee crack as he stands. A cupboard opens. Six plates, one after another.

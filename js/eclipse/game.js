@@ -29,6 +29,12 @@ try{
     r.beat=originalBeats[r.scene]?.[r.beat]??0;
     r.edition=2;
   }
+  // A completed earlier edition ended on the alarm in Room 306.
+  if(saved?.run?.finished && saved.run.scene===12){
+    saved.run.finished=false;
+    saved.run.scene=13;
+    saved.run.beat=0;
+  }
   if(Array.isArray(saved?.memorials)&&(!saved.run||scenes[saved.run.scene]?.beats[saved.run.beat]))data=saved;
 }catch{volatile=true;}
 function save(){
@@ -46,7 +52,7 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   art=location;
   const s=data.run;
   const story=['story','cut','choice'].includes(kind);
-  const name=story?sceneArt(s.scene,s.beat,s.flags):kind==='end'?'door':kind==='memorial'?'ravine':location;
+  const name=story?sceneArt(s.scene,s.beat,s.flags):kind==='end'?'dawn':kind==='memorial'?'ravine':location;
   picture(name,location);
   $('main').dataset.page=kind;
   canvas.style.touchAction=kind==='cut'?'none':'auto';
@@ -165,9 +171,12 @@ function hunt(){
 function sever(){
   if(page!=='cut')return;
   const s=data.run;
-  s.awake=true;s.level=1;next();
+  if(!s.awake){s.awake=true;s.level=1;}
+  next();
 }
 const questions={
+  check:'Is the voice really Niko? How will you test what’s on the other side?',
+  seam:'Both cuts free Niko. Which evidence do you want to keep?',
   last:'Elias reaches for you as the floor opens. What do you do?',
   keepsake:'You can carry one keepsake from the cottage. Which will you take?',
   study:'Which of Elias’s lessons will you practice through the winter?',
@@ -214,8 +223,8 @@ function play(){
   if(!s)return cover();
   if(s.hunt)return hunt();
   if(s.finished){
-    show('end','academy','End of preview','First term','Scholarship earned',
-      'You got the students out. Someone is still answering from behind the door. The next chapter begins here.',100);
+    show('end','academy','End of preview','Breakfast for six','Niko is safe',
+      s.flags.seam==='hinge'?'The doorway is gone. You and Sen have twenty-nine names to trace.':'The names are gone. You and Sen still have a way back through the door.',100);
     action('Return to menu',cover,'primary');
     action('Revisit the last scene',()=>{s.finished=false;s.beat=0;save();play();});
     return;
@@ -246,8 +255,13 @@ function play(){
     }
     action('Stay here for now',cover);
   }else if(beat.cut){
-    frame('Eclipse  /  First technique','Draw a rising slash across the red lash, from bottom left to top right. You can also use the button.','cut');
-    action('Cut the lash and escape',sever,'primary');
+    if(beat.cut==='cord'){
+      frame('Eclipse  /  Precision','Swipe from the lower left to the upper right to sever the binding as Niko jumps.','cut','slash');
+      action('Sever the binding',sever,'primary');
+    }else{
+      frame('Eclipse  /  First technique','Draw a rising slash across the red lash, from bottom left to top right. You can also use the button.','cut');
+      action('Cut the lash and escape',sever,'primary');
+    }
   }else{
     const [voice,line]=typeof beat==='function'?beat(s.flags):beat;
     frame(voice,line,'story',s.scene===5&&s.awake?'slash':chapter.art);
@@ -291,7 +305,7 @@ canvas.onpointerup=e=>{
   const {x,y,box}=start;start=null;
   const cx=box.left+box.width/2,cy=box.top+box.height*.53;
   if(x<cx&&y>cy&&e.clientX>cx&&e.clientY<cy&&e.clientX-x>box.width*.22&&y-e.clientY>box.height*.15)sever();
-  else $('p').textContent='Start below the left end of the lash and sweep up to the right. You can try again safely.';
+  else $('p').textContent='Sweep up from the lower left to the upper right. You can try again safely.';
 };
 $('#menu').onclick=()=>page==='cover'?memorials():cover();
 window.render_game_to_text=()=>JSON.stringify({page,art,...data.run,memorials:data.memorials.length});

@@ -14,9 +14,21 @@ const cues=[
   {"0": "bus", "2": "city", "4": "table", "12": "supper", "14": "desk", "25": "form"},
   {"0": "desk", "9": "tuition"},
   {"0": "academy", "1": "exam", "2": "model", "8": "exam"},
-  {"0": "letter", "6": "academy", "10": "notches", "12": "door"}
+  {"0": "letter", "6": "academy", "10": "notches", "12": "door"},
+  {0:'stairs',3:'mara',9:'bird'},
+  {0:'kitchen',4:'niko',9:'lantern',17:'binding'},
+  {0:'siblings',9:'dawn'}
 ];
 const descriptions={
+  stairs:'Students hurry down the candlelit stairs.',
+  mara:'Mara holds a brass lantern above her yellow coat.',
+  bird:'A folded paper bird appears beneath the door.',
+  kitchen:'Chairs hang upside down in a flooded cottage kitchen.',
+  niko:'Niko balances on a table above black water.',
+  lantern:'A red scarf is tied around the lantern.',
+  binding:'A white slash cuts through the black binding.',
+  siblings:'Mara embraces Niko in the rain.',
+  dawn:'Paper birds fly over the college rooftops at dawn.',
   river:'Elias carries the baby along a moonlit river.',
   boots:'By the fire, Elias teaches you to tie a boot.',
   map:'Elias shows you the bridges on a map of the river.',
