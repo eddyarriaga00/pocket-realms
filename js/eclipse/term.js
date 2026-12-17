@@ -7,7 +7,7 @@ export const termCast = new Map([
 ]);
 
 // The first college assignment shares the existing quest counters and
-// rewards. Only the student's account of their first ward is new save data.
+// rewards. Save the first account and the signature on Corin’s post.
 export function termChapters(f){
   const lamp=f.entry==='lamp',well=f.entry==='well';
   const record=lamp?'the forest lamp':well?'the ward well':'your entrance exam';
@@ -17,6 +17,9 @@ export function termChapters(f){
       ? (f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':'You kept the gate open for the last light. My neighbour and his little boy came through together.')
       : 'You left the road open until the last cart was safe. Elias would have waited too.';
   const reply=lamp?'Two little tugs. Safe.':well?'The boy made it home.':'Leave the way open.';
+  const named=f.signature==='name', sign=named?'my name':'a crescent';
+  const witness=named?'Bram read me your name this morning. By lunch, two letters had gone missing.':
+    f.signature==='moon'?'Bram brought me a rubbing of your crescent. Look. A second crescent has appeared beside it.':'Bram says you broke the twentieth mark.';
   return {
     s1:{
       title:'A Name in the Register',
@@ -58,6 +61,22 @@ export function termChapters(f){
       done:'The practice yard? Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
       sys:'One route replaying. Five runners missing.',
       beat:'Five candles answered the bell. Three rime wolves followed the old practice route to Corin’s post. Bram kept it.'
+    },
+    s6:{
+      title:'The Mark Above the Line',
+      offer:'Close your eyes. Hear that little brass ring? Corin used it to bring the last runner in. I brought his post here when the yard closed. Each morning he held his sword flat against this wood. Twenty mornings, twenty cuts. After that the blade fell into the same groove, every time. Bring an Iron Blade and let’s see where yours lands.',
+      wait:'The crags have veins of orange iron. Forge an Iron Blade in Backpack → Craft. If you’ve already made a stronger blade, bring that.',
+      done:'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
+      sys:named?'Bram carves your name. A violet shadow slips out of the letters.':'Bram cuts a crescent. A second curve begins beneath the grain.',
+      beat:'My blade cut above the twentieth mark. I asked Bram to carve '+sign+' above it. Nettle has the rubbing.'
+    },
+    s7:{
+      title:'Someone to Remember',
+      offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Take a partner out and win a friendly duel. Afterwards, ask what they saw.',
+      wait:'Form a party and win a duel in Social. Either order is fine. I’ll keep the rubbing by the stove.',
+      done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. Every line is back.',
+      sys:'Witness present. Both records retained.',
+      beat:'My sparring partner remembered a detail of my stance. When I came home, the rubbing was whole again.'
     }
   };
 }

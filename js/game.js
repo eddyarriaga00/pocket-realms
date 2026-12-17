@@ -4070,6 +4070,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
+  if(q.id==='s6'&&P.stats.lostForest?.college)sfx(st==='offer'?'circuitRing':'equip');
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `${P.stats.lostForest?.college?'ECLIPSE':'THE LONG DIVE'} · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
@@ -4131,6 +4132,8 @@ function renderTalk() {
   $('#talkQuest').className = q ? st : 'hide';
   if(q?.id==='s1'&&st==='offer'&&P.stats.lostForest?.college){
     $('#talkBtns').innerHTML='<button data-talk="accept" data-entry="lamp" class="go">Forest lamp</button><button data-talk="accept" data-entry="well" class="go">Ward well</button><button data-talk="bye">Not now</button>';
+  }else if(q?.id==='s6'&&st==='ready'&&P.stats.lostForest?.college){
+    $('#talkBtns').innerHTML='<button data-talk="done" data-sign="name" class="go">Carve my name</button><button data-talk="done" data-sign="moon" class="go">Cut a crescent</button>';
   }else if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button><button data-talk="bye">Decide later</button>'; }
   else $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   const other = q?.ch ? sideQuest(n) : mainFor(n);
@@ -4232,6 +4235,12 @@ $('#talk').addEventListener('click', e => {
     sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`${P.stats.lostForest?.college?'ECLIPSE':'THE LONG DIVE'} · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
   const ending = a === 'endA' || a === 'endB';
   if ((q.choice ? ending : a === 'done') && nq().on[q.id] && nqProg(q) >= q.n) {
+    if(q.id==='s6'&&P.stats.lostForest?.college){
+      const sign=b.dataset.sign;
+      if(sign!=='name'&&sign!=='moon')return;
+      P.stats.lostForest.signature=sign;
+      applyForestArrival(P.stats.lostForest);
+    }
     if (ending) P.stats.ending = a === 'endA' ? 'step' : 'stay';
     if (q.t === 'deliver') P.inv[q.key] -= (q.qty ?? q.n);
     delete nq().on[q.id]; nq().done[q.id] = 1;
@@ -7513,7 +7522,8 @@ const G3 = {
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
-  get registerScene(){return !SET.reduceMotion&&P.stats.lostForest?.college&&cine?.q?.ch<=5&&FLOOR===1&&!G3.indoor},
+  get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
+  get registerScene(){return !SET.reduceMotion&&P.stats.lostForest?.college&&cine?.q?.ch<=7&&FLOOR===1&&!G3.indoor},
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},
   get build() {

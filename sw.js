@@ -7,7 +7,7 @@ const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textu
 // portrait refresh. Keep the previous asset until its replacement is stored.
 const CAST = /\/(?:models\/eclipse\/(?:knight|oath)\.glb|icons\/eclipse\/(?:age-(?:12|15|16|17|18)-[1-6](?:-face)?|speaker-[a-z]+)\.webp)$/;
 const CAST_REVISION = 'mantle-51';
-const CACHE = 'pocketrealms-v332';
+const CACHE = 'pocketrealms-v333';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

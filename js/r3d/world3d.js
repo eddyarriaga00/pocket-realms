@@ -1,7 +1,7 @@
 import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
 import {termCast} from '../eclipse/term.js';
-import {makeRegister} from './register.js';
+import {makeRegister,mountMeasure} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
 import {inWard,wardClutter,onPractical} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
@@ -3406,7 +3406,7 @@ export async function createR3D(G) {
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
-  let register;
+  let register,measure;
   let framedHero,framedSpeaker;
   function frameRig(previous,next){
     if(previous===next)return next;
@@ -3554,10 +3554,16 @@ export async function createR3D(G) {
       camera.position.set(hx + fx * d - fz * sd, hy + 0.5 + e * 0.3, hz + fz * d + fx * sd); bcLook.set(hx, hy + 0.72 - e * 0.05, hz); look = bcLook; }
     // a cutscene: the director names the shot. Story talks cut between angles, a new one for each page
     let cu = !show && G.cut; if (!cu && !show && G.cine && cineK > 0.8 && G.cinePage !== -1) { const pg = G.cinePage | 0, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
-      const k = G.registerScene ? pg % 2 : pg % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
+      const k = G.measureScene ? 0 : G.registerScene ? pg % 2 : pg % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
       cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
     if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
+    if(cu && G.measureScene){
+      // Leave space beside Bram for the rule and the new mark.
+      const yaw=Math.atan2(camera.position.x-look.x,camera.position.z-look.z);
+      look.x+=Math.cos(yaw)*.135;
+      look.z-=Math.sin(yaw)*.135;
+    }
     // Allow room for the extra row of shop controls on short portrait screens.
     if(cu && G.registerScene && camera.aspect<1 && innerHeight<730){
       const lift=Math.min(.16,(730-innerHeight)*.001);
@@ -3756,7 +3762,7 @@ export async function createR3D(G) {
     effects(dt, t, nightK);
     guidance.draw(t, G.started && !G.indoor && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
-    // Use the register only during the first five field-book conversations.
+    // Use the register only during the first seven field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.
     const castMember=G.registerScene&&chars.get(G.cine),heroRig=castMember&&chars.get(P);
     const mask=camera.layers.mask;
@@ -3780,6 +3786,8 @@ export async function createR3D(G) {
       key.color.set(0xffd8a6);key.intensity=2.35;key.distance=6;
       rim.position.copy(b.position);rim.position.y+=1.9;rim.position.x-=1.6;
       rim.color.set(0x7bbfff);rim.intensity=2;rim.distance=5;
+      if(G.measureScene&&!measure)measure=mountMeasure(register);
+      measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
       register.visible=true;
       camera.layers.set(2);
     }else if(framedHero){

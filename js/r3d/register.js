@@ -1,6 +1,7 @@
 // Aetheris register. Four walls in local coordinates, grouped by surface.
 // The speakers retain their own rigs, animation clocks and dialogue cameras.
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {swatch} from './masonry.js';
 
 export function makeRegister(){
@@ -123,4 +124,74 @@ export function makeRegister(){
     mesh.layers.set(2);room.add(mesh);
   }
   return room;
+}
+
+// Load the post only for Bram's measurement. A missing decorative asset
+// must never hold up the conversation or its two hand-in options.
+export function mountMeasure(room){
+  const mount=new T.Group();
+  room.add(mount);
+  let slash,inscription,cut=0,inkTime=0;
+  new GLTFLoader().load(new URL('../../models/eclipse/measure.glb',import.meta.url).href,({scene})=>{
+    slash=scene.getObjectByName('EclipseNotch');
+    scene.traverse(o=>o.layers.set(2));
+    if(slash)slash.material=new T.MeshBasicMaterial({vertexColors:true});
+    mount.add(scene);
+  },undefined,()=>console.warn('Corin’s post unavailable'));
+  mount.scale.setScalar(.66);
+  return (state,smith,camera,dt,sign,name)=>{
+    mount.visible=!!state;
+    if(!state)return;
+    if(slash){
+      slash.visible=state==='ready';
+      cut=slash.visible?Math.min(1,cut+dt*3.5):0;
+      slash.scale.x=cut;
+      slash.position.x=-.17*(1-cut);
+      if(sign&&!inscription){
+        inscription=signature(sign,name);
+        mount.add(inscription);
+      }
+      if(inscription){
+        inscription.visible=!!sign;
+        // As the Margin speaks, a faint copy peels away from the fresh cut.
+        inkTime=Math.min(1,inkTime+dt);
+        const echo=inscription.children[0],u=Math.max(0,(inkTime-.32)/.68);
+        echo.position.x=(sign==='name' ? .012 : .067)*u;
+        echo.position.y=-.011*u;
+        echo.material.opacity=u*.64;
+      }
+    }
+    const yaw=Math.atan2(camera.x-smith.x,camera.z-smith.z);
+    const x=Math.sin(yaw),z=Math.cos(yaw);
+    mount.position.copy(smith).sub(room.position);
+    mount.position.x+=z*.446-x*.14;
+    mount.position.z-=x*.446+z*.14;
+    mount.rotation.y=yaw-.18;
+  };
+}
+
+function signature(sign,name){
+  const sheet=document.createElement('canvas');
+  sheet.width=256;sheet.height=80;
+  const ctx=sheet.getContext('2d');
+  ctx.fillStyle='#ffe1a3';
+  if(sign==='name'){
+    ctx.font='bold 62px Georgia, serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(name,128,42,244);
+  }else{
+    ctx.beginPath();ctx.arc(128,40,34,0,Math.PI*2);ctx.fill();
+    ctx.globalCompositeOperation='destination-out';
+    ctx.beginPath();ctx.arc(142,30,31,0,Math.PI*2);ctx.fill();
+  }
+  const ink=new T.CanvasTexture(sheet);ink.colorSpace=T.SRGBColorSpace;
+  const mark=new T.Mesh(new T.PlaneGeometry(.26,.081),new T.MeshBasicMaterial({map:ink,transparent:true,depthWrite:false}));
+  mark.position.set(0,1.625,.181);
+  mark.name='Signed '+sign;
+  mark.layers.set(2);
+  const echo=new T.Mesh(mark.geometry,mark.material.clone());
+  echo.material.color.set(0xc695ff);echo.material.opacity=0;
+  echo.position.z=.002;echo.layers.set(2);
+  mark.add(echo);
+  return mark;
 }
