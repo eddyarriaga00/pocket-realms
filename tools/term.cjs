@@ -78,6 +78,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    const pin=await p.evaluate(()=>termTest.portrait('bram'));
    require('node:fs').writeFileSync('/tmp/term-smith.png',Buffer.from(pin.split(',')[1],'base64'));
    await p.screenshot({path:'/tmp/term-bram-'+entry+'.png'});
+   await p.tap('#talkBtns [data-talk=bye]');
+   await p.waitForSelector('#talk.open',{state:'detached'});
+   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.evaluate(()=>{termTest.next('s2');termTest.visit('pell')});
+   await p.tap('#cineSkip');
+   await p.waitForFunction(()=>__r3.cineDbg().cineK>.9);
+   await p.waitForTimeout(450);
+   const stationer=await p.evaluate(()=>{
+     const ch=[...__r3.chars.values()].find(c=>c.ch.look.relation==='Pell')?.ch;
+     const frames=ch?.root.getObjectByName('Folding spectacles');
+     return !!(ch?.mantle&&frames?.parent===ch.face&&frames.layers.isEnabled(2)&&ch.root.visible);
+   });
+   assert.ok(stationer,'Pell should wear his spectacles while reading the field book');
+   const reader=await p.evaluate(()=>termTest.portrait('pell'));
+   require('node:fs').writeFileSync('/tmp/term-stationer.png',Buffer.from(reader.split(',')[1],'base64'));
+   await p.screenshot({path:'/tmp/term-pell-'+entry+'.png'});
    assert.deepEqual(errors,[]);
    await p.close();console.log(entry,'passed');
   }

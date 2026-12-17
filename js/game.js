@@ -3382,6 +3382,8 @@ function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; 
 const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
 const npcX = n => n.id==='ilsa'&&P.stats.lostForest?.college
   ? {sword:false,avatar:4,age:18,relation:'Ilsa'}
+  : n.id==='pell'&&P.stats.lostForest?.college
+  ? {sword:false,avatar:1,age:18,relation:'Pell'}
   : n.id==='bram'&&P.stats.lostForest?.college
   ? {sword:false,avatar:6,age:18,relation:'Bram'}
   : ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 });
@@ -4123,7 +4125,7 @@ function renderTalk() {
   if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = questState(q), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
-  const role=n.id==='ilsa'&&P.stats.lostForest?.college?'Aetheris · City registrar':n.role;
+  const role=n.id==='ilsa'&&P.stats.lostForest?.college?'Aetheris · City registrar':n.id==='pell'&&P.stats.lostForest?.college?'Aetheris · Stationer':n.role;
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();

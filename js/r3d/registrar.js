@@ -117,3 +117,51 @@ export function bramCap(){
   smith.name='Twin nail';
   return smith;
 }
+
+// Pell reads impressions through a pair of brass folding spectacles.
+// The open rims leave his animated eyes visible without a transparent pass.
+let readers;
+export function pellFrames(){
+  if(readers)return readers.clone();
+  const vertices=[],colors=[],indices=[],tint=new T.Color();
+  function wire(path,r,color,closed=false){
+    const base=vertices.length/3,n=path.length;
+    for(let i=0;i<n;i++){
+      const a=path[closed?(i+n-1)%n:Math.max(0,i-1)];
+      const b=path[closed?(i+1)%n:Math.min(i+1,n-1)];
+      const tangent=new T.Vector3().subVectors(b,a).normalize();
+      const u=new T.Vector3(-tangent.y,tangent.x,0).normalize();
+      const v=new T.Vector3().crossVectors(tangent,u);
+      for(let j=0;j<6;j++){
+        const phi=j*Math.PI/3;
+        const point=path[i].clone().addScaledVector(u,r*Math.cos(phi)).addScaledVector(v,r*Math.sin(phi));
+        vertices.push(point.x,point.y,point.z);
+        tint.set(color).multiplyScalar(.83+.3*Math.sin(phi));
+        colors.push(tint.r,tint.g,tint.b);
+        if(!closed&&i===n-1)continue;
+        const s=base+6*i,k=base+6*((i+1)%n),q=(j+1)%6;
+        indices.push(s+j,s+q,k+j,k+j,s+q,k+q);
+      }
+    }
+  }
+  const pt=(x,y,z)=>new T.Vector3(x,y,z);
+  for(const side of [-1,1]){
+    const rim=[];
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/16,c=Math.cos(a);
+      rim.push(pt(side*(.077+.059*c),1.913+.05*Math.sin(a),.207-.014*c));
+    }
+    wire(rim,.0047,0xb37b39,true);
+    wire([pt(side*.134,1.921,.192),pt(side*.163,1.928,.145),pt(side*.192,1.94,.016)],.004,0x78411f);
+    wire([pt(side*.127,1.932,.197),pt(side*.135,1.92,.195)],.007,0xffc65d);
+  }
+  wire([pt(-.018,1.916,.22),pt(-.011,1.928,.226),pt(.011,1.928,.226),pt(.018,1.916,.22)],.0048,0xe5b05f);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  readers=new T.Mesh(g,new T.MeshPhongMaterial({vertexColors:true,shininess:43,specular:0x806035}));
+  readers.position.set(0,.005,-.017);
+  readers.name='Folding spectacles';
+  return readers;
+}

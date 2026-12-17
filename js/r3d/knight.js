@@ -134,9 +134,9 @@ export async function loadKnight(base){
     }:null;
     const stories=Object.create(null);
     const name=[null,'Elias','Amelia',null,'Sen','Elena','Daniel'][id];
-    if(id===4){
+    if(id===4 || id===1){
       const dress=range(start[common],start[scabbard]);
-      stories.Ilsa=()=>({...textures,geometry:dress,sheathed:dress});
+      stories[id===4?'Ilsa':'Pell']=()=>({...textures,geometry:dress,sheathed:dress});
     }
     if(name)stories[name]=storyWardrobe(range(start[common],start[scabbard]),id,extras[id],textures);
     if(id===6)stories.Bram=stories.Daniel;
@@ -169,6 +169,7 @@ const early=[null,[263,218,347,61],[772,226,350,62],[1289,227,350,62],
 const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].map(n=>n&&new T.Vector2(...n));
 // Story cast share the knight rigs and face maps but own their dyes.
 const household={
+  Pell:['#563873','#bd7130','#e5af55','#5bc2ee','#ecc49e','#398355'],
   Bram:['#a45f26','#706356','#c58544','#78cca3','#dfaf91','#576773'],
   Ilsa:['#911b3a','#c3c9df','#e7b969','#38ccda','#eabda4','#246f99'],
   Elias:['#292944','#d2cebf','#bb9566','#edf8ff','#e8c8af','#8cbcb9'],
@@ -189,7 +190,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
     shader.uniforms.order={value:id};
-    shader.uniforms.keeper={value:role==='Bram'?6:role==='Ilsa'?5:role==='Elias'?1:role==='Daniel'?2:role==='Elena'?3:role==='Sen'?4:role==='Leo'?-1:role==='Lily'?-2:role==='Amelia'?-3:0};
+    shader.uniforms.keeper={value:role==='Pell'?7:role==='Bram'?6:role==='Ilsa'?5:role==='Elias'?1:role==='Daniel'?2:role==='Elena'?3:role==='Sen'?4:role==='Leo'?-1:role==='Lily'?-2:role==='Amelia'?-3:0};
     shader.uniforms.features={value:features[id]};
     shader.uniforms.faces={value:faces};
     shader.uniforms.early={value:early[id]};
@@ -273,6 +274,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         transformed.y+=d*d*motion.y*.18;
         // Daniel's travelling cloak clears the bindings on his calf.
         // Keep both the border and the wool on the same lifted hem.
+        if(keeper==7.)transformed.y+=.58*max(0.,1.47-position.y);
         if(keeper==6.)transformed.y+=.49*max(0.,1.38-position.y);
         if(keeper==2.)transformed.y+=.32*max(0.,1.32-position.y);
         if(order==4.)transformed.y-=.065*motion.y*smoothstep(.0,.12,d)*(1.-smoothstep(.12,.48,d));
@@ -288,7 +290,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
       if(skinIndex.x==6.){
         float headWeight=skinWeight.x;
         transformed.y-=(.022+.021*youth)*headWeight;
-        if(order==1.)transformed.y+=.036*(1.-youth)*headWeight;
+        if(order==1. && keeper!=7.)transformed.y+=.036*(1.-youth)*headWeight;
         if(panel==3.){
           if(order==1.){
             // Fan the fringe out and settle the high points of the part.
@@ -513,6 +515,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           transformed.x*=1.+.11*jaw+.071*cheek+.16*ridge*nose*front;
           transformed.z+=front*(.017*ridge*nose+.009*arch+.011*jaw);
           transformed.y-=.011*jaw*front;
+        }
+        if(keeper==7.){
+          // A tapered jaw with fuller cheeks beneath the reading frames.
+          transformed.x*=1.-.127*jaw+.043*cheek;
+          transformed.y+=.013*jaw;
+          transformed.z+=.009*front*cheek;
         }
         // Keep the hinge under the ears and carry the chin with the jaw.
         float hinge=(1.-smoothstep(1.765,1.84,position.y))*smoothstep(.024,.128,position.z);
@@ -851,7 +859,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         albedo*=1.27;
       }else if(panel==1.||panel==6.){
 
-        vec3 dye=keeper==6. && panel==6. && rest.y>1.44?vec3(.071,.234,.142):cloth;
+        vec3 dye=keeper==7. && panel==6. && rest.y>1.44?vec3(.021,.133,.207):keeper==6. && panel==6. && rest.y>1.44?vec3(.071,.234,.142):cloth;
         albedo=dye*(.52+dot(albedo,vec3(4.,11.,5.)));
         float thread=sin(rest.x*1610.)*sin(rest.y*1680.);
         albedo*=1.+(.13*thread+.19*grain)*detail;
@@ -1102,6 +1110,11 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         float warp=smoothstep(.0,.18,(albedo.b-albedo.g)/(.03+albedo.r));
         float luma=dot(albedo,vec3(.28,.58,.14));
         albedo=mix(albedo,luma*vec3(3.2,.43,.75),warp);
+      }
+      if(keeper==7. && panel==0. && rest.y>1.11){
+        // Enamel on the upper plates, with the bright engraving left bare.
+        float etch=smoothstep(.14,.32,albedo.r);
+        albedo*=mix(vec3(1.26,.73,2.05),vec3(1.),etch);
       }
       diffuseColor.rgb*=albedo;
     `).replace('#include <specularmap_fragment>',`
