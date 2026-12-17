@@ -1,8 +1,9 @@
 import {scenes} from './script.js';
-import {illustrate} from './paint.js';
+import {gallery,sceneArt} from './gallery.js';
 
 const $=selector=>document.querySelector(selector);
 const canvas=$('canvas'), panel=$('#actions');
+const picture=gallery(canvas);
 const key='pocketrealms.eclipse.preview.v1';
 let data={run:null,memorials:[]}, page='cover', art='', start, volatile=false;
 try{
@@ -21,7 +22,11 @@ function action(label,perform,style=''){
 }
 function show(kind,location,stamp,title,speaker,words,progress=0){
   page=kind;start=null;
-  if(art!==location){illustrate(canvas,location);art=location;}
+  art=location;
+  const s=data.run;
+  const story=['story','cut','choice'].includes(kind);
+  const name=story?sceneArt(s.scene,s.beat):kind==='end'?'door':kind==='memorial'?'ravine':location;
+  picture(name,location);
   $('main').dataset.page=kind;
   canvas.style.touchAction=kind==='cut'?'none':'auto';
   $('#menu').textContent=kind==='cover'?'Memorials':'Menu';
@@ -31,7 +36,6 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   $('p').textContent=words;
   $('#progress').style.setProperty('--pct',progress+'%');
   panel.replaceChildren();
-  const s=data.run;
   $('footer').textContent=volatile?'Temporary session · progress may not save':s?
     [s.mode,'Age '+s.age,s.awake?'Eclipse · Lv '+s.level:'Dormant',s.herbs+' herbs'].join('  ·  '):'Story preview  /  Separate from campaign saves';
   const article=$('article');

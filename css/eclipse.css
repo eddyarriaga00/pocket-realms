@@ -35,3 +35,9 @@ footer{color:#a1b1c9;letter-spacing:.07em;text-align:center;margin-top:16px;line
   main[data-page=hunt] button{min-height:44px;padding-block:8px}
   footer{font-size:.6rem;letter-spacing:.03em;margin-top:10px}
 }
+/* Keep both sides of group portraits visible when dialogue is short. */
+#view{max-height:min(112vw,570px)}
+header{background:linear-gradient(#040815eb,#04081588 55%,transparent);text-shadow:0 1px 4px #000}
+header button{text-shadow:inherit}
+section{display:flex;flex-direction:column;flex:auto}
+#actions{margin-top:auto}
