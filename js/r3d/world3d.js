@@ -3705,14 +3705,15 @@ export async function createR3D(G) {
           obj.userData.ripple.scale.setScalar(.12+.58*phase);
           obj.userData.ripple.material.opacity=.67*(1-phase);
         }
+        if(obj.userData.drill)obj.userData.drill(chapter,dt,G.gentle);
         if(obj.userData.flame){
+          obj.userData.wayside?.(chapter);
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;
           obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
           const lit=G.P.stats.lostForest.step>0;
-          const {flame,pool,lamp}=obj.userData;
+          const {flame,pool}=obj.userData;
           flame.visible=pool.visible=lit;
-          if(lamp)lamp.emissiveIntensity=lit?1.6:0;
           flame.material.opacity=G.gentle?.8:.82+.07*Math.sin(t*4.3);
         }
       }

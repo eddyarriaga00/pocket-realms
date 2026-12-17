@@ -7,6 +7,7 @@ b.ops.wm.read_factory_settings(use_empty=True)
 sc=b.context.scene
 rng=random.Random(717)
 mats={}
+moving={}
 def grain():
     # Seamless growth rings warped around knots, packed into the editable file.
     img=b.data.images.new('Heartwood',width=128,height=128,alpha=False)
@@ -96,15 +97,8 @@ if kind=='cottage':
     box(1.64,.6,5.12,.79,.84,.28,'45364c')
     box(0,-2,2.64,.08,.98,.1,oak)
     lantern(0,-2.34,2.17)
-elif kind=='beacon':
-    for i in range(3):cone(0,0,-.07+i*.19,.54-i*.08,.22,'5b5872',.91,8)
-    cone(0,0,1.04,.17,1.48,oak,.81,8)
-    for z in (.61,1.59,1.78):cone(0,0,z,.226,.12,gold,1,8)
-    lantern(0,0,1.91)
-    for a in range(4):
-        box(.22*cos(a*pi/2),.22*sin(a*pi/2),2.14,.045,.045,.58,oak)
-    cone(0,0,2.5,.39,.33,'2f3655',0,8)
-    gem(0,0,2.71,.08,.08,.12,gold)
+elif kind in ('beacon','post'):
+    exec(Path('tools/realm/wayside.py').read_text())
 elif kind=='oath':
     for i in range(3):cone(0,0,-.15+i*.21,.91-.12*i,.26,'474863',.91,8)
     gem(0,0,.48,.68,.61,.62,'667084')
@@ -195,15 +189,6 @@ elif kind in ('arlen','college','infirmary'):
             for s in (-1,1):box(s*2.28,-2,1.21,.07,.07,2.42,oak)
             box(0,-2.19,2.31,5,.045,.045,oak)
             for i in range(5):box(i*.85-1.72,-2.22,1.95,.66,.04,.72,['f0dcb5','558da7','ba5961'][i%3])
-elif kind=='post':
-    cone(0,0,.04,.55,.63,'484058',.77)
-    cone(0,0,1,.145,2.29,oak,1)
-    box(0,0,1.35,1.46,.18,.18,oak)
-    for j in range(7):cone(0,0,.89+j*.115,.31,.105,brass,1)
-    gem(0,-.33,1.28,.14,.04,.14,'a9fcfe*')
-    cone(0,0,1.87,.31,.42,'e9af61',.8)
-    cone(0,0,2.17,.47,.38,'38405e')
-    for x in (-.55,.55):box(x,0,1.12,.25,.21,.71,red)
 elif kind=='font':
     for j in range(12):
         a=j*pi/6
@@ -284,6 +269,31 @@ def combine(objects,name):
 if kind=='oath':
     combine([o for o in sc.objects if o not in blade],kind)
     combine([o for o in sc.objects if o in blade],'EliasBlade')
+elif moving:
+    # The in-game loader projects the shared swatches. Keep Heartwood
+    # inside the editable scene but skip its pixels and UVs on the phone.
+    for key in (oak,brass):
+        shader=mats[key].node_tree.nodes.get('Principled BSDF')
+        for link in list(shader.inputs['Base Color'].links):mats[key].node_tree.links.remove(link)
+    pieces=set().union(*moving.values())
+    combine([o for o in sc.objects if o not in pieces],kind)
+    # One vertex-colour draw per moving object, including the wool and trim.
+    mat=b.data.materials.new('Wayside')
+    mat.use_nodes=True
+    nodes=mat.node_tree.nodes
+    vertex=nodes.new('ShaderNodeVertexColor')
+    vertex.layer_name='Color'
+    mat.node_tree.links.new(vertex.outputs[0],nodes.get('Principled BSDF').inputs['Base Color'])
+    for label,objects in moving.items():
+        combine(sorted(objects,key=lambda o:o.name),label)
+        obj=b.context.object
+        colors=obj.data.color_attributes.new(name='Color',type='BYTE_COLOR',domain='CORNER')
+        for face in obj.data.polygons:
+            col=obj.data.materials[face.material_index].diffuse_color
+            for i in face.loop_indices:colors.data[i].color=col
+            face.material_index=0
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
 else:
     combine(list(sc.objects),kind)
-b.ops.export_scene.gltf(filepath=str(target.with_suffix('.glb')),export_format='GLB',export_yup=True)
+b.ops.export_scene.gltf(filepath=str(target.with_suffix('.glb')),export_format='GLB',export_yup=True,export_texcoords=not moving)

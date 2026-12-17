@@ -7,7 +7,8 @@ const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textu
 // portrait refresh. Keep the previous asset until its replacement is stored.
 const CAST = /\/(?:models\/eclipse\/(?:knight|oath)\.glb|icons\/eclipse\/(?:age-(?:12|15|16|17|18)-[1-6](?:-face)?|speaker-[a-z]+)\.webp)$/;
 const CAST_REVISION = 'mantle-51';
-const CACHE = 'pocketrealms-v334';
+const WAYSIDE = /\/models\/eclipse\/(?:beacon|post)\.glb$/;
+const CACHE = 'pocketrealms-v335';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -57,8 +58,9 @@ async function fetchCode(req, download) {
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const cast = CAST.test(url.pathname);
-  if (cast) url.search = '?cast=' + CAST_REVISION;
+  const wayside = WAYSIDE.test(url.pathname);
+  const cast = wayside || CAST.test(url.pathname);
+  if (cast) url.search = wayside ? '?wayside=68' : '?cast=' + CAST_REVISION;
   const key = cast ? url.href : req;
   let cache, previous;
   try {

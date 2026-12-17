@@ -151,7 +151,7 @@ export async function forestSet(terrain,city=false,glowTex){
     const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+(name==='oath'?'?v=231':''),import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
     // The pennants at ±1.3 project much farther into the camera path.
-    scene.userData.width=name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
+    scene.userData.width=name==='post' ? .84 : name==='beacon' ? .64 : name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
     scene.rotation.y=turn||0;
     scene.position.set(x,terrain(x*16,z*16),z);
     scene.traverse(mesh=>{
@@ -161,6 +161,31 @@ export async function forestSet(terrain,city=false,glowTex){
       finishSurface(mesh);
       if(name==='beacon'&&m.emissive?.getHex())scene.userData.lamp=m;
     });
+    if(name==='post'){
+      const marks=[1,2,3].map(i=>scene.getObjectByName('PracticeCut'+i));
+      const target=scene.getObjectByName('post');
+      const edge=new T.MeshBasicMaterial({vertexColors:true});
+      for(const mark of marks)if(mark)mark.material=edge;
+      let previous,impact=0;
+      scene.userData.drill=(f,dt,calm)=>{
+        // The ward reuses f.cuts. Forest practice must not pre-mark the
+        // second target while the family is still settling in.
+        const count=city?(f.sealed?3:f.step>=15?Math.min(2,f.cuts||0):0):Math.min(3,f.cuts||0);
+        if(previous!=null&&count>previous&&!calm)impact=1;
+        previous=count;
+        impact=calm?0:Math.max(0,impact-3.5*dt);
+        const lean=.062*impact*Math.sin(impact*Math.PI*2);
+        if(target)target.rotation.z=lean;
+        for(let i=0;i<marks.length;i++){
+          const slash=marks[i];
+          if(!slash)continue; // cached pre-revamp post
+          slash.visible=i<count;
+          slash.rotation.z=lean;
+          const amount=i===count-1?1-impact*impact:1;
+          slash.scale.x=slash.scale.z=amount;
+        }
+      };
+    }
     if(name==='oath')scene.userData.blade=scene.getObjectByName('EliasBlade');
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));
@@ -170,6 +195,22 @@ export async function forestSet(terrain,city=false,glowTex){
       scene.userData.ripple=ripple;
     }
     if(name==='beacon'){
+      const bell=scene.getObjectByName('BlanketBell');
+      const coat=scene.getObjectByName('PinnedCoat');
+      const rolls=scene.getObjectByName('WarmRolls');
+      const glass=scene.userData.lamp;
+      const amber=glass?.color.clone();
+      scene.userData.wayside=f=>{
+        const winter=f.winter;
+        if(bell)bell.visible=f.step===0||(f.step===1&&f.line!=null&&f.line<2);
+        if(coat)coat.visible=f.step===5&&winter?.index===7&&!winter.step;
+        if(rolls)rolls.visible=f.step===5&&winter?.index===8;
+        if(glass){
+          if(f.step>0)glass.color.copy(amber);
+          else glass.color.setHex(0x254656);
+          glass.emissiveIntensity=f.step>0?1.6:0;
+        }
+      };
       // Two little brass suns mark the child's reply in Ash on the sill.
       const suns=new T.Group();
       const sun=new T.Shape();
