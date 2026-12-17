@@ -449,7 +449,23 @@ def check_hood(actor):
     if len(hood)<53*26 or any((hood[i]-hood[53*21+i]).length>.0001 for i in range(53)):
         raise ValueError('Open hood facing on '+actor.name)
 
+def check_keeper_wool(actor):
+    # A seam duplicates position and weights, but not texture coordinates.
+    # If either endpoint detaches, the cuff opens on elbow flexion.
+    for name,rows in [('Keeper sleeve',18),('Keeper shoulder',10)]:
+        group=actor.vertex_groups[name].index
+        verts=[v for v in actor.data.vertices if any(g.group==group for g in v.groups)]
+        if len(verts)!=2*rows*33:raise ValueError('Incomplete '+name)
+        for i in range(0,len(verts),33):
+            a,b=verts[i],verts[i+32]
+            weights=lambda v:{g.group:g.weight for g in v.groups}
+            if (a.co-b.co).length>.00001 or weights(a)!=weights(b):
+                raise ValueError(f'Open {name} seam at ring {i//33}')
+    for name in ('Fluted pauldron','Mail binding','Cuirass','Etched rim','Acorn chasing'):
+        if actor.vertex_groups.get(name) is not None:raise ValueError('Keeper still wears '+name)
+
 def measure(actor):
+    if actor.name=='Elias':check_keeper_wool(actor)
     if actor.name in ('Elena','Daniel'):check_rigid_kit(actor)
     if actor.name=='Daniel':check_satchel(actor)
     if 'Hood' in actor.vertex_groups:check_hood(actor)

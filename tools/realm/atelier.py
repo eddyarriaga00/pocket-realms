@@ -17,7 +17,7 @@ skeleton.data.pose_position='REST'
 names=('Shibu','Shino','Vivi','Vita','Victoria','Fumiriya')
 palette=[('292223','552025'),('283250','174d70'),('9e3622','a42c13'),
          ('cab6d7','502678'),('542619','215041'),('2e1b2b','342438')]
-stories=[('Elias',1,('d2cebf','26394a')),('Elena',5,('683926','186268')),('Daniel',6,('463733','863931'))]
+stories=[('Elias',1,('d2cebf','292944')),('Elena',5,('683926','186268')),('Daniel',6,('463733','863931'))]
 stories.extend([('Amelia',2,('a45530','374a75')),('Sen',4,('d6ccc5','20283c')),
                 ('Leo',7,('71391e','95522d')),('Lily',8,('4e3023','386253'))])
 def college_face(point):
@@ -140,7 +140,7 @@ for variant in range(12+len(stories)):
     for loop in actor_mesh.loops:uv_layer.data[loop.index].uv=uv[source[loop.vertex_index]]
     for f in actor_mesh.polygons:
         code=panel[source[f.vertices[0]]]%32
-        f.material_index=1 if code==2 else 2 if code in (18,19) else 3 if code in (3,25,28) else 4 if code in (1,6,11) else 0
+        f.material_index=1 if code==2 else 2 if code in (18,19) else 3 if code in (3,25,28) else 4 if code in (1,6,11,31) else 0
         f.use_smooth=True
     groom_normals(actor_mesh,source)
     for part,indices in groups.items():

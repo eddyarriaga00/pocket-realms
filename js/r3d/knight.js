@@ -164,7 +164,7 @@ const early=[null,[263,218,347,61],[772,226,350,62],[1289,227,350,62],
 const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].map(n=>n&&new T.Vector2(...n));
 // Story cast share the knight rigs and face maps but own their dyes.
 const household={
-  Elias:['#26394a','#d2cebf','#bb9566','#edf8ff','#e8c8af','#8cbcb9'],
+  Elias:['#292944','#d2cebf','#bb9566','#edf8ff','#e8c8af','#8cbcb9'],
   Daniel:['#863931','#463733','#976c42','#ccaa61','#e2b89a','#463126'],
   Elena:['#186268','#683926','#e6c887','#b7fff5','#dcaf93','#966e44'],
   Amelia:['#374a75','#a45530','#d6b073','#ffe792','#f9e2c7','#68542e'],
@@ -510,6 +510,23 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
       uniform vec4 features, early;
       uniform vec2 nose, gaze;
       uniform float earlyWeight;
+      // Repeating stem, paired pointed leaves and a small gold bud.
+      // The border follows the cut of each panel, including the rolled cuff.
+      float keeperBorder(vec2 coord,float aa){
+        float x=fract(coord.x)-.5;
+        float y=coord.y-.51;
+        float stem=abs(y-.073*sin(6.283*coord.x))-.025;
+        vec2 p=vec2(abs(x)-.21,y*sign(x)-.14);
+        vec2 q=vec2(.78*p.x+.626*p.y,.78*p.y-.626*p.x);
+        float leaf=abs(q.y)+.44*abs(q.x)-.081;
+        float vein=.013-abs(q.y);
+        leaf=max(leaf,vein);
+        float bud=length(vec2(abs(x)-.39,abs(y)-.252))-.057;
+        float edge=abs(abs(y)-.389)-.026;
+        float petal=length(vec2(abs(x)*1.3,abs(y)-.155))-.070;
+        float d=min(min(stem,leaf),min(petal,min(bud,edge)));
+        return (1.-smoothstep(-aa,aa,d))*(1.-smoothstep(.09,.32,aa));
+      }
       vec3 complexion(vec2 pixel) {
         vec2 scale=vec2(1536.,1024.);
         if(earlyWeight<=0.)return texture2D(faces,pixel/scale).rgb;
@@ -707,6 +724,16 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           if(keeper==2.)albedo*=1.+.27*soft+.19*socket*smoothstep(.08,.13,rest.z);
           albedo=mix(albedo,vec3(dot(albedo,vec3(.27,.61,.12))),keeper==1.?.19:.086);
         }
+      }else if(panel==31.){
+        vec2 border=vec2(st.x*6.,st.y*10.);
+        float aa=max(.007,length(fwidth(border))*.52);
+        float gilt=keeperBorder(border,aa);
+        float wool=.98+.11*sin(rest.y*78.+rest.x*37.)+.10*cos(rest.z*82.);
+        wool+=.16*sin(39.*rest.x+27.*rest.z+6.*rest.y);
+        // The underside of each bell cuff falls into shadow.
+        if(abs(rest.x)>.45)wool*=.62+.38*smoothstep(.057,.105,length(rest.yz-vec2(1.59,-.064)));
+        albedo=mix(cloth*wool,vec3(.348,.181,.074),gilt*.81);
+        albedo*=1.+.38*grain*detail;
       }else if(panel==32.){
         // The same weathered brass keeps its colour across all orders.
         float rim=1.-smoothstep(.001,.004,abs(rest.y-.908));
@@ -829,6 +856,13 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             float weathered=smoothstep(.1,.75,soil*.65+.21*fleck+.14*grain);
             albedo=mix(albedo,vec3(.043,.019,.013),weathered*.52);
             albedo+=vec3(.032,.022,.017)*weathered*detail*smoothstep(.18,.58,fleck+grain);
+          }
+          if(keeper==1.){
+            float drop=(1280.*st.y-531.)/441.;
+            vec2 border=panel==1.?vec2(rest.x*7.,(1.-drop)*10.):
+                                  vec2(rest.x*11.,(224.-1280.*st.y)/33.);
+            float gilt=keeperBorder(border,max(.008,length(fwidth(border))*.52));
+            albedo=mix(albedo,vec3(.34,.153,.059)*(.79+.34*grain*detail),gilt);
           }
           albedo+=detail*vec3(.026,.013,.009)*abs(grain);
         }
@@ -961,6 +995,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
       else if(panel==14.)albedo=vec3(.69,.56,.38);
       else if(panel==15.){
         albedo=albedo*vec3(.74,.45,.35);
+        if(keeper==1. && rest.y>1.46)albedo=cloth*.79;
         if(order==6. && keeper==0. && rest.y>1.70){
           float ridge=1.-smoothstep(.004,.029,abs(rest.x));
           float fold=(219.-1280.*st.y)/3.;

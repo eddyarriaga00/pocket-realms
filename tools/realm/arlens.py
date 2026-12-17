@@ -382,3 +382,59 @@ for side in (-1,1):
     sweep('Spoon handle',[(x,1.035,.155),(x,1.12,.162),(x+.012*side,1.149,.164)],.005,1,7)
     sphere('Spoon bowl',(x+.012*side,1.163,.165),(.013,.022,.005),1,7,8)
 exclusive(first,8)
+
+# The road keeper wears the midnight wool from the height-chart scene.
+# Toggle the knight's plate and its hardware together for this role only.
+for label in ('Fluted pauldron','Etched rim','Acorn chasing','Silver seam','Flush stud',
+              'Arm links','Mail binding','Mail','Vambrace','Cuff edging','Cuirass',
+              'Cuirass engraving','Harness','Tassets','Skirt piping','Skirt stud','Gambeson'):
+    for i in groups[label]:
+        if panel[i]>>5&1:
+            assert i not in story_switch
+            story_switch[i]=1
+first=len(points)
+wear=ALL
+
+# Unwrap each border along U with distance to the stitched edge on V.
+# A duplicate seam column keeps the repeat continuous around the arm.
+def keeper_wool(label,rows,joint,side,edge):
+    def cut(r,t):
+        h,w,d=rows[r]
+        a=t*pi*2
+        gather=(.037*sin(9*a+6*h)+.025*sin(13*a-8*h))*sin(pi*r/(len(rows)-1))
+        w*=1+gather
+        d*=1+gather
+        if side:
+            # Gather the overlaid shoulder and bell cuff in soft folds.
+            ripple=.007*sin(a*5+.7)+.004*cos(a*7)
+            roll=ease((.105-abs(h-edge))/.08)
+            return side*(h+roll*ripple),1.59-side*w*sin(a),d*cos(a)-.064,853*t,1280*abs(h-edge)
+        return w*sin(a),h,d*cos(a)+.013*max(0,cos(a))**4,853*h*.95,1280*abs(w*sin(a))*1.45
+    grid(label,33 if side else 49,len(rows),cut,joint,31,False)
+
+keeper_wool('Keeper doublet',[(1.062,.164,.121),(1.115,.176,.135),(1.143,.192,.143),
+    (1.177,.179,.139),(1.257,.179,.14),(1.346,.19,.154),(1.432,.211,.166),
+    (1.523,.225,.159),(1.606,.209,.128),(1.642,.165,.101),(1.665,.067,.074)],torso,0,0)
+for side,arm in [(-1,27),(1,8)]:
+    def elbow(h,x):
+        return arm,arm+1,ease((abs(x)-.373)/.117)
+    keeper_wool('Keeper sleeve',[(.103,.036,.042),(.147,.096,.096),(.203,.121,.128),
+        (.288,.105,.11),(.341,.102,.101),(.376,.115,.12),(.408,.099,.109),
+        (.451,.103,.105),(.485,.111,.114),(.531,.101,.104),(.603,.109,.103),
+        (.66,.124,.121),(.688,.132,.125),(.694,.129,.12),(.69,.112,.108),
+        (.647,.062,.068),(.685,.051,.048),(.749,.049,.054)],elbow,side,.694)
+    # The short second layer rolls back over the upper arm.
+    keeper_wool('Keeper shoulder',[(.107,.042,.046),(.15,.112,.108),(.203,.134,.139),
+        (.255,.132,.133),(.304,.133,.132),(.331,.144,.143),(.338,.145,.144),
+        (.341,.138,.137),(.329,.121,.119),(.3,.087,.089)],arm,side,.341)
+    # Each half of the riding coat follows its own thigh below the belt.
+    def coat(r,t):
+        h,w,d=[(.626,.237,.163),(.634,.241,.168),(.667,.235,.165),(.718,.228,.161),
+               (.804,.224,.158),(.923,.213,.161),(1.02,.199,.153),(1.098,.163,.127)][r]
+        a=pi*t
+        fold=ease((1.01-h)/.35)
+        hem=.043*fold*cos(a)**8
+        return (side*(w*sin(a)+.002+.018*fold),h+hem,
+                (d+.01*fold*sin(9*a))*cos(a),853*t,1280*(h-.626))
+    grid('Keeper skirts',25,8,coat,riding_plate,31,False)
+exclusive(first,1)

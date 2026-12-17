@@ -257,6 +257,15 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       const tags=new Set();
       for(let i=from;i<from+count;i+=3)tags.add(keeperMesh.attributes._panel.getX(keeperMesh.index.getX(i)));
       if(!tags.has(25)||tags.has(4)||tags.has(5)||keeper.helmet)throw Error('Wrong keeper outfit');
+      if(!tags.has(31)||tags.has(23)||tags.has(24))throw Error('Keeper robe or shoulder layer incorrect');
+      const clothBones=new Set();
+      for(let i=from;i<from+count;i++){
+        const v=keeperMesh.index.getX(i),a=keeperMesh.attributes;
+        if(a._panel.getX(v)!==31)continue;
+        if(a._flow.getX(v)!==1)throw Error('Wrong keeper wool owner');
+        if(a.skinWeight.getY(v)>.85)clothBones.add(a.skinIndex.getY(v));
+      }
+      for(const bone of [9,28,45,49])if(!clothBones.has(bone))throw Error('Robe detached from joint '+bone);
       if(keeperMesh.attributes.position!==geometries.values().next().value.attributes.position)throw Error('Duplicated keeper vertices');
       animate(keeper,1/30,{talk:true,cast:true});
       keeper.blinkT=0;

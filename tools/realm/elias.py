@@ -103,8 +103,20 @@ for side in (-1,1):
               ((.184+layer+.017*wave)*s,1.848+.023*wave,-(.201+layer)*c-.027+.02*drift),
               ((.161+layer+.026*drift)*s+.023*wave,1.737,-(.193+layer)*c-.032-.014*wave),
               ((.19+layer)*s-.026*wave,1.639+.033*wave,-(.215+layer)*c-.058+.027*drift),
-              (.166*s+.053*wave,1.484+.095*sin(a)+.072*cos(j*3+side),-.236*c-.069+.04*wave)],
+              (.166*s+.053*wave,1.452+.114*sin(a)+.081*cos(j*3+side),-.248*c-.079+.035*wave)],
               lambda u:(.008 if fine else .026)*(.016+sin(pi*u)**.82),nape,25,.58,2,3 if fine else 5)
+    # Diagonal outer locks continue the crown around the occiput.
+    for j in range(9):
+        t=j/8
+        a=.19+1.28*t
+        w=sin(j*4.3+side)
+        def arc(b,h,r):
+            return side*r*sin(b),h,-r*cos(b)-.018
+        sweep('Elias cascade',[arc(a+.33,2.096,.11),arc(a+.24,2.027+.016*w,.193),
+              arc(a+.08,1.952,.224),arc(a-.15,1.883+.023*w,.232),
+              arc(a-.18,1.799,.211+.016*w),arc(a+.07,1.703+.056*w,.247),
+              arc(a-.03,1.582+.08*w,.286)],
+              lambda u:(.013+.006*w)*(.02+sin(pi*u)**.8),nape,25,.49,2,4)
     # Connect the swept temple hair to the nape with overlapping waves.
     for j in range(8):
         t=j/7
