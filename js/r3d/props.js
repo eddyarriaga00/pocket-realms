@@ -7,6 +7,7 @@ import { SURF, surfPatch, cardQuad, LEAF_UV } from './surf.js';
 import { villageBody, propPiece } from './village.js';
 import { cityPiece } from './city.js';
 import { addSigns, lampPool, glowMat, adTex, vendTex } from './signs.js';
+import {streetProp,hasStreetProp} from './lanework.js';
 import { GLOW } from '../tune.js';
 
 const C = new T.Color(), C2 = new T.Color();
@@ -243,7 +244,7 @@ const nightOf = G => !!(G.clock && (G.clock.night || G.clock.t > 0.6));
 // a city building from the kit; until the kit has loaded, a plain block the same size
 function cityBuilding(o, G, kind) {
   const p = cityPiece(o.model, o.k), g = new T.Group();
-  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11, kind); }
+  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11, kind, G.FLOOR===1&&G.P?.stats?.lostForest?.campaign); }
   else { const w = (o.face & 1 ? o.h : o.w) - 0.6, d = (o.face & 1 ? o.w : o.h) - 0.6, hgt = /skyscraper/.test(o.model) ? 14 : 5; g.add(box(w, hgt, d, tm('#c9cfdb'), 0, hgt / 2, 0)); }
   g.rotation.y = FACE_ROT[o.face || 0];
   if (kind === 'guild' || kind === 'inn' || kind === 'store' || kind === 'hospital' || kind === 'police') { let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#dfe8ff', 3.0, 1.5, 9] : null; }
@@ -350,8 +351,16 @@ export const STRUCT = {
   // a car that blew up: the same body, charred to near black, sat a little low on burst tyres
   wreck(o) { const g = cityPiece('car/' + o.model, 0.95, 0); if (!g) return null; g.rotation.y = o.yaw || 0; const m = g.children.find(q => q.isMesh); if (m) { m.material = wreckMat(m.material.map); m.position.y -= 0.06; m.rotation.z = 0.04; } return g; },
   tlight(o) { const g = cityPiece('roads/traffic-light', 5); if (g) g.rotation.y = ARM_ROT[o.face || 0]; return g; },
-  furn(o) { const f = FURN[o.kind]; if (!f) return null; const g = bake(f(o)); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
-  lamppost(o, G) { if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
+  furn(o,G) {
+    if(G?.FLOOR===1&&G.P?.stats?.lostForest?.campaign&&hasStreetProp(o.kind)){
+      return streetProp(o.kind,FACE_ROT[o.face||0],()=>bake(FURN[o.kind](o)));
+    }
+    const f = FURN[o.kind]; if (!f) return null; const g = bake(f(o)); g.rotation.y = FACE_ROT[o.face || 0]; return g; },
+  lamppost(o, G) {
+    if(o.city&&G.FLOOR===1&&G.P?.stats?.lostForest?.campaign){
+      return streetProp('lamppost',FACE_ROT[o.face||0],()=>STRUCT.lamppost({...o,city:false},G));
+    }
+    if (o.city) { const g = cityPiece('roads/light-square', 5); if (g) { g.rotation.y = ARM_ROT[o.face || 0]; g.add(lampPool()); let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#e6eeff', 4.2, 2.7, 10] : null; return g; } }
     const head = box(0.26, 0.3, 0.26, gm('#fff1c0'), 0, 2.05, 0), g = grp(cyl(0.12, 0.16, 0.2, tm(STONE_D), 0, 0.1, 0, 6), cyl(0.045, 0.06, 1.9, tm(IRON), 0, 1.05, 0, 6), box(0.36, 0.06, 0.36, tm(IRON), 0, 1.88, 0), head, cone(0.3, 0.22, tm(IRON), 0, 2.32, 0, 4)); let lit = null;
     g.userData.tick = () => { const n = G.clock && (G.clock.night || G.clock.t > 0.6); if (n !== lit) { lit = n; head.material = gm(n ? '#ffe9a0' : '#cfd6e6'); } }; g.userData.light = () => lit ? ['#ffcf7a', 3.4, 2.0, 8] : null; return g; },
   stall(o) { if (o.truck) { const g = cityPiece('car/delivery', 0.95, o.v ? 2.2 : 4.4); if (g) { const aw = cityPiece('commercial/detail-awning-wide', 3); if (aw) { aw.position.set(0.72, 0.55, 0); aw.rotation.y = Math.PI / 2; g.add(aw); } g.rotation.y = o.v ? 0.4 : -0.3; return g; } }

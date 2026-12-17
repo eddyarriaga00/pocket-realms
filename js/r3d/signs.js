@@ -70,8 +70,86 @@ function emblemTex(kind, col) { // a round lit badge beside a civic sign
     else { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 18 : 40; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.closePath(); x.fill(); } });
   TEX.set(k, t); return t;
 }
-export function addSigns(g, model, k, seed, name) {
+// The campaign uses painted trade boards. Each design is shared across
+// streets. The valance and the sloped roof form one strip of canvas.
+const houses={school:'AOZORA ACADEMY',library:'HOSHI LIBRARY',hospital:'AOZORA GENERAL',police:'POLICE',
+  store:'GENERAL STORE',guild:'GUILD HALL',inn:'THE LANTERN INN',smith:'SMITHY'};
+const trades=['TEA HOUSE','THE RED QUILL','WICK & WAX','NORTH LOOM','BRASS LEAF','THE OLD KEY','THE ROOK','BLUE HART'];
+const dyes=['#7b2438','#175352','#37476b','#68402b'];
+const plaqueGeo=new T.PlaneGeometry(1,1);
+let canopyGeo;
+function paintedBoard(word,dye){
+  const id='trade:'+word;
+  if(MATS.has(id))return MATS.get(id);
+  const map=canvas(384,72,(x,w,h)=>{
+    x.fillStyle='#36201e';x.fillRect(0,0,w,h);
+    x.fillStyle=dye;x.fillRect(4,4,w-8,h-8);
+    for(let i=0;i<32;i++){
+      x.strokeStyle=i%2?'#ffffff0c':'#00000014';
+      x.beginPath();x.moveTo(4,4+i*2);
+      x.bezierCurveTo(126,i*2+9,271,i*2-4,w-4,i*2+4);x.stroke();
+    }
+    x.strokeStyle='#dfad61';x.lineWidth=2;x.strokeRect(7,7,w-14,h-14);
+    for(const a of [27,w-27]){
+      x.save();x.translate(a,h/2);x.rotate(Math.PI/4);
+      x.fillStyle='#ffcf7e';x.fillRect(-8,-8,16,16);x.fillStyle='#482637';x.fillRect(-4,-4,8,8);x.restore();
+    }
+    x.font='bold 36px Georgia,serif';x.textAlign='center';x.textBaseline='middle';
+    x.shadowColor='#1f1315';x.shadowBlur=3;x.shadowOffsetY=2;
+    x.fillStyle='#ffebbb';x.fillText(word,w/2,h/2+2,285);
+  });
+  const mat=new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x967747});
+  MATS.set(id,mat);return mat;
+}
+function clothRoof(dye){
+  if(!canopyGeo){
+    const xyz=[],uv=[],indices=[];
+    for(let i=0;i<=40;i++){
+      const x=i/40;
+      const hem=-.59-.075*Math.sin((i%4)*Math.PI/4);
+      xyz.push(x-.5,0,0,x-.5,-.41,.96,x-.5,hem,.96);
+      uv.push(x,1,x,.27,x,0);
+      for(let j=i*3;i>0&&j<i*3+2;j++)indices.push(j-3,j-2,j,j,j-2,j+1);
+    }
+    canopyGeo=new T.BufferGeometry();
+    canopyGeo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    canopyGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    canopyGeo.setIndex(indices);canopyGeo.computeVertexNormals();
+  }
+  const id='cloth:'+dye;
+  if(!MATS.has(id)){
+    const map=canvas(240,96,(x,w,h)=>{
+      for(let i=0;i<10;i++){
+        x.fillStyle=i%2?dye:'#d9bc8a';x.fillRect(i*24,0,24,h);
+        x.fillStyle='#40282166';x.fillRect(i*24,0,2,h);
+        x.fillStyle='#fff4d128';x.fillRect(i*24+2,0,1,h);
+      }
+      x.fillStyle='#2e182a77';x.fillRect(0,68,w,5);
+      x.fillStyle='#ffcf76';x.fillRect(0,88,w,3);
+      x.fillStyle='#3c2324';x.fillRect(0,93,w,3);
+    });
+    MATS.set(id,new T.MeshLambertMaterial({map,side:T.DoubleSide}));
+  }
+  return new T.Mesh(canopyGeo,MATS.get(id));
+}
+function tradeFront(g,name,sx,cx,fz,H,seed){
+  const index=Math.abs(Math.floor(seed*7))%trades.length;
+  const word=houses[name]||trades[index];
+  const dye=dyes[(houses[name]?word.length:index)%dyes.length];
+  const width=Math.min(sx*.72,4.6);
+  const board=new T.Mesh(plaqueGeo,paintedBoard(word,dye));
+  board.name='Trade board';
+  board.position.set(cx,Math.min(1.88,H-.34),fz+.076);
+  board.scale.set(width,.56,1);g.add(board);
+  if(H<3||sx<3)return;
+  const roof=clothRoof(dye);
+  roof.name='Scalloped canopy';roof.position.set(cx,2.99,fz-.04);
+  roof.scale.x=width+.36;roof.castShadow=roof.receiveShadow=true;g.add(roof);
+}
+
+export function addSigns(g, model, k, seed, name, eclipse=false) {
   const p = CITY.parts[model.replace('/', '')]; if (!p) return; const bb = p.geo.boundingBox, sx = (bb.max.x - bb.min.x) * k, sz = (bb.max.z - bb.min.z) * k, H = bb.max.y * k, cx = (bb.max.x + bb.min.x) / 2 * k, fz = bb.max.z * k;
+  if(eclipse && !/suburban|industrial/.test(model))return tradeFront(g,name,sx,cx,fz,H,seed);
   if (CIVIC_SIGN[name]) { const [word, col, em] = CIVIC_SIGN[name], w = Math.min(sx * 0.78, 4.6), f = box(w, 0.7, 0.1, [FRAME, FRAME, FRAME, FRAME, glowMat(fasciaTex(word, col)), FRAME]); f.position.set(cx, Math.min(H - 0.5, 3.1), fz + 0.08); g.add(f);
     const e = box(0.9, 0.9, 0.1, [FRAME, FRAME, FRAME, FRAME, glowMat(emblemTex(em, col)), FRAME]); e.position.set(cx + w / 2 + 0.6 > sx / 2 ? cx - w / 2 - 0.55 : cx + w / 2 + 0.6, Math.min(H - 0.5, 3.1), fz + 0.08); g.add(e); return; }
   const r = i => { const s = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -113,14 +191,26 @@ function fasciaTex(word, col) {
 
 // night light that costs no lamps: soft pools on the pavement under the street lights, headlight beams on the road,
 // and the lamps themselves (head and tail lights) pushed past white so they bloom
-const radial = (sx = 1) => canvas(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-const RAD = radial();
+// Keep RGB white even in fully transparent texels. Only alpha attenuates
+// the light, avoiding colour speckles on WebKit's low-alpha canvas gradients.
+const RAD=(()=>{
+  const pixels=new Uint8Array(64*64*4).fill(255);
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const r=Math.min(1,Math.hypot(x-31.5,y-31.5)/32);
+    pixels[(y*64+x)*4+3]=Math.round(255*(r<.35?1-.45*r/.35:.55*(1-r)/.65));
+  }
+  const texture=new T.DataTexture(pixels,64,64);
+  texture.magFilter=texture.minFilter=T.LinearFilter;
+  texture.needsUpdate=true;
+  return texture;
+})();
 const addMat = color => new T.MeshBasicMaterial({ map: RAD, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 export const POOL = addMat('#cfdcff'), BEAM = addMat('#e6eeff');
 export const HEAD = new T.MeshBasicMaterial({ color: '#ffffff' }), TAIL = new T.MeshBasicMaterial({ color: '#ff2a48' });
 const flat = (w, d) => { const g = new T.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); return g; };
 const POOL_G = flat(6, 6), BEAM_G = flat(2.6, 5.5), LAMP_G = new T.BoxGeometry(0.26, 0.12, 0.05);
-export function lampPool() { const m = new T.Mesh(POOL_G, POOL); m.position.y = 0.06; m.renderOrder = 2; return m; }
+const AMBER_POOL=addMat('#ffbd72');
+export function lampPool(warm=false) { const m = new T.Mesh(POOL_G, warm?AMBER_POOL:POOL); m.position.y = 0.06; m.renderOrder = 2; return m; }
 const PAIR_G = new Map();
 export function carLights(g, len = 1.2, w = 0.42, y = 0.42) {
   // both headlights are one mesh, and both tail lights another: two draw calls a car instead of four
@@ -129,7 +219,7 @@ export function carLights(g, len = 1.2, w = 0.42, y = 0.42) {
   const b = new T.Mesh(BEAM_G, BEAM); b.position.set(0, 0.05, len + 2.6); b.renderOrder = 2; g.add(b);
   return {head:h,tail:t,beam:b};
 }
-export function tickGlow(n, t = 0) { BLINK.color.setRGB((Math.sin(t * 3.2) > 0.55 ? 1 : 0.18) * (1 + 2.5 * n), 0.06, 0.12); POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; POOL.visible = BEAM.visible = n > 0.01; /* by day the light pools are not drawn at all */ HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
+export function tickGlow(n, t = 0) { BLINK.color.setRGB((Math.sin(t * 3.2) > 0.55 ? 1 : 0.18) * (1 + 2.5 * n), 0.06, 0.12); AMBER_POOL.opacity = POOL.opacity = 0.42 * n; BEAM.opacity = 0.5 * n; AMBER_POOL.visible = POOL.visible = BEAM.visible = n > 0.01; /* by day the light pools are not drawn at all */ HEAD.color.setScalar(0.95 + 2.6 * n); TAIL.color.setRGB(0.9 + 2.2 * n, 0.08 + 0.15 * n, 0.18 + 0.25 * n); }
 
 // the front of a drinks machine: a lit header, three shelves of cans and bottles with price tags, the buttons and the slot
 export function vendTex(v = 0) {

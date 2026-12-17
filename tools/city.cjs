@@ -18,7 +18,8 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
  sidewalk(a,[a,bystander],1,{x:0,y:0},16,false);
  assert.equal(a.friend,bystander);
  assert.equal(bystander.friend,a);
- const b=await engine.launch();
+ const b=await engine.launch(engine.name()==='chromium'&&process.env.REAL
+   ? {args:process.platform==='darwin'?['--use-gl=angle','--use-angle=metal']:['--enable-unsafe-swiftshader']} : {});
  try{
  const real=!!process.env.REAL;
  const p=await b.newPage({viewport:{width:real?390:320,height:real?844:568},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -110,9 +111,10 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
      await r.fulfill({response:res,body:await res.text()+'\nbeginJourney();$("#boot").style.display="none";window.vehicle={drive,DASH,hud,closePhone,T,WATCH,use,WANTED};'});
    });
  }
+ await require('./legacy-slot.cjs')(p);
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
  await p.waitForSelector('#start.ready');
- await p.tap('#tapGo');await p.tap('#enter');
+ await p.tap('#tapGo');
  await p.waitForFunction(()=>window.__game && JSON.parse(render_game_to_text()).started);
  if(real){
    await p.waitForFunction(()=>window.__r3?.perf);
@@ -202,12 +204,21 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
        P.x=q.px*16;P.y=q.py*16;
        if(!P.car)enterCar({model:'sedan',x:P.x,y:P.y,yaw:q.yaw,hp:100,hue:0});
        P.inv.coin=100;P.car.hp=80;P.car.v=0;
-       for(let i=0;i<30;i++)await new Promise(requestAnimationFrame);
-       results.push([P.car.hp,P.inv.coin]);
+       // Isolate the repair debit from discovery rewards at the second station.
+       let balance=100;
+       const debits=[];
+       Object.defineProperty(P.inv,'coin',{configurable:true,enumerable:true,
+         get(){return balance},set(next){if(next<balance)debits.push(balance-next);balance=next}});
+       try{
+         for(let i=0;i<30;i++)await new Promise(requestAnimationFrame);
+         results.push([P.car.hp,debits]);
+       }finally{
+         Object.defineProperty(P.inv,'coin',{configurable:true,enumerable:true,writable:true,value:balance});
+       }
      }
      return results;
    });
-   assert.deepEqual(fuel,[[100,76],[100,76]]);
+   assert.deepEqual(fuel,[[100,[24]],[100,[24]]]);
  }
  await p.tap('#bPhone');await p.tap('[data-app=streets]');
  await p.waitForSelector('.cityDesk');

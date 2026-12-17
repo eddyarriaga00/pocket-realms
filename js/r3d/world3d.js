@@ -1,3 +1,4 @@
+import {streetLight} from './lanework.js';
 import {termCast} from '../eclipse/term.js';
 import {makeRegister} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
@@ -3673,6 +3674,10 @@ export async function createR3D(G) {
       }
     }
     WET.value += ((FL !== 2 ? (cl.intensity || 0) : 0) - WET.value) * Math.min(1, dt * .25);
+    const vigilLights=FL===1&&G.P.stats.lostForest?.campaign;
+    streetLight(t,vigilLights?nightK:0,G.gentle);
+    if(vigilLights)stkMat.color.setRGB(2,1.21,.54);
+    else stkMat.color.setRGB(1.5,1.6,2);
     stkMat.opacity = Math.min(1, nightK * cityK * (.75 + .55 * WET.value));
     stk.count = 0;
     for (const [o, m] of props) {
