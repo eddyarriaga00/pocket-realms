@@ -212,12 +212,12 @@ const BLADE_DMG = [0, 2, 3, 4, 5, 7];
 const RECIPES = [
   { id: 'fire', name: 'Campfire', note: 'Warmth and light. Keep it fed with wood. Shades and wolves stay out of its light.', cost: { wood: 6, stone: 3 } },
   { id: 'pick', name: 'Stone Pick', note: 'Mine the orange-speckled iron rocks in the crags.', cost: { wood: 4, stone: 5 }, once: () => P.pick },
-  { id: 'bandage', name: 'Bandage', note: 'Heal 40 HP now.', cost: { berry: 2, gel: 2 } },
+  { id: 'bandage', name: 'Bandage', note: 'Store in your backpack. Use one to recover up to 40 HP.', cost: { berry: 2, gel: 2 } },
   { id: 'tonic', name: 'Red Tonic', note: 'Brew one flask. Drink it with the flask button to heal 50 HP in a pinch.', cost: { berry: 4, gel: 3 } },
   { id: 'jerky', name: 'Trail Jerky', note: 'Cures three cuts of meat without a fire. Counts as cooked meat.', cost: { meat: 3, pepper: 1 } },
   { id: 'rod', name: 'Fishing Rod', note: 'Stand still at the water’s edge and cast. Fish grill well on a fire.', cost: { wood: 5, hide: 1 }, once: () => P.inv.rod > 0 },
-  { id: 'wall', name: 'Wooden Wall', note: 'Placed in front of you. Foes can’t pass.', cost: { wood: 3 } },
-  { id: 'bed', name: 'Bedroll', note: 'Placed in front of you. You wake here after defeat.', cost: { hide: 3, wood: 4 } },
+  { id: 'wall', name: 'Wooden Wall', note: 'Pack a wall, then choose where to place it. Foes can’t pass.', cost: { wood: 3 } },
+  { id: 'bed', name: 'Bedroll', note: 'Choose a campsite later. A placed bedroll sets your wake-up point.', cost: { hide: 3, wood: 4 } },
   { id: 'blade2', name: 'Spark Blade', note: 'Sword damage 3. Brighter light at night.', cost: { stone: 10, essence: 5 }, once: () => P.blade >= 2 },
   { id: 'blade3', name: 'Iron Blade', note: 'Sword damage 4.', cost: { iron: 6, wood: 4 }, once: () => P.blade >= 3 },
   { id: 'cloak', name: 'Storm Cloak', note: 'Lose warmth at half speed; the storm charges faster.', cost: { hide: 4, gel: 6, essence: 6 }, once: () => P.cloak },
@@ -572,6 +572,11 @@ addEventListener('keydown', e => {
     if (e.code==='KeyC') { DASH.action('cruise'); return; }
   }
   if (buildOn && aimC && /^(Key[WASD]|Arrow)/.test(e.code) && performance.now() - aimAt > 1500) aimC = null; // walking with the keys: go back to the tile you face
+  if(kitPlan){
+    if(['Escape','KeyF'].includes(e.code))toggleBuild(false);
+    if(['Enter','Space','KeyJ'].includes(e.code)){e.preventDefault();keys[e.code]=false;confirmKit();}
+    return;
+  }
   if (buildOn && e.code === 'KeyQ') { const t = buildTile(), w = pieceAt(t.tx, t.ty), k = w && (w.piece || 'wall'); if (k && groupOf(k)) { buildGroup = groupOf(k); setPiece(k); } return; } // pick the piece you point at
   if (buildOn && /^Digit[1-9]$/.test(e.code)) { const k = GROUPS.find(g => g[0] === buildGroup)[2][+e.code.slice(5) - 1]; if (k) setPiece(k); return; }
   if (buildOn && e.code === 'KeyR') { setGroup(GROUPS[(GROUPS.findIndex(g => g[0] === buildGroup) + 1) % GROUPS.length][0]); return; }
@@ -675,7 +680,8 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
 const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
-const moveSide = x => SET.lefty ? x > innerWidth * 0.5 : x < innerWidth * 0.5; // the stick's half of the screen; the other half turns the camera
+// Reserve only the lower movement corner. The renderer shares this boundary.
+const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 function stickSize() { R = Math.round(43 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
 function placePad(x, y) { pad.style.left = x + 'px'; pad.style.top = y + 'px'; }
@@ -689,16 +695,17 @@ addEventListener('touchstart', e => {
   unlock();
   if (!started || P.dead || overlayOpen()) return;
   lastTouch = performance.now();
+  if(bTap && e.touches.length>1)bTap.mv=99;
   for (const t of e.changedTouches) {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
-    if (buildOn && paintId === null && !moveSide(t.clientX) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
-    if (stick.id !== null || !moveSide(t.clientX) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
+    if (buildOn && paintId === null && e.touches.length===1 && !moveSide(t.clientX,t.clientY) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3 || kitPlan) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
+    if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0;
     placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
 }, { passive: true });
 addEventListener('touchmove', e => {
-  for (const t of e.changedTouches) if (t.identifier === paintId) { if (r3) { if (bTap) bTap.mv = Math.max(bTap.mv, Math.hypot(t.clientX - bTap.x, t.clientY - bTap.y)); } else { aimC = { x: t.clientX, y: t.clientY }; paint(); } }
+  for (const t of e.changedTouches) if (t.identifier === paintId) { if (r3 || kitPlan) { if (bTap) bTap.mv = Math.max(bTap.mv, Math.hypot(t.clientX - bTap.x, t.clientY - bTap.y)); } else { aimC = { x: t.clientX, y: t.clientY }; paint(); } }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
     let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
@@ -709,9 +716,9 @@ addEventListener('touchmove', e => {
   }
   if (started && !overlayOpen() && e.cancelable) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (e.type === 'touchend' && r3 && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); } aimC = null; bTap = null; }
+const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (e.type === 'touchend' && (r3 || kitPlan) && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { selectGround(t.clientX,t.clientY); } aimC = null; bTap = null; }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
-    if (e.type === 'touchend' && buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { aimC = { x: t.clientX, y: t.clientY }; paint(true); aimC = null; } // a quick tap on the stick side places too
+    if (e.type === 'touchend' && buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { selectGround(t.clientX,t.clientY); } // a quick tap on the stick side places too
     stick.id = null; stick.tilt = 0; input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
@@ -1153,6 +1160,7 @@ function hotbar(force = false) {
 function attack() {
   if (P.dead) return;
   if (SKATE.on) SKATE.toggle(false); // step off the board to fight
+  if (kitPlan) { confirmKit(); return; }
   if (buildOn) { paint(true); return; }
   if (PK.plunge()) return; // gliding: attack turns into a plunge
   if (P.swim) return; // no swinging a blade while you swim
@@ -1912,6 +1920,7 @@ function updateFires(dt) {
 function die(cause = 'Defeated') {
   if (P.dead) return;
   exposureTime = 0;
+  if(kitPlan)toggleBuild(false);
   P.dead = true; P.hp = 0; P.stats.deaths++; holdAtk = false;
   P.stats.lastDeath = cause;
   burst(P.x, P.y - 14, P.look.scarf[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
@@ -1978,6 +1987,7 @@ function updateRevive(dt) {
 let traveling = false;
 function travel(f) {
   if (traveling || !FLOORS[f]) return;
+  if(kitPlan)toggleBuild(false);
   traveling = true; P.art = null; holdAtk = false; save();
   dive(() => {
     traveling = false;
@@ -2223,31 +2233,30 @@ function eatItem(k) {
 
 /* ---------- crafting and building ---------- */
 function canCraft(r) { return Object.entries(r.cost).every(([k, v]) => (P.inv[k] || 0) >= v) && !(r.once && r.once()) && !(r.need && !r.need()); }
-function placeSpot(snap) {
-  let x = P.x + Math.cos(P.angle) * 16, y = P.y + Math.sin(P.angle) * 14 + 2;
-  if (snap) { x = Math.floor(x / T) * T + 8; y = Math.floor(y / T) * T + 12; }
-  if (solidTile(world.tileAt(x, y))) return null;
-  let clash = false; nearObjects(x, y, 20, o => { if (!o.gone && !o.down && o.solid && Math.hypot(o.x - x, o.y - y) < (o.type === 'wall' && snap ? 8 : 10)) clash = true; });
-  if (clash || Math.hypot(P.x - x, P.y - y) < 6) return null;
-  return { x, y };
+// Packed items travel with the save. World arrays still hold only placed objects.
+const kitIds=['fire','bed','wall','bandage'];
+const packed=id=>P.stats.campKit?.[id] || 0;
+const kitName=id=>RECIPES.find(r=>r.id===id).name;
+function pack(id,n=1){
+  (P.stats.campKit ||= {})[id]=packed(id)+n;
 }
-function craft(id) {
-  const r = RECIPES.find(r => r.id === id); if (!canCraft(r)) { sfx('deny'); return; } SK && SK.gain('craft', 8);
-  let spot = null;
-  if (id === 'fire' || id === 'wall' || id === 'bed') { spot = placeSpot(id === 'wall'); if (!spot) { toast('No room there. Face an open spot and try again.'); sfx('deny'); return; } }
-  for (const [k, v] of Object.entries(r.cost)) P.inv[k] -= v;
-  if (id === 'fire') {
-    const f = { ...spot, type: 'fire', r: 5, solid: true, fuel: 100 }; fires.push(f); world.add(f); P.stats.fires++;
-    if (fires.length > 4) { const old = fires.shift(); old.gone = true; }
-    toast('Campfire lit. Feed it wood to keep it going.'); toggleBag(false); sfx('build');
+function craft(id,count=1) {
+  const r = RECIPES.find(r => r.id === id);
+  if(!r || !canCraft(r)){sfx('deny');return;}
+  // A stack needs just one inventory redraw and save.
+  const cost=Object.entries(r.cost);
+  const qty=kitIds.includes(id)?Math.min(count,...cost.map(([k,v])=>Math.floor(P.inv[k]/v))):1;
+  for(let i=0;i<qty;i++)SK && SK.gain('craft',8);
+  for(const [k,v] of cost)P.inv[k]-=v*qty;
+  if(kitIds.includes(id)){
+    pack(id,qty);
+    if(id==='fire')P.stats.fires+=qty;
+    toast(r.name+' stored · Backpack ×'+packed(id));
   }
-  if (id === 'wall') { roomsDirty = true; const w = { ...spot, type: 'wall', r: 7, solid: true }; walls.push(w); world.add(w); P.stats.walls++; sfx('build'); burst(w.x, w.y - 6, '#a5754c', 8, 30); }
-  if (id === 'bed') { if (bed) bed.gone = true; bed = { ...spot, type: 'bed', r: 0, solid: false }; world.add(bed); toast('Bedroll placed. You’ll wake here.'); toggleBag(false); sfx('build'); }
   if (id === 'pick') { P.pick = true; toast('Stone Pick made. Iron is in the grey crags.'); }
   if (id === 'tonic') { give('tonic', 1, P.x, P.y - 14); }
   if (id === 'jerky') { give('cooked', 3, P.x, P.y - 14); }
   if (id === 'rod') { P.inv.rod = 1; toast('Fishing rod made. Stand still by the water and press Use.'); }
-  if (id === 'bandage') { P.hp = Math.min(P.maxHp, P.hp + 40); float(P.x, P.y - 20, '+40 HP', '#3ddc84'); }
   if (id === 'blade2') { P.blade = 2; toast('Spark Blade forged.'); }
   if (id === 'blade3') { P.blade = 3; toast('Iron Blade forged.'); }
   if (id === 'cloak') { P.cloak = true; toast('Storm Cloak woven.'); }
@@ -2256,7 +2265,7 @@ function craft(id) {
   if (id.startsWith('hone')) { P.stats.hone = +id[4]; toast(`Edge honed: +${P.stats.hone} sword damage.`); burst(P.x, P.y - 12, '#e8f3ff', 16, 60, 0.6, -20); flash = 0.2; }
   if (id === 'blade4') { P.blade = 4; toast('Stormglass Blade: the storm answers you now.'); flash = 0.4; sfx('storm'); }
   if (P.stats.recipe === id) { delete P.stats.recipe; toast(r.name + ' · plan complete'); }
-  if (id !== 'wall' && id !== 'fire' && id !== 'bed') sfx('craft');
+  sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
 }
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
@@ -2284,17 +2293,69 @@ const PIECES = [
 const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor', 'swall']], ['home', 'Home', ['torch', 'lamp', 'table', 'chair', 'hbed', 'chest']], ['yard', 'Yard', ['bench', 'furnace', 'plot', 'path', 'bridge', 'fence', 'fgate', 'sign']], ['decor', 'Decor', ['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']]];
 const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']);
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
+let kitPlan=null, targetTile=null;
+function campReady(){
+  return !P.dead && !G3.indoor && !P.car && !P.riding && !P.swim && !P.pk && !traveling &&
+    !BUS.riding && !CAB.riding && !MONO.riding && !BALLOON.riding && !WHEEL.riding;
+}
+function beginKit(id){
+  if(!campReady())return toast('Stand outdoors on foot to place your kit.');
+  toggleBag(false);phoneBack=false;
+  kitPlan=id;toggleBuild(true);
+}
+function campTarget(t){
+  const no=msg=>{buildWhy=msg;return null};
+  if(!campReady() || !packed(kitPlan))return no('Stand outdoors on foot');
+  if(boss)return no('Boss fight');
+  if(t.tx<0 || t.ty<0 || t.tx>=N || t.ty>=N || Math.hypot(t.x-P.x,t.y-P.y)>REACH)return no('Move closer');
+  if(Math.hypot(t.x-P.x,t.y-P.y)<12)return no('Move off this spot');
+  if(world.road[t.ty*N+t.tx]===3)return no('Keep the road clear');
+  if(solidTile(world.tileAt(t.x,t.y)))return no('Choose dry ground');
+  if(blocked(t.x,t.y,6) || bodyAt(t.x,t.y,6))return no('Occupied');
+  const other=pieceAt(t.tx,t.ty);
+  if((other && (other.type!=='plank'||['plot','bridge'].includes(other.piece))) ||
+     (bed && !bed.gone && Math.hypot(bed.x-t.x,bed.y-t.y)<14))return no('Occupied');
+  if(kitPlan==='wall' && walls.length>=400)return no('Remove a piece first');
+  return t;
+}
+function confirmKit(){
+  if(!kitPlan || overlayOpen())return;
+  const t=buildOk(),id=kitPlan;
+  if(!t){toast(buildWhy);sfx('deny');return;}
+  const {x,y}=t;
+  if(id==='fire'){
+    const f={x,y,type:'fire',r:5,solid:true,fuel:100};
+    if(fires.length>=4){const old=fires.shift();old.gone=true;old.solid=false;}
+    fires.push(f);world.add(f);
+  }else if(id==='bed'){
+    if(bed && !bed.gone){bed.gone=true;pack('bed');}
+    bed={x,y,type:'bed',solid:false,r:0};world.add(bed);
+  }else{
+    mkPiece(x,y,'wall').pop=.2;P.stats.walls++;
+  }
+  pack(id,-1);toggleBuild(false);sfx('build');
+  toast(kitName(id)+' placed');renderInv();checkQuest();checkFeats();save();
+}
+function selectGround(x,y){
+  aimC={x,y};targetTile=null;
+  if(kitPlan){
+    targetTile=buildTile();aimC=null;
+  }else {paint(true);aimC=null;}
+}
 let buildOn = false, buildPiece = 'wall', buildGroup = 'walls';
 let aimC = null, aimAt = 0, painting = false, lastPaint = '', lastTouch = 0, buildWhy = ''; const viewO = { x: 0, y: 0 }, REACH = 112;
 let trailTile = null, trailAt = null, trailQ = null;
 const buildTile = () => { // the tile under the cursor or finger if there is one, else the tile you face
+  if (targetTile) return targetTile;
   if (trailTile) return trailTile;
   if (aimC) { const [ax, ay] = r3 ? r3.pick(aimC.x, aimC.y) : [P.x, P.y], tx = Math.floor(ax / T), ty = Math.floor(ay / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12, aimed: true }; }
   const tx = Math.floor((P.x + Math.cos(P.angle) * 16) / T), ty = Math.floor((P.y - 4 + Math.sin(P.angle) * 16) / T); return { tx, ty, x: tx * T + 8, y: ty * T + 12 }; };
 const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'path' || k === 'bridge' ? 'plank' : DECOR.has(k) || k === 'fence' || k === 'fgate' || k === 'sign' || k === 'furnace' || k === 'hbed' || k === 'chair' || k === 'lamp' || k === 'torch' || k === 'table' || k === 'bench' || k === 'chest' ? 'furn' : 'wall'; // floors lie flat, furniture stands on them, walls close rooms
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() { // the tile if the piece can go there; if not, buildWhy says why
-  const t = buildTile(), have = pieceAt(t.tx, t.ty), no = why => { buildWhy = why; return null; }; buildWhy = '';
+  const t = buildTile(), no = why => { buildWhy = why; return null; }; buildWhy = '';
+  if(kitPlan)return campTarget(t);
+  const have=pieceAt(t.tx,t.ty);
   if (t.aimed && Math.hypot(t.x - P.x, t.y - 8 - P.y) > REACH) return no('Too far');
   if (buildPiece === 'remove') return !have ? no('Nothing to remove') : have.piece === 'bridge' && solidTile(world.tileAt(P.x, P.y)) ? no('You are standing on it') : t; // no pulling up a bridge while you stand out on it
   if (boss) return no('Not during a boss fight');
@@ -2315,8 +2376,8 @@ function paint(first) { // place on the aimed tile; while dragging, once per new
   if (buildOk()) buildPlace(); else if (first) sfx('deny');
 }
 const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('button,#eats,#metro,#buildbar,#mini,#chestbox,#jobbox,#quest,#chat,input,#hotbar');
-addEventListener('mousemove', e => { if (!buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
-addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
+addEventListener('mousemove', e => { if (kitPlan || !buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
+addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; if(kitPlan){selectGround(e.clientX,e.clientY);return;} aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
 addEventListener('mouseup', () => { painting = false; });
 addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || ptrLocked() || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
 const homeBed = () => walls.find(w => w.piece === 'hbed' && !w.gone) || (bed && !bed.gone ? bed : null); // where you wake: a built bed first, then the bedroll
@@ -2335,8 +2396,18 @@ function buildPlace() {
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
-function toggleBuild(on = !buildOn) { buildOn = on; aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bAtk').setAttribute('aria-label', on ? 'Place piece' : 'Attack'); renderPhone(); sfx('ui'); renderBuild(); if (on) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: walk freely. The piece floats in front of you. Press ✚ to place, hold it and walk to lay a row, or tap the ground.' : 'Build mode: walk freely. Space places in front of you, or click the ground. Hold to lay a row. Right-drag turns the view.', 4200); }
+function toggleBuild(on = !buildOn) { buildOn = on;
+  if(!on){kitPlan=kitMessage=kitButton=null;}
+  targetTile=trailAt=trailQ=trailTile=null;
+  document.body.classList.toggle('kitPlan',!!kitPlan);
+  aimC = null; painting = false; document.body.classList.toggle('building', on); $('#bAtk').setAttribute('aria-label', on ? 'Place piece' : 'Attack'); renderPhone(); sfx('ui'); renderBuild(); if (on && !kitPlan) toast(matchMedia('(pointer: coarse)').matches ? 'Build mode: walk freely. The piece floats in front of you. Press ✚ to place, hold it and walk to lay a row, or tap the ground.' : 'Build mode: walk freely. Space places in front of you, or click the ground. Hold to lay a row. Right-drag turns the view.', 4200); }
 function renderBuild() { // three groups of pieces, with Remove always at the end
+  if(kitPlan){
+    $('#buildbar').innerHTML=`<div class="kitHeading">${img(kitPlan)}<div><b>${kitName(kitPlan)} ×${packed(kitPlan)}</b>
+      <span id="kitHint" role="status"></span></div><button data-done="1">Cancel</button></div>
+      <div class="kitActions"><button data-face="1">In front</button><button data-setkit="1">Place here</button></div>`;
+    kitMessage=$('#kitHint');kitButton=$('[data-setkit]');kitHint();return;
+  }
   const btn = (p, i) => { const locked = p.need && !p.need(), ok = !locked && Object.entries(p.cost).every(([k, v]) => (P.inv[k] || 0) >= v);
     return `<button data-piece="${p.k}" class="${p.k === buildPiece ? 'on' : ''} ${ok ? '' : 'short'}"><img src="${PIECE_URL[p.k]}" alt=""><b>${p.name}</b><small>${locked ? '<i>🔒 ' + p.lock + '</i>' : p.bench && !benchNear() ? '<i>needs bench</i>' : Object.entries(p.cost).map(([k, v]) => (P.inv[k] || 0) + '/' + v + ' ' + ITEM_NAMES[k].toLowerCase()).join(' + ') || 'get it back'}</small><em>${p.k === 'remove' ? 'X' : i + 1}</em></button>`; };
   const list = GROUPS.find(g => g[0] === buildGroup)[2].map(k => PIECES.find(p => p.k === k));
@@ -2349,7 +2420,18 @@ function renderBuild() { // three groups of pieces, with Remove always at the en
   }
 }
 function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][0]); }
-$('#buildbar').addEventListener('click', e => { if (e.target.closest('[data-done]')) { toggleBuild(false); return; } const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
+let kitMessage,kitButton;
+function kitHint(ok=buildOk()){
+  const hint=ok?(kitPlan==='fire' && fires.length>=4?'Replaces oldest fire':kitPlan==='bed' && bed && !bed.gone?'Old bedroll returns to bag':targetTile?'Spot selected · drag to look':'Tap the ground to aim'):buildWhy;
+  const node=kitMessage;
+  if(node.textContent!==hint)node.textContent=hint;
+  const btn=kitButton;
+  if(btn.disabled===!!ok)btn.disabled=!ok;
+}
+$('#buildbar').addEventListener('click', e => {
+  if(kitPlan && e.target.closest('[data-face]')){targetTile=null;kitHint();return;}
+  if(e.target.closest('[data-setkit]')){confirmKit();return;}
+ if (e.target.closest('[data-done]')) { toggleBuild(false); return; } const g = e.target.closest('[data-group]'); if (g) { setGroup(g.dataset.group); return; } const b = e.target.closest('[data-piece]'); if (b) setPiece(b.dataset.piece); });
 /* chests: tap a stack to move it between your bag and the chest */
 let chestOpen = null, sleeping = false, transfer = 'all';
 function closeChest() { chestOpen = null; $('#chestbox').classList.remove('open'); }
@@ -3309,7 +3391,7 @@ const STORY = [
     beat: "Ilsa found me on a plaza bench forty days after launch. My strength changed even though the reader couldn’t find my name." },
   { id: 's2', ch: 2, from: 'bram', title: "A Nail by the Door", n: 2, val: () => (fires.length ? 1 : 0) + (homeBed() ? 1 : 0), goal: 'Light a campfire and set down a bed', xp: 50, gift: [['wood', 6], ['hide', 2]],
     offer: "That’s Ilsa’s pin. I made two. Can’t picture who got the other one. Every time we fall here, we wake with a little less of home. Give yourself a place to wake up.",
-    wait: "Craft a fire in your backpack. Build a workbench, then put a bed near it. Keep both on this floor.",
+    wait: "Craft a campfire and bedroll. Place both from your backpack. Keep both on this floor.",
     done: "Look at that nail above your bed. I used to hang a schoolbag on one just like it. Funny, I’d forgotten there was a child.",
     sys: "Anchor recorded. The smell of pencil shavings survives.",
     beat: "Bram showed me how to anchor myself with a bed and fire. Building mine brought back a scrap of his own home." },
@@ -4098,6 +4180,14 @@ const fieldPanel=fieldKit({P,names:ITEM_NAMES,icons:ICON_URL,materials:MATERIALS
   collect:collectGround,quantity:findQuantity,route:scoutStreet,scrap:scrapPart,trunk:reachableCargo,day:()=>clock.day,life:()=>LIFE.needs(),
   weather:()=>G3.indoor?'Under shelter':rinsing()?'Rain · rinses grime up to 60%':P.car?'Inside vehicle':clock.rain?'Sheltered from rain':clock.night?'Night watch':'Daylight',
   save,sfx,refresh:top=>{if(top)$('#tabbody').scrollTop=0;renderInv();renderBag();}});
+function kitCards(ids){
+  if(!ids.length)return '';
+  const notes={fire:'Warmth & cooking',bed:'Wake-up point',wall:'Blocks passage',bandage:'Restore up to 40 HP'};
+  return `<section class="kitShelf"><header>Field kit <span>${ids.reduce((n,id)=>n+packed(id),0)} packed</span></header>
+    ${ids.map(id=>`<button data-kit="${id}" ${id==='bandage' && P.hp>=P.maxHp?'disabled':''}>${img(id)}
+      <span><b>${kitName(id)} <i>×${packed(id)}</i></b><small>${notes[id]}</small></span>
+      <strong>${id==='bandage'?P.hp>=P.maxHp?'Full HP':'Use':'Place'}</strong></button>`).join('')}</section>`;
+}
 function toggleBag(open) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
@@ -4179,13 +4269,17 @@ const MENU = {
     </div></div>`;
   },
   items() {
-    const kinds = ITEMS.filter(k => P.inv[k] > 0).length;
-    const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['food','Food'],['parts','Materials'],['field','Field']]);
+    const kits=kitIds.filter(id=>packed(id)>0);
+    const kinds = ITEMS.filter(k => P.inv[k] > 0).length+kits.length;
+    const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['kit','Kit'],['food','Food'],['parts','Materials'],['field','Field']]);
     if(bagView==='field')return tabs+fieldPanel.view();
+    const kit=kitCards(kits);
+    if(bagView==='kit')return tabs+(kit || '<div class="empty-note">Make a field kit to carry it here.</div>')+
+      '<button class="kitLink" data-recipe="fire">Craft field supplies <b>›</b></button>';
     const order = ITEMS.filter(k => bagView === 'all' || (bagView === 'held' ? P.inv[k]>0 : bagView === 'food' ? FOOD[k] : RECIPES.some(r=>r.cost[k]))).sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
     if (!order.includes(itemSel)) itemSel = order[0] || null;
     const tiles = order.map(k => `<button class="itile r${ITEM_TIER[k] || 1} ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''}" data-item="${k}">${img(k)}<span>${P.stats.fieldNotes?.stars?.[k]?'★ ':''}${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
-    let det = '<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
+    let det = kits.length?'':'<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
       const uses = RECIPES.filter(r=>r.cost[itemSel] && !r.once?.());
@@ -4196,7 +4290,7 @@ const MENU = {
       <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button><button data-field="star/${itemSel}" aria-pressed="${!!P.stats.fieldNotes?.stars?.[itemSel]}">${P.stats.fieldNotes?.stars?.[itemSel]?'★ Starred':'☆ Star'}</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
-    return `${tabs}${recipeCard()}${det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
+    return `${tabs}${bagView==='all'||bagView==='held'?kit:''}${recipeCard()}${!order.length && kits.length?'':det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -4225,11 +4319,12 @@ const MENU = {
     const tiles = list.map(r => `<button class="ctile ${st(r)} ${r.id === craftSel ? 'on' : ''}" data-rsel="${r.id}">${img(RECIPE_ICON[r.id])}<span>${r.name}</span><i></i></button>`).join('');
     let det = '<div class="empty-note">Nothing here yet. Gather more and check back.</div>';
     const r = list.find(x => x.id === craftSel);
-    if (r) { const s2 = st(r), many = !r.once && !['fire', 'wall', 'bed'].includes(r.id), max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
+    if (r) { const s2 = st(r), many = !r.once, max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
       const mats = Object.entries(r.cost).map(([k, v]) => `<button data-part="${k}" class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></button>`).join('');
       det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Field kit' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
+        ${kitIds.includes(r.id)?`<button class="kitLink" data-openkit="1">Backpack · ${packed(r.id)} stored <b>${packed(r.id)?r.id==='bandage'?'Use later':'Place later':'View'} ›</b></button>`:''}
         <div class="sec">Materials ${s2==='done'?'':`<button data-plan="${r.id}" aria-pressed="${P.stats.recipe===r.id}">${P.stats.recipe===r.id?'Unpin':'Pin to tasks'}</button>`}</div><div class="mats">${mats}</div>
-        <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : 'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
+        <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : kitIds.includes(r.id)?'Craft & store':'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
     return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Field')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
   },
   feats() {
@@ -4290,6 +4385,17 @@ $('#tabbody').addEventListener('click', e => {
   const b = t.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if(d.openkit){bagView='kit';setTab('items');return;}
+  if(d.kit){
+    if(!kitIds.includes(d.kit) || !packed(d.kit) || P.dead)return;
+    if(d.kit==='bandage'){
+      if(P.hp>=P.maxHp)return;
+      const heal=Math.min(P.maxHp-P.hp,40);
+      P.hp+=heal;pack('bandage',-1);sfx('ui');renderBag();save();
+      toast('Bandaged · +'+Math.round(heal)+' HP');
+    }else beginKit(d.kit);
+    return;
+  }
   if(d.field){fieldPanel.click(d.field);return;}
   if (d.view) {
     if (d.view === 'items') bagView = d.value;
@@ -4349,7 +4455,13 @@ $('#tabbody').addEventListener('click', e => {
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
   const rs = t.closest('[data-rsel]'); if (rs) { craftSel = rs.dataset.rsel; sfx('ui'); renderBag(); return; }
-  const cr = t.closest('[data-craft]'); if (cr) { const r = RECIPES.find(x => x.id === cr.dataset.craft); for (let n = +(cr.dataset.n || 1); n > 0 && r && canCraft(r); n--) craft(r.id); return; }
+  const cr=t.closest('[data-craft]');
+  if(cr){
+    const id=cr.dataset.craft, n=clamp(parseInt(cr.dataset.n,10)||1,1,5);
+    if(kitIds.includes(id))craft(id,n);
+    else for(let i=0;i<n;i++)craft(id);
+    return;
+  }
   const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
   const sb = t.closest('[data-slot]'); if (sb) { // put an art on button 1, 2 or 3, swapping with whatever was there
     const i = +sb.dataset.slot, id = sb.dataset.id, was = P.slots.indexOf(id);
@@ -4698,9 +4810,12 @@ function update(dt) {
     }
     reloadTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
-    if (buildOn) { // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
-      const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
-      if (trailQ && Math.hypot(P.x - trailQ.tx * T - 8, P.y - trailQ.ty * T - 12) > 12.5) { trailTile = { tx: trailQ.tx, ty: trailQ.ty, x: trailQ.tx * T + 8, y: trailQ.ty * T + 12 }; if (buildOk()) buildPlace(); trailTile = trailQ = null; } }
+    if (buildOn) {
+      if(!kitPlan){ // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
+        const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
+        if (trailQ && Math.hypot(P.x - trailQ.tx * T - 8, P.y - trailQ.ty * T - 12) > 12.5) { trailTile = { tx: trailQ.tx, ty: trailQ.ty, x: trailQ.tx * T + 8, y: trailQ.ty * T + 12 }; if (buildOk()) buildPlace(); trailTile = trailQ = null; }
+      }
+    }
     else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, !curW().gun && !P.riding)) P.buf = 0; // holding: a charged attack builds
     else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
@@ -4988,6 +5103,7 @@ function draw() {
       ux.lineWidth = 3.2 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.55)'; ux.beginPath(); ux.arc(cx, cy, R, 0, 7); ux.stroke();
       ux.strokeStyle = k < 0.25 ? (Math.sin(time * 16) > 0 ? '#ff5a7a' : '#ff9aae') : '#5fe0c8'; ux.beginPath(); ux.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; } }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y, 24), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
+  if(kitPlan && !r3)kitHint();
   if (buildOn && !P.dead && buildWhy) { const t = buildTile(), [x, y] = toS(t.x, t.y, 26); if (buildWhy.trim()) label(x, y, buildWhy, '#ff8a8a', 10); } // why the piece will not go there
   // floating HP bars over nearby foes, and a cursor over the one you are fighting
   let tg = P.art && P.art.tgt && !P.art.tgt.boss && !P.art.tgt.dead ? P.art.tgt : P.target && !P.target.dead ? P.target : null;
@@ -5164,6 +5280,18 @@ $('#journal').addEventListener('click', e => { const t = e.target;
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
 $('#quest').addEventListener('click', () => openJournal('tasks'));
+const focusButton=$('#bFocus');
+function focusHud(active){
+  document.body.classList.toggle('hudFocus',active);
+  focusButton.setAttribute('aria-pressed',String(active));
+}
+try{focusHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
+focusButton.addEventListener('click',()=>{
+  const active=!document.body.classList.contains('hudFocus');
+  focusHud(active);
+  try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
+  toast(active?'Focus HUD · tap again to restore':'Full HUD');
+});
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
 const pedalPointers = new Map();
 function resetPedals() {
@@ -6685,7 +6813,7 @@ const G3 = {
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
   interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
-  get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty,
+  get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty, moveSide,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
   get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
@@ -6696,7 +6824,13 @@ const G3 = {
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
-  get build() { return buildOn && !P.dead ? { t: buildTile(), ok: buildOk(), piece: buildPiece } : null; } };
+  get building(){return buildOn && !P.dead;},
+  get build() {
+    if(!this.building)return null;
+    const ok=buildOk();
+    if(kitPlan)kitHint(ok);
+    return {t:ok || buildTile(),ok,piece:kitPlan || buildPiece};
+  } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
 { const tips = ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];

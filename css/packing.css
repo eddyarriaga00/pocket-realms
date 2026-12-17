@@ -1,0 +1,44 @@
+.hudTools { display:flex; gap:5px; align-items:center }
+#bFocus {
+  display:grid; place-items:center; pointer-events:auto; width:42px; height:42px; padding:0;
+  border-radius:15px; color:#f2f9ff; border:1px solid #ffffff42; background:#0b1935db;
+}
+#bFocus[aria-pressed=true] { color:#102340; background:#87f4dc }
+body.phone-on #bFocus { visibility:hidden }
+body.hudFocus :is(#quest,#party,#heroes,#chat,#zoomPill,#inv),
+body.kitPlan :is(#btns,#quest,#chat,#party,#heroes,#zoomPill,#hotbar,#inv) { display:none!important }
+@media (pointer:coarse) and (orientation:portrait) {
+  body.r3d .tr { gap:6px }
+  body.r3d #chat > :nth-last-child(n+3) { display:none }
+}
+#tabbody .kitShelf { margin:10px 0; display:grid; gap:6px }
+#tabbody .kitShelf header, #tabbody .kitLink {
+  display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#c1fdf4;
+}
+#tabbody .kitShelf header span { font-size:12px; color:#b3c5de }
+#tabbody .kitShelf button, #tabbody .kitLink {
+  width:100%; padding:10px; border:1px solid #73e6df3b; background:#142d46;
+  border-radius:14px; text-align:left; min-height:44px; font:600 14px var(--soft);
+}
+#tabbody .kitLink { margin:6px 0 }
+#tabbody .kitShelf button { display:grid; grid-template-columns:32px 1fr auto; gap:10px; align-items:center; color:white }
+#tabbody .kitShelf small { display:block; color:#c2cfe6; margin-top:3px; font-size:12px }
+#tabbody .kitShelf i { font-style:normal; color:#9deeff }
+#tabbody .kitShelf strong { border-radius:10px; padding:7px 10px; background:#96f3de; color:#09253a }
+#tabbody .kitShelf button:disabled strong { background:#b9c6da }
+#tabbody .kitShelf img, #buildbar .kitHeading img { width:32px; height:32px; image-rendering:pixelated }
+body.r3d.kitPlan #buildbar {
+  left:calc(var(--sl) + 10px); right:calc(var(--sr) + 10px); margin-inline:auto;
+  width:auto; max-width:390px; bottom:calc(var(--sb) + 10px); transform:none;
+  padding:10px; gap:8px; color:white; background:#101c38f7;
+}
+#buildbar .kitHeading { display:grid; grid-template-columns:32px 1fr auto; align-items:center; gap:10px; font-size:15px }
+#buildbar #kitHint { display:block; font-size:12px; margin-top:3px; color:#c8daf4 }
+#buildbar .kitActions { display:grid; grid-template-columns:2fr 3fr; gap:8px }
+body.kitPlan #buildbar button {
+  width:auto; height:auto; min-height:44px; padding:6px 10px; border-radius:13px;
+  background:#253759; border:1px solid #ffffff20; color:white; font:700 14px var(--soft);
+}
+body.kitPlan #buildbar [data-setkit] { background:#90f4da; color:#0c263b }
+body.kitPlan #buildbar [data-setkit]:disabled { background:#394561; color:#bac3d4 }
+body.kitPlan #banner { display:none!important }

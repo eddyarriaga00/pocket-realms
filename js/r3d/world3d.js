@@ -2098,7 +2098,7 @@ export async function createR3D(G) {
     const P = G.P, pk = Math.floor(P.x / TS) + ',' + Math.floor((P.y - 3) / TS), live = new Set(G.rooms);
     for (const [r, m] of roofs) if (!live.has(r)) { roofG.remove(m); m.geometry.dispose(); m.material.dispose(); roofs.delete(r); }
     for (const r of G.rooms) { let m = roofs.get(r); if (!m) { m = roofMesh(r); roofs.set(r, m); roofG.add(m); }
-      const inside = r.tiles.has(pk) || !!G.build; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); m.visible = r.a > 0.02; m.material.opacity = r.a; m.material.depthWrite = r.a > 0.9; m.castShadow = r.a > 0.5; }
+      const inside = r.tiles.has(pk) || G.building; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); m.visible = r.a > 0.02; m.material.opacity = r.a; m.material.depthWrite = r.a > 0.9; m.castShadow = r.a > 0.5; }
   }
   // things made for hands, not for the landscape, are sized to the people who use them
   const HAND = { cache: 0.62, fire: 0.7, well: 0.78, stall: 0.8, qboard: 0.8, bell: 0.8, lamppost: 0.85, grave: 0.7, bed: 0.72, hbed: 0.72, chest: 0.66, torch: 0.72, lamp: 0.72, table: 0.72, chair: 0.7, bench: 0.72, furnace: 0.78, sign: 0.72, plant: 0.7, shelf: 0.75, statue: 0.8, trophyH: 0.75, trophyS: 0.75, vent: 0.8 };
@@ -2627,7 +2627,7 @@ export async function createR3D(G) {
   const pTracer = pool(() => new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1).translate(0, 0, 0.5), bm('#fff0e6', true))), _ta = new T.Vector3(), _tb = new T.Vector3();
   const pBolt = pool(() => { const g = new T.Group(); for (let i = 0; i < 6; i++) g.add(new T.Mesh(new T.BoxGeometry(0.12, 5.2, 0.12).translate(0, 2.6, 0), bm('#e6f4ff', true))); return g; });
   const ghostMat = new T.MeshBasicMaterial({ color: '#c8ffe0', transparent: true, opacity: 0.6, depthWrite: false }), ghosts = {}; let ghostCur = null;
-  function ghostFor(piece) { if (ghosts[piece] !== undefined) return ghosts[piece]; let g = null; try { g = buildStruct({ piece, type: 'wall', x: 0, y: 0, ghost: true }, G); if (g) { g.traverse(m => { if (m.isMesh) { m.material = ghostMat; m.castShadow = false; m.receiveShadow = false; } else if (m.isLight) m.visible = false; }); g.visible = false; fx.add(g); } } catch (e) { g = null; } return ghosts[piece] = g || null; }
+  function ghostFor(piece) { if (ghosts[piece] !== undefined) return ghosts[piece]; let g = null; try { const camp=piece==='bed'||piece==='fire'; g = buildStruct({ piece:camp?undefined:piece, type:camp?piece:'wall', x: 0, y: 0, ghost: true }, G); if (g) { g.traverse(m => { if (m.isMesh) { m.material = ghostMat; m.castShadow = false; m.receiveShadow = false; } else if (m.isLight) m.visible = false; }); g.visible = false; fx.add(g); } } catch (e) { g = null; } return ghosts[piece] = g || null; }
   const ghostBox = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), bm('#5fe08a')); ghostBox.visible = false; fx.add(ghostBox);
   const targetRing = new T.Mesh(G_RING, bm('#ff4a5a')); targetRing.visible = false; fx.add(targetRing);
   // sparks, dust, fireflies and weather are points
@@ -2950,7 +2950,7 @@ export async function createR3D(G) {
     if (now) { cam.yaw += yy; cam.pitch = clamp(cam.pitch + pp, CAM_PMIN, CAM_PMAX); } else { cam.pY += yy; cam.pP = clamp(cam.pP + pp, CAM_PMIN - cam.pitch, CAM_PMAX - cam.pitch); }
     cam.manualAt = performance.now(); cam.follow = 0; cam.yawTo = null; cam.pitchTo = null; return yy;
   }
-  addEventListener('mousedown', e => { if (locked() || !freeTarget(e) || (e.button === 0 && G.build)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
+  addEventListener('mousedown', e => { if (locked() || !freeTarget(e) || (e.button === 0 && G.building)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
   addEventListener('mousemove', e => {
     if (locked()) { look(e.movementX || 0, e.movementY || 0, 0.0024, true); return; } // mouse look: raw and instant, like any PC game
     if (!cam.drag || !e.buttons) { cam.drag = null; return; } const dx = e.clientX - cam.drag.x, dy = e.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = e.clientX; cam.drag.y = e.clientY; if (cam.moved > 4) look(dx, dy, 0.006);
@@ -2962,7 +2962,7 @@ export async function createR3D(G) {
   cv.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.distT = clamp(cam.distT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), ZMIN, ZMAX); zSave(); }, { passive: true }); // eased, and in proportion to the scroll
   // touch: drag on the look side (right, or left in the left-handed layout) to look, pinch there to zoom, double-tap to swing the view behind you
-  const lookSide = tc => tc.target === cv && (G.lefty && G.lefty() ? tc.clientX < innerWidth * 0.5 : tc.clientX > innerWidth * 0.5), pinchOf = e => { const a = [...e.touches].filter(lookSide); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
+  const lookSide = tc => tc.target === cv && (G.moveSide ? !G.moveSide(tc.clientX,tc.clientY) : G.lefty && G.lefty() ? tc.clientX < innerWidth * 0.5 : tc.clientX > innerWidth * 0.5), pinchOf = e => { const a = [...e.touches].filter(lookSide); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
   addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.distT }; cam.tid = null; cam.drag = null; cam.spin = 0; return; }
     for (const tc of e.changedTouches) if (cam.tid === null && lookSide(tc)) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; cam.spin = 0; cam.vY = 0; cam.lt = e.timeStamp; } }, { passive: true }); // a finger down catches a spinning view
   addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) { cam.dist = cam.distT = clamp(cam.pinch.dist * cam.pinch.d / pd, ZMIN, ZMAX); zSave(); } return; }

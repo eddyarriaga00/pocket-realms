@@ -49,6 +49,7 @@
 <link rel="stylesheet" href="css/dashboard.css">
 <link rel="stylesheet" href="css/city.css">
 <link rel="stylesheet" href="css/kitbag.css">
+<link rel="stylesheet" href="css/packing.css">
 </head>
 <body class="r3d">
 <div id="boot" aria-live="polite">
@@ -100,7 +101,10 @@
   <div class="tr">
     <div class="miniwrap"><canvas id="mini" width="172" height="172" aria-label="Map"></canvas><i class="ntick" aria-hidden="true">N</i></div>
     <div id="wanted" hidden aria-label="Wanted level"></div>
-    <button id="bPhone" aria-label="Phone (P): map, messages, backpack, build, settings"><span class="pic"></span><em class="dot" aria-hidden="true"></em></button>
+    <div class="hudTools">
+      <button id="bFocus" aria-label="Focus HUD" aria-pressed="false" title="Focus HUD"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button id="bPhone" aria-label="Phone (P): map, messages, backpack, build, settings"><span class="pic"></span><em class="dot" aria-hidden="true"></em></button>
+    </div>
     <div id="heroes" hidden aria-label="Party: tap a hero to swap (` key)"></div>
     <button id="who" hidden>● 1 here</button>
   </div>
@@ -248,12 +252,14 @@
     <nav><button data-back>‹ Back</button><small>Field guide</small></nav>
     <h2>How to play</h2>
     <table>
-      <tr><td>Move</td><td>drag on the left side; push to the rim, or tap Sprint, to run</td></tr>
+      <tr><td>Move</td><td>Drag at the bottom left. Push to the rim or tap Sprint to run. Left-handed mode moves the stick to the right.</td></tr>
       <tr><td>Drive</td><td>Steer with the stick. Hold Gas or Boost, Brake to stop, keep holding to reverse. Adjust steering in Settings. On a standard gamepad use RT for gas and LT to brake.</td></tr>
       <tr><td>GPS</td><td>Gold arrows follow quests. Mint arrows lead to your pin. GPS switches automatically when you get in or out of a vehicle.</td></tr>
       <tr><td>Coast</td><td>Choose Coast on the map. Visit all eight beacons for stamps and XP. Walk up to a waypoint to unlock fast travel.</td></tr>
       <tr><td>Friends</td><td>Socialize, swap numbers, then open Texts to start a conversation or arrange a meetup.</td></tr>
-      <tr><td>Look</td><td>drag on the right side, pinch to zoom, double-tap to look ahead</td></tr>
+      <tr><td>Look</td><td>Drag above the stick on either side or anywhere on the opposite side. Pinch to zoom or double-tap to look ahead.</td></tr>
+      <tr><td>Focus HUD</td><td>Tap the frame beside the phone to hide extra panels. Tap again to restore them.</td></tr>
+      <tr><td>Field kit</td><td>Craft supplies, then open Backpack → Kit. Choose Place and tap the ground to preview. Green means you can confirm with Place here. Cancel keeps the item.</td></tr>
       <tr><td>Attack</td><td>tap or hold the big round button</td></tr>
       <tr><td>Skills</td><td>the three buttons in the arc; Burst when its ring is full</td></tr>
       <tr><td>Dash, jump</td><td>the buttons beside Attack</td></tr>
