@@ -2713,19 +2713,31 @@ export async function createR3D(G) {
       const r = s * (0.95 + Math.sin(e.t * 3) * 0.03); m.position.set(x, y + s * 0.5, z); m.scale.setScalar(r); m.rotation.y = e.t * 0.6; }
     if (e.frozen > 0) { let m = ices[iceN]; if (!m) { m = new T.Mesh(iceGeo, iceMat); scene.add(m); ices.push(m); } iceN++; m.visible = true; m.position.set(x, y + s * 0.45, z); m.scale.set(s * 1.1, s * 0.95, s * 1.1); m.rotation.y = e.x * 0.1; }
   }
+  let rimeFactory,rimePending=false,rimeRetry=0;
+  function warmRime(){
+    if(rimeFactory||rimePending||performance.now()<rimeRetry)return;
+    rimePending=true;
+    import('./bound.js').then(m=>m.loadRime()).then(create=>{rimeFactory=create}).catch(()=>{
+      rimeRetry=performance.now()+10000;
+    }).finally(()=>{rimePending=false});
+  }
   function creatures(dt, t) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
     for (const e of G.enemies) {
       if (e.dead || e.wb || e.wbPart || e.kind === 'thug') continue;
       const bound=e.forestShade&&e.kind==='shade'&&boundFactory;
       // A slow connection may have put the fallback on screen first.
-      const previous=bound&&beasts.get(e);
-      if(previous&&previous.cr.root.name!=='BoundShade'){
+      const v=G.eVar?G.eVar(e):null;
+      const wolf=e.kind==='wolf'&&!v&&!tint.wolf;
+      if(wolf&&!rimeFactory&&Math.abs(e.x-G.P.x)+Math.abs(e.y-G.P.y)<24*TS)warmRime();
+      const detailed=bound||(wolf&&rimeFactory);
+      const previous=detailed&&beasts.get(e);
+      if(previous&&previous.cr.root.name!==(wolf?'RimeWolf':'BoundShade')){
         scene.remove(previous.outer);
         for(const material of previous.cr.mats)material.dispose();
         beasts.delete(e);
       }
-      const mk=bound||CREATURE[e.kind]||CREATURE.slime, v=G.eVar?G.eVar(e):null;
+      const mk=detailed||CREATURE[e.kind]||CREATURE.slime;
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
       const aim=bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
       beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale,fade:e.fade,yaw:aim});
@@ -3348,6 +3360,7 @@ export async function createR3D(G) {
     // Warm the boss while the player reads the cottage scene. Saved games
     // may resume directly in combat. Scenery never waits on this request.
     const chapter=G.P.stats.lostForest;
+    if(clearing.visible&&chapter?.step>=6&&chapter.step<=7&&!rimeFactory)warmRime();
     if(clearing.visible&&chapter?.step>=2&&chapter.step<=3&&!chapter.defeated&&
        !boundFactory&&!boundPending&&performance.now()>boundRetry){
       boundPending=true;

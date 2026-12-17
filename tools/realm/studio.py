@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from typing import Literal
 
 root=Path(__file__).resolve().parents[2]
-assets=('cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','snowhare','cast','still','spring','chimes','resin','loom','knight')
+assets=('cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','snowhare','cast','still','spring','chimes','resin','loom','knight')
 server=FastMCP('Eclipse Atelier')
 
 @server.tool()
@@ -24,7 +24,7 @@ def render_realm(asset:str)->str:
         env=os.environ.copy()
         if asset=='knight':env['REALM_KNIGHT_STAGE']=str(staged)
         result=subprocess.run(['blender','-b','--factory-startup','--python-exit-code','1','-P',
-             'tools/realm/knight.py' if asset=='knight' else 'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill','bound','snowhare') else 'tools/realm/model.py','--',asset],cwd=root,env=env,capture_output=True,text=True,timeout=480)
+             'tools/realm/knight.py' if asset=='knight' else 'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill','bound','rime','snowhare') else 'tools/realm/model.py','--',asset],cwd=root,env=env,capture_output=True,text=True,timeout=480)
         if result.returncode:
             raise RuntimeError((result.stdout+result.stderr)[-1200:])
         if asset=='knight':

@@ -10,11 +10,12 @@ const assert=require('node:assert/strict');
    p.on('pageerror',e=>errors.push(e.message));
    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/tools/knight.html?capture');
    await p.waitForFunction(()=>window.knight);
-   const stats=await p.evaluate(async()=>{
+   const wolf=process.argv.includes('--wolf');
+   const stats=await p.evaluate(async wolf=>{
      const T=await import('three');
-     const {loadBound}=await import('../js/r3d/bound.js');
+     const {loadBound,loadRime}=await import('../js/r3d/bound.js');
      const {weaponModel}=await import('../js/r3d/character.js');
-     const make=await loadBound(),beast=make(),other=make(),sword=weaponModel('blade');
+     const make=await (wolf?loadRime():loadBound()),beast=make(),other=make(),sword=weaponModel('blade');
      if(other.mats[0]===beast.mats[0])throw Error('Shared hit flash');
      if(sword.geometry!==weaponModel('blade').geometry)throw Error('Duplicated blade');
      if(!sword.geometry.attributes.normal.array.every(Number.isFinite))throw Error('Invalid blade');
@@ -36,7 +37,7 @@ const assert=require('node:assert/strict');
          sword.rotation.y=-.21;
        }else{
          camera.position.set(side?6.15:.96,1.78,side?1.66:5.13);camera.lookAt(0,1.04,.18);
-         for(let i=0;i<30;i++)beast.tick({sw:sw?.035:0,sd:sd?.13:0},1/60,i/60,side?3:0);
+         for(let i=0;i<30;i++)beast.tick({state:sw?'crouch':sd?'lunge':'idle',st:sd?.18:.035,sw:sw?.035:0,sd:sd?.13:0},1/60,i/60,side?3:0);
        }
        renderer.render(scene,camera);
        beast.root.traverse(o=>{if(!o.matrixWorld.elements.every(Number.isFinite))throw Error('Bad pose')});
@@ -44,10 +45,10 @@ const assert=require('node:assert/strict');
      };
      const calls=show('idle'),triangles=renderer.info.render.triangles;
      return {calls,triangles,blade:show('blade')};
-   });
+   },wolf);
    for(const pose of ['idle','wind','leap','side','blade']){
      await p.evaluate(pose=>show(pose),pose);
-     await p.screenshot({path:'/tmp/realms-'+pose+'.png'});
+     await p.screenshot({path:(wolf?'/tmp/rime-':'/tmp/realms-')+pose+'.png'});
    }
    assert.deepEqual(errors,[]);
    assert.equal(stats.blade,1);

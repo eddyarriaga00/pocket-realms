@@ -1,17 +1,20 @@
-// Forest encounter only. A shared template owns the geometry. Each encounter
+// The bound shade and rime wolves share a joint layout. A shared template owns the geometry. Each encounter
 // gets two disposable materials so hit flashes and fading stay independent.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-export async function loadBound(){
-  const {scene}=await new GLTFLoader().loadAsync(new URL('../../models/eclipse/bound.glb',import.meta.url).href);
+export const loadBound=()=>loadBeast(false);
+export const loadRime=()=>loadBeast(true);
+async function loadBeast(wolf){
+  const {scene}=await new GLTFLoader().loadAsync(new URL(wolf?'../../models/eclipse/rime.glb':'../../models/eclipse/bound.glb',import.meta.url).href);
   const parts=['Mask','Embers','Tail','Withers','ForeL','ForeR','HindL','HindR'];
   for(const name of [...parts,...parts.slice(4).map(n=>n+'Paw')]){
-    if(!scene.getObjectByName(name)?.geometry?.attributes.color)throw Error('Missing bound shade part '+name);
+    if(!scene.getObjectByName(name)?.geometry?.attributes.color)throw Error('Missing beast part '+name);
   }
   return function makeBound(){
     const root=scene.clone();
-    root.name='BoundShade';
+    root.name=wolf?'RimeWolf':'BoundShade';
+    if(wolf)root.scale.setScalar(.72);
     const fur=new T.MeshPhongMaterial({vertexColors:true,specular:0x242337,shininess:15});
     // Filter fine coat detail out when it falls below one screen pixel.
     fur.onBeforeCompile=shader=>{
@@ -42,8 +45,9 @@ export async function loadBound(){
     const start=head.position.clone(),base=body.position.y;
     let phase=0,run=0,crouch=0;
     return {root,mats:[fur,eyes],tick(e,dt,t,speed){
-      const wind=e.sw>0?1-e.sw/.42:0;
-      const leap=e.sd>0?Math.sin(Math.PI*e.sd/.26):0;
+      // Follow combat's own timers so a hit cancels the anticipation pose.
+      const wind=wolf?(e.state==='crouch'?1-e.st/.45:0):(e.sw>0?1-e.sw/.42:0);
+      const leap=wolf?(e.state==='lunge'?Math.sin(Math.PI*e.st/.36):0):(e.sd>0?Math.sin(Math.PI*e.sd/.26):0);
       const ease=1-Math.exp(-dt*18);
       run+=(Math.min(1,speed*.38)-run)*ease;
       phase+=dt*(4+Math.min(12,speed*2.7));
@@ -56,6 +60,10 @@ export async function loadBound(){
       head.position.set(start.x,start.y+dip-.107*crouch,start.z-.142*crouch+.085*leap);
       head.rotation.x=.054*Math.sin(t*2.3)+.24*crouch-.175*leap;
       head.rotation.y=.058*Math.sin(t*2.08)*(1-run);
+      if(wolf){
+        tail.position.y=1.104+dip*.65;
+        head.rotation.x-=.12*crouch;
+      }
       tail.rotation.y=.33*Math.sin(t*2.1+run);
       tail.rotation.x=.12*Math.sin(t*3.2)-.27*crouch;
       eyes.emissiveIntensity=.33+2.45*wind;

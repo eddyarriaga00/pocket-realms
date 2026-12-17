@@ -177,6 +177,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
  assert.equal((await state())[2].age,15);await checkAge(15);
  await walk('s',7);await next(3);
  await p.locator('#forestScene button').nth(compact?0:1).tap();await next();
+ await p.waitForFunction(()=>[...__r3.beasts].some(([e,c])=>e.forestShade&&e.kind==='wolf'&&c.cr.root.name==='RimeWolf'&&c.outer.visible),null,{timeout:6000});
+ await p.screenshot({path:'/tmp/'+(process.env.PREFIX||'forest-')+'wolf.png',scale:'css'});
  await fightUntilScene(36);
  assert.equal((await state())[2].step,8);
  await next(3);await shot('rescue');
