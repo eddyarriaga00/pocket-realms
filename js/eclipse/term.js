@@ -50,6 +50,14 @@ export function termChapters(f){
       done:'Hold it over the stove. There, under the third berry. A folded page. “When the bell rings, count the voices.” Ilsa keeps a list of the people who went to that shrine. Ask her how many came back.',
       sys:'First leaf recovered. Listen between the notes.',
       beat:'Nettle recognised the violet script. A page inside the seal asked us to count voices in the shrine bell.'
+    },
+    s5:{
+      title:'Five Sets of Tracks',
+      offer:'Six of us lit the candles in Vigil Square. I came home carrying five empty bags. When the bell rings, the other five flames come back for a few seconds. At dusk, wolves walk the same route we did. Follow them outside the ward. I need to know where they stop.',
+      wait:'On the second night or later, hunt three rime wolves beyond the green boundary. Leave the bell alone unless you’re ready to face the Hollow.',
+      done:'The practice yard? Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
+      sys:'One route replaying. Five runners missing.',
+      beat:'Five candles answered the bell. Three rime wolves followed the old practice route to Corin’s post. Bram kept it.'
     }
   };
 }

@@ -39,8 +39,8 @@ export function initCuts(api) {
       { dur: 2.2, cam: 'low', a: 'street', b: 'hero', side: -1, line: { who: heroName(), text: line('home'), col: '#b6f7ea' }, on: () => { P.cutTalk = 1; } },
     ]),
     city: c => [ // first steps downtown
-      { dur: 3.4, cam: 'orbitHi', a: 'hero', b: 'hero', side: 1, title: { s: 'NOW ENTERING', b: 'Aozora Downtown', sub: 'Shops, jobs, cars, trouble. Your city now.' } },
-      { dur: 2.0, cam: 'close', a: 'ahead', b: 'hero', side: 1, line: { who: heroName(), text: line('city'), col: '#b6f7ea' }, on: () => { P.cutTalk = 1; } },
+      { dur: 3.4, cam: 'orbitHi', a: 'hero', b: 'hero', side: 1, title: P.stats.lostForest?.college ? {s:'AETHERIS',b:'Vigil Square',sub:'Six candles. Only one still burning.'} : { s: 'NOW ENTERING', b: 'Aozora Downtown', sub: 'Shops, jobs, cars, trouble. Your city now.' } },
+      { dur: 2.0, cam: 'close', a: 'ahead', b: 'hero', side: 1, line: { who: heroName(), text: P.stats.lostForest?.college?'That bell sounds like the one outside our cottage.':line('city'), col: '#b6f7ea' }, on: () => { P.cutTalk = 1; } },
     ],
     turf: c => [ // the last of a gang goes down
       { dur: 2.4, cam: 'orbit', a: 'hero', b: 'hero', side: 1, line: { who: heroName(), text: line('clear'), col: '#b6f7ea' }, title: { s: 'CRIMSON FANG', b: 'Turf Cleared', sub: c.sub || '' } },

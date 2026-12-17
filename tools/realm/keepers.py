@@ -158,6 +158,8 @@ elif kind=='snowhare':
         egg(.077*s,-.125,.466,.042,.04,.131,fur,s*.24)
         egg(.078*s,-.156,.465,.026,.016,.109,ear,s*.24)
         egg(.101*s,-.126,.567,.024,.026,.041,umber,s*.24)
+elif kind=='belfry':
+    exec(Path('tools/realm/belfry.py').read_text())
 elif kind=='rime':
     exec(Path('tools/realm/rime.py').read_text())
 elif kind=='bound':

@@ -168,7 +168,11 @@ export async function createR3D(G) {
       }
       c.geometry?.dispose();
     }
-    for (const [, m] of props) if (m) scene.remove(m); props.clear(); preload.length=0; structFog=-1; structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
+    for (const m of props.values()) if (m) {
+      m.userData.releaseVigil?.();
+      scene.remove(m);
+    }
+    props.clear(); preload.length=0; structFog=-1; structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
@@ -536,6 +540,7 @@ export async function createR3D(G) {
     function paint() {
       const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(lean ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28;
       cv.width = cv.height = W; const x = cv.getContext('2d');
+      const vigil=FL===1&&G.P.stats.lostForest?.campaign;
       const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
       for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
         if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
@@ -543,7 +548,8 @@ export async function createR3D(G) {
         else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
           const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
           for (let q = 0; q < 4; q++) { const sx = X + (q & 1) * PX / 2, sy = Y + (q >> 1) * PX / 2, d = Math.hypot(i + (q & 1) * 0.5 + 0.25 - C.si - 0.5, j + (q >> 1) * 0.5 + 0.25 - C.sj - 0.5), ring = Math.floor(d / 1.6);
-            x.fillStyle = edge ? '#68539d' : d < 1.2 ? '#ffab54' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
+            x.fillStyle = vigil ? (edge?'#403d4a':d<1.2?'#b48c5a':ring%2?'#837477':'#65717b')
+              : edge ? '#68539d' : d < 1.2 ? '#ffab54' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
         else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
       // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
       x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';
@@ -560,6 +566,24 @@ export async function createR3D(G) {
         mark(toX(C.si + sc + (sg < 0 ? -2.9 : 0.1)), toZ(C.sj + cc + sg * 3.15) - 2 * sp, PX * 2.8, 4 * sp); mark(toX(C.si + cc + sg * 3.15) - 2 * sp, toZ(C.sj + sc + (sg < 0 ? 0.1 : -2.9)), 4 * sp, PX * 2.8); }
       for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (!at(i, j) && !lt(i, j)) x.clearRect(a * PX, b * PX, PX, PX); } // paint only where there is pavement
       if (FL === 1) fallenBlossoms(x, C, PX, toX, toZ, at, lt);
+      // Inlay six copper lozenges in the existing street atlas, one per vigil candle.
+      if(vigil){
+        x.save();
+        x.translate(toX(C.si+.5),toZ(C.sj+.5));
+        x.scale(PX,PX);
+        for(const radius of [1.25,2.82,3.23]){
+          x.beginPath();x.arc(0,0,radius,0,Math.PI*2);
+          x.lineWidth=.115;x.strokeStyle='#393a47';x.stroke();
+          x.lineWidth=.053;x.strokeStyle='#dbb77e';x.stroke();
+        }
+        for(let i=0;i<6;i++){
+          x.beginPath();x.moveTo(0,2.43);x.lineTo(.31,3.02);x.lineTo(0,3.61);x.lineTo(-.31,3.02);x.closePath();
+          x.fillStyle=i?'#305458':'#81d3b8';x.fill();
+          x.strokeStyle='#d8aa69';x.lineWidth=.067;x.stroke();
+          x.rotate(Math.PI/3);
+        }
+        x.restore();
+      }
       // the plaza: a ring of darker stone round the shrine
       x.strokeStyle = 'rgba(70,80,100,0.25)'; x.lineWidth = PX * 0.3; x.beginPath(); x.arc(toX(C.si + 0.5), toZ(C.sj + 0.5), PX * 4.2, 0, 7); x.stroke();
     }
@@ -3689,7 +3713,7 @@ export async function createR3D(G) {
     effects(dt, t, nightK);
     guidance.draw(t, G.started && !G.indoor && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
-    // Use the register only during the first four field-book conversations.
+    // Use the register only during the first five field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.
     const castMember=G.registerScene&&chars.get(G.cine),heroRig=castMember&&chars.get(P);
     const mask=camera.layers.mask;

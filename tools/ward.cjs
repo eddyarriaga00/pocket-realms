@@ -11,9 +11,10 @@ const { chromium } = require('playwright');
       const res = await r.fetch();
       await r.fulfill({response:res, body:await res.text() + '\nbeginJourney();window.testWard={update,warded,cityGuard,updateEnemies,wildHit,echoAct,echoTick,openTalk,closeTalk,recordHunt,markOf,closePhone,dash,summonBoss,updateClock,get boss(){return boss}};'});
     });
+    // The city ward and Echo tests start at the pre-Eclipse city spawn.
+    await require('./legacy-slot.cjs')(p);
     await p.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html?nodive',{waitUntil:'domcontentloaded'});
     await p.click('#tapGo');
-    await p.click('#enter');
     await p.waitForFunction(()=>!!window.testWard);
     console.log(await p.evaluate(() => {
       const g = window.__game, w = window.testWard, { P, BRAWL } = g;

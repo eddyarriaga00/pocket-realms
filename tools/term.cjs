@@ -112,6 +112,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.screenshot({path:'/tmp/term-nettle-'+entry+'.png'});
    await p.tap('#talkBtns [data-talk=shop]');
    await p.tap('#talkBtns [data-talk=back]');
+   await p.tap('#cineSkip');
+   await p.tap('#talkBtns [data-talk=bye]');
+   await p.waitForSelector('#talk.open',{state:'detached'});
+   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.evaluate(()=>{termTest.next('s4');termTest.visit('ilsa')});
+   await p.waitForFunction(()=>__game.cineS?.q==='s5'&&__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2)&&__r3.cineDbg().cineK>.9);
+   await p.tap('#cineSkip');
+   await p.waitForTimeout(500);
+   await p.screenshot({path:'/tmp/term-vigil-'+entry+'.png'});
    assert.deepEqual(errors,[]);
    await p.close();console.log(entry,'passed');
   }

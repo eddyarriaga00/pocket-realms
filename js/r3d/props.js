@@ -278,7 +278,7 @@ const modern = {
     const bea = grp(cyl(0.14, 0.14, 0.18, gm('#ff2a48'), 0, 0, 0, 10), box(0.3, 0.05, 0.06, gm('#ffffff'), 0.1, 0, 0)); bea.position.y = 2.62;
     const g = grp(cyl(0.18, 0.22, 0.14, STEEL, 0, 0.07, 0, 8), cyl(0.05, 0.06, 2.5, STEEL_L, 0, 1.3, 0, 8), bea);
     for (const a of [0, 2.1, 4.2]) { const h = cone(0.14, 0.32, STEEL, Math.sin(a) * 0.16, 2.2, Math.cos(a) * 0.16, 10); h.rotation.set(Math.PI / 2, 0, 0); h.rotation.y = a; const p = grp(h); g.add(p); }
-    g.userData.tick = (t, ob) => { bea.rotation.y = ob.ring > 0 ? t * 12 : t * 0.6; }; return g; },
+    g.userData.tick = (t, ob) => { bea.rotation.y = t-(ob.rangAt??-10)<3 ? t * 12 : t * 0.6; }; return g; },
   kiosk() { // the job board: a lit city totem with live job cards on its screen
     const scr = new T.Mesh(new T.PlaneGeometry(0.86, 1.3), new T.MeshBasicMaterial({ map: screenTex() })); scr.position.set(0, 1.35, 0.13);
     const back = scr.clone(); back.rotation.y = Math.PI; back.position.z = -0.13;
@@ -363,7 +363,7 @@ export const STRUCT = {
     const jet = g.children[g.children.length - 1]; g.userData.tick = t => { jet.scale.y = 1 + Math.sin(t * 7) * 0.25; }; return g; }
     const g = grp(cyl(0.62, 0.66, 0.6, STONE_C, 0, 0.3, 0, 10), cyl(0.5, 0.5, 0.05, gm('#5fb7e8'), 0, 0.55, 0, 10), cone(0.85, 0.5, tm('#3f8fe0'), 0, 2.05, 0, 4)); for (const sx of [-1, 1]) g.add(box(0.09, 1.5, 0.09, WOOD_D, sx * 0.55, 1.05, 0)); g.add(cyl(0.05, 0.05, 1.2, WOOD, 0, 1.6, 0, 6)); g.children[g.children.length - 1].rotation.z = Math.PI / 2; g.add(box(0.2, 0.22, 0.2, WOOD, 0, 1.15, 0)); return g; },
   shrine(o, G) {
-    if ((G.FLOOR || 1) === 1) return modern.beacon(G);
+    if ((G.FLOOR || 1) === 1 && !G.P?.stats?.lostForest?.campaign) return modern.beacon(G);
     const col = G.FLOOR === 2 ? '#ffb347' : G.FLOOR === 5 ? '#ffd88a' : '#7be08f';
     const cry = mesh(new T.OctahedronGeometry(0.34, 0), gm(col, 0.92), 0, 1.75, 0); cry.scale.y = 1.7;
     const halo = mesh(new T.OctahedronGeometry(0.5, 0), gm(col, 0.22, true), 0, 1.75, 0); halo.scale.y = 1.7;
@@ -373,23 +373,24 @@ export const STRUCT = {
     g.userData.light = () => [col, 5, 1.6, 9]; return g;
   },
   gate(o, G) {
-    if ((G.FLOOR || 1) === 1) return modern.gate(G);
+    if ((G.FLOOR || 1) === 1 && !G.P?.stats?.lostForest?.campaign) return modern.gate(G);
     const g = grp(), col = G.FLOOR === 2 ? '#ffb347' : '#b9a0ff';
     for (const s of [-1, 1]) { g.add(box(0.5, 2.5, 0.55, STONE_C, s * 1.0, 1.25, 0)); g.add(box(0.62, 0.22, 0.66, STONE_L, s * 1.0, 0.11, 0)); g.add(box(0.6, 0.18, 0.64, STONE_L, s * 1.0, 2.5, 0)); g.add(box(0.1, 0.6, 0.02, gm(col), s * 1.0, 1.5, 0.29)); }
     g.add(box(2.9, 0.42, 0.6, STONE_D, 0, 2.82, 0)); g.add(box(1.2, 0.3, 0.5, STONE_C, 0, 3.15, 0)); g.add(rot(box(0.3, 0.3, 0.06, gm(col), 0, 2.82, 0.31), 0, 0, 0.785));
     const disc = mesh(new T.CircleGeometry(0.98, 24), gm(col, 0.5, true), 0, 1.38, 0); disc.scale.y = 1.25; disc.material.side = T.DoubleSide;
     const sw = mesh(new T.RingGeometry(0.3, 0.8, 20, 1, 0, 4.4), gm('#ffffff', 0.5, true), 0, 1.38, 0.02); sw.material.side = T.DoubleSide; g.add(disc, sw);
     g.userData.tick = t => { const on = G.gateOpen(); disc.visible = sw.visible = on; sw.rotation.z = -t * 2; disc.material.opacity = 0.4 + Math.sin(t * 3) * 0.12; };
+    if(G.FLOOR===1)g.userData.portal=[disc,sw];
     g.userData.light = () => G.gateOpen() ? [col, 5, 1.4, 8] : null; return g;
   },
   bell(o, G) {
-    if (G && (G.FLOOR || 1) === 1) return modern.siren();
+    if (G && (G.FLOOR || 1) === 1 && !G.P?.stats?.lostForest?.campaign) return modern.siren();
     const bell = grp(mesh(new T.LatheGeometry([[0, 0.42], [0.1, 0.4], [0.16, 0.3], [0.2, 0.12], [0.3, 0], [0.26, 0]].map(([x, y]) => new T.Vector2(x, y)), 12), tm(GOLD, { side: T.DoubleSide })), sph(0.06, IRON, 0, 0, 0, 8, 6)); bell.position.y = 1.15;
     const g = grp(box(0.14, 1.8, 0.14, WOOD_D, -0.5, 0.9, 0), box(0.14, 1.8, 0.14, WOOD_D, 0.5, 0.9, 0), box(1.3, 0.14, 0.18, WOOD, 0, 1.78, 0), box(0.3, 0.1, 0.3, STONE_C, -0.5, 0.05, 0), box(0.3, 0.1, 0.3, STONE_C, 0.5, 0.05, 0), cyl(0.015, 0.015, 0.25, IRON, 0, 1.65, 0, 4), bell);
-    g.userData.tick = (t, ob) => { bell.rotation.z = ob.ring > 0 ? Math.sin(t * 14) * 0.35 : Math.sin(t * 1.2) * 0.03; }; return g;
+    g.userData.tick = (t, ob) => { bell.rotation.z = t-(ob.rangAt??-10)<3 ? Math.sin(t * 14) * 0.35 : Math.sin(t * 1.2) * 0.03; }; return g;
   },
   qboard(o, G) {
-    if (G && (G.FLOOR || 1) === 1) return modern.kiosk();
+    if (G && (G.FLOOR || 1) === 1 && !G.P?.stats?.lostForest?.campaign) return modern.kiosk();
     const g = grp(box(0.12, 1.7, 0.12, WOOD_D, -0.62, 0.85, 0), box(0.12, 1.7, 0.12, WOOD_D, 0.62, 0.85, 0), box(1.4, 0.95, 0.08, WOOD, 0, 1.15, 0), box(1.6, 0.1, 0.3, WOOD_D, 0, 1.72, 0), rot(box(1.6, 0.05, 0.4, '#8a3a34', 0, 1.8, 0.08), 0.35));
     for (const [x, y, c, a] of [[-0.4, 1.3, '#f2ecdc', 0.1], [0.05, 1.2, '#ffe9a8', -0.08], [0.42, 1.32, '#f2ecdc', 0.05], [-0.2, 0.95, '#d8eaff', -0.12], [0.3, 0.95, '#f2ecdc', 0.1]]) g.add(rot(box(0.3, 0.34, 0.01, c, x, y, 0.05), 0, 0, a));
     return g;
@@ -464,7 +465,11 @@ export const PIECE = {
 };
 export function buildStruct(o, G) {
   const f = o.piece ? PIECE[o.piece] || (() => grp(box(0.6, 0.6, 0.6, WOOD, 0, 0.3, 0))) : STRUCT[o.type];
-  if (!f) return null; const g = f(o, G); if (!g) return null; g.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) { m.castShadow = true; m.receiveShadow = true; } }); return g;
+  if (!f) return null; const g = f(o, G); if (!g) return null;
+  if(G?.FLOOR===1 && G.P?.stats?.lostForest?.campaign && ['gate','bell','shrine','qboard'].includes(o.type)){
+    import('./vigil.js').then(m=>m.installVigil(g,o.type,G)).catch(()=>{/* The working timber and stone models stay in place. */});
+  }
+  g.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) { m.castShadow = true; m.receiveShadow = true; } }); return g;
 }
 
 /* ---------- creatures ---------- */
