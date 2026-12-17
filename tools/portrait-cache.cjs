@@ -76,7 +76,7 @@ const assert=require('node:assert/strict');
     console.log('Retained geometries after eight classic portraits:',retained);
     assert.equal(retained,0);
     const studio=await p.evaluate(async()=>{
-      const {CAMFADE,HAIR_T}=await import('/js/r3d/character.js');
+      const {CAMFADE,HAIR_T}=await import('./js/r3d/character.js');
       const previous=CAMFADE.value, wind=HAIR_T.value;
       try {
         return [0,4].map(avatar=>{
@@ -101,7 +101,7 @@ const assert=require('node:assert/strict');
     console.log('World fade vs clear studio',studio);
     assert.ok(studio.every(s=>s.changed===0 && s.restored));
     const recovered=await p.evaluate(async()=>{
-      const {CAMFADE,HAIR_T}=await import('/js/r3d/character.js');
+      const {CAMFADE,HAIR_T}=await import('./js/r3d/character.js');
       const fade=CAMFADE.value,wind=HAIR_T.value;
       const {portrait,renderer:r}=__r3;
       const target=r.getRenderTarget(), read=r.readRenderTargetPixels;
