@@ -161,3 +161,47 @@ body.forestPath #hbName{top:65%}
   body.forestPath #hbName{left:28%;top:64%}
   body.forestPath #hbName b{font-size:13px}
 }
+
+/* The keeper’s field chart is contained in the existing paused map dialog. */
+#survey,#map.surveyOpen>:not(#survey){display:none!important}
+body.r3d #map.surveyOpen{background:#080f18;overflow:auto;touch-action:pan-y}
+#map.surveyOpen #survey{
+ display:grid!important;box-sizing:border-box;height:100%;min-height:510px;max-width:510px;margin:auto;
+ grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:7px;
+ padding:calc(var(--st,0px) + 10px) 12px calc(var(--sb,0px) + 10px);
+ color:#f8ecd1;background:radial-gradient(ellipse at center,#193b40,#0c1a25 65%,#0a131e);
+ font:14px/1.35 system-ui;text-align:left;pointer-events:auto;touch-action:pan-y
+}
+#survey header,#survey footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#survey h2,#survey h3{font:600 25px/1.14 Georgia,serif;margin:2px 0;color:#fff1d4;letter-spacing:0}
+#survey small{color:#efc47e;font:700 10px/1.2 system-ui;letter-spacing:1.8px}
+#survey button{color:#ffedc6;border:1px solid #c9ae734f;background:#102530;border-radius:10px;min-height:44px;padding:6px 12px;font:600 14px system-ui;letter-spacing:0;touch-action:manipulation;box-shadow:none}
+#survey header button{width:44px;border-radius:50%}
+#survey .surveyField{position:relative;aspect-ratio:4/5;max-width:100%;height:100%;max-height:min(607px,calc(125vw - 30px));place-self:center;isolation:isolate}
+#survey canvas{position:absolute;inset:0;width:100%;height:100%;border:1px solid #bea57690;border-radius:14px;box-sizing:border-box}
+#survey .surveyField b{position:absolute;top:3%;right:6%;color:#ffe4ac;text-align:center;font:600 15px Georgia;text-shadow:0 1px 3px #000}
+#survey .surveyField button{position:absolute;transform:translate(-50%,-50%);font-size:clamp(11px,3vw,14px);white-space:nowrap;padding:4px 7px;background:#091822ee;border-radius:6px;min-height:30px;box-shadow:0 2px 6px #07161b70}
+#survey .surveyField button:after{content:"";position:absolute;inset:-6px 0}
+#survey .surveyField button[aria-pressed=true]{background:#95efe2;color:#102330}
+#survey section{border-top:1px solid #c5a3695e;padding:9px 4px 2px;min-height:99px}
+#survey h3{font-size:20px}
+#survey p{color:#cedddd;margin:5px 0;font:14px/1.38 system-ui}
+#survey footer button{flex:1}
+#survey footer button+button{color:#16212b;background:#f6d598}
+@media(max-height:680px){
+ #map.surveyOpen #survey{gap:3px}
+ #survey h2{font-size:21px}
+ #survey section{padding:5px 0 0;min-height:86px}
+ #survey p{font-size:12px;margin:3px 0}
+ #survey h3{font-size:17px}
+ #survey .surveyField button{font-size:11px;min-height:26px}
+}
+#survey aside{display:flex;justify-content:space-around;color:#c7d7dc;font:600 12px system-ui;padding:5px 0}
+#survey aside span:first-child{color:#ecffff}
+#survey aside span:nth-child(2){color:#ffd166}
+#survey aside span:nth-child(3){color:#82f8ed}
+
+#survey section img:not([hidden]){float:right;width:76px;height:76px;margin:0 0 3px 10px;border:1px solid #9a845e;border-radius:9px;object-fit:cover}
+@media(max-height:680px),(max-width:355px){
+ #survey section img{display:none}
+}

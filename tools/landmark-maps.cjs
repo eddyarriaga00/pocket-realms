@@ -9,8 +9,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await page.goto((process.argv[2]||'http://127.0.0.1:8188')+'/tools/knight.html?capture');
     await page.waitForFunction(()=>window.knight);
     const result=await page.evaluate(async()=>{
-      const {forestSet}=await import('/js/r3d/forest.js');
-      const {swatch,landmarkSurfaces}=await import('/js/r3d/masonry.js');
+      const {forestSet}=await import('../js/r3d/forest.js');
+      const {swatch,landmarkSurfaces}=await import('../js/r3d/masonry.js');
       // An unrelated image, a non-oak material and an external URL must survive.
       const materials=['582e23','582e23','custom','582e23'].map((name,i)=>({
         name,pbrMetallicRoughness:{baseColorTexture:{index:[0,1,0,2][i]}}
@@ -18,7 +18,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const images=[{name:'Heartwood',bufferView:0},{name:'Other',bufferView:1},{name:'Heartwood',uri:'wood.png'}];
       landmarkSurfaces({json:{materials,images,textures:images.map((_,source)=>({source}))}}).beforeRoot();
       const kept=materials.map(m=>m.pbrMetallicRoughness.baseColorTexture?.index??null);
-      const {landmarks,borough}=await import('/js/eclipse/forest.js');
+      const {landmarks,borough}=await import('../js/eclipse/forest.js');
       const {Texture}=await import('three');
       const original=URL.createObjectURL;
       let png=0;
@@ -32,7 +32,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const glow=new Texture();
         for(const [city,sites] of [[false,landmarks],[true,borough]]){
           const objects=await forestSet(()=>0,city,glow);
-          if(objects.length!==sites.length+2)throw Error('Missing landmark');
+          if(objects.length!==sites.length+3)throw Error('Missing landmark');
+          const district=objects.at(-1);
+          if(!district.userData.district||district.children.length!==5)throw Error('Missing street or valley');
+          if(!district.getObjectByName(city?'South gate':'Last crossing'))throw Error('No southern approach');
+          for(const m of district.children){
+            if(!m.geometry.attributes.position.array.every(Number.isFinite))throw Error('Invalid district surface');
+          }
           sites.forEach(([id],i)=>{
             let count=0;
             objects[i].traverse(mesh=>{

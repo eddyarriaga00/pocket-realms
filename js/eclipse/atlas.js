@@ -1,0 +1,214 @@
+// A north-up survey of the playable wards. Distances are in world tiles.
+// The illustrated layer is shared by the journal-sized chart and the HUD.
+import {landmarks,borough,inWard,objective} from './forest.js';
+import {keepers,visitor} from './keepers.js';
+
+export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,208];
+const names={
+ cottage:['Elias’s cottage','The keeper leaves a lamp in the window for anyone fleeing the forest. The steps face south.'],
+ still:['Copper still','The copper bowl holds heat long after the coals go dark. Here you can soften pitch and brew fever tea in winter.'],
+ post:['Red post','The notches are a year apart. Elias tied a thread here on your twelfth birthday.'],
+ loom:['Loom','The shuttle still runs between the old threads. Bring fibre here for winter weaving.'],
+ beacon:['Wayside lamp','The keeper’s oath began at the last bridge. No traveller should have to find shelter in the dark.'],
+ spring:['Blue spring','Even in winter, water wells up between the stones. Draw it here for the still.'],
+ resin:['Pitch stump','The bark weeps sticky amber. Warm it over the still to seal a leaking roof.'],
+ oath:['Red banners','Two standards mark the old road south. The stone between them bears the road keepers’ oath.'],
+ chimes:['Chimes','The different lengths of glass ring at different pitches. Listen for the pattern in winter.'],
+ college:['Aetheris','The examiners watch from the north doors. They weigh the district record alongside the practical examination.'],
+ arlen:['Washhouse','The Arlens live above the washhouse. Two blue stitches mark a sheet for the infirmary.'],
+ infirmary:['Infirmary','The fever ward is upstairs. The street door faces west, towards the well.'],
+ font:['Ward well','The handle sticks halfway down. This is where the district draws drinking water.'],
+ iven:['Sir Iven','A knight of the road waits east of the lamp. Speak to him about his watch.'],
+ quill:['Quill','A night courier waits on the west side of the street with an undelivered letter.']
+};
+const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],infirmary:[418.5,202.5],font:[415,205.5]};
+const art={cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
+ oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
+function note(id,f){
+ if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
+   'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
+   'The bridge still stands. The water took the fever root before Elena could reach it.'];
+ if(id==='arlen'&&f.seen?.fee)return ['Washhouse','Daniel stitched a pocket under the tongue of your left boot. Your exam coins fit where a stone used to catch.'];
+ if(id==='font'&&f.step>=19)return ['Ward well','One light hangs above the well. The last cart must answer before the post can be sealed.'];
+ if(id==='college'&&f.step===21)return ['Aetheris','The scholarship results are ready. Collect the sealed letter at the north doors.'];
+ if(id==='post'&&inWard(f))return ['Practice yard','Count the posts on Amelia’s plan. The red post is also where the examiners test a controlled cut.'];
+ if(id==='cottage'&&f.step>=2)return ['Elias’s cottage','Elias held the breach shut beneath the floor. The cottage is still your shelter.'];
+ if(id==='beacon'&&f.seen?.farewell)return ['Wayside lamp',f.seen.farewell==='wick'?'Your measuring thread burns in the wick.':'The loose end of the measuring thread is still around your wrist.'];
+ if(id==='infirmary'&&f.rescue)return ['Infirmary',f.rescue==='bridge'?'The bridge was lost, but Elena got the fever root to her patients.':'The bridge survived. Elena left the harvest behind to save Daniel.'];
+ return names[id];
+}
+let sheet,area,owner,pin,chapter;
+function survey(city,broken){
+ if(sheet&&city===area&&sheet.broken===broken)return sheet;
+ area=city;
+ const mid=city?416.5:440.5,top=city?186.5:193.5,scale=city?18:15;
+ const X=x=>180+(x-mid)*scale,Y=z=>(z-top)*scale;
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=900;
+ const c=canvas.getContext('2d');c.scale(2,2);
+ let seed=city?239:638;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+ const path=(col,w,...pts)=>{
+   c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+   if(w){c.strokeStyle=col;c.lineWidth=w;c.stroke()}else{c.fillStyle=col;c.fill()}
+ };
+ function roof(x,y,w,h,tile){
+   box(x-w/2-2,y-h/2+3,w+4,h+4,'#0b1721');box(x-w/2,y-h/2,w,h,'#e1ae72');
+   box(x-w/2+1,y-h/2+1,w-2,h-2,tile);
+   path('#13203999',0,x-w/2,y-h/2,x-w*.29,y,x+w*.29,y,x+w/2,y-h/2);
+   path('#f7c184',1,x-w*.29,y,x+w*.29,y);
+   for(let i=4;i<w-3;i+=8)box(x-w/2+i,y+h/2+1,3,2,'#ffd58b');
+ }
+ box(0,0,360,450,city?'#273140':'#12383b');
+ for(let i=0;i<900;i++){
+   const x=rand()*360,y=rand()*450;
+   if(city){
+     if(i<144&&Math.abs(x-180)>104)roof(x,y,17+rand()*32,13+rand()*14,i%3?'#855048':'#476283');
+   }else if(Math.abs(x-180)>62+12*Math.sin(y*.06)||y<47||y>413){
+     const r=3+rand()*7;
+     path('#09262d',0,x-r,y,x,y-2.7*r,x+r,y);
+     path(i%4?'#246059':'#488175',0,x-r*.8,y-2,x,y-2.7*r,x,y-3);
+   }
+ }
+ if(city){
+   box(113,93,134,305,'#736253');
+   for(let j=0;j<34;j++)for(let i=0;i<9;i++)box(116+i*14+(j%2)*4,94+j*9,13,8,rand()>.5?'#8a7661':'#806c59');
+   for(const x of [84,276])for(let j=0;j<10;j++)roof(x,104+j*31,42,27,j%2?'#8c5147':'#415775');
+ }else{
+   const road=[180,80,180,144,176,205,184,252,180,310,179,405];
+   for(const [w,col] of [[24,'#79674d'],[20,'#ae9367'],[15,'#9e855c']])path(col,w,...road);
+   for(const [,x,z] of landmarks.slice(4))path('#a48c60',5,180,Y(z)+15,X(x),Y(z)+15,X(x),Y(z));
+   for(const [w,col] of [[28,'#142731'],[22,'#24728a'],[1,'#73c0bd']])path(col,w,0,422,90,429,180,438,260,424,360,418);
+   for(let i=0;i<7;i++)if(!broken||i<2||i>4)box(163,418+5*i,32,4,'#b48958');
+ }
+ if(city){
+   for(const u of [119,241])roof(u,425,51,37,'#5e4662');
+   box(143,416,74,12,'#997b68');
+   for(let i=0;i<5;i++)box(146+i*15,412,8,6,'#c29b74');
+ }
+ const sites=city?borough:landmarks;
+ for(const [id,x,z,w,d] of sites){
+   const u=X(x),v=Y(z);
+   if(w>2){
+     roof(u,v,w*scale*2,d*scale*2,id==='arlen'?'#9d5443':'#42627d');
+     if(id==='college')for(const s of [-1,1])roof(u+s*78,v,31,40,'#345575');
+   }else if(id==='font'||id==='spring'){
+     c.beginPath();c.arc(u,v,12,0,7);c.fillStyle='#49a6bc';c.fill();c.lineWidth=3;c.strokeStyle='#c1a679';c.stroke();
+   }else{
+     box(u-6,v-6,12,12,'#101f25');box(u-4,v-4,8,8,id==='post'||id==='oath'?'#ef7756':'#e9bb70');
+   }
+ }
+ for(let i=0;i<6500;i++)box(rand()*360,rand()*450,rand()*2,1,i%2?'#fff3c011':'#020e1b24');
+ const [l,t,r,b]=city?wardBounds:forestBounds;
+ c.setLineDash([3,4]);c.strokeStyle='#8de7e484';c.lineWidth=1.2;
+ c.strokeRect(X(l),Y(t),X(r)-X(l),Y(b)-Y(t));c.setLineDash([]);
+ return sheet={canvas,X,Y,sites,broken};
+}
+function point(p){return [p.x/16,p.y/16]}
+function active(f){
+ if(owner!==f||chapter!==f.step){pin=null;owner=f;chapter=f.step}
+ if(pin?.id==='quill'||pin?.id==='iven')if(visitor(f)!==pin.id)pin=null;
+ return pin;
+}
+function dots(c,x,y,r,col){
+ c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill();c.strokeStyle='#101a2c';c.lineWidth=r*.32;c.stroke();
+}
+export function storyMini(c,w,p,target,mark){
+ const f=p.stats.lostForest,s=survey(inWard(f),f.rescue==='bridge'),chosen=active(f);
+ const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260;
+ c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
+ c.fillStyle=area?'#273140':'#12383b';c.fillRect(0,0,w,w);c.translate(w/2,w/2);c.scale(k,k);
+ c.drawImage(s.canvas,-x,-y,360,450);
+ function beacon(u,v,color){
+   const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/108);
+   dots(c,dx/q,dy/q,16,color);
+ }
+ if(target)beacon(target.x/16,target.y/16,'#ffca51');
+ if(chosen)beacon(chosen.x,chosen.z,'#79fff6');
+ mark(c,0,0,2.35);c.restore();
+}
+// Flood the walkable half-tile cells only when the chart is opened. Some
+// goals sit inside solid scenery, so stop at the nearest accessible edge.
+function route(city,start,end,blocked){
+ const [l,t,r,b]=city?wardBounds:forestBounds,W=(r-l)*2+1,H=(b-t)*2+1;
+ const from=Math.round((start[1]-t)*2)*W+Math.round((start[0]-l)*2);
+ if(from<0||from>=W*H)return [];
+ const seen=new Int32Array(W*H).fill(-1),queue=[from];
+ const xy=i=>[l+i%W/2,t+Math.floor(i/W)/2];
+ let best=from,dist=Infinity;
+ seen[from]=from;
+ for(let i=0;i<queue.length;i++){
+   const n=queue[i],[x,z]=xy(n),d=(x-end[0])**2+(z-end[1])**2;
+   if(d<dist){best=n;dist=d;if(d<.16)break}
+   for(const next of [n-1,n+1,n-W,n+W]){
+     if(seen[next]!==-1||Math.abs(n%W-next%W)>1)continue;
+     const [u,v]=xy(next);
+     if(blocked(u*16,v*16,4)){seen[next]=-2;continue}
+     seen[next]=n;queue.push(next);
+   }
+ }
+ const line=[];
+ for(let i=best;i!==from;i=seen[i])line.push(xy(i));
+ line.push(start);return line.reverse();
+}
+export function openSurvey(root,p,target,blocked,close,journal){
+ const f=p.stats.lostForest,city=inWard(f),s=survey(city,f.rescue==='bridge'),start=point(p);
+ const goal=target?.type==='grave'?{title:'Recover your materials',hint:'Walk over the dropped bundle to retrieve it.'}:objective(f);
+ const dest=point(target||goal);
+
+ root.innerHTML='<header><div><small></small><h2></h2></div><button type="button" aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="North is up. The dotted boundary marks the ward."></canvas><b aria-hidden="true">N<br>↑</b></div><aside><span>● You</span><span>◆ Goal</span><span>● Pin</span><span>┄ Ward</span></aside><section aria-live="polite"><img alt="" hidden><small></small><h3></h3><p></p></section><footer><button>Journal</button><button></button></footer>';
+ const field=root.querySelector('.surveyField'),card=root.querySelector('section'),action=root.querySelector('footer button:last-child');
+ const exit=root.querySelector('header button');
+ card.querySelector('img').onerror=e=>{e.currentTarget.hidden=true};
+ exit.onclick=close;root.querySelector('footer button').onclick=journal;
+ root.querySelector('header small').textContent='ECLIPSE   /   AGE '+f.age;
+ root.querySelector('h2').textContent=city?'The Arlen Ward':'The Lost Forest';
+ const c=field.querySelector('canvas').getContext('2d');c.scale(2,2);
+ const places=s.sites.slice(),id=visitor(f);
+ if(id)places.push([id,keepers[id].x,keepers[id].z]);
+ const buttons=[];
+ let selected=active(f);
+ function paint(){
+   c.drawImage(s.canvas,0,0,360,450);
+   for(const [button,site,u,v] of buttons){
+     button.setAttribute('aria-pressed',site.id===selected?.id);
+     c.beginPath();c.moveTo(u,v);c.lineTo(s.X(site.x),s.Y(site.z));c.strokeStyle='#efd09eaa';c.lineWidth=1.3;c.stroke();
+   }
+   if(id)dots(c,s.X(keepers[id].x),s.Y(keepers[id].z),5,'#e0baff');
+   const image=card.querySelector('img');
+   if(selected){
+     const src='icons/eclipse/'+(city&&selected.id==='post'?'study':art[selected.id])+'.webp';
+     if(image.getAttribute('src')!==src)image.src=src;
+     image.hidden=false;
+   }else image.hidden=true;
+   const end=selected?[selected.x,selected.z]:dest,col=selected?'#82f8ed':'#ffd166';
+   const line=route(city,start,end,blocked);
+   c.beginPath();for(const [x,z] of line)c.lineTo(s.X(x),s.Y(z));
+   c.strokeStyle='#142334';c.lineWidth=6;c.stroke();c.setLineDash([4,3]);c.strokeStyle=col;c.lineWidth=3;c.stroke();c.setLineDash([]);
+   c.save();c.translate(s.X(dest[0]),s.Y(dest[1]));c.rotate(Math.PI/4);
+   c.fillStyle='#ffd166';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
+   if(selected)dots(c,s.X(end[0]),s.Y(end[1]),9,col);
+   dots(c,s.X(start[0]),s.Y(start[1]),7,'#ecffff');
+   card.querySelector('small').textContent=(selected?'LANDMARK':'CURRENT OBJECTIVE')+'   /   '+Math.round(Math.hypot(end[0]-start[0],end[1]-start[1])*1.6)+' m';
+   card.querySelector('h3').textContent=selected?selected.title:goal.title;
+   card.querySelector('p').textContent=selected?selected.text:goal.hint;
+   action.textContent=selected?(pin===selected?'Remove pin':'Pin on compass'):'Resume';
+   action.onclick=()=>{
+     if(!selected)return close();
+     if(pin===selected){pin=null;selected=null;paint();return}
+     pin=selected;close();
+   };
+ }
+ for(const [key,x,z] of places){
+   const [title,text]=note(key,f);
+   const [entryX,entryZ]=entrances[key]||[x,z];
+   const site=selected?.id===key?selected:{id:key,x:entryX,z:entryZ,title,text};
+   const b=document.createElement('button');
+   const u=key==='college'||key==='cottage'?180:x<(city?416.5:440.5)||key==='oath'?61:299;
+   const v=key==='college'||key==='cottage'?31:city?s.Y(z):({oath:385,resin:331,loom:204,beacon:261,iven:236,post:181})[key]??s.Y(z);
+   b.textContent=title;b.style.left=u/3.6+'%';b.style.top=v/4.5+'%';
+   b.onclick=()=>{selected=selected===site?null:site;paint()};
+   buttons.push([b,site,u,v]);field.append(b);
+ }
+ paint();exit.focus({preventScroll:true});
+}

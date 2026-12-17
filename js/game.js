@@ -1,9 +1,10 @@
+import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {passage,awakening,memories,sealReady} from './eclipse/passage.js';
 import {heroAge,heroIcon} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
-import {trail,forestScene,forestHit,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,forestScene,forestHit,wardClutter,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -460,7 +461,10 @@ const bots = BOTS.map(([name, look], i) => {
 function nearObjects(x, y, rad, fn) {
   const i0 = Math.max(0, Math.floor((x - rad) / T)), i1 = Math.min(N - 1, Math.floor((x + rad) / T));
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) fn(o);
+  const ward=FLOOR===1&&i1>=409&&i0<=424&&inWard(P.stats.lostForest);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) {
+    if(!ward||!wardClutter(o))fn(o);
+  }
 }
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
 const LOW = new Set(['rock', 'bush', 'cache', 'fire', 'well', 'stall', 'qboard', 'bell']); // things you can hop over
@@ -6897,6 +6901,7 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
+  if(onForestPath()&&inForestChapter())return storyMini(mx,W,P,forestGoal(),playerMark);
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
     drawInterior(mx,W,P,T,view,HOME.inside,storageLoot,playerMark);
@@ -6937,13 +6942,15 @@ function drawMini() {
 /* the big map: full screen, drag to move, pinch or wheel to zoom, tap to place a marker */
 function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
-  if(on&&onForestPath()){openJournal('story');return;}
+  const survey=on&&onForestPath()&&inForestChapter();
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   if (on) {
     if (phoneOpen()) { closePhone(); phoneBack = true; }
     pauseForMenu();
   }
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
+  m.classList.toggle('surveyOpen',!!survey);
+  if(!survey)$('#survey').replaceChildren();
   $('#atlasPanel').hidden = true;
   $('#mQuery').blur();
   $('#mFind').setAttribute('aria-expanded','false');
@@ -6952,6 +6959,10 @@ function toggleMap(open) {
     releaseMapCanvas();
   }
   if (on) {
+    if(survey){
+      openSurvey($('#survey'),P,forestGoal(),blocked,()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
+      sfx('ui');return;
+    }
     MAP.pins=null; MAP.vis=null;
     $('#mapFloor').textContent = mobility() + ' · F' + FLOOR + ' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
     $('#mapName').textContent = FLOORS[FLOOR].name;
@@ -6968,6 +6979,7 @@ function mapClampView(c) { // keep the island on screen: centred when it is smal
   const [z0, z1] = mapZoomLimits(c), V = MAP.view, r = c.getBoundingClientRect(); V.z = clamp(V.z, z0, z1);
   const hx = r.width / 2 / V.z, hy = r.height / 2 / V.z, m = 6; V.x = hx * 2 >= N + m * 2 ? N / 2 : clamp(V.x, hx - m, N + m - hx); V.y = hy * 2 >= N + m * 2 ? N / 2 : clamp(V.y, hy - m, N + m - hy); }
 function drawBigMap() {
+  if(onForestPath()&&inForestChapter())return;
   const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
@@ -7249,7 +7261,8 @@ function chapterShelter(){
 function keepToForest(){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
   const city=inWard(P.stats.lostForest);
-  const x=clamp(P.x,(city?413:430)*T,(city?420:451)*T), y=clamp(P.y,(city?192.5:195)*T,(city?208:222)*T);
+  const [l,t,r,b]=city?wardBounds:forestBounds;
+  const x=clamp(P.x,l*T,r*T), y=clamp(P.y,t*T,b*T);
   if(P.x===x&&P.y===y)return;
   if(blocked(x,y,4))forestPlace(...chapterShelter());
   else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
@@ -7455,6 +7468,8 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  // Terrain builds during the dive, before a new slot gets its first checkpoint.
+  get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,
   remains, pickupFX, deposits, streetItems, opened,
   ballBlocked:(x,y)=>blocked(x,y,1,false),

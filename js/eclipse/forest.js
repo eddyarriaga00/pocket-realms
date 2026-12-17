@@ -16,6 +16,12 @@ export const borough=[
   ['font',414,205.5,1,1],
   ['post',419,196.5,.52,.52]
 ];
+// Seeded scenery is still part of the free-roam save. Skip it in both
+// the interaction query and the nature renderer while inside this street.
+export function wardClutter(o){
+  return o.x>=409*16 && o.x<=424*16 && o.y>=187*16 && o.y<=211*16 &&
+    (o.type==='rock'||o.type==='tree'||o.type==='bush');
+}
 export function forestHit(x,y,r,city=false){
   for(const [name,u,v,w,h] of city?borough:landmarks){
     if(Math.abs(x-u)<w+r && Math.abs(y-v)<h+r)return true;

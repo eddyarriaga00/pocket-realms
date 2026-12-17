@@ -1,3 +1,4 @@
+import {district} from './district.js';
 import {swatch,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -129,6 +130,6 @@ export async function forestSet(terrain,city=false,glowTex){
     }
     return scene;
   }));
-  objects.push(paving(terrain,city),verge(terrain,city));
+  objects.push(paving(terrain,city),verge(terrain,city),district(terrain,city));
   return objects;
 }

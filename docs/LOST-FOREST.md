@@ -2,6 +2,14 @@
 
 Every new character in play.html begins with Eclipse. Pick a hero and choose **Begin Eclipse**. Continue resumes the last saved objective or line. Save slots created before this change retain their original campaign and can play the earlier forest memory through **Journal → Story**.
 
+## Reading the map
+
+Tap the minimap or press **M** during a playable chapter. North is up. White marks your position, gold marks your objective and the dotted boundary shows the limit of the ward. Select a label to see its notes and walking route. Distances show straight-line metres. **Pin on compass** adds a teal marker alongside the objective until you remove it or advance to the next step. **Journal** opens the current story record.
+
+The Lost Forest chart follows the road from the crossing to the cottage. The crossing changes with your rescue decision. In the Arlen Ward, use the well and the practice yard to orient yourself on the way to the college. Sir Iven and Quill appear on the chart while available.
+
+Run `node tools/story-atlas.cjs` against the local development server to test both wards at two portrait sizes. Pass a base URL as the first argument to test a deployment.
+
 ## Playable opening
 
 The ward keeps a new character on the forest road while the story unfolds. The objective opens a chapter journal. The phone button opens settings and backpack tabs. Travel, building and city apps unlock after admission to Aetheris. Ordinary monster spawns pause during the opening so the two scripted encounters have room to play out.

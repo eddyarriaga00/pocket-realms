@@ -1,5 +1,5 @@
 import {heroAge} from '../eclipse/growth.js';
-import {inWard} from '../eclipse/forest.js';
+import {inWard,wardClutter} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
@@ -211,6 +211,11 @@ export async function createR3D(G) {
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
     // Include the shop, sign footing and both pump islands in one grade.
     for(const h of world.town?.hamlets || [])if(h.fuel)flats.push([h.fuel.x,h.fuel.y,4.25,7,1]);
+    // Keep the old town grade outside the chapter. Across the ward the
+    // hall, clinic, well and cobbles must meet the same ground plane.
+    if(FL===1 && G.eclipseTerrain){
+      flats.push([416.5,199,11.5,15,1],[440.5,224,3.8,7,1]);
+    }
     // Preserve the order of overlapping plateaus. Most rows meet only one or two.
     const rowFlats=Array.from({length:n1},()=>[]);
     for(const f of flats){
@@ -2043,13 +2048,14 @@ export async function createR3D(G) {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     const sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
     const descent = cy - tgt.y;
+    const wardStreet=FL===1&&inWard(G.P.stats.lostForest);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       // Skip an entire hidden chunk row without touching its grid cells.
       // Preserve row order for instance limits and transparent foliage.
       if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
-        if (o.gone) continue; let key, tree = false, s = 1;
+        if (o.gone||(wardStreet&&wardClutter(o))) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2); } }
         else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
         else if (o.type === 'bush') key = o.berries ? 'bushB' : 'bush'; else continue;
@@ -2107,7 +2113,7 @@ export async function createR3D(G) {
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
-      if(forestRoad && (townRoad?i>=414&&i<=418&&j>=192&&j<208:i===440&&j>=202&&j<215))continue;
+      if(forestRoad && (townRoad?i>=411&&i<=421&&j>=189&&j<211:i>=439&&i<=441&&j>=202&&j<220))continue;
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
         if (rdT < 2 && !(world.lot && world.lot[j * N + i] && rdT !== 1) && !(world.bare && world.bare[j * N + i]) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
@@ -2116,11 +2122,11 @@ export async function createR3D(G) {
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
-        if (fade > 0 && y > 0.02 && FL !== 2 && !(forestRoad&&!townRoad&&z>201.8&&z<215.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+        if (fade > 0 && y > 0.02 && FL !== 2 && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
-        if(forestRoad&&!townRoad&&z>201.8&&z<215.3&&Math.abs(x-440.57)<1.04)continue;
+        if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
@@ -3562,6 +3568,13 @@ export async function createR3D(G) {
     }
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
+        if(obj.userData.district){
+          obj.visible=!!chapter?.campaign&&!chapter.done&&!chapter.away;
+          if(obj.visible&&!city)for(const piece of obj.children){
+            if(piece.userData.crossing)piece.visible=chapter.rescue!=='bridge';
+          }
+          continue;
+        }
         if(obj.userData.path)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
         const along=(dx*rayX+dz*rayZ)/rayLen2;
