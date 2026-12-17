@@ -1,0 +1,84 @@
+// Observe real water/lava transitions in a disposable portrait profile.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch();
+  try{
+    const p=await browser.newPage({viewport:{width:440,height:956},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const errors=[];
+    let loads=0;
+    p.on('framenavigated',f=>{if(f===p.mainFrame())loads++});
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>{if(/shader error|context lost|Game frame failed/i.test(m.text()))errors.push(m.text())});
+    p.setDefaultTimeout(90000);
+    await p.route('**/game.js*',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:await response.text()+'\nwindow.testFloor=enterFloor;'});
+    });
+    await p.route('**/world3d.js*',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text())
+        .replace('  function build() {','  function build() { const buildStart=performance.now();')
+        .replace('makeDeco();','makeDeco(); window.lastBuildMs=performance.now()-buildStart;')
+        .replace('// water (or lava):','const maskStart=performance.now(); // water (or lava):')
+        .replace('    const mt = new T.DataTexture(mask',`
+    const stats=window.maskStats ||= {times:[],textures:0,materials:0};
+    stats.times.push(performance.now()-maskStart);
+    const mt = new T.DataTexture(mask`)
+        .replace('    water = new T.Mesh(',`
+    mt.addEventListener('dispose',()=>stats.textures++);
+    wm.addEventListener('dispose',()=>stats.materials++);
+    window.testMask=()=>mt.image.data;
+    window.currentWater=()=>({floor:FL,size:mt.image.width,transparent:wm.transparent});
+    water = new T.Mesh(`);
+      await route.fulfill({response,body});
+    });
+    await p.goto('http://127.0.0.1:8175/play.html?nodive');
+    await p.tap('#tapGo');await p.tap('#enter');
+    await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
+    await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'));
+    if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+    await p.waitForFunction(()=>!__game.G3.streetPaused && __r3.heroReady());
+    // SHA-256 of all 1992² output bytes per shipped island from the old
+    // six full-size blur sweeps at 41b6866. Update if coastlines change.
+    const reference=[
+      'da188c21f744bd707ae8272847962e90d2ebe4a5915eed3e7e693342d5fdcd12',
+      'cabbc28413013ef038a21f0df1c17b5da399cb8b8c5d18303fde97da3fe71897',
+      '75b316b30df119c4ff62f786d80bcf7769d01f0e19358dfed4ea58c52386b784',
+      '5843d06e6447ffcdadab92b988c38f26bd19dc31583813d7002b30f0369a137e',
+      '86572f2a0166c1403b7ae2da9f94199512e469cdf77ead068229cb21af21f78d'
+    ];
+    for(const floor of [1,2,3,4,5,1]){
+      if(await p.evaluate(()=>currentWater().floor)!==floor)await p.evaluate(f=>testFloor(f),floor);
+      await p.waitForFunction(f=>currentWater().floor===f,floor);
+      const hash=await p.evaluate(async()=>{
+        const bytes=await crypto.subtle.digest('SHA-256',testMask());
+        const {P,world,blocked}=__game;
+        const {N,T,WATER,SHORE}=await import('./js/world.js');
+        // Look out over the shore so the sampler is exercised by the GPU.
+        for(let j=14;j<N-5;j++){
+          const k=j*N+(N>>1);
+          if(world.tiles[k]!==SHORE || world.tiles[k-N]>WATER || world.tiles[k-6*N]>WATER)continue;
+          const x=((N>>1)+.5)*T,z=(j+.5)*T;
+          if(blocked(x,z,4))continue;
+          P.x=x;P.y=z;__r3.cam.yaw=0;__r3.cam.pitch=.45;
+          break;
+        }
+        for(let i=0;i<18;i++)await new Promise(requestAnimationFrame);
+        return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+      });
+      assert.equal(hash,reference[floor-1]);
+      const info=await p.evaluate(()=>({...currentWater(),...maskStats}));
+      console.log({floor,maskMs:Math.round(info.times.at(-1)),buildMs:Math.round(await p.evaluate(()=>lastBuildMs)),
+        disposedMaps:info.textures,disposedMaterials:info.materials});
+      assert.equal(info.size,1992);
+      assert.equal(info.transparent,floor!==2);
+      if(floor<=2)await p.screenshot({path:'/tmp/shore-'+floor+'.png',scale:'css'});
+    }
+    const stats=await p.evaluate(()=>maskStats);
+    assert.deepEqual(errors,[]);
+    assert.equal(loads,1);
+    assert.equal(stats.textures,stats.times.length-1);
+    assert.equal(stats.materials,stats.times.length-1);
+  }finally{await browser.close()}
+})();

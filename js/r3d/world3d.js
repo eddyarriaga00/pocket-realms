@@ -1,3 +1,4 @@
+import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
 import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
@@ -137,6 +138,13 @@ export async function createR3D(G) {
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
+    // The land sweep releases the plane geometry. Its custom sampler
+    // and material belong to this floor alone, including lava floors.
+    if (water) {
+      waterU.uMask.value.dispose();
+      water.material.dispose();
+      water = waterU = null;
+    }
     if (farMesh) for (const m of farMesh.children) m.geometry.dispose();
     if (terrain) {
       for (const m of terrain.children) m.geometry.dispose();
@@ -330,11 +338,7 @@ export async function createR3D(G) {
     }
     makeTraffic(); makeWalkers();
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
-    const MS = 4, MN = N * MS; let mf = new Float32Array(MN * MN); for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) mf[y * MN + x] = tiles[((y / MS) | 0) * N + ((x / MS) | 0)] > WATER ? 1 : 0;
-    for (let pass = 0; pass < 3; pass++) { const o = new Float32Array(MN * MN), Rr = 3; // a round-cornered coast for the foam to follow: box blur, three passes
-      for (let y = 0; y < MN; y++) { let a = 0; for (let x = -Rr; x <= Rr; x++) a += mf[y * MN + Math.min(MN - 1, Math.max(0, x))]; for (let x = 0; x < MN; x++) { o[y * MN + x] = a / (Rr * 2 + 1); a += mf[y * MN + Math.min(MN - 1, x + Rr + 1)] - mf[y * MN + Math.max(0, x - Rr)]; } }
-      for (let x = 0; x < MN; x++) { let a = 0; for (let y = -Rr; y <= Rr; y++) a += o[Math.min(MN - 1, Math.max(0, y)) * MN + x]; for (let y = 0; y < MN; y++) { mf[y * MN + x] = a / (Rr * 2 + 1); a += o[Math.min(MN - 1, y + Rr + 1) * MN + x] - o[Math.max(0, y - Rr) * MN + x]; } } }
-    const mask = new Uint8Array(MN * MN); for (let k = 0; k < MN * MN; k++) mask[k] = Math.round(mf[k] * 255); mf = null;
+    const MN = N * 4, mask = shoreMask(tiles,N,WATER);
     const mt = new T.DataTexture(mask, MN, MN, T.RedFormat); mt.magFilter = mt.minFilter = T.LinearFilter; mt.needsUpdate = true;
     const tc = tileColors(FL), lava = FL === 2;
     waterU = { uT: UT, uMask: { value: mt }, uDeep: { value: new T.Color(tc[DEEP][0]).lerp(new T.Color(tc[WATER][0]), lava ? 0.3 : 0.5) }, uShal: { value: new T.Color(tc[WATER][1]).lerp(new T.Color(lava ? '#ffd23a' : '#8fe0ff'), lava ? 0.1 : 0.42) }, uAmb: { value: new T.Color(1, 1, 1) }, uFoam: { value: new T.Color(lava ? '#2a1c1c' : '#ffffff') } };
