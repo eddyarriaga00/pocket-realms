@@ -15,9 +15,8 @@ import { coastLights } from './coast.js';
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, sourceRest, CAMFADE, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
-import { loadSkin, makeSkin, skinReady, skinBusy, skinFailed, setSourceRest, LOADP } from './vrmskin.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
@@ -51,9 +50,8 @@ export function look3(l = {}, o = {}) { // a saved look (palette names) as colou
 }
 
 export async function createR3D(G) {
-  // Start the selected avatar alongside the animation rig, before terrain construction.
-  if(G.P.look?.avatar)loadSkin(G.P.look.avatar);
-  await loadCharacters('models/'); setSourceRest(sourceRest());
+  // Load the shared cast and movement clips, before terrain construction.
+  await loadCharacters('models/');
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
   // Start at full quality on every device. Only an explicit saver choice or crash recovery
@@ -1301,10 +1299,10 @@ export async function createR3D(G) {
   const gearM = new Map(); let umb = null;
   // head gear from the shop: a cap, beanie or bucket hat, shades, headphones, fixed to the model's head bone
   function headGear(me) {
-    const gr = G.gear || {}, sk = me.skin, key = sk && sk.head && sk.headK ? JSON.stringify([gr.hat, gr.shades, gr.phones]) : '';
+    const gr = G.gear || {}, sk = {head:me.ch.bones['DEF-head'],headK:me.ch.face.quaternion}, key = sk && sk.head && sk.headK ? JSON.stringify([gr.hat, gr.shades, gr.phones]) : '';
     if (me.hgKey === key && (!me.hg || me.hg.parent === sk.head)) return;
     if (me.hg && me.hg.parent) me.hg.parent.remove(me.hg); me.hg = null; me.hgKey = key; if (!key || (!gr.hat && !gr.shades && !gr.phones)) return;
-    const g = new T.Group(); g.quaternion.copy(sk.headK); const L = c => new T.MeshToonMaterial({ color: c, gradientMap: GRAD }), add = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    const g = new T.Group(); g.quaternion.copy(sk.headK); g.scale.setScalar(1.65); g.position.y=.11; const L = c => new T.MeshToonMaterial({ color: c, gradientMap: GRAD }), add = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (gr.hat) { const [kind, c, a] = gr.hat;
       if (kind === 'cap') { const d = add(new T.SphereGeometry(0.138, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), L(c), 0, 0.1, -0.01); d.scale.set(1, 0.86, 1.08); const br = add(new T.CylinderGeometry(0.12, 0.12, 0.014, 18, 1, false, -Math.PI / 2, Math.PI), L(c), 0, 0.104, 0.085); br.scale.set(1, 1, 1.15); add(new T.SphereGeometry(0.016, 8, 6), L(a), 0, 0.218, -0.01); add(new T.TorusGeometry(0.137, 0.008, 6, 24).rotateX(Math.PI / 2), L(a), 0, 0.104, -0.01); }
       else if (kind === 'beanie') { const d = add(new T.SphereGeometry(0.138, 18, 12, 0, Math.PI * 2, 0, Math.PI / 1.9), L(c), 0, 0.09, -0.01); d.scale.set(1, 0.95, 1.05); const rim = add(new T.TorusGeometry(0.134, 0.02, 8, 22), L(a), 0, 0.09, -0.01); rim.rotation.x = Math.PI / 2; add(new T.SphereGeometry(0.03, 10, 8), L(a), 0, 0.225, -0.01); }
@@ -1798,7 +1796,7 @@ export async function createR3D(G) {
   const pdGhosts = []; let pdWas = 0, pdQ = 0, pdNext = 0;
   function pdGhostDraw(dt, t) {
     const pd = G.pd || 0; if (pd > 0 && pdWas <= 0) { pdQ = 3; pdNext = 0; } pdWas = pd;
-    const c = chars.get(G.P), src = c && (c.skin ? c.skin.root : c.ch.root);
+    const c = chars.get(G.P), src = c && c.ch.root;
     if (pdQ > 0 && src && src.visible && (pdNext -= dt) <= 0) { pdQ--; pdNext = 0.06;
       try { const g = skClone2(src), mat = new T.MeshBasicMaterial({ color: pdQ % 2 ? '#a36bff' : '#6f8dff', transparent: true, opacity: 0.55, depthWrite: false, fog: false, toneMapped: false });
         g.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } if (o.isSprite || o.isLight) o.visible = false; });
@@ -2259,7 +2257,6 @@ export async function createR3D(G) {
   // Three updates world matrices before this hook, then culls the shadow
   // and color passes. Use the very same pose for both.
   scene.onBeforeRender = () => {
-    for (const c of chars.values()) if (c.skin?.root.visible && c.skin.root.parent) c.skin.refreshBounds();
   };
   // A padded volume for the actor and the ground its shadow can reach.
   // Reused for every test. The simulation still runs for off-camera actors.
@@ -2317,10 +2314,9 @@ export async function createR3D(G) {
     warmBody = null;
   });
   function retirePerson(c) {
-    unwear(c);
     scene.remove(c.ch.root);
     const material = c.ch.mesh.material;
-    if (!warmBody && material.userData.sh) warmBody = material;
+    if (!warmBody) warmBody = material;
     c.ch.dispose(warmBody);
   }
   // Compare flat render values, including in-place edits to a walker's
@@ -2355,10 +2351,8 @@ export async function createR3D(G) {
       if(c){
         c.px=x;c.py=y;c.ch.root.visible=false;
         c.offscreenTime=(c.offscreenTime || 0)+dt;
-        if(c.skin)c.skin.root.visible=false;
         // Briefly retain a detached rig through camera reversals.
         if(c.ch.root.parent)scene.remove(c.ch.root);
-        if(c.skin?.root.parent)scene.remove(c.skin.root);
         if(frame-c.lastInView<90 && dP<46*TS)c.seen=frame;
       }
       return null;
@@ -2373,22 +2367,7 @@ export async function createR3D(G) {
     if (resume) c.ch.poseReady=false;
     c.seen=c.lastInView=frame;
     if(!c.ch.root.parent)scene.add(c.ch.root);
-    if(c.skin && !c.skin.root.parent)scene.add(c.skin.root);
-    if (look.avatar) {
-      if (!hero && !vip) wantD.push(dP);
-      if (!c.skin && dP < 15 * TS && (hero || vip || dP <= wearCut)) wear(c, look.avatar, hero, vip);
-      else if (c.skin && !hero && !vip && (dP > 20 * TS || dP > wearCut + 3 * TS)) unwear(c);
-    }
-    // A failed download must not leave an invisible speaker. Keep the
-    // animated classic rig visible through retries until the model is ready.
-    const pending = look.avatar && !c.skin && !skinFailed(look.avatar);
-    const waiting = pending && !hero && dP < 15 * TS && dP <= wearCut && !skinReady(look.avatar);
-    c.waitT = waiting ? (c.waitT || 0) + dt : 0;
-    const closeUp = cineRes && !c.skin && (hero ? !!look.avatar :
-      (!look.avatar || pending) && Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z) < 7);
-    c.ch.root.visible = !st.hide && e !== cutHideE && !closeUp &&
-      !((showing || G.burstCine) && !hero) && !(showing && hero && look.avatar && !c.skin) &&
-      !(pending && vip) && !(waiting && c.waitT < 12);
+    c.ch.root.visible = !st.hide && e !== cutHideE && !((showing || G.burstCine) && !hero);
     // A seat, a door exit and a warp move the rig without a footstep.
     // Ignore the first displacement after dismounting, including short exits.
     const dx=x-c.px, dy=y-c.py, distance=Math.hypot(dx,dy)/TS;
@@ -2398,7 +2377,7 @@ export async function createR3D(G) {
     c.px=x; c.py=y; c.wasStill=!!st.still;
     const speed=Math.min(v,14);
     c.sp=reset || resume ? speed : c.sp+(speed-c.sp)*(-Math.expm1(-11*dt));
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = !c.skin && cd < actors.outline; c.ch.mesh.castShadow = !c.skin && cd < actors.shadow; if (c.ch.lod && !c.skin) c.ch.lod(e !== G.P && cd > actors.detail);
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = cd < actors.outline; c.ch.mesh.castShadow = cd < actors.shadow; if (c.ch.lod) c.ch.lod(e !== G.P && cd > actors.detail);
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     // Approach the shortest turn by elapsed time, independent of frame rate.
     const turn=st.snap || 12;
@@ -2406,26 +2385,9 @@ export async function createR3D(G) {
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-e.stats.lostForest.age)*.03:(st.height||1);
     const r = c.ch.root; r.scale.setScalar(PS*height); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
+    animate(c.ch, dt, { skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
-  // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
-  let worn = 0, wantD = [], wearCut = Infinity;
-  function wear(c, id, prime, vip) {
-    if (!prime && !vip && worn >= actors.skins) {
-      // A cached actor behind the camera must never block a visible one.
-      for(const other of chars.values()){
-        if(other.skin && !other.skin.root.parent){unwear(other);break;}
-      }
-      if(worn>=actors.skins)return;
-    }
-    if (!skinReady(id)) { // townsfolk models wait until the hero's own is in and play has begun, then arrive one at a time so the first seconds stay smooth
-      if (!prime && !vip && (!G.started || (G.P.look?.avatar && !skinReady(G.P.look.avatar)) || skinBusy())) return; loadSkin(id); return; }
-    const sk = makeSkin(id, prime); if (!sk) return; c.skin = sk; scene.add(sk.root); worn++;
-    if (recovering && !prime) sk.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
-    const sw = c.ch.gear.sword; c.hid = []; c.ch.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; c.hid.push(o); } });
-    if (sw && sk.hand) { c.swHome = sw.parent; const hold = new T.Group(); hold.quaternion.copy(sk.handK); hold.scale.setScalar(c.ch.body.scale.x * 0.86 / sk.scale); sk.hand.add(hold); hold.add(sw); c.swHold = hold; sw.traverse(o => { if (o.isMesh) o.visible = true; }); }
-  }
-  function unwear(c) { if (!c.skin) return; if (c.swHold) { c.swHome.add(c.ch.gear.sword); c.swHold.parent.remove(c.swHold); c.swHold = null; } for (const o of c.hid) o.visible = true; c.skin.dispose(); c.skin = null; worn--; }
+
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
   let grap = null; const _gv = new T.Vector3();
   // the gliders: six sails built from flat shapes, made the first time each one opens and kept for next time
@@ -2529,7 +2491,7 @@ export async function createR3D(G) {
     return look;
   }
   // Keep one identity per speaker so the existing rig cache and visibility
-  // checks also handle the family. No portrait or VRM download per encounter.
+  // checks also handle the family. No portrait download per encounter.
   function relation(name,hair,coat,style='long',height=1){
     return {name,height,look:look3({style},{sword:false,hair,coat,trim:'#eac681',face:name.length%5})};
   }
@@ -2565,8 +2527,6 @@ export async function createR3D(G) {
     const listening = G.talkNpc && !G.gentle && !G.cine && !G.cut && !G.photoPose &&
       !P.moving && !P.car && !P.riding && !P.sit && !P.dead && !P.pk && !P.jT &&
       !rideBoard && !G.onBus && !G.swim && !(P.aimT > 0 || P.atkT > 0);
-    { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
-      m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk && !listening ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const facing = G.cine || (listening && G.talkNpc);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat || P.car.cart)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
@@ -2587,7 +2547,7 @@ export async function createR3D(G) {
     { const gp = G.grapple; if (gp && !grap) { grap = { line: new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 1, 5, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#bff6ff', toneMapped: false, transparent: true, opacity: 0.95 })), ring: new T.Mesh(new T.RingGeometry(0.32, 0.44, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false, transparent: true, opacity: 0.85, depthTest: false, side: T.DoubleSide })), dot: new T.Mesh(new T.SphereGeometry(0.08, 10, 8), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, depthTest: false })) }; grap.ring.renderOrder = grap.dot.renderOrder = 5; scene.add(grap.line, grap.ring, grap.dot); }
       if (grap) { const on = !!gp; grap.ring.visible = grap.dot.visible = on; grap.line.visible = on && gp.on;
         if (on) { const ay = gy(gp.x*TS, gp.y*TS) + gp.h + 0.06; grap.ring.position.set(gp.x, ay, gp.y); grap.dot.position.set(gp.x, ay, gp.y); const pul = gp.on ? 1-.5*gp.u : G.gentle ? 1 : 1 + Math.sin(t * 7) * 0.15; grap.ring.scale.setScalar(pul); grap.ring.material.color.set(gp.on ? '#ffffff' : '#5fe0c8');
-          if (gp.on) { const hand=me.skin?.hand || me.ch.bones['DEF-handR'];
+          if (gp.on) { const hand=me.ch.bones['DEF-handR'];
             hand.getWorldPosition(grap.line.position);
             const {x:hx,y:hy,z:hz}=grap.line.position; _gv.set(gp.x - hx, ay - hy, gp.y - hz); const L = _gv.length(); grap.line.position.set(hx, hy, hz); grap.line.quaternion.setFromUnitVectors(_hu, _gv.normalize()); grap.line.scale.set(1, L, 1); } } } }
     // your sky dragon, under you while you fly
@@ -3051,8 +3011,8 @@ export async function createR3D(G) {
     x.fillStyle = '#fff'; x.font = 'bold 15px system-ui'; x.fillText(chunks.seen + ' / ' + chunks.list.length + ' squares', 6, W - 8);
   }
   function foc() { if (G.started || !world) { FOCP.x = G.P.x; FOCP.y = G.P.y; } else { const s = stageAt(); FOCP.x = s.x * TS; FOCP.y = s.z * TS; } return FOCP; }
-  api.loadP = () => { const id = G.P.look && G.P.look.avatar; return !id ? 1 : skinReady(id) ? 1 : LOADP[id] || 0; };
-  api.heroReady = () => { const c = chars.get(G.P); return !!c && (!G.P.look.avatar || !!c.skin); };
+  api.loadP = () => 1;
+  api.heroReady = () => chars.has(G.P);
   // camera input. Every look (touch drag, mouse, keys, right stick) goes through look(): a drag is eased in over a few frames so it
   // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
@@ -3317,7 +3277,7 @@ export async function createR3D(G) {
       });
     }
     if (pendingSize) { pendingSize = false; resize(); }
-    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > actors.skins) { wantD.sort((a, b) => a - b); wearCut = wantD[actors.skins - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
+    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset();
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
     const cr = !!(G.started && (G.cut || G.cine));
@@ -3552,7 +3512,15 @@ export async function createR3D(G) {
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         if(obj.userData.blade)obj.userData.blade.visible=G.P.stats.lostForest.step<3;
+        if(obj.visible && obj.userData.ripple){
+          const phase=G.gentle?.48:(t*.49)%1;
+          obj.userData.ripple.scale.setScalar(.12+.58*phase);
+          obj.userData.ripple.material.opacity=.67*(1-phase);
+        }
         if(obj.userData.flame){
+          const winter=G.P.stats.lostForest.winter;
+          obj.userData.suns.visible=winter?.index>=6;
+          obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
           const lit=G.P.stats.lostForest.step>0;
           const {flame,pool,lamp}=obj.userData;
           flame.visible=pool.visible=lit;
@@ -3625,18 +3593,18 @@ export async function createR3D(G) {
   // Height and distance for silhouettes that extend beyond the usual crop.
   // Use the resolved hair style so saved aliases get the same framing.
   const bustFrames = {
-    high: [1.62, 1.57], afro: [1.55, 1.5],
+    high: [1.59, 1.68], afro: [1.57, 1.81], mohawk: [1.59,1.7], bun: [1.56,1.72], curly: [1.55,1.66],
     ponytail: [1.54, 1.5], long: [1.54, 1.5], bob: [1.54, 1.5],
     spiky: [1.49, 1.91, .07], twin: [1.44, 2.02, .14], wild: [1.55, 2.35, .13]
   };
-  const classicFrame = [1.51, 1.5], avatarFrame = [1.5, 1.5];
+  const classicFrame = [1.51, 1.5];
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
     const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248;
     const look = look3(rawLook || {}, o.extra || {}), av = look.avatar;
     const yaw = o.yaw ?? .38;
-    // Full models replace the classic outfit, but still inherit rig proportions.
     // Preserve exact turn angles: a front view is distinct from the default.
-    const identity = av ? [av, look.height, look.leg, look.head] : look;
+    // The six orders supply their own hair and coat in makeCharacter.
+    const identity = av && !look.modern ? {...look,style:null,hair:null,coat:null,trim:null,eye:null,accent:null} : look;
     const key = JSON.stringify([identity, !!o.bust, !!o.hi, yaw]);
     let c = pCache.get(key);
     if (c) {
@@ -3645,25 +3613,21 @@ export async function createR3D(G) {
       return c;
     }
     if (R.getContext().isContextLost()) return null;
-    const avOk = av && skinReady(av);
-    if (av && !avOk) loadSkin(av);
-    const sk = avOk ? makeSkin(av, false) : null;
-    const ch = makeCharacter(look, !!sk);
+    const ch = makeCharacter({...look,sword:false});
     const worldFade = CAMFADE.value, worldHairTime = HAIR_T.value;
     ch.root.rotation.y = yaw;
     ch.t = 0;
     for (let k = 0; k < 4; k++) animate(ch, .2, { speed: 0 });
-    if (sk) sk.update(ch, 0);
-    const model = sk ? sk.root : ch.root;
+    const model = ch.root;
     pScene.add(model);
     model.updateMatrixWorld(true);
     if (o.bust) {
-      const [y, distance, depth = 0] = sk ? avatarFrame : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
+      const [y, distance, depth = 0] = av===2 ? [1.53,2.25] : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
       // Wide locks sweep behind the head and shift sideways as it turns.
       const x = -depth * Math.sin(yaw);
       pCam.position.set(x, y + .02, distance);
       pCam.lookAt(x, y, 0);
-    } else if (o.hi) { pCam.position.set(0, 1.0, 3.75); pCam.lookAt(0, 0.88, 0); } else { pCam.position.set(0, 1.08, 4.35); pCam.lookAt(0, 0.95, 0); } pCam.updateProjectionMatrix();
+    } else if (o.hi) { pCam.position.set(0, 1.07, av===2?4.95:4.48); pCam.lookAt(0, av===2?1.09:.99, 0); } else { pCam.position.set(0, 1.08, av===2?4.95:4.48); pCam.lookAt(0, av===2?1.09:.99, 0); } pCam.updateProjectionMatrix();
     if (!pRT || pRT.width !== W) { if (pRT) pRT.dispose(); pRT = new T.WebGLRenderTarget(W, H, { resolveDepthBuffer: false, samples: lean ? 0 : 4 }); } const prev = R.getRenderTarget(), col = new T.Color(), al = R.getClearAlpha(); R.getClearColor(col);
     let px;
     try {
@@ -3682,14 +3646,13 @@ export async function createR3D(G) {
       HAIR_T.value = worldHairTime;
       pScene.remove(model);
       ch.dispose();
-      if (sk) sk.dispose();
       R.setRenderTarget(prev);
       R.setClearColor(col, al);
     }
     c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data, g = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2));
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const s = ((H - 1 - j) * W + i) * 4, t = (j * W + i) * 4, a2 = px[s + 3]; d[t + 3] = a2; if (a2) { const k = 255 / a2; d[t] = g(Math.min(255, px[s] * k)); d[t + 1] = g(Math.min(255, px[s + 1] * k)); d[t + 2] = g(Math.min(255, px[s + 2] * k)); } }
     x.putImageData(im, 0, 0);
-    if (!av || sk) {
+    {
       // Evict the coldest entry instead of losing every warm portrait at once.
       if (pCache.size >= 32) pCache.delete(pCache.keys().next().value);
       pCache.set(key, c);
@@ -3746,6 +3709,5 @@ export async function createR3D(G) {
       if (m > 100) { const o = t * 4, k = A[t] / 255; d[o] = d[o] * k + 14 * (1 - k); d[o + 1] = d[o + 1] * k + 16 * (1 - k); d[o + 2] = d[o + 2] * k + 30 * (1 - k); d[o + 3] = Math.max(A[t], 230); } }
     x.putImageData(im, 0, 0); const url = cv2.toDataURL(); iCache.set(key, url); return url;
   };
-  api.skinOk = id => !id || skinReady(id); api.skinLoad = id => { if (id && !skinReady(id)) loadSkin(id); };
   return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks, walkers: () => walkers });
 }

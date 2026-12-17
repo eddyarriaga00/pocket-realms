@@ -10,8 +10,15 @@ const assert=require('node:assert/strict');
     await p.waitForSelector('#start.ready');
     await p.tap('#tapGo');await p.tap('#enter');
     await p.waitForFunction(()=>window.__r3?.heroReady());
-    await p.evaluate(()=>__r3.skinLoad(4));
-    await p.waitForFunction(()=>__r3.skinOk(4));
+    const party=await p.evaluate(()=>{
+      const cards=new Set();
+      for(let avatar=1;avatar<=6;avatar++){
+        const canvas=__r3.portrait({avatar},{hi:1,yaw:.16});
+        cards.add(canvas.toDataURL());
+      }
+      return cards.size;
+    });
+    assert.equal(party,6);
     const report=await p.evaluate(()=>{
       const {portrait,renderer}=__r3;
       const draw=(yaw,style='spiky')=>portrait({avatar:4,style},{bust:1,yaw});

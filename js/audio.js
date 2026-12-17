@@ -69,6 +69,9 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  amberChime: () => bell(659.25,0,.115,.86),
+  iceChime: () => bell(493.88,0,.115,.98),
+  violetChime: () => bell(392,0,.115,1.15),
   deckLand: () => {
     tone({type:'triangle',f:215,f2:70,dur:.085,vol:.18});
     noise({f:1450,dur:.048,vol:.14});

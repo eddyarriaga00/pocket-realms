@@ -58,7 +58,9 @@ The world, names and art are all its own and fictional.
 
 ## Credits
 
-Character models in `models/avatars/` are CC0 VRoid sample avatars by pixiv (via OpenGameArt), slimmed with `tools/vrm_slim.py`. Loaded with [three-vrm](https://github.com/pixiv/three-vrm) (MIT).
+The Eclipse cast uses original Blender geometry, with Quaternius CC0 animation clips. The six orders share one rig and one runtime file in `models/eclipse/cast.glb`. Their outfit numbers match existing save slots’ avatar IDs. Rebuild the cast and First Winter scenery with Blender and `uv run --with 'mcp>=1,<2' tools/realm/studio.py build cast still spring chimes resin loom`.
+
+To try First Winter, finish the three practice cuts at age 12, open the tracked objective and choose **Begin this task**. Pausing a task keeps its progress. Resting at the cottage advances the story to age 15 and closes unfinished winter quests.
 
 City buildings, street lights, traffic lights and cars in `models/city.glb` are CC0, from Kenney's [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial), [City Kit (Suburban)](https://kenney.nl/assets/city-kit-suburban), [City Kit (Industrial)](https://kenney.nl/assets/city-kit-industrial), [City Kit (Roads)](https://kenney.nl/assets/city-kit-roads) and [Car Kit](https://kenney.nl/assets/car-kit), packed by `tools/build_city.mjs`.
 

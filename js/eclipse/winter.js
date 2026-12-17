@@ -1,0 +1,106 @@
+// Persist only the quest and action cursors. Materials belong to the current
+// errand, so selling ordinary inventory can never strand a young character.
+export const stations={
+  still:[437.8,203.3,.81,.4], spring:[443.4,213.2,.96,.96],
+  resin:[437.6,215.8,.7,.7], chimes:[443.1,218.6,.88,.22], loom:[437.8,208,.72,.43]
+};
+const sites={...stations, home:[440.5,201.9], lamp:[439.5,210.5], sword:[440.5,216.5], post:[441.9,206]};
+const note=['Amber','Ice','Violet'];
+const fibre=['Over','Under'];
+const mix=['Root','Water','Heat'];
+const work=(site,verb,hint,choices,answer)=>({site,verb,hint,choices,answer});
+const cut=(site,hint,finish=false)=>({...work(site,'Cut',hint),cut:true,finish});
+const quests=[
+  ['The leaking roof','Elias’s bed is dry. The rain falls on yours now.',[
+    work('resin','Scrape','Take amber pitch from the split stump.'),
+    work('still','Soften','Melt the pitch over the copper still.'),
+    work('home','Seal','Seal the split shingles at the cottage.')],
+    'The rain goes quiet. You sleep until the birds start.'],
+  ['A bitter cup','A pencilled recipe in the flask lid says “Root first. Water next. Fire last.”',[
+    work('lamp','Gather','Collect the stranger’s fever root under the lamp.'),
+    work('spring','Fill','Fill the flask at the blue spring.'),
+    work('still','Brew','Brew in order · root, water, heat.',mix,[0,1,2])],
+    'You save two doses of fever tea. Drink from the journal when hurt.'],
+  ['A bell for the living','The cottage bell rang once for danger. What did it sound like for a friend?',[
+    work('home','Read','Look inside the brass bell above the door.'),
+    work('chimes','Ring','Play the welcome · ice, amber, ice.',note,[1,0,1]),
+    work('lamp','Listen','Wait by the lamp for a reply.')],
+    'Three notes come back from beyond the trees. Someone heard you.'],
+  ['The red thread','You find a red thread caught on a nail. The southern pennant is coming apart.',[
+    cut('sword','Use your sword at the banners to free the tangled cloth.'),
+    work('loom','Weave','Mend the edge · over, under, under, over.',fibre,[0,1,1,0]),
+    work('sword','Tie','Tie the repaired pennant to the cairn.')],
+    'A clean line of red points back to the road.'],
+  ['Still water','“To cut the ripple,” Elias wrote, “let the first two strokes miss.”',[
+    work('spring','Watch','Study the three rings in the water.'),
+    cut('post','Land a finisher at the post. Tap attack three times in rhythm.',true),
+    work('spring','Breathe','Steady your breathing beside the spring.')],
+    'Still water learned. Sword finishers that hit monsters give extra charge.'],
+  ['Ash on the sill','A small hand has drawn a sun in the soot. Beside it, a question mark.',[
+    work('home','Trace','Copy the drawing on the window.'),
+    work('resin','Gather','Pick amber for a sun-coloured dye.'),
+    work('still','Grind','Grind the amber into a paste.'),
+    work('lamp','Paint','Paint the sun on the lamp for the child to find.')],
+    'By dusk a second, smaller sun sits beside yours.'],
+  ['Weather glass','The water tastes of iron. The old warning song is scratched into the ice.',[
+    work('spring','Study','Break the thin ice to read the song.'),
+    work('chimes','Ring','Warn the road · violet, ice, violet, amber.',note,[2,1,2,0]),
+    work('home','Bar','Brace the door before the storm.')],
+    'A cart turns back before the ford floods.'],
+  ['A stranger’s coat','A soaked coat hangs by the lamp. One sleeve is pinned up short.',[
+    work('lamp','Take','Bring the little coat in from the rain.'),
+    work('loom','Weave','Patch the sleeve · under, over, under, over, over.',fibre,[1,0,1,0,0]),
+    work('home','Dry','Dry the coat over the kitchen stove.'),
+    work('lamp','Hang','Leave it beside the painted suns.')],
+    'The coat is gone by morning. Two warm rolls sit in its place.'],
+  ['The black edge','Your reflection draws its blade a heartbeat after you do.',[
+    cut('spring','Cut the shadow on the spring with your sword.'),
+    cut('post','Strike the practice post with the third stroke of a combo.',true),
+    cut('sword','Finish a combo beneath the red banners.',true)],
+    'For once your shadow sheathes its sword first.'],
+  ['Keep a light','The road is almost snowed in. You have enough oil for one last light.',[
+    work('resin','Tap','Draw fresh resin from the stump.'),
+    work('loom','Twist','Twist a wick · over, over, under, under.',fibre,[0,0,1,1]),
+    work('still','Distil','Distil a bottle of slow-burning lamp oil.'),
+    work('chimes','Ring','Call the traveller · ice, amber, ice.',note,[1,0,1]),
+    work('lamp','Light','Light the lamp for the next child on the road.')],
+    'A pair of small boots stands beside a larger pair in the snow. Both sets of tracks go home.']
+];
+export const available=f=>f?.campaign && !f.done && !f.away && f.age===12 && f.step===5 && f.line==null && f.cuts>=3;
+export function winterGoal(f){
+  const w=f?.winter;
+  if(!w?.active||!available(f))return null;
+  const q=quests[w.index],a=q?.[2][w.step];
+  if(!a)return null;
+  const [x,y]=sites[a.site];
+  return {...a,x:x*16,y:y*16,title:q[0]+' · '+(w.step+1)+'/'+q[2].length};
+}
+export function winterNotes(f){
+  const w=f.winter||{index:0}, q=quests[w.index];
+  if(!available(f)&&!w.index)return '';
+  const button=(k,label)=>'<button class="jbtn" data-winter="'+k+'">'+label+'</button>';
+  const entries=quests.slice(0,w.index).reverse().map(([name,,,result])=>'<h3>✓ '+name+'</h3><p>'+result+'</p>').join('');
+  return '<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
+    (w.tea?button('tea','Drink fever tea · +25 HP ('+w.tea+')'):'')+
+    (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+button('toggle',w.active?'Pause and return to the cottage':w.step?'Resume this task':'Begin this task')+
+    '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>':'')+entries+'</article>';
+}
+export function advanceWinter(f,input){
+  const a=winterGoal(f),w=f.winter;
+  if(!a)return;
+  if(a.answer){
+    if(input!==a.answer[w.beat]){
+      w.beat=0;
+      return a.site==='still'?'The tea boils over. Start with the root.':a.site==='loom'?'A slipped thread. Start the row again.':'A sour note. Play the call from the start.';
+    }
+    if(++w.beat<a.answer.length)return a.choices[input]+' · '+w.beat+' / '+a.answer.length;
+  }
+  w.beat=0;
+  const q=quests[w.index];
+  if(++w.step<q[2].length)return q[2][w.step].hint;
+  w.index++;
+  w.active=false;
+  w.step=0;
+  if(w.index===2)w.tea=2;
+  return q[3];
+}

@@ -3,13 +3,18 @@
    name (character models, sounds, textures, icons, the 3D library) are cache first and kept across updates, so they are
    downloaded once and an update no longer fetches 20 MB of models again. */
 const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textures|icons|js\/vendor)\//;
-const CACHE = 'pocketrealms-v264';
+const CACHE = 'pocketrealms-v265';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     try {
       const keys = await caches.keys();
       await Promise.all(keys.filter(k => k.startsWith('pocketrealms-v') && k !== CACHE).map(k => caches.delete(k)));
+      // Preserve unrelated scenery and sound files on phones with warm caches.
+      const heavy = await caches.open(ASSETS);
+      const retired = /\/(?:models\/(?:avatars\/a[1-6]\.vrm|(?:player|body)\.glb)|icons\/hero-[1-6]\.webp|js\/vendor\/three-vrm\.module\.min\.js)$/;
+      const files = await heavy.keys();
+      await Promise.all(files.filter(req => retired.test(new URL(req.url).pathname)).map(req => heavy.delete(req)));
     } catch { /* Storage can be unavailable in a restricted browsing session. */ }
     await self.clients.claim();
   })());

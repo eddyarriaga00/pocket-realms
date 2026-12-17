@@ -1,5 +1,4 @@
-// Characters for the 3D game: the Pocket body (models/body.glb, built in Blender for PocketBasketball) dressed as an
-// anime adventurer, moved by the clips in models/player.glb (Quaternius's CC0 mannequin animations, same skeleton).
+// Eclipse cast with Quaternius CC0 motion clips.
 // One shared mesh; each character gets its own colours (painted per vertex by body region), hair and face parts,
 // a toon material, an ink outline, and gear hung on its bones.
 import * as T from 'three';
@@ -88,29 +87,32 @@ export function animeMat(color, o = {}, kind = 0) {
 }
 
 // the rig's rest pose, for anything that wants to copy poses off it: bone key -> world quaternion
-export function sourceRest() { const m = {}; TPL.scene.updateMatrixWorld(true); TPL.scene.traverse(o => { if (o.isBone) m[bk(o.name)] = o.getWorldQuaternion(new T.Quaternion()); }); return m; }
+
 export function loadCharacters(base = 'models/') {
   if (TPL) return Promise.resolve(TPL);
-  if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'body.glb'), new GLTFLoader().loadAsync(base + 'player.glb'), MS.ready.catch(() => null)]).then(([gb, gp]) => (TPL = template(gb, gp)));
+  if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'eclipse/cast.glb'), MS.ready.catch(() => null)]).then(([gb]) => (TPL = template(gb)));
   return loading;
 }
 
-function template(gb, gp) {
+function template(gb) {
   const scene = gb.scene; scene.updateMatrixWorld(true);
   let mesh = null; scene.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const g = mesh.geometry, col = g.attributes.color, pos = g.attributes.position, ix = g.index.array, n = pos.count;
-  // what each vertex is: its region (0 skin, 1 top, 2 shorts, 3 shoe, 4 sock, 5 hair, 6 eye white, 7 face ink) and which optional part
-  const reg = new Uint8Array(n), tvV = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { reg[i] = Math.round(col.getX(i) * 8); tvV[i] = Math.round(col.getY(i) * 32) + 32 * Math.round(col.getZ(i) * 8); }
-  const triTV = new Uint8Array(ix.length / 3), triBody = new Uint8Array(ix.length / 3);
-  for (let t = 0; t < triTV.length; t++) { const v = ix[t * 3]; triBody[t] = reg[v] < 5 ? 1 : 0; triTV[t] = tvV[v]; }
-  // clips: rotations as they are; the hips ride on the Pocket body's longer legs
-  gp.scene.updateMatrixWorld(true);
-  const pb = {}, bb = {}; gp.scene.traverse(o => { if (o.isBone) pb[bk(o.name)] = o; }); scene.traverse(o => { if (o.isBone) bb[bk(o.name)] = o; });
-  const wy = b => b.getWorldPosition(new T.Vector3()).y;
-  const legK = wy(bb['DEF-thighL']) / wy(pb['DEF-thighL']);
+  // Blender packs dye and outfit IDs in the two normalized colour channels.
+  const reg=new Uint8Array(n), tvV=new Uint8Array(n);
+  for(let i=0;i<n;i++){
+    reg[i]=Math.round(col.getX(i)*255/16);
+    tvV[i]=Math.round(col.getY(i)*255/32);
+  }
+  const triTV=new Uint8Array(ix.length/3),triBody=new Uint8Array(triTV.length);
+  for(let i=0;i<triTV.length;i++){
+    triTV[i]=tvV[ix[i*3]];
+    triBody[i]=Number(!triTV[i]);
+  }
+  const bb={}, legK=1.16;
+  scene.traverse(o=>{if(o.isBone)bb[bk(o.name)]=o});
   const clips = {};
-  for (const c of gp.animations) {
+  for (const c of gb.animations) {
     const tracks = [];
     for (const tr of c.tracks) {
       const [node, prop] = [tr.name.slice(0, tr.name.lastIndexOf('.')), tr.name.slice(tr.name.lastIndexOf('.') + 1)];
@@ -120,122 +122,39 @@ function template(gb, gp) {
     }
     clips[c.name] = new T.AnimationClip(c.name, c.duration, tracks);
   }
-  const box = new T.Box3(); for (let i = 0; i < n; i++) if (reg[i] === 0) box.expandByPoint(new T.Vector3().fromBufferAttribute(pos, i));
+
   const headInv = bb['DEF-head'].matrixWorld.clone().invert();
-  if (typeof location !== 'undefined' && /measure/.test(location.search)) { const hb = new T.Box3(), fb = {}; for (let i = 0; i < n; i++) { const v = new T.Vector3().fromBufferAttribute(pos, i); if (reg[i] === 0 && v.y > 1.76) hb.expandByPoint(v); if (reg[i] >= 5) { const k = reg[i] + ':' + tvV[i]; (fb[k] || (fb[k] = new T.Box3())).expandByPoint(v); } } const f = b => [b.min, b.max].map(v => v.toArray().map(x => +x.toFixed(3)).join(' ')).join(' | '); for (const [lo, hi] of [[1.09, 1.13], [0.7, 0.76], [1.5, 1.56]]) { const wb = new T.Box3(); for (let i = 0; i < n; i++) { const v = new T.Vector3().fromBufferAttribute(pos, i); if (reg[i] < 3 && v.y > lo && v.y < hi && Math.abs(v.x) < 0.3) wb.expandByPoint(v); } console.warn('BAND ' + lo + ' ' + f(wb)); } console.warn('HIPS ' + bb['DEF-hips'].getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(3))); console.warn('HEAD ' + f(hb) + ' headbone ' + bb['DEF-head'].getWorldPosition(new T.Vector3()).toArray().map(x => +x.toFixed(3))); for (const k in fb) console.warn('PART ' + k + ' ' + f(fb[k])); }
-  return { scene, mesh, reg, tvV, triTV, triBody, clips, height: box.max.y, sets: {}, headInv, hipsInv: bb['DEF-hips'].matrixWorld.clone().invert(), armInv: bb['DEF-upper_armL'].matrixWorld.clone().invert() };
+
+  return { scene, mesh, reg, tvV, triTV, triBody, clips, height: 2.12, sets: {}, headInv, hipsInv: bb['DEF-hips'].matrixWorld.clone().invert(), armInv: bb['DEF-upper_armL'].matrixWorld.clone().invert() };
 }
 
 const C = h => new T.Color(h);
-// The outfit is painted in the fragment shader from where a point sits on the body at rest, so every edge (cuff, hem,
-// collar, belt) is crisp whatever the mesh's triangles do. Palette: 0 skin 1 hair 2 coat 3 coat shade 4 trim 5 legs
-// 6 boots 7 belt 8 glove 9 metal
+const suits = [
+  null,
+  ['spiky','#e4ebfa','#203551','#459b99','#74ffed'],
+  ['bob','#4565ac','#272450','#7a83da','#66e6ff'],
+  ['wild','#d65531','#6c2434','#fb9144','#ffd56c'],
+  ['long','#ccaaec','#422860','#916fd7','#f099fb'],
+  ['ponytail','#ebbb68','#235043','#98c475','#b7f98b'],
+  ['twin','#3b2336','#372538','#df3655','#ff7380']
+].map(s=>s && ({style:s[0],hair:s[1],coat:s[2],trim:s[3],eye:s[4],accent:s[4]}));
 function bodyMaterial(look) {
-  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#cfc4ff', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0'].map(c => c && C(c));
+  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#eac077', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0','#a8bcd0'].map(c => c && C(c));
   pal[3] = pal[2].clone().multiplyScalar(0.74);
   const m = new T.MeshToonMaterial({ gradientMap: GRAD });
-  const flags = (look.sleeves === false ? 1 : 0) + (look.gloves === false ? 2 : 0) + (look.skirt ? 4 : 0) + (look.modern ? 8 + (look.modern === 2 ? 16 : 0) + (look.modern === 3 ? 32 : 0) + (look.modern === 4 ? 64 : 0) : 0);
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uPal = { value: pal }; sh.uniforms.uFlags = { value: flags }; m.userData.sh = sh;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 part;\nvarying vec3 vRest;\nflat varying vec2 vPart;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vPart = part;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 uPal[12]; uniform int uFlags; varying vec3 vRest; flat varying vec2 vPart;
-vec3 gold() { gMetal = 1.0; return uPal[9]; }
-// the coat's body: collar, an open neck over a pale shirt with a gem at the throat, piping, panel seams, buttons, an emblem on the back
-vec3 torso(float y, float ax, float z) {
-  vec3 coat = uPal[2] * mix(0.84, 1.08, smoothstep(1.12, 1.62, y));
-  if (y > 1.612) return uPal[4];
-  if (y > 1.598) return gold();
-  if (z > 0.0) {
-    float vn = (y - 1.36) * 0.46;
-    if (y > 1.36 && ax < vn) { vec2 g = vec2(ax, y - 1.545); if (abs(g.x) * 1.5 + abs(g.y) < 0.03) { gMetal = 1.0; return uPal[11] * 1.25; } if (abs(g.x) * 1.5 + abs(g.y) < 0.041) return gold(); if (ax < 0.008 && y < 1.5) return uPal[10] * 0.82; return uPal[10]; }
-    if (y > 1.36 && ax < vn + 0.014) return gold();
-    if (y > 1.36 && ax < vn + 0.05) return uPal[4];
-    if (y > 1.185 && y <= 1.36) { if (ax < 0.01) return gold(); vec2 bq = vec2(ax - 0.05, mod(y - 1.2, 0.08) - 0.04); if (dot(bq, bq) < 0.00017) return gold(); }
-  } else { vec2 e = vec2(ax, y - 1.42); float d = abs(e.x) + abs(e.y) * 0.72; if (d < 0.03) return gold(); if (d < 0.062 && d > 0.046) return uPal[4]; }
-  if (ax > 0.118 && ax < 0.128 && y < 1.5) return coat * 0.72;
-  if (ax > 0.128) coat *= 0.9;
-  return y < 1.115 ? uPal[3] : coat;
-}
-// street clothes for the modern city. flags: 8 on; +16 an open jacket over a printed tee; +32 a tee with bare arms;
-// +64 a long coat. Palette: 2 the top, 10 the tee, 4 an accent, 5 the jeans or trousers, 6 the trainers
-vec3 street(float r, float tv, float ax, float y, float z) {
-  bool jacket = (uFlags & 16) != 0, tee = (uFlags & 32) != 0, coat = (uFlags & 64) != 0, hoodie = !jacket && !tee && !coat;
-  vec3 top = uPal[2], shirt = uPal[10], acc = uPal[4], jean = uPal[5], shoe = uPal[6];
-  float rib = 0.88 + 0.12 * step(0.5, fract(vRest.x * 140.0));
-  if (r > 4.5) { if (r < 5.5) { gHair = 1.0; return uPal[1] * (0.8 + 0.24 * smoothstep(1.85, 2.2, y)); } if (r < 6.5) return vec3(0.97, 0.97, 0.99); return vec3(0.16, 0.1, 0.12); }
-  if (r > 2.5) { if (y < 0.035) return vec3(0.94, 0.95, 0.97); if (y < 0.05) return acc; return shoe; } // trainers: white cupsole, a coloured welt
-  bool arm = ax > 0.2 && y > 1.2;
-  if (r < 0.5 && arm) {
-    if (ax > 0.735) { gSkin = 1.0; return uPal[0]; }
-    if (tee && ax > 0.36) { gSkin = 1.0; return uPal[0]; }
-    if (tee) return ax > 0.345 ? shirt * 0.85 : shirt;
-    if (ax > 0.69) return top * 0.8 * rib;                              // ribbed cuff
-    if (jacket && ax > 0.44 && ax < 0.47) return acc;                    // a stripe down the sleeve
-    return top * (ax < 0.34 ? 0.92 : 1.0);
-  }
-  float yLeg = coat ? 0.62 : 0.9;
-  if (y < yLeg && (r < 0.5 || r > 1.5)) { // legs: trainers, a white sock line, jeans with a hem, faded knees and a side seam
-    if (y < 0.035) return vec3(0.94, 0.95, 0.97); if (y < 0.05) return acc; if (y < 0.13) return z > 0.08 && y > 0.09 ? shoe * 1.12 : shoe;
-    if (y < 0.15) return vec3(0.92);
-    if (y < 0.175) return jean * 0.78;
-    float fade = 1.0 + 0.16 * exp(-pow((y - 0.5) * 9.0, 2.0)) * step(0.0, z);
-    if (abs(ax - 0.09) > 0.075 && abs(ax - 0.09) < 0.083) return jean * 0.72;
-    if (coat && y > 0.5) return top * 0.9;
-    return jean * fade;
-  }
-  if (y > 1.108 && y < 1.19) { if (hoodie) return top * 0.8 * rib; if (coat) return top * 0.86; if (ax < 0.04 && z > 0.0) { gMetal = 1.0; return vec3(0.75, 0.78, 0.85); } return vec3(0.12, 0.12, 0.15); }
-  if (y < 1.108) return coat ? top * 0.92 : jean;
-  if (y < 1.655 || (ax > 0.085 && y < 1.72) || r > 0.5) {
-    if (y > 1.6 && hoodie) return top * 0.84;                             // the hood bunched round the neck
-    if (hoodie) { if (z > 0.0 && y > 1.2 && y < 1.36 && ax < 0.11) return (ax > 0.1 || y > 1.35) ? top * 0.72 : top * 0.9; // the front pocket
-      if (z > 0.0 && abs(ax - 0.035) < 0.005 && y > 1.42 && y < 1.6) return vec3(0.95); return top; }
-    if (jacket || coat) { if (z > 0.0 && ax < 0.075) { vec2 pq = vec2(ax, y - 1.43); if (length(pq) < 0.045) return acc; if (length(pq) < 0.055) return vec3(0.95); return shirt; }
-      if (z > 0.0 && ax < 0.085) { gMetal = 1.0; return vec3(0.7, 0.74, 0.82); } if (y > 1.58) return top * 0.8; return top; }
-    if (z > 0.0) { vec2 pq = vec2(ax, y - 1.43); if (length(pq) < 0.05) return acc; if (abs(length(pq) - 0.065) < 0.006) return acc * 0.8; } // a printed tee
-    return y > 1.62 ? shirt * 0.85 : shirt;
-  }
-  gSkin = y > 1.74 ? 2.0 : 1.0; return uPal[0];
-}
-vec3 pocketColor() {
-  float r = vPart.x, tv = vPart.y, ax = abs(vRest.x), y = vRest.y, z = vRest.z;
-  if ((uFlags & 8) != 0) return street(r, tv, ax, y, z);
-  bool belt = y > 1.108 && y < 1.19;
-  if (r < 0.5) {
-    if (ax > 0.2 && y > 1.2) { // the arm: epaulette, upper band, a deep cuff with two gold lines, the glove
-      if (ax > 0.735) { if ((uFlags & 2) != 0) { gSkin = 1.0; return uPal[0]; } return ax < 0.75 ? gold() : uPal[8]; }
-      if (ax > 0.722 || (ax > 0.652 && ax < 0.664)) return gold();
-      if (ax > 0.664) return uPal[4];
-      if ((uFlags & 1) != 0) { gSkin = 1.0; return uPal[0]; }
-      if (ax < 0.3) return ax > 0.288 ? gold() : uPal[4];
-      if (ax > 0.43 && ax < 0.442 && vRest.x > 0.0) return gold();
-      return uPal[2] * (ax < 0.34 ? 0.9 : 1.0);
-    }
-    if (y < 0.9) { // the leg: sole, boot with a toe cap, a turned-down cuff edged in gold, a garter on one thigh
-      if (y < 0.03) return uPal[6] * 0.55;
-      if (y < 0.44) { if (y < 0.11 && z > 0.09) return uPal[6] * 0.72; if (z > 0.02 && abs(ax - 0.09) < 0.007 && y > 0.14) return uPal[6] * 0.7; return uPal[6] * mix(0.86, 1.08, smoothstep(0.03, 0.44, y)); }
-      if (y < 0.455) return gold();
-      if (y < 0.51) return uPal[4];
-      if (y < 0.522) return gold();
-      if (vRest.x > 0.0 && y > 0.74 && y < 0.775) return y > 0.75 && y < 0.765 ? uPal[4] : gold();
-      return uPal[5];
-    }
-    if (belt) { if (ax < 0.045 && z > 0.0) { if (ax < 0.022 && abs(y - 1.149) < 0.022) { gMetal = 1.0; return uPal[11] * 1.2; } return gold(); } return y > 1.18 || y < 1.118 ? uPal[7] * 0.7 : uPal[7]; }
-    if (y < 1.655 || (ax > 0.085 && y < 1.72)) return torso(y, ax, z);
-    gSkin = y > 1.74 ? 2.0 : 1.0; return uPal[0];
-  }
-  if (r < 2.5 && belt) { if (ax < 0.045 && z > 0.0) { if (ax < 0.022 && abs(y - 1.149) < 0.022) { gMetal = 1.0; return uPal[11] * 1.2; } return gold(); } return y > 1.18 || y < 1.118 ? uPal[7] * 0.7 : uPal[7]; }
-  if (r < 1.5) return torso(y, ax, z);
-  if (r < 2.5) { if ((uFlags & 4) != 0) return y < 0.735 ? uPal[4] : uPal[3]; return y < 0.725 ? uPal[4] : uPal[3]; }
-  if (r < 4.5) return y < 0.03 ? uPal[6] * 0.55 : uPal[6];
-  if (r < 5.5) { if (abs(tv - 24.0) < 0.5) return uPal[4]; gHair = 1.0; return uPal[1] * (0.8 + 0.24 * smoothstep(1.85, 2.2, y)); }
-  if (r < 6.5) return vec3(0.97, 0.97, 0.99);
-  return vec3(0.16, 0.1, 0.12);
-}`).replace('#include <color_fragment>', 'diffuseColor.rgb = pocketColor();');
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uPal={value:pal};
+    sh.vertexShader='attribute vec2 part; flat varying float vDye;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDye=part.x;');
+    sh.fragmentShader='flat varying float vDye; uniform vec3 uPal[13];\n'+sh.fragmentShader.replace('#include <color_fragment>', `
+      int dye=int(vDye+0.5);
+      diffuseColor.rgb=uPal[dye];
+      if(dye==0)gSkin=2.0;
+      if(dye==1)gHair=1.0;
+      if(dye==9||dye==12)gMetal=1.0;
+    `);
     patchAnime(sh);
   };
-  m.customProgramCacheKey = () => 'pocketbody3';
+  m.customProgramCacheKey=()=> 'eclipse';
   return m;
 }
 function geoFor(want) {
@@ -301,7 +220,7 @@ function mouthTex(kind) {
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return (FACE.tex[key] = t);
 }
 const faceMat = map => { const k = map.uuid; return FACE.mats[k] || (FACE.mats[k] = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); };
-// Shared by all speaking classic rigs. Only the existing mouth plane changes
+// Shared by all speaking rigs. Only the existing mouth plane changes
 // size; the speaker never mutates a material used by another character.
 let speechMaterial;
 function speakingMouth() {
@@ -377,7 +296,7 @@ function hairGeo(style) {
   for (const s of [-1, 1]) { L(sp(s * 1.15, 0.85), sp(s * 1.3, 0.1, 1.22), new T.Vector3(s * 0.168, 1.775, 0.1), 0.05, 0.022); L(sp(s * 1.5, 0.9), sp(s * 1.55, 0.1, 1.2), new T.Vector3(s * 0.185, 1.83, 0.02), 0.06, 0.024); }
   // a second, shorter layer under the fringe so the brow reads as a full mass of hair, and one stray lock standing up on top
   for (const az of [-0.78, -0.48, -0.19, 0.1, 0.38, 0.66, 0.92]) L(sp(az * 0.7, 1.05), sp(az * 0.95, 0.78, 1.2), sp(az + 0.06, 0.36 - Math.abs(az) * 0.3, 1.06), 0.075, 0.02);
-  if (style !== 'short' && style !== 'fringe') L(new T.Vector3(0, 2.12, 0.03), new T.Vector3(0.02, 2.27, 0.07), new T.Vector3(0.11, 2.2, 0.12), 0.034, 0.02);
+  if (PROC_HAIR[style] && style !== 'short') L(new T.Vector3(0, 2.12, 0.03), new T.Vector3(0.02, 2.27, 0.07), new T.Vector3(0.11, 2.2, 0.12), 0.034, 0.02);
   if (style === 'long' || style === 'twin' || style === 'ponytail' || style === 'wild') for (const s2 of [-1, 1]) { L(sp(s2 * 1.05, 0.8), new T.Vector3(s2 * 0.235, 1.86, 0.14), new T.Vector3(s2 * 0.15, 1.5, 0.15), 0.05, 0.02); L(sp(s2 * 1.25, 0.75), new T.Vector3(s2 * 0.25, 1.8, 0.08), new T.Vector3(s2 * 0.19, 1.58, 0.1), 0.04, 0.018); }
   for (const az of [-2.6, -1.9, -1.2, 1.2, 1.9, 2.6, 3.14]) L(new T.Vector3(Math.sin(az) * 0.03, 2.125, Math.cos(az) * 0.03 - 0.02), sp(az, 0.95, 1.16), sp(az + 0.15, 0.35, 1.1), 0.1, 0.03);
   const backs = [-1.95, -2.4, -2.85, 3.14, 2.85, 2.4, 1.95];
@@ -403,6 +322,35 @@ function hairGeo(style) {
     for (const az of [1.1, 1.6, 2.1, 2.6, 3.1, -2.6, -2.1, -1.6, -1.1]) for (const el of [0.2, 0.7, 1.1]) { const a = az + (r() - 0.5) * 0.35, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.16).add(new T.Vector3(0, 0.06, -0.03)), root.clone().addScaledVector(o, 0.3 + r() * 0.08).add(new T.Vector3(0, -0.07 + el * 0.06, -0.1)), 0.09, 0.05); }
     for (const az of backs) { const x = Math.sin(az) * 0.2, z = Math.cos(az) * 0.2; L(sp(az, 0.3), sp(az, -0.5, 1.5), new T.Vector3(x * 1.1, 1.5 + r() * 0.1, z - 0.1), 0.1, 0.04); }
   } else if (style !== 'fringe') for (const az of backs) L(sp(az, 0.5), sp(az, -0.35, 1.22), sp(az, -0.9, 1.1), 0.095, 0.032);
+  // Older saves name styles whose geometry used to live on the retired body.
+  // Build the silhouettes once per style and share them across residents.
+  const v=(x,y,z)=>new T.Vector3(x,y,z);
+  if(style==='high'||style==='mohawk'||style==='bun'){
+    for(let j=0;j<12;j++){
+      const a=Math.PI*j/6,x=Math.sin(a),z=Math.cos(a);
+      if(style==='bun')L(v(x*.06,2.08,z*.05-.12),v(x*.22,2.24,z*.21-.13),v(0,2.26,-.12),.085,.065);
+      else if(style==='high')L(sp(a,.94),v(x*.19,2.32,z*.17),v(x*.12,2.32,z*.12),.083,.065);
+      else L(v(0,2.09,(j-6)*.026),v(.04,2.24,(j-6)*.036),v(0,2.32-Math.abs(j-6)*.021,(j-6)*.049),.058,.036);
+    }
+  }else if(style==='afro'||style==='curly'){
+    const size=style==='afro'?1.54:1.28;
+    for(let i=0;i<35;i++){
+      const a=i*2.4,e=.02+1.35*i/35;
+      L(sp(a,e,.89),sp(a+.26,e,size+.25),sp(a+.46,e-.12,size-.15),.092,.08);
+    }
+  }else if(['locs','twists','braids'].includes(style)){
+    for(let i=0;i<13;i++){
+      const a=1.23+i*.32,len=style==='twists'?.25:style==='braids'?.61:.45;
+      const x=Math.sin(a)*.215,z=Math.cos(a)*.21;
+      L(sp(a,.84),sp(a,-.08,1.28),v(x,1.98-len+r()*.08,z),.046,.038);
+      if(style==='braids')L(sp(a+.13,.61),v(x-.06,1.72,z),v(x+.04,1.39,z),.031,.027);
+    }
+  }else if(style==='cornrows'||style==='fade'||style==='buzz'){
+    for(let j=-4;j<=4;j++){
+      const x=j*.039,h=style==='buzz'?2.2:style==='fade'?2.29:2.33;
+      L(v(x,2.03,.16),v(x,h-.007*j*j,0),v(x,2,-.18),style==='cornrows'?.018:.042,.024);
+    }
+  }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setAttribute('lockU', new T.Float32BufferAttribute(out.u, 1)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[style] = g);
 }
 const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1, twin: 1, bob: 1, wild: 1 }, hairInk = inkMaterial(0.007, 0x241a26), lockInk = new T.MeshBasicMaterial({ color: 0x241a26, side: T.BackSide });
@@ -420,13 +368,13 @@ function hairMat(color, tip) { // locks run darker at the root and melt into a s
 }
 function makeHair(ch, look, style) {
   const hc = look.hair || '#e8e8f0', tip = look.tip || hex(C(hc).lerp(C(look.accent || look.eye || '#8fd3ff'), 0.42).lerp(C('#ffffff'), 0.22));
-  const g = hairGeo(PROC_HAIR[style] ? style : 'fringe'), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; const ink = new T.Mesh(g, lockInk); ch.face.add(m, ink); ch.gear.hair = m; ch.gear.hairInk = ink;
+  const g = hairGeo(style), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; const ink = new T.Mesh(g, lockInk); ch.face.add(m, ink); ch.gear.hair = m; ch.gear.hairInk = ink;
 }
 
 const inkMat = inkMaterial(0.0085, 0x241a26), _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion(), _q3 = new T.Quaternion();
 // look: { skin, hair, style, coat, trim, legs, boots, eye, face (0-7), scarf, cape, sword, height }
 // guns and a bat, in the sword's frame: the grip in the fist, the barrel along +y (down the arm when aiming), the grip down -z
-const _gm = {}; let GUNS = null; const GR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('gr') || '0,3.1416,1.5708').split(',').map(Number); // the VRM hand's frame: barrel down the arm, grip down
+const _gm = {}; let GUNS = null; const GR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('gr') || '0,3.1416,1.5708').split(',').map(Number); // the hand frame: barrel down the arm, grip down
 function gunModels() {
   if (!GUNS) { const metal = animeMat('#2c313d', {}, 2), dark = animeMat('#1b1f28'), acc = animeMat('#6b7690', {}, 2), wood = animeMat('#8a5a3c'), vio = animeMat('#9a7cff', {}, 2), alu = animeMat('#c9d2e2', {}, 2), tape = animeMat('#2a2f40');
     const B = (w, h, d) => new T.BoxGeometry(w, h, d), C = (r1, r2, h, n = 8) => new T.CylinderGeometry(r1, r2, h, n);
@@ -490,10 +438,11 @@ function action(ch, name) {
 // buffer set per shape. Animated capes and coat tails still own their vertices.
 const gearGeo = {};
 export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) {
+  if (look.avatar && !look.modern) look={...look,...suits[look.avatar]};
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
-  const style = HAIR[look.style] ? look.style : STYLE_MAP[look.style] || 'spiky', fN = (look.face | 0) % 5;
-  const want = [PROC_HAIR[style] ? HAIR.short : HAIR[style], look.band ? 24 : 0].filter(Boolean);
+  const style = (PROC_HAIR[look.style] || HAIR[look.style]) ? look.style : STYLE_MAP[look.style] || 'spiky';
+  const want = [look.avatar||0];
   const geo = geoFor(want), lo = MS.supported ? geoLo(want) : null;
   mesh.geometry = geo; mesh.material = bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
   const ink = new T.SkinnedMesh(geo, inkMat); ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);
@@ -554,33 +503,8 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
   }
   ch.eyes = makeEyes(ch, look); makeHair(ch, look, style);
-  if (look.modern) { // street gear instead of armour: headphones, a backpack or a cross-body bag, sometimes a cap
-    const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest); const dark = toon('#23262f'), accM = toon(look.trim || '#3de8ff'), ink2 = own(inkMaterial(0.006, 0x1a1c26)), g = look.gear || 0;
-    if (g === 1) { const band = new T.Mesh((gearGeo.headband ??= new T.TorusGeometry(0.205, 0.016, 6, 18, Math.PI)), dark); band.position.set(0, 1.95, -0.01); const cups = [-1, 1].map(sx => { const c = new T.Mesh((gearGeo.earCup ??= new T.CylinderGeometry(0.055, 0.055, 0.04, 12)), accM); c.rotation.z = Math.PI / 2; c.position.set(sx * 0.205, 1.93, -0.01); return c; }); ch.face.add(band, ...cups); }
-    if (g === 2) { const pack = new T.Mesh((gearGeo.pack ??= new T.BoxGeometry(0.26, 0.3, 0.12)), toon(look.legs || '#2e3e5e')); pack.position.set(0, 1.42, -0.2); const pi = new T.Mesh(pack.geometry, ink2); pi.position.copy(pack.position); const fl = new T.Mesh((gearGeo.pocket ??= new T.BoxGeometry(0.2, 0.1, 0.02)), accM); fl.position.set(0, 1.36, -0.265); rest.add(pack, pi, fl);
-      for (const sx of [-1, 1]) { const st = new T.Mesh((gearGeo.strap ??= new T.BoxGeometry(0.035, 0.32, 0.02)), dark); st.position.set(sx * 0.1, 1.48, 0.125); st.rotation.x = -0.12; rest.add(st); } }
-    if (g === 3) { const bag = new T.Mesh((gearGeo.bag ??= new T.BoxGeometry(0.15, 0.11, 0.05)), accM); bag.position.set(0.17, 1.14, 0.1); bag.rotation.y = 0.7; const bi = new T.Mesh(bag.geometry, ink2); bi.position.copy(bag.position); bi.rotation.copy(bag.rotation);
-      const strap = new T.Mesh((gearGeo.sling ??= new T.BoxGeometry(0.03, 0.62, 0.015)), dark); strap.position.set(0.02, 1.4, 0.128); strap.rotation.z = 0.62; rest.add(bag, bi, strap); }
-    if (look.cap) { const cap = new T.Mesh((gearGeo.cap ??= new T.SphereGeometry(0.215, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)), toon(look.cap)); cap.position.set(0, 2.0, -0.01); cap.scale.set(1.02, 0.72, 1.05); const brim = new T.Mesh((gearGeo.brim ??= new T.CylinderGeometry(0.16, 0.16, 0.018, 14, 1, false, -Math.PI / 2, Math.PI)), toon(look.cap)); brim.position.set(0, 2.02, 0.12); brim.scale.z = 1.3; ch.face.add(cap, brim); }
-  } else { // jewellery and armour: the little asymmetric pieces that make an outfit read as designed
-    const acc = look.accent || look.eye || '#3a7be0', gold = toon('#cfc4ff', {}, 2), trimM = toon(look.trim || '#c23b3b'), gemM = own(new T.MeshBasicMaterial({ color: C(acc).lerp(C('#ffffff'), 0.25) })), ink2 = own(inkMaterial(0.006, 0x241a26));
-    const rest = new T.Group(); rest.applyMatrix4(TPL.hipsInv); bones['DEF-hips'].add(rest);
-    // a glowing gem in a gold ring at the hip, on a short chain
-    const gem = new T.Group(); const ring = new T.Mesh((gearGeo.ring ??= new T.TorusGeometry(0.034, 0.009, 6, 14)), gold); const core = new T.Mesh((gearGeo.gem ??= new T.OctahedronGeometry(0.026, 0)), gemM); core.scale.z = 0.6; gem.add(ring, core, new T.Mesh(ring.geometry, ink2));
-    gem.position.set(0.155, 1.075, 0.115); gem.rotation.set(0.1, 0.75, 0); rest.add(gem); ch.gear.gem = core;
-    // a pouch on the other hip
-    const pouch = new T.Mesh((gearGeo.pouch ??= new T.BoxGeometry(0.07, 0.075, 0.04)), toon(look.belt || '#5a3c24')); pouch.position.set(-0.17, 1.09, 0.06); pouch.rotation.y = -0.9; { const pi = new T.Mesh(pouch.geometry, ink2); pi.position.copy(pouch.position); pi.rotation.copy(pouch.rotation); rest.add(pouch, pi); }
-    const flap = new T.Mesh((gearGeo.flap ??= new T.BoxGeometry(0.074, 0.03, 0.044)), gold); flap.position.set(-0.17, 1.118, 0.06); flap.rotation.y = -0.9; rest.add(flap);
-    // one pauldron, on the left shoulder: two layered plates edged in gold
-    const sh = new T.Group(), plate = (gearGeo.shoulder ??= new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52));
-    for (const [r2, y2, mat] of [[0.098, 0, trimM], [0.104, -0.006, gold], [0.078, 0.022, trimM]]) { const pm = new T.Mesh(plate, mat); pm.scale.set(r2, r2 * (mat === gold ? 0.5 : 0.62), r2 * 0.95); pm.position.y = y2; sh.add(pm); }
-    const stud = new T.Mesh((gearGeo.stud ??= new T.SphereGeometry(0.016, 8, 6)), gemM); stud.position.y = 0.07; sh.add(stud);
-    const shHold = new T.Group(); shHold.applyMatrix4(new T.Matrix4().copy(TPL.armInv)); bones['DEF-upper_armL'].add(shHold); sh.position.set(0.225, 1.625, -0.065); sh.rotation.z = -0.5; shHold.add(sh);
-    // in the hair: a star pin, or ribbons where the tails are tied
-    if (style === 'twin') for (const s2 of [-1, 1]) { const bow = new T.Group(); for (const q of [-1, 1]) { const w = new T.Mesh((gearGeo.ribbon ??= new T.ConeGeometry(0.04, 0.085, 4)), toon(acc, { side: T.DoubleSide })); w.rotation.z = q * Math.PI / 2; w.position.x = q * 0.04; w.scale.z = 0.4; bow.add(w); } bow.add(new T.Mesh((gearGeo.knot ??= new T.SphereGeometry(0.016, 6, 5)), gold)); bow.position.set(s2 * 0.2, 2.1, -0.07); bow.rotation.y = s2 * 1.2; ch.face.add(bow); }
-    else if (look.pin !== false) { const pin = new T.Mesh((gearGeo.pin ??= new T.OctahedronGeometry(0.034, 0)), gold); pin.scale.set(1, 1, 0.4); pin.position.set(0.16, 2.02, 0.13); pin.rotation.set(0, 0.9, 0.5); const pg = new T.Mesh((gearGeo.inset ??= new T.OctahedronGeometry(0.014, 0)), gemM); pg.position.copy(pin.position).add(new T.Vector3(0.008, 0, 0.012)); ch.face.add(pin, pg); }
-  }
-  if (look.tails !== false && !look.modern) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
+
+  if (look.tails !== false && !lazyActions) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
     const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#cfc4ff'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
     for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : j === YS - 1 ? cg2 : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
     for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }

@@ -1,9 +1,11 @@
+import {stations,available,winterGoal} from './winter.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
 export const landmarks=[
   ['cottage',440.5,199.5,2.6,1.86],
   ['beacon',439.5,210.5,.45,.45],
   ['post',441.9,206,.52,.52],
-  ['oath',440.5,216.5,.8,.68]
+  ['oath',440.5,216.5,.8,.68],
+  ...Object.entries(stations).map(([id,site])=>[id,...site])
 ];
 export const borough=[
   ['college',416.5,190,5,2.1],
@@ -26,6 +28,7 @@ export const inWard=f=>f?.campaign && !f.done && f.step>=9 && !(f.step===9 && f.
 export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
 export function objective(f){
+  if(available(f))return winterGoal(f)||{...trail[5],hint:f.winter?.index===10?'First winter complete. Rest at the cottage to turn 15.':'Tap this objective for winter quests or rest at home to turn 15.'};
   if(!practice(f))return trail[f.step];
   const first=f.step===5;
   return {...(first?point(441.9,206):point(419,196.5)),

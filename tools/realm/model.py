@@ -209,6 +209,62 @@ elif kind=='font':
     box(0,0,2.42,2.42,.24,.22,brass)
     cone(0,0,2.92,1.62,1.07,'283754',0,8)
     lantern(0,0,1.65)
+elif kind=='still':
+    # Copper alembic, a cooling coil and three stoppered tinctures.
+    for x in (-.63,.63):
+        for y in (-.25,.25):box(x,y,.32,.13,.13,.94,oak)
+    for k in (-1,0,1):box(0,k*.26,.8,1.6,.254,.1,'925032')
+    cone(-.38,0,1.07,.26,.44,brass,.72,12)
+    cone(-.38,0,1.33,.21,.13,gold,.2,12)
+    box(-.11,0,1.38,.6,.06,.06,gold)
+    for j in range(4):cone(.16,0,1.33-.075*j,.102,.043,gold,1,10)
+    for j,h in enumerate(('64edce*','fab245*','c663aa*')):
+        x=.23+j*.18
+        cone(x,-.17,.97,.081,.24,h,.8,8)
+        cone(x,-.17,1.13,.04,.09,oak,1)
+elif kind=='spring':
+    cone(0,0,.26,.77,.18,'469fbb*',1,14)
+    for i in range(14):
+        a=i*pi/7
+        box(.8*cos(a),.8*sin(a),.16,.27,.35,.56,'646d89' if i%2 else '84849c',a)
+    for i in range(5):
+        x=(i-2)*.24
+        gem(x,.59,.54,.27,.27,.88-abs(x),'48556e')
+    cone(0,.38,.76,.19,.72,'80fdfa*',0,5)
+    for i in range(7):
+        a=i*2.4
+        gem(.49*cos(a),.44*sin(a),.36,.11,.1,.022,'70ad72')
+elif kind=='resin':
+    cone(0,0,.45,.57,1.23,oak,.77,11)
+    cone(0,0,1.07,.39,.025,'d09460',1,11)
+    for j in range(7):
+        a=2*pi*j/7
+        box(.49*cos(a),.49*sin(a),.19,.62,.23,.36,'733822',a,.5)
+    for j in range(4):gem(.17*sin(j*2),-.46,.85-.12*j,.083,.062,.15,'ffa52f*')
+    for j in range(5):
+        x=.47+.07*cos(j)
+        cone(x,.18*sin(j*2),.39+.103*j,.135,.08,red,.36)
+elif kind=='chimes':
+    for x in (-.74,.74):
+        box(x,0,1,.15,.17,2.5,oak)
+        cone(x,0,2.32,.17,.29,gold)
+    box(0,0,2,1.82,.24,.17,'925032')
+    for j,h in enumerate(('f18050*','aae4ff*','c998ff*')):
+        x=(j-1)*.47
+        cone(x,0,1.69,.02,.56,brass,1,5)
+        cone(x,0,1.36-j*.1,.166,.48+j*.21,gold,.52,8)
+        gem(x,0,1.1-j*.2,.09,.09,.14,h)
+elif kind=='loom':
+    for x in (-.58,.58):
+        box(x,0,.81,.12,.24,2.03,'733822')
+        box(x,0,.09,.2,.84,.23,oak)
+    for z in (.43,1.7):box(0,0,z,1.43,.19,.17,brass)
+    for j in range(15):
+        x=(j-7)*.072
+        box(x,0,1.06,.017,.02,1.29,'edd8b1')
+        box(x,-.042,.68,.071,.055,.57,'294963' if j%3 else '306075')
+        box(x,-.075,.84-abs(j-7)*.049,.072,.02,.07,gold)
+    lantern(.58,0,1.84)
 else:raise ValueError(kind)
 b.ops.object.select_all(action='SELECT')
 b.context.preferences.filepaths.save_version=0

@@ -127,7 +127,7 @@ export function initParty(api) {
 
   // the column on the HUD: a portrait per hero, the active one lifted and ringed, a sigil in its element's colour
   // Shared with the title. A HUD icon must never fetch a full 3D model.
-  function shot(id) { return 'icons/hero-' + id + '.webp'; }
+  function shot(id) { return 'icons/eclipse/order-' + id + '.webp'; }
   function hud(elm, hide, dt) {
     if (!hide && cur() && (bondT += dt) >= 12) { bondT = 0; bond(1); }
     if (!elm) return; if (cd > 0) cd -= dt;

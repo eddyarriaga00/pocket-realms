@@ -1,13 +1,14 @@
 import {swatch,finishSurface} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {stations} from '../eclipse/winter.js';
 import {landmarks,borough} from '../eclipse/forest.js';
 
 // A single batch drapes paving over the actual height field, including the
 // uneven forest approach. Leave gaps and moss on the older trail.
 function paving(terrain,city){
-  const columns=city?7:3,rows=city?31:26;
-  const tiles=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.95,map:swatch(city?'flags':'lichen')}),columns*rows);
+  const columns=city?7:3,rows=city?31:34;
+  const tiles=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.95,map:swatch(city?'flags':'lichen')}),columns*rows+(city?0:15));
   const stone=new T.Object3D(),color=new T.Color();
   for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
     const n=j*columns+i,v=Math.sin(n*792.41),x=(city?416.5:440.5)+(i-(columns-1)/2)*.68+(j%2)*.16,z=(city?192.6:202)+j*.51;
@@ -19,6 +20,21 @@ function paving(terrain,city){
     stone.rotation.set(-Math.atan(dz/.44),v*(city?.035:.15)+(j%2)*Math.PI,Math.atan(dx/.6),'ZXY');
     stone.updateMatrix();tiles.setMatrixAt(n,stone.matrix);
     tiles.setColorAt(n,color.set(city?0xafa4a0:0xa19b84).multiplyScalar(.84+v*.16));
+  }
+  // Three worn stepping stones turn off the road at each work site.
+  if(!city){
+    let n=columns*rows;
+    for(const [sx,sz] of Object.values(stations)){
+      const side=Math.sign(sx-440.5);
+      for(let j=0;j<3;j++){
+        const x=440.5+side*(1.23+j*.42),z=sz+1.13+Math.sin(j*1.8)*.09;
+        stone.position.set(x,terrain(x*16,z*16)-.024,z);
+        stone.rotation.set(0,side*(j-1)*.21,0);
+        stone.scale.set(.36,.15,.53-j*.04);
+        stone.updateMatrix();tiles.setMatrixAt(n,stone.matrix);
+        tiles.setColorAt(n++,color.set(0xb3a387).multiplyScalar(.8+j*.08));
+      }
+    }
   }
   tiles.receiveShadow=true;
   tiles.userData.path=true;
@@ -50,7 +66,7 @@ function verge(terrain,city){
   let seed=city?197:607;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   for(let i=0;i<count;i++){
-    const z=(city?193:202.5)+random()*(city?14:11.9);
+    const z=(city?193:202.5)+random()*(city?14:16.8);
     const edge=(i%2?1:-1)*(city?2.02:.88);
     const x=(city?416.5:440.5)+edge*(random()<.23?random():.86+.37*random());
     obj.position.set(x,terrain(x*16,z*16)+.061,z);
@@ -78,7 +94,27 @@ export async function forestSet(terrain,city=false,glowTex){
       if(name==='beacon'&&m.emissive?.getHex())scene.userData.lamp=m;
     });
     if(name==='oath')scene.userData.blade=scene.getObjectByName('EliasBlade');
+    if(name==='spring'){
+      const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));
+      ripple.position.y=.365;
+      ripple.rotation.x=-Math.PI/2;
+      scene.add(ripple);
+      scene.userData.ripple=ripple;
+    }
     if(name==='beacon'){
+      // Two little brass suns mark the child's reply in Ash on the sill.
+      const suns=new T.Group();
+      const sun=new T.Shape();
+      for(let i=0;i<16;i++){
+        const r=i%2?.065:.13;
+        const x=Math.sin(i*Math.PI/8)*r,y=Math.cos(i*Math.PI/8)*r;
+        if(i)sun.lineTo(x,y);else sun.moveTo(x,y);
+      }
+      sun.closePath();
+      const crest=new T.Mesh(new T.ShapeGeometry(sun),new T.MeshBasicMaterial({color:0xffd569,side:T.DoubleSide}));
+      crest.position.set(0,1.28,.174);
+      const small=crest.clone();small.position.y=1.05;small.scale.setScalar(.65);
+      suns.add(crest,small);scene.add(suns);scene.userData.suns=suns;
       const flame=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffa33e,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
       flame.position.y=2.18;
       flame.scale.setScalar(1.9);

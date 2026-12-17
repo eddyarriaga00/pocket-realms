@@ -51,7 +51,7 @@ const assert=require('node:assert/strict');
      for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
      if(r.chunks().ground.some(g=>g.m.visible && !g.m.geometry.index))throw Error('Missing visible terrain');
      const active=[...r.chars.values()].filter(c=>c.ch.root.visible);
-     if(!r.heroReady() || active.some(c=>!c.ch.root.parent || (c.skin && !c.skin.root.parent)))throw Error('detached visible rig');
+     if(!r.heroReady() || active.some(c=>!c.ch.root.parent))throw Error('detached visible rig');
      for(const c of active)seen.add(c);
      counts.push(active.length);
    }

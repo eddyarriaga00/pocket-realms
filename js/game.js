@@ -1,3 +1,4 @@
+import {available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {trail,forestScene,forestHit,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
@@ -1227,7 +1228,7 @@ function doAttack() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
   if (P.riding) ride(false);
-  const W = curW(), wid = wepId(); if (W.gun && !practice(P.stats.lostForest)) { shoot(); return; }
+  const W = curW(), wid = wepId(); if (W.gun && !practice(P.stats.lostForest) && !winterGoal(P.stats.lostForest)?.cut) { shoot(); return; }
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
@@ -1241,6 +1242,13 @@ function doAttack() {
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   const f=P.stats.lostForest;
   const eclipse=inForestChapter() && f.step>=3;
+  const drill=eclipse && winterGoal(f);
+  if(drill?.cut && dist(drill,P)<2.25*T){
+    P.angle=Math.atan2(drill.y-P.y,drill.x-P.x);
+    P.face=faceAngle(P.angle);
+    if(!drill.finish||fin)completeWinter();
+    else float(P.x,P.y-30,'✦ '+(P.combo+1)+' / 3','#fff2bb');
+  }
   if(eclipse && practice(f)){
     const post=objective(f);
     if(dist(post,P)<2.25*T){
@@ -1258,7 +1266,7 @@ function doAttack() {
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach + (e.rad || 0)) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
-    P.charge = Math.min(100, P.charge + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
+    P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
   if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
     const b = duel.bot, crit = Math.random() < critP, n = Math.round(base * (crit ? 2 + RELIC.cdK() : 1)); duel.hp -= n; hitSomething = true; b.iT = 0.2;
@@ -2093,14 +2101,44 @@ let curUse = null; const grappleOk = () => FLOOR === 1 && cityFloor() && !boss &
 // Everything in reach, not just the first thing: the main button shows the nearest action, and the others stack above it.
 let useSkip = null; const useKey = a => a.k + '|' + useLabel(a).join('|'), useOk = a => !!a && !(useSkip && useSkip.has(useKey(a)));
 const USE_SOLO = new Set(['Riding', 'Diving', 'Eat', 'Exit', 'Stand', 'Reel!', 'Wait…', 'Washing', 'Land', 'Leap', 'Gliding', 'Plunging', 'Zipping', 'Climbing', 'Bus stop', 'Get out']);
-function useMore(first) { if((first.relay || first.skiff) && P.car)return [{k:'Exit',skiff:first.skiff}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside) return [];
+function useMore(first) {
+  if(first.winter)return winterActions().slice(1);
+  if(first.forest && first.k==='Rest' && winterAvailable(P.stats.lostForest) && P.stats.lostForest.winter?.index!==10)
+    return [{k:'Winter',sub:'Quests',winterBook:true}];
+  if((first.relay || first.skiff) && P.car)return [{k:'Exit',skiff:first.skiff}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside) return [];
   if(HOME.inside || ROOM.inside){
     const other=first.fixture?(HOME.inside?HOME.action():ROOM.action()):storageLoot.action();
     return other && first.k!=='Leave'?[other]:[];
   }
   const out = []; useSkip = new Set([useKey(first)]);
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
+function winterActions(){
+  const f=P.stats.lostForest;
+  if(!f?.winter?.active||!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return [];
+  const a=winterGoal(f);
+  if(!a||a.cut||dist(P,a)>2.05*T)return [];
+  return (a.choices||[a.verb]).map((k,input)=>({k,sub:a.choices?a.verb+' · '+(f.winter.beat+1)+'/'+a.answer.length:'Winter',winter:true,input}));
+}
+function refreshWinter(){
+  useMoreT=0;qtCache=forestGoal();qtT=0;renderQuest();save(true);
+}
+function completeWinter(input){
+  const f=P.stats.lostForest,a=winterGoal(f);
+  if(!a)return;
+  const message=advanceWinter(f,input);
+  const finished=!f.winter.active;
+  if(finished)gainXP(18);
+  burst(a.x,a.y-13,'#ffe496',12,32,.34);
+  if(a.site==='chimes')sfx(['amberChime','iceChime','violetChime'][input]);
+  else sfx(finished?'quest':'ui');
+  toast(message,finished?4200:2200);
+  refreshWinter();
+}
 function useAction() {
+  if(!useSkip && P.stats.lostForest?.winter?.active){
+    const action=winterActions()[0];
+    if(action)return action;
+  }
   if(!useSkip&&forestActionReady())return {k:trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const id=nearKeeper(P);
@@ -2215,6 +2253,11 @@ function openKeeper(id){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.winterBook){openJournal('story');return;}
+  if(a.winter){
+    if(winterActions()[a.input]?.k===a.k)completeWinter(a.input);
+    return;
+  }
   if(a.keeper){
     if(keeperOpen||nearKeeper(P)!==a.keeper||G3.indoor)return;
     openKeeper(a.keeper);
@@ -3986,17 +4029,12 @@ function openTalk(n, trade = false) {
   if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
-let pendingTalkFace = 0;
 function drawTalkFace(n) {
   const extra = npcX(n);
-  pendingTalkFace = r3?.skinOk(extra.avatar) ? 0 : extra.avatar;
   face('#talkFace', n.look || {}, { bust: 1, extra });
 }
 function renderTalk() {
   const n = talkNpc; if (!n) return;
-  // Refresh just the portrait when the model arrives. Rebuilding the sheet
-  // would reset the player's scroll position and interrupt dialogue.
-  if (pendingTalkFace && r3?.skinOk(pendingTalkFace)) drawTalkFace(n);
   if (reply || cine?.margin) return;
   if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = questState(q), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
@@ -4385,7 +4423,7 @@ function renderBag() {
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
   const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
-  $('#mAvatar').src = 'icons/hero-' + P.look.avatar + '.webp';
+  $('#mAvatar').src = 'icons/eclipse/order-' + P.look.avatar + '.webp';
   if (menuTab === 'status' || menuTab === 'system') {
     const profile = menuTab === 'status';
     const names = profile ? [['hero','Hero'],['growth','Growth'],['quests','Quests'],['record','Record']]
@@ -4416,7 +4454,7 @@ const MENU = {
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
       <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}</span><b>$${P.inv.coin || 0}</b></div>
-      <div class="stat-top"><div class="stage"><img id="mBig" src="icons/hero-${P.look.avatar}.webp" alt=""></div>
+      <div class="stat-top"><div class="stage"><img id="mBig" src="icons/eclipse/order-${P.look.avatar}.webp" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%'))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
       <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
@@ -5465,6 +5503,22 @@ function renderJournal() { if (!$('#journal').classList.contains('open')) return
 $('#journal').addEventListener('click', e => { const t = e.target;
   const memory=t.closest('[data-memory]')?.dataset.memory;
   if(memory==='iven'||memory==='quill'){openKeeper(memory);return;}
+  const winterButton=t.closest('[data-winter]');
+  if(winterButton){
+    const f=P.stats.lostForest;
+    if(!f||P.dead)return;
+    if(winterButton.dataset.winter==='tea'){
+      if(!f.winter?.tea)return;
+      if(P.hp>=P.maxHp){toast('Already at full health.');return;}
+      P.hp=Math.min(P.maxHp,P.hp+25);f.winter.tea--;
+      save(true);renderJournal();sfx('ui');return;
+    }
+    if(!winterAvailable(f))return;
+    const w=f.winter??={index:0,step:0,beat:0};
+    w.active=!w.active;
+    closeJournal();refreshWinter();sfx('ui');
+    return;
+  }
   if(t.closest('[data-courier]')){
     const owl=P.stats.lostForest?.quill;
     if(owl?.won){owl.resting=!owl.resting;save(true);renderJournal();sfx('ui');}
@@ -5746,7 +5800,7 @@ const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.'
   swirl: 'Swirl! Gale Whirl spreads the element it touches to everyone around.', shatter: 'Shatter! A frozen foe breaks for bonus damage.' };
 // the party: four heroes to swap between, each infusing their combo finisher with an element
 const PARTY = initParty({ P, sfx, save: () => save(), glass: n => earnGlass(n), burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
-  full: id => { if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
+  full: id => { if (!r3) return null; return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
   onSwap: () => { save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
 // Wishes: Star Glass earned in the city, spent on the banner in the phone's Wishes app
 const wishArt = {};
@@ -5756,7 +5810,7 @@ const WISH = initWish({ P, sfx, save, toast, gainXP, give, HEROES: PARTY.HEROES,
   petsMissing: () => ['shiba', 'cat', 'whelp'].filter(k => !(P.stats.pets || []).includes(k)), petName: k => PETS[k][0], ownPet: k => { const own = (P.stats.pets ||= []); if (!own.includes(k)) own.push(k); if (!P.stats.pet) P.stats.pet = k; },
   iconUrl: k => ICON_URL[k], pause: () => {}, done: () => { if (phoneOpen() && phView === 'wish') renderPhoneApp(); },
   heroArt: id => heroArtOf(id) });
-function heroArtOf(id) { if (wishArt[id]) return wishArt[id]; if (!r3) return null; if (!r3.skinOk(id)) { r3.skinLoad(id); return null; } try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); return c ? (wishArt[id] = c.toDataURL('image/png')) : null; } catch (e) { return null; } }
+function heroArtOf(id) { if (wishArt[id]) return wishArt[id]; if (!r3) return null; try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); return c ? (wishArt[id] = c.toDataURL('image/png')) : null; } catch (e) { return null; } }
 const RELIC = initRelics({ P, sfx, save, toast, float, heroArt: id => heroArtOf(id) });
 function earnGlass(n) { try { WISH.earn(n); } catch (e) { return; } float(P.x, P.y - 58, `+${n} Star Glass`, '#ff9ae6'); }
 $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagation(); });
@@ -7090,7 +7144,7 @@ function forestJournal(){
   const current=objective(f);
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
   return '<article class="jnow"><small>Eclipse · Age '+f.age+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
-    keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+    winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
 function chapterShelter(){
@@ -7177,7 +7231,7 @@ function showForest(){
 function forestActionReady(){
   if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
   const f=P.stats.lostForest;
-  if(f.line!=null||f.step===3||f.step===7||practice(f))return false;
+  if(f.line!=null||f.step===3||f.step===7||practice(f)||winterGoal(f))return false;
   if(inWard(f))return dist(P,trail[f.step])<2.15*T;
   const goal=trail[f.step];
   if(f.step===1||f.step===5||f.step===8){
