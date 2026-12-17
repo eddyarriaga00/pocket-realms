@@ -2745,17 +2745,33 @@ function enterCar(o) {
 const wetAt = (x, y) => solidTile(world.tileAt(x, y)) && !bridgeSet.has(tkey(x, y)) && !ice.has(tkey(x, y));
 let wakeT = 0;
 function boatDrive(c, dt) {
-  let [ix, iy] = moveIn(); const mag = Math.min(1, Math.hypot(ix, iy)), boost = sprintWant(dt, mag) ? 1.25 : 1; let target = 0, turn = 0;
-  const gas=(drivePad.gas || drivePad.boost)?1:triggerGas>.14?triggerGas:0, reverse=drivePad.brake?1:triggerBrake>.14?triggerBrake:0;
-  if(gas || reverse){
-    const [keyX]=readKeys();
-    turn=-clamp(input.x+keyX,-1,1)*(c.v<0?-1:1)*(SET.steering||100)/100;
-    target=c.max*(reverse?-.32*reverse:gas*(drivePad.boost?1.25:boost));
-  } else if (mag > 0.12) { const want = Math.atan2(ix, iy), d = Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a));
-    if (Math.abs(d) < 2.2 || c.v > 50) { target = Math.abs(d) > 1.8 ? 0 : c.max * boost * mag * (1 - Math.min(0.5, Math.abs(d) * 0.25)); turn = d; } else target = -c.max * 0.25 * mag; }
+  const gas=(drivePad.gas || drivePad.boost)?1:triggerGas>.14?triggerGas:0;
+  const reverse=drivePad.brake?1:triggerBrake>.14?triggerBrake:0;
+  const pedals=gas || reverse;
+  // Pedals use screen-relative steering. Only free steering needs camera rotation.
+  const [ix,iy]=pedals?readKeys():moveIn();
+  const mag=pedals?gas:Math.min(1,Math.hypot(ix,iy));
+  const boost=sprintWant(dt,pedals?Math.min(1,Math.hypot(input.x+ix,input.y+iy)):mag)?1.25:1;
+  let target=0,turn=0;
+  if(!reverse)c.reverseWait=0;
+  if(pedals){
+    turn=-clamp(input.x+ix,-1,1)*(c.v<0?-1:1)*(SET.steering||100)/100;
+    // A short brake tap should stop at the dock. Hold through neutral to back out.
+    if(reverse){
+      if(c.v>0)c.reverseWait=.28;
+      else if(c.reverseWait>0)c.reverseWait=Math.max(0,c.reverseWait-dt);
+      else target=-c.max*.32*reverse;
+    } else target=c.max*gas*(drivePad.boost?1.25:boost);
+  } else if(mag>.12){
+    const want=Math.atan2(ix,iy),d=Math.atan2(Math.sin(want-c.a),Math.cos(want-c.a));
+    if(Math.abs(d)<2.2 || c.v>50){
+      target=Math.abs(d)>1.8?0:c.max*boost*mag*(1-Math.min(.5,Math.abs(d)*.25));
+      turn=d;
+    } else target=-c.max*.25*mag;
+  }
   const brake = target * c.v < 0 || Math.abs(target) < Math.abs(c.v); c.v += clamp(target - c.v, -(brake ? 160 : 200) * dt, (brake ? 160 : 200 * boost) * dt); // water slows you gently
-  const grip = Math.min(1, Math.abs(c.v) / 40) * (2.2 - Math.min(1, Math.abs(c.v) / c.max) * 0.8), dA = clamp(turn, -grip * dt, grip * dt) * Math.sign(c.v || 1);
-  c.a += gas || reverse ? clamp(turn,-1,1)*grip*dt : (c.v >= 0 ? dA : -dA);
+  const grip=Math.min(1,Math.abs(c.v)/40)*(2.2-Math.min(1,Math.abs(c.v)/c.max)*.8);
+  c.a+=pedals?clamp(turn,-1,1)*grip*dt:clamp(turn,-grip*dt,grip*dt);
   c.steer += (clamp(turn * 1.5, -1, 1) - c.steer) * Math.min(1, dt * 6);
   c.drift = (c.drift || 0) + (c.steer * Math.min(1, Math.abs(c.v) / 200) * (c.skiff?.22:.5) - (c.drift || 0)) * Math.min(1, dt * 3); // the stern slides out in a hard turn
   const ma = c.a - c.drift, fx = Math.sin(ma), fy = Math.cos(ma), dx = fx * c.v * dt, dy = fy * c.v * dt; c.crashT -= dt;

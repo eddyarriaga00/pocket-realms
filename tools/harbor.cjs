@@ -3,13 +3,13 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch();
  try {
- const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:440,height:956},deviceScaleFactor:3,serviceWorkers:'block'});
+ const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:process.env.COMPACT?{width:320,height:568}:{width:440,height:956},deviceScaleFactor:3,serviceWorkers:'block'});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  p.setDefaultTimeout(60000);
  await p.route('**/game.js*',async r=>{
    const response=await r.fetch();
-   await r.fulfill({response,body:await response.text()+'\nwindow.fixture={P,PK,MONO,wetAt,blocked,phoneLaunch,garageGo,exitCar,useAction,use,drivePad,drive,boatDrive,fish:()=>fishing};'});
+   await r.fulfill({response,body:await response.text()+'\nwindow.fixture={SET,P,PK,MONO,wetAt,blocked,phoneLaunch,garageGo,exitCar,useAction,use,drivePad,drive,boatDrive,fish:()=>fishing};'});
  });
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
  await p.waitForSelector('#start.ready');
@@ -23,6 +23,7 @@ const assert=require('node:assert/strict');
  await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
  p.setDefaultTimeout(8000);
  p.on('pageerror',e=>console.log(e.stack));
+ if(process.env.COMPACT)await p.evaluate(()=>{fixture.SET.lefty=true;document.body.classList.add('lefty');});
  const shot=async name=>{await p.waitForTimeout(700);await p.screenshot({path:'/tmp/'+name+'.png',scale:'css'});};
  const ride=async id=>{
    await p.tap('#bPhone');
@@ -72,7 +73,7 @@ const assert=require('node:assert/strict');
  await shot('skiff');
  const radio=await p.locator('#bRadio').boundingBox();
  const exit=await p.locator('#useMore.skiff button').boundingBox();
- assert(exit && (!radio || exit.x+exit.width<=radio.x));
+ assert(exit && (!radio || exit.x+exit.width<=radio.x || radio.x+radio.width<=exit.x));
  assert.equal(await p.evaluate(()=>fixture.useAction().k),'Fish');
  await p.tap('#bUse');
  await shot('cast');
@@ -88,7 +89,10 @@ const assert=require('node:assert/strict');
    const {P,drivePad,boatDrive}=fixture;
    drivePad.gas=true;boatDrive(P.car,.1);drivePad.gas=false;
    if(P.car.v<=0)throw Error('no power');
-   drivePad.brake=true;for(let i=0;i<6;i++)boatDrive(P.car,.05);
+   drivePad.brake=true;
+   for(let i=0;i<4;i++)boatDrive(P.car,.05);
+   if(P.car.v!==0)throw Error('braking skipped neutral '+P.car.v);
+   for(let i=0;i<7;i++)boatDrive(P.car,.05);
    drivePad.brake=false;
    if(P.car.v>=0)throw Error('no reverse');
    P.car.v=0;
