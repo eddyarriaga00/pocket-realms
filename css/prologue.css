@@ -53,7 +53,6 @@ body.contrast #opening .opPanel {background:#020815}
   #opening aside small {display:none}
   body.largeText #opening aside {display:none}
 }
-#start #forestStart{border:1px solid #d6ab64;color:#ffdfaa;background:#1e1821e8;display:block;margin:7px auto 0;min-height:44px}
 #forestScene{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;background:#11121e;color:#fff2dc;width:min(92vw,440px);max-height:91dvh;border:1px solid #a47c4d;border-radius:18px;overflow:auto;touch-action:pan-y;font-family:Georgia,serif}
 #forestScene::backdrop{background:#050615cb}
 #forestScene img{display:block;width:100%;height:min(40dvh,84vw,390px);object-fit:cover;mask-image:linear-gradient(black 78%,transparent)}
@@ -63,3 +62,14 @@ body.contrast #opening .opPanel {background:#020815}
 #forestScene p{font:normal clamp(16px,4.5vw,20px)/1.4 Georgia,serif;margin:10px 0 18px}
 #forestScene footer{display:grid;gap:8px;margin:0 6% 6%}
 #forestScene button{min-height:48px;border:0;border-radius:10px;background:#fae0aa;color:#272039;font:700 16px system-ui;touch-action:manipulation}
+
+body.r3d #start.eclipse.on[data-page=landing]{
+  --mint:#ffdc9b;
+  background:linear-gradient(#050818ba,transparent 40%,#080e1d24 54%,#070d1af5 79%),url('../icons/eclipse/cover.webp') center 43% / cover #080e1d;
+}
+#start.eclipse #landing .vista:before,#start.eclipse #coverHero{display:none}
+#start.eclipse #landing header{text-shadow:0 2px 12px #000}
+#start.eclipse #landing .launch{background:linear-gradient(110deg,#e7ac61,#fff2c6);color:#281912;box-shadow:0 4px 0 #926342}
+body.forestPath #chat,body.forestPath #party,body.forestPath #bBoard,body.forestPath #who{display:none!important}
+body.forestPath #quest{border-left:2px solid #f6cd8d}
+body.forestPath #quest small{display:block}

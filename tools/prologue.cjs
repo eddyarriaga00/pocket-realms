@@ -20,8 +20,9 @@ const assert=require('node:assert/strict');
    await p.setViewportSize({width:320,height:568});
    await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true,largeText:true,instant:true})));
  }
+ await require('./legacy-slot.cjs')(p);
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
- await go(true);
+ await go(false);
  await p.waitForSelector('dialog#opening[open]');
  await snap('first');
  if(process.env.COMPACT){

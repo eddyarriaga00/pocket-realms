@@ -4,7 +4,7 @@ import { unlock, isMuted, setMuted } from './audio.js';
 const $ = s => document.querySelector(s);
 const portrait = id => 'icons/hero-' + id + '.webp';
 const slotLabel = i => 'Slot 0' + i;
-const stats = d => 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+const stats = d => d.stats?.lostForest?.campaign&&!d.stats.lostForest.done ? 'Lost Forest · Age '+d.stats.lostForest.age : 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
 
 function decodeSave(code) {
   if (!code.startsWith('PR1:') || code.length > 16e6) throw Error();
@@ -34,12 +34,9 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       menu.dataset.page = id;
       $('#' + id).scrollTop = 0;
     }
-    let forest=false;
     function home(i) {
-      forest=false;
       slot = i;
       saved = read(i);
-      $("#forestStart").hidden=!!saved?.stats?.lostForest || (saved?.floor||1)!==1 || saved?.stats?.opening?.done===false;
       // A killed tab can return to the picker without auto-launching 3D again.
       draft = null;
       if (!saved) try {
@@ -56,9 +53,11 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       $('#coverHero').src = portrait(avatar);
       $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? floors[saved.floor || 1]?.name || 'The coast' : 'Prologue');
       const inForest=saved?.stats?.lostForest&&!saved.stats.lostForest.done&&!saved.stats.lostForest.away;
+      menu.classList.toggle('eclipse',!saved||inForest);
+      $('#landing header small').textContent=!saved||inForest?'Eclipse':'The Lantern Coast';
       if(inForest)$('#chapter').textContent=slotLabel(i)+'  ✦  Eclipse · Lost Forest';
-      $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Long Dive';
-      $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Six heroes. One hundred floors. One way home.';
+      $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Lost Forest';
+      $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Age 12 · Find your way home before the bell rings.';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
       $('#editLook').hidden = !saved;
       show('landing');
@@ -79,7 +78,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     function edit() {
       select(avatar);
       $('#pickSlot').textContent = slotLabel(slot);
-      $('#enter').textContent = saved ? 'Save & continue' : forest?'Begin Eclipse':'Begin journey';
+      $('#enter').textContent = saved ? 'Save & continue' : 'Begin Eclipse';
       show('creator');
     }
     function launch() {
@@ -88,17 +87,16 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       try { unlock(); } catch {}
       try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
-      const choice = { forest, slot, avatar, name: input.value.trim().slice(0,14), interrupted };
+      const choice = { slot, avatar, name: input.value.trim().slice(0,14), interrupted };
       if (!saved) try {
         sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
       } catch {}
       input.blur();
       menu.classList.remove('on');
-      $('#bootMsg').textContent = 'Preparing the islands';
+      $('#bootMsg').textContent = menu.classList.contains('eclipse')?'Entering the Lost Forest':'Preparing the islands';
       $('#boot').style.display = '';
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(choice)));
     }
-    $("#forestStart").onclick=()=>{forest=true;if(saved)launch();else edit();};
     $('#tapGo').onclick = () => saved ? launch() : edit();
     $('#editLook').onclick = edit;
     $('#enter').onclick = launch;

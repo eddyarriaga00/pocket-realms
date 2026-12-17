@@ -186,7 +186,14 @@ function markSession(active) {
   } catch {}
 }
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
-let FLOOR = (() => { try { const q = +new URLSearchParams(location.search).get('floor'); if (FLOORS[q]) return q; const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return FLOORS[s && s.floor] ? s.floor : 1; } catch { return 1; } })();
+let FLOOR = (() => {
+  try {
+    const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+    if(!s || (s.stats?.lostForest?.campaign&&!s.stats.lostForest.done))return 1;
+    const q=+new URLSearchParams(location.search).get('floor');
+    return FLOORS[q]?q:FLOORS[s.floor]?s.floor:1;
+  }catch{return 1;}
+})();
 let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
 let miniBase = renderMinimap(world);
 const ART = {
@@ -523,6 +530,14 @@ function walkIn(dx, dy, dt) {
   const x0 = P.x, y0 = P.y; pMove = true; try { move(P, dx, dy); } finally { pMove = false; }
   if (Math.hypot(P.x - x0, P.y - y0) > len * 0.55) { P.stuck = 0; return; }
   const ux = dx / len, uy = dy / len; P.stuck = (P.stuck || 0) + dt;
+  // The beacon is a Blender prop outside the harvestable-object grid. After
+  // knockback, forward movement toward the cottage can land squarely on it.
+  if(inForestChapter()&&Math.abs(uy)>.8&&dist(P,trail[0])<19&&
+     forestHit((P.x+dx)/T,(P.y+dy)/T,4/T)){
+    const side=Math.abs(ux)>.15?Math.sign(ux):1;
+    move(P,side*len,0);
+    return;
+  }
   // slide: step sideways round whatever is in the way, on the side you are already leaning to
   let near = null, nd = 1e9; nearObjects(P.x + ux * 6, P.y + uy * 6, 26, o => { if (!o.solid || o.down || o.gone) return; const d = Math.hypot(o.x - P.x, o.y - P.y) - o.r; if (d < nd) { nd = d; near = o; } });
   if (near && nd < 9) { let tx = -(near.y - P.y), ty = near.x - P.x; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx * ux + ty * uy < 0) { tx = -tx; ty = -ty; } if (Math.abs(tx * ux + ty * uy) < 0.12) { const sd = P.slide || (P.slide = Math.random() < 0.5 ? 1 : -1); tx *= sd; ty *= sd; } move(P, tx * len * 0.85, ty * len * 0.85); }
@@ -589,7 +604,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') jump();
   if (e.code === 'KeyP') { openPhone(); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
-  if (e.code === 'KeyK') SKATE.toggle();
+  if (e.code === 'KeyK'&&!onForestPath()) SKATE.toggle();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
   if (e.code === 'KeyL' || e.code === 'KeyQ') storm();
   if (e.code === 'KeyE') use();
@@ -604,7 +619,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
   if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
-  if (e.code === 'Enter' && started) { openChat(); e.preventDefault(); }
+  if (e.code === 'Enter' && started && !onForestPath()) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
   if (e.code === 'KeyZ' && started) equip('fist', true);
@@ -1026,6 +1041,7 @@ function drawLoot(ctx,toS,inView){
   ctx.restore();
 }
 function checkQuest() {
+  if(onForestPath())return;
   const q = QUESTS[P.quest]; if (!q) return;
   if (q.prog() >= q.goal) {
     P.quest++; gainXP(q.xp); sfx('quest'); buzz(20);
@@ -1993,6 +2009,7 @@ function updateRevive(dt) {
 /* ---------- floors: the Ascent Gate ---------- */
 let traveling = false;
 function travel(f) {
+  if(onForestPath())return;
   if (traveling || !FLOORS[f]) return;
   if(kitPlan)toggleBuild(false);
   traveling = true; P.art = null; holdAtk = false; save();
@@ -2035,7 +2052,7 @@ function useMore(first) { if((first.relay || first.skiff) && P.car)return [{k:'E
   const out = []; useSkip = new Set([useKey(first)]);
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
-  if(!useSkip&&forestActionReady())return {k:['Light','Knock','Draw',null,'Leave tea'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
+  if(!useSkip&&forestActionReady())return {k:['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if (P.pk?.mode==='zip') return {k:'Zipping'};
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
@@ -2137,6 +2154,8 @@ function use(a0) {
   if(a.forest){
     if(forestActionReady()){
       const f=P.stats.lostForest;
+      if(f.step===5)f.age=15;
+      if(f.step===6)f.defeated=false;
       f.step++;f.line=0;showForest();
     }
     return;
@@ -2325,6 +2344,7 @@ function campReady(){
     !BUS.riding && !CAB.riding && !MONO.riding && !BALLOON.riding && !WHEEL.riding;
 }
 function beginKit(id){
+  if(onForestPath())return toast("Place your kit after reaching Aozora.");
   if(!campReady())return toast('Stand outdoors on foot to place your kit.');
   toggleBag(false);phoneBack=false;
   kitPlan=id;toggleBuild(true);
@@ -2422,7 +2442,7 @@ function buildPlace() {
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
-function toggleBuild(on = !buildOn) { buildOn = on;
+function toggleBuild(on = !buildOn) { if(on&&onForestPath()){toast('Building unlocks in Aozora.');return;} buildOn = on;
   if(!on){kitPlan=kitMessage=kitButton=null;}
   targetTile=trailAt=trailQ=trailTile=null;
   document.body.classList.toggle('kitPlan',!!kitPlan);
@@ -4331,7 +4351,7 @@ const MENU = {
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec" data-pane="quests">Story · The Long Dive <em>${storyDone()} / ${STORY.length} chapters</em></div>${(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || '<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>'}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${onForestPath()?'Lost Forest':storyDone()+' / '+STORY.length+' chapters'}</em></div>${onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>The Arlens brought you to Aozora. Find Ilsa near the register.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec" data-pane="record">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to the agency'}</button></div>
@@ -4447,7 +4467,7 @@ const MENU = {
         <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
-        <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. The Long Dive is the main story: 50 chapters over five floors, listed under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
+        <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. New heroes follow Eclipse through the Lost Forest. Rest at the cottage to grow up. The city opens after you reach the Arlens. Your next chapter appears under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
         <details><summary>🗺 Floors, bosses and lands</summary><p>Green boundaries on the map protect you from roaming monsters. Ring the bell by the shrine and travel five tiles beyond the boundary to start the boss fight. Return to safety to make the boss retreat. Each floor has a boss that rises every third night and a trial ring with four waves and a keeper. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
@@ -4579,6 +4599,7 @@ function mkE(kind, x, y, hp, fromBoss) {
   return { kind, x, y, hp, max: hp, t: rand(0, 2), hit: 0, kx: 0, ky: 0, fade: kind === 'shade' ? 0 : 1, hop: 0, air: 0, state: 'stalk', st: rand(1.5, 3), face: 1, fromBoss, h: 7, sh: rand(1.5, 3), walk: 0 };
 }
 function spawnEnemies(dt) {
+  if(onForestPath())return;
   spawnT -= dt; if (spawnT > 0) return; if (trial || SPIRE.active || KON.inside || SUB.inside || HOME.inside || ROOM.inside) { spawnT = 1; return; }
   // how many can be near you at once, and how fast they come: busier at night and on deeper floors, quick to refill an empty field, never inside the town
   const hostile = enemies.filter(e => e.kind !== 'hare' && dist(e, P) < 340).length, cap = (clock.night ? 9 : 6) + Math.min(3, FLOOR - 1), safeR = world.town ? world.town.r + 24 : 100; let made = 0;
@@ -4991,6 +5012,7 @@ function trackRequest(id) {
 }
 function questTarget() {
   if(inForestChapter()&&!run)return forestGoal();
+  if(P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if (run) return run.gates[run.i];
   const id = P.stats.trackedQuest;
   if (id && !nq().on[id]) delete P.stats.trackedQuest;
@@ -5083,6 +5105,7 @@ function regions() {
 const discList = () => { P.stats.coastAtlas=true; return ((P.stats.disc ||= {})[FLOOR] ||= []); };
 let regT = 0, regAt = -1;
 function checkRegion(dt) {
+  if(onForestPath())return;
   if (G3.indoor || traveling || (regT -= dt) > 0) return; regT = 0.5;
   if (!P.dead && !P.pk) {
     const stops = (P.stats.coastStops ||= {});
@@ -5295,6 +5318,7 @@ function meetButton(id) {
 }
 const J_PAGES = {
   story() {
+    if(onForestPath())return forestJournal();
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = '';
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
@@ -5308,13 +5332,14 @@ const J_PAGES = {
     if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
-    else if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
+    else if (!done.length&&!forest?.campaign) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
     for (const q of done.slice().reverse()) { const note = (P.stats.jn || {})[q.id] || '';
       h += `${q.ch % 10 === 0 || q === done[done.length - 1] ? `<h5 class="jact">${ACT_NAMES[Math.ceil(q.ch / 10)]}</h5>` : ''}<article class="jentry"><h3>${q.ch}. ${q.title}</h3><p>${jesc(q.beat)}</p><p class="jmargin">✦ ${jesc(q.sys)}</p>
         ${jNoteOpen === q.id ? `<textarea class="jwrite" data-jn="${q.id}" maxlength="400" placeholder="Write your own thoughts here…">${jesc(note)}</textarea><button class="jbtn small" data-jnclose>Done writing</button>` : note ? `<p class="jmine" data-jnopen="${q.id}">✎ ${jesc(note)}</p>` : `<button class="jbtn small ghost" data-jnopen="${q.id}">✎ Add your own note</button>`}</article>`; }
     return h;
   },
   tasks() {
+    if(onForestPath())return forestJournal();
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
     let h = recipeCard(); const q = QUESTS[P.quest], now = storyNow();
@@ -5353,6 +5378,7 @@ const J_PAGES = {
 function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
 $('#journal').addEventListener('click', e => { const t = e.target;
   if(t.closest('[data-forest]')){
+    if(onForestPath())return;
     if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.done){
       toast('Finish your activity and stand outdoors on Floor 1 first.');return;
     }
@@ -5387,7 +5413,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
 });
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
-$('#quest').addEventListener('click', () => openJournal('tasks'));
+$('#quest').addEventListener('click', () => openJournal(onForestPath()?'story':'tasks'));
 const focusButton=$('#bFocus');
 function focusHud(active){
   document.body.classList.toggle('hudFocus',active);
@@ -5449,6 +5475,10 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     on.splice(on.indexOf(tracked),1);
   }
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
+  if(P.stats.arriving){
+    if(nq().on.s1||nq().done.s1)delete P.stats.arriving;
+    else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Speak to her to begin your life in Aozora.</small>';
+  }
   if(inForestChapter()&&!run){
     const qf=trail[P.stats.lostForest.step];
     if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
@@ -5463,6 +5493,15 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
   g.querySelector('b').textContent = exit ? 'Exit' : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
+}
+function renderUsePrompt(){
+  // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
+  // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
+  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
+    b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
+    b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
+  if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
+    if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m, i) => { const L = useLabel(m); return `<button data-um="${i}" aria-label="${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
 }
 function hud(dt) {
   clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
@@ -5520,13 +5559,7 @@ function hud(dt) {
       const gear = c.cruise ? 'SET '+Math.round(c.cruise*.33) : c.v < -4 ? 'R' : drivePad.brake || triggerBrake > 0.14 ? 'STOP' : drivePad.boost || keys.ShiftLeft || keys.ShiftRight ? 'BOOST' : 'D';
       if (sp.dataset.gear !== gear) sp.dataset.gear = gear;
     } else delete sp.dataset.gear; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
-  // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
-  // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
-  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
-    b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
-    b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
-  if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
-    if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m, i) => { const L = useLabel(m); return `<button data-um="${i}" aria-label="${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
+  renderUsePrompt();
   padTick();
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   else if (WB.fight) { $('#bossHp').style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
@@ -5561,7 +5594,9 @@ const ROOM_LABEL = { Enter: ['Enter', '', 'store'], Leave: ['Leave', '', 'store'
   Forge: ['Forge', '', 'craft'], Workbench: ['Craft', '', 'craft'], Anvil: ['Hammer', '', 'craft'], Motorbike: ['Look', '', 'ride'], Classes: ['Classes', '', 'school'], Enrol: ['Enrol', '', 'school'], Read: ['Read', '', 'book'], Librarian: ['Ask', '', 'book'], Study: ['Study', '', 'book'], Globe: ['Spin', '', 'hand'],
   Reception: ['Check in', '', 'cross'], 'Lie down': ['Treat', '', 'cross'], Vending: ['Buy', '', 'hand'], 'Front desk': ['Ask', '', 'badge'], Wanted: ['Bounties', '', 'badge'], 'Holding cell': ['Look', '', 'lock'], Computer: ['Read', '', 'badge'], 'Control panel': ['Check', '', 'hand'], Toolbox: ['Search', '', 'box'],
   Order: ['Order', '', 'hand'], Jack: ['Jack', '', 'car'], Rescue: ['Rescue', '', 'paw'], 'Return cat': ['Return', '', 'paw'], Dance: ['Dance', '', 'hand'], Request: ['Request', '', 'hand'], Bar: ['Order', '', 'hand'], 'Try on': ['Try on', '', 'hand'], Mirror: ['Style', '', 'hand'], Cashier: ['Talk', '', 'talk'], Play: ['Play', '', 'hand'], 'Claw machine': ['Play $1', '', 'hand'], Prizes: ['Prizes', '', 'box'], Run: ['Run', '', 'jump'], Lift: ['Lift', '', 'atk'], Punch: ['Punch', '', 'atk'] };
-function useLabel(a) { const l = ((a.act || a.room || a.tc || a.rescue) && ROOM_LABEL[a.k]) || USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
+function useLabel(a) {
+  if(a.forest&&a.k==='Rest')return ['Rest','Age 15 · Eclipse','hand'];
+  const l = ((a.act || a.room || a.tc || a.rescue) && ROOM_LABEL[a.k]) || USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
 /* ---------- the social layer (js/social.js): friends, messages, crews, mail ---------- */
@@ -6116,6 +6151,7 @@ const WP = initWaypoints({ glass: n => earnGlass(n), P, T, N, sfx, banner, burst
 // warping to a waypoint: the screen washes out in light and you arrive on the step of the anchor
 let warpAt = 0, warpTarget = null;
 function warpTo(id) {
+  if(onForestPath())return;
   const q = WP.byId(id); if (!q || !WP.attuned(id)) return;
   if (boss || trial || duel || raid || P.dead) { toast('Not now. Finish the fight first.'); sfx('deny'); return; }
   if (WANTED.stars > 0) { toast('The anchors will not carry you while the police are on you.'); sfx('deny'); return; }
@@ -6262,6 +6298,7 @@ function pauseForMenu() {
 }
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
+  if(onForestPath()){toggleBag(true);setTab('system');return;}
   closeTalk(); closeJobs(); closeSocial(); closeChat(); closeChest(); toggleBag(false); toggleMap(false); closeJournal(); if (photoOn) photoMode(false);
   pauseForMenu(); phoneView(null); { const f = $('#phFind'); if (f && f.value) { f.value = ''; f.dispatchEvent(new Event('input')); } $('#phHome').scrollTop = 0; } renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
 }
@@ -6665,6 +6702,7 @@ function drawMini() {
 /* the big map: full screen, drag to move, pinch or wheel to zoom, tap to place a marker */
 function toggleMap(open) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
+  if(on&&onForestPath()){openJournal('story');return;}
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   if (on) {
     if (phoneOpen()) { closePhone(); phoneBack = true; }
@@ -6945,13 +6983,49 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
   requestAnimationFrame(frame);
 }
 // Eclipse runs on the same floor, physics, combat loop and slot as the rest of the campaign.
+function onForestPath(){
+  return P.stats.lostForest?.campaign && !P.stats.lostForest.done;
+}
+function forestJournal(){
+  const f=P.stats.lostForest;
+  const current=trail[f.step];
+  const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
+  return '<article class="jnow"><small>Eclipse · Age '+f.age+'</small><h3>The Lost Forest<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>Stay within the ward until you can leave with the Arlens.</p></article>'+
+    (f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+}
+let wardNotice=0;
+function keepToForest(){
+  // Constrain the player after movement so dash, vault and knockback respect the same ward.
+  const x=clamp(P.x,430*T,451*T), y=clamp(P.y,195*T,222*T);
+  if(P.x===x&&P.y===y)return;
+  if(blocked(x,y,4))forestPlace(440.5*T,207*T);
+  else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
+  if(time>wardNotice){
+    wardNotice=time+4;
+    toast('The outer ward is sealed. '+trail[P.stats.lostForest.step].title+'.',3200);
+  }
+}
+function applyForestArrival(f){
+  if(!f?.campaign||!f.done)return;
+  const rescued=f.rescue==='bridge'
+    ? 'Elena brought enough fever root to treat the whole ward. I sent the masons to the crossing this morning.'
+    : 'Elena told me about the pack. Those roots cost her two months’ rent. She says she’d drop them again.';
+  Object.assign(questById.get('s1'),{
+    title:'A Name in the Register',
+    offer:rescued+' I’m Ilsa. I’ve entered you under the Arlens’ roof, but the register won’t take your mark. Fight three static slimes outside the gate. Let’s see if it can measure what you do.',
+    wait:'Stay on the road beyond the gate. Come back after you’ve broken three slimes.',
+    done:'The first mark is still blank. But look here. Your strength grew between the first cut and the third. Take my pin to Bram. He knew Elias.',
+    sys:'New resident · No limit recorded.',
+    beat:'The Arlens gave me a place in Aozora. Ilsa saw my strength grow and sent me to Bram, who knew Elias.'
+  });
+}
 function inForestChapter(){
   return FLOOR===1 && P.stats.lostForest && !P.stats.lostForest.away && !P.stats.lostForest.done;
 }
 function forestGoal(){
   if(!inForestChapter())return null;
   const f=P.stats.lostForest;
-  if(f.step===3)return enemies.find(e=>e.forestShade&&!e.dead)||trail[3];
+  if(f.step===3||f.step===7)return enemies.find(e=>e.forestShade&&!e.dead)||trail[f.step];
   return trail[f.step];
 }
 function forestPlace(x,y){
@@ -6964,10 +7038,17 @@ function showForest(){
   releaseControls();paused=true;
   save();
   forestScene(f,()=>{
-    if(f.step===5){
+    if(f.step===(f.campaign?9:5)){
       f.done=true;
+      document.body.classList.remove('forestPath');
+      $('#bPhone').setAttribute('aria-label','Phone (P): map, messages, backpack, build, settings');
       const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
       forestPlace(dest.x,dest.y);
+      if(f.campaign){
+        jlog(f.rescue==='bridge'?'We saved the fever root. The bridge fell.':'We saved the bridge. The fever root went into the river.');
+        applyForestArrival(f);
+        P.stats.arriving=true;
+      }
       gainXP(50);festGift();
       jlog('Eclipse · I kept the road lit for the next stranger. Elias would have liked that.');
       toast('Eclipse · The road home  +50 XP',3500);
@@ -6975,21 +7056,26 @@ function showForest(){
       if(f.step===0)forestPlace(440.5*T,214.5*T);
       qtCache=forestGoal();qtT=0;
     }
-    releaseControls();paused=overlayOpen();resetTiming();renderQuest();save(true);
+    releaseControls();paused=overlayOpen();resetTiming();renderQuest();useMoreT=0;renderUsePrompt();save(true);
   },save);
 }
 function forestActionReady(){
   if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
   const f=P.stats.lostForest;
-  return f.line==null&&f.step!==3&&dist(P,trail[f.step])<26;
+  if(f.line!=null||f.step===3||f.step===7)return false;
+  const goal=trail[f.step];
+  if(f.step===1||f.step===5||f.step===8){
+    return Math.abs(P.x-goal.x)<2*T&&Math.abs(P.y-goal.y)<26;
+  }
+  return dist(P,goal)<26;
 }
 function forestTick(){
   const f=P.stats.lostForest;
   if(P.dead||P.car||P.riding||traveling||G3.indoor||CUTS.on||cine||talkNpc||P.jz>0||run)return;
   if(!f.defeated){
-    const spot=trail[3];
+    const spot=trail[f.step];
     if(dist(P,spot)<130&&!enemies.some(e=>e.forestShade&&!e.dead)){
-      const e=mkEnemy('shade',spot.x,spot.y,true);
+      const e=mkEnemy(f.step===7?'wolf':'shade',spot.x,spot.y,true);
       e.forestShade=true;e.fade=1;enemies.push(e);qtCache=e;
     }
     return;
@@ -6998,12 +7084,19 @@ function forestTick(){
 }
 
 function beginJourney() {
+  applyForestArrival(P.stats.lostForest);
   renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing');
     const ilsa=npcs.find(n=>n.id==='ilsa');
-    if(journey.forest && FLOOR===1 && !P.stats.lostForest){
-      P.stats.lostForest={step:0,line:0,home:{x:P.x,y:P.y}};
+    if(!had){
+      P.stats.lostForest={campaign:true,step:0,age:12,line:0,home:{x:P.x,y:P.y}};
+      forestPlace(440.5*T,214.5*T);
+    }
+    if(onForestPath()){
+      document.body.classList.add('forestPath');
+      $('#bPhone').setAttribute('aria-label','Settings and backpack');
+      keepToForest();
     }
     if(inForestChapter()){
       SOC.daily();updateScore();
@@ -7013,7 +7106,7 @@ function beginJourney() {
     }
     const first=FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
     const opening=first && !QS.has('nodive') && !QS.has('boss') &&
-      (!had || P.stats.opening?.done===false);
+      P.stats.opening?.done===false;
     if(opening)P.stats.opening ||= {page:0,done:false};
     festGift(); SOC.daily(); save(); updateScore();
     function meet(){
@@ -7045,9 +7138,9 @@ function beginJourney() {
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
   };
-  const calm = journey.forest || inForestChapter() || interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
+  const calm = !had || inForestChapter() || interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
   if (calm) go(); else dive(go);
-  if (QS.has('boss')) summonBoss();
+  if (QS.has('boss')&&!onForestPath()) summonBoss();
 }
 
 /* ---------- 3D: hand the live state to the renderer ---------- */
@@ -7214,7 +7307,10 @@ function runFrame(now) {
     }
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
-    if(inForestChapter()&&!paused&&P.stats.lostForest.step===3)forestTick();
+    if(inForestChapter()&&!paused){
+      if(onForestPath())keepToForest();
+      if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();
+    }
     if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 0); }
   } else { time += frame; net.tick(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
