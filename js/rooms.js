@@ -1,3 +1,4 @@
+import {chapterLayout} from './eclipse/interiors.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
 // Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
@@ -190,6 +191,7 @@ export function initRooms(api) {
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
+    if(b.type==='chapter')cur=chapterLayout(key,P.stats.lostForest);
     if (b.type==='relay') {
       const host=api.host(b);
       cur={...cur,name:b.name,acc:b.tint,people:cur.people.map((a,i)=>i?a:[host.name,...a.slice(1,6),host.lines]),
@@ -198,13 +200,13 @@ export function initRooms(api) {
     }
     const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
-    sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
+    sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
   function leave() { if (!inside) return; close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   function action() {
     if (!inside) return null; const [lx, ly] = Lc(P.x, P.y);
-    if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: 'Back to the street', room: 1 };
+    if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.chapter?'Outside':'Back to the street', room: 1 };
     let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
     if (best) return { k: best.k, sub: best.sub, act: best };
     return null;
@@ -257,5 +259,5 @@ export function initRooms(api) {
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
   }
   const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
-  return { near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get inside() { return inside; }, get dancing() { return inside && dancing; }, exitPoint: px(RDOOR,RH), get out() { return out; }, kindOf, doorOf };
+  return { near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, exitPoint: px(RDOOR,RH), get out() { return out; }, kindOf, doorOf };
 }

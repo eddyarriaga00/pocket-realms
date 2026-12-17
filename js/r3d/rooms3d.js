@@ -1,3 +1,5 @@
+import {oakBoards,coverlet} from './house-finishes.js';
+import {furnishChapter} from './chapter-rooms.js';
 // Building interiors, from a layout in rooms.js: a room shell (floor, three tall walls and a low cut-away front wall with
 // the door) and a kit of furniture pieces, all in room units (1 = a tile; x east, z south from the north-west corner, y up).
 import * as T from 'three';
@@ -8,24 +10,7 @@ const FLOORS = {
   marble: x => { x.fillStyle = '#e9ecf2'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#dde1ea'; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64); x.strokeStyle = 'rgba(160,170,190,.5)'; x.lineWidth = 1.5; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(Math.random() * 128, Math.random() * 128); x.bezierCurveTo(Math.random() * 128, Math.random() * 128, Math.random() * 128, Math.random() * 128, Math.random() * 128, Math.random() * 128); x.stroke(); } },
   carpet: x => { x.fillStyle = '#5a2a4e'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#7a3a6a'; x.lineWidth = 3; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(64, 64, 14 + i * 16, 0, 7); x.stroke(); } x.fillStyle = '#b57aff'; for (const [a, b] of [[0, 0], [128, 0], [0, 128], [128, 128]]) { x.beginPath(); x.arc(a, b, 10, 0, 7); x.fill(); } },
   concrete: x => { x.fillStyle = '#9aa1ad'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 400; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.06)'; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); } x.strokeStyle = 'rgba(60,66,80,.4)'; x.lineWidth = 2; x.strokeRect(0, 0, 128, 128); },
-  wood: x => {
-    for(let i=0;i<4;i++){
-      const y=i*32, joint=[14,69,112,52][i];
-      x.fillStyle=['#c99a6a','#bf8f5f','#d4a676','#c4935f'][i];
-      x.fillRect(0,y,128,32);
-      // Match the grain at opposite edges so the repeating tile has no seam.
-      for(let n=0;n<7;n++){
-        const v=y+4+n*4;
-        x.strokeStyle=n%2?'#713b2019':'#fff1bc29';
-        x.beginPath();x.moveTo(0,v);
-        x.bezierCurveTo(36,v-4,90,v+((n+i)%4)*2,128,v);x.stroke();
-      }
-      x.fillStyle='#6d382555';x.fillRect(0,y,128,2);x.fillRect(joint,y,2,32);
-      x.fillStyle='#fff0b955';x.fillRect(0,y+2,128,1);x.fillRect(joint+2,y+3,1,29);
-      x.fillStyle='#66412c88';
-      for(const a of [-4,5])for(const b of [7,26])x.fillRect(joint+a,y+b,1.5,1.5);
-    }
-  },
+  wood: oakBoards,
   tile: x => {
     x.fillStyle='#b3c1cb';x.fillRect(0,0,128,128);
     for(let i=0;i<4;i++){
@@ -71,14 +56,14 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const cyl = (r1, r2, h, x, y, z, m, seg = 14, parent = g) => { const c = new T.Mesh(shapes.cylinder(r1, r2, h, seg), typeof m === 'string' ? tm(m) : m); c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; parent.add(c); return c; };
   const plane = (w, h, m, x, y, z, ry = 0) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
   // the shell
-  { const ft = canvasTex(128, 128, FLOORS[L.floor] || FLOORS.tile); ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W / (L.floor === 'check' ? 1 : 2), H / (L.floor === 'check' ? 1 : 2)); const s = lam('#5a6274');
+  { const ft = canvasTex(L.floor==='wood'?256:128, L.floor==='wood'?256:128, FLOORS[L.floor] || FLOORS.tile); ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W / (L.floor === 'check' ? 1 : 2), H / (L.floor === 'check' ? 1 : 2)); const s = lam('#5a6274');
     // Box faces are +X, -X, +Y, -Y, +Z, -Z. Only +Y has the floor finish.
     const slab=new T.BoxGeometry(W,.3,H);
     slab.clearGroups();
     slab.addGroup(0,12,0);
     slab.addGroup(12,6,1);
     slab.addGroup(18,18,0);
-    const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft})]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
+    const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft,color:L.chapter?0xbba2a4:0xffffff})]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
   const wallM = lam(L.wall), capM = basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
   wall(W + t * 2, WH, t, W / 2, WH / 2, -t / 2); wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);
@@ -91,6 +76,25 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const inst = []; const addI = (x, y, z, w, h, d, c) => inst.push([x, y, z, w, h, d, c]);
   // the pieces
   const spin = [], floorT = [], K = makeClutter(g, tm, glowTex, WH, shapes);
+  if(L.chapter){
+    furnishChapter(L,g,shapes,canvasTex,glows,spin);
+    return {g,dispose,glows,screens,spin,floorT};
+  }
+  if(L.name==='Coast cottage'){
+    // The window sits above the reading chair on the long wall.
+    box(.083,1.63,2.41,.063,1.464,8.13,'#683e2e');
+    box(.051,1.426,2.16,.119,1.473,8.13,basic('#f6b960'));
+    for(let j=-1;j<=1;j++)addI(.162,1.46,8.13+j*.51,.08,1.47,.054,'#57312c');
+    addI(.157,1.53,8.13,.076,.061,2.14,'#57312c');
+    addI(.194,.712,8.13,.363,.094,2.47,'#915534');
+    for(const z of [7.042,9.218]){
+      addI(.178,1.49,z,.192,1.75,.31,'#416c79');
+      addI(.191,1.34,z,.21,.085,.324,'#d8a958');
+    }
+    glows.push([.73,1.43,8.16,'#ffb665']);
+    for(const u of [2.61,4.46,7.74,10.36,13.47])addI(u,1.29,.058,.105,2.58,.112,'#734431');
+    addI(7,2.445,.078,14,.167,.158,'#693c2a');
+  }
   for (let [type, x, z, w, d, o] of L.pieces) {
     const col = o.col || acc, rot = o.rot ? Math.PI : 0;
     const sd = o.side === 'w' || o.side === 'e', lw = sd ? d : w, ld = sd ? w : d; // side-wall pieces: size given in the room's axes
@@ -158,7 +162,21 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'sdesk': box(w * 0.8, 0.04, d * 0.8, x, 0.68, z, '#d8c2a8'); box(w * 0.75, 0.62, 0.04, x, 0.34, z - d * 0.3, '#9aa4b8', false); box(0.42, 0.06, 0.42, x, 0.42, z + d * 0.75, '#3a8fd8'); box(0.42, 0.42, 0.05, x, 0.65, z + d * 0.95, '#3a8fd8', false); break;
       case 'locker': for (let i = 0; i < Math.floor(d / 0.6); i++) { box(w, 1.9, 0.56, x, 0.95, z - d / 2 + 0.3 + i * 0.6, col); box(0.02, 0.3, 0.06, x + w / 2 + 0.005, 1.1, z - d / 2 + 0.45 + i * 0.6, '#c9d2e4', false); } break;
       case 'globe': cyl(0.04, 0.2, 0.7, x, 0.35, z, '#8a5e3a', 8); { const s = new T.Mesh(shapes.sphere(0.28, 18, 12), tm('#3a8fd8')); s.position.set(x, 0.95, z); s.castShadow = true; g.add(s); } break;
-      case 'hbed': box(w, 0.5, d, x, 0.4, z, '#c9d2e4'); box(w - 0.1, 0.14, d - 0.1, x, 0.72, z, '#ffffff'); box(w - 0.2, 0.1, 0.4, x, 0.84, z - d / 2 + 0.3, '#f4f6fa', false); K.sheets(x, z + 0.05, w - 0.12, d - 0.1, 0.78, '#cfe8ff'); for (const s of [-1, 1]) box(0.04, 0.25, d * 0.5, x + s * w / 2, 0.9, z, '#9aa4b8', false); break;
+      case 'hbed':
+        if(L.name==='Coast cottage'){
+          box(w,.49,d,x,.292,z,'#593025');
+          box(w-.08,.21,d-.13,x,.621,z,'#ffedcb');
+          box(w-.05,.98,.136,x,.582,z-d/2+.076,'#713c28');
+          for(const s of [-1,1]){
+            box(.137,1.17,.148,x+s*(w/2-.08),.59,z-d/2+.077,'#8d4c2f');
+            box(w*.401,.147,.547,x+s*w*.213,.789,z-d*.326,'#fff2db');
+          }
+          box(w-.08,.136,d*.695,x,.774,z+d*.13,lam('#853654'));
+          plane(w-.08,d*.695,new T.MeshLambertMaterial({map:canvasTex(192,160,coverlet)}),
+            x,.848,z+d*.13).rotation.x=-Math.PI/2;
+          break;
+        }
+        box(w, 0.5, d, x, 0.4, z, '#c9d2e4'); box(w - 0.1, 0.14, d - 0.1, x, 0.72, z, '#ffffff'); box(w - 0.2, 0.1, 0.4, x, 0.84, z - d / 2 + 0.3, '#f4f6fa', false); K.sheets(x, z + 0.05, w - 0.12, d - 0.1, 0.78, '#cfe8ff'); for (const s of [-1, 1]) box(0.04, 0.25, d * 0.5, x + s * w / 2, 0.9, z, '#9aa4b8', false); break;
       case 'curtain': box(w, 1.8, 0.04, x, 1.0, z, new T.MeshLambertMaterial({ color: '#bfe2f0', transparent: true, opacity: 0.8 }), false); break;
       case 'vending': box(w, 1.8, d, x, 0.9, z, '#ff6ad5'); { const f = box(w * 0.82, 1.1, 0.02, x - 0.05, 1.1, z + d / 2 + 0.01, basic('#eaf6ff'), false); for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) addI(x - w * 0.32 + q * w * 0.17, 0.68 + r * 0.26, z + d / 2 - 0.05, 0.1, 0.18, 0.1, PAL[(r + q) % 5]); } break;
       case 'cell': { const x0 = x - w / 2, z1 = z + d / 2; for (let i = 0; i <= Math.round(w / 0.25); i++) cyl(0.025, 0.025, 2.2, x0 + i * 0.25, 1.1, z1, '#5a6274', 6); for (let i = 1; i <= Math.round(d / 0.25); i++) cyl(0.025, 0.025, 2.2, x0, 1.1, z1 - i * 0.25, '#5a6274', 6); box(w, 0.06, 0.06, x, 2.2, z1, '#5a6274'); box(w * 0.6, 0.35, 0.5, x + 0.3, 0.2, z - d / 2 + 0.4, '#9aa4b8'); } break;

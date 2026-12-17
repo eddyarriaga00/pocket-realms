@@ -1,3 +1,4 @@
+import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {termChapters,termCast} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
@@ -2172,10 +2173,20 @@ let curUse = null; const grappleOk = () => FLOOR === 1 && cityFloor() && !boss &
 // Everything in reach, not just the first thing: the main button shows the nearest action, and the others stack above it.
 let useSkip = null; const useKey = a => a.k + '|' + useLabel(a).join('|'), useOk = a => !!a && !(useSkip && useSkip.has(useKey(a)));
 const USE_SOLO = new Set(['Riding', 'Diving', 'Eat', 'Exit', 'Stand', 'Reel!', 'Wait…', 'Washing', 'Land', 'Leap', 'Gliding', 'Plunging', 'Zipping', 'Climbing', 'Bus stop', 'Get out']);
+function nearbyChapterDoor(){
+  if(G3.indoor||!inForestChapter()||traveling||run)return;
+  return chapterDoor(P,T,inWard(P.stats.lostForest));
+}
 function useMore(first) {
-  if(first.winter)return winterActions().slice(1);
-  if(first.forest && first.k==='Rest' && winterAvailable(P.stats.lostForest) && P.stats.lostForest.winter?.index!==10)
-    return [{k:'Winter',sub:'Quests',winterBook:true}];
+  if(ROOM.chapter||first.chapterRoom)return [];
+  if(first.forest||first.winter){
+    const extra=first.winter?winterActions().slice(1):[];
+    if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
+      extra.push({k:'Winter',sub:'Quests',winterBook:true});
+    const door=nearbyChapterDoor();
+    if(door)extra.push(door);
+    return extra;
+  }
   if((first.relay || first.skiff) && P.car)return [{k:'Exit',skiff:first.skiff}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside) return [];
   if(HOME.inside || ROOM.inside){
     const other=first.fixture?(HOME.inside?HOME.action():ROOM.action()):storageLoot.action();
@@ -2206,12 +2217,15 @@ function completeWinter(input){
   refreshWinter();
 }
 function useAction() {
+  if(ROOM.chapter)return ROOM.action()||{k:'Eat'};
   if(!useSkip && P.stats.lostForest?.winter?.active){
     const action=winterActions()[0];
     if(action)return action;
   }
   if(!useSkip&&forestActionReady())return {k:passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if(onForestPath()&&!G3.indoor){
+    const door=nearbyChapterDoor();
+    if(useOk(door))return door;
     const id=nearKeeper(P);
     if(id){
       const a={k:'Speak',keeper:id,sub:keepers[id].name};
@@ -2324,6 +2338,24 @@ function openKeeper(id){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.act?.find){
+    if(keeperOpen||!ROOM.chapter||ROOM.action()?.act!==a.act)return;
+    const f=P.stats.lostForest;
+    releaseControls();keeperOpen=true;paused=true;sfx('page');
+    forestScene({line:0,age:f.age},()=>{
+      (f.roomNotes||={})[a.act.find]=true;
+      keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+      save(true);renderJournal();
+    },()=>{},findScene(a.act));
+    return;
+  }
+  if(a.chapterRoom){
+    if(nearbyChapterDoor()?.chapterRoom===a.chapterRoom){
+      ROOM.enter({kind:a.chapterRoom,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+      useMoreT=0;renderQuest();
+    }
+    return;
+  }
   if(a.winterBook){openJournal('story');return;}
   if(a.winter){
     if(winterActions()[a.input]?.k===a.k)completeWinter(a.input);
@@ -2363,7 +2395,7 @@ function use(a0) {
   if (KON.inside && KON.use(a)) return;
   if (SUB.inside && SUB.use(a)) return;
   if (HOME.inside && HOME.use(a)) return;
-  if (ROOM.inside && ROOM.use(a)) return;
+  if (ROOM.inside && ROOM.use(a)) {if(a.k==='Leave')renderQuest();return;}
   if (a.k === 'Enter') { if (WANTED.stars) { sfx('deny'); toast('They lock the doors when they see the sirens. Lose the police first.'); return; } ROOM.enter(a.room); return; }
   if (a.k === 'Home') { if (WANTED.stars) { sfx('deny'); toast('Not with the police on you. Lose them first.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Tour') { if (WANTED.stars) { sfx('deny'); toast('The realtor will not show a house to someone with sirens on them.'); return; } HOME.enter(a.hs, a.i); return; }
@@ -5748,6 +5780,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
     if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
   }
+  if(ROOM.chapter)h='<div class="obj"><b>'+ROOM.view().L.name+'</b>'+gps+'</div><small>Walk up to furnishings. Leave at the south mat.</small>';
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
   $('#quest').classList.toggle('brief', performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
@@ -6927,7 +6960,7 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
-  if(onForestPath()&&inForestChapter())return storyMini(mx,W,P,forestGoal(),playerMark);
+  if(!ROOM.inside&&onForestPath()&&inForestChapter())return storyMini(mx,W,P,forestGoal(),playerMark);
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
     drawInterior(mx,W,P,T,view,HOME.inside,storageLoot,playerMark);
@@ -7278,7 +7311,7 @@ function forestJournal(){
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · Age '+f.age+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
-    power+memories(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+    power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
 function chapterShelter(){
@@ -7670,7 +7703,7 @@ function runFrame(now) {
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
     if(inForestChapter()&&!paused){
-      if(onForestPath())keepToForest();
+      if(onForestPath()&&!ROOM.inside)keepToForest();
       if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();
     }
     if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 0); }

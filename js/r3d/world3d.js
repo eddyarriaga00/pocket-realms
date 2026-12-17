@@ -1350,7 +1350,7 @@ export async function createR3D(G) {
   let roomFx = null, roomKey = ''; const roomMen = new Map();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+'|'+(v.title||'');
+    const key=v.key+'|'+(v.title||'')+(v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);
@@ -1359,10 +1359,11 @@ export async function createR3D(G) {
     }
     const F = roomFx, y0 = WL + 0.04, L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
     for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
+    if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
     if (F.tick && (F.tvT = (F.tvT || 0) + dt) > 0.25) { F.tvT = 0; F.tick(t); } // the TVs play
     for (const [x, y, z, c] of F.glows.slice(0, 2)) lightAt(v.x + x, y0 + y, v.y + z, c, 1.8, 5);
-    for (const m of F.spin) m.rotation.y += dt * 2.2; // the club: the disco ball and the decks turn, the floor tiles pulse to the beat, coloured beams sweep
+    for (const m of F.spin) m.rotation.y += dt * (L.chapter?(G.gentle?0:.39):2.2); // the club: the disco ball and the decks turn, the floor tiles pulse to the beat, coloured beams sweep
     if (F.floorT.length) { const beat = Math.floor(t * 2.2); for(const pulse of F.floorT)pulse(beat);
       for (let q = 0; q < 2; q++) { const a = t * 1.3 + q * Math.PI; lightAt(v.x + 7 + Math.cos(a) * 2.4, y0 + 2.0, v.y + 5.2 + Math.sin(a) * 1.6, q ? '#ff6ad5' : '#5fe0c8', 3.2, 6); } }
   }
@@ -2956,7 +2957,7 @@ export async function createR3D(G) {
   }
   function rainTick(dt, t, put) {
     const on = !frost.value && !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
-    rainL.visible = rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
+    rainL.visible = !G.indoor && rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
     const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
     const gust = 1 + .25 * Math.sin(t * 1.7);
     const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = 14 + 10*rainK;
@@ -2997,7 +2998,7 @@ export async function createR3D(G) {
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
-    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = frost.value ? 'snow' : cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
+    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = G.indoor ? '' : frost.value ? 'snow' : cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
     // Follow the rendered shower as it builds and clears, so a change of
     // forecast doesn't switch every petal on or off in the same frame.
     // Fade before the city boundary so the whole swarm never pops out
@@ -3508,7 +3509,8 @@ export async function createR3D(G) {
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
     /* indoors the camera aims a little into the room when you stand near the open front, so the screen shows the room and not the dark outside it */
-    const pzT = G.room && G.started ? pz - clamp(pz - (G.room.y + 7), 0, 1.0) : pz;
+    const interior=G.started&&G.room;
+    const pzT=interior?pz-clamp(pz-(interior.y+(interior.L.chapter?6.38:7)),0,interior.L.chapter?2.82:1):pz;
     if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);

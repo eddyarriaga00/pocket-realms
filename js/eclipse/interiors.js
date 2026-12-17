@@ -1,0 +1,93 @@
+// The chapter owns the exterior door. ROOM owns movement and saves the
+// exact return point, so the pocket coordinates never enter a save.
+const doors=[
+  ['keeperHome','Cottage',440.5,201.9],
+  ['washHome','Arlen home',414.5,196.5],
+  ['herbHall','Infirmary',418.5,202.5],
+  ['starHall','Vestibule',416.5,193]
+];
+export function chapterDoor(p,t,ward){
+  const f=p.stats.lostForest;
+  if(!f?.campaign||f.done||f.away||f.line!=null||[2,3,7].includes(f.step)||p.dead||p.car||p.riding||p.pk||p.jz>0)return;
+  for(const [kind,sub,x,z] of doors){
+    if(ward ? kind==='keeperHome' : kind!=='keeperHome')continue;
+    if(Math.hypot(p.x/t-x,p.y/t-z)<1.95)return {k:'Inside',sub,chapterRoom:kind};
+  }
+}
+
+// Each footprint drives the renderer, collision, minimap and reach test.
+export function chapterLayout(key,f){
+  const pieces=[];
+  const put=(id,x,z,w,d,k,sub,text)=>pieces.push([id,x,z,w,d,{
+    act:text?{k,sub,do:'find',find:key+':'+id,text}:{k,sub,do:'sit'}
+  }]);
+  const cottage=key==='keeperHome',wash=key==='washHome',clinic=key==='herbHall';
+  const home=cottage||wash,school=key==='starHall';
+  const name=cottage?'Elias’s cottage':wash?'The Arlen washhouse':clinic?'Ward infirmary':'Aetheris · Entrance hall';
+  const color=cottage?'#97384a':wash?'#296d81':clinic?'#277463':'#494283';
+  if(home){
+    put('hearth',7,.89,3.25,1.55,'Warm','Hearth');
+    put('quilt',2.02,2.02,2.12,3.36,'Rest','Bed');
+    put('quilt',11.98,2.02,2.12,3.36,'Look',cottage?'Elias’s bed':'Folded quilt',cottage?
+      (f.step<2?'His boots are still under the bed. One has a hole clear through the sole.':'You smooth the blanket. His boots are still underneath, one sole worn through. The wool smells of cedar smoke.'):
+      'Your name is sewn into the corner. They made room before you said yes.');
+    put('supper',wash?7:4.1,5.04,3.5,1.65,'Look','Supper',cottage?
+      (f.step<2?'Two bowls. He always gives you the one without the crack.':'You still reach for a second spoon.'):
+      'Leo pushes his bent spoon over to you. Lily has already counted out six.');
+    put('shelf',1.02,6.8,1.45,2.27,'Read','Shelf',cottage?
+      'In the margin of a field guide, Elias drew your first crooked snare. Below it he wrote “Held until morning.”':
+      'Daniel keeps the rent ledger here. A pressed violet marks the day you came home.');
+    put('study',10.41,7.76,3.06,1.33,'Read',wash?'Schoolwork':'Field notes',wash?
+      (f.age>=18?'Amelia has erased the line dividing the desk. The last page is blank except for five words. “For your first lecture. Amelia.”':'Amelia circled the missing unit. Five paces, not five posts. The line dividing the desk has moved an inch in your favor.'):
+      'A charcoal sketch of the north window. Three arrows point to the birches.');
+    if(wash)put('wash',3.08,7.86,2.21,1.53,'Sort','Linens','Two blue stitches for the infirmary. Fold the clean edge inward.');
+    else put('brew',10.22,4.97,2.34,1.16,'Smell','Apothecary','Bitter root, rainwater and a twist of orange peel. Elias never wrote down the peel.');
+  }else{
+    put(clinic?'brew':'altar',7,1.16,3.92,1.58,'Read',clinic?'Intake book':'First oath',clinic?
+      'The last column asks who will walk the patient home. Daniel has signed it six times.':
+      '“A keeper counts the last traveler twice. Once at the crossing and once at home.”');
+    for(const side of [-1,1]){
+      const x=7+side*4.62;
+      put('shelf',x,1.03,3.22,1.35,'Read',clinic?'Remedies':'Register',clinic?
+        'Red wax means external use only. Someone has tied a second knot around every red bottle.':
+        'The names are in order of admission. There is no column for family rank.');
+      for(const z of [4.14,7.68]){
+        if(clinic)put('quilt',x,z,2.05,2.77,'Rest','Cot');
+        else put('study',x,z,3.26,1.4,'Study','Exam desk',z<5?
+          'A bridge with a single missing plank. Someone pencilled in a path along the bank.':
+          'A brass groove catches your pencil. In the margin, a student has drawn a way around the broken bridge.');
+      }
+    }
+    if(!clinic)put('orrery',7,5.35,1.98,1.98,'Inspect','Orrery','A thin ring of silver slips across the sun. For an instant its shadow has a white edge.');
+  }
+  return {name,pieces,people:[],alone:cottage&&f.step>=4,acc:color,wall:school?'#49506b':clinic?'#a5b8a9':'#b79a74',floor:school?'marble':clinic?'tile':'wood',chapter:key};
+}
+
+// Store only known notebook keys. Never interpolate text from a save.
+const finds={
+  'keeperHome:quilt':['boots','The cedar chest','I found his boots under the bed. One sole is worn through.'],
+  'keeperHome:supper':['spoon','The good bowl','Elias always gave me the good bowl.'],
+  'keeperHome:shelf':['study','Field guide','He kept a drawing of my very first snare.'],
+  'keeperHome:study':['desk','The north window','From the north window, make for the birches.'],
+  'keeperHome:brew':['tea','The missing ingredient','A curl of orange peel takes the edge off bitter root.'],
+  'washHome:quilt':['knot','The corner stitch','My name was on the quilt before I ever said yes.'],
+  'washHome:supper':['supper','Six places','Lily has started counting six spoons without stopping.'],
+  'washHome:shelf':['ticket','The pressed violet','Daniel marked my first day here in the rent ledger.'],
+  'washHome:study':['desk','Half a desk','Amelia drew a line down the desk. Every week I get another inch.'],
+  'washHome:wash':['stairs','The folded edge','Two stitches in blue mean the linen is for the infirmary.'],
+  'herbHall:shelf':['tea','The second knot','A second knot warns anyone who cannot see the red wax.'],
+  'herbHall:brew':['roots','The intake book','There is a space for the name of the person who will walk you home.'],
+  'starHall:altar':['crossing','The first oath','Count the last traveler twice. Once at the crossing and once at home.'],
+  'starHall:shelf':['study','School register','The register lists the students in the order they earned their places.'],
+  'starHall:study':['model','A pencilled path','A student traced a second path along the riverbank.'],
+  'starHall:orrery':['exam','A white edge','I saw Eclipse in the shadow of the brass sun.']
+};
+export function findScene(act){
+  const [image,title]=finds[act.find];
+  return {action:'Keep in notebook',lines:[[image,title,act.text]]};
+}
+export function roomNotes(f){
+  const notes=Object.entries(finds).filter(([id])=>f.roomNotes?.[id]);
+  return notes.length?'<details class="jentry"><summary>Found indoors · '+notes.length+' / '+Object.keys(finds).length+
+    '</summary>'+notes.map(([,entry])=>'<p><b>'+entry[1]+'</b> · '+entry[2]+'</p>').join('')+'</details>':'';
+}

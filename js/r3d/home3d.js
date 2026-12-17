@@ -1,3 +1,4 @@
+import {oakBoards,coverlet,compass} from './house-finishes.js';
 import {deskKit} from './kitbag.js';
 // Your Place, inside: one group in room units (1 = a tile; x east, z south from the north-west corner, y up from the
 // floor). A warm studio: oak floor, a wide window over the city skyline (lit windows at night), a bed with a pink duvet,
@@ -18,7 +19,7 @@ export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for ste
   const g = new T.Group(), lam = c => new T.MeshLambertMaterial({ color: c }), basic = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
   const box = (w, h, d, x, y, z, m, cast = false) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; g.add(b); return b; };
   // the oak floor
-  const oak = canvasTex(256, 256, (x) => { for (let i = 0; i < 8; i++) { x.fillStyle = ['#c99a6a', '#bf8f5f', '#d4a676', '#c4935f'][i % 4]; x.fillRect(0, i * 32, 256, 32); x.fillStyle = 'rgba(90,60,30,.25)'; x.fillRect(0, i * 32, 256, 2); x.fillRect(((i * 97) % 200) + 20, i * 32, 2, 32); for (let k = 0; k < 6; k++) { x.fillStyle = 'rgba(120,80,40,.12)'; x.fillRect(Math.random() * 256, i * 32 + 6 + Math.random() * 20, 30 + Math.random() * 40, 1.5); } } });
+  const oak = canvasTex(256,256,oakBoards);
   oak.wrapS = oak.wrapT = T.RepeatWrapping; oak.repeat.set(W / 2, H / 2);
   { const s = lam('#8a6a4a'); const f = new T.Mesh(new T.BoxGeometry(W, 0.3, H), [s, s, new T.MeshLambertMaterial({ map: oak }), s, s, s]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
   // walls: warm white, a wood skirting, dark caps seen from above; a wide window in the north wall
@@ -38,10 +39,33 @@ export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for ste
   { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
   // the bed: oak frame, white sheet, pink duvet, two pillows, a headboard; a bedside table with a lamp
   box(3.75, 0.3, 2.45, 11.875, 0.15, 1.475, tm('#a87a52'), true); box(3.6, 0.22, 2.3, 11.875, 0.41, 1.475, lam('#f4f6fa'));
-  box(2.5, 0.08, 2.36, 11.25, 0.56, 1.5, tm('#ff6ad5'), true); box(0.5, 0.06, 2.36, 12.55, 0.55, 1.5, tm('#ff9ab8'));
+  box(2.5, 0.08, 2.36, 11.25, 0.56, 1.5, new T.MeshLambertMaterial({map:canvasTex(192,192,coverlet)}), true); box(0.5, 0.06, 2.36, 12.55, 0.55, 1.5, tm('#ff9ab8'));
   for (const z of [0.85, 2.1]) { const p = box(0.55, 0.16, 0.9, 13.25, 0.6, z, lam('#ffffff'), true); p.rotation.y = 0.04; }
   box(0.14, 1.1, 2.5, 13.68, 0.55, 1.475, tm('#8a5e3a'), true);
   box(0.7, 0.6, 0.6, 13.25, 0.3, 3.3, tm('#a87a52'), true); { const sh = new T.Mesh(new T.CylinderGeometry(0.12, 0.18, 0.24, 14, 1, true), new T.MeshLambertMaterial({ color: '#fff2f8', emissive: '#ffd6e8', emissiveIntensity: 0.8, side: T.DoubleSide })); sh.position.set(13.25, 0.95, 3.3); g.add(sh); box(0.03, 0.3, 0.03, 13.25, 0.72, 3.3, lam('#2a2f3c')); }
+  // A line of bound journals and a little pot of rosemary on the sill.
+  const ledge=[];
+  for(let i=0;i<7;i++){
+    const h=.227+.062*(i%3),x=4.19+i*.102;
+    ledge.push([x,.62+h/2,.128,.093,h,.2,[0x40647c,0x783c4c,0xad8054][i%3]],
+      [x,.693,.231,.092,.018,.012,0xf5c781]);
+  }
+  for(const v of [3.1,9.8]){
+    for(let j=-2;j<=2;j++)ledge.push([v+j*.099,1.25,.197,.06,1.91,.054,0xcd6380]);
+    ledge.push([v,1.06,.223,.517,.087,.077,0xe5b25c]);
+  }
+  ledge.push([8.56,.743,.133,.223,.244,.222,0xa7563f]);
+  for(let i=0;i<7;i++)ledge.push([8.41+i*.046,.914+.04*Math.sin(i),.11,.053,.217,.095,i%2?0x416345:0x74994d]);
+  const shelfDecor=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),ledge.length);
+  const matrix=new T.Matrix4(),tint=new T.Color();
+  ledge.forEach(([x,y,z,w,h,d,color],i)=>{
+    shelfDecor.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));
+    shelfDecor.setColorAt(i,tint.set(color));
+  });
+  g.add(shelfDecor);
+  const compassRug=new T.Mesh(new T.CircleGeometry(1.61,56).rotateX(-Math.PI/2),
+    new T.MeshLambertMaterial({map:canvasTex(256,256,compass)}));
+  compassRug.position.set(6.33,.016,3.52);compassRug.receiveShadow=true;g.add(compassRug);
   // the wardrobe
   box(0.8, 2.05, 2.4, 0.65, 1.025, 1.6, tm('#e8e2d8'), true); box(0.02, 1.9, 0.02, 1.06, 1.05, 1.6, lam('#9aa4b8')); for (const z of [1.45, 1.75]) box(0.04, 0.28, 0.04, 1.08, 1.1, z, lam('#2a2f3c'));
   // the desk: top, a monitor and (once you own one) a laptop, a pink gaming chair

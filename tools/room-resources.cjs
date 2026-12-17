@@ -15,7 +15,9 @@ const assert=require('node:assert/strict');
       const m=cache.get(color);shared.add(m);return m;
     }
     let unique=0,refs=0,duplicates=0,borrowed=0,missed=0,instances=0,groups=0;
-    for(const layout of Object.values(LAYOUTS)){
+    const {chapterLayout}=await import('./js/eclipse/interiors.js');
+    const layouts=Object.values(LAYOUTS).concat(['keeperHome','washHome','herbHall','starHall'].map(id=>chapterLayout(id,{step:5})));
+    for(const layout of layouts){
       const fx=buildRoom(layout,tm,glow),seen=new Set(),released=new Set();
       if(layout===LAYOUTS.club){
         const tiles=fx.g.getObjectByName('Dance floor'),color=new T.Color();
@@ -62,7 +64,7 @@ const assert=require('node:assert/strict');
         if(!shared.has(r)&&!released.has(r))missed++;
       }
     }
-    return {unique,refs,layouts:Object.keys(LAYOUTS).length,groups,instances,borrowed,duplicates,missed};
+    return {unique,refs,layouts:layouts.length,groups,instances,borrowed,duplicates,missed};
   });
   console.log(result);
   assert.ok(result.unique<result.refs*.7,"Repeated furniture should reuse geometry");

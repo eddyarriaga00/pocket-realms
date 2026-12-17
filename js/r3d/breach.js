@@ -61,12 +61,44 @@ export function breach(scene,ground){
   const black=mesh(new T.CircleGeometry(.31,40),0x0a0814);
   black.scale.y=1.35;
   const threadStart=root.children.slice(0,2);
+  // A loop of copper is the first thing the player is asked to find.
+  // Follow the black ice up the verge. The choice at the snare determines
+  // whether the crystals remain visible on the walk to the lamp.
+  const trap=new T.Group();trap.name='Copper snare';root.add(trap);
+  trap.position.set(440.5,ground(440.5*16,212.5*16)+.049,212.5);
+  const peg=mesh(new T.CylinderGeometry(.043,.064,.52,7),0x834322,trap);
+  peg.position.set(.767,.19,.11);peg.rotation.z=-.18;
+  const wire=new T.CatmullRomCurve3([
+    new T.Vector3(.8,.32,.11),new T.Vector3(.55,.159,.147),new T.Vector3(.32,.018,.081),
+    new T.Vector3(.142,.02,-.215),new T.Vector3(-.22,.032,-.179),new T.Vector3(-.33,.018,.04),
+    new T.Vector3(-.18,.029,.25),new T.Vector3(.118,.022,.285),new T.Vector3(.32,.036,.075)
+  ]);
+  mesh(new T.TubeGeometry(wire,38,.015,5,false),0xffb655,trap);
+  const ribbon=mesh(new T.BoxGeometry(.114,.21,.051),0xc33447,trap);
+  ribbon.position.set(.87,.255,.116);ribbon.rotation.z=.57;
+  const rime=new T.InstancedMesh(shard,new T.MeshLambertMaterial(),96);
+  rime.name='Black frost';root.add(rime);
+  const tint=new T.Color();
+  for(let i=0;i<24;i++){
+    const v=i/23,x=440.88+.804*Math.sin(v*Math.PI)+v*.41,z=212.26-4.47*v;
+    const y=ground(x*16,z*16)+.029;
+    for(let j=0;j<4;j++){
+      const h=.105+.112*Math.sin(i*11+j*4)**2;
+      mote.position.set(x+j*.056,y+.025,z+.052*Math.sin(i+j));
+      mote.scale.set(j?.055:.207,j?h:.039,j?.068:.222);
+      mote.rotation.set(j?.25:0,i*.36,j?.523-j*.461:0);
+      mote.updateMatrix();rime.setMatrixAt(i*4+j,mote.matrix);
+      rime.setColorAt(i*4+j,tint.set([0x211c39,0x62559b,0x1a1431,0x9ab7ee][j]));
+    }
+  }
   return G=>{
     const {P}=G,f=P.stats.lostForest;
     root.visible=!!(G.started&&!G.indoor&&!P.dead&&f?.edition===1&&!f.done&&G.FLOOR===1);
     if(!root.visible)return;
     const t=G.gentle?0:G.time;
     const s=passage(f),x=P.x/16,z=P.y/16;
+    trap.visible=f.step===0&&!f.seen?.snare;
+    rime.visible=trap.visible||(f.step===0&&f.seen?.snare==='track');
     beacon.visible=loop.visible=!!s;
     if(s){
       const y=ground(s.x,s.y);
