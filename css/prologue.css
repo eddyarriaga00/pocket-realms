@@ -73,3 +73,12 @@ body.r3d #start.eclipse.on[data-page=landing]{
 body.forestPath #chat,body.forestPath #party,body.forestPath #bBoard,body.forestPath #who{display:none!important}
 body.forestPath #quest{border-left:2px solid #f6cd8d}
 body.forestPath #quest small{display:block}
+body.forestPath #hud :is(#heroes,#bPhone .dot,#pcash,.art.locked){display:none!important}
+body.forestPath #hud #clock{background:#19172adb;color:#ffda9e;font:600 12px Georgia,serif;padding:5px 10px}
+body.forestPath #hud #quest{background:linear-gradient(105deg,#171526eb,#201a25ab);border:1px solid #eabe7659;border-left:3px solid #ecbc71;color:#ffeac5}
+body.forestPath #hud #quest small{color:#fff7e6}
+body.forestPath #hud #quest:not(.brief) small{display:block}
+#forestScene:has(button+button) img{height:min(26dvh,62vw)}
+@media(max-height:650px){#forestScene:has(button+button) img{height:16dvh}#forestScene button{min-height:44px;font-size:14px}}
+body.beforeSword #hud :is(#hotbar,#bStorm,.art){display:none!important}
+body.forestPath #hud #bStorm:not(.ready){visibility:hidden}

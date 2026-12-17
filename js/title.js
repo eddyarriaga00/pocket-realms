@@ -4,7 +4,7 @@ import { unlock, isMuted, setMuted } from './audio.js';
 const $ = s => document.querySelector(s);
 const portrait = id => 'icons/hero-' + id + '.webp';
 const slotLabel = i => 'Slot 0' + i;
-const stats = d => d.stats?.lostForest?.campaign&&!d.stats.lostForest.done ? 'Lost Forest · Age '+d.stats.lostForest.age : 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+const stats = d => d.stats?.lostForest?.campaign&&!d.stats.lostForest.done ? (d.stats.lostForest.step>=9?'Arlen years':'Lost Forest')+' · Age '+d.stats.lostForest.age : 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
 
 function decodeSave(code) {
   if (!code.startsWith('PR1:') || code.length > 16e6) throw Error();
@@ -55,7 +55,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       const inForest=saved?.stats?.lostForest&&!saved.stats.lostForest.done&&!saved.stats.lostForest.away;
       menu.classList.toggle('eclipse',!saved||inForest);
       $('#landing header small').textContent=!saved||inForest?'Eclipse':'The Lantern Coast';
-      if(inForest)$('#chapter').textContent=slotLabel(i)+'  ✦  Eclipse · Lost Forest';
+      if(inForest)$('#chapter').textContent=slotLabel(i)+ (saved.stats.lostForest.step>=9?'  ✦  Eclipse · Aozora':'  ✦  Eclipse · Lost Forest');
       $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Lost Forest';
       $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Age 12 · Find your way home before the bell rings.';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';

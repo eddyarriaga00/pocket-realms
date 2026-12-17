@@ -1,3 +1,4 @@
+import {inWard} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
@@ -349,7 +350,7 @@ export async function createR3D(G) {
     lights.rebuild(world.coast,hRaw,world.sites);
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
-    const ribbon = countryRoads(); if (ribbon) land.add(ribbon);
+    land.userData.asphalt = countryRoads(); if (land.userData.asphalt) land.add(land.userData.asphalt);
     cityPoles.length = 0;
     // The land reset already disposed the direct wire geometry.
     if (cityW) cityW.material.dispose();
@@ -1966,7 +1967,7 @@ export async function createR3D(G) {
           if (Math.abs(a1-a0)<3 && sigState(vert, ji, jj, tNow) === 'r') { const cop = traffic.some(o => !o.gone && o.model === 'police' && Math.hypot(o.m.position.x - px, o.m.position.z - pz) < 22); G.redLight && G.redLight(cop, X, Z); } } })); }
       sigPrev = car ? [px, pz] : null; }
     for (const c of traffic) {
-      if (c.road) { tickRoadCar(c, dt, px, pz, P); continue; }
+      if (c.road) { if(inWard(P.stats.lostForest)){c.m.visible=false;continue;} tickRoadCar(c, dt, px, pz, P); continue; }
       if (c.gone) { c.gone -= dt; c.m.visible = false; if (c.gone > 0) continue; c.gone = 0; // a new car joins the road at the far end of a street from you
         const md = CARM[(Math.random() * CARM.length) | 0], hue = md === 'taxi' ? 4.712 : Math.random() < 0.4 ? 0 : Math.random() * 6.283, m = cityPiece('car/' + md, 0.95, hue); if (m) { c.lamps=trafficLights(m); scene.remove(c.m); scene.add(m); c.m = m; c.model = md; c.hue = hue; }
         const ends = c.vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1], me = c.vert ? pz : px; c.pos = Math.abs(ends[0] - me) > Math.abs(ends[1] - me) ? ends[0] : ends[1]; c.dir = c.pos === ends[0] ? 1 : -1; c.v = c.top; continue; }
@@ -2093,9 +2094,11 @@ export async function createR3D(G) {
   const grassRadius = 18, grassStep = 2.2;
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
+    const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
+      if(forestRoad && (townRoad?i>=414&&i<=418&&j>=192&&j<208:i===440&&j>=202&&j<215))continue;
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
         if (rdT < 2 && !(world.lot && world.lot[j * N + i] && rdT !== 1) && !(world.bare && world.bare[j * N + i]) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
@@ -2390,7 +2393,9 @@ export async function createR3D(G) {
     // Approach the shortest turn by elapsed time, independent of frame rate.
     const turn=st.snap || 12;
     c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || resume || turn>=40 ? 1 : -Math.expm1(-turn*dt));
-    const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
+    const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
+    const height=childhood?1-(18-e.stats.lostForest.age)*.03:(st.height||1);
+    const r = c.ch.root; r.scale.setScalar(PS*height); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
@@ -2513,9 +2518,37 @@ export async function createR3D(G) {
       coat:src?.coat,eye:src?.eye,scarf,avatar:src?.avatar,look});
     return look;
   }
+  // Keep one identity per speaker so the existing rig cache and visibility
+  // checks also handle the family. No portrait or VRM download per encounter.
+  function relation(name,hair,coat,style='long',height=1){
+    return {name,height,look:look3({style},{sword:false,hair,coat,trim:'#eac681',face:name.length%5})};
+  }
+  const elena=relation('Elena','#744026','#21565a'),daniel=relation('Daniel','#5c453b','#723844','spiky'),
+    amelia=relation('Amelia','#ae5938','#433665'),leo=relation('Leo','#a06646','#90492e','spiky',.76),
+    sen=relation('Sen','#c0bec5','#25395d');
+  const visits={
+    8:[[elena,439.4,202.5],[daniel,441.5,202.5]],
+    9:[[amelia,414.5,197.3],[daniel,414.5,195.7]],
+    10:[[elena,418.5,202.2]],11:[[leo,415.4,205.7]],12:[[elena,418.5,203.2],[leo,418.5,201.7]],
+    13:[[daniel,414.5,195.8],[elena,414.5,197.3]],14:[[amelia,418.5,195.4]],
+    15:[[amelia,418.5,195.4]],16:[[elena,418.5,202.2]],
+    17:[[sen,415.6,193]],18:[[leo,415.5,206]],19:[[sen,418.3,195.4]],
+    20:[[sen,416.5,192.6],[amelia,415,193.2],[daniel,418,193.2],[elena,419,193.2]]
+  };
+  function chapterCast(P,dt){
+    const f=P.stats.lostForest;
+    if(!f?.campaign||f.done||FL!==1||G.indoor)return;
+    const cast=visits[f.step];
+    if(!cast)return;
+    for(const [actor,u,v] of cast){
+      const x=u*TS,y=v*TS;
+      person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:3,height:actor.height,talk:Math.hypot(P.x-x,P.y-y)<2.5*TS});
+    }
+  }
   function people(dt, t) {
     const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
-    const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
+    chapterCast(P,dt);
+    const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
     const rideBoard=G.board, bank=rideBoard && !G.gentle ? rideBoard.lean*.22 : 0;
@@ -3254,16 +3287,23 @@ export async function createR3D(G) {
     if (bH && bHw === world && world.town && world.town.city) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
-  const forestGroup=new T.Group();
-  scene.add(forestGroup);
-  let forestLoading=false;
+  const clearing=new T.Group(),borough=new T.Group();
+  scene.add(clearing,borough);
   function render() {
+    const city=inWard(G.P.stats.lostForest);
+    if(land.userData.asphalt)land.userData.asphalt.visible=!city;
+    const forestGroup=city?borough:clearing;
+    (city?clearing:borough).visible=false;
     forestGroup.visible=!!(G.P.stats.lostForest&&G.FLOOR===1&&!G.indoor&&Math.abs(G.P.x/TS-440)<68&&Math.abs(G.P.y/TS-208)<72);
-    if(forestGroup.visible&&!forestLoading&&H&&FL===1){
-      forestLoading=true;
-      import('./forest.js').then(m=>m.forestSet(gy)).then(items=>{
+    if(forestGroup.visible&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
+      forestGroup.userData.loading=true;
+      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex)).then(items=>{
         forestGroup.add(...items);
-      }).catch(error=>console.warn('Forest scenery unavailable',error));
+      }).catch(error=>{
+        forestGroup.userData.loading=false;
+        forestGroup.userData.retry=performance.now()+10000;
+        console.warn('Forest scenery unavailable',error);
+      });
     }
     if (pendingSize) { pendingSize = false; resize(); }
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > actors.skins) { wantD.sort((a, b) => a - b); wearCut = wantD[actors.skins - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
@@ -3490,11 +3530,19 @@ export async function createR3D(G) {
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
+        if(obj.userData.path)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
         const t=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=!(t>-.1 && t<1 && (dx-t*rayX)**2+(dz-t*rayZ)**2<radius*radius);
-        if(obj.userData.lamp)obj.userData.lamp.emissiveIntensity=G.P.stats.lostForest.step>0?1:0;
+        if(obj.userData.blade)obj.userData.blade.visible=G.P.stats.lostForest.step<3;
+        if(obj.userData.flame){
+          const lit=G.P.stats.lostForest.step>0;
+          const {flame,pool,lamp}=obj.userData;
+          flame.visible=pool.visible=lit;
+          if(lamp)lamp.emissiveIntensity=lit?1.6:0;
+          flame.material.opacity=G.gentle?.8:.82+.07*Math.sin(t*4.3);
+        }
       }
     }
     WET.value += ((FL !== 2 ? (cl.intensity || 0) : 0) - WET.value) * Math.min(1, dt * .25);

@@ -108,6 +108,7 @@ elif kind=='beacon':
 elif kind=='oath':
     for i in range(3):cone(0,0,-.15+i*.21,.91-.12*i,.26,'474863',.91,8)
     gem(0,0,.48,.68,.61,.62,'667084')
+    pedestal=set(sc.objects)
     box(0,0,1.58,.24,.12,1.6,steel)
     box(0,-.07,1.67,.042,.02,1.35,'a9fcfe*')
     box(0,0,2.3,1,.23,.12,gold)
@@ -115,6 +116,7 @@ elif kind=='oath':
     for i in range(5):cone(0,0,2.41+i*.125,.102,.035,gold,1,8)
     gem(0,0,3.04,.15,.15,.18,gold)
     gem(0,-.13,2.32,.13,.08,.16,'a9fcfe*')
+    blade=set(sc.objects)-pedestal
     for x in (-1.3,1.3):
         cone(x,0,1.52,.058,3.84,oak,1)
         gem(x,0,3.48,.075,.075,.19,gold)
@@ -124,14 +126,104 @@ elif kind=='oath':
         box(x,-.066,2.55,.38,.04,.38,gold,0,pi/4)
         box(x,-.088,2.55,.24,.04,.24,'351d43',0,pi/4)
         box(x,-.094,2.31,.054,.04,.83,gold)
+elif kind in ('arlen','college','infirmary'):
+    # Street fronts face south. The two trades use different rooflines and signs.
+    school=kind=='college'
+    clinic=kind=='infirmary'
+    slate='283754' if school else '266067' if clinic else '823142'
+    wall='b9b2a4' if school else 'f1cf97'
+    stone='645c70'
+    dark='302539'
+    def window(x,z):
+        box(x,-1.86,z,.71,.18,1.2,dark)
+        box(x,-1.96,z,.51,.06,1,'ffd27a*')
+        box(x,-2,z,.075,.06,1.04,brass)
+        box(x,-2,z+.16,.57,.06,.074,brass)
+        box(x,-2,z-.62,.9,.3,.12,oak)
+        box(x,-1.91,z+.57,.49,.14,.49,dark,0,pi/4)
+        gem(x,-2,z+.61,.12,.05,.12,gold)
+    box(0,0,.15,5.35,3.65,1.6,stone)
+    box(0,0,2.37,5.12,3.5,3.81,wall)
+    for z in (.6,2.26,4.13):
+        box(0,0,z,5.4,3.78,.19,oak)
+    for x in (-2.5,-1.08,1.08,2.5):
+        box(x,0,2.42,.17,3.75,3.74,oak)
+    for s in (-1,1):
+        for z in (1.43,3.22):window(1.77*s,z)
+        box(s*1.44,0,5.25,3.88,4.29,.22,slate,0,s*.655)
+        for j in range(6):
+            box(s*(.25+j*.49),0,6.30-j*.38,.13,4.36,.11,dark,0,s*.655)
+        box(s*1.42,-2.14,5.25,3.84,.16,.18,oak,0,s*.655)
+        lantern(s*.94,-2,1.35)
+    for j in range(10):
+        box(0,0,4.21+j*.21,5.2-.52*j,3.55,.216,wall)
+    box(0,0,5.18,.15,3.78,2.18,oak)
+    box(0,0,6.41,.19,4.48,.19,gold)
+    box(0,-1.9,1,1.55,.26,2.23,dark)
+    for j in range(7):box((j-3)*.19,-2.05,1,.17,.08,2,'925032')
+    for z in (.33,1.64):box(0,-2.1,z,1.39,.08,.09,brass)
+    gem(.47,-2.16,1,.08,.08,.08,gold)
+    box(0,-1.9,3.26,1.21,.16,1.93,slate)
+    if clinic:
+        for w,t in ((.8,.22),(.22,1.05)):box(0,-2,3.26,w,.11,t,'ffedd4*')
+    else:
+        box(0,-2,3.26,.73,.1,.73,gold,0,pi/4)
+        box(0,-2.08,3.26,.49,.1,.49,dark,0,pi/4)
+        box(0,-2.14,3.26,.087,.11,1.48,'99edff*')
+    if school:
+        for x in (-3.56,3.56):
+            cone(x,0,3,1.46,7.6,stone,1,12)
+            for z in (.4,3.54,6.5):cone(x,0,z,1.58,.3,wall,1,12)
+            for j in range(8):
+                a=j*pi/4
+                box(x+1.44*sin(a),-1.44*cos(a),5.19,.29,.12,1.35,'96eaff*',a)
+            cone(x,0,8.54,1.92,3.97,slate,0,12)
+            cone(x,0,10.54,.08,1.55,gold,1)
+            box(x+.57,0,11,1.1,.07,.53,red)
+            gem(x,0,11.41,.12,.12,.18,gold)
+        cone(0,0,6.5,1.46,2.1,wall,1,8)
+        cone(0,0,9.84,1.82,5.21,slate,0,8)
+        gem(0,0,12.62,.24,.24,.48,'99edff*')
+    else:
+        box(-1,1,5.44,.64,.58,2.78,stone)
+        box(-1,1,6.86,.84,.74,.32,dark)
+        if not clinic:
+            for s in (-1,1):box(s*2.28,-2,1.21,.07,.07,2.42,oak)
+            box(0,-2.19,2.31,5,.045,.045,oak)
+            for i in range(5):box(i*.85-1.72,-2.22,1.95,.66,.04,.72,['f0dcb5','558da7','ba5961'][i%3])
+elif kind=='post':
+    cone(0,0,.04,.55,.63,'484058',.77)
+    cone(0,0,1,.145,2.29,oak,1)
+    box(0,0,1.35,1.46,.18,.18,oak)
+    for j in range(7):cone(0,0,.89+j*.115,.31,.105,brass,1)
+    gem(0,-.33,1.28,.14,.04,.14,'a9fcfe*')
+    cone(0,0,1.87,.31,.42,'e9af61',.8)
+    cone(0,0,2.17,.47,.38,'38405e')
+    for x in (-.55,.55):box(x,0,1.12,.25,.21,.71,red)
+elif kind=='font':
+    for j in range(12):
+        a=j*pi/6
+        box(.92*sin(a),.92*cos(a),.24,.47,.3,.92,'645c70' if j%2 else '8c8492',-a)
+    cone(0,0,.55,.85,.08,'62ccdc*',1,12)
+    for x in (-.9,.9):box(x,0,1.26,.16,.16,2.31,oak)
+    box(0,0,2.42,2.42,.24,.22,brass)
+    cone(0,0,2.92,1.62,1.07,'283754',0,8)
+    lantern(0,0,1.65)
 else:raise ValueError(kind)
 b.ops.object.select_all(action='SELECT')
 b.context.preferences.filepaths.save_version=0
 target=Path.cwd()/'models/eclipse'/kind
 b.ops.wm.save_as_mainfile(filepath=str(target.with_suffix('.blend')),compress=True)
-b.context.view_layer.objects.active=sc.objects[0]
-b.ops.object.select_all(action="SELECT")
-b.ops.object.join()
-b.ops.object.transform_apply(location=True,rotation=True,scale=True)
-b.context.object.name=kind
+def combine(objects,name):
+    b.ops.object.select_all(action='DESELECT')
+    for o in objects:o.select_set(True)
+    b.context.view_layer.objects.active=objects[0]
+    b.ops.object.join()
+    b.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    b.context.object.name=name
+if kind=='oath':
+    combine([o for o in sc.objects if o not in blade],kind)
+    combine([o for o in sc.objects if o in blade],'EliasBlade')
+else:
+    combine(list(sc.objects),kind)
 b.ops.export_scene.gltf(filepath=str(target.with_suffix('.glb')),export_format='GLB',export_yup=True)

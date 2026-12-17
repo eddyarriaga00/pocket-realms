@@ -1,4 +1,4 @@
-import {trail,forestScene,forestHit} from './eclipse/forest.js';
+import {trail,forestScene,forestHit,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -474,7 +474,7 @@ let pMove = false; function bodyAt(x, y, r) {
 }
 let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
-  if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-440*T)<5*T && forestHit(x/T,y/T,r/T))return true;
+  if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest)))return true;
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
   if (HOME.inside) { const hb = HOME.blocked(x, y, r); if (hb !== null) return hb; } // at home
@@ -1103,7 +1103,11 @@ const WEP_ORDER = ['fist', 'blade', 'luna', 'nova', 'bat', 'pistol', 'smg', 'sho
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
 const wepName = id => id === 'blade' ? (BLADES[P.blade] || 'Blade') : WEP[id].name;
+function beforeSword(){
+  return onForestPath() && P.stats.lostForest.step<3;
+}
 function equip(id, quiet = false) {
+  if(id!=='fist'&&beforeSword())return;
   const s = WS(); if (!WEP[id] || !s.own.includes(id)) return;
   if (id === s.cur && id !== 'fist' && !quiet) id = 'fist'; // tap the slot you hold to put it away
   if (id === s.cur) return; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
@@ -1203,7 +1207,7 @@ function doAttack() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
   if (P.riding) ride(false);
-  const W = curW(), wid = wepId(); if (W.gun) { shoot(); return; }
+  const W = curW(), wid = wepId(); if (W.gun && !practice(P.stats.lostForest)) { shoot(); return; }
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
@@ -1215,7 +1219,19 @@ function doAttack() {
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
-  const eclipse=P.stats.lostForest?.step===3&&inForestChapter();
+  const f=P.stats.lostForest;
+  const eclipse=inForestChapter() && f.step>=3;
+  if(eclipse && practice(f)){
+    const post=objective(f);
+    if(dist(post,P)<2.25*T){
+      P.angle=Math.atan2(post.y-P.y,post.x-P.x);
+      P.face=faceAngle(P.angle);
+      f.cuts=(f.cuts||0)+1;
+      burst(post.x,post.y-18,'#cdfbff',9,46,.32);
+      float(post.x,post.y-30,practice(f)?'✦ '+f.cuts:'Clean cut','#fff2bb');
+      qtCache=forestGoal();qtT=0;renderQuest();save();
+    }
+  }
   if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
   const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
@@ -1319,7 +1335,7 @@ function biomeTick(dt) {
   if ((biomeT += dt) <= 1.6) return;
   biomeNow = b;
   biomeT = 0;
-  if (biomeCd <= 0 && started && !P.dead) {
+  if (biomeCd <= 0 && started && !P.dead && !onForestPath()) {
     toast(`◈ ${BIOME_NAMES[b]}`, 1900);
     biomeCd = 14;
   }
@@ -1548,7 +1564,7 @@ function artTarget() { // arts lock on to the nearest foe in a wide circle, not 
   return best;
 }
 function useArt(id) {
-  const A = ARTS[id]; if (!A || P.dead || !started || paused || P.car) return; if (wepId() !== 'blade') { equip('blade', true); hotbar(true); } // arts are sword arts: the blade comes out for them
+  const A = ARTS[id]; if (beforeSword() || !A || P.dead || !started || paused || P.car) return; if (wepId() !== 'blade') { equip('blade', true); hotbar(true); } // arts are sword arts: the blade comes out for them
   if (P.art) { if (artOpen(A) && !(P.cd[id] > 0)) { P.artBuf = id; P.artBufT = 0.4; } return; } // pressed while another art plays: it follows straight after
   if (!artOpen(A)) { toast(`${A.name}: ${artNeed(A)}.`, 1600); sfx('deny'); return; }
   if (P.cd[id] > 0) { float(P.x, P.y - 34, `${Math.ceil(P.cd[id])}s`, '#9fb0c8'); sfx('deny'); return; }
@@ -1888,7 +1904,7 @@ function nearFire(x, y, pad = 0) {
 // a safe zone with an empty meter must not immediately cost the last HP.
 let exposureTime = 0;
 function updateSurvival(dt) {
-  if (P.dead) return;
+  if (P.dead || onForestPath()) return;
   if ((indoorT -= dt) <= 0) { indoorT = 0.4; const was = indoor; indoor = checkIndoor(); if (indoor && !was) { float(P.x, P.y - 34, 'Home', '#ffd9a0', true); sfx('ui'); P.stats.homes = (P.stats.homes || 0) + 1; } }
   const tile = world.tileAt(P.x, P.y), cold = tile === SNOW && FLOOR === 1, fire = nearFire(P.x, P.y);
   const trait=P.stats.fieldNotes?.trait;
@@ -1980,7 +1996,7 @@ $('#respawn').addEventListener('click', () => {
     if (grave) { for (const [k, v] of Object.entries(items)) grave.items[k] = (grave.items[k] || 0) + v; }
     else { grave = { type: 'grave', x: P.x, y: P.y, r: 0, solid: false, items }; world.add(grave); }
   }
-  const hb = homeBed(), home = inForestChapter() ? {x:440.5*T,y:203*T} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  const hb = homeBed(), home = inForestChapter() ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   Object.assign(P, home, { pk: null, jz: 0, jT: 0, vx: 0, vy: 0, hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
   if (grave && $('#routeBag').checked) setMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
   revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save();
@@ -2052,7 +2068,7 @@ function useMore(first) { if((first.relay || first.skiff) && P.car)return [{k:'E
   const out = []; useSkip = new Set([useKey(first)]);
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
-  if(!useSkip&&forestActionReady())return {k:['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
+  if(!useSkip&&forestActionReady())return {k:trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if (P.pk?.mode==='zip') return {k:'Zipping'};
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
@@ -2154,9 +2170,16 @@ function use(a0) {
   if(a.forest){
     if(forestActionReady()){
       const f=P.stats.lostForest;
+      if(f.step===0||f.step===18)sfx('bell');
       if(f.step===5)f.age=15;
       if(f.step===6)f.defeated=false;
-      f.step++;f.line=0;showForest();
+      if(f.step===14)f.cuts=0;
+      f.step++;f.line=0;
+      if(f.campaign&&f.step===3){
+        document.body.classList.remove('beforeSword');
+        equip('blade',true);
+      }
+      showForest();
     }
     return;
   }
@@ -2344,7 +2367,7 @@ function campReady(){
     !BUS.riding && !CAB.riding && !MONO.riding && !BALLOON.riding && !WHEEL.riding;
 }
 function beginKit(id){
-  if(onForestPath())return toast("Place your kit after reaching Aozora.");
+  if(onForestPath())return toast('Place your kit after entering Aetheris.');
   if(!campReady())return toast('Stand outdoors on foot to place your kit.');
   toggleBag(false);phoneBack=false;
   kitPlan=id;toggleBuild(true);
@@ -2442,7 +2465,7 @@ function buildPlace() {
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
-function toggleBuild(on = !buildOn) { if(on&&onForestPath()){toast('Building unlocks in Aozora.');return;} buildOn = on;
+function toggleBuild(on = !buildOn) { if(on&&onForestPath()){toast('Building unlocks after admission.');return;} buildOn = on;
   if(!on){kitPlan=kitMessage=kitButton=null;}
   targetTile=trailAt=trailQ=trailTile=null;
   document.body.classList.toggle('kitPlan',!!kitPlan);
@@ -4153,11 +4176,11 @@ function openCache(o) {
 let charmCd = 0;
 function goHome() {
   if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
-  const hb = homeBed(), home = inForestChapter() ? {x:440.5*T,y:203*T} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  const hb = homeBed(), home = inForestChapter() ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
-  toast(inForestChapter()?'The charm carries you to the cottage.':hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to the agency.'); toggleBag(false);
+  toast(inForestChapter()?'The charm carries you to shelter.':hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to the agency.'); toggleBag(false);
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
@@ -4351,7 +4374,7 @@ const MENU = {
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${onForestPath()?'Lost Forest':storyDone()+' / '+STORY.length+' chapters'}</em></div>${onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>The Arlens brought you to Aozora. Find Ilsa near the register.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>The Arlens brought you to Aozora. Find Ilsa near the register.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec" data-pane="record">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to the agency'}</button></div>
@@ -4467,7 +4490,7 @@ const MENU = {
         <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
-        <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. New heroes follow Eclipse through the Lost Forest. Rest at the cottage to grow up. The city opens after you reach the Arlens. Your next chapter appears under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
+        <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. New heroes follow Eclipse through the Lost Forest. Rest at the cottage to grow up. Live with the Arlens and earn a place at Aetheris to unlock city travel. Your next chapter appears under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
         <details><summary>🗺 Floors, bosses and lands</summary><p>Green boundaries on the map protect you from roaming monsters. Ring the bell by the shrine and travel five tiles beyond the boundary to start the boss fight. Return to safety to make the boss retreat. Each floor has a boss that rises every third night and a trial ring with four waves and a keeper. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
       </div>
@@ -4842,6 +4865,14 @@ function updateFront(dt) {
   clock.wind = (clock.wind || 0) + (f.wind - (clock.wind || 0)) * k;
 }
 function updateClock(dt) {
+  if(onForestPath()){
+    const f=P.stats.lostForest;
+    f.beforeHour??=clock.t;
+    clock.t=chapterHours[f.step];
+    clock.night=clock.t>.64||clock.t<.02;
+    updateFront(dt);updateScore();
+    return;
+  }
   clock.t += dt / DAY;
   if (clock.t >= 1) {
     clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; if(markOf()?.bell)setMark(null); chat('', 'The Hollow sank back at dawn.', 'sys'); }
@@ -4873,7 +4904,7 @@ function updateScore(){
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
-  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); if(!onForestPath())LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -5328,8 +5359,9 @@ const J_PAGES = {
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
     const forest=P.stats.lostForest;
+    if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(FLOOR===1&&!forest?.done)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
-    if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
+    if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
     else if (!done.length&&!forest?.campaign) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -5379,7 +5411,7 @@ function renderJournal() { if (!$('#journal').classList.contains('open')) return
 $('#journal').addEventListener('click', e => { const t = e.target;
   if(t.closest('[data-forest]')){
     if(onForestPath())return;
-    if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.done){
+    if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.college){
       toast('Finish your activity and stand outdoors on Floor 1 first.');return;
     }
     closeJournal();
@@ -5387,6 +5419,12 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     if(!f){
       P.stats.lostForest={step:0,line:0,home:{x:P.x,y:P.y}};
       showForest();return;
+    }
+    if(f.done&&f.campaign){
+      Object.assign(f,{done:false,step:9,line:0,returning:true,home:{x:P.x,y:P.y}});
+      document.body.classList.add('forestPath');
+      $('#bPhone').setAttribute('aria-label','Settings and backpack');
+      forestPlace(440.5*T,203*T);showForest();return;
     }
     if(f.away){
       f.home={x:P.x,y:P.y};f.away=false;
@@ -5480,7 +5518,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Speak to her to begin your life in Aozora.</small>';
   }
   if(inForestChapter()&&!run){
-    const qf=trail[P.stats.lostForest.step];
+    const qf=objective(P.stats.lostForest);
     if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
   }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
@@ -5570,7 +5608,7 @@ function hud(dt) {
     const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  $('#clock').innerHTML = clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
+  $('#clock').innerHTML = onForestPath()?(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · Age '+P.stats.lostForest.age:clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
   $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
@@ -5640,7 +5678,7 @@ function citySpot(lo, hi, from) { // a random stretch of pavement in the city, b
 // the city's animals (js/fauna.js) and its civic block (js/civic.js)
 // elements: arts and the storm carry one, foes keep it as an aura, and two different ones react
 const ELEM = initElements({ enemies: () => enemies, damage, float, burst, bolt, sfx, shake, floor: () => FLOOR, rain: () => !!clock.rain && !indoor,
-  ring: (x, y, r, col) => rings.push({ x, y, life: 0.45, max: 0.45, r, col }), onReact: k => { const s = (P.stats.reacts ||= {}); s[k] = (s[k] || 0) + 1; if (s[k] === 1 && RX_TIP[k]) toast(RX_TIP[k], 4200); } });
+  ring: (x, y, r, col) => rings.push({ x, y, life: 0.45, max: 0.45, r, col }), onReact: k => { const s = (P.stats.reacts ||= {}); s[k] = (s[k] || 0) + 1; if (!onForestPath() && s[k] === 1 && RX_TIP[k]) toast(RX_TIP[k], 4200); } });
 const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.', vaporize: 'Vaporize! Pyro and Hydro: a far bigger hit. Rain soaks foes in Hydro.',
   overload: 'Overloaded! Pyro meets Electro and blows everything back.', frozen: 'Frozen! Cryo on a wet foe locks it in ice. Strike it to shatter.',
   superconduct: 'Superconduct! Cryo and Electro: foes nearby take 40% more damage for a while.', charged: 'Electro-Charged! Shocks over time, and arcs to every wet foe close by.',
@@ -5708,7 +5746,7 @@ function sitTick(dt) { // on a bench: still, slowly healing, up again the moment
 // Aozora blocks wild damage at impact, including attacks launched before crossing.
 // Street combat uses hurt directly. Rampage is a timed, player-started slime challenge.
 function warded(at=P) {
-  if(at===P && (KON.inside || SUB.inside || HOME.inside || ROOM.inside))return true;
+  if(at===P && (inWard(P.stats.lostForest) || KON.inside || SUB.inside || HOME.inside || ROOM.inside))return true;
   return !!world.wards.at(at.x/T,at.y/T);
 }
 const nearWard=(x,y,pad)=>!!world.wards.at(x/T,y/T,pad);
@@ -6988,21 +7026,25 @@ function onForestPath(){
 }
 function forestJournal(){
   const f=P.stats.lostForest;
-  const current=trail[f.step];
+  const current=objective(f);
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
-  return '<article class="jnow"><small>Eclipse · Age '+f.age+'</small><h3>The Lost Forest<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>Stay within the ward until you can leave with the Arlens.</p></article>'+
+  return '<article class="jnow"><small>Eclipse · Age '+f.age+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
     (f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
+function chapterShelter(){
+  return inWard(P.stats.lostForest)?[416.5*T,198*T]:[440.5*T,203*T];
+}
 function keepToForest(){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
-  const x=clamp(P.x,430*T,451*T), y=clamp(P.y,195*T,222*T);
+  const city=inWard(P.stats.lostForest);
+  const x=clamp(P.x,(city?413:430)*T,(city?420:451)*T), y=clamp(P.y,(city?192.5:195)*T,(city?208:222)*T);
   if(P.x===x&&P.y===y)return;
-  if(blocked(x,y,4))forestPlace(440.5*T,207*T);
+  if(blocked(x,y,4))forestPlace(...chapterShelter());
   else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
   if(time>wardNotice){
     wardNotice=time+4;
-    toast('The outer ward is sealed. '+trail[P.stats.lostForest.step].title+'.',3200);
+    toast((city?'Stay in the ward. ':'The outer ward is sealed. ')+objective(P.stats.lostForest).title+'.',3200);
   }
 }
 function applyForestArrival(f){
@@ -7026,10 +7068,10 @@ function forestGoal(){
   if(!inForestChapter())return null;
   const f=P.stats.lostForest;
   if(f.step===3||f.step===7)return enemies.find(e=>e.forestShade&&!e.dead)||trail[f.step];
-  return trail[f.step];
+  return objective(f);
 }
 function forestPlace(x,y){
-  Object.assign(P,{x,y,vx:0,vy:0,jz:0,jT:0,pk:null,angle:-Math.PI/2,face:faceAngle(-Math.PI/2),iT:3});
+  Object.assign(P,{x,y,vx:0,vy:0,jz:0,jT:0,pk:null,angle:-Math.PI/2,face:faceAngle(-Math.PI/2),iT:onForestPath()?0:3});
   camRecentre();
   qtT=0;qtCache=null;
 }
@@ -7038,7 +7080,19 @@ function showForest(){
   releaseControls();paused=true;
   save();
   forestScene(f,()=>{
-    if(f.step===(f.campaign?9:5)){
+    if(f.step===9)forestPlace(416.5*T,206.5*T);
+    if(f.step===14)f.age=16;
+    if(f.step===16)f.age=17;
+    if(f.step===17)f.age=18;
+    if(f.step===(f.campaign?21:5)){
+      if(f.campaign){
+        f.college=true;
+        if(f.beforeHour!=null){
+          clock.t=f.beforeHour;clock.night=clock.t>.64||clock.t<.02;
+          delete f.beforeHour;
+        }
+        jlog('Aetheris · Full scholarship. Entrance exam '+f.score+'/100. Amelia gets the whole desk back.');
+      }
       f.done=true;
       document.body.classList.remove('forestPath');
       $('#bPhone').setAttribute('aria-label','Phone (P): map, messages, backpack, build, settings');
@@ -7049,9 +7103,9 @@ function showForest(){
         applyForestArrival(f);
         P.stats.arriving=true;
       }
-      gainXP(50);festGift();
+      if(!f.returning){gainXP(50);festGift();}
       jlog('Eclipse · I kept the road lit for the next stranger. Elias would have liked that.');
-      toast('Eclipse · The road home  +50 XP',3500);
+      toast(f.college?'Aetheris · Full scholarship earned':'Eclipse · The road home  +50 XP',3500);
     }else{
       if(f.step===0)forestPlace(440.5*T,214.5*T);
       qtCache=forestGoal();qtT=0;
@@ -7062,7 +7116,8 @@ function showForest(){
 function forestActionReady(){
   if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
   const f=P.stats.lostForest;
-  if(f.line!=null||f.step===3||f.step===7)return false;
+  if(f.line!=null||f.step===3||f.step===7||practice(f))return false;
+  if(inWard(f))return dist(P,trail[f.step])<2.15*T;
   const goal=trail[f.step];
   if(f.step===1||f.step===5||f.step===8){
     return Math.abs(P.x-goal.x)<2*T&&Math.abs(P.y-goal.y)<26;
@@ -7097,6 +7152,10 @@ function beginJourney() {
       document.body.classList.add('forestPath');
       $('#bPhone').setAttribute('aria-label','Settings and backpack');
       keepToForest();
+      if(beforeSword()){
+        document.body.classList.add('beforeSword');
+        equip('fist',true);
+      }
     }
     if(inForestChapter()){
       SOC.daily();updateScore();

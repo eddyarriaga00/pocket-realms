@@ -6,7 +6,7 @@ from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 
 root=Path(__file__).resolve().parents[2]
-assets=('cottage','beacon','oath')
+assets=('cottage','beacon','oath','post','arlen','infirmary','font','college')
 server=FastMCP('Eclipse Atelier')
 
 @server.tool()
