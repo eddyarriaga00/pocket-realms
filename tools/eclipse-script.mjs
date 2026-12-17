@@ -1,8 +1,8 @@
 import {writeFileSync} from 'node:fs';
-import {scenes} from '../js/eclipse/script.js';
+import {scenes,inquiries} from '../js/eclipse/script.js';
 
 const direction=[
-  'Start on a school notebook with a torn corner. Follow the pencil line into a river seen from above. The second bridge burns while the first is still going up. Let the word “home” land over a bus ticket. Hold the identity of the reader until scene ten.',
+  'Begin beside the fire as Elias helps tie a boot. Follow his hand to the bridges. Cut to the war at the first mention of the mine burning. Return to the kitchen for the question about Mother.',
   'Keep the camera close enough to see the salt on the father’s sleeve. Let the different bells scatter in stereo. Stay on the child as the last two lights go out. We never see the pursuers.',
   'Repeat the kitchen framing at four ages. The stool gets shorter, the child taller. Let Elias lose the argument about the rent with dignity. His hands do not shake until the next scene.',
   'Play the first three lines like the thousandth version of the same joke. Each knock is a little closer to the microphone. Cut all music before the river story. Stay outside the house after the jump.',
@@ -17,7 +17,7 @@ const direction=[
   'Cut between the empty corridor and the crowded kitchen. The moment the call ends, return to the camera position from scene four. Let the audience count the marks.'
 ];
 const sections=[`# Pocket Realms · Eclipse
-## Opening screenplay · Draft 1
+## Opening screenplay · Draft 2
 
 The Lost Forest of Magic, the Arlen home and the first day at Aetheris. This is the complete dialogue for the interactive preview. The camera, sound and performance directions describe a future cinematic production. The preview uses still illustrations and text.
 
@@ -43,7 +43,9 @@ const flags={}, options={};
 const line=([name,text])=>'**'+name+'**  '+text;
 for(const [i,scene] of scenes.entries()){
   sections.push('### '+(i+1)+'. '+scene.title, '*'+scene.time+'*', '> '+direction[i]);
-  for(const beat of scene.beats){
+  for(const [j,beat] of scene.beats.entries()){
+    const topics=inquiries[i+'.'+j];
+    if(topics)sections.push('**Optional questions**\n\n'+topics.map(([q,name,words])=>'- *'+q+'* — '+line([name,words])).join('\n'));
     if(beat.key){
       options[beat.key]=beat.options;
       flags[beat.key]=beat.options[0][1];

@@ -1,5 +1,5 @@
 # Pocket Realms · Eclipse
-## Opening screenplay · Draft 1
+## Opening screenplay · Draft 2
 
 The Lost Forest of Magic, the Arlen home and the first day at Aetheris. This is the complete dialogue for the interactive preview. The camera, sound and performance directions describe a future cinematic production. The preview uses still illustrations and text.
 
@@ -22,25 +22,50 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 ## Screenplay
 
-### 1. The price of a road
+### 1. Why we leave a light
 
-*Before your birth*
+*Age 7  /  The Lost Forest of Magic*
 
-> Start on a school notebook with a torn corner. Follow the pencil line into a river seen from above. The second bridge burns while the first is still going up. Let the word “home” land over a bus ticket. Hold the identity of the reader until scene ten.
+> Begin beside the fire as Elias helps tie a boot. Follow his hand to the bridges. Cut to the war at the first mention of the mine burning. Return to the kitchen for the question about Mother.
 
-**Amelia’s history notebook**  Our teacher wants the dates of both wars. Grandma remembers which side of the river had bread. I wrote down both.
+**The cottage**  You are seven when you first ask Elias why he locks the door every night but leaves a lamp burning in the window.
 
-**The First War**  The old kings dug beneath the Lost Forest of Magic looking for the source of awakening. When their mines broke into another sky, the first monsters crossed over.
+**Elias**  The lock is for the monsters. The lamp is for anyone running from them. Here, give me that boot.
 
-**The War of the Roads**  For sixty winters the cities fought over the few roads their mages could keep safe. Refugees followed the lanterns. Soldiers learned to put out the lights.
+**You**  Nobody ever comes this far into the forest.
 
-**Amelia’s history notebook**  The armistice gave us a simple rule. Every road must carry a stranger home. It’s still printed on the back of a bus ticket.
+**Elias**  Your mother did.
 
-### 2. The last crossing
+**The kitchen table**  Elias clears a space between the bowls. He draws a river on an old map dusted with flour and lays two matches across it.
 
-*Twelve years ago*
+**Elias**  Two bridges. This one led to a mine. Long ago the kings dug so deep they tore a hole between our world and another. We call a hole like that a breach.
+
+**Elias**  The first war was against what climbed out. When the miners burned their bridge, everyone had to use the other one.
+
+**You**  Who owned it?
+
+**Elias**  That question cost us the second war. For sixty winters, soldiers turned families away while the monsters caught up.
+
+**Optional questions**
+
+- *Why do we still need the lamp?* — **Elias**  Last winter a woman followed it here through the snow. I gave her my boots. You slept through the whole thing.
+- *Is that why your boots are too small?* — **Elias**  They’re hers. It seemed rude to ask for mine back.
+
+**Elias**  When the fighting stopped, we made a law. If a stranger asks to cross, you help them get home.
+
+**You**  Was my mother a stranger?
+
+**Elias**  She was my oldest friend. She came here with your father on the night you were born.
+
+### 2. The night you arrived
+
+*Elias’s story  /  Seven years earlier*
 
 > Keep the camera close enough to see the salt on the father’s sleeve. Let the different bells scatter in stereo. Stay on the child as the last two lights go out. We never see the pursuers.
+
+**Elias**  I was a magician before the court sent me into exile. Your parents were the only people in Aozora who knew where I lived.
+
+**Elias**  Something was hunting you. I saw its tracks in the snow behind them. Every time the bell on your blanket rang, the tracks got closer.
 
 **At the forest boundary**  A woman passes a sleeping infant across a line of salt. A man with a bloodied sleeve unwinds a little brass bell from the blanket.
 
@@ -52,17 +77,30 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Father**  Because if anyone can teach a bell to lie, it’s you.
 
-**At the boundary**  Elias closes his fist. A hundred bells ring down a hundred different paths. Your parents turn back together to hold the crossing. They die there before dawn.
+**Elias**  I made the bell ring in a hundred places at once. Your parents took the road east to draw it away. I carried you west along the river.
 
-**In the high court**  The gods search their register for the child who crossed into the trees. One lifts the page to the light. Even the spaces between the names are blank.
+**You**  Did you go back for them?
+
+**Optional questions**
+
+- *What was my father like?* — **Elias**  He could hear a lie from the far side of a crowded room. Every year on his birthday he acted surprised by the cake.
+- *What do you remember about my mother?* — **Elias**  She used to leave a cup on the sill after a storm. She said if the roof was going to leak, it could at least make the tea.
+
+**Elias**  At first light. I buried them together at the crossing. I should have told you sooner.
+
+**You**  You could have said they were coming back.
+
+**Elias**  Then you’d have sat by that window every night.
+
+**That night, beyond the forest**  While you sleep, the gods search their register for the child Elias carried across the river. For the first time in their memory, they cannot find a name.
 
 ### 3. The house on stilts
 
-*Ages four to eleven*
+*Ages seven to eleven  /  The cottage*
 
 > Repeat the kitchen framing at four ages. The stool gets shorter, the child taller. Let Elias lose the argument about the rent with dignity. His hands do not shake until the next scene.
 
-**Age four**  Your earliest memory is of a man in a scorched court uniform kneeling in the mud, teaching you how to tie a boot with one hand.
+**Back at the table**  You put the second match back across the flour river. For the next five years you light the lamp yourself.
 
 **You, age seven**  How many people did it take to throw you out of the capital?
 
@@ -71,6 +109,16 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 **You**  Could you have beaten them?
 
 **Elias**  I owed her six months. Pass the onions.
+
+**Elias**  Remember the bell from your blanket? I hung it over the door. Now it rings when the ground beneath us starts to open.
+
+**You**  What do I do if I hear it?
+
+**Elias**  North window. Jump clear. Run for the birches. Let me deal with what’s under the house.
+
+**You**  And if you’re out?
+
+**Elias**  Then you’ll have to shout very loudly.
 
 **Age nine**  A winter wolf brings down a doe. You watch from a tree until you can draw every step it took. By spring, fewer of your traps are empty.
 
@@ -92,13 +140,17 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **The cottage**  He cuts a twelfth notch. Below the boards, something knocks twelve times in reply. The spoon in his tea falls straight through the table.
 
+**You**  The boards are still there. How did it fall through?
+
+**Elias**  The same thing that happened in the mine. Get away from the table.
+
 **Player choice**
 
 - Reach for his hand
 - Count the knocks again
 
 - *Reach for his hand* — **Elias**  There you are. Keep that grip. I’m going to ask you to do the hardest thing I ever taught you. Let go.
-- *Count the knocks again* — **You**  Thirteen. It’s counting ahead. It knows where I’ll be next year.
+- *Count the knocks again* — **You**  Thirteen. The last knock came from under my feet.
 
 **Elias**  Listen carefully. The breach under this house has found you. Take the north window. When the brass bell sounds, jump.
 
@@ -106,7 +158,9 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Elias**  Someone has to hold the fold shut from underneath.
 
-**The cottage**  He ties one end of a white thread to your wrist and the other to the door. His fingers shake so badly that you finish the knot for him.
+**The cottage**  He takes the loose end of the white measuring thread from its hook by the door and ties it to your wrist. His fingers shake so badly that you finish the knot for him.
+
+**Elias**  Follow the thread through the smoke. It leads to the window. I tied it there when you were too small to reach the latch.
 
 **Elias**  You were a terrible sleeper. I used to put you in my coat and walk the whole length of the river.
 
@@ -114,9 +168,13 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Elias**  Because I liked the walk.
 
-**The cottage**  The bell rings. You jump. For an instant the entire house rests on one old man’s shoulders. Then the light goes out beneath it.
+**The north window**  The bell rings. You jump into the snow, count the birches and look back. The white thread pulls tight.
 
-**At daybreak**  The breach is sealed. Elias is dead. The thread is still fastened to the door, and the twelfth mark is exactly where he left it.
+**The cottage**  Through the broken window you see it. For an instant the entire house rests on one old man’s shoulders. Then the light goes out beneath it.
+
+**At daybreak**  The breach is sealed. Elias is dead. The thread still hangs from the broken window latch. On the door, beside the twelfth mark, the pencil is wedged in a crack.
+
+**Under the pine**  There is no body to bury. You fold his spare cloak beneath a stone and light the lamp before dark.
 
 ### 5. Two places at the table
 
@@ -128,6 +186,12 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **At the hearth**  You pour two cups of tea. After a while you tip one back into the pot. In the ashes you find a flat tin with room for one thing.
 
+**Optional questions**
+
+- *Examine the bell* — **Inside the brass shell**  The clapper is gone. There’s a splinter of black glass where it should be. It rings only when something opens beneath you.
+- *Check the thread* — **The twelfth knot**  The end is singed where Elias held it. The rest is cold enough to leave a welt.
+- *Read his last note* — **Elias’s handwriting**  A hand closes by pulling on strings. Learn where they lead before you decide which one to cut.
+
 **Player choice**
 
 - Keep the brass bell
@@ -137,6 +201,8 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 - *Keep the brass bell* — **You**  A bell that lies. There are uses for that.
 - *Keep the measuring thread* — **You**  Twelve knots. I can find the length of a room in the dark.
 - *Keep his book of anatomy* — **You**  His notes get smaller near the ends of the chapters. He was running out of paper.
+
+**You**  The flour has to last until the river thaws. I’ll check the snares before the light goes.
 
 **Beyond the woodpile**  You follow a line of deer prints. All four hooves leave the ground at once. There are no landing marks.
 
@@ -152,6 +218,8 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **You**  Left arm useless. Ledge too far. Three heartbeats until it strikes.
 
+**Between heartbeats**  The forest goes quiet. Letters appear in the air, as close as your own eyelashes. You shut your eyes. The letters stay.
+
 **A private window**  Vital signs critical. The law of growth has found no upper bound. A single affinity answers. ECLIPSE.
 
 **You**  There’s a white line down the middle of its shadow. If I follow it …
@@ -166,6 +234,8 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **A private window**  Level 1   /   Eclipse learned   /   Growth limit ∞
 
+**You**  Elias said one person in five awakens. He never said anything about seeing words.
+
 **At the cottage**  You hold a mirror up to the window. In the glass you see only a child with a split lip. The words are yours alone.
 
 ### 7. The empty chair
@@ -173,6 +243,12 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 *Age 12  /  Winter*
 
 > A fixed view of the door marks the passage of winter. Light the study pages with the same lamp as the opening notebook. The player may stay at twelve, train or leave.
+
+**Six weeks later**  A page falls out of Elias’s anatomy book. On the back is a table of magical limits. Every known ability has a ceiling.
+
+**You**  I’ve cut the same stone forty times. Every cut goes deeper. If there is a ceiling, I haven’t found it.
+
+**The private window**  Growth is a law of this world. No limit was set for you. No other person can see this record.
 
 **At the table**  Every evening you set a problem for the empty chair. Every morning you try to prove yesterday’s answer wrong.
 
@@ -194,6 +270,8 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 > Keep the glassback’s old scar visible. On the bridge branch, hold on the broken anchor. On the straps branch, follow one pale root down the cliff. Use the same camera height as the first encounter.
 
+**Three winters later**  At fifteen you still keep the lamp burning. Tonight someone sees it. Two voices carry up from the rope bridge below your cottage.
+
 **Elena, beyond the trees**  Daniel, give me the pack. I can carry the roots or I can carry you. I can’t do both.
 
 **Daniel**  Those roots are two months of rent.
@@ -201,6 +279,13 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 **Elena**  Then I’m going to miss that apartment.
 
 **On the ridge**  Three years have put moss on the glassback’s scar. Its next lash will take them both. You have time for one cut.
+
+**You**  Cut the bridge and the clinic loses its road. Cut the pack loose and they lose the medicine. I can’t save both.
+
+**Optional questions**
+
+- *Trace the bridge ropes* — **Your assessment**  They’ve reached the last plank. Cut the ropes behind them and they keep the pack. The nearest ford is a day north. The clinic will lose its winter route.
+- *Watch the beast’s eyes* — **Your assessment**  It turned when the pack swung. It’s tracking the smell of fever root. Drop the pack into the current and it’ll follow. The road stays open, but the harvest is gone.
 
 **Player choice**
 
@@ -216,12 +301,14 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **You**  Good. The nerves work.
 
+**Elena**  I’m Elena Arlen. That’s my husband, Daniel. We’re from the free clinic in Aozora. We came for fever root.
+
 **Elena**  You knew where to cut. Who taught you that?
 
 - *Reach for his hand* — **You**  Someone who made me practice letting go.
 - *Count the knocks again* — **You**  Someone who taught me to count one further.
 
-- *Keep the brass bell* — **Elena**  I heard your bell across the river. How did you make it sound like help was coming from both sides?
+- *Keep the brass bell* — **Elena**  You’ve wrapped that bell in cloth. Let me borrow the cloth to bind his leg. I’ll wash it before I give it back.
 - *Keep the measuring thread* — **Elena**  Hold that thread against his good leg. Good. We’ll cut the splint to match.
 - *Keep his book of anatomy* — **Elena**  You’ve marked every artery on this page. Whoever taught you took the trouble to show you how to save a life.
 
@@ -242,11 +329,22 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 - *Drop the empty footbridge* — **Elena**  We sold the roots. After the clinic takes its share, we can pay the rent. The logging road will need a new bridge.
 - *Cut their pack straps* — **Elena**  The roots are gone. I’ve asked the landlord for an extension. Daniel gets his stitches out on Friday.
 
+**The third morning**  Elena has patched the north window. Daniel has carved a new latch. You catch yourself setting three cups out before breakfast.
+
+**You**  Your knee will hold now. You can leave after breakfast.
+
+**Daniel**  We were hoping you’d come too. Elena says you’ve been here alone since you were twelve.
+
 **Daniel**  We live in Aozora. Two bedrooms. Five people. We can make a sixth place if you want one.
 
 **You**  You’ve counted the beds. Have you counted the meals?
 
 **Elena**  Yes. It’ll be tight. You’re allowed to come anyway.
+
+**Optional questions**
+
+- *Why take a stranger in?* — **Elena**  My first winter in Aozora I slept in the railway station. A woman gave me a key. I still have it, though they tore the building down years ago.
+- *What if I want to come back?* — **Daniel**  Keep the cottage key. When my knee’s good, we’ll come back and put a proper hinge on that window. You can hold the ladder.
 
 **Player choice**
 
@@ -260,11 +358,21 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **At the door**  Elena gives you the third ticket. On the back, in tiny print, a promise about taking strangers home. You lock the cottage and keep the key.
 
+**On the ticket**  Every road must carry a stranger home. You can almost see two matches lying across a river of flour.
+
 ### 10. The sixth place
 
 *Age 15  /  Aozora City*
 
 > Six places at a table for four. The sixth place is an upturned crate with a cushion. Let the refrigerator motor swallow the sound of Daniel crying over the form.
+
+**On the bus**  At the first traffic light you reach for your knife. A red eye the size of a fist has just opened over the road.
+
+**Daniel**  Wait till you see the green one.
+
+**Elena**  That dome over the harbor keeps monsters out. Our place is above the laundromat. The children know we’re bringing someone home.
+
+**Daniel**  Amelia’s seventeen. Leo’s ten. Lily’s six. If she offers to tell you a story, find a comfortable chair first.
 
 **Amelia, 17**  Mum, you said a guest. You gave away my desk.
 
@@ -294,6 +402,12 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Amelia**  For you.
 
+**You**  Which bridge did your teacher say they burned first?
+
+**Amelia**  The mine bridge. Why?
+
+**You**  I know a better way to draw this map.
+
 **At the school office, six weeks later**  The registrar turns a form around. The Arlens have signed the foster agreement. One line is empty.
 
 **Registrar**  I’d like to hear it from you. Do you want Daniel and Elena to be your foster parents?
@@ -312,6 +426,8 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 > Track the history notebook across three school years. Amelia’s handwriting gradually gives way to the player’s. The small envelope stays in the same jar above the sink.
 
+**Two years later**  You attend municipal school by day and sort laundry downstairs at night. Amelia stays up to quiz you. The loser has to fold the fitted sheets.
+
 - *Drop the empty footbridge* — **Local paper, pinned to the fridge**  Logging road still closed. The clinic has moved its twice-weekly forest rounds to the river ferry.
 - *Cut their pack straps* — **Local paper, pinned to the fridge**  The logging road stays open through winter. Elena’s extra night shifts finally cover the debt for the lost roots.
 
@@ -326,6 +442,8 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 **A private window**  Hours spent on one proof   /   11
 
 **You**  If they do, they’re late.
+
+**Amelia**  The College of Magic just posted its shortlist. You’re on it. Aetheris wants you there next spring for the entrance exam.
 
 **Elena**  Aetheris pays tuition, books and board for the highest combined school and entrance marks. We’ve saved enough for the examination fee.
 
@@ -343,7 +461,20 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 > No boss music. Let the pen scratch and the clock tick. Sen writes down what the applicant asks for before looking at the answer sheet.
 
+**Aetheris College of Magic**  On your eighteenth birthday you climb the steps with Elias’s old pencil and the examination fee. There is only one full scholarship this year.
+
+**Examiner Sen**  The written section is over. This last problem comes from a real incident on the north logging road. You may ask questions.
+
+**The test**  On the table is a model of the bridge where you met Daniel and Elena. Sen slides a wooden cart onto the span. One wheel hangs over the edge.
+
+**Examiner Sen**  Imagine the road is still open. A breach has cut the town in two. You’re responsible for getting the people on the forest side back inside the barrier.
+
 **Examiner Sen**  One person in five awakens. You have a town of five hundred, a failing barrier and twelve minutes. How many mages can you put on the wall?
+
+**Optional questions**
+
+- *Inspect the model* — **The bridge**  The wheels don’t fit side by side. A second cart on the bridge would block the first. A tiny brass hinge lets you swing the gate shut.
+- *Ask how much time is left* — **Examiner Sen**  Twelve minutes. A cart takes two to cross. And before you ask, yes, the people on the far bank can hear the warning bell.
 
 **Player choice**
 
@@ -359,6 +490,11 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 - *Study healing and anatomy* — **You**  Send a healer with the first cart. A sealed gate is useless if the patients die waiting on the wrong side.
 
 **Examiner Sen**  The mayor orders you to seal it immediately. You can put your objection on the record. Do you?
+
+**Optional questions**
+
+- *Ask who can read the log* — **Examiner Sen**  The relief drivers and the night dispatcher. The mayor can remove a line from the public record. The drivers each keep a carbon copy.
+- *Ask who accepts the blame* — **Examiner Sen**  The warden who opens the gate. Unless somebody else signs their name beside hers.
 
 **Player choice**
 
@@ -392,12 +528,16 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **The Arlen kitchen**  A chair scrapes. Somebody drops a fork. Through the shouting you hear Elena quietly asking the plumber how soon he can come.
 
+**After the call**  You collect a key for room 306. An attendant tells you the east wing stops at 305. She checks the key twice and goes to find the porter.
+
 - *Keep the brass bell* — **In your pocket**  The brass bell rings once. Its clapper has been missing for six years.
 - *Keep the measuring thread* — **In your pocket**  A thirteenth knot has appeared in the white thread.
 - *Keep his book of anatomy* — **In your pocket**  A line appears beneath the last diagram in Elias’s hand. “Measure the house.”
 
 - *Sign the objection publicly* — **Outside the lecture hall**  Someone has pinned your signed objection to the noticeboard. Beneath it, in another hand, are forty names.
 - *Put the plan in the dispatch log* — **Outside the lecture hall**  A driver in a salt-stained coat waits outside the lecture hall. He has brought you a copy of the dispatch log.
+
+**The east wing**  A bell rings behind the wall. You know that sound. The same warning Elias hung above your door. Where the corridor ended a minute ago, there’s another room.
 
 **Room 306**  There are twelve notches on the inside of the door. You take a step back into the corridor and close it.
 
@@ -406,3 +546,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 **Behind the door**  A spoon drops into a cup.
 
 **A private window**  Eclipse   /   Limit ∞   /   A second breach has opened beneath the college.
+
+**You**  I was twelve the last time I heard that bell. This time I know what to do.
+
+**The corridor**  You pull the fire alarm. As the first students come out of their rooms, you count them. Someone behind door 306 counts along.

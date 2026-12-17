@@ -2,27 +2,46 @@
 const choose=(key,...options)=>({key,options});
 const jump=(age)=>({jump:age});
 export const scenes=[
-  {title:'The price of a road',time:'Before your birth',art:'war',beats:[
-    ['Amelia’s history notebook','Our teacher wants the dates of both wars. Grandma remembers which side of the river had bread. I wrote down both.'],
-    ['The First War','The old kings dug beneath the Lost Forest of Magic looking for the source of awakening. When their mines broke into another sky, the first monsters crossed over.'],
-    ['The War of the Roads','For sixty winters the cities fought over the few roads their mages could keep safe. Refugees followed the lanterns. Soldiers learned to put out the lights.'],
-    ['Amelia’s history notebook','The armistice gave us a simple rule. Every road must carry a stranger home. It’s still printed on the back of a bus ticket.'],
+  {title:'Why we leave a light',time:'Age 7  /  The Lost Forest of Magic',art:'war',beats:[
+    ["The cottage", "You are seven when you first ask Elias why he locks the door every night but leaves a lamp burning in the window."],
+    ["Elias", "The lock is for the monsters. The lamp is for anyone running from them. Here, give me that boot."],
+    ["You", "Nobody ever comes this far into the forest."],
+    ["Elias", "Your mother did."],
+    ["The kitchen table", "Elias clears a space between the bowls. He draws a river on an old map dusted with flour and lays two matches across it."],
+    ["Elias", "Two bridges. This one led to a mine. Long ago the kings dug so deep they tore a hole between our world and another. We call a hole like that a breach."],
+    ["Elias", "The first war was against what climbed out. When the miners burned their bridge, everyone had to use the other one."],
+    ["You", "Who owned it?"],
+    ["Elias", "That question cost us the second war. For sixty winters, soldiers turned families away while the monsters caught up."],
+    ["Elias", "When the fighting stopped, we made a law. If a stranger asks to cross, you help them get home."],
+    ["You", "Was my mother a stranger?"],
+    ["Elias", "She was my oldest friend. She came here with your father on the night you were born."],
   ]},
-  {title:'The last crossing',time:'Twelve years ago',art:'forest',beats:[
+  {title:'The night you arrived',time:'Elias’s story  /  Seven years earlier',art:'forest',beats:[
+    ["Elias", "I was a magician before the court sent me into exile. Your parents were the only people in Aozora who knew where I lived."],
+    ["Elias", "Something was hunting you. I saw its tracks in the snow behind them. Every time the bell on your blanket rang, the tracks got closer."],
     ['At the forest boundary','A woman passes a sleeping infant across a line of salt. A man with a bloodied sleeve unwinds a little brass bell from the blanket.'],
     ['Mother','This is the one noise that gets you to sleep. You have dreadful taste.'],
     ['Father','Elias. Take the bell too. They can follow it.'],
     ['Elias','Then why in the world would I take it?'],
     ['Father','Because if anyone can teach a bell to lie, it’s you.'],
-    ['At the boundary','Elias closes his fist. A hundred bells ring down a hundred different paths. Your parents turn back together to hold the crossing. They die there before dawn.'],
-    ['In the high court','The gods search their register for the child who crossed into the trees. One lifts the page to the light. Even the spaces between the names are blank.'],
+    ["Elias", "I made the bell ring in a hundred places at once. Your parents took the road east to draw it away. I carried you west along the river."],
+    ["You", "Did you go back for them?"],
+    ["Elias", "At first light. I buried them together at the crossing. I should have told you sooner."],
+    ["You", "You could have said they were coming back."],
+    ["Elias", "Then you’d have sat by that window every night."],
+    ["That night, beyond the forest", "While you sleep, the gods search their register for the child Elias carried across the river. For the first time in their memory, they cannot find a name."],
   ]},
-  {title:'The house on stilts',time:'Ages four to eleven',art:'home',beats:[
-    ['Age four','Your earliest memory is of a man in a scorched court uniform kneeling in the mud, teaching you how to tie a boot with one hand.'],
+  {title:'The house on stilts',time:'Ages seven to eleven  /  The cottage',art:'home',beats:[
+    ["Back at the table", "You put the second match back across the flour river. For the next five years you light the lamp yourself."],
     ['You, age seven','How many people did it take to throw you out of the capital?'],
     ['Elias','Seven ministers, two battalions and a very persuasive woman who owned the house I was renting.'],
     ['You','Could you have beaten them?'],
     ['Elias','I owed her six months. Pass the onions.'],
+    ["Elias", "Remember the bell from your blanket? I hung it over the door. Now it rings when the ground beneath us starts to open."],
+    ["You", "What do I do if I hear it?"],
+    ["Elias", "North window. Jump clear. Run for the birches. Let me deal with what’s under the house."],
+    ["You", "And if you’re out?"],
+    ["Elias", "Then you’ll have to shout very loudly."],
     ['Age nine','A winter wolf brings down a doe. You watch from a tree until you can draw every step it took. By spring, fewer of your traps are empty.'],
     ['Age eleven','You find an anatomy book under his bed. He makes you learn every bone in the wrist before he lets you hold a blade.'],
     ['Elias','If you can tell me where a hand bends, you can get the knife out of it. That leaves you someone to ask questions.'],
@@ -32,29 +51,36 @@ export const scenes=[
     ['You','The house is sinking. Your marks are getting closer to the floor.'],
     ['Elias','A sound objection. I shall measure the house tomorrow.'],
     ['The cottage','He cuts a twelfth notch. Below the boards, something knocks twelve times in reply. The spoon in his tea falls straight through the table.'],
+    ["You", "The boards are still there. How did it fall through?"],
+    ["Elias", "The same thing that happened in the mine. Get away from the table."],
     choose('last',['Reach for his hand','hand'],['Count the knocks again','count']),
-    s=>s.last==='hand'?['Elias','There you are. Keep that grip. I’m going to ask you to do the hardest thing I ever taught you. Let go.']:['You','Thirteen. It’s counting ahead. It knows where I’ll be next year.'],
+    s=>s.last==='hand'?['Elias','There you are. Keep that grip. I’m going to ask you to do the hardest thing I ever taught you. Let go.']:['You','Thirteen. The last knock came from under my feet.'],
     ['Elias','Listen carefully. The breach under this house has found you. Take the north window. When the brass bell sounds, jump.'],
     ['You','You can fold space. Take us both.'],
     ['Elias','Someone has to hold the fold shut from underneath.'],
-    ['The cottage','He ties one end of a white thread to your wrist and the other to the door. His fingers shake so badly that you finish the knot for him.'],
+    ['The cottage','He takes the loose end of the white measuring thread from its hook by the door and ties it to your wrist. His fingers shake so badly that you finish the knot for him.'],
+    ["Elias", "Follow the thread through the smoke. It leads to the window. I tied it there when you were too small to reach the latch."],
     ['Elias','You were a terrible sleeper. I used to put you in my coat and walk the whole length of the river.'],
     ['You','Why are you telling me this now?'],
     ['Elias','Because I liked the walk.'],
-    ['The cottage','The bell rings. You jump. For an instant the entire house rests on one old man’s shoulders. Then the light goes out beneath it.'],
-    ['At daybreak','The breach is sealed. Elias is dead. The thread is still fastened to the door, and the twelfth mark is exactly where he left it.'],
+    ["The north window", "The bell rings. You jump into the snow, count the birches and look back. The white thread pulls tight."],
+    ['The cottage','Through the broken window you see it. For an instant the entire house rests on one old man’s shoulders. Then the light goes out beneath it.'],
+    ['At daybreak','The breach is sealed. Elias is dead. The thread still hangs from the broken window latch. On the door, beside the twelfth mark, the pencil is wedged in a crack.'],
+    ["Under the pine", "There is no body to bury. You fold his spare cloak beneath a stone and light the lamp before dark."],
   ]},
   {title:'Two places at the table',time:'Age 12  /  First morning alone',art:'forest',beats:[
     ['You','Six days of flour. Three arrows. One good boot.'],
     ['At the hearth','You pour two cups of tea. After a while you tip one back into the pot. In the ashes you find a flat tin with room for one thing.'],
     choose('keepsake',['Keep the brass bell','bell'],['Keep the measuring thread','thread'],['Keep his book of anatomy','book']),
     s=>['You',({bell:'A bell that lies. There are uses for that.',thread:'Twelve knots. I can find the length of a room in the dark.',book:'His notes get smaller near the ends of the chapters. He was running out of paper.'})[s.keepsake]],
+    ["You", "The flour has to last until the river thaws. I’ll check the snares before the light goes."],
     ['Beyond the woodpile','You follow a line of deer prints. All four hooves leave the ground at once. There are no landing marks.'],
     ['You','Above me.'],
   ]},
   {title:'Eclipse',time:'Age 12  /  The white ravine',art:'beast',beats:[
     ['The ravine','A glassback hangs upside down between two pines. Its first lash breaks your bow. The second drives the breath from your lungs.'],
     ['You','Left arm useless. Ledge too far. Three heartbeats until it strikes.'],
+    ["Between heartbeats", "The forest goes quiet. Letters appear in the air, as close as your own eyelashes. You shut your eyes. The letters stay."],
     ['A private window','Vital signs critical. The law of growth has found no upper bound. A single affinity answers. ECLIPSE.'],
     ['You','There’s a white line down the middle of its shadow. If I follow it …'],
     {cut:true},
@@ -62,9 +88,13 @@ export const scenes=[
     ['You','The cut kept going. Never aim this at anything with someone behind it.'],
     ['The ravine','The glassback gathers itself for another strike. You slip through the gap, plunge into the current and crawl out half a mile downstream. It lives. So do you.'],
     ['A private window','Level 1   /   Eclipse learned   /   Growth limit ∞'],
+    ["You", "Elias said one person in five awakens. He never said anything about seeing words."],
     ['At the cottage','You hold a mirror up to the window. In the glass you see only a child with a split lip. The words are yours alone.'],
   ]},
   {title:'The empty chair',time:'Age 12  /  Winter',art:'home',beats:[
+    ["Six weeks later", "A page falls out of Elias’s anatomy book. On the back is a table of magical limits. Every known ability has a ceiling."],
+    ["You", "I’ve cut the same stone forty times. Every cut goes deeper. If there is a ceiling, I haven’t found it."],
+    ["The private window", "Growth is a law of this world. No limit was set for you. No other person can see this record."],
     ['At the table','Every evening you set a problem for the empty chair. Every morning you try to prove yesterday’s answer wrong.'],
     choose('study',['Study loads and bridges','bridge'],['Study healing and anatomy','healing']),
     s=>s.study==='bridge'?['You','The bridge broke because I counted the weight of the snow and forgot the weight of the men coming to clear it.']:['You','A healer has to get blood to the fingers. Closing the wound is only half the answer.'],
@@ -72,18 +102,21 @@ export const scenes=[
     jump(15)
   ]},
   {title:'The cost of medicine',time:'Age 15  /  The old logging road',art:'beast',beats:[
+    ["Three winters later", "At fifteen you still keep the lamp burning. Tonight someone sees it. Two voices carry up from the rope bridge below your cottage."],
     ['Elena, beyond the trees','Daniel, give me the pack. I can carry the roots or I can carry you. I can’t do both.'],
     ['Daniel','Those roots are two months of rent.'],
     ['Elena','Then I’m going to miss that apartment.'],
     ['On the ridge','Three years have put moss on the glassback’s scar. Its next lash will take them both. You have time for one cut.'],
+    ["You", "Cut the bridge and the clinic loses its road. Cut the pack loose and they lose the medicine. I can’t save both."],
     choose('rescue',['Drop the empty footbridge','bridge'],['Cut their pack straps','straps']),
     s=>s.rescue==='bridge'?['On the ridge','You wait until both boots clear the last plank. Eclipse takes the ropes. The bridge folds around the glassback and carries it downstream.']:['On the ridge','You cut both straps at once. The beast follows the scent of the roots over the cliff. You catch the man by his belt.'],
     ['You','Keep pressure here. Can you move your toes?'],
     ['Daniel','I think you’re sitting on them.'],
     ['You','Good. The nerves work.'],
+    ["Elena", "I’m Elena Arlen. That’s my husband, Daniel. We’re from the free clinic in Aozora. We came for fever root."],
     ['Elena','You knew where to cut. Who taught you that?'],
     s=>['You',s.last==='hand'?'Someone who made me practice letting go.':'Someone who taught me to count one further.'],
-    s=>s.keepsake==='bell'?['Elena','I heard your bell across the river. How did you make it sound like help was coming from both sides?']:s.keepsake==='thread'?['Elena','Hold that thread against his good leg. Good. We’ll cut the splint to match.']:['Elena','You’ve marked every artery on this page. Whoever taught you took the trouble to show you how to save a life.'],
+    s=>s.keepsake==='bell'?['Elena','You’ve wrapped that bell in cloth. Let me borrow the cloth to bind his leg. I’ll wash it before I give it back.']:s.keepsake==='thread'?['Elena','Hold that thread against his good leg. Good. We’ll cut the splint to match.']:['Elena','You’ve marked every artery on this page. Whoever taught you took the trouble to show you how to save a life.'],
     ['The logging road','You splint Daniel’s leg and lead them home. Elena watches you check the trail behind you every thirty steps. On the fourth check she turns around first.'],
   ]},
   {title:'Three return fares',time:'Age 15  /  The cottage',art:'home',beats:[
@@ -91,14 +124,22 @@ export const scenes=[
     ['You','He cut my hair. Badly. I don’t know what that makes me.'],
     ['Daniel','Family, by the look of that fringe.'],
     s=>['Elena',s.rescue==='bridge'?'We sold the roots. After the clinic takes its share, we can pay the rent. The logging road will need a new bridge.':'The roots are gone. I’ve asked the landlord for an extension. Daniel gets his stitches out on Friday.'],
+    ["The third morning", "Elena has patched the north window. Daniel has carved a new latch. You catch yourself setting three cups out before breakfast."],
+    ["You", "Your knee will hold now. You can leave after breakfast."],
+    ["Daniel", "We were hoping you’d come too. Elena says you’ve been here alone since you were twelve."],
     ['Daniel','We live in Aozora. Two bedrooms. Five people. We can make a sixth place if you want one.'],
     ['You','You’ve counted the beds. Have you counted the meals?'],
     ['Elena','Yes. It’ll be tight. You’re allowed to come anyway.'],
     choose('trust',['Ask what they want in return','debt'],['Ask to see the city','city'],['Admit you’re afraid to leave','fear']),
     s=>['Daniel',({debt:'Tuesday dishes. I’ve been looking for a way out of them for seventeen years.',city:'Sit on the left of the bus. The whole skyline comes out of the sea at once.',fear:'So am I. I haven’t walked that far on this leg yet. We can go slowly.'})[s.trust]],
     ['At the door','Elena gives you the third ticket. On the back, in tiny print, a promise about taking strangers home. You lock the cottage and keep the key.'],
+    ["On the ticket", "Every road must carry a stranger home. You can almost see two matches lying across a river of flour."],
   ]},
   {title:'The sixth place',time:'Age 15  /  Aozora City',art:'city',beats:[
+    ["On the bus", "At the first traffic light you reach for your knife. A red eye the size of a fist has just opened over the road."],
+    ["Daniel", "Wait till you see the green one."],
+    ["Elena", "That dome over the harbor keeps monsters out. Our place is above the laundromat. The children know we’re bringing someone home."],
+    ["Daniel", "Amelia’s seventeen. Leo’s ten. Lily’s six. If she offers to tell you a story, find a comfortable chair first."],
     ['Amelia, 17','Mum, you said a guest. You gave away my desk.'],
     ['You','I can work on the floor.'],
     ['Amelia','That’s worse. Now I’m a person who makes a kid work on the floor. Slide over. We’ll split it.'],
@@ -112,6 +153,9 @@ export const scenes=[
     ['Amelia','Here. My history notes. The examiners love the dates of the road wars. I think they ought to ask who paid for the roads.'],
     ['You','You left room in the margins.'],
     ['Amelia','For you.'],
+    ["You", "Which bridge did your teacher say they burned first?"],
+    ["Amelia", "The mine bridge. Why?"],
+    ["You", "I know a better way to draw this map."],
     ['At the school office, six weeks later','The registrar turns a form around. The Arlens have signed the foster agreement. One line is empty.'],
     ['Registrar','I’d like to hear it from you. Do you want Daniel and Elena to be your foster parents?'],
     ['You','I made a list of every reason they might send me back.'],
@@ -120,6 +164,7 @@ export const scenes=[
     ['At the school office','You write your name beside theirs. Daniel asks for a second copy. That evening he puts it on the refrigerator under a magnet shaped like a pear.'],
   ]},
   {title:'Results day',time:'Age 17  /  Municipal school',art:'city',beats:[
+    ["Two years later", "You attend municipal school by day and sort laundry downstairs at night. Amelia stays up to quiz you. The loser has to fold the fitted sheets."],
     s=>s.rescue==='bridge'?['Local paper, pinned to the fridge','Logging road still closed. The clinic has moved its twice-weekly forest rounds to the river ferry.']:['Local paper, pinned to the fridge','The logging road stays open through winter. Elena’s extra night shifts finally cover the debt for the lost roots.'],
     ['School record','Three school years. Mathematics 100. History 98. Practical wards 99. First in the district. Your foster parents have signed every report, even the one you tried to hide.'],
     ['Amelia','I still can’t believe you lost two points for arguing with a dead general.'],
@@ -127,6 +172,7 @@ export const scenes=[
     ['Leo','When you study, do the answers appear in the air like they do in cartoons?'],
     ['A private window','Hours spent on one proof   /   11'],
     ['You','If they do, they’re late.'],
+    ["Amelia", "The College of Magic just posted its shortlist. You’re on it. Aetheris wants you there next spring for the entrance exam."],
     ['Elena','Aetheris pays tuition, books and board for the highest combined school and entrance marks. We’ve saved enough for the examination fee.'],
     ['You','That envelope says “water heater.”'],
     ['Daniel','It’s an old envelope.'],
@@ -134,6 +180,10 @@ export const scenes=[
     jump(18)
   ]},
   {title:'The scholarship paper',time:'Age 18  /  Aetheris College of Magic',art:'academy',beats:[
+    ["Aetheris College of Magic", "On your eighteenth birthday you climb the steps with Elias’s old pencil and the examination fee. There is only one full scholarship this year."],
+    ["Examiner Sen", "The written section is over. This last problem comes from a real incident on the north logging road. You may ask questions."],
+    ["The test", "On the table is a model of the bridge where you met Daniel and Elena. Sen slides a wooden cart onto the span. One wheel hangs over the edge."],
+    ["Examiner Sen", "Imagine the road is still open. A breach has cut the town in two. You’re responsible for getting the people on the forest side back inside the barrier."],
     ['Examiner Sen','One person in five awakens. You have a town of five hundred, a failing barrier and twelve minutes. How many mages can you put on the wall?'],
     choose('answer',['One hundred','hundred'],['Ask for the duty roster','roster'],['Ask who is already inside','inside']),
     s=>['Examiner Sen',({hundred:'That’s a population estimate. Of those hundred, how many are children? How many can maintain a ward?',roster:'Here. Seven trained wardens, two off sick. You’re the first applicant today who asked.',inside:'Forty patients, three hundred residents and a crowded station. The rest are beyond the gate. Go on.'})[s.answer]],
@@ -151,11 +201,48 @@ export const scenes=[
     ['Amelia','The other last part, idiot.'],
     ['You','I got in.'],
     ['The Arlen kitchen','A chair scrapes. Somebody drops a fork. Through the shouting you hear Elena quietly asking the plumber how soon he can come.'],
+    ["After the call", "You collect a key for room 306. An attendant tells you the east wing stops at 305. She checks the key twice and goes to find the porter."],
     s=>['In your pocket',({bell:'The brass bell rings once. Its clapper has been missing for six years.',thread:'A thirteenth knot has appeared in the white thread.',book:'A line appears beneath the last diagram in Elias’s hand. “Measure the house.”'})[s.keepsake]],
     s=>['Outside the lecture hall',s.record==='public'?'Someone has pinned your signed objection to the noticeboard. Beneath it, in another hand, are forty names.':'A driver in a salt-stained coat waits outside the lecture hall. He has brought you a copy of the dispatch log.'],
+    ["The east wing", "A bell rings behind the wall. You know that sound. The same warning Elias hung above your door. Where the corridor ended a minute ago, there’s another room."],
     ['Room 306','There are twelve notches on the inside of the door. You take a step back into the corridor and close it.'],
     ['You','If you’re going to pretend you’re him, you should have measured the house.'],
     ['Behind the door','A spoon drops into a cup.'],
     ['A private window','Eclipse   /   Limit ∞   /   A second breach has opened beneath the college.'],
+    ["You", "I was twelve the last time I heard that bell. This time I know what to do."],
+    ["The corridor", "You pull the fire alarm. As the first students come out of their rooms, you count them. Someone behind door 306 counts along."],
   ]}
 ];
+
+// Optional conversations pause the decision. Returning never spends a turn.
+export const inquiries={
+  '0.9':[
+    ['Why do we still need the lamp?','Elias','Last winter a woman followed it here through the snow. I gave her my boots. You slept through the whole thing.'],
+    ['Is that why your boots are too small?','Elias','They’re hers. It seemed rude to ask for mine back.']
+  ],
+  '1.9':[
+    ['What was my father like?','Elias','He could hear a lie from the far side of a crowded room. Every year on his birthday he acted surprised by the cake.'],
+    ['What do you remember about my mother?','Elias','She used to leave a cup on the sill after a storm. She said if the roof was going to leak, it could at least make the tea.']
+  ],
+  '4.2':[
+    ['Examine the bell','Inside the brass shell','The clapper is gone. There’s a splinter of black glass where it should be. It rings only when something opens beneath you.'],
+    ['Check the thread','The twelfth knot','The end is singed where Elias held it. The rest is cold enough to leave a welt.'],
+    ['Read his last note','Elias’s handwriting','A hand closes by pulling on strings. Learn where they lead before you decide which one to cut.']
+  ],
+  '7.6':[
+    ['Trace the bridge ropes','Your assessment','They’ve reached the last plank. Cut the ropes behind them and they keep the pack. The nearest ford is a day north. The clinic will lose its winter route.'],
+    ['Watch the beast’s eyes','Your assessment','It turned when the pack swung. It’s tracking the smell of fever root. Drop the pack into the current and it’ll follow. The road stays open, but the harvest is gone.']
+  ],
+  '8.10':[
+    ['Why take a stranger in?','Elena','My first winter in Aozora I slept in the railway station. A woman gave me a key. I still have it, though they tore the building down years ago.'],
+    ['What if I want to come back?','Daniel','Keep the cottage key. When my knee’s good, we’ll come back and put a proper hinge on that window. You can hold the ladder.']
+  ],
+  '11.5':[
+    ['Inspect the model','The bridge','The wheels don’t fit side by side. A second cart on the bridge would block the first. A tiny brass hinge lets you swing the gate shut.'],
+    ['Ask how much time is left','Examiner Sen','Twelve minutes. A cart takes two to cross. And before you ask, yes, the people on the far bank can hear the warning bell.']
+  ],
+  '11.9':[
+    ['Ask who can read the log','Examiner Sen','The relief drivers and the night dispatcher. The mayor can remove a line from the public record. The drivers each keep a carbon copy.'],
+    ['Ask who accepts the blame','Examiner Sen','The warden who opens the gate. Unless somebody else signs their name beside hers.']
+  ]
+};

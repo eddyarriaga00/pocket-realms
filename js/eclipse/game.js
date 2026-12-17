@@ -1,4 +1,4 @@
-import {scenes} from './script.js';
+import {scenes,inquiries} from './script.js';
 import {gallery,sceneArt} from './gallery.js';
 
 const $=selector=>document.querySelector(selector);
@@ -6,8 +6,29 @@ const canvas=$('canvas'), panel=$('#actions');
 const picture=gallery(canvas);
 const key='pocketrealms.eclipse.preview.v1';
 let data={run:null,memorials:[]}, page='cover', art='', start, volatile=false;
+// Original scene positions remain valid after the expanded dialogue.
+const originalBeats=[
+  [0, 5, 6, 9],
+  [2, 3, 4, 5, 6, 7, 12],
+  [0, 1, 2, 3, 4, 10, 11, 12],
+  [0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 13, 14, 15, 17, 18],
+  [0, 1, 2, 3, 5, 6],
+  [0, 1, 3, 4, 5, 6, 7, 8, 9, 11],
+  [3, 4, 5, 6, 7],
+  [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15],
+  [0, 1, 2, 3, 7, 8, 9, 10, 11, 12],
+  [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25],
+  [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13],
+  [4, 5, 6, 7, 8, 9, 10, 11, 12],
+  [0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13]
+];
 try{
   const saved=JSON.parse(localStorage.getItem(key));
+  if(saved?.run && !saved.run.edition){
+    const r=saved.run;
+    r.beat=originalBeats[r.scene]?.[r.beat]??0;
+    r.edition=2;
+  }
   if(Array.isArray(saved?.memorials)&&(!saved.run||scenes[saved.run.scene]?.beats[saved.run.beat]))data=saved;
 }catch{volatile=true;}
 function save(){
@@ -25,19 +46,22 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   art=location;
   const s=data.run;
   const story=['story','cut','choice'].includes(kind);
-  const name=story?sceneArt(s.scene,s.beat):kind==='end'?'door':kind==='memorial'?'ravine':location;
+  const name=story?sceneArt(s.scene,s.beat,s.flags):kind==='end'?'door':kind==='memorial'?'ravine':location;
   picture(name,location);
   $('main').dataset.page=kind;
   canvas.style.touchAction=kind==='cut'?'none':'auto';
   $('#menu').textContent=kind==='cover'?'Memorials':'Menu';
   $('#time').textContent=stamp;
+  $('#recap').hidden=!story;
+  $('#recap').textContent=story?'Read back · '+(s.scene+1)+' / '+scenes.length:'';
+  $('#recap').onclick=readBack;
   $('h1').textContent=title;
   $('strong').textContent=speaker;
   $('p').textContent=words;
   $('#progress').style.setProperty('--pct',progress+'%');
   panel.replaceChildren();
   $('footer').textContent=volatile?'Temporary session · progress may not save':s?
-    [s.mode,'Age '+s.age,s.awake?'Eclipse · Lv '+s.level:'Dormant',s.herbs+' herbs'].join('  ·  '):'Story preview  /  Separate from campaign saves';
+    (s.scene<3?[s.mode,'Prologue']:[s.mode,'Age '+s.age,s.awake?'Eclipse · Lv '+s.level:'Dormant',s.herbs+' herbs']).join('  ·  '):'Story preview  /  Separate from campaign saves';
   const article=$('article');
   article.classList.remove('fresh');
   requestAnimationFrame(()=>article.classList.add('fresh'));
@@ -46,7 +70,7 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
 function cover(){
   const s=data.run;
   show('cover','cover','The Lost Forest of Magic','Eclipse',s?'Your journey':'A Pocket Realms story',
-    s?s.finished?'First term · complete':scenes[s.scene].title:'An exiled magician raises a child the gods cannot name. Six years separate a cottage door from the gates of Aetheris.');
+    s?s.finished?'First term · complete':scenes[s.scene].time+' · '+scenes[s.scene].title:'An exiled magician raises a child the gods cannot name. One night, the bell above their door rings for the first time.');
   if(s){
     action(s.finished?'Read the ending':'Resume',play,'primary');
     action('Start over',confirmReset);
@@ -66,7 +90,7 @@ function hardcore(){
   action('Begin Hardcore',()=>begin('Hardcore'),'danger');
 }
 function begin(mode){
-  data.run={mode,scene:0,beat:0,age:12,herbs:3,level:0,flags:{}};
+  data.run={edition:2,mode,scene:0,beat:0,age:12,herbs:3,level:0,flags:{}};
   save();play();
 }
 function memorials(){
@@ -143,13 +167,55 @@ function sever(){
   const s=data.run;
   s.awake=true;s.level=1;next();
 }
+const questions={
+  last:'Elias reaches for you as the floor opens. What do you do?',
+  keepsake:'You can carry one keepsake from the cottage. Which will you take?',
+  study:'Which of Elias’s lessons will you practice through the winter?',
+  rescue:'Daniel and Elena are in the path of the lash. What will you sacrifice to save them?',
+  trust:'The Arlens have offered you a place in their home. What do you say?',
+  answer:'Sen asks how many people can defend the town. What do you need to know?',
+  record:'The mayor wants the gate shut with people still outside. Where do you leave your orders?'
+};
+function readBack(){
+  const s=data.run;
+  const book=$('#history'),pages=$('#pages');
+  pages.replaceChildren();
+  for(let i=0;i<=s.scene;i++){
+    const scene=scenes[i];
+    const entry=document.createElement('details');
+    const title=document.createElement('summary');
+    title.textContent=(i+1)+' · '+scene.title;
+    entry.append(title);
+    entry.open=i===s.scene;
+    for(const [j,beat] of scene.beats.slice(0,i===s.scene?s.beat+1:undefined).entries()){
+      const at=i+'.'+j;
+      for(const n of s.asked?.[at]||[]){
+        const [title,voice,answer]=inquiries[at][n];
+        const note=document.createElement('p');
+        note.textContent=title+' — '+voice+' · '+answer;
+        entry.append(note);
+      }
+      if(beat.cut||beat.jump)continue;
+      const line=document.createElement('p'),who=document.createElement('strong');
+      const [voice,words]=beat.key?['Your choice',beat.options.find(([,v])=>v===s.flags[beat.key])?.[0]]:
+        typeof beat==='function'?beat(s.flags):beat;
+      if(!words)continue;
+      who.textContent=voice;
+      line.append(who,document.createTextNode(words));
+      entry.append(line);
+    }
+    pages.append(entry);
+  }
+  book.showModal();
+  pages.scrollTop=pages.scrollHeight;
+}
 function play(){
   const s=data.run;
   if(!s)return cover();
   if(s.hunt)return hunt();
   if(s.finished){
     show('end','academy','End of preview','First term','Scholarship earned',
-      'Your key opens room 306. The floor plan ends at 305. The rest of the college story is still being written.',100);
+      'You got the students out. Someone is still answering from behind the door. The next chapter begins here.',100);
     action('Return to menu',cover,'primary');
     action('Revisit the last scene',()=>{s.finished=false;s.beat=0;save();play();});
     return;
@@ -165,7 +231,7 @@ function play(){
   const pct=100*(s.scene+s.beat/chapter.beats.length)/scenes.length;
   const frame=(voice,line,kind='story',location=chapter.art)=>show(kind,location,chapter.time,chapter.title,voice,line,pct);
   if(beat.key){
-    frame('Your choice','', 'choice');
+    frame('Your choice',questions[beat.key], 'choice');
     for(const [label,value] of beat.options)action(label,()=>{s.flags[beat.key]=value;next();});
   }else if(beat.jump){
     frame('Time passes when you decide',beat.jump===15?
@@ -186,7 +252,30 @@ function play(){
     const [voice,line]=typeof beat==='function'?beat(s.flags):beat;
     frame(voice,line,'story',s.scene===5&&s.awake?'slash':chapter.art);
     action(s.scene===scenes.length-1&&s.beat===chapter.beats.length-1?'Finish preview':'Continue',next,'primary');
-    if(s.scene<3)action('Skip history · start at 12',()=>{s.scene=3;s.beat=0;save();play();});
+    if(s.scene<3)action('Skip history · start at 12',()=>{
+      s.scene=3;s.beat=0;save();play();
+    });
+  }
+  const at=s.scene+'.'+s.beat;
+  const topics=inquiries[at];
+  if(topics){
+    const list=document.createElement('details');
+    const label=document.createElement('summary');
+    label.textContent='Investigate · '+topics.length;
+    list.append(label);
+    topics.forEach(([question,voice,words],n)=>{
+      const button=document.createElement('button');
+      button.textContent=(s.asked?.[at]?.includes(n)?'✓ ':'')+question;
+      button.onclick=()=>{
+        s.asked??={};
+        const asked=s.asked[at]??=[];
+        if(!asked.includes(n))asked.push(n);
+        save();frame(voice,words);
+        action('Back to the conversation',play,'primary');
+      };
+      list.append(button);
+    });
+    panel.append(list);
   }
   if(s.drop)action('Recover pouch · '+s.drop+' herbs',()=>{s.herbs+=s.drop;s.drop=0;save();play();});
 }

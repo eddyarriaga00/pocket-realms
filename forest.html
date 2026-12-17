@@ -10,6 +10,7 @@
   <header><a href="play.html">‹ Realms</a><span>POCKET REALMS</span><button id="menu">Menu</button></header>
   <div id="view"><canvas width="800" height="800" role="img"></canvas></div>
   <section>
+    <button id="recap" hidden></button>
     <div id="progress" aria-hidden="true"></div>
     <article aria-live="polite" aria-atomic="true">
       <div id="time"></div>
@@ -21,5 +22,9 @@
     <footer></footer>
   </section>
 </main>
+<dialog id="history" aria-label="Story so far">
+  <form method="dialog"><b>Story so far</b><button>Back to story</button></form>
+  <div id="pages"></div>
+</dialog>
 <script type="module" src="js/eclipse/game.js"></script>
 </html>
