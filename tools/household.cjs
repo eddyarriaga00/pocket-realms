@@ -23,8 +23,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         for(let i=0;i<3600;i++){
           tickHouse(L,.05,7,9.2);
           for(const a of L.house.people){
-            if(a.index)moved.add(a.name);
+            if(a.index||a.seated&&a.beat>2)moved.add(a.name);
             for(const [id,x,z,w,d] of L.pieces){
+              if(a.seated&&id==='settle')continue;
               if(Math.hypot(Math.max(0,Math.abs(x-a.x)-w/2),Math.max(0,Math.abs(z-a.z)-d/2))<.3)
                 throw Error(a.name+' clips '+id);
             }
@@ -45,7 +46,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const enter=async(step,age,names)=>{
       await p.evaluate(([step,age])=>{
         const {P}=__game;
-        Object.assign(P.stats.lostForest,{step,age,line:null,seen:{measure:true},defeated:true});
+        Object.assign(P.stats.lostForest,{step,age,line:null,seen:{measure:true,rest:'song'},defeated:true});
         const [x,z]=step<9?[440.5,201.9]:step===16?[418.5,202.5]:[414.5,196.5];
         Object.assign(P,{x:x*16,y:z*16,vx:0,vy:0});
       },[step,age]);
@@ -78,11 +79,32 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await talk('Elias');await wait(620);await snap('breach');
     await spot(10.45,6.68);await prop('thread source');await click('Take cord');await prop('thread source',false);
     await spot('Elias');await click('Bind');await wait(680);await snap('bind');await click('Answer');
-    assert.equal(await p.locator('#forestScene button').count(),2);
-    await p.locator('#forestScene button').last().tap();await p.tap('#forestScene button');
-    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),'home');
+    await prop('Measuring thread');await snap('promise');
+    const promise=process.env.LIGHT?'light':'home';
+    await click(promise==='light'?'Keep lit':'Thank him');
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),promise);
+    await spot(10,1.23);await click('Unlatch');await wait(650);await snap('window');
+    await p.reload();await p.tap('#start.ready #tapGo');
+    await p.waitForSelector('#bUse:has-text("Climb out")',{timeout:12000});
+    await click('Climb out');await snap('climb');
+    await p.waitForFunction(()=>!__game.ROOM.inside,null,{timeout:5000});
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.step),2);
+    await p.evaluate(()=>Object.assign(__game.P,{x:439.5*16,y:210.5*16}));
+    await click('Tug');await snap('tug');await click('Tug');
+    await p.waitForSelector('#forestScene[open]');
+    assert.match(await p.locator('#forestScene p').textContent(),/One pull/);
+    await p.tap('#forestScene button');await p.tap('#forestScene button');
+    await p.locator('#forestScene button').first().tap();
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.farewell),'wrist');
     await enter(5,12,[]);await leave();
-    await enter(8,15,['Daniel','Elena']);await leave();
+    await enter(8,15,['Daniel','Elena']);
+    await talk('Daniel');await wait(680);await snap('bench');await prop('Window catch');
+    await talk('Elena');await spot(2.2,6.75);await click('Take cups');
+    await spot(4.1,6.21);await click('Pour tea');await prop('tea');await snap('tea');
+    await spot('Daniel');await click('Stay');
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.line),1);
+    for(let i=0;i<4;i++)await p.tap('#forestScene button');
+    await p.waitForFunction(()=>__game.P.stats.lostForest.line==null);
     const all=['Elena','Daniel','Lily','Leo','Amelia'];
     await enter(9,15,all);await snap('supper');
     await talk('Lily');await talk('Leo');await wait(610);await snap('leo');
@@ -99,8 +121,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await talk('Daniel');assert.match(await p.locator('#quest').textContent(),/earned/);
     await p.reload();await p.tap('#start.ready #tapGo');
     await p.waitForFunction(()=>window.__game?.P.stats.lostForest?.household);
-    assert.deepEqual(await p.evaluate(()=>__game.P.stats.lostForest.household),{peel:3,thread:3,spoon:3,linen:3,desk:true});
+    assert.deepEqual(await p.evaluate(()=>__game.P.stats.lostForest.household),{peel:3,thread:3,escape:"safe",tug:true,tea:3,spoon:3,linen:3,desk:true});
     assert.deepEqual(errors,[]);
-    console.log('Six speakers, moving rigs, four tasks, two story handoffs, absences, age dialogue, return visits and save passed.');
+    console.log('Six speakers, moving rigs, five tasks, three story handoffs, absences, age dialogue, return visits and save passed.');
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

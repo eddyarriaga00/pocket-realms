@@ -952,6 +952,25 @@ export function animate(ch, dt, st = {}) {
     head.quaternion.multiply(_q1.setFromAxisAngle(_up,gaze));
     head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),nod*ch.restWeight));
   }
+  if(st.seated){
+    // Preserve the foot orientation from the idle clip as the knees bend.
+    // Extend the splinted leg farther, keeping the other foot under the knee.
+    const q=ch.root.getWorldQuaternion(_q3);
+    for(const side of ['R','L']){
+      const thigh=ch.bones['DEF-thigh'+side],shin=ch.bones['DEF-shin'+side],foot=ch.bones['DEF-foot'+side];
+      const sole=foot.getWorldQuaternion(ch.solePose??=new T.Quaternion());
+      for(const bone of [thigh,shin]){
+        const left=side==='L';
+        if(bone===thigh)_d.set(left?.17:-.17,-.15,1);
+        else _d.set(0,-1,left?.66:.08);
+        _d.normalize().applyQuaternion(q);
+        _q2.setFromUnitVectors(_up,_d);
+        bone.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
+        bone.quaternion.copy(_q1);
+      }
+      foot.quaternion.copy(shin.getWorldQuaternion(_q1).invert().multiply(sole));
+    }
+  }
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
@@ -968,6 +987,7 @@ export function animate(ch, dt, st = {}) {
       if(!arm)continue;
       let x=sign*.1,y=-.72,z=.87;
       switch(k){
+        case 'brace':x=sign*(.45+.05*wave);y=-.47+.06*arc;z=1.13;break;
         case 'warm':y=-.18+.06*wave;x=sign*.24;break;
         case 'fold':x=sign*(.12+.36*wave);y+=.28*arc;break;
         case 'stir':if(sign<0){x+=.34*wave;z+=.32*arc}else y=-1.6;break;

@@ -201,12 +201,17 @@ export function initRooms(api) {
     }
     const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
+    if(cur.house?.escape){
+      const spot=cur.house.escape==='open'?px(10,1.22):px(8.12,3.13);
+      P.x=spot.x;P.y=spot.y;
+    }
     sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
   function leave() { if (!inside) return; close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   function action() {
     if (!inside) return null; const [lx, ly] = Lc(P.x, P.y);
+    if(cur.house?.escape||cur.house?.choosing)return null;
     if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.chapter?'Outside':'Back to the street', room: 1 };
     let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
     if (best) return { k: best.k, sub: best.sub, act: best };
@@ -255,7 +260,7 @@ export function initRooms(api) {
     if(cur.house)tickHouse(cur,dt,lx,ly);
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
-    if (ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
+    if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
     // staff and regulars say something when you come near
     if (sayT > 0) sayT -= dt; else say = null;
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
@@ -271,5 +276,6 @@ export function initRooms(api) {
     interact(cur,P.stats.lostForest,a);
     sfx(a.job?'page':'ui');save(true);
   }
-  return { household,speak,hint:()=>houseHint(cur), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, exitPoint: px(RDOOR,RH), get out() { return out; }, kindOf, doorOf };
+  const mat=px(RDOOR,RH),windowPoint=px(10,.55);
+  return { household,speak,hint:()=>houseHint(cur), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

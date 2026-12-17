@@ -2223,6 +2223,8 @@ function useAction() {
     const action=winterActions()[0];
     if(action)return action;
   }
+  if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
+    return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
   if(!useSkip&&forestActionReady())return {k:passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
@@ -2342,9 +2344,14 @@ function use(a0) {
   if(ROOM.chapter&&a.story){
     const f=P.stats.lostForest;
     if(a.story!==f.step||!ROOM.household().some(b=>b.story===a.story)||passage(f))return;
-    // Returning to the real door first preserves the normal campaign save point.
+    if(a.story===1){
+      // Keep the saved checkpoint on the sill until the actual crossing.
+      releaseControls();P.moving=false;P.vx=P.vy=0;
+      ROOM.view().L.house.climb=G3.gentle?1:.001;
+      useMoreT=0;renderUsePrompt();return;
+    }
     ROOM.leave();
-    f.line=f.step===1||f.household.desk?2:1;
+    f.line=a.story===9&&f.household.desk?2:1;
     f.step++;showForest();return;
   }
   if(ROOM.chapter&&(a.resident||a.job)){
@@ -2381,6 +2388,13 @@ function use(a0) {
   if(a.forest){
     if(forestActionReady()){
       const f=P.stats.lostForest;
+      if(f.step===2&&f.household?.escape==='outside'&&passage(f)?.id==='farewell'){
+        if(!f.household.tug){
+          f.household.tug=true;sfx('ui');toast('The thread pulls tight. Once more.',2800);
+          renderUsePrompt();renderQuest();save(true);return;
+        }
+        f.household.escape='safe';sfx('bell');
+      }
       if(f.edition===1&&f.step===5&&f.winter?.index!==10){
         f.interlude='winter';f.line=0;showForest();return;
       }
@@ -5151,6 +5165,21 @@ function updateScore(){
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
+  if(ROOM.escaping){
+    const h=ROOM.view().L.house;
+    if(h.climb){
+      // Visual vault only. Never feed the height to fall damage or save
+      // the temporary indoor coordinates as the outdoor return point.
+      h.climb+=dt/.82;
+      if(h.climb>=1){
+        const f=P.stats.lostForest;
+        ROOM.leave();f.step=2;f.household.escape='outside';
+        releaseControls();forestPlace(440.5*T,202.1*T);
+        qtCache=forestGoal();useMoreT=0;renderUsePrompt();renderQuest();save(true);
+      }
+      return;
+    }
+  }
   if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); if(!onForestPath())LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
@@ -5805,7 +5834,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const t = exit || (!P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null); g.hidden = !t; if (!t) return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  g.querySelector('b').textContent = exit ? 'Exit' : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
+  g.querySelector('b').textContent = exit ? (ROOM.escaping?'Sill':'Exit') : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function renderUsePrompt(){
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
@@ -7385,7 +7414,7 @@ function showForest(){
   const stop=f.interlude&&passage(f);
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age};
+    const page={step:-1,line:f.line,age:f.age,signalled:f.household?.escape==='safe'};
     forestScene(page,()=>{
       delete f.line;delete f.interlude;
       if(stop.id==='winterChoice'){
@@ -7498,6 +7527,11 @@ function beginJourney() {
     if(inForestChapter()){
       SOC.daily();updateScore();
       if(P.stats.lostForest.fallen)wakeAtShelter();
+      const saved=P.stats.lostForest;
+      if(saved.step===1&&saved.line==null&&['open','latched'].includes(saved.household?.escape)){
+        ROOM.enter({kind:'keeperHome',o:{type:'chapter',door:{x:P.x,y:P.y}}});
+        renderQuest();renderUsePrompt();return;
+      }
       if(P.stats.lostForest.line!=null)showForest();
       else {qtCache=forestGoal();qtT=0;renderQuest();}
       return;

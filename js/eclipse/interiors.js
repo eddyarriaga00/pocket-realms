@@ -25,6 +25,7 @@ export function chapterLayout(key,f){
   const home=cottage||wash,school=key==='starHall';
   const name=cottage?'Elias’s cottage':wash?'The Arlen washhouse':clinic?'Ward infirmary':'Aetheris · Entrance hall';
   const color=cottage?'#97384a':wash?'#296d81':clinic?'#277463':'#494283';
+  if(cottage&&f.step===8)pieces.push(['settle',6.25,2.64,1.22,.68,{}]);
   if(home){
     put('hearth',7,.89,3.25,1.55,'Warm','Hearth');
     put('quilt',2.02,2.02,2.12,3.36,'Rest','Bed');
@@ -91,6 +92,7 @@ export function roomNotes(f){
   const scenes=[
     [m.peel===3,'Orange peel','Elias showed me the part of the recipe he never wrote down.'],
     [m.thread===3,'Two tugs','I tied the measuring thread around his wrist.'],
+    [m.tea===3,'Three cups','I turned the chipped edge away, just as Elias used to do.'],
     [m.spoon===3,'Six places','Leo gave me his bent spoon. Lily counted me in.'],
     [m.desk,'The desk','Amelia moved the candle between us.'],
     [m.linen===3,'A stitched star','Lily showed me where to find her star in the bed linen.']

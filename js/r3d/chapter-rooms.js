@@ -153,7 +153,25 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   }
   for(const [id,x,z,w,d] of L.pieces){
     shadow(x,z,w*1.55,d*1.58);
-    if(id==='hearth'){
+    if(id==='settle'){
+      bench(x,z,w,d,.435);
+      const spring=batch([[0,0,0,.217,.041,.068,brass],[-.073,.037,0,.052,.071,.057,edge],
+        [.072,.023,0,.039,.091,.051,honey],[0,.052,0,.167,.022,.032,ivory]],
+        shapes.box(1,1,1),new T.MeshLambertMaterial());
+      spring.name='Window catch';spring.frustumCulled=false;
+      const left=new T.Vector3(),right=new T.Vector3();
+      g.userData.repairTick=bones=>{
+        spring.visible=!!bones;
+        if(!bones)return;
+        bones['DEF-handL'].getWorldPosition(left);
+        bones['DEF-handR'].getWorldPosition(right);
+        spring.position.lerpVectors(left,right,.5).sub(g.position);
+        spring.rotation.z=Math.atan2(left.y-right.y,left.x-right.x);
+      };
+      box(x,.485,z,w-.06,.115,d-.05,accent);
+      for(const s of [-1,1])box(x+s*.52,.7,z-.32,.103,1.09,.105,oak);
+      for(const y of [.76,1.03])box(x,y,z-.32,1.11,.18,.074,honey);
+    }else if(id==='hearth'){
       box(x,1.22,z,2.73,2.44,.97,0x514053);
       box(x,.69,z+.54,1.94,1.27,.22,0x231522);
       for(const side of [-1,1])for(let i=0;i<5;i++)
@@ -272,6 +290,14 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     const mesh=batch(items,shapes.box(1,1,1),new T.MeshLambertMaterial());
     mesh.name=source?key+' source':key;mesh.userData.source=source?key:null;mesh.visible=false;props.push(mesh);
   }
+  if(L.house?.recovery){
+    const cups=[];
+    for(const x of [3.29,4.91]){
+      cups.push([x,.94,4.64,.21,.22,.21,ivory],[x,1.053,4.64,.168,.012,.168,0x8a4021],
+        [x+.132,.953,4.64,.077,.089,.055,brass]);
+    }
+    keepsake('tea',cups);
+  }
   if(wash){
     keepsake('spoon',[
       [6.67,.87,5.48,.06,.04,.36,0xe3c49d],
@@ -294,6 +320,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     keepsake('peel',[-1,1].flatMap(s=>[0,1,2].map(i=>[4.02+i*.08,.947,5.04+s*.49+Math.sin(i*3.7)*.06,.064,.028,.092,0xffb22f])));
   }
   if(L.chapter==='keeperHome'&&!L.alone){
+    escapeWindow(g,canvasTex);
     // Taper each fork to a point. The pale and dark ribbons share one
     // unlit mesh, so the seal can pulse without an extra scene light.
     const xyz=[],rgb=[];
@@ -342,4 +369,68 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   });
   batch(shade,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:falloff,transparent:true,depthWrite:false}));
+}
+
+// A single articulated sash and a rope with fixed GPU storage. The same
+// room can be visited before and after the alarm, including on resume.
+function escapeWindow(g,canvasTex){
+  const outside=canvasTex(256,256,c=>{
+    const sky=c.createLinearGradient(0,0,0,256);
+    sky.addColorStop(0,'#222650');sky.addColorStop(.64,'#8adefc');sky.addColorStop(1,'#213455');
+    c.fillStyle=sky;c.fillRect(0,0,256,256);
+    c.fillStyle='#fffce1';c.beginPath();c.arc(153,69,27,0,7);c.fill();
+    for(let j=0;j<2;j++)for(let i=0;i<18;i++){
+      const x=i*16,y=80+44*j+30*Math.sin(21*i+6*j);
+      c.fillStyle=j?'#162443':'#42648b';
+      for(let k=0;k<6;k++){
+        c.beginPath();c.moveTo(x,y+k*27);c.lineTo(x-14-k*3,y+k*27+47);
+        c.lineTo(x+14+k*3,y+k*27+47);c.fill();
+      }
+    }
+    for(const x of [12,48,221,242]){
+      c.save();c.translate(x,0);c.rotate(.065*Math.sin(x));
+      c.fillStyle='#b3cde0';c.fillRect(0,0,12,256);
+      c.fillStyle='#24324e';
+      for(let i=0;i<20;i++)c.fillRect(i%2*6,i*13,4+3*Math.sin(i+x),3);
+      c.restore();
+    }
+    c.fillStyle='#ffd679';c.fillRect(122,185,5,10);
+  });
+  const view=new T.Mesh(new T.PlaneGeometry(1.49,1.47),new T.MeshBasicMaterial({map:outside}));
+  view.position.set(10,1.56,.354);view.name='Birches';g.add(view);
+  const pane=new T.Mesh(new T.BoxGeometry(1.46,1.46,.045),
+    new T.MeshBasicMaterial({color:0x85aed2,transparent:true,opacity:.69}));
+  pane.geometry.translate(.73,0,0);pane.position.set(9.27,1.56,.38);g.add(pane);
+  const bars=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x583427}),6);
+  const o=new T.Object3D();
+  [[.03,0,.06,1.46],[.73,0,.057,1.46],[1.43,0,.06,1.46],[.73,-.7,1.46,.06],[.73,.7,1.46,.06],[.73,0,1.46,.06]].forEach(([x,y,w,h],i)=>{
+    o.position.set(x,y,.035);o.scale.set(w,h,.062);o.updateMatrix();bars.setMatrixAt(i,o.matrix);
+  });
+  pane.add(bars);
+  const latch=new T.Mesh(new T.BoxGeometry(.21,.066,.064),new T.MeshBasicMaterial({color:0xffd589}));
+  latch.position.set(1.35,0,.094);pane.add(latch);
+  const cord=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,1,6),new T.MeshBasicMaterial({color:0xff4550}),12);
+  cord.frustumCulled=false;cord.name='Measuring thread';g.add(cord);
+  const start=new T.Vector3(),end=new T.Vector3(),prev=new T.Vector3(),next=new T.Vector3(),dir=new T.Vector3(),up=new T.Vector3(0,1,0);
+  g.userData.escapeTick=(dt,h,hero,keeper,gentle)=>{
+    pane.visible=view.visible=!!h?.alarm;
+    const target=h?.escape==='open'?-1.37:0;
+    pane.rotation.y+=(target-pane.rotation.y)*(gentle?1:1-Math.exp(-7*dt));
+    latch.rotation.z=pane.rotation.y;
+    cord.visible=!!(h?.alarm&&h.mem.thread===3&&hero&&keeper);
+    if(!cord.visible)return;
+    hero.getWorldPosition(start).sub(g.position);
+    keeper.getWorldPosition(end).sub(g.position);
+    const sag=Math.min(.32,start.distanceTo(end)*.12,start.y*.65,end.y*.65);
+    prev.copy(start);
+    for(let i=1;i<=cord.count;i++){
+      const t=i/cord.count;
+      next.lerpVectors(start,end,t);next.y-=4*t*(1-t)*sag;
+      dir.subVectors(next,prev);
+      o.position.lerpVectors(prev,next,.5);o.scale.set(1,dir.length()+.002,1);
+      o.quaternion.setFromUnitVectors(up,dir.normalize());o.updateMatrix();cord.setMatrixAt(i-1,o.matrix);
+      prev.copy(next);
+    }
+    cord.instanceMatrix.needsUpdate=true;
+  };
 }

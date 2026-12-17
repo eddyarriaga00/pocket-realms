@@ -17,6 +17,8 @@ const assert=require('node:assert/strict');
     let unique=0,refs=0,duplicates=0,borrowed=0,missed=0,instances=0,groups=0;
     const {chapterLayout}=await import('./js/eclipse/interiors.js');
     const layouts=Object.values(LAYOUTS).concat(['keeperHome','washHome','herbHall','starHall'].map(id=>chapterLayout(id,{step:5})),chapterLayout('keeperHome',{step:1}));
+    const guests=chapterLayout('keeperHome',{step:8});
+    guests.house={recovery:true};layouts.push(guests);
     for(const layout of layouts){
       const fx=buildRoom(layout,tm,glow),seen=new Set(),released=new Set();
       if(layout===LAYOUTS.club){

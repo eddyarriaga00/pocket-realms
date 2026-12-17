@@ -9,7 +9,7 @@ const routes={
   Leo:[[7.87,3.58,0,4,'stir'],[9.51,3.48,1.57,3,'count'],[9.63,2.18,1.57,6,'smooth']],
   Amelia:[[8.17,6.47,3.14,7,'sort'],[9.63,6.54,0,9,'write'],[10.82,6.54,0,4,'sort']],
   ward:[[7.43,2.56,3.14,7,'sort'],[9.35,3.2,0,0],[9.91,4.33,1.57,8,'smooth'],[9.35,3.2,0,0]],
-  latch:[[6.47,3.18,3.14,10,'warm'],[5.26,2.59,-1.57,12,'sort']],
+  latch:[[6.25,2.67,0,8,'sort'],[6.25,2.67,0,5,'warm']],
   tea:[[6.52,5.12,-1.57,6,'stir'],[8.56,5,1.57,6,'sort']]
 };
 export function populate(L,f){
@@ -21,7 +21,11 @@ export function populate(L,f){
   if(L.chapter==='keeperHome'){
     h.alarm=f.step===1&&f.edition===1&&!!f.seen?.measure;
     if(f.step<2&&!f.seen?.farewell)add('Elias',h.alarm?'breach':'Elias');
-    if(f.step===8){add('Daniel','latch');add('Elena','tea')}
+    if(h.alarm&&h.mem.escape)h.escape=h.mem.escape;
+    if(f.step===8){
+      h.recovery=true;h.rested=!!f.seen?.rest||f.edition!==1;add('Daniel','latch');h.people[0].seated=true;
+      add('Elena','tea');
+    }
   }
   const duty=[10,11,12,16,17].includes(f.step);
   h.supper=L.chapter==='washHome'&&f.step===9;
@@ -46,6 +50,7 @@ const chatter={
 export function tickHouse(L,dt,x,z){
   const h=L.house;
   h.time+=dt;
+  if(h.choosing&&Math.hypot(x-h.people[0].x,z-h.people[0].z)>=1.85)h.choosing=false;
   if(h.focus&&(h.time>=h.until||Math.hypot(x-h.focus.x,z-h.focus.z)>1.95))h.focus=null;
   h.close+=(Number(!!h.focus)-h.close)*(1-Math.exp(-dt*5));
   if(h.focus){h.cx=h.focus.x;h.cz=h.focus.z}
@@ -53,7 +58,12 @@ export function tickHouse(L,dt,x,z){
   for(const a of h.people){
     a.talking=!!h.text&&a.name===h.speaker;
     a.facing=a.talking&&Math.hypot(x-a.x,z-a.z)<2.6;
+    if(a.seated){a.beat+=dt;continue}
     if(a.talking)continue;
+    if(h.alarm&&h.mem.thread===3){
+      a.yaw=Math.atan2(6.91-a.x,4.38-a.z);
+      a.work='brace';a.beat+=dt;continue;
+    }
     if(a.wait>0){
       a.wait-=dt;
       a.beat+=dt;
@@ -116,6 +126,11 @@ const errands={
 };
 function request(L){
   const m=L.house.mem;
+  if(L.house.recovery){
+    if(m.tea===1)return ['tea','shelf','Take cups','Two cups','Fetch two spare cups from the shelf on the left.'];
+    if(m.tea===2)return ['tea','supper','Pour tea','Three cups','Set the cups on the supper table.'];
+    return;
+  }
   if(L.house.alarm)return binding[m.thread-1];
   if(L.chapter==='keeperHome'&&L.house.people[0]?.name==='Elias')return errands.keeperHome[m.peel-1];
   if(L.chapter==='washHome'){
@@ -125,8 +140,13 @@ function request(L){
 }
 export function houseHint(L){
   const h=L.house;
+  if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(h.text)return [h.speaker,h.text];
+  if(h.escape)return h.escape==='open'?['Beyond the sill','Climb through the open window. Run to the birches by the lamp.']:
+    ['The north window','Lift the latch on the window to the right of the fire.'];
   const task=request(L);
+  if(h.recovery&&!task)return h.mem.tea===3?['Three cups','Speak to Daniel beside the fire, then leave when you’re ready.']:
+    ['Two guests','Elena is making tea. Ask her what she needs.'];
   if(h.supper&&!h.mem.spoon)return [L.name,'Speak to Lily by the supper table. She’s counting spoons.'];
   if(h.alarm&&!task)return ['Under the cottage','Speak to Elias before the boards give way.'];
   if(h.supper&&h.mem.spoon===3&&!task)return [L.name,'Talk to Amelia, or share supper at the table.'];
@@ -134,14 +154,25 @@ export function houseHint(L){
 }
 export function houseActions(L,x,z,act){
   const out=[],job=request(L),h=L.house;
+  if(h.climb)return [];
+  if(h.escape){
+    if(Math.hypot(x-10,z-.52)<1.48)return [h.escape==='open'?
+      {k:'Climb out',sub:'Birches',story:1}:{k:'Unlatch',sub:'Window',job:'latch'}];
+    return [];
+  }
   if(h.supper&&h.mem.spoon===3&&act?.find==='washHome:supper')
     out.push({k:'Share meal',sub:'Continue',story:9});
   if(job?.[1]&&act?.find===L.chapter+':'+job[1])out.push({k:job[2],sub:job[3],job:job[0]});
   for(const a of L.house.people){
     const distance=Math.hypot(x-a.x,z-a.z);
     if(distance>=1.85)continue;
+    if(h.recovery&&h.rested&&a.name==='Daniel'&&h.mem.tea===3&&a.lines)
+      out.push({k:'Stay',sub:'Third day',story:8});
     if(h.alarm&&h.mem.thread===2)out.push({k:'Bind',sub:'Elias',job:'thread'});
-    if(h.alarm&&h.mem.thread===3)out.push({k:'Answer',sub:'Elias',story:1});
+    if(h.alarm&&h.mem.thread===3){
+      if(h.choosing)return [{k:'Keep lit',sub:'The lamp',job:'light'},{k:'Thank him',sub:'For home',job:'home'}];
+      out.push({k:'Answer',sub:'Elias',job:'answer'});
+    }
     out.push({k:'Talk',sub:a.name,resident:a.name,distance});
   }
   return out.sort((a,b)=>(a.distance||0)-(b.distance||0));
@@ -155,12 +186,31 @@ export function interact(L,f,action){
     a.facing=true;
   }
   h.focus=null;
+  if(action.job==='answer'){
+    h.choosing=true;h.focus=h.people[0];
+    line('Elias','What will you tell him?');return;
+  }
+  if(action.job==='light'||action.job==='home'){
+    h.choosing=false;f.promise=action.job;
+    h.escape=m.escape='latched';
+    line('Elias',(f.promise==='light'?'I know you will.':'You already have.')+' North window, right of the fire. Two tugs at the birches so I know you’re safe.');
+    return;
+  }
+  if(action.job==='latch'){
+    h.escape=m.escape='open';
+    line('Elias','Go. I’ll hold it until you reach the trees.');return;
+  }
   if(action.job==='thread'){
     if(++m.thread===2)line('Elias','Bring the thread here. I need both hands to keep the floor shut.');
     else{
       h.focus=h.people[0];
       line('Elias','My sword is under the red banners. If it follows you, cut where it touches the ground.');
     }
+    return;
+  }
+  if(action.job==='tea'){
+    if(++m.tea===2)line('Elena','The chipped one is fine. Turn the crack away from the lip.');
+    else line('Elena','You set the cracked one by your own place. Who taught you that?');
     return;
   }
   if(action.job==='peel'){
@@ -207,11 +257,17 @@ export function interact(L,f,action){
         again?'The line down the middle? Fine. You can have another inch.':'Pull up a stool. If we share the candle, we can both read.';
       m.desk=true;break;
     case 'Elena':
+      if(h.recovery){
+        m.tea||=1;
+        text=['','The kettle’s singing. Can you find two more cups on the shelf?','Put them on the table. I’ll pour.',
+          'You’ve been here alone all this time? I could hardly manage one winter.'][m.tea];break;
+      }
       text=L.chapter==='herbHall'?(again?'Read the last column. Nobody walks home alone.':'Feel the knots on the bottle. Two means keep it off your tongue.'):
         atHome?(again?'We keep the key inside the flour tin. Now you know.':'If you wake before the bell, there’s bread under the cloth.'):
         'Three cups. You remembered us before you even sat down.';break;
     case 'Daniel':
-      text=!atHome?'Try the window. I fixed the latch sitting down.':f.age>=18?
+      text=!atHome?(m.tea===3?'I keep counting the chairs at home. Give me until the third morning. There’s something I want to ask you.':
+        'I can’t stand yet, but I can mend a latch. Give me a moment to fit the spring.'):f.age>=18?
         'I’ll walk you to the gate. You earned the rest of that walk yourself.':
         again?'I can mend a chair. Still working on this leg.':'I left a nail by the door for your coat. As long as you want it.';
   }

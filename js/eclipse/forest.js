@@ -42,6 +42,8 @@ export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
 export function objective(f){
   const stop=passage(f);
+  if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
+    title:f.household.tug?'Tug once more':'Signal Elias',hint:'Run to the lamp by the birches. Pull twice on the red thread.'};
   if(stop)return stop;
   if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
   if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap the sword or press J to break free. There is no time limit.'};
@@ -96,7 +98,7 @@ export const trail=[
     ['rescue','One clean cut','Both travelers have cleared the last plank. Drop the span behind them and the clinic loses its winter road. Cut the pack loose and the beast will follow the medicine over the edge.'],
     ['broken','The crossing','The bridge gives way behind the couple. The glassback falls into the river. The fever root is safe, but it’s a day’s walk to the nearest ford.']
   ]},
-  {...point(440.5,201.9),title:'Bring them to shelter',hint:'Follow the lamp north to the cottage. Use Shelter at the steps.',action:'Lead the way home',lines:[
+  {...point(440.5,201.9),title:'Bring them to shelter',hint:'Follow the lamp home. Choose Inside to warm the Arlens, or Shelter to continue.',action:'Lead the way home',lines:[
     ['splint','After the fight','The wolf falls. You cut a straight branch and lay it alongside Daniel’s leg. He grips your sleeve to steady himself.'],
     ['splint','Elena Arlen','“I’m a healer. Who taught you to splint a leg like that?”'],
     ['home','You','“He used to live up there. If you can get him to the lamp, I can get us the rest of the way.”']
@@ -189,8 +191,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   }
   function draw(){
     let [image,title,line]=part.lines[state.line];
+    if(part.id==='farewell'&&state.signalled&&state.line===0)
+      line='You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
     if(part===trail[state.step]&&state.household){
       const m=state.household;
+      if(state.step===9&&state.line===0&&m.tea===3)line='For the third morning in a row you set three cups on the table. Daniel has fixed the window latch from his seat by the fire.';
       if(state.step===10&&state.line===0&&m.spoon===3){
         title='Leo';line='“Told you.” The spoon fits the corner of the bowl exactly. Lily counts six empty bowls and starts on the cups.';
       }
