@@ -165,3 +165,59 @@ export function pellFrames(){
   readers.name='Folding spectacles';
   return readers;
 }
+
+// Nettle's herb comb. Curved leaves, brass ribs and three rowan berries
+// share one opaque mesh and move with the head, clear of the loose tail.
+let rowan;
+export function nettleComb(){
+  if(rowan)return rowan.clone();
+  const xyz=[],rgb=[],idx=[],tint=new T.Color();
+  function vertex(x,y,z,col,light){
+    xyz.push(x,y,z);
+    tint.set(col).multiplyScalar(light);
+    rgb.push(tint.r,tint.g,tint.b);
+    return xyz.length/3-1;
+  }
+  function leaf(dy,dz,w,col){
+    const length=Math.hypot(dy,dz);
+    for(let i=0;i<=8;i++){
+      const t=i/8,bend=Math.sin(t*Math.PI);
+      const width=w*bend*(i%2?.83:1);
+      const x=-.193-.037*bend-.017*t,y=1.996+dy*t,z=.089+dz*t;
+      const k=xyz.length/3;
+      for(const a of [-1,-.24,-.065,.065,.24,1]){
+        const rib=Math.abs(a)<1;
+        vertex(x-.014*(1-Math.abs(a))*bend,y+a*width*dz/length,z-a*width*dy/length,
+          rib?0xf3be5a:col,(a<0?.74:1.14)*(.8+.32*t));
+      }
+      if(i)for(let j=k;j<k+5;j++)idx.push(j-6,j,j+1,j-6,j+1,j-5);
+    }
+  }
+  leaf(.114,-.099,.033,0x92b669);
+  leaf(.053,-.135,.034,0x57a583);
+  leaf(-.026,-.118,.028,0x91ae59);
+  leaf(.091,.012,.022,0xb9c764);
+  function berry(y,z,r,col){
+    const n=10;
+    for(let i=0;i<=6;i++){
+      const phi=i*Math.PI/6,rho=r*Math.sin(phi),k=xyz.length/3;
+      for(let j=0;j<n;j++){
+        const a=j*Math.PI*2/n;
+        vertex(-.221+rho*Math.cos(a),y+r*Math.cos(phi),z+rho*Math.sin(a),col,.99+.5*Math.cos(phi));
+        const next=k+(j+1)%n;
+        if(i)idx.push(k+j-n,k+j,next,k+j-n,next,next-n);
+      }
+    }
+  }
+  berry(2.02,.085,.022,0xe44a33);
+  berry(1.994,.05,.019,0xb11739);
+  berry(1.978,.091,.024,0xde2637);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  rowan=new T.Mesh(g,new T.MeshPhongMaterial({vertexColors:true,shininess:28,specular:0x493326,side:T.DoubleSide}));
+  rowan.position.set(.047,-.004,.013);
+  rowan.name='Rowan comb';
+  return rowan;
+}

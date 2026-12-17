@@ -1,3 +1,11 @@
+// One cast list for conversations, portraits and the people on the street.
+export const termCast = new Map([
+  ['ilsa', {avatar:4,relation:'Ilsa',role:'Aetheris · City registrar'}],
+  ['bram', {avatar:6,relation:'Bram',role:'Aetheris · Smith'}],
+  ['pell', {avatar:1,relation:'Pell',role:'Aetheris · Stationer'}],
+  ['nettle', {avatar:3,relation:'Nettle',role:'Aetheris · Hearth cook'}]
+]);
+
 // The first college assignment shares the existing quest counters and
 // rewards. Only the student's account of their first ward is new save data.
 export function termChapters(f){
@@ -37,9 +45,9 @@ export function termChapters(f){
     },
     s4:{
       title:'A Note in Wax',
-      offer:'Pell sent you? I call that hand the Margin. I found it inside the wax on a supply box. Open a hidden cache on this floor. Save the seal for me.',
+      offer:'See the three berries on my comb? I press them into the wax on every box I send out. This morning one came back with violet writing inside the seal. Pell calls it a hand. I call it the Margin. Open a hidden cache on this floor and bring me the wax.',
       wait:'Look for a hidden cache on the first floor. If you already opened one, show me the wax.',
-      done:'Folded inside the wax, small as a stamp. “When the bell rings, count the voices.” Ilsa keeps a list of the people who went to that shrine. Ask her how many came back.',
+      done:'Hold it over the stove. There, under the third berry. A folded page. “When the bell rings, count the voices.” Ilsa keeps a list of the people who went to that shrine. Ask her how many came back.',
       sys:'First leaf recovered. Listen between the notes.',
       beat:'Nettle recognised the violet script. A page inside the seal asked us to count voices in the shrine bell.'
     }

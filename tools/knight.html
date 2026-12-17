@@ -55,7 +55,7 @@ const names=['Shibu','Shino','Vivi','Vita','Victoria','Fumiriya'];
 names.forEach((name,i)=>hero.add(new Option(name,i+1,false,+params.get('hero')===i+1)));
 const age=ages.includes(+params.get('age'))?+params.get('age'):18;
 for(const a of ages)select.add(new Option('Age '+a,a,false,a===age));
-const roles=new Map([['Elias',1],['Daniel',6],['Elena',5],['Amelia',2],['Leo',1],['Lily',4],['Sen',4],['Ilsa',4],['Bram',6],['Pell',1]]);
+const roles=new Map([['Elias',1],['Daniel',6],['Elena',5],['Amelia',2],['Leo',1],['Lily',4],['Sen',4],['Ilsa',4],['Bram',6],['Pell',1],['Nettle',3]]);
 const relation=roles.has(params.get('story'))?params.get('story'):undefined;
 if(relation){
   hero.options[roles.get(relation)-1].text=relation;

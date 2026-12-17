@@ -1,4 +1,4 @@
-import {registrarHat,bramCap,pellFrames} from './registrar.js';
+import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
 import {ages} from '../eclipse/growth.js';
@@ -798,6 +798,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     ch.face=new T.Group();
     ch.face.applyMatrix4(TPL.headInv);
     bones['DEF-head'].add(ch.face);
+    if(look.relation==='Nettle')ch.face.add(nettleComb());
     if(look.relation==='Pell')ch.face.add(pellFrames());
     if(look.relation==='Bram')ch.face.add(bramCap());
     if(look.relation==='Ilsa')ch.face.add(registrarHat());

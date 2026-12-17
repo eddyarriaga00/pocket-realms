@@ -1,3 +1,4 @@
+import {termCast} from '../eclipse/term.js';
 import {makeRegister} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
 import {inWard,wardClutter,onPractical} from '../eclipse/forest.js';
@@ -2472,13 +2473,11 @@ export async function createR3D(G) {
   // Cache the resolved outfit, never a rig. Source looks can be edited
   // in place or replaced. Match every palette input read by look3 above.
   const residents=new WeakMap();
-  const stationer=look3({avatar:1},{sword:false,age:18,relation:'Pell'});
-  const smith=look3({avatar:6},{sword:false,age:18,relation:'Bram'});
-  const registrar=look3({avatar:4},{sword:false,age:18,relation:'Ilsa'});
+  const collegeLooks=new Map();
+  for(const [id,{avatar,relation}] of termCast)
+    collegeLooks.set(id,look3({avatar},{sword:false,age:18,relation}));
   function residentLook(actor,npc){
-    if(npc&&actor.id==='pell'&&G.P.stats.lostForest?.college)return stationer;
-    if(npc&&actor.id==='bram'&&G.P.stats.lostForest?.college)return smith;
-    if(npc&&actor.id==='ilsa'&&G.P.stats.lostForest?.college)return registrar;
+    if(npc && G.P.stats.lostForest?.college && collegeLooks.has(actor.id))return collegeLooks.get(actor.id);
     const src=actor.look, prev=residents.get(actor);
     const length=actor.name.length, city=FL===1;
     const scarf=src?.scarf ? src.scarf[0] : null;
@@ -3483,6 +3482,11 @@ export async function createR3D(G) {
       cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
     if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
+    // Allow room for the extra row of shop controls on short portrait screens.
+    if(cu && G.registerScene && camera.aspect<1 && innerHeight<730){
+      const lift=Math.min(.16,(730-innerHeight)*.001);
+      look.y-=camera.position.distanceTo(look)*lift*Math.tan(camera.fov*Math.PI/360);
+    }
     // Frame ordinary conversations above the bottom sheet without moving
     // the camera through scenery or changing the player's saved orbit.
     const canFrame = !show && !cu && !G.cine && !G.gentle && !air && !bc &&

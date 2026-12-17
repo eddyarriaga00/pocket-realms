@@ -94,6 +94,24 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    const reader=await p.evaluate(()=>termTest.portrait('pell'));
    require('node:fs').writeFileSync('/tmp/term-stationer.png',Buffer.from(reader.split(',')[1],'base64'));
    await p.screenshot({path:'/tmp/term-pell-'+entry+'.png'});
+   await p.tap('#talkBtns [data-talk=bye]');
+   await p.waitForSelector('#talk.open',{state:'detached'});
+   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.evaluate(()=>{termTest.next('s3');termTest.visit('nettle')});
+   await p.tap('#cineSkip');
+   await p.waitForFunction(()=>__r3.cineDbg().cineK>.9);
+   await p.waitForTimeout(450);
+   const cook=await p.evaluate(()=>{
+     const ch=[...__r3.chars.values()].find(c=>c.ch.look.relation==='Nettle')?.ch;
+     const comb=ch?.root.getObjectByName('Rowan comb');
+     return !!(ch?.mantle&&comb?.parent===ch.face&&comb.layers.isEnabled(2)&&ch.root.visible);
+   });
+   assert.ok(cook,'Nettle and the three berries must appear in the seal scene');
+   const portraitCook=await p.evaluate(()=>termTest.portrait('nettle'));
+   require('node:fs').writeFileSync('/tmp/term-cook.png',Buffer.from(portraitCook.split(',')[1],'base64'));
+   await p.screenshot({path:'/tmp/term-nettle-'+entry+'.png'});
+   await p.tap('#talkBtns [data-talk=shop]');
+   await p.tap('#talkBtns [data-talk=back]');
    assert.deepEqual(errors,[]);
    await p.close();console.log(entry,'passed');
   }
