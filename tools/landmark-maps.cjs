@@ -34,9 +34,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const objects=await forestSet(()=>0,city,glow);
           if(objects.length!==sites.length+3)throw Error('Missing landmark');
           const district=objects.at(-1);
-          if(!district.userData.district||district.children.length!==(city?10:5))throw Error('Missing street or valley');
+          if(!district.userData.district||district.children.length!==(city?10:6))throw Error('Missing street or valley');
           if(!district.getObjectByName(city?'South gate':'Last crossing'))throw Error('No southern approach');
           for(const m of district.children){
+            const g=m.geometry;
+            if(m.material.map&&(!g.attributes.uv||g.attributes.uv.count!==g.attributes.position.count||
+                !g.attributes.uv.array.every(Number.isFinite)))throw Error('Invalid projection '+m.name);
+            if(m.name===(city?'South gate':'Last crossing')&&m.material.map!==swatch(city?'ashlar':'oak'))
+              throw Error('Missing shared district texture');
             if(!m.geometry.attributes.position.array.every(Number.isFinite))throw Error('Invalid district surface');
           }
           sites.forEach(([id],i)=>{

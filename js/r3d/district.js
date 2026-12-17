@@ -1,3 +1,4 @@
+import {projectSurface,swatch} from './masonry.js';
 import {lastCart} from '../eclipse/forest.js';
 import * as T from 'three';
 
@@ -11,6 +12,17 @@ export function district(terrain,city){
   group.userData.district=true;
   const wool=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const light=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const finishes=new Map();
+  function surface(key){
+    if(!finishes.has(key)){
+      const m=wool.clone();
+      m.map=swatch(key);
+      m.color.setScalar(key==='oak'?1.95:1.45);
+      m.name=key;
+      finishes.set(key,m);
+    }
+    return finishes.get(key);
+  }
   const ink=new T.Color();
   let positions=[],colors=[],indices=[];
   function batch(name,material=wool){
@@ -18,7 +30,8 @@ export function district(terrain,city){
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
-    const mesh=new T.Mesh(g,material);mesh.name=name;mesh.receiveShadow=material===wool;
+    if(material.map)projectSurface(g,material.name);
+    const mesh=new T.Mesh(g,material);mesh.name=name;mesh.receiveShadow=material!==light;
     group.add(mesh);positions=[];colors=[];indices=[];
     return mesh;
   }
@@ -47,7 +60,8 @@ export function district(terrain,city){
     // Cull a facade and its windows together when the orbit camera
     // moves behind it. Other streets stay visible across the lane.
     function facade(name,edge){
-      batch(name).userData.edge=edge;
+      const masonry=edge==='north'||edge==='south';
+      batch(name,surface(masonry?'ashlar':'lime')).userData.edge=edge;
       for(const pane of lamps)block(...pane);
       batch(name+' lights',light).userData.edge=edge;
       lamps.length=0;
@@ -149,7 +163,7 @@ export function district(terrain,city){
     block(cx+.48,cy+1.1,cz-.76,.06,.62,.06,oak);
     block(cx+.48,cy+1.57,cz-.76,.33,.36,.08,brass);
     block(cx+.48,cy+1.61,cz-.76,.26,.28,.092,0xa9dce6);
-    batch('Last cart').userData.practical=true;
+    batch('Last cart',surface('oak')).userData.practical=true;
     // The lamp and the second light farther down the road.
     for(const [x,y,z] of [[cx+.51,cy+1.2,cz+.81],[416.6,ground(416.6,211)+1.1,211]]){
       block(x,y,z,.19,.32,.19,0xffcf69);
@@ -164,9 +178,10 @@ export function district(terrain,city){
       const wave=Math.sin(j*.46)*.55;
       const next=Math.sin((j+1)*.46)*.55;
       face([x+j,y+.1,z-1.9+wave],[x+j,y+.1,z+2.1+wave],
-        [x+j+1,y+.1,z+2.1+next],[x+j+1,y+.1,z-1.9+next],j%3?0x357884:0x397f8b);
-      for(let n=0;n<4;n++)block(x+j,y+.12,z+wave+rand()*3.2-1.6,.15+rand()*.7,.012,.04,0x95cdca);
+        [x+j+1,y+.1,z+2.1+next],[x+j+1,y+.1,z-1.9+next],j%3?0x246774:0x267984);
+      for(let n=0;n<4;n++)block(x+j,y+.12,z+wave+rand()*3.2-1.6,.15+rand()*.7,.012,.04,0x99e5d7);
     }
+    batch('River current');
     for(const side of [-1,1]){
       for(const dz of [-1.45,1.45]){
         block(x+side*1.22,y-.07,z+dz,.29,1.62,.29,0x4b3025);
@@ -174,10 +189,10 @@ export function district(terrain,city){
       }
       for(let k=0;k<3;k++)block(x,y+.25,z+side*(1.28+.42*k),2.59,.17,.4,0x805639);
     }
-    batch('East fork');
+    batch('East fork',surface('oak'));
     for(let k=-2;k<=2;k++)block(x,y+.25,z+k*.42,2.57,.17,.4,k%2?0x895e42:0x946a4c);
     for(const side of [-1,1])block(x+side*1.22,y+1.18,z,.15,.14,3.2,0x694535);
-    batch('Last crossing').userData.crossing=true;
+    batch('Last crossing',surface('oak')).userData.crossing=true;
     for(const side of [-1,1]){
       for(let i=0;i<24;i++){
         const x=440.5+side*(11.8+rand()*3.5),z=191+rand()*32;
@@ -185,14 +200,14 @@ export function district(terrain,city){
         block(x,y-1,z,.35,h*.73,.34,0x63473c);
         for(let j=0;j<3;j++){
           const d=h*(.4-j*.068);
-          block(x,y+h*(.18+.2*j),z,d,h*.46,d,[0x164144,0x215959,0x377269][j],.06,.06);
+          block(x,y+h*(.18+.2*j),z,d,h*.46,d,[0x123442,0x185459,0x37826c][j],.06,.06);
         }
       }
       batch(side<0?'Western firs':'Eastern firs');
     }
     for(let i=-4;i<=4;i++){
       const x=440.5+i*4.6,z=184+rand()*5,h=9+rand()*10,y=ground(x,z);
-      block(x,y-4,z,14,h,12,0x52536a,3.8,3.3);
+      block(x,y-4,z,14,h,12,0x4d5577,3.8,3.3);
       block(x,y+h-4,z,3.94,4,3.46,0xb4c0cd,.05,.05);
     }
     batch('War pass');

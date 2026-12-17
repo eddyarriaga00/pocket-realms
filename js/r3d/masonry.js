@@ -48,7 +48,13 @@ export function landmarkSurfaces({json}){
 export function finishSurface(mesh){
   const m=mesh.material,kind=recipes.get(m.name);
   if(!kind)return;
-  const g=mesh.geometry,{position:p,normal:n}=g.attributes;
+  projectSurface(mesh.geometry,kind);
+  m.color.set('#'+m.name).multiplyScalar(kind==='oak'?1.92:1.45);
+  m.map=swatch(kind);
+  m.roughness=kind==='slate'?.68:.94;
+}
+export function projectSurface(g,kind){
+  const {position:p,normal:n}=g.attributes;
   const uv=new T.BufferAttribute(new Float32Array(p.count*2),2);
   const span=kind==='oak'?1.4:kind==='slate'?3.4:2.8;
   for(let i=0;i<p.count;i++){
@@ -60,7 +66,4 @@ export function finishSurface(mesh){
     uv.setXY(i,u/span,v/span);
   }
   g.setAttribute('uv',uv);
-  m.color.set('#'+m.name).multiplyScalar(kind==='oak'?1.92:1.45);
-  m.map=swatch(kind);
-  m.roughness=kind==='slate'?.68:.94;
 }
