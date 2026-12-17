@@ -5,7 +5,7 @@ import { droppable, streetFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
 import { choice, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
-import { openAccount, openLobby } from './pocket.js';
+import { openAccount, openLobby, accountLabel, refreshAccountLabels } from './pocket.js';
 import {cityWatch} from './watch.js';
 import {dashboard} from './dashboard.js';
 import {initRelay} from './relay.js';
@@ -4358,7 +4358,9 @@ const MENU = {
       ${ch('stickSz', 'Joystick size', 'How far your thumb travels for full speed', [[80, 'Small'], [100, 'Medium'], [125, 'Large']])}
       ${ch('stickOp', 'Joystick look', 'How solid the stick is, and whether a faint ring shows where it lives', [[0, 'Subtle'], [50, 'Soft'], [100, 'Clear']])}
       ${touchUI ? '' : tg('plock', SET.plock !== false, 'Mouse look', 'Click the world to steer the view with the mouse; click swings, right-click dashes. Esc frees the cursor')}
-      <div class="sec" data-pane="account">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
+      <div class="sec" data-pane="account">Pocket Games</div>
+      <div class="setting"><div><b>Shared login</b><small>Character saves stay on this device</small></div><button class="fieldAction" data-pocket-account>${accountLabel()}</button></div>
+      <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
       <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${saveWarning ? 'Save failed. Check storage space.' : 'Autosave on this device'}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
@@ -4388,6 +4390,7 @@ $('#tabbody').addEventListener('click', e => {
   const b = t.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if(b.hasAttribute('data-pocket-account')){openAccount();return;}
   if(d.openkit){bagView='kit';setTab('items');return;}
   if(d.kit){
     if(!kitIds.includes(d.kit) || !packed(d.kit) || P.dead)return;
@@ -6093,6 +6096,7 @@ const phoneOpen = () => $('#phone').classList.contains('open');
   $('#phFind').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let any = false; for (const sec of document.querySelectorAll('#phApps section')) { let n = 0; for (const b of sec.querySelectorAll('.app')) { const hit = !q || APPS[b.dataset.app][0].toLowerCase().includes(q); b.hidden = !hit; if (hit) n++; } sec.hidden = !n; any ||= n > 0; } $('#phNow').hidden = !!q; $('#phApps .phnone').hidden = any; });
   $('#phone .sic').innerHTML = '<svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><i class="bat"><u></u></i>';
   $('#phShot').innerHTML = '<i></i>'; }
+refreshAccountLabels();
 function phoneBadge(k, on) { // a dot on an app (and on the phone button) when something there is new
   const s = (phoneBadge.s ||= {}); s[k] = !!on; const t = document.querySelector(`#phone [data-app="${k}"] .badge`); if (t) t.classList.toggle('on', !!on);
   $('#bPhone').classList.toggle('has', Object.values(s).some(Boolean));

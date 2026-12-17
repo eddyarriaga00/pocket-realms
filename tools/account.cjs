@@ -1,0 +1,81 @@
+// Use real provider constructors and simulate Firebase's session notifications
+// in a disposable profile. No Google or GitHub credentials or live writes.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await webkit.launch();
+ try{
+ const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:320,height:568},serviceWorkers:'block'});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.setDefaultTimeout(15000);
+ await p.route('**/world3d.js*',r=>r.fulfill({contentType:'text/javascript',body:'export function createR3D(){return new Promise(()=>{})}'}));
+ await p.route('**/game.js*',async r=>{
+   const response=await r.fetch();
+   await r.fulfill({response,body:await response.text()+'\nwindow.fixture={toggleBag,setTab};'});
+ });
+ await p.route('**/pocket.js*',async r=>{
+   const response=await r.fetch();
+   const body=(await response.text()).replace('const auth = app.auth();',`
+     const listeners=new Set();
+     const auth=window.testAuth={
+       currentUser:null,
+       change(id){
+         this.currentUser=id?{
+           displayName:'Test <player>',uid:'test',providerData:[{providerId:id}],
+           linkWithPopup(provider){this.providerData.push({providerId:provider.providerId});}
+         }:null;
+         if(id)sessionStorage.setItem('testUser',id);
+         else sessionStorage.removeItem('testUser');
+         for(const cb of listeners)cb(this.currentUser);
+       },
+       onAuthStateChanged(cb){
+         listeners.add(cb);queueMicrotask(()=>listeners.has(cb)&&cb(this.currentUser));
+         return ()=>listeners.delete(cb);
+       },
+       signInWithPopup(provider){
+         this.method=provider.providerId;
+         return new Promise(resolve=>{this.finish=()=>{this.change(this.method);resolve();}});
+       },
+       signOut(){this.change(null);}
+     };
+     auth.change(sessionStorage.getItem('testUser'));
+   `);
+   await r.fulfill({response,body});
+ });
+ await p.goto('http://127.0.0.1:8175/play.html?nodive');
+ const waitSigned=()=>p.waitForFunction(()=>['#pocketLogin'].every(s=>document.querySelector(s)?.textContent==='Signed in'));
+ await p.waitForSelector('#start.ready');
+ await p.tap('#pocketLogin');
+ await p.waitForSelector('#pocketAccount .github:enabled');
+ await p.screenshot({path:'/tmp/realms-login.png'});
+ await p.tap('#pocketAccount .main');
+ assert.equal(await p.evaluate(()=>testAuth.method),'google.com');
+ await p.tap('#pocketAccount .dismiss');
+ await p.evaluate(()=>testAuth.finish());
+ await waitSigned();
+ await p.reload();await p.waitForSelector('#start.ready');
+ await waitSigned();
+ await p.tap('#pocketLogin');
+ await p.tap('#pocketAccount .github');
+ await p.waitForFunction(()=>document.querySelector('#pocketAccount [role=status]').textContent.includes('Google + GitHub'));
+ assert.equal(await p.locator('#pocketAccount player').count(),0);
+ await p.screenshot({path:'/tmp/realms-linked.png'});
+ await p.tap('#pocketAccount .logout');
+ await p.waitForSelector('#pocketAccount .main:enabled');
+ assert.equal(await p.textContent('#pocketLogin'),'Account');
+ await p.tap('#pocketAccount .github');
+ assert.equal(await p.evaluate(()=>testAuth.method),'github.com');
+ await p.evaluate(()=>testAuth.finish());
+ await waitSigned();
+ await p.tap('#pocketAccount .dismiss');
+ await p.tap('#tapGo');await p.tap('#enter');
+ await p.waitForFunction(()=>window.fixture && document.querySelector('[data-app=account] span')?.textContent==='Signed in');
+ await p.evaluate(()=>{fixture.toggleBag(true);fixture.setTab('system')});
+ assert.equal(await p.textContent('[data-pocket-account]'),'Signed in');
+ await p.evaluate(()=>testAuth.change(null));
+ assert.equal(await p.textContent('[data-pocket-account]'),'Account');
+ assert.deepEqual(errors,[]);
+ console.log('Late Google popup, session restore, linking, sign-out, GitHub provider, title, phone and settings passed');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

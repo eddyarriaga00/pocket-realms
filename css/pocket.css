@@ -60,3 +60,12 @@ body.contrast :is(#pocketAccount,.pocket.lobby,.pocket details) {background:#020
 #phone.shortRoom .roomBar b {display:none}
 #phone.shortRoom #phApp {padding:2px 10px 6px}
 #phone.shortRoom .joined section {padding:8px}
+#pocketAccount .providers {display:grid;gap:8px}
+#pocketAccount .providers button {width:100%;min-height:46px;margin:0}
+#pocketAccount .providers button[hidden] {display:none}
+#pocketAccount .github {background:#182538;border-color:#a2b6d4}
+#pocketAccount .logout {color:#ffd1d8;background:#322338;border-color:#b98599}
+#pocketAccount .providers+p {margin-bottom:5px}
+#pocketAccount p:last-child {margin:0;color:#b0c3df;font-size:13px}
+#start #pocketLogin.connected,#phone [data-app=account].connected span {color:#94ffdc}
+#phone [data-app=account].connected i {box-shadow:0 0 0 2px #94ffdc}

@@ -89,6 +89,7 @@ function connect() {
       const off = auth.onAuthStateChanged(() => { clearTimeout(timer); off(); resolve(); },
         error => { clearTimeout(timer); reject(error); });
     });
+    auth.onAuthStateChanged(sessionChanged);
     return auth;
   }).catch(e => { ready = null; throw e; });
 }
@@ -97,12 +98,16 @@ function errorText(e) {
   return ({
     'auth/popup-blocked':'Open the game directly in Safari or Chrome and allow pop-ups for sign-in.',
     'auth/web-storage-unsupported':'Sign-in needs browser storage. Open the game in a regular browser tab with cookies enabled.',
-    'auth/network-request-failed':'Google sign-in lost connection. Reconnect and tap again.',
+    'auth/network-request-failed':'Sign-in lost connection. Reconnect and tap again.',
     'auth/operation-not-supported-in-this-environment':'Open the game in Safari or Chrome to sign in.',
     'auth/cancelled-popup-request':'A newer sign-in window opened. Finish there.',
     'auth/popup-closed-by-user':'Sign-in cancelled. You can still play.',
     'auth/unauthorized-domain':'Open the game on GitHub Pages to sign in.',
-    'auth/account-exists-with-different-credential':'That address already has another sign-in method in a Pocket game.',
+    'auth/account-exists-with-different-credential':'Sign in with the original method first, then link the other provider from Account.',
+    'auth/operation-not-allowed':'This sign-in provider is not enabled yet. Try another method.',
+    'auth/credential-already-in-use':'This login belongs to another Pocket account. Sign out to switch accounts.',
+    'auth/provider-already-linked':'Already linked. Reopen Account to refresh.',
+    'auth/requires-recent-login':'Sign out and sign back in before linking another login.',
     'auth/too-many-requests':'Too many attempts. Try again later.'
   })[e.code] || 'Can’t connect. Check your connection and try again.';
 }
@@ -114,79 +119,136 @@ function write(key,value) {
 }
 const plain = (s,n) => String(s).replace(/[\x00-\x1f\x7f<>\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
 const blocked = s => dirty(s) || /https?:|www\.|@\S+\.|\b\S+\.(com|net|org|gg|io)\b/i.test(s);
+// Only Firebase decides who is signed in. This hint lets returning players
+// restore a session without loading the SDK on every new player's first paint.
+let signedIn=false;
+export function accountLabel(){return signedIn?'Signed in':'Account';}
+export function refreshAccountLabels(){
+  for(const button of document.querySelectorAll('#pocketLogin,[data-app="account"],[data-pocket-account],.pocket.lobby .login')){
+    const label=button.matches('[data-app]')?button.querySelector('span'):button;
+    if(label)label.textContent=accountLabel();
+    button.classList.toggle('connected',signedIn);
+    button.setAttribute('aria-label',signedIn?'Pocket Games account, signed in':'Pocket Games account');
+  }
+}
+function sessionChanged(user){
+  signedIn=!!user && !user.isAnonymous;
+  write('sessionUsed',true);
+  refreshAccountLabels();
+}
+async function restorePocket(){
+  if(ready)return;
+  let restore=read('sessionUsed',false);
+  try{
+    // Shared Pocket logins can predate the first visit to Realms.
+    if(!restore && indexedDB.databases)restore=(await indexedDB.databases()).some(db=>db.name==='firebaseLocalStorageDb');
+  }catch{}
+  if(restore)connect().catch(()=>{}); // A failed check never blocks local play.
+}
+window.addEventListener('pageshow',restorePocket);
+window.addEventListener('storage',e=>{
+  if(e.key==='pocketrealms.sessionUsed' && !ready)restorePocket();
+});
+if(document.readyState==='complete')restorePocket();
+
 const account = document.createElement('dialog');
-account.className = 'pocket';
-account.id = 'pocketAccount';
+account.className='pocket';
+account.id='pocketAccount';
 account.setAttribute('aria-labelledby','pocketHeading');
-account.innerHTML = `
+account.innerHTML=`
   <button class="dismiss" aria-label="Close account" autofocus>×</button>
   <small>✦ &nbsp; POCKET GAMES</small><h2 id="pocketHeading">Your account</h2>
-  <p>Use the same login as Pocket Basketball and Pocket Football. Your Realms saves stay on this device.</p>
-  <div role="status"></div><button class="main"></button>
-  <p>Public Chat uses a nickname you choose. Your email stays private.</p>`;
+  <div role="status" aria-live="polite"></div>
+  <div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
+  <p>One login for Realms, Basketball and Football. Your characters and saves stay on this device.</p>
+  <p>Public Chat shows your chosen nickname. Your email stays private.</p>`;
 document.body.append(account);
-account.querySelector('.dismiss').onclick = () => account.close();
-for (const type of ['keydown','keyup']) window.addEventListener(type,e=>{
-  if (account.open) e.stopImmediatePropagation();
+account.querySelector('.dismiss').onclick=()=>account.close();
+for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
+  if(account.open)e.stopImmediatePropagation();
 },true);
 
-let accountVisit = 0;
-export async function openAccount() {
-  if (!account.open) account.showModal();
-  const visit = ++accountVisit;
-  const active = () => account.open && visit === accountVisit;
-  const status = account.querySelector('[role=status]'), action = account.querySelector('.main');
-  status.textContent = 'Checking your session…';
-  action.hidden = true;
-  try {
-    const auth = await connect();
-    if (!active()) return;
-    let attempt = 0, timer;
-    const show = user => {
-      if (!active()) return;
-      ++attempt;
-      clearTimeout(timer);
-      const signed = user && !user.isAnonymous;
-      status.textContent = signed ? 'Signed in · '+(user.email || user.displayName || 'Pocket player') : 'Playing as a guest';
-      action.hidden = action.disabled = false;
-      action.textContent = signed ? 'Sign out of Pocket games' : 'Continue with Google';
-      action.onclick = async () => {
-        const id = ++attempt;
-        action.disabled = true;
-        status.textContent = signed ? 'Signing out…' : 'Choose your account in the Google window, then return here.';
-        // Safari may suspend the opener or lose the popup-close event. Keep
-        // the auth observer alive so a late successful login still wins.
-        timer = setTimeout(() => {
-          if (active() && id === attempt) {
-            status.textContent = 'Still waiting. Finish in the other window or tap again to retry.';
-            action.disabled = false;
+let accountVisit=0, stopVisit;
+export async function openAccount(){
+  if(!account.open)account.showModal();
+  stopVisit?.();
+  const visit=++accountVisit;
+  const active=()=>account.open && visit===accountVisit;
+  const status=account.querySelector('[role=status]');
+  const [google,github,logout]=account.querySelectorAll('.providers button');
+  const busy=value=>{for(const b of [google,github,logout])b.disabled=value;};
+  status.textContent='Checking your session…';
+  google.hidden=github.hidden=logout.hidden=true;
+  let attempt=0,timer,off;
+  const close=()=>{
+    clearTimeout(timer);off?.();
+    account.removeEventListener('close',close);
+    if(stopVisit===close)stopVisit=null;
+  };
+  stopVisit=close;
+  account.addEventListener('close',close);
+  try{
+    const auth=await connect();
+    if(!active())return;
+    const show=user=>{
+      if(!active())return;
+      ++attempt;clearTimeout(timer);busy(false);
+      const signed=!!user && !user.isAnonymous;
+      const ids=new Set(user?.providerData?.map(p=>p.providerId));
+      const methods=[ids.has('google.com')?'Google':'',ids.has('github.com')?'GitHub':''].filter(Boolean);
+      status.textContent=signed?'Signed in · '+(user.displayName || user.email || 'Pocket player')+
+        (methods.length?' · '+methods.join(' + '):''):'Playing as a guest';
+      google.hidden=signed && ids.has('google.com');
+      github.hidden=signed && ids.has('github.com');
+      logout.hidden=!signed;
+      google.textContent=signed?'Link Google':'Continue with Google';
+      github.textContent=signed?'Link GitHub':'Continue with GitHub';
+      logout.textContent='Sign out of Pocket Games';
+      const run=async method=>{
+        if(!active() || user!==auth.currentUser)return show(auth.currentUser);
+        const id=++attempt;
+        busy(true);
+        status.textContent=method?'Finish in the '+method+' window, then return here.':'Signing out…';
+        timer=setTimeout(()=>{
+          if(active() && id===attempt){
+            status.textContent='Still waiting. Finish in the other window or tap again to retry.';
+            busy(false);
           }
         },45000);
-        try {
-          if (signed) await auth.signOut();
-          else {
-            const provider = new window.firebase.auth.GoogleAuthProvider();
-            provider.setCustomParameters({prompt:'select_account'});
-            await auth.signInWithPopup(provider);
+        try{
+          if(!method)await auth.signOut();
+          else{
+            const sdk=window.firebase.auth;
+            const provider=method==='Google'?new sdk.GoogleAuthProvider():new sdk.GithubAuthProvider();
+            if(method==='Google')provider.setCustomParameters({prompt:'select_account'});
+            // Stay on the initiating tap for Safari. Never merge two UIDs
+            // based on an email address, or expose a provider token to chat.
+            if(signed)await user.linkWithPopup(provider);
+            else await auth.signInWithPopup(provider);
           }
-          if (active() && id === attempt) show(auth.currentUser);
-        } catch(e) {
-          if (active() && id === attempt) {
+          // Linking may leave the UID unchanged, so refresh the provider list
+          // even when Firebase does not fire another auth state event.
+          if(active() && id===attempt)show(auth.currentUser);
+        }catch(e){
+          if(active() && id===attempt){
             clearTimeout(timer);
-            status.textContent = errorText(e);
-            action.disabled = false;
+            if(auth.currentUser!==user)return show(auth.currentUser);
+            status.textContent=errorText(e);
+            busy(false);
           }
         }
       };
+      google.onclick=()=>run('Google');
+      github.onclick=()=>run('GitHub');
+      logout.onclick=()=>run(null);
     };
-    const off = auth.onAuthStateChanged(show);
-    account.addEventListener('close',()=>{ clearTimeout(timer); off(); },{once:true});
-  } catch(e) {
-    if (!active()) return;
-    status.textContent = errorText(e);
-    action.hidden = action.disabled = false;
-    action.textContent = 'Retry';
-    action.onclick = openAccount;
+    off=auth.onAuthStateChanged(show);
+  }catch(e){
+    if(!active())return;
+    status.textContent=errorText(e);
+    google.hidden=google.disabled=false;
+    google.textContent='Retry';
+    google.onclick=openAccount;
   }
 }
 
@@ -205,6 +267,7 @@ export function openLobby(host) {
     <p role="status"></p></section>`;
   const join = find('.main'), status = find('[role=status]');
   find('.login').onclick = openAccount;
+  refreshAccountLabels();
   async function start() {
     join.disabled = true;
     status.textContent = '';
