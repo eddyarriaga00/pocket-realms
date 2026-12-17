@@ -1,17 +1,28 @@
-/* Lantern Coast. The horizon is kept clear between the wordmark and status rail. */
+/* Keep the eclipsed sun above the wordmark on portrait displays. */
 #boot{
-  background:linear-gradient(180deg,#07122b55,transparent 43%,transparent 65%,#08122fde 90%,#09132f),url('../icons/lantern-coast.svg') center/cover #101d42;
+  --art:url('../icons/eclipse/cover.webp');
+  background:linear-gradient(180deg,#09132112 22%,#07111fc4 36%,transparent 54%,#07101adb 88%,#050b12),var(--art) 52% center/cover #101821;
 }
-#boot .bmid{position:absolute;top:calc(env(safe-area-inset-top) + 12%);transform:none;gap:10px}
+#boot[data-scene=ward]{--art:url('../icons/eclipse/supper.webp')}
+#boot[data-scene=ward] .bmid{top:calc(env(safe-area-inset-top) + 6%)}
+#boot[data-scene=academy]{--art:url('../icons/eclipse/academy.webp')}
+#boot[data-scene=coast]{--art:url('../icons/lantern-coast.svg')}
+#boot .bmid{position:absolute;top:calc(env(safe-area-inset-top) + 32%);transform:none;gap:8px}
 #boot h1,#start .logo h1{font-family:Georgia,'Iowan Old Style',serif;font-size:clamp(37px,10.7vw,78px);font-weight:600;letter-spacing:-.055em;text-shadow:0 3px 5px #0a133d88,0 8px 30px #0c1435}
 #boot h1 em,#start .logo h1 em{font-weight:400;color:#a9f9ed;letter-spacing:-.065em;padding-right:.09em}
 #boot .edition,#start .logo p{font:700 clamp(10px,2.7vw,12px)/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.3em;color:#ffe9c1;text-shadow:0 1px 8px #172446;margin:4px 0}
-#boot .journey{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 11%);width:min(410px,82%);padding:14px 18px 16px;border:1px solid #b6dfff42;border-radius:18px;background:#0b1736eb;box-shadow:0 8px 32px #0c132955;box-sizing:border-box}
+#boot h1 em{color:#ffdfaa}
+#boot .orn:after{border-color:#ffebc2;box-shadow:0 0 14px #ffc688}
+#boot .journey{position:absolute;bottom:calc(env(safe-area-inset-bottom) + max(60px,9%));width:min(410px,85%);padding:15px 18px 17px;border:1px solid #c19964;border-radius:6px;background:linear-gradient(105deg,#172833f5,#0b121cf5);box-shadow:0 8px 32px #05070bdd,inset 0 0 0 3px #0d1721;box-sizing:border-box}
+#boot.failed .bbar,#boot.failed .btip{display:none}
+#boot #slowHero,#boot #bootRetry:not([hidden]){position:static;display:block;margin:14px auto 0;width:100%;min-height:44px;border-radius:5px;background:#f5d8a4;color:#211809;border:1px solid #ffeac7}
+#boot #slowHero[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#boot .bbar i{transition:none!important}}
 #boot .journey header{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #boot #bootMsg{font:600 12px system-ui;letter-spacing:.025em;text-transform:none;color:#fff}
-#boot #bootPct{font:700 13px ui-monospace,monospace;color:#8df5da}
-#boot .bbar{height:6px;width:100%;background:#354166;margin:11px 0 0;border-radius:8px}
-#boot .bbar i{background:linear-gradient(90deg,#8464f9,#75edff 72%,#befff1);border-radius:8px;transition:width .16s}
+#boot #bootPct{font:700 13px ui-monospace,monospace;color:#ffdc9f}
+#boot .bbar{height:4px;width:100%;background:#445058;margin:11px 0 0;border-radius:8px}
+#boot .bbar i{background:linear-gradient(90deg,#ad7042,#edbb72 72%,#fff4cf);box-shadow:0 0 9px #ffa84044;border-radius:8px;transition:width .16s}
 #boot .bbar i:after{background:#ffecbd;box-shadow:0 0 11px #ffd697}
 #boot .btip{bottom:calc(env(safe-area-inset-bottom) + 2.6%);max-width:580px;margin:auto;font:500 12px/1.45 system-ui;color:#edf2ff}
 #boot .bmotes{pointer-events:none}
@@ -120,16 +131,5 @@ body.portrait-stage{
 /* Match the visible area before the gameplay viewport listener starts. */
 @supports (height: 100dvh) {
   body.r3d #start.on { height: var(--app-h, 100dvh); }
-}
-#bootRetry:not([hidden]) {
-  display: block;
-  min-height: 44px;
-  width: 100%;
-  margin-top: 14px;
-  border: 1px solid #bcfff0;
-  border-radius: 22px;
-  color: #101c34;
-  background: #a5f5e3;
-  font: 700 15px system-ui, sans-serif;
 }
 #bootRetry[hidden] {display:none}

@@ -7524,7 +7524,11 @@ const G3 = {
   } };
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
-{ const tips = ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
+{ const scene = $('#boot').dataset.scene;
+  const tips = scene === 'forest' ? ['Drag on the right to look around the forest.', 'Double-tap the right side to look ahead.']
+    : scene === 'ward' ? ['Your birthday can wait. Choose when to move on in the story.', 'Drag on the right to look around Arlen Ward.']
+    : scene === 'academy' ? ['Look in your journal to follow your field assignments.', 'Green map borders protect you from roaming monsters.']
+    : ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
   $('#bootTip').textContent = tips[(Math.random() * tips.length) | 0]; }
 $('#slowHero').onclick = () => { BOOT.skip = true; };
 function bootTick() {
@@ -7538,7 +7542,7 @@ function bootTick() {
   const ready = !!r3 && (BOOT.frames >= 3 || BOOT.skip);
   // Milestones, not a byte count. Never start play without a renderer.
   const goal = ready ? 100 : !r3 ? 20 : hero ? 94 : 45 + Math.round(40*lp);
-  const prologue=!had||onForestPath();
+  const prologue=el.dataset.scene !== 'coast';
   const m=ready?'Ready to explore':!r3?(prologue?'Preparing Eclipse':'Preparing the islands'):
     hero?(prologue?'Lighting the road':'Lighting the coast'):'Loading your hero';
   if (msg.textContent !== m) msg.textContent = m;

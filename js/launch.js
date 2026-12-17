@@ -52,7 +52,6 @@ const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
     } catch {}
   }
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
 // settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
 // joystick size and visibility (%), and mouse look (pointer lock) on a computer

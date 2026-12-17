@@ -13,6 +13,19 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// A first visit may fetch styles before the worker takes control.
+window.addEventListener('error', event => {
+  const link = event.target;
+  if (!(link instanceof HTMLLinkElement) || link.rel !== 'stylesheet' || link.dataset.retried) return;
+  const url = new URL(link.href);
+  if (url.origin !== location.origin || navigator.serviceWorker?.controller) return;
+  link.dataset.retried = '1';
+  url.searchParams.set('retry','1');
+  setTimeout(() => { if (link.isConnected) link.href = url.href; }, 300);
+}, true);
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
@@ -64,8 +77,8 @@
     <header><span id="bootMsg">Opening your save</span><span id="bootPct" aria-hidden="true">…</span></header>
     <div class="bbar" role="progressbar" aria-labelledby="bootMsg" aria-valuemin="0" aria-valuemax="100"><i id="bootFill"></i></div>
     <button hidden id="bootRetry" type="button">Reload game</button>
+    <button hidden id="slowHero">Play while the hero loads</button>
   </div>
-  <button hidden id="slowHero">Play while the hero loads</button>
   <p class="btip" id="bootTip"></p>
 </div>
 <canvas id="ui"></canvas>
@@ -336,6 +349,9 @@ if (window === top && matchMedia('(pointer: fine)').matches) {
       return result;
     } catch (error) {
       console.error(failure, error);
+      const boot = document.getElementById('boot');
+      boot.style.display = '';
+      boot.classList.add('failed');
       message.textContent = failure;
       document.getElementById('bootPct').textContent = '';
       retry.hidden = false;

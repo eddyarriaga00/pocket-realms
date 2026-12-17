@@ -6,7 +6,20 @@ import { unlock, isMuted, setMuted } from './audio.js';
 const $ = s => document.querySelector(s);
 const portrait = (id,save) => heroIcon(id,save?heroAge(save.stats?.lostForest):12);
 const slotLabel = i => 'Slot 0' + i;
-const stats = d => d.stats?.lostForest?.campaign&&!d.stats.lostForest.done ? (d.stats.lostForest.step>=9?'Arlen years':'Lost Forest')+' · Age '+d.stats.lostForest.age : 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+const places = {forest:'The Lost Forest', ward:'Arlen Ward', academy:'Aetheris', coast:'The Lantern Coast'};
+function chapterFor(save) {
+  if (!save) return 'forest';
+  const f = save.stats?.lostForest;
+  if (!f || f.away) return 'coast';
+  if (f.done) return f.campaign && (save.floor || 1) === 1 ? 'academy' : 'coast';
+  // The last forest conversation runs on step nine, before moving into the ward.
+  return f.step > 9 || (f.step === 9 && f.line == null) ? 'ward' : 'forest';
+}
+function stats(d) {
+  const scene = chapterFor(d);
+  if (scene === 'ward' || scene === 'forest') return places[scene] + ' · Age ' + heroAge(d.stats.lostForest);
+  return 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+}
 
 function decodeSave(code) {
   if (!code.startsWith('PR1:') || code.length > 16e6) throw Error();
@@ -68,11 +81,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       avatar = draft?.avatar || hero(saved);
       input.value = saved?.name || draft?.name || '';
       $('#coverHero').src = portrait(avatar,saved);
-      $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? floors[saved.floor || 1]?.name || 'The coast' : 'Prologue');
-      const inForest=saved?.stats?.lostForest&&!saved.stats.lostForest.done&&!saved.stats.lostForest.away;
-      menu.classList.toggle('eclipse',!saved||inForest);
-      $('#landing header small').textContent=!saved||inForest?'Eclipse':'The Lantern Coast';
-      if(inForest)$('#chapter').textContent=slotLabel(i)+ (saved.stats.lostForest.step>=9?'  ✦  Eclipse · Aozora':'  ✦  Eclipse · Lost Forest');
+      const scene = chapterFor(saved);
+      const eclipse = scene !== 'coast';
+      menu.classList.toggle('eclipse', eclipse);
+      $('#landing header small').textContent = eclipse ? 'Eclipse' : 'The Lantern Coast';
+      const chapter = eclipse ? places[scene] : floors[saved.floor || 1]?.name || 'The coast';
+      $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? chapter : 'Prologue');
       $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Lost Forest';
       $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Age 12 · Find your way home before the bell rings.';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
@@ -138,7 +152,10 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       } catch {}
       input.blur();
       menu.classList.remove('on');
-      $('#bootMsg').textContent = menu.classList.contains('eclipse')?'Entering the Lost Forest':'Preparing the islands';
+      const scene = chapterFor(saved), place = places[scene];
+      $('#boot').dataset.scene = scene;
+      $('#boot .edition').textContent = place;
+      $('#bootMsg').textContent = 'Opening ' + place;
       $('#boot').style.display = '';
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(choice)));
     }

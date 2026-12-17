@@ -8,6 +8,7 @@ const worker=readFileSync(require.resolve('../sw.js'),'utf8');
 (async()=>{
   const browser=await engine.launch();
   let fault='',version=1,hits=0,offline=false;
+  let failing='', attempts=0, status=503;
   const server=createServer((req,res)=>{
     if(offline)return req.socket.destroy();
     res.setHeader('Cache-Control','no-store');
@@ -19,6 +20,10 @@ const worker=readFileSync(require.resolve('../sw.js'),'utf8');
     if(req.url==='/game/'){
       res.setHeader('Content-Type','text/html');
       return res.end('<!doctype html><title>Cache test</title>');
+    }
+    if(req.url === failing && (++attempts === 1 || !req.url.includes('late'))){
+      res.writeHead(status);
+      return res.end('unavailable');
     }
     if(req.url.startsWith('/game/models/'))hits++;
     if(req.headers.range)res.writeHead(206,{'Content-Range':'bytes 0-0/2'});
@@ -52,6 +57,16 @@ const worker=readFileSync(require.resolve('../sw.js'),'utf8');
           assert.deepEqual(await get('models/car.glb',true),[206,'2']);
           assert.deepEqual(await get('js/game.js'),[200,'2']);
           await page.waitForFunction(async()=>(await (await caches.match('js/game.js'))?.text())==='2');
+          for(const path of ['js/late.js','css/late.css','js/vendor/late.js','js/game.js','js/missing.js']){
+            failing='/game/'+path;attempts=0;
+            const missing=path.includes('missing');
+            assert.deepEqual(await get(path),missing?[503,'unavailable']:[200,'2']);
+            assert.equal(attempts,2);
+          }
+          status=404;attempts=0;
+          assert.deepEqual(await get('js/missing.js'),[404,'unavailable']);
+          assert.equal(attempts,1);
+          failing='';
           const cast=['models/eclipse/knight.glb','models/eclipse/oath.glb','icons/eclipse/age-12-3.webp','icons/eclipse/age-12-3-face.webp'];
           await page.evaluate(async paths=>{
             const assets=await caches.open('pocketrealms-assets-v1');

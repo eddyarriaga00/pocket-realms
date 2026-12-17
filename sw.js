@@ -7,7 +7,7 @@ const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textu
 // portrait refresh. Keep the previous asset until its replacement is stored.
 const CAST = /\/(?:models\/eclipse\/(?:knight|oath)\.glb|icons\/eclipse\/(?:age-(?:12|15|16|17|18)-[1-6](?:-face)?|speaker-[a-z]+)\.webp)$/;
 const CAST_REVISION = 'mantle-51';
-const CACHE = 'pocketrealms-v325';
+const CACHE = 'pocketrealms-v326';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -38,6 +38,22 @@ function remember(event, response, existing, key=event.request, previous) {
   })());
 }
 
+// A transient gateway error on a single imported module breaks the whole graph.
+// Retry only same-origin code, once, before the browser records a failed import.
+async function fetchCode(req, download) {
+  let response = await download();
+  const transient = r => [502,503,504].includes(r.status);
+  if (!transient(response) || !/\.(js|css)$/.test(new URL(req.url).pathname)) return response;
+  if (!response.headers.has('Retry-After')) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    if (!req.signal.aborted) response = await download();
+  }
+  if (transient(response)) {
+    try { return await caches.match(req) || response; } catch { /* storage blocked */ }
+  }
+  return response;
+}
+
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
@@ -53,7 +69,7 @@ async function asset(event) {
   } catch { /* Fall through to the network. */ }
   let response;
   try {
-    response = await fetch(req, cast ? {cache:'no-cache'} : undefined);
+    response = await fetchCode(req, () => fetch(req, cast ? {cache:'no-cache'} : undefined));
   } catch (error) {
     if (previous) return (await cache.match(previous)) || Response.error();
     throw error;
@@ -68,7 +84,7 @@ async function networkFirst(event, own) {
   try {
     // A media seek must carry its original Range header to the server.
     response = own && !req.headers.has('range')
-      ? await fetch(req.url, {cache:'no-cache', credentials:'same-origin'})
+      ? await fetchCode(req, () => fetch(req.url, {cache:'no-cache', credentials:'same-origin'}))
       : await fetch(req);
   } catch {
     try { return await caches.match(req, {ignoreSearch:true}) || Response.error(); }
