@@ -40,6 +40,7 @@ import { initEats, DISHES } from './eats.js';
 import { initLife } from './life.js';
 import { initBrawl } from './brawl.js';
 import { initCuts } from './cutscene.js';
+import { openingRecord, bramMemory } from './prologue.js';
 import { initSkills } from './skills.js';
 import { initSkate } from './skate.js';
 import { initBonds } from './bonds.js';
@@ -681,7 +682,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -3778,7 +3779,11 @@ function cinePages(t) { // sentences, two or three to a page
 }
 function cineStart(n, q, st) {
   if (!r3 || !q || !q.ch) return false; if (st !== 'offer' && st !== 'ready') return false;
-  cine = { n, q, st, pages: cinePages(st === 'offer' ? q.offer : q.done), i: 0, k: 0, margin: false };
+  let speech=st==='offer'?q.offer:q.done;
+  if(st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
+    speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
+  if(st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
+  cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `THE LONG DIVE · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
@@ -5232,7 +5237,9 @@ const J_PAGES = {
           : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' on this floor' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
-    if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
+    const arrival=openingRecord(P.stats.opening);
+    if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
+    else if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
     for (const q of done.slice().reverse()) { const note = (P.stats.jn || {})[q.id] || '';
       h += `${q.ch % 10 === 0 || q === done[done.length - 1] ? `<h5 class="jact">${ACT_NAMES[Math.ceil(q.ch / 10)]}</h5>` : ''}<article class="jentry"><h3>${q.ch}. ${q.title}</h3><p>${jesc(q.beat)}</p><p class="jmargin">✦ ${jesc(q.sys)}</p>
         ${jNoteOpen === q.id ? `<textarea class="jwrite" data-jn="${q.id}" maxlength="400" placeholder="Write your own thoughts here…">${jesc(note)}</textarea><button class="jbtn small" data-jnclose>Done writing</button>` : note ? `<p class="jmine" data-jnopen="${q.id}">✎ ${jesc(note)}</p>` : `<button class="jbtn small ghost" data-jnopen="${q.id}">✎ Add your own note</button>`}</article>`; }
@@ -6813,30 +6820,43 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
 function beginJourney() {
   renderInv(); renderQuest();
   const go = () => {
-    started = true; startAt = performance.now(); document.body.classList.add('playing'); festGift(); SOC.daily(); save();
-    if (!nq().done.s1 && !nq().on.s1) {
-      introPending = true;
-      setTimeout(() => {
-        introPending = false;
-        const n = npcs.find(n => n.id === 'ilsa');
-        if (n && started && !talkNpc && !CUTS.on && !overlayOpen() && !P.dead && dist(n, P) < 160) {
-          P.face = faceAngle(Math.atan2(n.y - P.y, n.x - P.x));
-          openTalk(n);
-        }
-      }, had || FLOOR !== 1 || QS.has('nodive') ? 1600 : 9800);
+    started = true; startAt = performance.now(); document.body.classList.add('playing');
+    const ilsa=npcs.find(n=>n.id==='ilsa');
+    const first=FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
+    const opening=first && !QS.has('nodive') && !QS.has('boss') &&
+      (!had || P.stats.opening?.done===false);
+    if(opening)P.stats.opening ||= {page:0,done:false};
+    festGift(); SOC.daily(); save(); updateScore();
+    function meet(){
+      introPending=false;
+      if(started && !talkNpc && !CUTS.on && !overlayOpen() && !P.dead && dist(ilsa,P)<160){
+        P.angle=Math.atan2(ilsa.y-P.y,ilsa.x-P.x);
+        P.face=faceAngle(P.angle);
+        openTalk(ilsa);
+      }
     }
-    music(clock.night ? 'night' : 'day');
-    if (!had && FLOOR === 1 && !QS.has('nodive')) { // the prologue: the story's first three lines, between letterbox bars
-      document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 9000);
-      banner('THE LONG DIVE · PROLOGUE', 'TEN THOUSAND DIVERS', 'One tower. One hundred floors. On launch night the exit went grey.', '', 3200);
-      banner('FORTY DAYS LATER', 'ONE MORE WAKES', 'Nobody has woken on Floor 1 in forty days. You are not on the list.', '', 3200);
-      setTimeout(() => { chat('✦ Margin', 'Hero 10,001 found. Record incomplete. Begin.', 'sys'); toast('✦ “Hero 10,001 found. Record incomplete. Begin.”', 5000); }, 9800);
+    if(first){
+      introPending=true;
+      if(opening){
+        releaseControls();
+        P.angle=Math.atan2(ilsa.y-P.y,ilsa.x-P.x);
+        cutPlay('opening',{ilsa,save,after:parcel=>{
+          if(parcel.item==='bandage')pack('bandage',parcel.n);
+          else give(parcel.item,parcel.n,P.x,P.y,true,true);
+          if(parcel.item==='wood')give('stone',3,P.x,P.y,true,true);
+          renderInv();save(true);resetTiming();
+          chat('✦ Margin','Diver 10,001 · '+parcel.detail+' · Open Backpack to check your supplies.','sys');
+          meet();
+        }});
+        return;
+      }
+      setTimeout(meet,1600);
     }
     banner('FLOOR ' + FLOOR, FLOORS[FLOOR].name.toUpperCase(), had ? `Welcome back, ${P.name}.` : FLOOR === 1 ? 'The isle of the Hollow · light a fire before dark' : FLOORS[FLOOR].sub, '', 3400);
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
   };
-  const calm = interrupted || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
+  const calm = interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
   if (calm) go(); else dive(go);
   if (QS.has('boss')) summonBoss();
 }

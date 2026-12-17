@@ -11,11 +11,12 @@ const HERO_LINES = { // what your hero says in a scene, by their character
   5: { taunt: 'Walk away. This is your last chance.', home: 'A place to rest. Thank you, city.', city: 'Breathe. A new start.', clear: 'It is over. Go home.' },
   6: { taunt: 'The night is young. You are not.', home: 'Dark curtains. Perfect.', city: 'Neon and shadows. My kind of town.', clear: 'Embers remember.' },
 };
+import { openPrologue } from './prologue.js';
 export function initCuts(api) {
   const { P, $, sfx, babble, hold, heroName, settings = {} } = api;
   document.body.insertAdjacentHTML('beforeend', '<div id="cutUI" aria-live="polite"><div id="cutTitle"><small></small><b></b><span></span></div><div id="cutSub"><b></b><span></span></div><button id="cutTap" aria-label="Next"></button><button id="cutSkip">Skip ››</button></div>');
   const ui = $('#cutUI'), sub = $('#cutSub'), title = $('#cutTitle');
-  let cut = null;
+  let cut = null, opening=null;
   const line = kind => (HERO_LINES[P.look.avatar | 0] || HERO_LINES[1])[kind];
   /* ---------- the scenes ---------- */
   const SCENES = {
@@ -48,7 +49,19 @@ export function initCuts(api) {
   function step(e, to, dt, stop) { if (!e || !to) return; const d = Math.hypot(to.x - e.x, to.y - e.y); if (d > stop) { e.x += (to.x - e.x) / d * 26 * dt; e.y += (to.y - e.y) / d * 26 * dt; } e.ang = Math.atan2(to.y - e.y, to.x - e.x); }
   /* ---------- running a scene ---------- */
   function play(id, ctx = {}) {
-    if (cut || !SCENES[id]) return false;
+    if(cut || opening)return false;
+    if(id==='opening'){
+      hold(true);
+      document.body.classList.add('cut');
+      opening=openPrologue({...api,ilsa:ctx.ilsa,save:ctx.save,finish:parcel=>{
+        opening=null;
+        document.body.classList.remove('cut');
+        hold(false);
+        ctx.after(parcel);
+      }});
+      return true;
+    }
+    if(!SCENES[id])return false;
     const c = { hero: P, ...ctx }; if (!c.ahead) { const a = P.angle || 0; c.ahead = { x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40 }; }
     const shots = SCENES[id](c).map(s => ({ ...s, dur: Math.max(s.dur, s.line ? 1 + s.line.text.length / 24 : 0) * (s.line && settings.longMessages ? 2 : 1) }));
     cut = { id, c, shots, i: -1, t: 0, k: 0, typed: 0 }; hold(true); document.body.classList.add('cut'); sfx('dash'); next(); return true;
@@ -67,6 +80,7 @@ export function initCuts(api) {
   }
   function actor(k) { const c = cut && cut.c; return c ? c[k] || null : null; }
   function tick(dt) {
+    if(opening)return opening.tick(dt);
     const c = cut; if (!c) return; const s = c.shots[c.i]; if (!s) return; c.t += dt;
     if (s.act) s.act(Math.min(1, c.t / s.dur), dt);
     if (s.line) { const n = s.line.text.length, was = Math.floor(c.typed); c.typed = settings.instant ? n : Math.min(n, c.typed + dt * 40); if (Math.floor(c.typed) !== was) { sub.querySelector('span').textContent = s.line.text.slice(0, Math.floor(c.typed)); if (was % 6 === 0 && s.line.who) babble(s.line.v || (s.line.who === heroName() ? 330 : 240)); } }
@@ -75,11 +89,12 @@ export function initCuts(api) {
   function tap() { const c = cut; if (!c) return; const s = c.shots[c.i]; if (s && s.line && c.typed < s.line.text.length) { c.typed = s.line.text.length; sub.querySelector('span').textContent = s.line.text; return; } next(); }
   $('#cutTap').addEventListener('click', e => { e.stopPropagation(); tap(); });
   $('#cutSkip').addEventListener('click', e => { e.stopPropagation(); sfx('ui'); end(); });
-  addEventListener('keydown', e => { if (!cut) return; if (e.code === 'Escape') { end(); e.preventDefault(); } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ') { tap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('keydown', e => { if(opening)return opening.key(e); if (!cut) return; if (e.code === 'Escape') { end(); e.preventDefault(); } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ') { tap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   function view() {
+    if(opening)return opening.view();
     const c = cut; if (!c) return null; const s = c.shots[c.i]; if (!s) return null; const A = actor(s.a), B = actor(s.b); if (!A || !B) return null;
     const big = o => o === P ? 1 : o.wb ? 3.2 : o.gang && o.ty === 'boss' ? 1.18 : o.big ? 2 : 1;
     return { cam: s.cam, side: s.side || 1, u: Math.min(1, c.t / s.dur), id: c.id + c.i, A: { x: A.x, y: A.y, h: A.x === undefined ? 1 : big(A) }, B: { x: B.x, y: B.y, h: big(B) } };
   }
-  return { play, tick, view, end, get on() { return !!cut; }, get id() { return cut && cut.id; } };
+  return { play, tick, view, end, get on() { return !!(cut || opening); }, get id() { return opening?'opening':cut && cut.id; } };
 }
