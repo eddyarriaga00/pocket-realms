@@ -158,6 +158,8 @@ elif kind=='snowhare':
         egg(.077*s,-.125,.466,.042,.04,.131,fur,s*.24)
         egg(.078*s,-.156,.465,.026,.016,.109,ear,s*.24)
         egg(.101*s,-.126,.567,.024,.026,.041,umber,s*.24)
+elif kind=='footway':
+    exec(Path('tools/realm/footway.py').read_text())
 elif kind=='measure':
     exec(Path('tools/realm/measure.py').read_text())
 elif kind=='lanework':

@@ -5,56 +5,118 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {stations} from '../eclipse/winter.js';
 import {landmarks,borough} from '../eclipse/forest.js';
 
-// A single batch drapes paving over the actual height field, including the
-// uneven forest approach. Leave gaps and moss on the older trail.
-function paving(terrain,city){
+// Share the small Blender kit between the two districts. The original box
+// profile stays usable if this extra file is unavailable on an offline visit.
+let stones;
+function footway(){
+  return stones??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/footway.glb',import.meta.url).href)
+    .then(({scene})=>{
+      const kit={};
+      for(const name of ['Fieldstone','Dressed','Waystar','Bellstar']){
+        const g=scene.getObjectByName(name).geometry;
+        if(name==='Fieldstone'||name==='Dressed'){
+          const p=g.attributes.position,uv=new Float32Array(p.count*2);
+          for(let i=0;i<p.count;i++){
+            uv[i*2]=p.getX(i)+.5;
+            uv[i*2+1]=p.getZ(i)+.5+p.getY(i);
+          }
+          g.setAttribute('uv',new T.BufferAttribute(uv,2));
+        }
+        kit[name]=g;
+      }
+      return kit;
+    }).catch(()=>{stones=null;return null});
+}
+
+function paving(terrain,city,kit){
   const columns=city?7:3,rows=city?31:34;
-  const tiles=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.95,map:swatch(city?'flags':'lichen')}),columns*rows+(city?0:15));
+  const name=city?'Dressed':'Fieldstone';
+  const geo=kit?.[name]||new T.BoxGeometry(1,.155,1).translate(0,-.0775,0);
+  const tiles=new T.InstancedMesh(geo,new T.MeshStandardMaterial({
+    roughness:city ? .78:.96,vertexColors:!!kit,map:swatch(city?'flags':'lichen')
+  }),columns*rows+(city?0:Object.keys(stations).length*3));
+  tiles.name=name;
+  tiles.receiveShadow=true;
+  const group=new T.Group();
+  group.userData.path=true;
+  group.add(tiles);
+  const stars=city&&kit&&new T.InstancedMesh(kit.Waystar,new T.MeshPhongMaterial({
+    vertexColors:true,shininess:31,specular:0x74532b
+  }),6);
+  if(stars){
+    stars.name='Arlen waystars';stars.receiveShadow=true;group.add(stars);
+  }
   const stone=new T.Object3D(),color=new T.Color();
-  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
-    const n=j*columns+i,v=Math.sin(n*792.41),x=(city?416.5:440.5)+(i-(columns-1)/2)*.68+(j%2)*.16,z=(city?192.6:202)+j*.51;
-    stone.position.set(x,terrain(x*16,z*16)-.05,z);
-    stone.scale.set(.65+v*.025,.18,city?.48:.37+v*.09);
-    // Orient the top to the slope instead of burying one edge in a hill.
+  // Pitch and roll stay in world space when a stone turns end for end.
+  function set(n,x,z,w,d,angle,tint,shade){
     const dx=terrain((x+.3)*16,z*16)-terrain((x-.3)*16,z*16);
     const dz=terrain(x*16,(z+.22)*16)-terrain(x*16,(z-.22)*16);
-    stone.rotation.set(-Math.atan(dz/.44),v*(city?.035:.15)+(j%2)*Math.PI,Math.atan(dx/.6),'ZXY');
+    stone.position.set(x,terrain(x*16,z*16)+(city ? .038:.032),z);
+    stone.scale.set(w,1,d);
+    stone.rotation.set(-Math.atan(dz/.44),angle,Math.atan(dx/.6),'ZXY');
     stone.updateMatrix();tiles.setMatrixAt(n,stone.matrix);
-    tiles.setColorAt(n,color.set(city?0xafa4a0:0xa19b84).multiplyScalar(.84+v*.16));
+    tiles.setColorAt(n,color.set(tint).multiplyScalar(shade));
   }
-  // Three worn stepping stones turn off the road at each work site.
+  const palette=city?[0xcbbcac,0xbeb7b6,0xc9b6aa,0xbfb2af]:[0xa2a693,0xb59e82,0x979487,0x999e87,0x9b9189];
+  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+    const n=j*columns+i,v=Math.sin(n*792.41);
+    const x=(city?416.5:440.5)+(i-(columns-1)/2)*.68+(j%2)*(city ? .17:.14);
+    const z=(city?192.6:202)+j*.51;
+    const edge=city&&(i===0||i===columns-1);
+    const tint=edge?0x687486:palette[(n*7+j*3+Math.round(v+1))%palette.length];
+    set(n,x,z,city ? .657:.66+v*.012,city ? .49:.456+v*.025,
+        v*(city ? .009:.072)+(n%2)*Math.PI,tint,.89+v*.11);
+    if(stars&&i===3&&j%5===2){
+      stone.scale.setScalar(1);stone.updateMatrix();
+      stars.setMatrixAt(Math.floor(j/5),stone.matrix);
+    }
+  }
   if(!city){
     let n=columns*rows;
     for(const [sx,sz] of Object.values(stations)){
       const side=Math.sign(sx-440.5);
       for(let j=0;j<3;j++){
         const x=440.5+side*(1.23+j*.42),z=sz+1.13+Math.sin(j*1.8)*.09;
-        stone.position.set(x,terrain(x*16,z*16)-.024,z);
-        stone.rotation.set(0,side*(j-1)*.21,0);
-        stone.scale.set(.36,.15,.53-j*.04);
-        stone.updateMatrix();tiles.setMatrixAt(n,stone.matrix);
-        tiles.setColorAt(n++,color.set(0xb3a387).multiplyScalar(.8+j*.08));
+        set(n++,x,z,.4,.53-j*.04,side*(j-1)*.21,0xb3a387,.82+j*.08);
       }
     }
   }
-  tiles.receiveShadow=true;
-  tiles.userData.path=true;
-  return tiles;
+  if(kit){
+    const blooms=new T.InstancedMesh(kit.Bellstar,new T.MeshLambertMaterial({
+      side:T.DoubleSide,vertexColors:true
+    }),city?24:48);
+    blooms.name='Bellstars';blooms.receiveShadow=true;
+    for(let i=0;i<blooms.count;i++){
+      const cluster=Math.floor(i/3),offset=i%3-1;
+      const side=cluster%2?1:-1;
+      const x=(city?416.5:440.5)+side*((city?2.61:1.25)+.115*Math.sin(i*3.71));
+      const z=(city?193.6:202.84)+cluster*(city?1.83:1.02)+offset*.18;
+      stone.position.set(x,terrain(x*16,z*16),z);
+      stone.rotation.set(0,i*2.4,0);
+      stone.scale.setScalar(1.18+.33*Math.cos(i*4.6));
+      stone.updateMatrix();blooms.setMatrixAt(i,stone.matrix);
+      blooms.setColorAt(i,color.set(city?0xffd688:i%3?0xffb7cf:0xfff6ff));
+    }
+    group.add(blooms);
+  }
+  return group;
 }
 // A low bed below the ward stones closes green slivers between joints.
 // Petals along the verge share a single geometry and material per district.
 function verge(terrain,city){
   const group=new T.Group();
   group.userData.path=true;
-  if(city){
-    const bed=new T.PlaneGeometry(4.58,15.7,7,32).rotateX(-Math.PI/2);
+  {
+    const bed=new T.PlaneGeometry(city?4.64:2.1,city?15.7:17.2,city?7:5,city?32:36).rotateX(-Math.PI/2);
     const p=bed.attributes.position;
     for(let i=0;i<p.count;i++){
-      const x=416.57+p.getX(i),z=200.27+p.getZ(i);
-      p.setXYZ(i,x,terrain(x*16,z*16)+.014,z);
+      const z=(city?200.27:210.42)+p.getZ(i);
+      const x=(city?416.58:440.57+.062*Math.sin(z*3.1))+p.getX(i);
+      p.setXYZ(i,x,terrain(x*16,z*16)+(city ? .012:.009),z);
+      if(!city)bed.attributes.uv.setXY(i,x*1.4,z*1.4);
     }
     bed.computeVertexNormals();
-    const joints=new T.Mesh(bed,new T.MeshLambertMaterial({color:0x50443f}));
+    const joints=new T.Mesh(bed,new T.MeshLambertMaterial({color:city?0x50443f:0x4f563e,map:city?null:swatch('lichen')}));
     joints.receiveShadow=true;
     group.add(joints);
   }
@@ -62,7 +124,7 @@ function verge(terrain,city){
   leaf.setAttribute('position',new T.Float32BufferAttribute([0,.04,-1,-.55,0,.11,0,.09,.28,.55,0,.11,0,.23,1],3));
   leaf.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);leaf.computeVertexNormals();
   const count=city?76:155;
-  const litter=new T.InstancedMesh(leaf,new T.MeshBasicMaterial({side:T.DoubleSide}),count);
+  const litter=new T.InstancedMesh(leaf,new T.MeshLambertMaterial({side:T.DoubleSide}),count);
   const obj=new T.Object3D(),col=new T.Color();
   let seed=city?197:607;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -70,18 +132,21 @@ function verge(terrain,city){
     const z=(city?193:202.5)+random()*(city?14:16.8);
     const edge=(i%2?1:-1)*(city?2.02:.88);
     const x=(city?416.5:440.5)+edge*(random()<.23?random():.86+.37*random());
-    obj.position.set(x,terrain(x*16,z*16)+.061,z);
+    obj.position.set(x,terrain(x*16,z*16)+(city ? .044:.039),z);
     obj.scale.setScalar(.026+.041*random());
     obj.rotation.y=random()*Math.PI*2;
     obj.updateMatrix();litter.setMatrixAt(i,obj.matrix);
     col.set(city?(i%2?0xda843d:0xbba147):(i%3?0xf199b4:0xffc2c8));
     litter.setColorAt(i,col.multiplyScalar(.46+.48*random()));
   }
+  litter.receiveShadow=true;
   group.add(litter);
   return group;
 }
 export async function forestSet(terrain,city=false,glowTex){
   const loader=new GLTFLoader().register(landmarkSurfaces);
+  let ready;
+  const kit=footway().then(parts=>ready=parts);
   const objects=await Promise.all((city?borough:landmarks).map(async ([name,x,z,w,d,turn])=>{
     const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+(name==='oath'?'?v=231':''),import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
@@ -109,7 +174,7 @@ export async function forestSet(terrain,city=false,glowTex){
       const suns=new T.Group();
       const sun=new T.Shape();
       for(let i=0;i<16;i++){
-        const r=i%2?.065:.13;
+        const r=i%2 ? .065:.13;
         const x=Math.sin(i*Math.PI/8)*r,y=Math.cos(i*Math.PI/8)*r;
         if(i)sun.lineTo(x,y);else sun.moveTo(x,y);
       }
@@ -123,13 +188,25 @@ export async function forestSet(terrain,city=false,glowTex){
       flame.scale.setScalar(1.9);
       scene.userData.flame=flame;
       scene.add(flame);
-      const pool=new T.Mesh(new T.PlaneGeometry(3,3),new T.MeshBasicMaterial({map:glowTex,color:0xffad52,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      const pool=new T.Mesh(new T.PlaneGeometry(3,3),new T.MeshBasicMaterial({map:glowTex,color:0xffad52,opacity:.52,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
       pool.rotation.x=-Math.PI/2;pool.position.y=.105;
       scene.userData.pool=pool;
       scene.add(pool);
     }
     return scene;
   }));
-  objects.push(paving(terrain,city),verge(terrain,city),district(terrain,city));
+  // A slow paving request must not delay the cottage or the lesson.
+  const path=new T.Group();
+  path.userData.path=true;
+  const initial=paving(terrain,city,ready);
+  path.add(initial);
+  if(!ready)kit.then(parts=>{
+    if(!parts)return;
+    path.add(paving(terrain,city,parts));
+    path.remove(initial);
+    const slab=initial.children[0];
+    slab.geometry.dispose();slab.material.dispose();slab.dispose();
+  });
+  objects.push(path,verge(terrain,city),district(terrain,city));
   return objects;
 }
