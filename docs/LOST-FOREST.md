@@ -58,3 +58,9 @@ The two encounters save into the current slot’s lostForest.iven and lostForest
 - Run `uv run --with 'mcp>=1,<2' tools/realm/studio.py build iven quill snowhare` for the three articulated Blender figures. The export joins components at their joint origins and bakes palette values into vertex colors. Each source keeps its separate editable pieces.
 - Run `uv run --with numpy --with pillow tools/realm/surfaces.py` for the six procedural WebP swatches. Surface IDs are the Blender material names in js/r3d/masonry.js.
 - The campaign loads figures as needed. The street and forest share materials. Paving follows the local ground slope. Each verge uses one instanced batch for leaves.
+
+## First term at Aetheris
+
+After the scholarship decision, Ilsa opens the first field assignment. **Forest lamp** and **Ward well** both accept it. **Not now** keeps the field book blank. The choice travels with the character in `lostForest.entry`. It changes the notebook, Bram’s account of the two pins and the message Pell uncovers. Older accepted assignments without an entry use the examination account. Quest IDs, counters, rewards and the requirements to advance remain the same.
+
+Run `node tools/term.cjs` with a base URL to exercise both choices on portrait screens and check persistence across reloads. The test seeds a separate browser profile, then uses the game’s registration dialogue. The two full routes in `tools/forest.cjs` cover the journey to that offer.

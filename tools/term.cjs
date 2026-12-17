@@ -1,0 +1,62 @@
+// Jump to the register in an isolated browser, then use the real dialogue,
+// acceptance, storage and chapter progression code on both portrait sizes.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch();
+ try{
+  for(const [entry,width,height] of [['lamp',320,568],['well',440,956]]){
+   const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+   p.setDefaultTimeout(18000);
+   const errors=[];
+   p.on('pageerror',e=>errors.push(e.message));
+   await p.route('**/game.js*',async route=>{
+     const r=await route.fetch();
+     await route.fulfill({response:r,body:await r.text()+`
+       window.termTest={
+         arrive(){
+           closeTalk();
+           const f=P.stats.lostForest={campaign:true,edition:1,done:true,college:true,age:18,step:21,score:100,seen:{farewell:'wrist',straggler:true},rescue:'bridge'};
+           applyForestArrival(f);
+         },
+         visit(id){
+           closeTalk();
+           const n=npcs.find(n=>n.id===id);
+           Object.assign(P,{x:n.x,y:n.y});
+           openTalk(n);
+         },
+         next(id){
+           delete nq().on[id];nq().done[id]=1;
+         },
+         read(){return [P.stats.lostForest.entry,!!nq().on.s1,questById.get('s3').sys]}
+       };`});
+   });
+   await require('./legacy-slot.cjs')(p);
+    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nodive');
+   await p.tap('#start.ready #tapGo');
+   await p.waitForSelector('body.scene');
+   await p.evaluate(()=>{termTest.arrive();termTest.visit('ilsa')});
+   await p.tap('#cineSkip');
+   await p.tap('#talkBtns [data-talk=bye]');
+   await p.waitForSelector('#talk.open',{state:'detached'});
+   assert.equal((await p.evaluate(()=>termTest.read()))[0],undefined);
+   await p.evaluate(()=>termTest.visit('ilsa'));
+   await p.tap('#cineSkip');
+   await p.waitForTimeout(350);
+   await p.screenshot({path:'/tmp/term-'+entry+'.png'});
+   await p.tap('#talkBtns [data-entry='+entry+']');
+   await p.waitForFunction(()=>termTest.read()[1]);
+   const expected=[entry,true,entry==='lamp'?'Two little tugs. Safe.':'The boy made it home.'];
+   assert.deepEqual(await p.evaluate(()=>termTest.read()),expected);
+   await p.reload();await p.tap('#start.ready #tapGo');
+   await p.waitForFunction(()=>window.__game&&JSON.parse(render_game_to_text()).started);
+   assert.deepEqual(await p.evaluate(()=>termTest.read()),expected);
+   await p.evaluate(()=>{termTest.next('s1');termTest.visit('bram')});
+   await p.waitForSelector('body.scene');
+   await p.tap('#cineSkip');
+   await p.waitForTimeout(360);
+   await p.screenshot({path:'/tmp/term-bram-'+entry+'.png'});
+   assert.deepEqual(errors,[]);
+   await p.close();console.log(entry,'passed');
+  }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

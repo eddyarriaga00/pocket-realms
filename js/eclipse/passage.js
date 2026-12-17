@@ -73,6 +73,8 @@ export function memories(f){
     m.shift&&'Amelia worked the night shift with me.',
     m.fee&&'My exam money fits in my boot.',
     (m.straggler||m.cart==='wait')&&'We left a light for the last child.',
+    f.entry==='lamp'&&'My first field entry is about the lamp Elias left by the road.',
+    f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'
   ].filter(Boolean);
   return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';

@@ -114,10 +114,11 @@ const engine = require('playwright')[process.env.BROWSER || 'webkit'];
           }
         };`});
     });
+    await require('./legacy-slot.cjs')(p);
     await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
     const tap = s=>p.locator(s).tap({timeout:9000});
     await p.waitForSelector('#start.ready');
-    await tap('#tapGo');await tap('#enter');
+    await tap('#tapGo');
     await p.waitForSelector('body.scene');
     await tap('#cineSkip');
     const shot = async name=>{if(process.env.SHOTS){await p.waitForTimeout(420);await p.screenshot({path:process.env.SHOTS+'/'+name+'.png'})}};

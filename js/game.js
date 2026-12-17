@@ -1,3 +1,4 @@
+import {termChapters} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {passage,awakening,memories,sealReady} from './eclipse/passage.js';
@@ -4060,12 +4061,12 @@ function cinePages(t) { // sentences, two or three to a page
 function cineStart(n, q, st) {
   if (!r3 || !q || !q.ch) return false; if (st !== 'offer' && st !== 'ready') return false;
   let speech=st==='offer'?q.offer:q.done;
-  if(st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
+  if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
-  if(st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
+  if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
-  if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `THE LONG DIVE · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
+  if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `${P.stats.lostForest?.college?'ECLIPSE':'THE LONG DIVE'} · CHAPTER ${q.ch}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
 function cineEnd() { if (!cine) return; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
@@ -4103,7 +4104,10 @@ function openTalk(n, trade = false) {
   sideTab = false; reply = false;
   $('#talk').scrollTop = 0;
   if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
-function closeTalk() { talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
+// The welcome scene can start across the square. Preserve the greeting
+// through tab changes until the player leaves the spot or closes it.
+let greetingOrigin=null;
+function closeTalk() { greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
 function drawTalkFace(n) {
   const extra = npcX(n);
@@ -4115,12 +4119,15 @@ function renderTalk() {
   if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = questState(q), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
-  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}</small>`;
+  const role=n.id==='ilsa'&&P.stats.lostForest?.college?'Aetheris · City registrar':n.role;
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${role}</small>`;
   $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? 'Chapter ' + q.ch + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
-  if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button><button data-talk="bye">Decide later</button>'; }
+  if(q?.id==='s1'&&st==='offer'&&P.stats.lostForest?.college){
+    $('#talkBtns').innerHTML='<button data-talk="accept" data-entry="lamp" class="go">Forest lamp</button><button data-talk="accept" data-entry="well" class="go">Ward well</button><button data-talk="bye">Not now</button>';
+  }else if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button><button data-talk="bye">Decide later</button>'; }
   else $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   const other = q?.ch ? sideQuest(n) : mainFor(n);
   const actions = $('#talkBtns');
@@ -4210,9 +4217,15 @@ $('#talk').addEventListener('click', e => {
   if (a === 'convo') { CV.open(n); return; }
   if (!q || shopOn || reply || nq().done[q.id] || $('#talkBtns').dataset.quest !== q.id) return;
   if (a === 'accept' && !nq().on[q.id]) {
+    if(q.id==='s1'&&P.stats.lostForest?.college){
+      const entry=b.dataset.entry;
+      if(entry!=='lamp'&&entry!=='well')return;
+      P.stats.lostForest.entry=entry;
+      applyForestArrival(P.stats.lostForest);
+    }
     const base = q.cnt ? q.cnt() : ['hunt','build','survive'].includes(q.t) ? jobCount(q) || 0 : 0;
     nq().on[q.id] = { base, ...(q.ask && { heard: {} }) };
-    sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`THE LONG DIVE · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
+    sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `Chapter ${q.ch}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`${P.stats.lostForest?.college?'ECLIPSE':'THE LONG DIVE'} · CHAPTER ${q.ch}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return; }
   const ending = a === 'endA' || a === 'endB';
   if ((q.choice ? ending : a === 'done') && nq().on[q.id] && nqProg(q) >= q.n) {
     if (ending) P.stats.ending = a === 'endA' ? 'step' : 'stay';
@@ -4258,7 +4271,7 @@ function npcMove(dt) { // a daily routine: by day each one potters about their o
 }
 function npcTick() { // camp folk turn to face you; an open talk closes when you walk off
   for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.moving && !clock.night) n.face = 'down'; }
-  if (talkNpc) { if (P.dead || dist(talkNpc, P) > 50) closeTalk(); else renderTalk(); }
+  if (talkNpc) { if (P.dead || (dist(talkNpc,P)>50 && (!greetingOrigin||dist(greetingOrigin,P)>16))) closeTalk(); else renderTalk(); }
 }
 /* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
 const JOB_POOL = {
@@ -5539,7 +5552,7 @@ const J_PAGES = {
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(FLOOR===1&&!forest?.done)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
     if(forest)h=memories(forest)+keeperNotes(forest)+h;
-    if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
+    if(forest)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
     else if (!done.length&&!forest?.campaign) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -7273,6 +7286,10 @@ function keepToForest(){
 }
 function applyForestArrival(f){
   if(!f?.campaign||!f.done)return;
+  if(f.college){
+    for(const [id,text] of Object.entries(termChapters(f)))Object.assign(questById.get(id),text);
+    return;
+  }
   const rescued=f.rescue==='bridge'
     ? 'Elena brought enough fever root to treat the whole ward. I sent the masons to the crossing this morning.'
     : 'Elena told me about the pack. Those roots cost her two months’ rent. She says she’d drop them again.';
@@ -7435,6 +7452,7 @@ function beginJourney() {
         P.angle=Math.atan2(ilsa.y-P.y,ilsa.x-P.x);
         P.face=faceAngle(P.angle);
         openTalk(ilsa);
+        greetingOrigin={x:P.x,y:P.y};
       }
     }
     if(first){
