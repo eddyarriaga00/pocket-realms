@@ -31,6 +31,14 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
      const response=await route.fetch();
      const body=(await response.text()).replace('  function makeTraffic() {',`
        window.checkRural=()=>{
+         // Rebuilding a floor should replace only the ribbon geometry.
+         const ribbons=[countryRoads(),countryRoads()];
+         const [a,b]=ribbons;
+         const map=a.material.map;
+         const surface={shared:a.material===b.material && map===b.material.map,
+           size:[map.image.width,map.image.height],repeat:map.wrapT===T.RepeatWrapping,
+           independent:a.geometry!==b.geometry};
+         for(const mesh of ribbons)mesh.geometry.dispose();
          const original=traffic.find(c=>c.road);
          if(!original)throw Error('Missing highway traffic');
          const x=G.P.x/TS,z=G.P.y/TS;
@@ -86,7 +94,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
            }
            turns.push({maxStep,maxYaw,mid,slowed,returned:c.dir===-dir && (end-c.s)*dir>2});
          }
-         return {wired:!!original.lamps,hidden,visible,facing,braking,held,released,dry,wet,turns};
+         return {surface,wired:!!original.lamps,hidden,visible,facing,braking,held,released,dry,wet,turns};
        };
        function makeTraffic() {`);
      await route.fulfill({response,body});
@@ -123,6 +131,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
    assert.equal(counts.walking+counts.crossing,22);
    const rural=await p.evaluate(()=>checkRural());
    console.log('Road car',rural);
+   assert.deepEqual(rural.surface,{shared:true,size:[128,256],repeat:true,independent:true});
    assert.ok(rural.wired && rural.hidden && rural.visible && rural.facing>.999);
    for(const t of rural.turns)assert.ok(t.maxStep<.10 && t.maxYaw<.10 && t.mid && t.slowed && t.returned);
    assert.ok(rural.braking && rural.held && rural.released);

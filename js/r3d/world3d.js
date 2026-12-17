@@ -133,7 +133,7 @@ export async function createR3D(G) {
       vec2 aw = ip.xz - uP.xz; float d = length(aw); transformed.xz += normalize(aw + 0.001) * max(0.0, 1.0 - d / 0.9) * 0.5 * k;
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
-  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null, roadRib = null, roadTex = null;
+  let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null, roadMaterial = null;
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
   function build() {
@@ -308,8 +308,8 @@ export async function createR3D(G) {
     }
     lights.rebuild(world.coast,hRaw,world.sites);
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
-    if (cityG) { cityG.geometry.dispose(); cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
-    if (roadRib) { land.remove(roadRib); roadRib.geometry.dispose(); roadRib = null; } roadRib = countryRoads(); if (roadRib) land.add(roadRib);
+    if (cityG) { cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
+    const ribbon = countryRoads(); if (ribbon) land.add(ribbon);
     cityPoles.length = 0;
     // The land reset already disposed the direct wire geometry.
     if (cityW) cityW.material.dispose();
@@ -644,6 +644,41 @@ export async function createR3D(G) {
       const cnt = lean ? (rd.length > 110 ? 2 : 1) : (rd.length > 110 ? 3 : 2); for (let k = 0; k < cnt; k++) { const model = ROADM[(R() * ROADM.length) | 0], hue = R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) return; const lamps=trafficLights(m); m.visible = false; scene.add(m);
         traffic.push({ m, lamps, model, hue, road: path, s: 10 + R() * (path.length - 21), dir: R() < 0.5 ? 1 : -1, v: 0, yaw: 0, top: 5 + R() * 1.8 }); } }
   }
+  // One repeating four-tile stretch for all floors. Bake wear and studs
+  // into the same map, keeping a canvas source for context restoration.
+  function highwaySurface() {
+    const canvas=document.createElement('canvas');
+    canvas.width=128; canvas.height=256;
+    const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(128,256);
+    const rgba=pixels.data, random=rnd(0x45ad);
+    // Mirror two soft wheel paths per lane. The coarse aggregate at the
+    // shoulders fades into finer, smoother asphalt under the tyres.
+    for(let x=0;x<128;x++){
+      const edge=Math.min(x,127-x);
+      const track=Math.max(0,1-Math.min(Math.abs(edge-19),Math.abs(edge-51))/7);
+      const base=76-12*track-Math.max(0,12-edge)*1.6;
+      const scatter=edge<6?47:27-9*track;
+      for(let y=0;y<256;y++){
+        const i=(y*128+x)*4;
+        const paint=(edge>=6 && edge<10) || (edge>=62 && (y%128)>=20 && (y%128)<116);
+        const grain=random()-.5;
+        const value=paint && grain>-.477 ? 216+grain*33 : base+grain*scatter;
+        rgba[i]=value; rgba[i+1]=value+5; rgba[i+2]=value+16; rgba[i+3]=255;
+      }
+    }
+    ctx.putImageData(pixels,0,0);
+    // Recessed amber markers in the gaps between white dashes.
+    for(const y of [4,132]){
+      ctx.fillStyle='#242637';ctx.fillRect(61,y-2,6,6);
+      ctx.fillStyle='#c48c46';ctx.fillRect(62,y-1,4,4);
+      ctx.fillStyle='#ffe4a1';ctx.fillRect(62,y-1,4,2);
+    }
+    const map=new T.CanvasTexture(canvas);
+    map.colorSpace=T.SRGBColorSpace;
+    map.wrapT=T.RepeatWrapping;
+    map.anisotropy=8;
+    return new T.MeshLambertMaterial({map,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  }
   // the country roads as real tarmac: one ribbon per road, laid over the ground along the smoothed path, with edge lines and a dashed centre line
   function countryRoads() { const Hs = world.town && world.town.hamlets; if (!Hs || !Hs.length) return null; const pos = [], uv = [], idx = []; let vi = 0;
     for (const H of [...Hs,...world.coastRoads]) { const rd = H.road; if (!rd || rd.length < 30) continue; const P0 = Hs.includes(H) && rd.length >= 60 ? highwayPath(rd) : roadPath(rd,N), pts = []; for (let i = 1; i < P0.length - 2; i++) { pts.push(P0[i]); pts.push([(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2]); }
@@ -651,10 +686,13 @@ export async function createR3D(G) {
         for (const s of [-1.3, -0.45, 0.45, 1.3]) { const x = pts[i][0] - tz * s, z = pts[i][1] + tx * s; pos.push(x, hRaw(x, z) + 0.06, z); uv.push((s + 1.3) / 2.6, len / 4); }
         if (!first) { const o = vi - 4; for (let q = 0; q < 3; q++) idx.push(o + q, o + q + 1, vi + q, o + q + 1, vi + q + 1, vi + q); } first = false; vi += 4; } }
     if (!idx.length) return null;
-    if (!roadTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#3c404b'; x.fillRect(0, 0, 128, 256); for (let k = 0; k < 900; k++) { x.fillStyle = k % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)'; x.fillRect(Math.random() * 128, Math.random() * 256, 2, 2); }
-      x.fillStyle = '#d9dde6'; x.fillRect(6, 0, 4, 256); x.fillRect(118, 0, 4, 256); x.fillRect(62, 20, 4, 96); x.fillRect(62, 148, 4, 96); roadTex = new T.CanvasTexture(c); roadTex.colorSpace = T.SRGBColorSpace; roadTex.wrapT = T.RepeatWrapping; roadTex.anisotropy = 8; }
+    if (!roadMaterial) roadMaterial = highwaySurface();
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: roadTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m; }
+    const m = new T.Mesh(g, roadMaterial);
+    m.name = 'country-roads';
+    m.receiveShadow = true;
+    return m;
+  }
   const ROADM = ['sedan', 'suv', 'van', 'truck', 'hatchback-sports', 'sedan-sports', 'suv-luxury'];
   // Hold brake lights briefly when the queue starts moving again.
   // The normal material is shared, so only change this car's binding.
