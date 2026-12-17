@@ -2190,7 +2190,7 @@ export async function createR3D(G) {
   function boardDraw(b, t) {
     if (!b) { if (board) board.visible = false; return; }
     if (!board) { board = new T.Group(); const deck = new T.Group(); board.add(deck); board.userData.deck = deck;
-      const L = 0.56, W = 0.16, top = new T.Mesh(new T.BoxGeometry(W, 0.018, L), new T.MeshLambertMaterial({ color: '#23242e' })), bot = new T.Mesh(new T.BoxGeometry(W * 0.98, 0.02, L * 0.98), new T.MeshLambertMaterial({ color: '#ff6ad5', emissive: '#5a1440' }));
+      const L = 0.62, W = 0.22, top = new T.Mesh(new T.BoxGeometry(W, 0.018, L), new T.MeshLambertMaterial({ color: '#25324f' })), bot = new T.Mesh(new T.BoxGeometry(W * 0.98, 0.02, L * 0.98), new T.MeshLambertMaterial({ color: '#ff6ad5', emissive: '#5a1440' }));
       top.position.y = 0.012; bot.position.y = -0.008; deck.add(top, bot);
       for (const z of [-1, 1]) { const nose = new T.Mesh(new T.CylinderGeometry(W / 2, W / 2, 0.03, 14, 1, false, 0, Math.PI), new T.MeshLambertMaterial({ color: '#ff6ad5' })); nose.rotation.y = z > 0 ? -Math.PI / 2 : Math.PI / 2; nose.position.set(0, 0.003, z * L / 2); nose.rotation.x = z * 0.25; deck.add(nose);
         const truck = new T.Mesh(new T.BoxGeometry(W * 0.9, 0.03, 0.03), new T.MeshLambertMaterial({ color: '#c9d2e4' })); truck.position.set(0, -0.03, z * L * 0.34); deck.add(truck);
@@ -2198,7 +2198,12 @@ export async function createR3D(G) {
       board.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(board); }
     const P = G.P, d = board.userData.deck; board.visible = true; board.position.set(P.x / TS, gy(P.x, P.y) + (P.jz || 0) * PS + 0.06, P.y / TS); board.rotation.set(0, Math.PI / 2 - b.head, 0);
     d.rotation.set(0, 0, 0); const tr = b.trick; if (tr) { const u = tr.u, e = u * u * (3 - 2 * u); if (tr.k === 'flip') d.rotation.z = e * Math.PI * 2; else if (tr.k === 'heel') d.rotation.z = -e * Math.PI * 2; else if (tr.k === 'shove') d.rotation.y = e * Math.PI; else if (tr.k === 'tre') { d.rotation.y = e * Math.PI * 2; d.rotation.z = e * Math.PI * 2; } else if (tr.k === 'spin') board.rotation.y += e * Math.PI * 3; d.position.y = Math.sin(u * Math.PI) * 0.12; } else d.position.y = 0;
-    if (b.air && !tr) d.rotation.x = -0.12; // nose up in an ollie
+    if (b.air && !tr) d.rotation.x = -.24 * Math.sin(Math.PI * P.jT/P.jD);
+    if (!b.air) {
+      d.rotation.z=G.gentle?0:-b.lean*.12;
+      d.rotation.x=-.25*b.manual;
+      d.position.y=.047*b.manual;
+    }
   }
   /* ---------- people ---------- */
   const chars = new Map(); let frame = 0;
@@ -2350,7 +2355,7 @@ export async function createR3D(G) {
     const turn=st.snap || 12;
     c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || resume || turn>=40 ? 1 : -Math.expm1(-turn*dt));
     const r = c.ch.root; r.scale.setScalar(PS); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
+    animate(c.ch, dt, { skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); if (c.skin) c.skin.update(c.ch, dt, st.talk, e.panic>0, G.gentle); return c;
   }
   // put a full character model over the rig: hide the built-in body, and move the sword into the model's hand
   let worn = 0, wantD = [], wearCut = Infinity;
@@ -2477,20 +2482,21 @@ export async function createR3D(G) {
     const blink = !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
+    const rideBoard=G.board, bank=rideBoard && !G.gentle ? rideBoard.lean*.22 : 0;
     const listening = G.talkNpc && !G.gentle && !G.cine && !G.cut && !G.photoPose &&
       !P.moving && !P.car && !P.riding && !P.sit && !P.dead && !P.pk && !P.jT &&
-      !G.board && !G.onBus && !G.swim && !(P.aimT > 0 || P.atkT > 0);
+      !rideBoard && !G.onBus && !G.swim && !(P.aimT > 0 || P.atkT > 0);
     { const c = chars.get(P); if (c && c.skin && c.skin.mood) { const m = c.skin.mood, hurt = P.iT > 0 && !P.dead, talk = !!G.talkNpc; // the hero's face follows what is happening
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk && !listening ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const facing = G.cine || (listening && G.talkNpc);
-    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : G.board ? Math.PI - G.board.head + (G.board.trick && G.board.trick.k === 'spin' ? G.board.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      listening,
-      air: P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !G.board && !G.onBus,
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+      listening, skating:rideBoard,
+      air: P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (G.board ? 0.13 : 0), crouch: bikeOn || !!P.sit || !!(G.board && G.board.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll : 0, pitch: bikeOn ? 0.18 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!G.board || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : G.board ? (G.board.trick && G.board.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
-    gearDraw(me);sport.tick(dt); drawGroundItems(t); boardDraw(G.board, t);
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || G.board ? 'fist' : wep);
+      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll : rideBoard ? -.24*rideBoard.manual : 0, pitch: bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    gearDraw(me);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;

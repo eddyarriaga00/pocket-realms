@@ -680,8 +680,25 @@ export function animate(ch, dt, st = {}) {
       nod+=(.095*beat*beat*beat*beat-nod)*ch.listenWeight;
       glance*=1-ch.listenWeight;
     }
-    head.quaternion.multiply(_q1.setFromAxisAngle(_up,glance*ch.restWeight));
+    // The deck runs across the stance. Look along the leading shoulder.
+    const gaze=st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;
+    head.quaternion.multiply(_q1.setFromAxisAngle(_up,gaze));
     head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),nod*ch.restWeight));
+  }
+  if(st.skating){
+    const board=st.skating;
+    const balance=board.air?1:Math.max(board.manual,Math.min(1,board.v/190));
+    ch.root.updateWorldMatrix(true,false);
+    const facing=ch.root.getWorldQuaternion(_q3);
+    for(let sign=-1;sign<=1;sign+=2){
+      const arm=ch.bones[sign>0?'DEF-upper_armR':'DEF-upper_armL'];
+      if(!arm)continue;
+      arm.parent.updateWorldMatrix(true,false);
+      _d.set(-sign,-1.1+balance*.9,.22+(st.gentle?0:board.lean*sign*.38)).normalize().applyQuaternion(facing);
+      _q2.setFromUnitVectors(_up,_d);
+      arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
+      arm.quaternion.slerp(_q1,.32+.6*balance);
+    }
   }
   HAIR_T.value = performance.now() / 1000;
   // a sword swing laid over the clip: the right arm and the blade reach out as one line and sweep an arc across the front

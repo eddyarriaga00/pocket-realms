@@ -55,7 +55,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
 // settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
 // joystick size and visibility (%), and mouse look (pointer lock) on a computer
-const SET_DEF = { reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, steering: 100, guidance: true, chatter: true, saver: false };
+const SET_DEF = { soundtrack:1, reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, shake: true, autocam: true, jpop: true, aim: true, sprint: true, vib: true, plock: true, lefty: false, invY: false, sens: 100, stickSz: 100, stickOp: 100, view: 46, steering: 100, guidance: true, chatter: true, saver: false };
 const SET = (() => { try { return { ...SET_DEF, ...JSON.parse(localStorage.getItem('pocketrealms.settings') || '{}') }; } catch { return { ...SET_DEF }; } })();
 function saveSet() {
   try { localStorage.setItem('pocketrealms.settings', JSON.stringify(SET)); return true; }

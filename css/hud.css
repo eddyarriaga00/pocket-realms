@@ -1629,3 +1629,16 @@ body.r3d #map.open{animation:none}
 #mQuery::placeholder{color:#becbe1}
 @media(max-height:520px) and (max-width:600px){#map .mtop b{display:none} #map .mtop small{max-width:84px}}
 #map .mcb.ghost{display:block;margin:0;width:auto}
+
+/* Reuse the two existing touch targets, leaving the camera area clear. */
+body[data-skate] #btns :is(#bJump,#bDash) {
+  color:#f4fffd; border-color:#87eadb; background:linear-gradient(145deg,#244654,#19213b);
+}
+body[data-skate] #btns :is(#bJump,#bDash) .ic { display:none }
+body[data-skate] #btns :is(#bJump,#bDash)::after {
+  content:"Ollie"; font:800 12px/1 system-ui; letter-spacing:-.35px;
+}
+body[data-skate] #btns #bDash::after { content:"Manual"; font-size:10px }
+body[data-skate="flip"] #btns #bDash { border-color:#ffa5df; background:#652a60 }
+body[data-skate="flip"] #btns #bDash::after { content:"Flip"; font-size:13px }
+#skateBox i { display:block; width:92px; height:3px; margin-top:5px; border-radius:3px; background:#93ffe5; transform-origin:left; box-shadow:0 1px 4px #172039 }

@@ -514,7 +514,7 @@ function stepInterval() { return 0.28 / (1 + 0.35 * (P.sprintK || 0)); }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
-    if (P.jT <= 0) { P.jz = 0; P.jT = 0; stepT = stepInterval(); sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30); } return; }
+    if (P.jT <= 0) { P.jz = 0; P.jT = 0; stepT = stepInterval(); if(!P.board){sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30);} } return; }
   P.jz = 0; const len = Math.hypot(dx, dy); if (len < 1e-4) { P.stuck = 0; return; }
   if (unstick()) return;
   const x0 = P.x, y0 = P.y; pMove = true; try { move(P, dx, dy); } finally { pMove = false; }
@@ -524,6 +524,8 @@ function walkIn(dx, dy, dt) {
   let near = null, nd = 1e9; nearObjects(P.x + ux * 6, P.y + uy * 6, 26, o => { if (!o.solid || o.down || o.gone) return; const d = Math.hypot(o.x - P.x, o.y - P.y) - o.r; if (d < nd) { nd = d; near = o; } });
   if (near && nd < 9) { let tx = -(near.y - P.y), ty = near.x - P.x; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx * ux + ty * uy < 0) { tx = -tx; ty = -ty; } if (Math.abs(tx * ux + ty * uy) < 0.12) { const sd = P.slide || (P.slide = Math.random() < 0.5 ? 1 : -1); tx *= sd; ty *= sd; } move(P, tx * len * 0.85, ty * len * 0.85); }
   else P.slide = 0;
+  // A board coasting into a crowd must not start a walking vault or rooftop climb.
+  if (P.board) return;
   // hop: if a clear landing lies just past something low, jump it
   if (FLOOR === 1 && PK.stuckInto(Math.atan2(uy, ux), P.stuck)) return; // a building in the way: climb it
   if (P.stuck > 0.09 && !P.riding && P.dashT <= 0 && P.atkT <= 0 && !buildOn) {
@@ -4337,7 +4339,8 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
-      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Day, night and boss themes')}
+      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Background score and car radio')}
+      ${ch('soundtrack','Soundtrack','Coastline changes with daylight and skating',[[1,'Coastline'],[0,'Classic']])}
       <div class="sec">Display</div>${tg('saver', !!SET.saver, 'Battery saver', 'Limit play to 30 FPS and reduce shadows and effects')}${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
@@ -4470,7 +4473,7 @@ $('#tabbody').addEventListener('click', e => {
   const bd = t.closest('[data-bind]'); if (bd) { bindWait = bindWait === bd.dataset.bind ? null : bd.dataset.bind; sfx('ui'); renderBag(); return; }
   if (t.closest('[data-bindreset]')) { SET.binds = {}; saveSet(); sfx('ui'); renderBag(); return; }
   const us = t.closest('[data-ui]'); if (us) { SET.ui = +us.dataset.ui; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
-  const cs = t.closest('[data-cset]'); if (cs) { SET[cs.dataset.cset] = +cs.dataset.v; saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
+  const cs = t.closest('[data-cset]'); if (cs) { SET[cs.dataset.cset] = +cs.dataset.v; if(cs.dataset.cset==='soundtrack')updateScore(); saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
     if (st.dataset.set === 'sound') { setMuted(!isMuted()); renderPhone(); }
     else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if (st.dataset.set === 'saver') qualityDirty = true; if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
@@ -4765,7 +4768,12 @@ function updateClock(dt) {
   if (boss && warded() && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The boss retreats. Leave the safe zone to resume the fight.', 3200); }
   clock.night = night;
   updateFront(dt);
-  if (!boss) music(clock.night ? 'night' : 'day');
+  updateScore();
+}
+function updateScore(){
+  if(boss || trial || rift || SPIRE.on || WB.fight)music('boss');
+  else if(!SET.soundtrack)music(clock.night?'night':'day');
+  else music(SKATE.on?'wheels':clock.night?'lantern':'coast');
 }
 
 /* ---------- update (fixed step) ---------- */
@@ -5360,7 +5368,7 @@ function hud(dt) {
   $('#pframe').classList.toggle('low', hr < 0.25);
   { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
     ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); ba.style.setProperty('--chg', BRAWL.charge.toFixed(3)); ba.classList.toggle('chg', BRAWL.charge > 0);
-    { const sc = SKATE.combo(), kb = $('#skateBox'); kb.classList.toggle('on', !!sc); if (sc) { const k = sc.pts + '|' + sc.last; if (kb.dataset.k !== k) { kb.dataset.k = k; kb.querySelector('b').textContent = sc.pts; kb.querySelector('small').textContent = `${sc.last}${sc.mult > 1 ? ' · ×' + sc.mult : ''}`; kb.classList.remove('pop'); void kb.offsetWidth; kb.classList.add('pop'); } } $('#bBoard').classList.toggle('on', SKATE.on); }
+    skateHud();
     const st = BRAWL.style(), sb = $('#styleBox'); sb.classList.toggle('on', !!st && st.n >= 3); if (st && st.n >= 3) { const k = st.n + '|' + st.r[1]; if (sb.dataset.k !== k) { sb.dataset.k = k; sb.querySelector('b').textContent = st.n; const i = sb.querySelector('i'); i.textContent = st.r[1]; i.style.setProperty('--c', st.r[2]); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); } } }
   $('#foodBar').style.width = P.food + '%'; $('#warmBar').style.width = P.warm + '%'; { const mc = $('#moodChip'), h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
   $('#foodBar').closest('.bar').classList.toggle('low', P.food < 20);
@@ -5897,8 +5905,9 @@ TX = initTexts({ chatter: () => SET.chatter, P, T, sfx, toast, save, gainXP, day
   refresh: () => { if (phView === 'texts' && phoneOpen()) renderPhoneApp(); }, party: () => { if (HP.throwIt()) closePhone(); }, partyWhy: () => HP.why() });
 HP = initHouseParty({ P, T, sfx, toast, float, save, gainXP, ownsHome: () => HOME.owned >= 0, day: () => clock.day, home: () => HOME.view(), npcs: () => npcs, skill: (k, n) => SK.gain(k, n), life: () => LIFE,
   bump: (id, dv) => { const r = (P.stats.bonds || {})[id]; if (r) r.p = clamp(r.p + dv, -40, 100); }, feed: names => FEED.event('party', names) });
-SKATE = initSkate({ P, T, sfx, toast, float, burst, blocked, moveIn, save, gainXP, skill: (k, n) => SK.gain(k, n), speedK: () => bonus('speed') + RELIC.spd(),
-  can: () => P.dead ? 'Not now.' : P.car || P.riding || BUS.riding || CAB.riding ? 'Not while riding.' : P.swim ? 'Not in the water.' : P.pk ? 'Not up here.' : buildOn ? 'Not while building.' : (KON.inside || SUB.inside || HOME.inside || ROOM.inside) ? 'Not indoors.' : '' });
+SKATE = initSkate({ P, sfx, toast, float, burst,
+  blocked:(x,y,r,hop)=>blocked(x,y,r,hop) || bodyAt(x,y,r), moveIn, save, gainXP, skill: (k, n) => SK.gain(k, n), speedK: () => bonus('speed') + RELIC.spd(),
+  can: active => P.dead || traveling || P.sit || P.workout || (!active && (P.jT>0 || P.dashT>0)) ? 'Not now.' : P.car || P.riding || BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding ? 'Not while riding.' : P.swim ? 'Not in the water.' : P.pk ? 'Not up here.' : buildOn ? 'Not while building.' : (KON.inside || SUB.inside || HOME.inside || ROOM.inside) ? 'Not indoors.' : '' });
 SHIFT = initShift({ P, sfx, toast, save, gainXP, life: () => LIFE, skill: (k, n) => SK.gain(k, n), day: () => clock.day, pay: n => { P.inv.coin = (P.inv.coin || 0) + n; renderInv(); },
   onOpen: () => { closeTalk(); closePhone(); }, onPromote: r => FEED.event('job', r) });
 SK = initSkills({ P, sfx, toast, float, save, gainXP, life: () => LIFE, day: () => clock.day, onOpen: () => { closePhone(); closeTalk(); LIFE.close(); ROOM.close(); } });
@@ -5918,7 +5927,7 @@ CV = initConvo({ P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => S
   ammo: () => { const o = WS().own.find(k => WEP[k] && WEP[k].box); if (o) { WS().res[o] = (WS().res[o] || 0) + WEP[o].box[0] * 2; toast(`🎯 Kaji hands you two boxes of ${WEP[o].name} rounds.`, 3000); } else { P.inv.coin = (P.inv.coin || 0) + 60; renderInv(); toast('🎯 "No gun? Then put this toward one." Kaji gives you $60.', 3000); } sfx('chest'); },
   hang: who => { LIFE.fun(25); LIFE.nrg(-8); clock.t = Math.min(0.995, clock.t + 1 / 24); gainXP(15); SK.gain('charm', 8); toast(`☕ An hour over coffee with ${who.name}. Fun +25.`, 2600); },
   busyFight: () => BRAWL.gang, fight: c => { const w = c.w; if (!w) return; const ok = BRAWL.pick(w.x * T, w.z * T, c.who.name, w.look, c.who.ak === 'punk'); if (ok) { w.hide = 1; w.talk = 0; setTimeout(() => { w.hide = 0; }, 120000); } } });
-document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small></div>');
+document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small><i></i></div>');
 CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1), heroName: () => (PARTY.HEROES[P.look.avatar] || { name: 'You' }).name,
   hold: on => { if (on) { paused = true; holdAtk = false; input.x = input.y = 0; closeTalk(); } else paused = overlayOpen(); } });
 // every other building downtown: the named houses (bar the store and the homes) and the five side-street buildings
@@ -5998,6 +6007,36 @@ function gpsPlaces() {
 }
 // turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
 let gpsT = 0, gpsKey = '';
+let boardMode='', lineKey='', lineTime=-1;
+function skateHud(){
+  const mode=!SKATE.on?'walk':P.jT>0?'flip':'manual';
+  if(mode==='walk' && boardMode==='walk')return;
+  const box=$('#skateBox');
+  if(mode!==boardMode){
+    boardMode=mode;
+    $('#bBoard').classList.toggle('on',SKATE.on);
+    $('#bBoard').setAttribute('aria-pressed',String(SKATE.on));
+    $('#bJump').setAttribute('aria-label',SKATE.on?'Ollie':'Jump (X)');
+    $('#bDash').setAttribute('aria-label',SKATE.on?(mode==='flip'?'Flip':'Manual'):'Dash (Shift)');
+    if(SKATE.on)document.body.dataset.skate=mode;
+    else delete document.body.dataset.skate;
+  }
+  const sc=SKATE.combo();
+  if(!sc){
+    if(lineKey){box.classList.remove('on');lineKey='';lineTime=-1;}
+    return;
+  }
+  const k=sc.pts+'|'+sc.last;
+  if(k!==lineKey){
+    lineKey=k;
+    box.classList.add('on');
+    box.querySelector('b').textContent=sc.pts;
+    box.querySelector('small').textContent=sc.last+(sc.mult>1?' · ×'+sc.mult:'');
+    if(!SET.reduceMotion && !SET.calm)box.querySelector('b').animate?.([{transform:'scale(1.18)'},{transform:'scale(1)'}],180);
+  }
+  const left=Math.ceil(sc.t*20);
+  if(left!==lineTime){lineTime=left;box.querySelector('i').style.transform='scaleX('+left/60+')';}
+}
 function mobility() { return travelMode(P,SKATE.on,BUS.riding || MONO.riding || CAB.riding); }
 function gpsTick(dt) {
   if ((gpsT -= dt) > 0) return; gpsT = P.car ? 0.1 : 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = WORK.status();

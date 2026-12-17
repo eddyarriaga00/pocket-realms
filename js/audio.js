@@ -1,6 +1,6 @@
 /* PocketRealms: sound. Music and the bright little chimes are synthesised with WebAudio; impacts, footsteps, doors,
    pages and creatures are short CC0 recordings in sounds/, with the synth as their fallback.
-   iOS only allows audio after a touch, so unlock() runs on the first tap. Music has three moods (day, night, boss)
+   iOS only allows audio after a touch, so unlock() runs on the first tap. The score follows the time of day, board and combat
    and is scheduled a little ahead of time so it never stutters. */
 
 let ctx = null, master, sfxBus, musBus, noiseBuf, muted = false;
@@ -30,6 +30,7 @@ export function unlock() {
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
   }
   if (ctx.state === 'suspended') ctx.resume();
+  if(mood && !timer)timer=setInterval(schedule,60);
   loadBank();
 }
 export function setMuted(m) { muted = m; try { localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
@@ -40,6 +41,11 @@ export function space(k) { if (!room || k === roomK) return; roomK = k; room.gai
 export const getVolume = k => vol[k];
 export function setVolume(k, v) { // 0..1 for 'sfx' or 'music', kept between visits
   vol[k] = Math.max(0, Math.min(1, v)); try { localStorage.setItem('pocketrealms.volume', JSON.stringify(vol)); } catch {}
+  if(k==='music' && RAD){
+    RAD.out.gain.cancelScheduledValues(ctx.currentTime);
+    RAD.out.gain.setTargetAtTime(.9*vol.music,ctx.currentTime,.05);
+    return;
+  }
   const bus = k === 'sfx' ? sfxBus : musBus; if (bus) bus.gain.setTargetAtTime((k === 'sfx' ? 0.55 : 0.22) * vol[k], ctx.currentTime, 0.05);
 }
 document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : (!muted && ctx.resume()); });
@@ -51,18 +57,23 @@ function tone({ type = 'square', f = 440, f2 = null, dur = 0.1, vol = 0.2, a = 0
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(bus || sfxBus); o.start(t); o.stop(t + dur + 0.02);
 }
-function noise({ dur = 0.1, vol = 0.2, f = 1200, f2 = null, q = 1, type = 'bandpass', at = 0, a = 0.003 }) {
+function noise({ dur = 0.1, vol = 0.2, f = 1200, f2 = null, q = 1, type = 'bandpass', at = 0, a = 0.003, bus = null }) {
   const t = ctx.currentTime + at, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
   if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(fl).connect(g).connect(sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  s.connect(fl).connect(g).connect(bus || sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
 const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  deckLand: () => {
+    tone({type:'triangle',f:215,f2:70,dur:.085,vol:.18});
+    noise({f:1450,dur:.048,vol:.14});
+    noise({f:2200,dur:.042,vol:.09,at:.039});
+  },
   honk0: () => {for (const f of [330,415]) tone({type:'sawtooth',f,dur:.32,vol:.075,a:.02});},
   honk1: () => {for (const at of [0,.18]) tone({type:'square',f:442,dur:.14,vol:.09,at});},
   honk2: () => [440,554,659].forEach((f,i)=>bell(f,i*.09,.095,.26)),
@@ -217,6 +228,34 @@ export function ambience(water = 0, wind = 0) {
 }
 
 /* ---------- music ---------- */
+// Original eight-bar arrangements. Each row is a bass offset and three
+// upper voices. Negative melody entries leave room for the chord to ring.
+const SCORES = {
+  coast:{bpm:94,root:62,chords:[[0,4,7,11],[9,4,7,12],[5,4,9,12],[7,2,5,9]],
+    line:[16,-1,14,11,-1,9,7,-1, 9,-1,12,14,16,-1,-1,12, 9,12,-1,16,-1,14,12,-1, 9,-1,7,-1,2,5,7,-1]},
+  lantern:{bpm:72,root:57,chords:[[0,3,7,10],[8,3,7,12],[3,2,7,10],[10,5,9,12]],
+    line:[12,-1,-1,10,7,-1,3,-1, -1,7,10,-1,12,-1,-1,-1, 15,-1,14,-1,10,7,-1,-1, 5,-1,-1,9,10,-1,7,-1]},
+  wheels:{bpm:114,root:60,chords:[[5,4,9,12],[7,5,9,14],[4,2,7,11],[9,4,7,12]],
+    line:[12,16,-1,19,16,-1,12,9, -1,14,17,14,-1,9,7,-1, 11,-1,14,16,19,-1,14,11, 12,9,-1,7,9,12,-1,16]}
+};
+function scoreStep(track,index,at,beat){
+  const i=index%32, s=i%8, chord=track.chords[i>>3], night=track===SCORES.lantern, skate=track===SCORES.wheels;
+  const note=(n,type,vol,length,attack=.012)=>tone({type,f:mtof(track.root+n),dur:beat*length,a:attack,vol,at,bus:musBus});
+  if(s===0){
+    for(let j=1;j<=3;j++)note(chord[j]-12,'sine',.095,8.8,.17);
+  }
+  if(s===0 || s===4 || (skate && s===7))note(chord[0]-24+(s===4?12:0),'triangle',.24,skate?1.7:3.6);
+  const melody=track.line[i];
+  if(melody>=0){
+    const answer=(index&32) && i>=24;
+    note(melody-(answer?12:0),night?'sine':'triangle',night?.105:.115,night?3:1.7);
+    if(s===0 || answer)note(melody+12,'sine',.029,1.1);
+  }
+  if(night)return;
+  if(s===0 || s===4 || (skate && s===3))tone({type:'sine',f:126,f2:46,dur:.16,vol:.22,at,bus:musBus});
+  if(s===2 || s===6)noise({dur:.115,vol:.09,f:1550,q:.8,at,bus:musBus});
+  if(s%2 && (skate || s===3 || s===7))noise({dur:.048,vol:.036,f:7600,q:1,at:at+.018,bus:musBus});
+}
 const MOODS = {
   day: { bpm: 92, root: 62, scale: [0, 2, 4, 7, 9], bass: [0, 0, 7, 0, 5, 5, 7, 4], lead: 'square', leadVol: 0.05, density: 0.55 },
   night: { bpm: 66, root: 57, scale: [0, 3, 5, 7, 10], bass: [0, 0, 0, 3, 5, 5, 3, 0], lead: 'triangle', leadVol: 0.07, density: 0.35 },
@@ -227,18 +266,26 @@ const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 let tense = 0;
 export function tension(k) { tense = Math.max(0, Math.min(1, k || 0)); } // 0 calm .. 1 about to fall
 export function music(m) {
-  if (m === mood) return; mood = m;
+  if (m === mood || (BT && m)) return;
+  mood=m; step=0;
   if (!ctx) return;
   if (!timer) timer = setInterval(schedule, 60);
   nextT = Math.max(nextT, ctx.currentTime + 0.05);
 }
 function schedule() {
   if (!ctx || !mood || ctx.state !== 'running') return;
-  const M = MOODS[mood], spb = 60 / (M.bpm * (1 + 0.16 * tense)) / 2; // eighth notes; danger pushes the tempo (as in Hexbreak)
+  if(muted || !vol.music || RAD){nextT=ctx.currentTime+.05;return;}
+  // Do not replay a backlog of notes after a long mobile frame.
+  if(nextT<ctx.currentTime-.06)nextT=ctx.currentTime+.02;
+  const track=SCORES[mood], M=track || MOODS[mood], spb = 60 / (M.bpm * (1 + 0.16 * tense)) / 2; // eighth notes; danger pushes the tempo (as in Hexbreak)
   while (nextT < ctx.currentTime + 0.3) {
     const at = nextT - ctx.currentTime, s = step % 8, bar = Math.floor(step / 8) % 4;
     const shift = [0, 0, 5, 7][bar] * (mood === 'boss' ? 0 : 1);
     if (tense > 0.35 && mood !== 'boss' && s % 4 === 0) tone({ type: 'sine', f: 95, f2: 48, dur: 0.13, vol: 0.1 + 0.16 * tense, at, bus: musBus }); // a pulse under the tune when you are badly hurt
+    if(track){
+      scoreStep(track,step,at,spb);
+      nextT+=spb;step++;continue;
+    }
     // bass
     if (s % 2 === 0 || mood === 'boss') tone({ type: 'triangle', f: mtof(M.root - 24 + M.bass[s] + shift), dur: spb * (mood === 'boss' ? 0.9 : 1.8), vol: 0.16, a: 0.01, at, bus: musBus });
     // lead: a wandering walk through the scale
@@ -248,7 +295,7 @@ function schedule() {
       tone({ type: M.lead, f: mtof(n), dur: spb * (Math.random() < 0.3 ? 2 : 0.9), vol: M.leadVol, a: 0.01, at, bus: musBus });
     }
     // percussion
-    if (mood !== 'night' && s % 4 === 2) noise({ dur: 0.03, vol: mood === 'boss' ? 0.07 : 0.03, f: 7000, q: 1, at });
+    if (mood !== 'night' && s % 4 === 2) noise({ dur: 0.03, vol: mood === 'boss' ? 0.07 : 0.03, f: 7000, q: 1, at, bus:musBus });
     if (mood === 'boss' && s % 4 === 0) tone({ type: 'sine', f: 120, f2: 45, dur: 0.12, vol: 0.3, at, bus: musBus });
     if (mood === 'night' && s === 0 && bar % 2 === 0) tone({ type: 'sine', f: mtof(M.root + 24 + M.scale[(Math.random() * 5) | 0]), dur: 2.5, vol: 0.025, a: 0.6, at, bus: musBus });
     nextT += spb; step++;
@@ -340,6 +387,8 @@ function rn(o) { // a noise hit into the radio (snare, hats, vinyl)
 }
 function radTick() {
   const R = RAD; if (!R || ctx.state !== 'running') return; const S = R.S, sp16 = 60 / S.bpm / 4;
+  if(muted || !vol.music){R.next=ctx.currentTime+.05;return;}
+  if(R.next<ctx.currentTime-.06)R.next=ctx.currentTime+.02;
   while (R.next < ctx.currentTime + 0.35) {
     const st = R.step % 16, bar = Math.floor(R.step / 16) % 4, at = R.next - ctx.currentTime + (st % 2 ? S.swing * sp16 : 0), ch = S.chords[bar];
     if (st === 0) for (const n of ch) rv({ type: S.wave, f: mtof(n), dur: sp16 * 15, vol: S.padVol, a: S.arp ? 0.02 : 0.12, lp: S.lp, det: [-7, 7], at }); // the chord
