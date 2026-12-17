@@ -34,9 +34,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       menu.dataset.page = id;
       $('#' + id).scrollTop = 0;
     }
+    let forest=false;
     function home(i) {
+      forest=false;
       slot = i;
       saved = read(i);
+      $("#forestStart").hidden=!!saved?.stats?.lostForest || (saved?.floor||1)!==1 || saved?.stats?.opening?.done===false;
       // A killed tab can return to the picker without auto-launching 3D again.
       draft = null;
       if (!saved) try {
@@ -52,6 +55,8 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       input.value = saved?.name || draft?.name || '';
       $('#coverHero').src = portrait(avatar);
       $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? floors[saved.floor || 1]?.name || 'The coast' : 'Prologue');
+      const inForest=saved?.stats?.lostForest&&!saved.stats.lostForest.done&&!saved.stats.lostForest.away;
+      if(inForest)$('#chapter').textContent=slotLabel(i)+'  ✦  Eclipse · Lost Forest';
       $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Long Dive';
       $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Six heroes. One hundred floors. One way home.';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
@@ -74,7 +79,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     function edit() {
       select(avatar);
       $('#pickSlot').textContent = slotLabel(slot);
-      $('#enter').textContent = saved ? 'Save & continue' : 'Begin journey';
+      $('#enter').textContent = saved ? 'Save & continue' : forest?'Begin Eclipse':'Begin journey';
       show('creator');
     }
     function launch() {
@@ -83,7 +88,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       try { unlock(); } catch {}
       try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
-      const choice = { slot, avatar, name: input.value.trim().slice(0,14), interrupted };
+      const choice = { forest, slot, avatar, name: input.value.trim().slice(0,14), interrupted };
       if (!saved) try {
         sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
       } catch {}
@@ -93,6 +98,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       $('#boot').style.display = '';
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(choice)));
     }
+    $("#forestStart").onclick=()=>{forest=true;if(saved)launch();else edit();};
     $('#tapGo').onclick = () => saved ? launch() : edit();
     $('#editLook').onclick = edit;
     $('#enter').onclick = launch;

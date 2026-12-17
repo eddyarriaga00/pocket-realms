@@ -1,3 +1,4 @@
+import {trail,forestScene,forestHit} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -466,6 +467,7 @@ let pMove = false; function bodyAt(x, y, r) {
 }
 let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
+  if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-440*T)<5*T && forestHit(x/T,y/T,r/T))return true;
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
   if (HOME.inside) { const hb = HOME.blocked(x, y, r); if (hb !== null) return hb; } // at home
@@ -551,7 +553,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (document.getElementById('findBox')?.open) return;
+  if (document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
@@ -682,7 +684,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -1197,7 +1199,8 @@ function doAttack() {
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
-  if (wid !== 'fist') slashes.push({ x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
+  const eclipse=P.stats.lostForest?.step===3&&inForestChapter();
+  if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
   const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach + (e.rad || 0)) {
@@ -1391,6 +1394,7 @@ function damage(e, n, a, o = {}) {
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { leaveLoot(e); P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
+    if(e.forestShade && inForestChapter())P.stats.lostForest.defeated=true;
     e.dead = true; P.stats.kills++; petGain();
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
       if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
@@ -1960,7 +1964,7 @@ $('#respawn').addEventListener('click', () => {
     if (grave) { for (const [k, v] of Object.entries(items)) grave.items[k] = (grave.items[k] || 0) + v; }
     else { grave = { type: 'grave', x: P.x, y: P.y, r: 0, solid: false, items }; world.add(grave); }
   }
-  const hb = homeBed(), home = hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  const hb = homeBed(), home = inForestChapter() ? {x:440.5*T,y:203*T} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   Object.assign(P, home, { pk: null, jz: 0, jT: 0, vx: 0, vy: 0, hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
   if (grave && $('#routeBag').checked) setMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
   revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save();
@@ -2031,6 +2035,7 @@ function useMore(first) { if((first.relay || first.skiff) && P.car)return [{k:'E
   const out = []; useSkip = new Set([useKey(first)]);
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
+  if(!useSkip&&forestActionReady())return {k:['Light','Knock','Draw',null,'Leave tea'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if (P.pk?.mode==='zip') return {k:'Zipping'};
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
@@ -2129,6 +2134,13 @@ function useAction() {
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.forest){
+    if(forestActionReady()){
+      const f=P.stats.lostForest;
+      f.step++;f.line=0;showForest();
+    }
+    return;
+  }
   if(a.fixture){storageLoot.open(a.fixture);return;}
   if(a.loot){collectGround(a.loot);return;}
   if(a.watch){openPhone();WATCH.open(a.watch);phoneView('streets');return;}
@@ -4121,11 +4133,11 @@ function openCache(o) {
 let charmCd = 0;
 function goHome() {
   if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
-  const hb = homeBed(), home = hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  const hb = homeBed(), home = inForestChapter() ? {x:440.5*T,y:203*T} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
-  toast(hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to the agency.'); toggleBag(false);
+  toast(inForestChapter()?'The charm carries you to the cottage.':hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to the agency.'); toggleBag(false);
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
@@ -4978,6 +4990,7 @@ function trackRequest(id) {
   save();
 }
 function questTarget() {
+  if(inForestChapter()&&!run)return forestGoal();
   if (run) return run.gates[run.i];
   const id = P.stats.trackedQuest;
   if (id && !nq().on[id]) delete P.stats.trackedQuest;
@@ -5220,7 +5233,7 @@ function draw() {
   // Indoor scenes are stored offshore. Never pick a nearest world
   // target from there. Refresh it at the actual door before routing.
   if (!ROOM.inside && !HOME.inside && (qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
-  const pin = markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
+  const pin = inForestChapter()?null:markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
   const arrowColor = pin ? '#52ffea' : '#ffda70';
   if (qt && started && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
     const [x, y, depth] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
@@ -5290,6 +5303,9 @@ const J_PAGES = {
           : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' on this floor' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
+    const forest=P.stats.lostForest;
+    if(FLOOR===1&&!forest?.done)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
+    if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
     else if (!done.length) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -5336,6 +5352,27 @@ const J_PAGES = {
 };
 function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
 $('#journal').addEventListener('click', e => { const t = e.target;
+  if(t.closest('[data-forest]')){
+    if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.done){
+      toast('Finish your activity and stand outdoors on Floor 1 first.');return;
+    }
+    closeJournal();
+    const f=P.stats.lostForest;
+    if(!f){
+      P.stats.lostForest={step:0,line:0,home:{x:P.x,y:P.y}};
+      showForest();return;
+    }
+    if(f.away){
+      f.home={x:P.x,y:P.y};f.away=false;
+      forestPlace(440.5*T,214.5*T);
+    }else{
+      f.away=true;
+      enemies=enemies.filter(e=>!e.forestShade);
+      const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
+      forestPlace(dest.x,dest.y);
+    }
+    save(true);renderQuest();return;
+  }
   if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) { jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal(); $('#jBody').scrollTop = 0; return; }
   const tk = t.closest('[data-jtrack]'); if (tk) { trackRequest(tk.dataset.jtrack); renderJournal(); return; }
@@ -5412,6 +5449,10 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     on.splice(on.indexOf(tracked),1);
   }
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
+  if(inForestChapter()&&!run){
+    const qf=trail[P.stats.lostForest.step];
+    if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
+  }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
   $('#quest').classList.toggle('brief', performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
@@ -6523,7 +6564,7 @@ function mapRoute(dt) {
     qtT=.5;
   }
   if (!G3.indoor && !P.dead && !P.pk && !traveling) historyTrail.record(FLOOR,P.x/T,P.y/T);
-  const manual = markOf();
+  const manual = inForestChapter()?null:markOf();
   const q = SET.guidance && !G3.indoor && !manual && !P.dead && !RACE.on && qtCache;
   const m = manual || (q && !q.dead && !q.down && !q.gone && Number.isFinite(q.x + q.y)
     ? { x:q.x/T, y:q.y/T, quest:true } : null);
@@ -6903,11 +6944,73 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
   };
   requestAnimationFrame(frame);
 }
+// Eclipse runs on the same floor, physics, combat loop and slot as the rest of the campaign.
+function inForestChapter(){
+  return FLOOR===1 && P.stats.lostForest && !P.stats.lostForest.away && !P.stats.lostForest.done;
+}
+function forestGoal(){
+  if(!inForestChapter())return null;
+  const f=P.stats.lostForest;
+  if(f.step===3)return enemies.find(e=>e.forestShade&&!e.dead)||trail[3];
+  return trail[f.step];
+}
+function forestPlace(x,y){
+  Object.assign(P,{x,y,vx:0,vy:0,jz:0,jT:0,pk:null,angle:-Math.PI/2,face:faceAngle(-Math.PI/2),iT:3});
+  camRecentre();
+  qtT=0;qtCache=null;
+}
+function showForest(){
+  const f=P.stats.lostForest;
+  releaseControls();paused=true;
+  save();
+  forestScene(f,()=>{
+    if(f.step===5){
+      f.done=true;
+      const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
+      forestPlace(dest.x,dest.y);
+      gainXP(50);festGift();
+      jlog('Eclipse · I kept the road lit for the next stranger. Elias would have liked that.');
+      toast('Eclipse · The road home  +50 XP',3500);
+    }else{
+      if(f.step===0)forestPlace(440.5*T,214.5*T);
+      qtCache=forestGoal();qtT=0;
+    }
+    releaseControls();paused=overlayOpen();resetTiming();renderQuest();save(true);
+  },save);
+}
+function forestActionReady(){
+  if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
+  const f=P.stats.lostForest;
+  return f.line==null&&f.step!==3&&dist(P,trail[f.step])<26;
+}
+function forestTick(){
+  const f=P.stats.lostForest;
+  if(P.dead||P.car||P.riding||traveling||G3.indoor||CUTS.on||cine||talkNpc||P.jz>0||run)return;
+  if(!f.defeated){
+    const spot=trail[3];
+    if(dist(P,spot)<130&&!enemies.some(e=>e.forestShade&&!e.dead)){
+      const e=mkEnemy('shade',spot.x,spot.y,true);
+      e.forestShade=true;e.fade=1;enemies.push(e);qtCache=e;
+    }
+    return;
+  }
+  f.step++;f.line=0;showForest();
+}
+
 function beginJourney() {
   renderInv(); renderQuest();
   const go = () => {
     started = true; startAt = performance.now(); document.body.classList.add('playing');
     const ilsa=npcs.find(n=>n.id==='ilsa');
+    if(journey.forest && FLOOR===1 && !P.stats.lostForest){
+      P.stats.lostForest={step:0,line:0,home:{x:P.x,y:P.y}};
+    }
+    if(inForestChapter()){
+      SOC.daily();updateScore();
+      if(P.stats.lostForest.line!=null)showForest();
+      else {qtCache=forestGoal();qtT=0;renderQuest();}
+      return;
+    }
     const first=FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
     const opening=first && !QS.has('nodive') && !QS.has('boss') &&
       (!had || P.stats.opening?.done===false);
@@ -6942,7 +7045,7 @@ function beginJourney() {
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
   };
-  const calm = interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
+  const calm = journey.forest || inForestChapter() || interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
   if (calm) go(); else dive(go);
   if (QS.has('boss')) summonBoss();
 }
@@ -7071,7 +7174,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
-  safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 let animationId, lastCallback = performance.now(), restarts = 0;
@@ -7098,7 +7201,7 @@ let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
-  if (started) pollPad();
+  if (started && P.stats.lostForest?.line==null) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if (burstCine && started && !paused) { burstTick(frame); time += frame * 0.05; }
@@ -7111,6 +7214,7 @@ function runFrame(now) {
     }
     if (n >= 5) acc = 0;
     hud(frame); PARTY.hud($('#heroes'), !started || !!P.car || PK.flying || RACE.on || buildOn || P.dead, frame); mapRoute(frame); gpsTick(frame);
+    if(inForestChapter()&&!paused&&P.stats.lostForest.step===3)forestTick();
     if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 0); }
   } else { time += frame; net.tick(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);

@@ -53,3 +53,13 @@ body.contrast #opening .opPanel {background:#020815}
   #opening aside small {display:none}
   body.largeText #opening aside {display:none}
 }
+#start #forestStart{border:1px solid #d6ab64;color:#ffdfaa;background:#1e1821e8;display:block;margin:7px auto 0;min-height:44px}
+#forestScene{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;background:#11121e;color:#fff2dc;width:min(92vw,440px);max-height:91dvh;border:1px solid #a47c4d;border-radius:18px;overflow:auto;touch-action:pan-y;font-family:Georgia,serif}
+#forestScene::backdrop{background:#050615cb}
+#forestScene img{display:block;width:100%;height:min(40dvh,84vw,390px);object-fit:cover;mask-image:linear-gradient(black 78%,transparent)}
+#forestScene article{padding:0 6%;position:relative}
+#forestScene small{font:700 11px system-ui;letter-spacing:.18em;color:#ffce89}
+#forestScene h2{font:normal clamp(24px,7vw,32px)/1.08 Georgia,serif;margin:8px 0}
+#forestScene p{font:normal clamp(16px,4.5vw,20px)/1.4 Georgia,serif;margin:10px 0 18px}
+#forestScene footer{display:grid;gap:8px;margin:0 6% 6%}
+#forestScene button{min-height:48px;border:0;border-radius:10px;background:#fae0aa;color:#272039;font:700 16px system-ui;touch-action:manipulation}

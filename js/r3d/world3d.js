@@ -2905,7 +2905,7 @@ export async function createR3D(G) {
       const g = pTele.get(), r = tl.r / TS, tc = tl.rift ? '#c47cff' : '#7be08f'; g.userData.a.material.color.set(tc); g.userData.b.material.color.set(tc); g.position.set(tl.x / TS, gy(tl.x, tl.y) + 0.14, tl.y / TS); g.userData.a.scale.set(r, 1, r * 0.625); g.userData.b.scale.set(r * u + 0.001, 1, r * 0.625 * u + 0.001); g.userData.a.material.opacity = 0.6 + u * 0.4; g.userData.b.material.opacity = 0.18 + u * 0.3; }
     pTele.end(); pLane.end();
     pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + (o.hz ?? 0.75), (o.y + 10) / TS); g.userData.a.material.color.set(o.laser ? '#ffe2ec' : o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.laser ? '#ff3a6a' : o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.laser ? '#ff3a6a' : o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
-    pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * 0.35; { const sc = s.col || '#cfe8ff'; if (g.userData.c !== sc) { g.userData.c = sc; g.userData.a.material.color.set(sc); g.userData.b.material.color.set(s.col ? '#ffffff' : '#ffffff'); } } g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
+    pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * (s.eclipse ? 1 : .35); g.userData.a.material.blending=s.eclipse ? T.NormalBlending : T.AdditiveBlending; { const sc = s.eclipse ? '#080414' : s.col || '#cfe8ff'; if (g.userData.c !== sc) { g.userData.c = sc; g.userData.a.material.color.set(sc); g.userData.b.material.color.set(s.col ? '#ffffff' : '#ffffff'); } } g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
     // sword-art ribbons: a tall glowing curtain that follows the blade and burns out behind it
     pRib.begin(); for (const r of G.ribbons) { const pts = r.pts; if (pts.length < 2) continue; const m = pRib.get(), g = m.geometry, pa = g.attributes.position.array, ca = g.attributes.color.array; _c.set(r.col); let n = 0;
       for (let i = Math.max(0, pts.length - RIBN); i < pts.length; i++) { const q = pts[i], u = q.age < 0 ? 0 : Math.max(0, 1 - q.age / 0.3), x = q.x / TS, z = (q.y + 12) / TS, y = gy(q.x, q.y + 12), hw = 0.1 + 0.3 * u * (r.w / 3);
@@ -3254,7 +3254,17 @@ export async function createR3D(G) {
     if (bH && bHw === world && world.town && world.town.city) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
+  const forestGroup=new T.Group();
+  scene.add(forestGroup);
+  let forestLoading=false;
   function render() {
+    forestGroup.visible=!!(G.P.stats.lostForest&&G.FLOOR===1&&!G.indoor&&Math.abs(G.P.x/TS-440)<68&&Math.abs(G.P.y/TS-208)<72);
+    if(forestGroup.visible&&!forestLoading&&H&&FL===1){
+      forestLoading=true;
+      import('./forest.js').then(m=>m.forestSet(gy)).then(items=>{
+        forestGroup.add(...items);
+      }).catch(error=>console.warn('Forest scenery unavailable',error));
+    }
     if (pendingSize) { pendingSize = false; resize(); }
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset(); if (wantD.length > actors.skins) { wantD.sort((a, b) => a - b); wearCut = wantD[actors.skins - 1]; } else wearCut = Infinity; wantD.length = 0; // last frame's distances
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
@@ -3478,6 +3488,15 @@ export async function createR3D(G) {
     const lensX = camera.position.x, lensZ = camera.position.z;
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
+    if(forestGroup.visible){
+      for(const obj of forestGroup.children){
+        const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
+        const t=(dx*rayX+dz*rayZ)/rayLen2;
+        const radius=obj.userData.width;
+        obj.visible=!(t>-.1 && t<1 && (dx-t*rayX)**2+(dz-t*rayZ)**2<radius*radius);
+        if(obj.userData.lamp)obj.userData.lamp.emissiveIntensity=G.P.stats.lostForest.step>0?1:0;
+      }
+    }
     WET.value += ((FL !== 2 ? (cl.intensity || 0) : 0) - WET.value) * Math.min(1, dt * .25);
     stkMat.opacity = Math.min(1, nightK * cityK * (.75 + .55 * WET.value));
     stk.count = 0;
