@@ -4423,7 +4423,7 @@ function renderBag() {
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
   const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
-  $('#mAvatar').src = 'icons/eclipse/order-' + P.look.avatar + '.webp';
+  $('#mAvatar').src = 'icons/eclipse/regalia-' + P.look.avatar + '.webp';
   if (menuTab === 'status' || menuTab === 'system') {
     const profile = menuTab === 'status';
     const names = profile ? [['hero','Hero'],['growth','Growth'],['quests','Quests'],['record','Record']]
@@ -4454,7 +4454,7 @@ const MENU = {
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
       <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}</span><b>$${P.inv.coin || 0}</b></div>
-      <div class="stat-top"><div class="stage"><img id="mBig" src="icons/eclipse/order-${P.look.avatar}.webp" alt=""></div>
+      <div class="stat-top"><div class="stage"><img id="mBig" src="icons/eclipse/regalia-${P.look.avatar}.webp" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%'))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
       <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>

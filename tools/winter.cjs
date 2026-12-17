@@ -63,7 +63,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.tap('#quest');await shot('book');await p.tap('[data-winter=tea]');
   assert.equal((await state()).tea,1);
   assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.age),12);
-  assert.ok(requests.some(url=>url.includes('cast.glb')));
+  assert.ok(requests.some(url=>url.includes('orders.glb')));
   assert.ok(!requests.some(url=>/\.vrm|\/(player|body)\.glb/.test(url)));
   assert.deepEqual(errors,[]);
   console.log('First winter passed');

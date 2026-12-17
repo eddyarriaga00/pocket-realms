@@ -90,7 +90,7 @@ export function animeMat(color, o = {}, kind = 0) {
 
 export function loadCharacters(base = 'models/') {
   if (TPL) return Promise.resolve(TPL);
-  if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'eclipse/cast.glb'), MS.ready.catch(() => null)]).then(([gb]) => (TPL = template(gb)));
+  if (!loading) loading = Promise.all([new GLTFLoader().loadAsync(base + 'eclipse/orders.glb'), MS.ready.catch(() => null)]).then(([gb]) => (TPL = template(gb)));
   return loading;
 }
 
@@ -131,23 +131,30 @@ function template(gb) {
 const C = h => new T.Color(h);
 const suits = [
   null,
-  ['spiky','#e4ebfa','#203551','#459b99','#74ffed'],
-  ['bob','#4565ac','#272450','#7a83da','#66e6ff'],
-  ['wild','#d65531','#6c2434','#fb9144','#ffd56c'],
-  ['long','#ccaaec','#422860','#916fd7','#f099fb'],
-  ['ponytail','#ebbb68','#235043','#98c475','#b7f98b'],
-  ['twin','#3b2336','#372538','#df3655','#ff7380']
-].map(s=>s && ({style:s[0],hair:s[1],coat:s[2],trim:s[3],eye:s[4],accent:s[4]}));
+  ['short','#d2dfec','#142842','#27778a','#77f3fc','#e5bc9e',2],
+  ['bob','#242344','#172348','#28729c','#5cd2fd','#c48769',0],
+  ['ponytail','#aa3922','#55252c','#ce4226','#ffb54b','#efaf81',1],
+  ['long','#c5aadf','#301c4b','#8b4299','#da83fb','#efc7bd',0],
+  ['braids','#c1813a','#193b36','#518465','#99db85','#985738',4],
+  ['short','#29172a','#281c30','#a41733','#ff6250','#e4a688',2]
+].map(s=>s && ({style:s[0],hair:s[1],coat:s[2],trim:s[3],eye:s[4],accent:s[4],
+  skin:s[5],face:s[6],legs:'#211e29',boots:'#382327',glove:'#301c22',belt:'#70412a',tails:false}));
 function bodyMaterial(look) {
-  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#eac077', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0','#a8bcd0'].map(c => c && C(c));
-  pal[3] = pal[2].clone().multiplyScalar(0.74);
+  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#d9a45c', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0','#96adca'].map(c => c && C(c));
+  pal[3] = pal[2].clone().multiplyScalar(0.48);
   const m = new T.MeshToonMaterial({ gradientMap: GRAD });
   m.onBeforeCompile=sh=>{
     sh.uniforms.uPal={value:pal};
-    sh.vertexShader='attribute vec2 part; flat varying float vDye;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDye=part.x;');
-    sh.fragmentShader='flat varying float vDye; uniform vec3 uPal[13];\n'+sh.fragmentShader.replace('#include <color_fragment>', `
+    sh.vertexShader='attribute vec2 part; flat varying float vDye; varying float vFold;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDye=part.x;'+`
+      // Evaluate cloth folds in bind space, before skinning. No texture reads.
+      float drape = smoothstep(.12,.28,length(position.xz));
+      float pleat = .5+.5*cos(8.0*atan(position.x,position.z+.0001)+position.y*1.6);
+      vFold = (.74+.4*smoothstep(.35,1.6,position.y)) * mix(1.,.66+.57*pleat,drape);
+    `);
+    sh.fragmentShader='flat varying float vDye; varying float vFold; uniform vec3 uPal[13];\n'+sh.fragmentShader.replace('#include <color_fragment>', `
       int dye=int(vDye+0.5);
       diffuseColor.rgb=uPal[dye];
+      if(dye>=2 && dye<=5)diffuseColor.rgb*=vFold;
       if(dye==0)gSkin=2.0;
       if(dye==1)gHair=1.0;
       if(dye==9||dye==12)gMetal=1.0;
@@ -188,29 +195,42 @@ function geoLo(want) {
 // pupil, two catchlights, a brow in the hair's colour) on a card that rides the head bone, with a second painting for the blink.
 const FACE = { tex: {}, mats: {}, geo: new T.PlaneGeometry(1, 1) };
 const hex = c => '#' + c.getHexString(), mixC = (a, b, k) => hex(C(a).lerp(C(b), k));
-function eyeTex(col, hair, side, shut) {
+function eyeTex(col, hair, side, shut, id) {
   // A closed eye has no iris. Reuse the same brow and lashes for every
   // iris colour, keeping the two orientations and every hair tint distinct.
-  const key = [shut ? '' : col, hair, side, shut].join('|'); if (FACE.tex[key]) return FACE.tex[key];
+  const key = [shut ? '' : col, hair, side, shut, id].join('|'); if (FACE.tex[key]) return FACE.tex[key];
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 176; const x = cv.getContext('2d'), lash = '#2a1a22';
   x.lineCap = 'round'; x.lineJoin = 'round'; x.save(); if (side > 0) { x.translate(128, 0); x.scale(-1, 1); } // painted as a left eye (outer corner on the left), mirrored for the right
-  x.strokeStyle = mixC(hair, '#1a1018', 0.45); x.lineWidth = 7; x.beginPath(); x.moveTo(12, 34); x.quadraticCurveTo(58, 6, 116, 24); x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(60, 15); x.quadraticCurveTo(96, 14, 118, 24); x.stroke();
-  const top = () => { x.moveTo(10, 118); x.bezierCurveTo(22, 66, 92, 54, 118, 98); };
+  x.strokeStyle = mixC(hair, '#1a1018', 0.45); x.lineWidth = 7; x.beginPath(); x.moveTo(12, 41); x.quadraticCurveTo(37, 31, 116, 58); x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(40, 38); x.quadraticCurveTo(96, 42, 118, 59); x.stroke();
+  const top = () => { x.moveTo(6, 86); x.bezierCurveTo(37, 77, 85, 69, 118, 111); };
   if (shut) { x.strokeStyle = lash; x.lineWidth = 9; x.beginPath(); x.moveTo(10, 112); x.quadraticCurveTo(64, 138, 118, 108); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(12, 113); x.lineTo(2, 122); x.moveTo(24, 121); x.lineTo(17, 132); x.stroke(); }
   else {
-    x.save(); x.beginPath(); top(); x.bezierCurveTo(112, 150, 40, 164, 10, 118); x.closePath(); x.fillStyle = '#f1f2f8'; x.fill(); x.clip();
+    x.save(); x.beginPath(); top(); x.bezierCurveTo(92, 142, 28, 143, 6, 86); x.closePath(); x.fillStyle = '#f1f2f8'; x.fill(); x.clip();
     let g = x.createLinearGradient(0, 62, 0, 120); g.addColorStop(0, 'rgba(70,80,130,.55)'); g.addColorStop(1, 'rgba(70,80,130,0)'); x.fillStyle = g; x.fillRect(0, 50, 128, 80);
-    const cx = 66, cy = 114; g = x.createLinearGradient(0, cy - 46, 0, cy + 44); g.addColorStop(0, mixC(col, '#000010', 0.72)); g.addColorStop(0.45, mixC(col, '#000010', 0.18)); g.addColorStop(0.8, col); g.addColorStop(1, mixC(col, '#ffffff', 0.55));
-    x.beginPath(); x.ellipse(cx, cy, 33, 45, 0, 0, 7); x.fillStyle = g; x.fill(); x.lineWidth = 4; x.strokeStyle = mixC(col, '#000010', 0.7); x.stroke();
+    const cx = 66, cy = 103; g = x.createLinearGradient(0, cy - 46, 0, cy + 44); g.addColorStop(0, mixC(col, '#000010', 0.72)); g.addColorStop(0.45, mixC(col, '#000010', 0.18)); g.addColorStop(0.8, col); g.addColorStop(1, mixC(col, '#ffffff', 0.55));
+    x.beginPath(); x.ellipse(cx, cy, 30, 37, 0, 0, 7); x.fillStyle = g; x.fill(); x.lineWidth = 4; x.strokeStyle = mixC(col, '#000010', 0.7); x.stroke();
     x.beginPath(); x.ellipse(cx, cy - 2, 13, 20, 0, 0, 7); x.fillStyle = mixC(col, '#000008', 0.86); x.fill();
     x.beginPath(); x.ellipse(cx, cy + 27, 19, 9, 0, 0, 7); x.fillStyle = mixC(col, '#ffffff', 0.7); x.globalAlpha = 0.75; x.fill(); x.globalAlpha = 1;
     x.restore();
-    x.strokeStyle = lash; x.lineWidth = 11; x.beginPath(); top(); x.stroke(); x.lineWidth = 7; x.beginPath(); x.moveTo(12, 112); x.lineTo(1, 104); x.moveTo(20, 96); x.lineTo(9, 86); x.stroke();
-    x.lineWidth = 3; x.globalAlpha = 0.7; x.beginPath(); x.moveTo(34, 152); x.quadraticCurveTo(66, 162, 98, 146); x.stroke(); x.globalAlpha = 1;
+    x.strokeStyle = lash; x.lineWidth = 11; x.beginPath(); top(); x.stroke(); x.lineWidth = 7; x.beginPath(); x.moveTo(14, 91); x.lineTo(2, 75); x.moveTo(23, 86); x.lineTo(14, 74); x.stroke();
+    x.lineWidth = 3; x.globalAlpha = 0.7; x.beginPath(); x.moveTo(24, 126); x.quadraticCurveTo(51, 143, 90, 131); x.stroke(); x.globalAlpha = 1;
     x.strokeStyle = 'rgba(160,84,74,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 70); x.quadraticCurveTo(62, 46, 108, 64); x.stroke();
   }
+  if(id===3||id===5){
+    x.fillStyle='rgba(103,49,22,.58)';
+    for(const [a,b] of [[28,149],[46,143],[72,151],[56,156],[83,144]]){
+      x.beginPath();x.arc(a,b,2.6,0,Math.PI*2);x.fill();
+    }
+  }else if(id===6 && side===1){
+    x.fillStyle=lash;x.beginPath();x.arc(35,148,4.5,0,Math.PI*2);x.fill();
+  }else if(id===4){
+    x.fillStyle='#822e73';x.beginPath();x.moveTo(28,135);x.lineTo(35,148);x.lineTo(28,162);x.lineTo(21,148);x.fill();
+  }
+  const blush=x.createRadialGradient(35,149,0,35,149,39);
+  blush.addColorStop(0,'rgba(202,72,74,.29)'); blush.addColorStop(1,'rgba(204,62,60,0)');
+  x.fillStyle=blush;x.fillRect(0,118,87,58);
   x.restore();
-  if (!shut) { const cx = side > 0 ? 62 : 66; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(cx - 13, 94, 9, 12, -0.3, 0, 7); x.fill(); x.beginPath(); x.ellipse(cx + 15, 132, 5, 5, 0, 0, 7); x.fill(); } // catchlights sit on the same side of both eyes
+  if (!shut) { const cx = side > 0 ? 62 : 66; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(cx - 13, 94, 9, 12, -0.3, 0, 7); x.fill(); x.beginPath(); x.ellipse(cx + 15, 120, 5, 5, 0, 0, 7); x.fill(); } // catchlights sit on the same side of both eyes
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return (FACE.tex[key] = t);
 }
 function mouthTex(kind) {
@@ -267,10 +287,10 @@ function makeEyes(ch, look) {
   const head = ch.bones['DEF-head'], col = look.eye || '#3a7be0', hair = look.hair || '#e8e8f0', eyes = [];
   const face = new T.Group(); face.applyMatrix4(TPL.headInv); head.add(face); // authored in the body's rest space
   for (const s of [-1, 1]) {
-    const open = faceMat(eyeTex(col, hair, s, 0)), shut = faceMat(eyeTex(col, hair, s, 1)), e = new T.Mesh(FACE.geo, open);
-    e.scale.set(0.116, 0.1595, 1); e.position.set(s * 0.079, 1.944, 0.173); e.rotation.set(-0.06, s * 0.34, 0); e.renderOrder = 2; e.userData = { open, shut }; face.add(e); eyes.push(e);
+    const open = faceMat(eyeTex(col, hair, s, 0,look.avatar)), shut = faceMat(eyeTex(col, hair, s, 1,look.avatar)), e = new T.Mesh(FACE.geo, open);
+    e.scale.set(0.104, look.face===2?.118:.14, 1); e.position.set(s * 0.077, 1.939, 0.173); e.rotation.set(-0.06, s * 0.34, s * (look.face===2?.095:look.face===1?-.068:0)); e.renderOrder = 2; e.userData = { open, shut }; face.add(e); eyes.push(e);
   }
-  const m = new T.Mesh(FACE.geo, faceMat(mouthTex([0, 3, 1, 5, 2][(look.face | 0) % 5]))); m.scale.set(0.07, 0.035, 1); m.position.set(0, 1.838, 0.176); m.rotation.x = 0.12; m.renderOrder = 2; face.add(m);
+  const m = new T.Mesh(FACE.geo, faceMat(mouthTex([0, 3, 1, 5, 2][(look.face | 0) % 5]))); m.scale.set(0.09, 0.036, 1); m.position.set(0, 1.838, 0.176); m.rotation.x = 0.12; m.renderOrder = 2; face.add(m);
   ch.mouth = m; ch.restMouth = m.material;
   ch.face = face; return eyes;
 }
@@ -291,14 +311,29 @@ function lockGeo(out, p0, pc, p1, w, th) {
 function hairGeo(style) {
   if (HAIRGEO[style]) return HAIRGEO[style];
   const out = { pos: [], idx: [], u: [] }, L = (a, b, c, w, th = w * 0.42) => lockGeo(out, a, b, c, w, th); let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  // Vary the part and the sweep of the bangs with the hairstyle.
+  const sweep=style==='short'?-.33:style==='bob'?.29:style==='long'?.21:style==='ponytail'?-.24:.09;
   // the fringe, swept a little to one side, longer towards the temples
-  for (const az of [-0.92, -0.62, -0.33, -0.05, 0.24, 0.52, 0.8, 1.02]) { const side = Math.abs(az + 0.05), el = 0.2 - side * 0.42 - r() * 0.06; L(sp(az * 0.7, 1.12), sp(az * 0.95, 0.72, 1.26), sp(az + 0.1, el, 1.1), 0.062 + r() * 0.014, 0.024); }
+  for (const az of [-0.92, -0.62, -0.33, -0.05, 0.24, 0.52, 0.8, 1.02]) { const side = Math.abs(az + 0.05), el = .16 + Math.abs(az+sweep)*.09 - side * .51 - r() * 0.06; L(sp(az*.7-sweep, 1.12), sp(az*.95, .67, 1.31), sp(az+sweep,el,1.13), 0.062 + r() * 0.014, 0.024); }
   for (const s of [-1, 1]) { L(sp(s * 1.15, 0.85), sp(s * 1.3, 0.1, 1.22), new T.Vector3(s * 0.168, 1.775, 0.1), 0.05, 0.022); L(sp(s * 1.5, 0.9), sp(s * 1.55, 0.1, 1.2), new T.Vector3(s * 0.185, 1.83, 0.02), 0.06, 0.024); }
   // a second, shorter layer under the fringe so the brow reads as a full mass of hair, and one stray lock standing up on top
   for (const az of [-0.78, -0.48, -0.19, 0.1, 0.38, 0.66, 0.92]) L(sp(az * 0.7, 1.05), sp(az * 0.95, 0.78, 1.2), sp(az + 0.06, 0.36 - Math.abs(az) * 0.3, 1.06), 0.075, 0.02);
   if (PROC_HAIR[style] && style !== 'short') L(new T.Vector3(0, 2.12, 0.03), new T.Vector3(0.02, 2.27, 0.07), new T.Vector3(0.11, 2.2, 0.12), 0.034, 0.02);
   if (style === 'long' || style === 'twin' || style === 'ponytail' || style === 'wild') for (const s2 of [-1, 1]) { L(sp(s2 * 1.05, 0.8), new T.Vector3(s2 * 0.235, 1.86, 0.14), new T.Vector3(s2 * 0.15, 1.5, 0.15), 0.05, 0.02); L(sp(s2 * 1.25, 0.75), new T.Vector3(s2 * 0.25, 1.8, 0.08), new T.Vector3(s2 * 0.19, 1.58, 0.1), 0.04, 0.018); }
   for (const az of [-2.6, -1.9, -1.2, 1.2, 1.9, 2.6, 3.14]) L(new T.Vector3(Math.sin(az) * 0.03, 2.125, Math.cos(az) * 0.03 - 0.02), sp(az, 0.95, 1.16), sp(az + 0.15, 0.35, 1.1), 0.1, 0.03);
+  // Two staggered layers sweep over the crown and taper at the nape.
+  // The back of the head fills the centre of the normal play camera.
+  if(!['buzz','fade','cornrows'].includes(style)){
+    const crop=style==='short'||style==='bob';
+    for(let i=0;i<15;i++){
+      const a=1.32+i*.26;
+      const dx=Math.sin(a),dz=Math.cos(a);
+      L(new T.Vector3(-.035,2.133,-.012),sp(a-.14,.83,1.59),
+        sp(a+.18,.12+r()*.26,1.14),.078,.034);
+      L(sp(a,.76,1.07),sp(a+.11,.04,1.45),
+        new T.Vector3(dx*.176+.018,1.716+r()*.092+(crop?.02:0),dz*.23-.033),.061,.028);
+    }
+  }
   const backs = [-1.95, -2.4, -2.85, 3.14, 2.85, 2.4, 1.95];
   if (style === 'spiky') {
     for (const az of [1.2, 1.75, 2.3, 2.85, -2.85, -2.3, -1.75, -1.2]) for (const el of [0.25, 0.85]) { const a = az + (r() - 0.5) * 0.3, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.1).add(new T.Vector3(0, 0.05, 0)), root.clone().addScaledVector(o, 0.19 + r() * 0.05).add(new T.Vector3(0, -0.03 + el * 0.07, -0.03)), 0.085, 0.045); }

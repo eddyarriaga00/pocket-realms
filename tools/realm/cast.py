@@ -8,7 +8,7 @@ from math import sin,cos,pi
 
 b.ops.wm.read_factory_settings(use_empty=True)
 b.context.preferences.filepaths.save_version=0
-out=Path('models/eclipse/cast')
+out=Path('models/eclipse/orders')
 doc=json.loads(Path('tools/realm/motion.json').read_text())
 data=bytearray(base64.b64decode(doc.pop('motion')))
 palette=['edbd91','d6edf7','243553','122138','248899','33324e','33293b','714133','59414b','eebb5d','f2e4bd','73eaf0','8ba4bc','53415c']
@@ -38,43 +38,122 @@ def cut(x,y,z,w,d,h,dye,joint,r=0):
     b.ops.mesh.primitive_cube_add(location=(x,y,z),rotation=(0,r,0))
     o=piece(b.context.object,dye,joint);o.scale=(w/2,d/2,h/2)
     for f in o.data.polygons:f.use_smooth=False
-# Fitted tunic, standing collar and a belt of separate brass plates.
-band(0,0,1.235,.142,.105,.31,2,2,1.12)
-oval(0,0,1.457,.187,.131,.193,2,3)
-band(0,.016,1.543,.185,.134,.159,2,4,1.12)
-band(0,0,1.666,.076,.07,.188,0,5)
-band(0,0,1.625,.134,.117,.094,4,4,.93)
-band(0,0,1.672,.127,.113,.014,9,4)
-for j in range(3):
-    band(0,0,1.071+j*.041,.165,.125,.044,7 if j==1 else 9,1)
-cut(0,-.126,1.112,.08,.018,.078,9,1,pi/4)
-cut(0,-.14,1.112,.045,.012,.045,11,1,pi/4)
-band(0,0,1.019,.193,.14,.133,3,1,.89)
-for j in range(4):
-    cut(0,-.133,1.305+j*.071,.022,.012,.022,9,3,pi/4)
+# Form cloth and plate from cross sections, with a continuous folded hem.
+# Rings run counterclockwise from the front. Each has its own centre and profile.
+def surface(rows,dye,joint,n=24,folds=0,wave=0,slant=0,cutaway=0,lining=False):
+    verts=[]
+    faces=[]
+    split=lining and joint==1
+    for i,(x,y,z,w,d) in enumerate(rows):
+        for j in range(n):
+            # Open riding skirts part at the front to clear a raised knee.
+            gap=(1-i/(len(rows)-1))**.52*.99 if split else 0
+            a=gap+(2*pi-2*gap)*j/(n-1) if split else 2*pi*j/n
+            k=1+folds*cos(8*a+.25*i)
+            u=sin(a)
+            h=wave*cos(8*a)+slant*u+cutaway*max(0,cos(a))**4
+            verts.append((x+k*w*u,y-k*d*cos(a),z+h*(1-i/(len(rows)-1))))
+            if i and not (split and j==n-1):
+                t=(i-1)*n+j
+                r=(i-1)*n+(j+1)%n
+                faces.append((t,r,r+n,t+n))
+    if not lining:
+        faces.extend([tuple(reversed(range(n))),tuple(range(len(verts)-n,len(verts)))])
+    mesh=b.data.meshes.new('Tailored')
+    mesh.from_pydata(verts,[],faces)
+    o=b.data.objects.new('Tailored',mesh)
+    b.context.collection.objects.link(o)
+    piece(o,dye,joint)
+    if lining:
+        inside=b.data.meshes.new('Lining')
+        inside.from_pydata([(x*.985,y*.985,z+.001) for x,y,z in verts],[],[f[::-1] for f in faces])
+        obj=b.data.objects.new('Lining',inside)
+        b.context.collection.objects.link(obj)
+        piece(obj,3,joint)
+
+def mantle(z,w,d,dye,slant=0,opening=0,joint=4,top=1.66,fold=.055,trim=9):
+    surface([(0,.026,z,w,d),(0,.022,(z+top)/2,w*(.72 if joint==1 else .87),d*(.78 if joint==1 else .95)),(0,.013,top,.116,.116)],dye,joint,32,fold,.012,slant,opening,lining=True)
+    # offset the hem at both edges to avoid seams during movement
+    for dz,color,thick in ((0,trim,.018),(.033,trim,.006)):
+        t=dz/(top-z)
+        offset=1-t
+        base=(0,.026,z+dz,w*(1-.26*t)+.005,d*(1-.1*t)+.005)
+        ring=[]
+        for level in (0,thick):
+            for j in range(32):
+                a=.99+(2*pi-1.98)*j/31 if joint==1 else j*pi/16
+                k=1+fold*cos(8*a)
+                ring.append((k*base[3]*sin(a),.026-k*base[4]*cos(a),base[2]+level+offset*(.012*cos(8*a)+slant*sin(a)+opening*max(0,cos(a))**4)))
+        mesh=b.data.meshes.new('Braid')
+        mesh.from_pydata(ring,[],[(j,(j+1)%32,(j+1)%32+32,j+32) for j in range(31 if joint==1 else 32)])
+        o=b.data.objects.new('Braid',mesh)
+        b.context.collection.objects.link(o)
+        piece(o,color,joint)
+
+def jewel(x,y,z,r,joint):
+    for k,color in ((1,9),(.76,3),(.58,11)):
+        cut(x,y,z,r*k,.016,r*k,color,joint,pi/4)
+        y-=.012
+
+def strap(s):
+    for facing in (-1,1):
+        cut(.012*s,.016+facing*.161,1.389,.057,.024,.537,7,3,.56*s)
+        for i in range(4):
+            cut(s*(.11-.056*i),.016+facing*.18,1.55-i*.09,.015,.012,.015,9,3,pi/4)
+
+def bag(s):
+    x=s*.177
+    cut(x,-.107,1.031,.148,.102,.158,7,1,-.13*s)
+    cut(x,-.161,1.069,.153,.022,.071,8,1,-.13*s)
+    cut(x,-.178,1.04,.03,.016,.062,9,1,-.13*s)
+    for k in (-1,1):cut(x+.053*k,-.177,1.063,.012,.011,.012,9,1)
+
+def gorget(dye):
+    for j in range(3):
+        band(.01*(j-1),.004,1.612+j*.042,.192-j*.013,.17-j*.009,.081,dye,4,.94,.13*(-1)**j,20)
+
+def pauldron(s,large=False):
+    joint=8 if s==1 else 27
+    size=1.17 if large else .94
+    for j in range(3):
+        x=s*(.228+.043*j)
+        r=(.137-.013*j)*size
+        band(x,.054,1.613,r,r,.096,12 if j!=1 else 3,joint,.87,s*1.33,10)
+        band(x+s*.041,.054,1.621,r*.91,r*.91,.016,9,joint,.97,s*1.33,10)
+        oval(x,.05-r,1.613,.014,.013,.014,9,joint,n=8)
+
+# Soft leather underneath the individual overgarments.
+surface([(0,0,1.06,.17,.125),(0,0,1.2,.148,.116),(0,0,1.38,.174,.129),(0,0,1.55,.212,.148),(0,.012,1.635,.155,.109)],2,3,20)
+band(0,0,1.668,.073,.071,.192,0,5)
+band(0,0,1.624,.13,.116,.125,3,4,.94)
+band(0,0,1.676,.125,.112,.012,9,4)
+band(0,0,1.116,.185,.147,.083,7,1)
+for z in (1.079,1.15):band(0,0,z,.187,.149,.009,9,1)
+cut(0,-.153,1.112,.092,.016,.067,9,1)
+cut(0,-.165,1.112,.068,.012,.045,7,1)
+band(0,0,1.019,.2,.144,.133,3,1,.89)
 for side,leg,arm in ((1,45,8),(-1,49,27)):
     x=side*.091
     oval(x,0,.859,.09,.104,.292,5,leg)
     oval(x,0,.611,.081,.086,.095,5,leg)
     band(x,0,.372,.065,.076,.483,6,leg+1,1.22)
-    oval(x,-.073,.587,.069,.041,.079,12,leg+1)
-    for z in (.194,.487,.523):
-        band(x,0,z,.082,.095,.02,9 if z!=.487 else 4,leg+1)
+    band(x,0,.545,.088,.097,.086,8,leg+1,.92)
+    for i in range(3):
+        cut(x,-.084,.339+i*.045,.104,.014,.015,7,leg+1,side*.42*(-1)**i)
+    cut(x,-.097,.502,.042,.016,.042,9,leg+1,pi/4)
+    for z in (.17,.46,.523):
+        band(x,0,z,.082,.095,.02,7 if z!=.523 else 4,leg+1)
     oval(x,-.03,.091,.081,.151,.083,6,leg+2)
     oval(x,-.032,.037,.085,.155,.037,3,leg+2)
-    oval(x,-.137,.092,.076,.067,.047,12,leg+2)
+    band(x,-.04,.073,.082,.157,.031,8,leg+2,.92)
     oval(side*.325,.063,1.59,.192,.075,.079,2,arm)
     oval(side*.477,.064,1.59,.08,.074,.074,3,arm+1)
     band(side*.608,.064,1.59,.074,.067,.269,8,arm+1,.74,side*pi/2)
-    for i in range(3):
-        band(side*(.528+i*.075),.064,1.59,.077-i*.005,.073-i*.005,.025,9 if i!=1 else 4,arm+1,1,side*pi/2)
+    for i in range(2):
+        band(side*(.528+i*.144),.064,1.59,.077-i*.005,.073-i*.005,.025,9 if i!=1 else 4,arm+1,1,side*pi/2)
     oval(side*.8,.066,1.59,.092,.054,.047,8,arm+2)
     oval(side*.784,.018,1.565,.06,.026,.024,8,arm+2,-.38*side,8)
     for i in range(4):oval(side*.889,.031+i*.024,1.587,.055-.004*i,.015,.02,8,arm+2,0,8)
-    oval(side*.225,.053,1.605,.115,.12,.104,12,arm)
-    band(side*.267,.055,1.594,.101,.104,.037,9,arm,1,side*1.28)
-    cut(side*.091,-.122,1.533,.043,.03,.255,4,4,side*.72)
-    cut(side*.098,-.14,1.557,.011,.01,.191,9,4,side*.72)
     oval(side*.183,0,1.916,.03,.03,.051,0,6)
     oval(side*.187,-.018,1.862,.016,.017,.025,9,6,n=8)
 # Shape the chin and crown separately to keep the eyes and talking mouth on the surface.
@@ -83,45 +162,154 @@ head=b.context.object
 for v in head.data.vertices:
     z=v.co.z
     if z<0:
-        v.co.x*=1+.17*z
+        v.co.x*=1+.27*z
         v.co.y-=.25*z*z
-oval(0,.048,2.008,.213,.205,.194,1,6,n=20)
-oval(0,.122,1.924,.184,.119,.143,1,6,n=16)
-# Each order has a different headpiece and shoulder silhouette.
-for variant in range(1,7):
-    for s in (-1,1):
-        if variant==1:
-            for i in range(3):
-                band(s*(.162+i*.025),-.081,2.122-i*.028,.033,.038,.184-i*.018,12 if i==1 else 9,6,0,s*(.4+i*.24),6)
-            oval(s*.215,.048,1.646,.145,.141,.09,4,8 if s==1 else 27)
-        if variant==2:
-            oval(s*.186,.105,1.897,.064,.074,.18,4,6,s*.21)
-            for i in range(3):oval(s*.19,-.027,1.899-.043*i,.016,.017,.028,11,6,n=8)
-        if variant==3:
-            band(s*.138,.044,2.182,.071,.062,.196,4,6,0,s*.32,7)
-            band(s*.152,.044,2.222,.032,.029,.033,9,6,.85,s*.32)
-        if variant==4:
-            for i in range(3):
-                cut(s*(.035+.052*i),-.18+i*.021,2.064+.017*i,.056,.027,.056,9,6,pi/4)
-            cut(s*.093,-.135,1.451,.031,.025,.183,9,3,-s*.45)
-        if variant==5:
-            for i in range(4):
-                oval(s*(.168+.018*i),-.091+i*.039,2.077+i*.013,.028,.022,.078,10,6,s*(.57+i*.16))
-            cut(s*.192,-.036,1.811,.032,.02,.066,11,6,pi/4)
-        if variant==6:
-            for j in range(3):
-                band(s*(.256+j*.032),.054,1.617-j*.013,.121-j*.011,.12-j*.011,.049,3 if j!=1 else 9,8 if s==1 else 27,.97,s*1.24)
-            oval(s*.172,-.072,2.044,.051,.046,.047,9,6)
-    if variant==2:
-        band(0,.013,2.148,.326,.302,.034,9,6)
-        band(0,.013,2.172,.336,.313,.038,2,6)
-        band(0,.01,2.276,.194,.189,.206,2,6,.55,-.17)
-        band(-.024,.013,2.4,.11,.112,.171,4,6,0,-.8)
-    if variant==6:
-        band(0,0,1.66,.173,.152,.154,4,4,1.01)
-        band(0,0,1.727,.18,.158,.025,9,4)
-    cut(0,-.153,1.535,.09,.031,.09,9,4,pi/4)
-    cut(0,-.175,1.535,.058,.024,.058,11,4,pi/4)
+oval(0,-.17,1.891,.012,.017,.018,0,6,n=8)
+oval(0,.024,2.006,.199,.184,.166,1,6,n=20)
+oval(0,.101,1.924,.175,.105,.133,1,6,n=16)
+# Shibu: fluted cuirass, ice-blue half cape and a single plate arm.
+variant=1
+mantle(.564,.305,.218,2,.125,.358,1,1.115)
+pauldron(1,True)
+for i in range(3):
+    band(0,0,1.258+i*.085,.176+i*.014,.139+i*.012,.142,12,3,1.08,0,10)
+    band(0,0,1.202+i*.085,.18+i*.014,.142+i*.012,.017,3,3,1.03,0,10)
+mantle(1.36,.358,.217,4,.17,.125)
+gorget(3)
+jewel(-.13,-.184,1.534,.077,4)
+for s in (-1,1):
+    for i in range(3):
+        band(s*(.165+i*.022),-.077,2.112-i*.024,.027,.026,.162-i*.018,12,6,0,s*(.51+i*.22),6)
+    for j in range(3):
+        cut(s*(.04+j*.026),-.169+j*.009,1.37,.009,.012,.235,9 if j==2 else 3,3,s*(.23+j*.13))
+    leg=46 if s==1 else 50
+    band(s*.091,0,.356,.071,.087,.321,12,leg,1.13,0,9)
+    cut(s*.091,-.088,.38,.016,.018,.292,9,leg)
+# Shino: ink-blue travelling scholar with book, full robe and drooping brim.
+variant=2
+mantle(.262,.374,.299,2,.021,.29,1,1.121,.044,4)
+mantle(.68,.345,.284,4,-.088,.123,1,1.1)
+mantle(1.335,.341,.217,2,.04,.064)
+mantle(1.474,.312,.213,4,.018,.038)
+jewel(0,-.212,1.489,.075,4)
+for j in range(4):
+    cut(0,-.157,1.214+j*.042,.028,.016,.028,9,3,pi/4)
+for s in (-1,1):
+    band(.37*s,.058,1.588,.112,.12,.185,2,8 if s==1 else 27,.85,s*pi/2)
+    band(.455*s,.058,1.588,.099,.109,.024,9,8 if s==1 else 27,1,s*pi/2)
+surface([(0,0,2.106,.404,.361),(0,0,2.135,.396,.356),(0,0,2.186,.236,.226)],2,6,32,.009,.01,-.06)
+surface([(0,0,2.095,.411,.37),(0,0,2.121,.392,.356)],9,6,32,.008,.008,-.06)
+surface([(0,0,2.155,.25,.23),(-.013,.01,2.258,.207,.176),(-.066,.016,2.369,.139,.118),(-.167,.024,2.46,.082,.069),(-.325,.02,2.419,.005,.006)],2,6,20,.034)
+band(0,0,2.214,.247,.217,.074,7,6,.89,-.05)
+jewel(.093,-.208,2.208,.065,6)
+for j in range(5):oval(.342,-.151,2.06-j*.036,.012,.012,.021,9,6,n=8)
+jewel(.342,-.151,1.879,.046,6)
+for x,c in ((.177,7),(.193,10),(.21,7)):cut(x,-.097,1.01,.018,.195,.24,c,1,-.18)
+# Vivi: leather harness, short asymmetric surcoat and fireproof vambraces.
+variant=3
+mantle(.749,.26,.19,4,-.089,.181,1,1.111,.04)
+strap(-1)
+bag(1)
+pauldron(-1)
+gorget(4)
+for s in (-1,1):
+    joint=9 if s==1 else 28
+    for j in range(3):
+        band(s*(.55+.048*j),.063,1.59,.091-j*.004,.09-j*.004,.051,12 if j!=1 else 9,joint,.91,s*pi/2,9)
+    for j in range(3):
+        band(s*(.157+j*.031),.035,2.127-j*.035,.048,.036,.19,9 if j==1 else 3,6,0,s*(.35+.31*j),6)
+jewel(-.093,-.18,1.56,.06,4)
+# Vita: asymmetric twilight dress, layered translucent-looking silver petals.
+variant=4
+mantle(.359,.382,.295,3,-.136,.412,1,1.107,.074,12)
+mantle(.562,.347,.272,2,.168,.329,1,1.12,.069,12)
+mantle(.842,.252,.183,4,-.066,.097,1,1.111,.038)
+for s in (-1,1):
+    for j in range(3):
+        cut(s*(.044+j*.021),-.143,1.363,.014,.024,.313,9 if j!=1 else 4,3,s*.325)
+        band(s*(.192+.038*j),.041,1.658-j*.025,.059,.061,.242-j*.03,12 if j==0 else 4,4,0,s*(.73+.36*j),6)
+    for j in range(4):
+        cut(s*(.026+.042*j),-.204+.018*j,2.038+.013*j,.035,.015,.035,9,6,pi/4)
+    jewel(s*.199,-.115,1.834,.043,6)
+jewel(0,-.222,2.031,.051,6)
+jewel(0,-.164,1.517,.076,4)
+for s in (-1,1):
+    joint=9 if s==1 else 28
+    band(s*.675,.064,1.59,.094,.102,.154,4,joint,1.36,s*pi/2)
+    band(s*.748,.064,1.59,.13,.139,.016,12,joint,1,s*pi/2)
+# Victoria: gathered forest hood, leaf mantle, satchel and a quiver.
+variant=5
+mantle(.672,.279,.203,2,-.107,.213,1,1.113)
+strap(1)
+bag(-1)
+mantle(1.258,.342,.213,2,.078,.124,4,1.67,.078)
+mantle(1.429,.326,.226,4,.058,.058)
+oval(0,.158,1.522,.237,.151,.213,2,4)
+gorget(2)
+jewel(.102,-.192,1.514,.052,4)
+band(.09,.234,1.384,.09,.091,.69,7,3,1.16,.47)
+for dz in (-.314,-.226,.233,.312):
+    band(.09+.453*dz,.234,1.384+.891*dz,.108,.109,.023,9 if abs(dz)>.3 else 8,3,1,.47)
+jewel(-.084,.217,1.478,.063,4)
+for j in range(3):
+    x=.242+j*.039
+    band(x,.237,1.793,.008,.008,.34,10,3,1,.34+j*.09,6)
+    oval(x+.047,.237,1.895,.02,.023,.083,4,3,.34+j*.09,8)
+for i in range(4):
+    oval(-.186-.019*i,-.105+.033*i,2.074+.034*i,.025,.02,.094,10,6,-.57-.1*i)
+for s in (-1,1):
+    for i in range(3):
+        oval(s*(.116+.049*i),-.188+i*.027,1.426+.027*i,.026,.021,.072,4,4,s*.56,n=8)
+# Fumiriya: dark scalloped coat, raised crimson cowl, two utility belts.
+variant=6
+mantle(.456,.356,.297,3,.21,.415,1,1.127,.051,4)
+pauldron(1)
+strap(-1)
+bag(1)
+mantle(1.364,.326,.214,3,-.177,.114,4,1.68,.042,4)
+gorget(4)
+for j in range(2):
+    band(0,0,1.102+j*.052,.206,.165,.041,8,1,1,(-1)**j*.22)
+    jewel(-.093+j*.146,-.163,1.12+j*.052,.037,1)
+# Open hood. The lip follows the brow and runs down to the cowl.
+def hood():
+    verts=[]
+    faces=[]
+    count=25
+    for row,(y,width,height) in enumerate([(-.2,.237,.276),(-.118,.275,.307),(.06,.286,.32),(.218,.22,.248),(.321,.088,.136)]):
+        for i in range(count):
+            a=(i/(count-1)-.5)*4.36
+            u=sin(a)
+            z=1.93+height*cos(a)-.089*abs(u)**4
+            verts.append((width*u,y+.066*abs(u),z))
+            if row and i:
+                j=row*count+i
+                faces.append((j-count-1,j-count,j,j-1))
+    # Close the rear seam down to the scarf, leaving only the face opening.
+    last=len(verts)-count
+    verts.append((0,.265,1.62))
+    for j in range(last,last+count-1):
+        faces.append((j+1,j,len(verts)-1))
+    for i in range(1,5):
+        for edge in (0,count-1):
+            a=i*count+edge
+            f=(a-count,a,len(verts)-1)
+            faces.append(f if edge==0 else f[::-1])
+    for name,color,loops in [('Hood',3,faces),('Velvet',4,[f[::-1] for f in faces]),('Embroidery',9,faces[:count-1])]:
+        mesh=b.data.meshes.new(name)
+        points=verts
+        if name=='Embroidery':
+            points=[(x*1.021,y,1.93+(z-1.93)*1.023) for x,y,z in verts]
+            for j in range(count):
+                points[count+j]=tuple(.84*p+.16*q for p,q in zip(points[j],points[count+j]))
+        mesh.from_pydata(points,[],loops)
+        obj=b.data.objects.new(name,mesh)
+        b.context.collection.objects.link(obj)
+        piece(obj,color,6)
+hood()
+oval(0,.175,1.909,.222,.163,.256,3,6,n=20)
+for j in range(3):
+    cut(0,.341-j*.005,1.947-j*.042,.025,.013,.025,4,6,pi/4)
 b.ops.wm.save_as_mainfile(filepath=str(out.with_suffix('.blend')),compress=True)
 # Pack all outfits as one indexed surface with region and outfit attributes.
 pos=[];norm=[];tags=[];joints=[];weights=[];indices=[]
@@ -147,7 +335,12 @@ for o in b.context.scene.objects:
                     q=min(1,max(0,(z-1.1)/.145))*2
                     j=min(2,1+int(q));k=round(255*(q-(j-1)))
                 else:k=0
-                joints.append((j,j+1 if k else 0,0,0));weights.append((255-k,k,0,0))
+                other=j+1 if k else 0
+                # Blend the sides of each skirt toward its adjacent thigh.
+                if j==1 and o['variant'] and z<1 and abs(x)>.015:
+                    other=45 if x>0 else 49
+                    k=round(255*min(.7,(1-z)*1.65)*min(1,abs(x)*6))
+                joints.append((j,other,0,0));weights.append((255-k,k,0,0))
             indices.append((seen[key],))
 def append(rows,typ,fmt,normalized=False):
     offset=len(data)

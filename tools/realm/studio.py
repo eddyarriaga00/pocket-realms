@@ -18,7 +18,7 @@ def render_realm(asset:str)->str:
          'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill') else 'tools/realm/model.py','--',asset],cwd=root,capture_output=True,text=True,timeout=480)
     if result.returncode:
         raise RuntimeError((result.stdout+result.stderr)[-1200:])
-    target=root/'models/eclipse'/(asset+'.glb')
+    target=root/'models/eclipse'/(('orders' if asset=='cast' else asset)+'.glb')
     return f'{asset}: {target.stat().st_size} bytes'
 
 async def build():

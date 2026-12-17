@@ -18,9 +18,13 @@ const LOOKS = [
   { style: 'wild', hair: '#8fd08a', coat: '#3f7a4a', trim: '#f0e6c0', legs: '#2a3a2e', boots: '#3a2a22', face: 4, sword: false, skirt: true, height: 1.58 },
 ];
 const ST = [{ speed: 0 }, { speed: 1.4 }, { speed: 4 }, { speed: 0, talk: true }, { speed: 7 }];
+if(q.has('orders')){
+  LOOKS.splice(0,LOOKS.length,...Array.from({length:6},(_,i)=>({avatar:i+1})));
+  ST.splice(0,ST.length,...LOOKS.map((_,i)=>({speed:i%2?4:1.4})));
+}
 const chars = [];
 loadCharacters('../models/').then(() => {
-  LOOKS.forEach((l, i) => { const c = makeCharacter(l); c.root.position.x = (i - 2) * 1.25; c.root.rotation.y = +(q.get('ry') || 0.35); sc.add(c.root); chars.push(c); });
+  LOOKS.forEach((l, i) => { const c = makeCharacter(l); c.root.position.x = (i - (LOOKS.length-1)/2) * 1.25; c.root.rotation.y = +(q.get('ry') || 0.35); sc.add(c.root); chars.push(c); });
   window.__chars = chars; window.__swing = () => swing(chars[0], 0.4);
   window.__ready = true;
 }).catch(e => { document.title = 'ERR ' + e.message; console.error(e); });

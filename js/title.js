@@ -2,7 +2,7 @@ import { HEROES } from './party.js';
 import { unlock, isMuted, setMuted } from './audio.js';
 
 const $ = s => document.querySelector(s);
-const portrait = id => 'icons/eclipse/order-' + id + '.webp';
+const portrait = id => 'icons/eclipse/regalia-' + id + '.webp';
 const slotLabel = i => 'Slot 0' + i;
 const stats = d => d.stats?.lostForest?.campaign&&!d.stats.lostForest.done ? (d.stats.lostForest.step>=9?'Arlen years':'Lost Forest')+' · Age '+d.stats.lostForest.age : 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
 
