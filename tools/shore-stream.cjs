@@ -6,7 +6,9 @@ const assert=require('node:assert/strict');
   try{
     const p=await browser.newPage({viewport:{width:440,height:956},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
-    let loads=0;
+    const drawn=!!process.env.DRAWN;
+    let loads=0,natureRequests=0;
+    p.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/nature.glb'))natureRequests++;});
     p.on('framenavigated',f=>{if(f===p.mainFrame())loads++});
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(/shader error|context lost|Game frame failed/i.test(m.text()))errors.push(m.text())});
@@ -52,12 +54,22 @@ const assert=require('node:assert/strict');
     water = new T.Mesh(`);
       await route.fulfill({response,body});
     });
-    await p.goto('http://127.0.0.1:8175/play.html?nodive');
+    await p.goto('http://127.0.0.1:8175/play.html?nodive'+(drawn?'&drawn':''));
     await p.tap('#tapGo');await p.tap('#enter');
     await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
     await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'));
     if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
     await p.waitForFunction(()=>!__game.G3.streetPaused && __r3.heroReady());
+    // Byte-for-byte reference from the original Array.from index conversion.
+    const indexDigest=await p.evaluate(async()=>{
+      const kit=await (await import('./js/r3d/kit.js')).kitLoad;
+      if(!kit.ready)return null;
+      const indices=Object.values(kit.parts).flat().map(m=>m.geo.index.array);
+      const buffer=await new Blob(indices).arrayBuffer();
+      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
+    });
+    assert.equal(indexDigest,drawn?null:'c4330eaea461b74a357833042723880cf680166174412a010282558ebbd547a2');
+    assert.equal(natureRequests,drawn?0:1,'only fetch nature models for the active renderer');
     // SHA-256 of all 1992² output bytes per shipped island from the old
     // six full-size blur sweeps at 41b6866. Update if coastlines change.
     const reference=[
@@ -92,7 +104,13 @@ const assert=require('node:assert/strict');
           P.x=x;P.y=z;__r3.cam.yaw=0;__r3.cam.pitch=.45;
           break;
         }
-        for(let i=0;i<18;i++)await new Promise(requestAnimationFrame);
+        const gaps=window.shoreFrameGaps||=[];
+        let last;
+        for(let i=0;i<18;i++){
+          const stamp=await new Promise(requestAnimationFrame);
+          if(last!=null)gaps.push(stamp-last);
+          last=stamp;
+        }
         return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
       });
       assert.equal(hash,reference[floor-1]);
@@ -114,6 +132,8 @@ const assert=require('node:assert/strict');
       assert.equal(info.transparent,floor!==2);
       if(floor<=2)await p.screenshot({path:'/tmp/shore-'+floor+'.png',scale:'css'});
     }
+    const gaps=await p.evaluate(()=>shoreFrameGaps.sort((a,b)=>a-b));
+    console.log({drawn,natureRequests,frames:gaps.length,p95:gaps[Math.floor(.95*gaps.length)],max:gaps.at(-1)});
     const stats=await p.evaluate(()=>maskStats);
     assert.deepEqual(errors,[]);
     assert.equal(loads,1);

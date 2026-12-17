@@ -25,7 +25,7 @@ import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
-import { KIT, kitLoad, KitSet } from './kit.js';
+import { KIT, KitSet } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
@@ -418,7 +418,7 @@ export async function createR3D(G) {
   }
   function makeNature() {
     kitIn = KIT.ready;
-    const K = KIT.ready && !/[?&]drawn\b/.test(location.search), LM = FL === 2 ? pal.oak : null, SN = new T.Color(pal.snow);
+    const K = KIT.ready, LM = FL === 2 ? pal.oak : null, SN = new T.Color(pal.snow);
     // leaves are white; each kind is tinted from the floor's palette, one tree a shade lighter than the next
     const tint = (leaf, o = {}) => { const L = leaf.map(c => new T.Color(c)), B = new T.Color(o.bark || '#ffffff'), F = new T.Color(o.flower || '#ffffff'), Rk = new T.Color(o.rock || '#ffffff');
       return (role, hs) => role === 'cherry' ? TC.copy(L[1]).lerp(L[2], .38 + hs*.62)
@@ -457,7 +457,7 @@ export async function createR3D(G) {
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
     const kd = (name, n, sh = false) => new KitSet(name, n, foliageTime, { shadow: sh }).addTo(land);
     reeds = deco(reedGeo(), 500); blooms = blooms2 = plants = clover = null;
-    if (KIT.ready && !/[?&]drawn\b/.test(location.search)) { stones = kd('Pebble_Round_1', 800); ferns = kd('Fern_1', 500, true); shrooms = kd('Mushroom_Common', 260); blooms = kd('Flower_3_Group', 260); blooms2 = kd('Flower_3_Group', 200); plants = kd('Plant_1_Big', 200, true); clover = kd('Clover_1', 300); return; }
+    if (KIT.ready) { stones = kd('Pebble_Round_1', 800); ferns = kd('Fern_1', 500, true); shrooms = kd('Mushroom_Common', 260); blooms = kd('Flower_3_Group', 260); blooms2 = kd('Flower_3_Group', 200); plants = kd('Plant_1_Big', 200, true); clover = kd('Clover_1', 300); return; }
     stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), (() => { const m = new T.MeshLambertMaterial(); m.onBeforeCompile = sh => surfPatch(sh, 1); m.customProgramCacheKey = () => 'stone1'; return m; })(), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); ferns = deco(fernGeo(), 500); shrooms = deco(shroomGeo(), 260);
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales

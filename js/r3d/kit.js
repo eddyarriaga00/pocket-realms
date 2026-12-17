@@ -23,6 +23,8 @@ function birchTex() { const c = document.createElement('canvas'); c.width = c.he
 let _birch = null;
 
 export const kitLoad = new Promise(res => {
+  // Procedural mode never uses this asset or the late model swap.
+  if (/[?&]drawn\b/.test(location.search)) return res(KIT);
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(new URL('../../models/nature.glb', import.meta.url).href, g => {
     g.scene.updateMatrixWorld(true);
     for (const node of g.scene.children) {
@@ -30,7 +32,11 @@ export const kitLoad = new Promise(res => {
       KIT.parts[node.name] = meshes.map(m => { const src = m.geometry, geo = new T.BufferGeometry();
         for (const k of ['position', 'normal', 'uv', 'color']) if (src.attributes[k]) geo.setAttribute(k, plain(src.attributes[k]));
         if (!geo.attributes.color) geo.setAttribute('color', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
-        geo.setIndex(Array.from(src.index.array)); geo.applyMatrix4(m.matrixWorld); geo.computeBoundingSphere();
+        // The transform only changes vertices. Keep the loader's typed index
+        // unless its view would retain a larger shared glTF buffer.
+        const index = src.index;
+        geo.setIndex(index.array.byteLength === index.array.buffer.byteLength ? index : index.clone());
+        geo.applyMatrix4(m.matrixWorld); geo.computeBoundingSphere();
         const tex = m.material.map; if (tex) tex.anisotropy = 4;
         return { geo, role: m.material.name, tex }; });
     }
