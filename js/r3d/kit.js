@@ -58,6 +58,9 @@ function applyWind(s, UT, leaf) {
 
 const MATS = new Map();
 // toon-shaded like the rest of the world; leaves sway in the wind and let some light through
+// Both LODs use the same seasonal tint. Never rebuild tree instances
+// while the snow settles or a player resumes a winter task.
+export const canopyFrost={value:0};
 export function kitMat(role, tex, ghost, UT) {
   const k = role + '|' + ghost; let m = MATS.get(k); if (m) return m;
   const cut = CUT.has(role), leaf = LEAF.has(role);
@@ -88,6 +91,13 @@ export function kitMat(role, tex, ghost, UT) {
     opacity, depthWrite: !ghost, forceSinglePass: ghost });
   m.customProgramCacheKey = () => 'kit' + cut + leaf + ghost;
   m.onBeforeCompile = s => { patchAnime(s); applyWind(s, UT, leaf);
+    if(leaf){
+      s.uniforms.uFrost=canopyFrost;
+      s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+          float snowLight=dot(diffuseColor.rgb,vec3(.24,.62,.14));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.71,.86)*(.56+.62*snowLight),uFrost*.95);`);
+    }
     if (cut) { // cards keep the normal they were given (rounded over the crown), lit the same on both faces
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
       if (leaf) s.fragmentShader = s.fragmentShader.replace('aSh = getShadowMask(),', 'aSh = mix(getShadowMask(), 1.0, 0.4),'); } };

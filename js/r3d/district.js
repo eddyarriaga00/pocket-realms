@@ -43,6 +43,13 @@ export function district(terrain,city){
     }
     indices.push(i,i+1,i+2,i,i+2,i+3);
   }
+  function bough(a,b,c,color,shade){
+    const i=positions.length/3;
+    ink.set(color).multiplyScalar(shade);
+    positions.push(...a,...c,...b);
+    for(let k=0;k<3;k++)colors.push(ink.r,ink.g,ink.b);
+    indices.push(i,i+1,i+2);
+  }
   // The same profile makes half timber, cornices and steep slate roofs.
   function block(x,y,z,w,h,d,color,topW=w,topD=d){
     const corners=(a,b,v)=>[[x-a/2,v,z-b/2],[x-a/2,v,z+b/2],[x+a/2,v,z+b/2],[x+a/2,v,z-b/2]];
@@ -193,22 +200,59 @@ export function district(terrain,city){
     for(let k=-2;k<=2;k++)block(x,y+.25,z+k*.42,2.57,.17,.4,k%2?0x895e42:0x946a4c);
     for(const side of [-1,1])block(x+side*1.22,y+1.18,z,.15,.14,3.2,0x694535);
     batch('Last crossing',surface('oak')).userData.crossing=true;
-    for(const side of [-1,1]){
-      for(let i=0;i<24;i++){
-        const x=440.5+side*(11.8+rand()*3.5),z=191+rand()*32;
-        const h=4.5+rand()*6,y=ground(x,z);
-        block(x,y-1,z,.35,h*.73,.34,0x63473c);
-        for(let j=0;j<3;j++){
-          const d=h*(.4-j*.068);
-          block(x,y+h*(.18+.2*j),z,d,h*.46,d,[0x123442,0x185459,0x37826c][j],.06,.06);
+    // Scalloped whorls leave gaps between the boughs. Each bank is still
+    // one draw, including the smaller second growth near the tree line.
+    function spruce(x,y,z,h){
+      const r=h*.014;
+      block(x,y-1,z,r*2,h*.86+1,r*2,0x533932,r,r);
+      const twist=rand()*6;
+      for(let j=0;j<5;j++){
+        const base=y+h*(.14+.157*j),radius=h*(.194-.026*j);
+        const crown=[x,base+h*(j===4?.25:.35),z];
+        let first,last;
+        for(let k=0;k<=12;k++){
+          const a=twist+k*Math.PI/6+j*.7,d=radius*(k%2?.6:.88+rand()*.27);
+          const tip=k===12?first:[x+d*Math.cos(a),base+h*(k%2?.075:rand()*.035),z+d*Math.sin(a)];
+          if(last)bough(last,tip,crown,[0x102e39,0x123d42,0x185052,0x246461,0x38786c][j],.75+.38*rand());
+          else first=tip;
+          last=tip;
         }
+      }
+    }
+    for(const side of [-1,1]){
+      for(let i=0;i<38;i++){
+        const x=440.5+side*(11.8+rand()*4.5),z=189+i+rand();
+        spruce(x,ground(x,z),z,3.6+rand()*7.8);
       }
       batch(side<0?'Western firs':'Eastern firs');
     }
-    for(let i=-4;i<=4;i++){
-      const x=440.5+i*4.6,z=184+rand()*5,h=9+rand()*10,y=ground(x,z);
-      block(x,y-4,z,14,h,12,0x4d5577,3.8,3.3);
-      block(x,y+h-4,z,3.94,4,3.46,0xb4c0cd,.05,.05);
+    // Two broken crests, with independent snow tongues and fluted rock
+    // below each cornice. Share the entire vertical seam between spans.
+    function ridge(z,profile,far){
+      let prev;
+      for(let i=0;i<=(profile.length-1)*6;i++){
+        const k=Math.floor(i/6),u=i/6-k;
+        const x=403+i*.88,y=profile[k]*(1-u)+(profile[k+1]||0)*u+rand()*1.15;
+        const depth=z+Math.sin(i*.24)*1.7+rand()*.9;
+        const line=Math.min(y-.06,far?14+rand()*5:10+rand()*5);
+        const fold=rand()*1.8;
+        const next=[[x,y,depth],[x+.2+Math.sin(i)*.33,line,depth+(y-line)*.34],
+          [x+.4,line*.54,depth+2.4+fold],[x+.8,-5,depth+5+fold]];
+        if(prev){
+          const bright=prev[0][1]<y;
+          const shade=.8+.23*rand();
+          face(prev[0],prev[1],next[1],next[0],bright?0xe3e5ed:0x879dc4,shade);
+          face(prev[1],prev[2],next[2],next[1],far?(bright?0x9caed2:0x677ba7):(bright?0x7585ad:0x485884),shade);
+          face(prev[2],prev[3],next[3],next[2],far?0x586688:0x334366,shade);
+        }
+        prev=next;
+      }
+    }
+    ridge(162,[11,16,13,21,16,23,17,15,20,26,17,20,13,17,10],true);
+    ridge(177,[7,9,14,10,16,12,11,7,8,12,16,11,8,10,6],false);
+    for(let i=0;i<39;i++){
+      const x=420+i+rand(),z=185+rand()*3;
+      spruce(x,ground(x,z),z,3.8+rand()*5.6);
     }
     batch('War pass');
   }

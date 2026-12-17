@@ -28,13 +28,88 @@ function footway(){
     }).catch(()=>{stones=null;return null});
 }
 
-function paving(terrain,city,kit){
+// Dust upward-facing pitches. Keep mortar darker than exposed stone.
+function snowcap(material,frost,strength){
+  material.onBeforeCompile=s=>{
+    s.uniforms.uFrost=frost;
+    s.uniforms.uCatch={value:strength};
+    s.fragmentShader='uniform float uFrost,uCatch;\n'+s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        float facing=inverseTransformDirection(normal,viewMatrix).y;
+        float amount=smoothstep(.13,.83,facing)*uFrost*uCatch;
+        vec3 dust=vec3(.54,.69,.86)+diffuseColor.rgb*.33;
+        diffuseColor.rgb=mix(diffuseColor.rgb,dust,amount);`);
+  };
+}
+
+// One bounded instance buffer. The two trails in the final journal entry
+// live before the circular section, so walking cannot erase the memory.
+function bootprints(terrain,frost){
+  const geo=new T.BufferGeometry(),points=[],indices=[];
+  for(const [z,w,d] of [[-.039,.046,.064],[.065,.039,.031]]){
+    const start=points.length/3;
+    points.push(0,0,z);
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5;
+      points.push(w*Math.cos(a),0,z+d*Math.sin(a));
+      indices.push(start,start+1+(i+1)%10,start+1+i);
+    }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const limit=48,memory=44;
+  const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color:0x617597}),limit+memory);
+  mesh.name='Tracks home';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const stamp=new T.Object3D();
+  function place(i,x,z,yaw,size){
+    const paved=Math.abs(x-440.57)<1.05&&z>201.78&&z<219.06;
+    stamp.position.set(x,terrain(x*16,z*16)+(paved?.045:.014),z);
+    stamp.rotation.y=yaw;
+    stamp.scale.setScalar(size);stamp.updateMatrix();
+    mesh.setMatrixAt(i,stamp.matrix);mesh.instanceMatrix.needsUpdate=true;
+  }
+  let lastX,lastZ,base=0,cursor=0;
+  mesh.userData.tracks=(P,f)=>{
+    const x=P.x/16,z=P.y/16;
+    mesh.visible=frost.value>.46;
+    const paired=mesh.visible&&f.winter?.index===10;
+    if(!mesh.visible||paired!==(base>0)){
+      cursor=0;lastX=lastZ=undefined;
+      base=mesh.count=paired?memory:0;
+      if(paired)for(let i=0;i<memory;i++){
+        const child=i<24,j=child?i:i-24,side=j%2?1:-1;
+        const v=j/(child?23:19);
+        place(i,440.5+(child?.34:-.34)+side*.085+.11*Math.sin(v*5),
+          210.15-v*7.94,side*.1,child?.87:1.34);
+      }
+    }
+    if(!mesh.visible)return;
+    const dx=x-lastX,dz=z-lastZ,d=Math.hypot(dx,dz);
+    if(lastX===undefined||P.jz>0||P.dead||d>1.5){
+      lastX=x;lastZ=z;return;
+    }
+    if(d<.32)return;
+    const yaw=Math.atan2(-dx,-dz);
+    for(let k=.32;k<=d;k+=.32){
+      const side=cursor%2?1:-1;
+      lastX+=dx*.32/d;lastZ+=dz*.32/d;
+      place(base+cursor,lastX-side*dz*.081/d,lastZ+side*dx*.081/d,yaw+side*.09,.86);
+      cursor=(cursor+1)%limit;
+      mesh.count=Math.min(base+limit,mesh.count+1);
+    }
+  };
+  return mesh;
+}
+
+function paving(terrain,city,kit,frost){
   const columns=city?7:3,rows=city?31:34;
   const name=city?'Dressed':'Fieldstone';
   const geo=kit?.[name]||new T.BoxGeometry(1,.155,1).translate(0,-.0775,0);
   const tiles=new T.InstancedMesh(geo,new T.MeshStandardMaterial({
     roughness:city ? .78:.96,vertexColors:!!kit,map:swatch(city?'flags':'lichen')
   }),columns*rows+(city?0:Object.keys(stations).length*3));
+  if(!city)snowcap(tiles.material,frost,.87);
   tiles.name=name;
   tiles.receiveShadow=true;
   const group=new T.Group();
@@ -202,7 +277,7 @@ function dressPennants(scene){
   };
 }
 
-export async function forestSet(terrain,city=false,glowTex){
+export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
@@ -218,6 +293,7 @@ export async function forestSet(terrain,city=false,glowTex){
       mesh.castShadow=mesh.receiveShadow=true;
       const m=mesh.material;
       finishSurface(mesh);
+      if(!city&&m.map===swatch('slate'))snowcap(m,frost,1);
       if(name==='beacon'&&m.emissive?.getHex())scene.userData.lamp=m;
     });
     if(name==='post'){
@@ -302,15 +378,29 @@ export async function forestSet(terrain,city=false,glowTex){
   // A slow paving request must not delay the cottage or the lesson.
   const path=new T.Group();
   path.userData.path=true;
-  const initial=paving(terrain,city,ready);
+  const initial=paving(terrain,city,ready,frost);
   path.add(initial);
   if(!ready)kit.then(parts=>{
     if(!parts)return;
-    path.add(paving(terrain,city,parts));
+    path.add(paving(terrain,city,parts,frost));
     path.remove(initial);
     const slab=initial.children[0];
     slab.geometry.dispose();slab.material.dispose();slab.dispose();
   });
-  objects.push(path,verge(terrain,city),district(terrain,city));
+  const border=verge(terrain,city),valley=district(terrain,city);
+  if(!city){
+    const tracks=bootprints(terrain,frost);
+    path.add(tracks);
+    const [joints,petals]=border.children;
+    snowcap(joints.material,frost,.54);
+    const firs=valley.getObjectByName('Western firs').material.clone();
+    snowcap(firs,frost,.85);
+    for(const side of ['Western firs','Eastern firs'])valley.getObjectByName(side).material=firs;
+    path.userData.tracks=(P,f)=>{
+      petals.visible=frost.value<.49;
+      tracks.userData.tracks(P,f);
+    };
+  }
+  objects.push(path,border,valley);
   return objects;
 }

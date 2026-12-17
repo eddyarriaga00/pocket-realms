@@ -31,7 +31,7 @@ import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
-import { KIT, KitSet } from './kit.js';
+import { KIT, KitSet, canopyFrost as frost } from './kit.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
@@ -133,7 +133,11 @@ export async function createR3D(G) {
   const MAT_N = natMat(false), MAT_G = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
   const GRASSN = lean ? 6000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  grassMat.onBeforeCompile = s => { s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  grassMat.onBeforeCompile = s => {
+    s.uniforms.uFrost=frost;
+    s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.74,.85)+.25*diffuseColor.rgb,.76*uFrost);`);
+    s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
       vec3 ip = instanceMatrix[3].xyz; float k = position.y * position.y * 4.0;
       transformed.x += sin(uT * 2.1 + ip.x * 0.9 + ip.z * 0.6) * 0.1 * k; transformed.z += cos(uT * 1.7 + ip.z * 0.8) * 0.06 * k;
@@ -275,9 +279,9 @@ export async function createR3D(G) {
     const idx = tileIndices(0,0,N,N,n1);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
-    tmat.onBeforeCompile = s => { s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
+    tmat.onBeforeCompile = s => { s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
-      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet;
+      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost;
         float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
         \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -320,7 +324,15 @@ export async function createR3D(G) {
         diffuseColor.rgb = mix(gr, rk, clamp(steep, 0.0, 1.0));
         float puddle = smoothstep(.50,.64,t2+t4*.11) * max(rd,pz);
         diffuseColor.rgb *= 1.0 - uWet * (.14 + .16*max(rd,pz)+.08*puddle);
-        diffuseColor.rgb += vec3(.026,.045,.064) * puddle * uWet; // rain soaks the ground, the paths and cobbles most
+        diffuseColor.rgb += vec3(.026,.045,.064) * puddle * uWet;
+        // Snow pools in hollows first. Reuse the terrain's four noise
+        // samples so accumulating powder needs no extra texture fetches.
+        if(uFrost>0.0){
+          float drift=.48*t1+.32*t3+.20*t4;
+          float cover=smoothstep(.64,1.02,drift+.84*uFrost);
+          vec3 powder=mix(vec3(.44,.59,.77),vec3(.91,.96,1.),smoothstep(.22,.78,drift));
+          diffuseColor.rgb=mix(diffuseColor.rgb,powder*(.92+.14*bl+.07*(t2-.5)),cover);
+        }
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
     // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
     { const lp = [], lc = [], bp = [], vq = (i, j) => j * n1 + i, ceil = (i, j) => Math.min(Ht[vq(i, j)] - 0.45, H[vq(i, j)] + 2.7 + vn(i * 0.7, j * 0.7) * 0.9);
@@ -2943,7 +2955,7 @@ export async function createR3D(G) {
     streetWind.y += (-Math.cos(angle)*speed - streetWind.y)*blend;
   }
   function rainTick(dt, t, put) {
-    const on = !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
+    const on = !frost.value && !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
     rainL.visible = rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
     const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
     const gust = 1 + .25 * Math.sin(t * 1.7);
@@ -2985,18 +2997,18 @@ export async function createR3D(G) {
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
-    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
+    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = frost.value ? 'snow' : cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
     // Follow the rendered shower as it builds and clears, so a change of
     // forecast doesn't switch every petal on or off in the same frame.
     // Fade before the city boundary so the whole swarm never pops out
     // together when a car crosses into the countryside.
     // A village cherry can shed alongside Frostfest flakes, but not in a
     // blizzard or on the frozen highlands. Keep the same city particle budget.
-    const grove=cherryEnd>0 && cityK<=.3 && tile!==SNOW && !cl.blizzard;
+    const grove=!frost.value && cherryEnd>0 && cityK<=.3 && tile!==SNOW && !cl.blizzard;
     const fringe = clamp((grove ? .3-cityK : cityK-.3) * 5);
     pU.petalOpacity.value = fringe * fringe * (3 - 2 * fringe) * (1 - clamp(rainK / .36));
-    if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
-      for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
+    if (mode) { const cnt = frost.value ? Math.round((G.gentle?50:165)*frost.value) : mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
+      for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (frost.value && G.gentle ? -.45 : mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
     if ((!mode || grove) && FL === 1 && pU.petalOpacity.value > 0 && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
       const step=G.streetPaused?0:dt*(G.gentle ? .32 : 1);
@@ -3433,7 +3445,7 @@ export async function createR3D(G) {
     }
     if(forestGroup.visible&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
       forestGroup.userData.loading=true;
-      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex)).then(items=>{
+      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost)).then(items=>{
         forestGroup.add(...items);
       }).catch(error=>{
         forestGroup.userData.loading=false;
@@ -3443,6 +3455,12 @@ export async function createR3D(G) {
     }
     if (pendingSize) { pendingSize = false; resize(); }
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset();
+    // The third practice cut opens the optional winter. A paused errand
+    // keeps its snow. Leaving the chapter clears it in the very same frame.
+    const winter=clearing.visible&&chapter?.campaign&&!chapter.away&&!chapter.done&&
+      chapter.age===12&&chapter.step===5&&chapter.cuts>=3;
+    const depth=winter?Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
+    frost.value=depth?frost.value+(depth-frost.value)*Math.min(1,dt*3):0;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
     const cr = !!(G.started && (G.cut || G.cine));
@@ -3629,8 +3647,12 @@ export async function createR3D(G) {
       cTop.lerp(colOf('#101941'), dusk*.83);
       cHor.lerp(colOf('#4b447a'), dusk*.79);
     }
+    if(frost.value){
+      cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
+      cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
+    }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
-    scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
+    scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45); if (farMesh) farMesh.visible = !(G.home || G.kon || G.room || G.sub);
@@ -3694,6 +3716,7 @@ export async function createR3D(G) {
           }
           continue;
         }
+        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter);
         if(obj.userData.path)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
         const along=(dx*rayX+dz*rayZ)/rayLen2;
