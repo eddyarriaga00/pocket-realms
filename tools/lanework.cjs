@@ -32,6 +32,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.waitForTimeout(1000);
     await p.evaluate(()=>__r3.dbgCam={yaw:-__r3.chars.get(__game.P).yaw,dist:9.6,pitch:.16,y:1.59});
     await p.waitForFunction(()=>__r3.scene.getObjectByName('WatchLantern')&&__r3.scene.getObjectByName('CedarSeat'));
+    const street=await p.evaluate(()=>{
+      const scene=__r3.scene, flags=scene.getObjectByName('college-pennants');
+      const pavement=scene.getObjectByName('city-pavement');
+      let walls=0;
+      scene.traverse(o=>{if(o.material?.name==='Aetheris masonry')walls++});
+      return {walls,wood:flags.material.vertexColors,visible:flags.geometry.drawRange.count/3,
+        triangles:flags.geometry.index.count/3,key:pavement.material.customProgramCacheKey(),
+        cables:!!scene.getObjectByName('utility-wires')};
+    });
+    console.log(street);
+    assert.ok(street.walls>0&&street.wood&&!street.cables);
+    assert.equal(street.key,'college-paving');
+    assert.ok(street.visible>0&&street.visible<street.triangles);
     const overlay=await p.addStyleTag({content:'body > :not(#gl){visibility:hidden!important}'});
     await p.waitForTimeout(700);
     await p.screenshot({path:'/tmp/lanework-day.png'});

@@ -243,11 +243,13 @@ const FACE_ROT = [0, -Math.PI / 2, Math.PI, Math.PI / 2], ARM_ROT = [Math.PI, Ma
 const nightOf = G => !!(G.clock && (G.clock.night || G.clock.t > 0.6));
 // a city building from the kit; until the kit has loaded, a plain block the same size
 function cityBuilding(o, G, kind) {
-  const p = cityPiece(o.model, o.k), g = new T.Group();
-  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11, kind, G.FLOOR===1&&G.P?.stats?.lostForest?.campaign); }
+  const college=!!(G.FLOOR===1&&G.P?.stats?.lostForest?.campaign);
+  const p = cityPiece(o.model, o.k, 0, college), g = new T.Group();
+  if(!p&&o.type==='bldg') return null;
+  if (p) { g.add(p); g.userData.city = true; addSigns(g, o.model, o.k || 1, (o.x || 0) * 0.37 + (o.y || 0) * 0.11, kind, college); }
   else { const w = (o.face & 1 ? o.h : o.w) - 0.6, d = (o.face & 1 ? o.w : o.h) - 0.6, hgt = /skyscraper/.test(o.model) ? 14 : 5; g.add(box(w, hgt, d, tm('#c9cfdb'), 0, hgt / 2, 0)); }
   g.rotation.y = FACE_ROT[o.face || 0];
-  if (kind === 'guild' || kind === 'inn' || kind === 'store' || kind === 'hospital' || kind === 'police') { let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? ['#dfe8ff', 3.0, 1.5, 9] : null; }
+  if (kind === 'guild' || kind === 'inn' || kind === 'store' || kind === 'hospital' || kind === 'police') { let lit = false; g.userData.tick = () => { lit = nightOf(G); }; g.userData.light = () => lit ? [college?'#ffcf8b':'#dfe8ff', 3.0, 1.5, 9] : null; }
   return g;
 }
 // the plaza in the modern city: the same jobs (heal and respawn, the rift gate, the alarm, the job board) in steel and light
@@ -346,7 +348,7 @@ function house(o, G) {
 }
 export const STRUCT = {
   house, block: () => null,
-  bldg(o, G) { return cityPiece(o.model, o.k) ? cityBuilding(o, G) : null; },
+  bldg(o, G) { return cityBuilding(o, G); },
   car(o) { const g = cityPiece('car/' + o.model, 0.95, o.hue || 0); if (g) { g.rotation.y = o.yaw || 0; if (o.mods) carMods(g, o.mods); } return g; },
   // a car that blew up: the same body, charred to near black, sat a little low on burst tyres
   wreck(o) { const g = cityPiece('car/' + o.model, 0.95, 0); if (!g) return null; g.rotation.y = o.yaw || 0; const m = g.children.find(q => q.isMesh); if (m) { m.material = wreckMat(m.material.map); m.position.y -= 0.06; m.rotation.z = 0.04; } return g; },

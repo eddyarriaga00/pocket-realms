@@ -1,3 +1,4 @@
+import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
 import {termCast} from '../eclipse/term.js';
 import {makeRegister} from './register.js';
@@ -536,15 +537,21 @@ export async function createR3D(G) {
   }
   function cityGround(C) {
     const cv = document.createElement('canvas');
+    const college=FL===1&&G.P.stats.lostForest?.campaign;
     // The GPU keeps the full-resolution street texture. Repaint the source
     // from the same seed only if WebGL needs to upload it again.
     function paint() {
       const L = 2 * C.EXT + 7, ox = C.si - C.EXT - 3, oz = C.sj - C.EXT - 3, PX = Math.max(20, Math.min(40, Math.floor(Math.min(lean ? 1536 : 4096, maxTex) / L))), W = L * PX, sp = PX / 28;
       cv.width = cv.height = W; const x = cv.getContext('2d');
-      const vigil=FL===1&&G.P.stats.lostForest?.campaign;
+      const vigil=college;
       const road = world.road, lot = world.lot, at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : road[j * N + i], lt = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : lot[j * N + i], R = rnd(world.seed + 5);
+      const cobbles=vigil&&paving(x,PX,R,false), slabs=vigil&&paving(x,PX,R,true);
       for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b, rd = at(i, j), l = lt(i, j), X = a * PX, Y = b * PX;
-        if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
+        if(vigil&&(rd===3||rd===4||(!rd&&l===1))){
+          x.fillStyle=rd===3?cobbles:slabs;
+          x.fillRect(X,Y,PX,PX);
+        }
+        else if (rd === 3) { x.fillStyle = '#343957'; x.fillRect(X, Y, PX, PX); for (let k = 0; k < 6; k++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(X + R() * PX, Y + R() * PX, 1 + R() * 3, 1 + R() * 2); } }
         else if (rd === 4) { x.fillStyle = '#a4b4d8'; x.fillRect(X, Y, PX, PX); x.fillStyle = 'rgba(60,70,90,0.16)'; x.fillRect(X, Y, PX, 1); x.fillRect(X, Y, 1, PX); x.fillRect(X, Y + PX / 2, PX, 1); x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X + 1, Y + 1, PX / 2 - 2, PX / 2 - 2); }
         else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
           const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
@@ -557,8 +564,21 @@ export async function createR3D(G) {
       for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) if (lt(ox + a, oz + b) === 2) x.fillRect(a * PX, b * PX, PX, PX); x.restore();
       // kerbs: a pale edge where asphalt meets the sidewalk, with a soft shadow on the road side
       for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) { const i = ox + a, j = oz + b; if (at(i, j) !== 3) continue; const X = a * PX, Y = b * PX, k = Math.max(2, PX / 10);
-        for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = '#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
-      const S = C.streets, near = (d, q) => Math.abs(d - q) < 3.4, toX = v => (v - ox) * PX, toZ = v => (v - oz) * PX, mark = (X, Y, w, h) => { x.fillStyle = 'rgba(244,246,250,0.92)'; x.fillRect(X, Y, w, h); };
+        for (const [di, dj, rx, ry, rw, rh] of [[-1, 0, X, Y, k, PX], [1, 0, X + PX - k, Y, k, PX], [0, -1, X, Y, PX, k], [0, 1, X, Y + PX - k, PX, k]]) { const n = at(i + di, j + dj); if (n === 4 || n === 2 || (lt(i + di, j + dj) && n !== 3)) { x.fillStyle = vigil?'#cead81':'#e8ebf0'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(rx + (di ? -di * k : 0), ry + (dj ? -dj * k : 0), rw, rh); } } }
+      const S = C.streets, near = (d, q) => Math.abs(d - q) < 3.4, toX = v => (v - ox) * PX, toZ = v => (v - oz) * PX, mark = (X, Y, w, h) => { if(!vigil){x.fillStyle='rgba(244,246,250,0.92)';x.fillRect(X,Y,w,h);return;}
+        // Brass studs mark the lane centre. Limestone stepping stones keep
+        // the original crossing footprint and the stop bar readable.
+        const horizontal=w>h, short=Math.min(w,h), long=Math.max(w,h);
+        const count=long<PX?1:long<2*PX?3:9;
+        const width=count===1 ? .16*PX : short, stride=long/count;
+        for(let k=0;k<count;k++){
+          const cx=X+(horizontal?(k+.5)*stride:w/2), cy=Y+(horizontal?h/2:(k+.5)*stride);
+          const rx=horizontal?stride*.43:width*.5, ry=horizontal?width*.5:stride*.43;
+          x.fillStyle=count===3?'#d9c7a8':'#dfad66';
+          if(count===1){
+            x.beginPath();x.moveTo(cx-rx,cy);x.lineTo(cx,cy-ry);x.lineTo(cx+rx,cy);x.lineTo(cx,cy+ry);x.closePath();x.fill();
+          }else x.fillRect(cx-rx,cy-ry,2*rx,2*ry);
+        } };
       for (const sc of S) for (let d = -C.EXT; d < C.EXT + 1; d += 1) { if (S.some(q => near(d + 0.5, q))) continue; // dashed centre lines, broken at the junctions
         mark(toX(C.si + sc) - 1.5 * sp, toZ(C.sj + d + 0.15), 3 * sp, PX * 0.6); mark(toX(C.si + d + 0.15), toZ(C.sj + sc) - 1.5 * sp, PX * 0.6, 3 * sp); }
       for (const sc of S) for (const cc of S) for (const sg of [-1, 1]) { const at0 = cc + sg * 3.9; // zebra crossings on every side of every junction
@@ -597,6 +617,7 @@ export async function createR3D(G) {
     const gm = new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // close-up detail drawn per pixel in world space: grain and patches in the asphalt, paving slabs with grout lines and a
     // little colour from slab to slab on the sidewalks, bigger stones on the plaza, worn paint; it fades out with distance
+    gm.customProgramCacheKey=()=>college?'college-paving':'city-paving';
     gm.onBeforeCompile = sh => {
       Object.assign(sh.uniforms,reflection,{uWet:WET,uNight:NIGHT});
       sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -604,6 +625,7 @@ export async function createR3D(G) {
         .replace('#include <map_fragment>', `#include <map_fragment>
         { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); vec2 p = vGW.xz; float fw = length(fwidth(p)), near = 1.0 - smoothstep(0.03, 0.12, fw);
           float asp = 1.0 - smoothstep(0.07, 0.14, l), paint = smoothstep(0.72, 0.8, l), pave = smoothstep(0.25, 0.35, l) * (1.0 - paint);
+          ${college?'pave=0.0;':''}
           float big = gN(p * 0.6) * 0.6 + gN(p * 2.3) * 0.4;
           c *= mix(1.0, 0.86 + 0.26 * big, asp);                                           // patched, sun-faded asphalt
           c *= mix(1.0, 0.8 + 0.4 * gH(floor(p * 40.0)), asp * near * 0.7);                 // its grain
@@ -621,7 +643,7 @@ export async function createR3D(G) {
             vec3 reflected = vec3(-eye.x,eye.y,-eye.z);
             vec3 skyTint = mix(uZenith,uHorizon,sheen);
             float glint = smoothstep(.965,1.0,dot(reflected,uSolar));
-            vec3 neon = mix(vec3(.04,.43,.65),vec3(.58,.12,.5),big);
+            vec3 neon = ${college?'mix(vec3(.06,.32,.36),vec3(.8,.36,.1),big)':'mix(vec3(.04,.43,.65),vec3(.58,.12,.5),big)'};
             streetLight = (skyTint*.38 + neon*uNight*.46 + uRadiance*glint)
                           * uWet*(.06+.55*pool)*(.26+.74*sheen);
             c *= 1.0-uWet*(.1+.18*pool)*(1.0-paint);
@@ -698,11 +720,20 @@ export async function createR3D(G) {
   // along each block and across to the next one, and a transformer drum here and there
   const cityPoles = []; // utility poles, for the cutscene lens to keep clear of
   function cityWires(C) {
-    const y0 = hRaw(C.si + 0.5, C.sj + 0.5), parts = [], up = new T.Vector3(0, 1, 0), poles = new Map(), R = rnd(world.seed + 21);
+    const college=FL===1&&G.P.stats.lostForest?.campaign;
+    const y0 = hRaw(C.si + 0.5, C.sj + 0.5), parts = [], poles = new Map(), R = rnd(world.seed + 21);
     const pole = (x, z) => { const k = x + ',' + z; if (poles.has(k)) return; poles.set(k, 1); cityPoles.push([x, z]);
+      if(college){
+        const finial=new T.OctahedronGeometry(.19).scale(1,1.7,1).translate(x,y0+6.32,z);
+        finial.setIndex([...Array(finial.attributes.position.count).keys()]);
+        parts.push(new T.CylinderGeometry(.07,.135,6.1,8).translate(x,y0+3.05,z),finial);
+        return;
+      }
       parts.push(new T.CylinderGeometry(0.07, 0.1, 6.4, 6).translate(x, y0 + 3.2, z), new T.BoxGeometry(1.1, 0.08, 0.08).translate(x, y0 + 5.95, z), new T.BoxGeometry(0.08, 0.08, 1.1).translate(x, y0 + 5.65, z));
       if (R() < 0.3) parts.push(new T.CylinderGeometry(0.2, 0.2, 0.5, 8).translate(x + 0.24, y0 + 5.0, z)); };
-    const wire = (ax, az, bx, bz) => { const d = Math.hypot(bx - ax, bz - az), sag = 0.05 * d; for (const [h, off] of [[5.95, -0.45], [5.95, 0.45], [5.65, 0]]) {
+    const wire = (ax, az, bx, bz) => { const d = Math.hypot(bx - ax, bz - az), sag = 0.05 * d;
+      if(college)return bunting(parts,ax,az,bx,bz,y0+5.95,sag);
+      for (const [h, off] of [[5.95, -0.45], [5.95, 0.45], [5.65, 0]]) {
       const nx = -(bz - az) / d * off, nz = (bx - ax) / d * off, pts = []; for (let q = 0; q <= 10; q++) { const u = q / 10; pts.push(new T.Vector3(ax + (bx - ax) * u + nx, y0 + h - sag * 4 * u * (1 - u), az + (bz - az) * u + nz)); }
       parts.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 10, 0.018, 3, false)); } };
     const E = C.HB - 0.5;
@@ -711,6 +742,13 @@ export async function createR3D(G) {
       for (let q = 0; q < 4; q++) { const [a1, b1] = cs[q], [a2, b2] = cs[(q + 1) % 4]; if (bx === 0 && by === 0) continue; wire(cx + a1, cz + b1, cx + a2, cz + b2); } // round the block (not across the plaza)
       if (bx < 1 && (by + bx) % 2 === 0) wire(cx + E, cz - E, cx + C.PITCH - E, cz - E); // across the street to the next block
       if (by < 1 && (by - bx) % 2 !== 0) wire(cx - E, cz + E, cx - E, cz + C.PITCH - E); }
+    if(college){
+      tintPosts(parts);
+      const flags=streetBatch(parts,'#ffffff','college-pennants');
+      flags.material.vertexColors=true;
+      flags.material.side=T.DoubleSide;
+      return flags;
+    }
     return streetBatch(parts,'#2a2e3c','utility-wires');
   }
   // traffic: cars that drive the city's lanes on the right, turn at the junctions, and stop for you and for each other

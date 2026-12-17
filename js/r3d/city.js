@@ -35,14 +35,15 @@ export const cityLoad = new Promise(res => new GLTFLoader().setMeshoptDecoder(Me
 const MATS = new Map();
 // Each paint keeps its own material and uniform. Sharing the program avoids
 // synchronous shader compilation when a new shade enters the camera view.
-export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
+export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit), college = false) {
   const road = /roads/.test(kit);
-  const hb = Math.round(((hue % 6.283) + 6.283) % 6.283 / 6.283 * 8) % 8, k = kit + '|' + hb + glow; let m = MATS.get(k); if (m) return m;
+  const hb = Math.round(((hue % 6.283) + 6.283) % 6.283 / 6.283 * 8) % 8, k = kit + '|' + hb + glow + college; let m = MATS.get(k); if (m) return m;
   const car = /car/.test(kit), painted = car || hb !== 0;
   // Match the old shader constants, including their four-decimal rounding.
   const angle = Math.fround(Number((hb / 8 * 6.2832).toFixed(4)));
   const rotation = painted ? new T.Vector2(Math.cos(angle), Math.sin(angle)) : null;
   m = new T.MeshToonMaterial({ gradientMap: GRAD, map: CITY.tex[kit] || null });
+  if(college)m.name='Aetheris masonry';
   m.onBeforeCompile = s => { patchAnime(s); Object.assign(s.uniforms,reflection); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME; s.uniforms.uWet = WET;
     if (painted) {
       s.uniforms.uPaintRotation = { value: rotation };
@@ -69,6 +70,32 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
           ${glow ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.42, c.b) * smoothstep(0.08, 0.2, c.b - c.r);
             float h = vRnd, curtain = step(0.72, fract(h * 13.7));
             cGlass = sky * (0.35 + 0.65 * fr) * (0.8 + 0.4 * fract(h * 5.3));
+            ${college ? `
+            // Dressed stone below the sill, limewash between oak braces above.
+            cWin=smoothstep(.45,.8,cWin);
+            float u=dot(vCW.xz,vec2(-N.z,N.x)), v=vCH;
+            float fw=length(fwidth(vec2(u,v)));
+            float closeUp=1.-smoothstep(.028,.115,fw);
+            float side=1.-smoothstep(.2,.6,abs(N.y));
+            vec3 plaster=vBld<.33?vec3(.77,.53,.36):vBld<.66?vec3(.69,.65,.54):vec3(.46,.56,.56);
+            vec3 oak=vec3(.115,.055,.043);
+            vec2 bay=abs(fract(vec2(u/2.1,v/2.85)+.5)-.5);
+            float brace=min(min(bay.x*2.1,bay.y*2.85),abs(bay.x+bay.y-.31)*1.6+.023);
+            float wood=(1.-smoothstep(.055,.087,brace))*closeUp;
+            vec2 block=vec2(u/.82,v/.38);
+            block.x+=.5*mod(floor(block.y),2.);
+            vec2 seam=abs(fract(block)-.5);
+            float mortar=smoothstep(.43,.49,max(seam.x,seam.y));
+            float speck=fract(dot(floor(block),vec2(.419,.719)));
+            vec3 stone=vec3(.36,.31,.29)*(1.+(.29*(speck-.5)-mortar*.47)*closeUp);
+            vec3 finish=mix(stone,mix(plaster,oak,wood),step(1.52,v));
+            float value=dot(c,vec3(.3,.59,.11));
+            c=mix(c,finish*(.22+.88*value),side);
+            vec2 lead=abs(fract(vec2(u*2.6+v*1.62,u*2.6-v*1.62))-.5);
+            float lattice=smoothstep(.424,.49,max(lead.x,lead.y))*closeUp;
+            diffuseColor.rgb=mix(c,vec3(.08,.15,.17)*(1.-.8*lattice),cWin);
+            diffuseColor.rgb*=mix(.66,1.,smoothstep(0.,1.6,v));
+            cWin*=1.-.84*lattice; }` : `
             // each building's pale walls take one of a few pastel paints, so a street reads as many buildings, not one
             { float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.01); float pw = (1.0 - cWin) * step(0.42, mx) * (1.0 - smoothstep(0.08, 0.18, sat));
               float b = vBld * 6.0; vec3 tint = b < 1.0 ? vec3(1.0, 0.69, 0.35) : b < 2.0 ? vec3(1.0, 0.45, 0.56) : b < 3.0 ? vec3(0.29, 0.98, 0.79) : b < 4.0 ? vec3(0.38, 0.76, 1.0) : b < 5.0 ? vec3(0.69, 0.48, 1.0) : vec3(1.0, 0.94, 0.82);
@@ -81,7 +108,7 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
             if (wall > 0.0) { vec3 Tg = normalize(vec3(-N.z, 0.0, N.x) + 1e-5); float u = dot(vCW, Tg), v = vCH; float fw = length(fwidth(vec2(u, v))), near = 1.0 - smoothstep(0.04, 0.16, fw);
               float band = 1.0 - smoothstep(0.0, 0.035, abs(fract(v / 1.15) - 0.02)), seam = 1.0 - smoothstep(0.0, 0.02, abs(fract(u / 2.3) - 0.5));
               float hs = fract(sin(floor(u * 3.0) * 91.7) * 4375.85), streak = smoothstep(0.62, 1.0, hs) * smoothstep(0.0, 1.0, fract(-v / 1.15)) * 0.08;
-              diffuseColor.rgb *= 1.0 - wall * near * (band * 0.1 + seam * 0.07 + streak); } }`
+              diffuseColor.rgb *= 1.0 - wall * near * (band * 0.1 + seam * 0.07 + streak); } }`}`
           : road ? `{ vec3 c = diffuseColor.rgb; cWin = step(0.85, min(c.r, min(c.g, c.b))); float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); cGlass = c * step(0.55, (mx - mn) / max(mx, 0.01)) * step(0.3, mx) * 0.9;
               if (c.r > 0.9 && c.g > 0.26 && c.g < 0.5 && c.b < 0.1) { diffuseColor.rgb = vec3(0.07, 0.075, 0.09); cGlass = vec3(0.0); }
               if (uWet > 0.01) { // rain: the asphalt darkens and takes on the sky, and shallow puddles gather in the dips
@@ -117,8 +144,9 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
             float tint = fract(h*7.31);
             vec3 room = tint < .55 ? vec3(1.,.58,.29) :
                         tint < .85 ? vec3(.48,.76,1.) : vec3(.92,.49,.86);
+            ${college?'room=mix(vec3(1.,.38,.105),vec3(1.,.76,.35),tint);':''}
             room *= .57 + .47*fract(h*3.7);
-            if (h > .90) room = vec3(.36,.62,1.)*(.65+.16*sin(uCT*3.2+h*40.));
+            ${college?'room*=.98+.02*sin(uCT*3.2+h*40.);':'if (h > .90) room = vec3(.36,.62,1.)*(.65+.16*sin(uCT*3.2+h*40.));'}
             float edge = abs(fract(bay)-.5);
             float frame = smoothstep(.46,.49,edge)*(1.-smoothstep(18.,42.,length(vCW-cameraPosition)));
             pane = mix(cGlass, room + .12*cGlass, lit)*(1.-.65*frame*uNight);
@@ -127,11 +155,11 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit)) {
         }`
         : road ? 'totalEmissiveRadiance += cWin * uNight * vec3(2.2, 2.3, 2.6) + cGlass;' : 'totalEmissiveRadiance += cGlass;'}`);
   };
-  m.customProgramCacheKey = () => 'city' + painted + glow + car + road; MATS.set(k, m); return m;
+  m.customProgramCacheKey = () => 'city' + painted + glow + car + road + college; MATS.set(k, m); return m;
 }
 // a model as a game piece: k scales the kit's units to tiles
-export function cityPiece(name, k = 1, hue = 0) {
+export function cityPiece(name, k = 1, hue = 0, college = false) {
   const p = CITY.ready && CITY.parts[name.replace('/', '')]; if (!p) return null; // the loader drops the '/' from node names
-  const m = new T.Mesh(p.geo, cityMat(p.kit, hue)); m.castShadow = m.receiveShadow = true; m.scale.setScalar(k);
+  const m = new T.Mesh(p.geo, cityMat(p.kit, hue, undefined, college)); m.castShadow = m.receiveShadow = true; m.scale.setScalar(k);
   const g = new T.Group(); g.add(m); g.userData.city = true; return g;
 }
