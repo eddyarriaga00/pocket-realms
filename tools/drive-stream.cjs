@@ -27,12 +27,12 @@ const assert=require('node:assert/strict');
      .replace('export function look3(l = {}, o = {}) {',`export function look3(l = {}, o = {}) {
        if(window.driveStats)driveStats.looks++;`)
      .replace('JSON.stringify(look)', '(window.driveStats && driveStats.lookKeys++, JSON.stringify(look))');
-   const probe=process.env.VEHICLES ? body.replace('let drv = null;',`
-     let drv = null;
+   const probe=process.env.VEHICLES ? body.replace(/function driveMesh\s*\(/,`
      window.previewDriver=car=>{
        driveMesh({x:G.P.x,y:G.P.y,car},1/60);
        return drv?.m;
-     };`) : body;
+     };
+     $&`) : body;
    await route.fulfill({response,body:probe});
  });
  // Time rig construction separately from binding and playing animations.
@@ -80,20 +80,25 @@ const assert=require('node:assert/strict');
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  p.on("console",m=>{if(m.text().startsWith("Slow drive")) console.log(m.text())});
  if(process.env.VEHICLES){
+   assert.equal(await p.evaluate(()=>typeof window.previewDriver),'function','Vehicle renderer test hook missing');
    const counts=await p.evaluate(()=>{
      const rows=[], seen=new Set(), shapes=[];
      const base={a:0,v:0,steer:0,max:270,hue:0};
      for(let pass=0;pass<6;pass++){
        const signature=[];
        for(const option of [{bike:true,paint:'sakura'},{bike:true,paint:'aurora'},{boat:true},
+          {boat:true,skiff:true,model:'skiff'},{cart:true,model:'cart'},
           {model:'sedan-sports',mods:{glow:1,wing:1}},{model:'sedan-sports',mods:{glow:2,wing:2}}]){
          const m=previewDriver({...base,...option});
          if(!m?.parent)throw Error('Missing vehicle');
-         const parts=option.model?m.userData.mods:m;
+         const parts=option.mods?m.userData.mods:m;
+         if(option.cart && (!m.isMesh || m.children.length!==3))throw Error('Cart body or lamps missing');
+         if(option.skiff && !m.isMesh)throw Error('Skiff missing');
          parts.traverse(o=>{
            if(!o.isMesh)return;
            seen.add(o.geometry);
-           signature.push([o.geometry.attributes.position.count,o.material.color.getHex(),...o.position.toArray()]);
+           // Boat roots bob with time. Compare local fittings and geometry instead.
+           signature.push([o.geometry.attributes.position.count,o.material.color.getHex(),...(o===m?[]:o.position.toArray())]);
          });
          if(option.bike){
            const {front,rear,fork}=m.userData;
@@ -110,7 +115,7 @@ const assert=require('node:assert/strict');
      if(new Set(shapes).size!==1)throw Error('Vehicle appearance drift');
      return rows;
    });
-   console.log('Distinct bike, ski and mod geometries',counts);
+   console.log('Distinct bike, ski, skiff, cart and mod geometries',counts);
    assert.ok(counts[0]>20 && counts.every(n=>n===counts[0]),'Repeated boarding rebuilt vehicle buffers');
  }
  const report=await p.evaluate(async ([laps,spin,staged])=>{
