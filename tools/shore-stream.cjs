@@ -19,6 +19,11 @@ const assert=require('node:assert/strict');
       const response=await route.fetch();
       const body=(await response.text())
         .replace('  function build() {','  function build() { const buildStart=performance.now();')
+        .replace('    sampleRow(-1);','    const startGrid=performance.now();sampleRow(-1);')
+        .replace('    const idx = tileIndices(0,0,N,N,n1);',`
+    window.gridMs=performance.now()-startGrid;
+    window.gridArrays=[H,Ht,pos,col,colT,aW];
+    const idx = tileIndices(0,0,N,N,n1);`)
         .replace('makeDeco();','makeDeco(); window.lastBuildMs=performance.now()-buildStart;')
         .replace('// water (or lava):','const maskStart=performance.now(); // water (or lava):')
         .replace('    const mt = new T.DataTexture(mask',`
@@ -48,6 +53,15 @@ const assert=require('node:assert/strict');
       '5843d06e6447ffcdadab92b988c38f26bd19dc31583813d7002b30f0369a137e',
       '86572f2a0166c1403b7ae2da9f94199512e469cdf77ead068229cb21af21f78d'
     ];
+    // Hash each raw height, vertex, colour and texture-weight buffer
+    // from 6d0353c, then hash their ordered digests together.
+    const terrainReference=[
+      '62505e3dc731a8eda42029996e8cda7646a90f2e7272497e1f34ac0c10358853',
+      '3ec40c3a3c78160348ca264e77aeb9960e9d9f34c5a3f6a5183d0b5cad149624',
+      'd5110d592fe4545e0652e43c3fafa315bd56282dcce6ec338a33cc55384aab70',
+      'de6f3b72bf4e01f7464b407a0ed3121c62ca387fff9415c08414ca4e15062da8',
+      'fb50c0d2e0779ecbe22b020813824025f9b5cb8637cddb670685e55a37ef4570'
+    ];
     for(const floor of [1,2,3,4,5,1]){
       if(await p.evaluate(()=>currentWater().floor)!==floor)await p.evaluate(f=>testFloor(f),floor);
       await p.waitForFunction(f=>currentWater().floor===f,floor);
@@ -68,8 +82,15 @@ const assert=require('node:assert/strict');
         return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
       });
       assert.equal(hash,reference[floor-1]);
+      const grid=await p.evaluate(async()=>{
+        const digests=await Promise.all(gridArrays.map(a=>crypto.subtle.digest('SHA-256',a)));
+        window.gridArrays=null;
+        return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(digests.flatMap(d=>Array.from(new Uint8Array(d)))))),
+          b=>b.toString(16).padStart(2,'0')).join('');
+      });
+      assert.equal(grid,terrainReference[floor-1], 'Terrain changed on floor '+floor);
       const info=await p.evaluate(()=>({...currentWater(),...maskStats}));
-      console.log({floor,maskMs:Math.round(info.times.at(-1)),buildMs:Math.round(await p.evaluate(()=>lastBuildMs)),
+      console.log({floor,gridMs:Math.round(await p.evaluate(()=>gridMs)),maskMs:Math.round(info.times.at(-1)),buildMs:Math.round(await p.evaluate(()=>lastBuildMs)),
         disposedMaps:info.textures,disposedMaterials:info.materials});
       assert.equal(info.size,1992);
       assert.equal(info.transparent,floor!==2);

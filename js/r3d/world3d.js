@@ -189,7 +189,7 @@ export async function createR3D(G) {
         for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
     const peak = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
     const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
-      const hill = (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
+      const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
@@ -211,21 +211,38 @@ export async function createR3D(G) {
       for(let i=-1;i<=N;i++)row[i+1]=elev(i,j);
     };
     sampleRow(-1);
-    const corners=[[-1,-1],[0,-1],[-1,0],[0,0]];
+    const snowWeight = (i,j,n) => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0;
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       if(i===0)sampleRow(j);
       let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
       // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
-      for (const [di, dj] of corners) { const t = tl(i + di, j + dj), k = (j + dj) * N + i + di; a += rows[(j+dj+1)&1][i+di+1] / 4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
+      // Keep the original addition order without unpacking four pairs per vertex.
+      for (let y=j-1;y<=j;y++) for(let x=i-1;x<=i;x++) {
+        const t=tl(x,y), k=y*N+x;
+        a+=rows[(y+1)&1][x+1]/4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
         if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd >= 2) wP += 0.25; if (t === SNOW) wN += 0.25;
         const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
       if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
-      if (a > 0.02) { a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1);
-        for (const [fx, fz, r0, r1, sq, fh] of rowFlats[j]) { if(Math.abs(i-fx)>=r1)continue; const d = sq ? Math.max(Math.abs(i - fx), Math.abs(j - fz)) : Math.hypot(i - fx, j - fz); if (d < r1) { const k = sm(d, r0, r1); a = fh + (a - fh) * k; at *= k; } } }
-      const top = a + Math.max(0, at), q = j * n1 + i, sn = n => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0; cT.copy(c).lerp(snowC, sn(top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
-      if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, sn(a)); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, sn(a));
+      if (a > 0.02) {
+        // Only vertices bordering stone receive either octave of rock relief.
+        const relief=st ? st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1) : 0;
+        a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + relief;
+        for (const flat of rowFlats[j]) {
+          const dx=Math.abs(i-flat[0]), r1=flat[3];
+          if(dx>=r1)continue;
+          const dz=Math.abs(j-flat[1]), d=flat[4]?Math.max(dx,dz):Math.hypot(dx,dz);
+          if(d<r1){
+            const k=sm(d,flat[2],r1);
+            a=flat[5]+(a-flat[5])*k;
+            at*=k;
+          }
+        }
+      }
+      const top=a+Math.max(0,at), q=j*n1+i, snow=snowWeight(i,j,a);
+      cT.copy(c).lerp(snowC,top===a?snow:snowWeight(i,j,top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
+      if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, snow); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, snow);
       const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
     }
     const idx = tileIndices(0,0,N,N,n1);
