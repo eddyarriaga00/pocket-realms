@@ -16,11 +16,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     if(!items.length)return;
     const mesh=new T.InstancedMesh(geo,mat,items.length);
     const temp=new T.Object3D(),color=new T.Color();
-    items.forEach(([x,y,z,w,h,d,c,a=0],i)=>{
-      temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.z=a;
+    items.forEach(([x,y,z,w,h,d,c,a=0,yaw=0],i)=>{
+      temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.set(0,yaw,a);
       temp.updateMatrix();mesh.setMatrixAt(i,temp.matrix);mesh.setColorAt(i,color.set(c));
     });
-    mesh.receiveShadow=true;g.add(mesh);
+    mesh.receiveShadow=true;g.add(mesh);return mesh;
   }
   function candle(x,y,z){
     rod(x,y+.024,z,.105,.048,brass);rod(x,y+.149,z,.056,.226,ivory);
@@ -64,6 +64,12 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   rug.position.set(7,.018,5.55);rug.receiveShadow=true;g.add(rug);
   for(let i=0;i<34;i++)box(5.72+i*.078,.021,9.351,.038,.009,.098,ivory);
 
+  // Tall timber gable behind the conversation camera's horizon.
+  box(7,4.21,-.12,14,3.52,.2,0x392329);
+  for(let i=0;i<7;i++){
+    box(1+i*2,3.57,.025,1.91,2.04,.12,0x674235);
+    for(const s of [-1,1])box(1+i*2+s*.47,3.21,.11,.105,1.66,.14,oak,s*.65);
+  }
   for(let i=0;i<=7;i++){
     box(i*2,1.3,.09,.145,2.6,.19,oak);
     box(i*2,2.32,.136,.22,.21,.21,honey);
@@ -258,6 +264,65 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         if(id==='altar')glows.push([x,1.5,z,'#a9caff']);
       }
     }
+  }
+  // The same room may be reused across visits. Keep the changes in
+  // independent batches so a completed errand needs no room rebuild.
+  const props=g.userData.keepsakes=[];
+  function keepsake(key,items,source=false){
+    const mesh=batch(items,shapes.box(1,1,1),new T.MeshLambertMaterial());
+    mesh.name=source?key+' source':key;mesh.userData.source=source?key:null;mesh.visible=false;props.push(mesh);
+  }
+  if(wash){
+    keepsake('spoon',[
+      [6.67,.87,5.48,.06,.04,.36,0xe3c49d],
+      [6.63,.88,5.28,.13,.044,.14,0xfbe1b7],
+      [6.69,.91,5.68,.066,.096,.092,brass]
+    ]);
+    const sheet=[[11.98,.76,1.56,1.93,.063,.56,ivory],[11.98,.8,1.76,1.94,.018,.036,0x256289]];
+    for(let i=0;i<4;i++)sheet.push([11.42,.799,1.54,.31,.02,.048,brass,0,i*Math.PI/4]);
+    keepsake('linen',sheet);
+  }else if(L.chapter==='keeperHome'&&!L.alone){
+    const spool=[];
+    for(let j=0;j<7;j++){
+      const end=j===0||j===6;
+      const r=end?.164:.125;
+      spool.push([9.51,.855+j*.044,7.85,r,.045,r,end?brass:0xd51c36,0,j*.22]);
+    }
+    spool.push([9.68,.838,7.95,.37,.018,.026,0xed2740,0,-.51]);
+    keepsake('thread',spool,true);
+    keepsake('peel',Array.from({length:7},(_,i)=>[10.98+.105*Math.cos(i),.862,5.21+.105*Math.sin(i),.108,.067,.073,0xff952c,0,-i]),true);
+    keepsake('peel',[-1,1].flatMap(s=>[0,1,2].map(i=>[4.02+i*.08,.947,5.04+s*.49+Math.sin(i*3.7)*.06,.064,.028,.092,0xffb22f])));
+  }
+  if(L.chapter==='keeperHome'&&!L.alone){
+    // Taper each fork to a point. The pale and dark ribbons share one
+    // unlit mesh, so the seal can pulse without an extra scene light.
+    const xyz=[],rgb=[];
+    function fork(points){
+      for(const edge of [true,false]){
+        const y=edge?.041:.05;
+        let last;
+        for(let i=0;i<points.length;i++){
+          const [x,z,width]=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+          const theta=Math.atan2(b[1]-a[1],b[0]-a[0]);
+          const dx=Math.sin(theta)*width*(edge?1.27:1),dz=-Math.cos(theta)*width*(edge?1.27:1);
+          const pair=[[x-dx,y,z-dz],[x+dx,y,z+dz]];
+          if(last){
+            xyz.push(...last[0],...last[1],...pair[1],...last[0],...pair[1],...pair[0]);
+            for(let k=0;k<6;k++)rgb.push(...(edge?[.89,.85,1]:[.005,.002,.019]));
+          }
+          last=pair;
+        }
+      }
+    }
+    fork([[5.72,2.89,0],[6.48,3.7,.04],[6.14,3.89,.048],[6.91,4.08,.13],[7.22,4.03,.084],[6.86,4.55,.144],[7.62,4.81,.082],[7.39,5.14,.045],[8.9,5.94,0]]);
+    fork([[6.86,4.54,.069],[6.41,4.7,.045],[6.51,4.86,.02],[5.24,5.15,0]]);
+    fork([[7.57,4.8,.048],[7.85,4.49,.029],[8.17,4.66,.013],[8.68,4.31,0]]);
+    fork([[6.89,4.12,.043],[6.95,3.76,.017],[6.82,3.78,.018],[7.19,3.11,0]]);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    const crack=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+    crack.name='Breach beneath the cottage';g.userData.crack=crack;g.add(crack);
   }
   const grain=canvasTex(128,128,(c,w,h)=>{
     c.fillStyle='#fffaf3';c.fillRect(0,0,w,h);

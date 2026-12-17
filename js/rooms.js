@@ -1,3 +1,4 @@
+import {populate,tickHouse,houseActions,houseHint,interact} from './eclipse/household.js';
 import {chapterLayout} from './eclipse/interiors.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
@@ -191,7 +192,7 @@ export function initRooms(api) {
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
-    if(b.type==='chapter')cur=chapterLayout(key,P.stats.lostForest);
+    if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest);}
     if (b.type==='relay') {
       const host=api.host(b);
       cur={...cur,name:b.name,acc:b.tint,people:cur.people.map((a,i)=>i?a:[host.name,...a.slice(1,6),host.lines]),
@@ -251,6 +252,7 @@ export function initRooms(api) {
   const isOpen = () => !!(el && el.classList.contains('open'));
   function tick(dt) {
     if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
+    if(cur.house)tickHouse(cur,dt,lx,ly);
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
     if (ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
@@ -259,5 +261,15 @@ export function initRooms(api) {
     for (const [n, x, y, , , , lines] of cur.people) { const k = n + x; if (said.has(k) || Math.hypot(lx - x, ly - y) > 2.6) continue; said.add(k); const t = lines[(Math.random() * lines.length) | 0], p = px(x, y); float(p.x, p.y - 30, `💬 ${t}`, '#e8f4ff'); say = n + x; sayT = 2.6; break; }
   }
   const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
-  return { near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, exitPoint: px(RDOOR,RH), get out() { return out; }, kindOf, doorOf };
+  function household(){
+    if(!inside||!cur.house)return [];
+    const primary=action();
+    return primary?.room?[]:houseActions(cur,...Lc(P.x,P.y),primary?.act);
+  }
+  function speak(a){
+    if(!household().some(b=>b.k===a.k&&b.sub===a.sub))return;
+    interact(cur,P.stats.lostForest,a);
+    sfx(a.job?'page':'ui');save(true);
+  }
+  return { household,speak,hint:()=>houseHint(cur), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, exitPoint: px(RDOOR,RH), get out() { return out; }, kindOf, doorOf };
 }

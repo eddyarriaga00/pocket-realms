@@ -952,6 +952,38 @@ export function animate(ch, dt, st = {}) {
     head.quaternion.multiply(_q1.setFromAxisAngle(_up,gaze));
     head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),nod*ch.restWeight));
   }
+  // Blend work over the same locomotion skeleton. Aim in actor space so
+  // hands reach the table even when a station faces the opposite wall.
+  if(st.chore||ch.workBlend){
+    const active=st.chore&&sp<.25;
+    ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
+    if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
+    if(!active&&ch.workBlend<.001)ch.workBlend=0;
+    const k=ch.task,t=ch.workTime||0,amp=st.gentle?0:1;
+    const wave=Math.sin(t*3)*amp,arc=Math.cos(t*3)*amp;
+    ch.root.updateWorldMatrix(true,false);
+    const facing=ch.root.getWorldQuaternion(_q3);
+    for(const sign of [-1,1]){
+      const side=sign>0?'L':'R',arm=ch.bones['DEF-upper_arm'+side];
+      if(!arm)continue;
+      let x=sign*.1,y=-.72,z=.87;
+      switch(k){
+        case 'warm':y=-.18+.06*wave;x=sign*.24;break;
+        case 'fold':x=sign*(.12+.36*wave);y+=.28*arc;break;
+        case 'stir':if(sign<0){x+=.34*wave;z+=.32*arc}else y=-1.6;break;
+        case 'count':if(sign>0)continue;x=.47*wave;y+=.18*arc;break;
+        case 'smooth':z+=.38*wave;y-=.15*arc;break;
+        case 'write':if(sign<0)x+=.14*amp*Math.sin(t*9);break;
+        case 'sort':y+=sign*.32*wave;z+=sign*.31*arc;break;
+      }
+      arm.parent.updateWorldMatrix(true,false);
+      _d.set(x,y,z).normalize().applyQuaternion(facing);
+      _q2.setFromUnitVectors(_up,_d);
+      arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
+      arm.quaternion.slerp(_q1,ch.workBlend);
+      ch.bones['DEF-forearm'+side]?.quaternion.slerp(_q2.identity(),.78*ch.workBlend);
+    }
+  }
   if(st.skating){
     const board=st.skating;
     const balance=board.air?1:Math.max(board.manual,Math.min(1,board.v/190));

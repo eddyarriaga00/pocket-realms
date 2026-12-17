@@ -62,7 +62,7 @@ export const trail=[
     ['boots','Elias','“I buried your parents at the crossing. Your mother taught me to leave that light on. The lock is for the monsters. The lamp is for anyone running from them.”'],
     ['home','The Lost Forest of Magic','Elias, the exiled magician who raised you, always lights the road home. Tonight you’re late back from the snares. The lamp is dark.']
   ]},
-  {...point(440.5,201.9),title:'Get to Elias’s cottage',hint:'Walk up to the front steps.',action:'Run home',lines:[
+  {...point(440.5,201.9),title:'Get to Elias’s cottage',hint:'Choose Inside at the door to help Elias, or Knock to continue.',action:'Run home',lines:[
     ['bell','The brass bell','You light the wick. Inside the lamp hangs the brass bell from your baby blanket. Elias keeps it above the cottage door. Who moved it?'],
     ['measure','Elias','“If the bell rings, take the north window. Run to the birches.” You asked him what to do if you were outside. He laughed. “Stay there.”'],
     ['spoon','The first toll','The bell rings in your hand. It only rings when the ground begins to open. You tie it to your belt. Up the path, every dish in the cottage breaks at once.']
@@ -101,7 +101,7 @@ export const trail=[
     ['splint','Elena Arlen','“I’m a healer. Who taught you to splint a leg like that?”'],
     ['home','You','“He used to live up there. If you can get him to the lamp, I can get us the rest of the way.”']
   ]},
-  {...wash,verb:'Supper',title:'Find the Arlen washhouse',hint:'Look for the clothesline on the west side of the street.',action:'Travel to Aozora',lines:[
+  {...wash,verb:'Supper',title:'Find the Arlen washhouse',hint:'Find the west clothesline. Choose Inside and speak to Lily, or Supper to continue.',action:'Travel to Aozora',lines:[
     ['tea','The third morning','You set out three cups without thinking. Outside, Daniel has fixed the latch on the north window. He had to do it sitting down.'],
     ['ticket','Daniel','“Elena and I have three children. We share two rooms over a washhouse in Aozora. I’ve been trying to work out how to ask you to come home with us.”'],
     ['ticket','You','“Have you counted the meals?”'],
@@ -189,6 +189,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   }
   function draw(){
     let [image,title,line]=part.lines[state.line];
+    if(part===trail[state.step]&&state.household){
+      const m=state.household;
+      if(state.step===10&&state.line===0&&m.spoon===3){
+        title='Leo';line='“Told you.” The spoon fits the corner of the bowl exactly. Lily counts six empty bowls and starts on the cups.';
+      }
+      if(state.step===10&&state.line===1&&m.desk)line='Amelia shifts the candle back between you. “If you get wax on my sums, you’re copying them again.”';
+      if(state.step===5&&state.line===0&&m.peel===3)line+=' The smell of orange peel still clings to your fingers.';
+    }
     if(state.edition===1){
       if(state.step===0&&state.line===0)line='The kings dug a mine so deep it tore a hole between worlds. The first war was against what climbed out. The second was over the one bridge left standing.';
       if(state.step===0&&state.line===1)line='For sixty winters, soldiers decided who could cross. When the wars ended, the keepers swore an oath. If a stranger asks to cross, help them get home.';

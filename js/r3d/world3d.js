@@ -1359,6 +1359,17 @@ export async function createR3D(G) {
     }
     const F = roomFx, y0 = WL + 0.04, L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
     for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
+    if(L.house&&F.g.userData.keepsakes){
+      for(const prop of F.g.userData.keepsakes){
+        const source=prop.userData.source;
+        prop.visible=source?!(L.house.mem[source]>=2):L.house.mem[prop.name]===3;
+      }
+    }
+    const crack=F.g.userData.crack;
+    if(crack){
+      crack.visible=!!L.house?.alarm;
+      if(crack.visible)crack.material.color.setScalar(G.gentle?.86:.76+.23*Math.sin(t*3));
+    }
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
     if (F.tick && (F.tvT = (F.tvT || 0) + dt) > 0.25) { F.tvT = 0; F.tick(t); } // the TVs play
@@ -2470,8 +2481,8 @@ export async function createR3D(G) {
     c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || resume || turn>=40 ? 1 : -Math.expm1(-turn*dt));
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
-    const r = c.ch.root; r.scale.setScalar(PS*height); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
+    animate(c.ch, dt, { chore:st.chore, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2600,9 +2611,21 @@ export async function createR3D(G) {
     20:[[sen,416.5,192.6],[amelia,415,193.2],[daniel,418,193.2],[elena,419,193.2]]
   };
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
+  const houseCast={Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   function chapterCast(P,dt){
     const f=P.stats.lostForest;
-    if(!f?.campaign||f.done||FL!==1||G.indoor)return;
+    if(!f?.campaign||f.done||FL!==1)return;
+    if(G.indoor){
+      const v=G.room,h=v?.L?.house;
+      if(h)for(const a of h.people){
+        const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
+        const yaw=a.facing?Math.atan2(P.x-x,P.y-y):a.yaw;
+        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,
+          talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
+          chore:a.work&&!a.talking&&!a.facing?a:null});
+      }
+      return;
+    }
     const cast=visits[f.step];
     // Give the closest family member the floor while the others listen.
     let speaker=null, nearest=2.5*2.5;
@@ -2659,9 +2682,12 @@ export async function createR3D(G) {
       !P.moving && !P.car && !P.riding && !P.sit && !P.dead && !P.pk && !P.jT &&
       !rideBoard && !G.onBus && !G.swim && !(P.aimT > 0 || P.atkT > 0);
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const facing = G.cine || (listening && G.talkNpc);
+    const room=G.indoor&&G.room, speaker=room?.L?.house?.focus;
+    const facing = G.cine || (listening && G.talkNpc) || (speaker&&!P.moving&&{
+      x:(room.x+speaker.x)*TS,y:(room.y+speaker.z)*TS
+    });
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat || P.car.cart)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      listening, skating:rideBoard,
+      listening:listening||!!speaker, skating:rideBoard,
       air: P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
@@ -3515,6 +3541,16 @@ export async function createR3D(G) {
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
+    // A conversation stays in the room. Walking away releases the shot.
+    const family=interior?.L?.house;
+    if(family?.close>.002&&!G.gentle){
+      const w=family.close*family.close*(3-2*family.close);
+      tgt.x+=((px+interior.x+family.cx)*.5-tgt.x)*w;
+      tgt.z+=((pz+interior.y+family.cz)*.5-tgt.z)*w;
+      tgt.y+=(gy(P.x,P.y)+.89-tgt.y)*w;
+      dist+=(5.1-dist)*w;pitch+=(.39-pitch)*w;
+      yaw+=((family.cx+interior.x>px?-.32:.32)-yaw)*w;
+    }
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
     if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);

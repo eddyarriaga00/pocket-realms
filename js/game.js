@@ -2178,7 +2178,8 @@ function nearbyChapterDoor(){
   return chapterDoor(P,T,inWard(P.stats.lostForest));
 }
 function useMore(first) {
-  if(ROOM.chapter||first.chapterRoom)return [];
+  if(ROOM.chapter)return ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
+  if(first.chapterRoom)return [];
   if(first.forest||first.winter){
     const extra=first.winter?winterActions().slice(1):[];
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
@@ -2217,7 +2218,7 @@ function completeWinter(input){
   refreshWinter();
 }
 function useAction() {
-  if(ROOM.chapter)return ROOM.action()||{k:'Eat'};
+  if(ROOM.chapter)return ROOM.action()||ROOM.household()[0]||{k:'Eat'};
   if(!useSkip && P.stats.lostForest?.winter?.active){
     const action=winterActions()[0];
     if(action)return action;
@@ -2338,6 +2339,17 @@ function openKeeper(id){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(ROOM.chapter&&a.story){
+    const f=P.stats.lostForest;
+    if(a.story!==f.step||!ROOM.household().some(b=>b.story===a.story)||passage(f))return;
+    // Returning to the real door first preserves the normal campaign save point.
+    ROOM.leave();
+    f.line=f.step===1||f.household.desk?2:1;
+    f.step++;showForest();return;
+  }
+  if(ROOM.chapter&&(a.resident||a.job)){
+    ROOM.speak(a);useMoreT=0;renderUsePrompt();renderQuest();return;
+  }
   if(a.act?.find){
     if(keeperOpen||!ROOM.chapter||ROOM.action()?.act!==a.act)return;
     const f=P.stats.lostForest;
@@ -5780,10 +5792,13 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
     if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
   }
-  if(ROOM.chapter)h='<div class="obj"><b>'+ROOM.view().L.name+'</b>'+gps+'</div><small>Walk up to furnishings. Leave at the south mat.</small>';
+  if(ROOM.chapter){
+    const [name,hint]=ROOM.hint();
+    h='<div class="obj"><b>'+name+'</b>'+gps+'</div><small>'+hint+'</small>';
+  }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
-  $('#quest').classList.toggle('brief', performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
+  $('#quest').classList.toggle('brief', !ROOM.chapter&&performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
   const g = $('#quest .gps'); if (!g) return;
   const exit=ROOM.inside?ROOM.exitPoint:HOME.inside?HOME.exitPoint:null;

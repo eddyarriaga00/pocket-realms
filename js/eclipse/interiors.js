@@ -87,7 +87,17 @@ export function findScene(act){
   return {action:'Keep in notebook',lines:[[image,title,act.text]]};
 }
 export function roomNotes(f){
+  const m=f.household||{};
+  const scenes=[
+    [m.peel===3,'Orange peel','Elias showed me the part of the recipe he never wrote down.'],
+    [m.thread===3,'Two tugs','I tied the measuring thread around his wrist.'],
+    [m.spoon===3,'Six places','Leo gave me his bent spoon. Lily counted me in.'],
+    [m.desk,'The desk','Amelia moved the candle between us.'],
+    [m.linen===3,'A stitched star','Lily showed me where to find her star in the bed linen.']
+  ].filter(([done])=>done);
+  const home=scenes.length?'<details class="jentry"><summary>At home · '+scenes.length+'</summary>'+
+    scenes.map(([,name,line])=>'<p><b>'+name+'</b> · '+line+'</p>').join('')+'</details>':'';
   const notes=Object.entries(finds).filter(([id])=>f.roomNotes?.[id]);
-  return notes.length?'<details class="jentry"><summary>Found indoors · '+notes.length+' / '+Object.keys(finds).length+
-    '</summary>'+notes.map(([,entry])=>'<p><b>'+entry[1]+'</b> · '+entry[2]+'</p>').join('')+'</details>':'';
+  return home+(notes.length?'<details class="jentry"><summary>Found indoors · '+notes.length+' / '+Object.keys(finds).length+
+    '</summary>'+notes.map(([,entry])=>'<p><b>'+entry[1]+'</b> · '+entry[2]+'</p>').join('')+'</details>':'');
 }
