@@ -1400,7 +1400,7 @@ body.r3d #btns #useMore button{position:static;display:flex;align-items:center;g
 #useMore button b{font:800 12.5px var(--sans,system-ui);white-space:nowrap}
 #useMore button small{font:600 9.5px var(--sans,system-ui);color:rgba(225,232,248,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:84px}
 #useMore button:active{transform:scale(.95);border-color:#ff8fdc}
-body.driving #useMore,body.cut #useMore,body.scene #useMore{display:none}
+body.driving #useMore:not(.skiff),body.cut #useMore,body.scene #useMore{display:none}
 /* short phones: the hero portraits go two by two, so the column never reaches the action buttons */
 @media (orientation: portrait) and (max-height: 760px) { #heroes{grid-template-columns:repeat(2,auto);gap:5px} #heroes .pty{width:38px;height:38px} }
 body.scene #banner,body.cut #banner{visibility:hidden} /* banners wait out cutscenes instead of drawing over them */
@@ -1642,3 +1642,8 @@ body[data-skate] #btns #bDash::after { content:"Manual"; font-size:10px }
 body[data-skate="flip"] #btns #bDash { border-color:#ffa5df; background:#652a60 }
 body[data-skate="flip"] #btns #bDash::after { content:"Flip"; font-size:13px }
 #skateBox i { display:block; width:92px; height:3px; margin-top:5px; border-radius:3px; background:#93ffe5; transform-origin:left; box-shadow:0 1px 4px #172039 }
+
+body.driving #useMore.skiff.on{bottom:176px;right:138px}
+body.driving.lefty #useMore.skiff.on{right:auto;left:138px}
+body.driving #useMore.skiff small{display:none}
+body.r3d.driving #btns #useMore.skiff button{display:flex;width:max-content;height:44px}

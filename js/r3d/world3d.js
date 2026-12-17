@@ -1,3 +1,4 @@
+import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
 import { createGuidance } from './guidance.js';
@@ -783,7 +784,7 @@ export async function createR3D(G) {
   const ringAt = (C, bx, by, s) => { const cx = C.si + bx * C.PITCH + 0.5, cz = C.sj + by * C.PITCH + 0.5, h = C.HB - 0.5; s = ((s % 44) + 44) % 44;
     return s < 11 ? [cx - h + s, cz - h] : s < 22 ? [cx + h, cz - h + (s - 11)] : s < 33 ? [cx + h - (s - 22), cz + h] : [cx - h, cz + h - (s - 33)]; };
   // the car you are driving: the city kit's model at your position, leaning into turns and squatting under braking
-  let drv = null;
+  let drv = null, cartModel, cartLights, skiffModel, planeModel, tackle;
   // These are player-only vehicles. Keep one detached rig per authored
   // paint and reset its motion state on boarding, independent of traffic.
   const bikes = new Map();
@@ -841,11 +842,12 @@ export async function createR3D(G) {
     body.scale.setScalar(PS * 1.25); g.userData = { body }; return g;
   }
   function skiMesh(c, P, dt) {
-    if (!drv || drv.key !== 'ski') { if (drv) scene.remove(drv.m); const m = jetSki ??= mkSki(); scene.add(m); drv = { m, key: 'ski', lv: c.v, pitch: 0, air: 0, roll: 0, bikeY: 0.2 }; }
+    const key=c.skiff?'skiff':'ski';
+    if (!drv || drv.key !== key) { if (drv) scene.remove(drv.m); const m = c.skiff?(skiffModel??=makeRide('skiff')):(jetSki ??= mkSki()); scene.add(m); drv = { m, key, lv: c.v, pitch: 0, air: 0, roll: 0, bikeY: 0.2 }; }
     const x = P.x / TS, z = P.y / TS, sp = Math.abs(c.v), t = performance.now() / 1000, k = Math.min(1, sp / c.max);
-    drv.roll += (-c.steer * Math.min(1, sp / 120) * 0.38 - drv.roll) * Math.min(1, dt * 5);
+    drv.roll += (-c.steer * Math.min(1, sp / 120) * (c.skiff?.14:.38) - drv.roll) * Math.min(1, dt * 5);
     const bob = Math.sin(t * 2.2) * 0.03 * (1 - k * 0.6), y = WL + 0.02 + bob + k * 0.06; drv.pitch += (-(0.05 + k * 0.12) * (sp > 15 ? 1 : 0.3) + Math.sin(t * 1.7) * 0.02 - drv.pitch) * Math.min(1, dt * 4);
-    drv.m.position.set(x, y, z); drv.m.rotation.set(drv.pitch, c.a - (c.drift || 0) * 0.6, drv.roll, 'YXZ'); drv.bikeY = (y - gy(P.x, P.y) + 0.12) / PS; // the rider stands on gy, which over water is the surface
+    drv.m.position.set(x, y, z); drv.m.rotation.set(drv.pitch, c.a - (c.drift || 0) * 0.6, drv.roll, 'YXZ'); drv.bikeY = (y - gy(P.x, P.y) + (c.skiff?.21:.12)) / PS; // the rider stands on gy, which over water is the surface
   }
   function bikeMesh(c, P, dt) {
     const paint = Object.hasOwn(BIKE_PAINT,c.paint) ? c.paint : 'sakura';
@@ -884,7 +886,7 @@ export async function createR3D(G) {
   function driveMesh(P, dt) {
     const c = P.car; if (!c) { if (drv) { scene.remove(drv.m); drv = null; } return; }
     if (c.bike) return bikeMesh(c, P, dt); if (c.boat) return skiMesh(c, P, dt);
-    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; const lamps=carLights(m); scene.add(m); drv = { m, lamps, key: c.model + c.hue, lv: c.v, pitch: 0, air: 0, mk: '' }; }
+    if (!drv || drv.key !== c.model + c.hue) { if (drv) scene.remove(drv.m); const m = c.cart?(cartModel??=makeRide('cart')):cityPiece('car/' + c.model, 0.95, c.hue); if (!m) return; const lamps=c.cart?(cartLights??=carLights(m,.83,.32,.54)):carLights(m); scene.add(m); drv = { m, lamps, key: c.model + c.hue, lv: c.v, pitch: 0, air: 0, mk: '' }; }
     updateLamps(c,drv.lamps);
     const mk = c.mods ? c.mods.glow + '|' + c.mods.wing : ''; if (drv.mk !== mk) { drv.mk = mk; carMods(drv.m, c.mods); }
     if (c.mods && c.mods.glow && NIGHT.value > 0.2) lightAt(P.x / TS, hRaw(P.x / TS, P.y / TS) + 0.15, P.y / TS, GLOW_COL[c.mods.glow], 3 * NIGHT.value, 4.5);
@@ -2490,12 +2492,16 @@ export async function createR3D(G) {
       m.angry = hurt ? 0.8 : G.burstCine ? 0.4 : 0; m.surprised = 0; m.aa = talk && !listening ? Math.max(0, Math.sin(t * 13) * Math.sin(t * 5.3)) * 0.7 : 0; m.happy = hurt || P.dead ? 0 : talk ? 0.55 : G.started ? 0.18 : 0.45; } }
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const facing = G.cine || (listening && G.talkNpc);
-    const bikeOn = !!(P.car && (P.car.bike || P.car.boat)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+    const bikeOn = !!(P.car && (P.car.bike || P.car.boat || P.car.cart)), F = foc(), me = person(P, pl, F.x, F.y, G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       listening, skating:rideBoard,
       air: P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll : rideBoard ? -.24*rideBoard.manual : 0, pitch: bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     gearDraw(me);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
+    if(G.fishing){
+      const f=G.fishing;
+      (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
+    } else tackle?.hide();
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
@@ -2508,9 +2514,18 @@ export async function createR3D(G) {
             hand.getWorldPosition(grap.line.position);
             const {x:hx,y:hy,z:hz}=grap.line.position; _gv.set(gp.x - hx, ay - hy, gp.y - hz); const L = _gv.length(); grap.line.position.set(hx, hy, hz); grap.line.quaternion.setFromUnitVectors(_hu, _gv.normalize()); grap.line.scale.set(1, L, 1); } } } }
     // your sky dragon, under you while you fly
-    { const hk = P.pk && P.pk.mode === 'fly' && P.pk.heli; if (hk) { if (!myHeli) myHeli = mkHeli(true); const F2 = myHeli, k = P.pk; F2.g.visible = true; F2.g.position.set(F.x / TS, me.ch.root.position.y + 0.95, F.y / TS); const dy = ((me.yaw - F2.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; F2.g.rotation.y += dy * Math.min(1, dt * 6);
+    { const hk = P.pk && P.pk.mode === 'fly' && P.pk.heli && !P.pk.plane; if (hk) { if (!myHeli) myHeli = mkHeli(true); const F2 = myHeli, k = P.pk; F2.g.visible = true; F2.g.position.set(F.x / TS, me.ch.root.position.y + 0.95, F.y / TS); const dy = ((me.yaw - F2.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; F2.g.rotation.y += dy * Math.min(1, dt * 6);
         F2.bank += (clamp(-dy * 1.6, -0.4, 0.4) - F2.bank) * Math.min(1, dt * 4); F2.pitch += ((k.landing ? 0 : (k.cruise || 0) * 0.2) - F2.pitch) * Math.min(1, dt * 3); F2.b.rotation.set(F2.pitch, 0, F2.bank); F2.rot.rotation.y += dt * 34; F2.tr.rotation.x += dt * 44; me.ch.root.visible = false; }
       else if (myHeli && myHeli.g.visible) { myHeli.g.visible = false; me.ch.root.visible = true; } }
+    if(P.pk?.plane){
+      if(!planeModel){planeModel=makeRide('plane');scene.add(planeModel);}
+      const k=P.pk;
+      planeModel.visible=true;
+      planeModel.position.set(F.x/TS,me.ch.root.position.y+.62,F.y/TS);
+      planeModel.rotation.set(k.landing?.09:-.06,k.heading??(Math.PI/2-P.angle),k.bank||0,'YXZ');
+      planeModel.children[0].rotation.z+=dt*39;
+      me.ch.root.visible=false;
+    } else if(planeModel?.visible){planeModel.visible=false;me.ch.root.visible=true;}
     { const mr = (G.mono && G.mono.riding) || (G.wheel && G.wheel.riding) || (G.balloon && G.balloon.riding); if (mr) { me.ch.root.visible = false; monoHid = true; } else if (monoHid) { monoHid = false; me.ch.root.visible = true; } }
     if (P.pk && P.pk.mode === 'fly' && !P.pk.heli) beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
     // the glider: a wide sail over your head while you fall from a roof
