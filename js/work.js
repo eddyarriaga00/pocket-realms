@@ -100,7 +100,19 @@ export function initWork(api) {
     Hs.forEach((H, n) => { side.push({ id: 'scrap' + n, kind: 'scrap', n, x: H.i + 13.5, y: H.j - 3.4, yaw: 0, open: false }); { const c = padAt([[-15.5, 6.5], [15.5, 6.5], [-15.5, -6.5], [15.5, -6.5], [-16, 0.5], [16, 0.5], [0.5, 12.5], [0.5, -12.5]].map(c => [H.i + c[0], H.j + c[1]])); side.push({ id: 'pad' + n, kind: 'pad', n, name: H.name, x: c[0], y: c[1], yaw: 0 }); const z = padAt([[-9.5, -13.5], [9.5, 13.5], [9.5, -13.5], [-9.5, 13.5], [-21, 0.5], [21, 0.5], [0.5, 18.5], [0.5, -18.5]].map(q => [H.i + q[0], H.j + q[1]]).filter(q => Math.hypot(q[0] - c[0], q[1] - c[1]) > 8)); if (z) side.push({ id: 'dz' + n, kind: 'dz', n, name: H.name, x: z[0], y: z[1], yaw: 0 }); const far = (q, o, d) => !o || Math.hypot(q[0] - o[0], q[1] - o[1]) > d, hp = padAt([[-12.5, -9.5], [12.5, 9.5], [12.5, -9.5], [-12.5, 9.5], [-18.5, 3.5], [18.5, -3.5], [3.5, 15.5], [-3.5, -15.5], [-20.5, -8.5], [20.5, 8.5], [-8.5, 18.5], [8.5, -19.5], [-24.5, 0.5], [24.5, 0.5]].map(q => [H.i + q[0], H.j + q[1]]).filter(q => far(q, c, 7) && far(q, z, 9) && (!api.padFree || api.padFree(q[0], q[1] + 3.6)))); if (hp) side.push({ id: 'hoop' + n, kind: 'hoop', n, name: H.name + ' court', x: hp[0], y: hp[1], yaw: 0, ball: null }); }
       const r = H.road; if (r && r.length > 40) { const m = r.length >> 1, c = rt(r[m]), p = perp(r, m); side.push({ id: 'cam' + n, kind: 'cam', n, name: H.name, rx: c.x, ry: c.y, x: c.x + p.x * 2.6, y: c.y + p.y * 2.6, yaw: Math.atan2(-p.x, -p.y), flash: 0 });
         const km = k => ((r.length - k) * 0.012).toFixed(1); for (const k of [16, r.length - 22]) { const q = rt(r[k]), pp = perp(r, k), sd = k < r.length / 2 ? -1 : 1; side.push({ id: 'sign' + n + '_' + k, kind: 'sign', n, x: q.x + pp.x * 2.3 * sd, y: q.y + pp.y * 2.3 * sd, yaw: Math.atan2(pp.y * sd, -pp.x * sd) + (sd < 0 ? 0 : Math.PI), text: k < r.length / 2 ? H.name : 'Aozora City', sub: k < r.length / 2 ? km(k) + ' km' : (k * 0.012).toFixed(1) + ' km' }); }
-        if (r.length > 80) { const k = Math.round(r.length * 0.32), q = rt(r[k]), pp = perp(r, k); side.push({ id: 'gas' + n, kind: 'gas', n, name: H.name, x: q.x - pp.x * 5.2, y: q.y - pp.y * 5.2, px: q.x - pp.x * 3.4, py: q.y - pp.y * 3.4, yaw: Math.atan2(pp.x, pp.y), busy: 0 }); } } });
+        if (r.length > 80) {
+          const k=Math.round(r.length*.32), q=rt(r[k]), pp=perp(r,k);
+          const px=q.x-pp.x*3.4, py=q.y-pp.y*3.4;
+          const site=H.fuel || {x:q.x-pp.x*5.2,y:q.y-pp.y*5.2,px,py,yaw:Math.atan2(pp.x,pp.y)};
+          // Update only a saved Kaze destination at the previous pump.
+          const pin=P.stats.marks?.[1];
+          if(pin?.label==='Kaze Fuel (fill up and fix your car)' && pin.x===px && pin.y===py){
+            pin.x=site.px;pin.y=site.py;
+          }
+          side.push({id:'gas'+n,kind:'gas',n,name:H.name,...site,oldPx:px,oldPy:py,busy:0});
+        }
+      }
+    });
     return side; }
   const TR = () => { const s = W(); s.trap ||= { best: {}, day: 0, hit: [] }; const d = hotDay(); if (s.trap.day !== d) { s.trap.day = d; s.trap.hit = []; } return s.trap; };
   const HIKE = [['Going my way? Brilliant.', 'I have been stood there an hour.'], ['You are a lifesaver.', 'Nice wheels, by the way.'], ['Mind the potholes, yeah?', 'My nan lives just up here.'], ['Missed the last bus. Again.', 'Do you always drive like this?']];

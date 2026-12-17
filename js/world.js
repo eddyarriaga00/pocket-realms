@@ -324,6 +324,43 @@ function resourceTimers() {
   };
 }
 
+// Find a straight approach with room for the entire Kaze forecourt.
+// Prefer the old waypoint and keep generation independent of random rolls.
+function fuelSite(path,tiles,road,lot){
+  const start=Math.round(path.length*.32);
+  let fallback, narrow;
+  for(let delta=0;delta<path.length;delta++)for(const k of delta?[start-delta,start+delta]:[start]){
+    if(k<12 || k>=path.length-12 || Math.abs(k-16)<6 ||
+       Math.abs(k-(path.length-22))<6 || Math.abs(k-(path.length>>1))<6)continue;
+    const step=path[k+1]-path[k];
+    if(Math.abs(step)!==1 && Math.abs(step)!==N)continue;
+    if(path[k+4]-path[k-4]!==8*step)continue;
+    const rx=path[k]%N+1, ry=Math.floor(path[k]/N)+1;
+    for(const side of [1,-1]){
+      const dx=Math.abs(step)===N?-side*step/N:0, dy=Math.abs(step)===1?side*step:0;
+      const x=rx-dx*5.2,y=ry-dy*5.2;
+      let clear=true;
+      for(let j=Math.floor(y)-4;j<=Math.floor(y)+4 && clear;j++)for(let i=Math.floor(x)-4;i<=Math.floor(x)+4;i++){
+        const t=j*N+i;
+        if(road[t] || lot[t] || !(tiles[t]>=GRASS && tiles[t]<STONE)){clear=false;break;}
+      }
+      if(!clear)continue;
+      const site={x,y,px:rx-dx*3.4,py:ry-dy*3.4,yaw:Math.atan2(dx,dy)};
+      // Prefer an unobstructed chase camera on the opposite shoulder.
+      fallback ||= site;
+      let cliff=false;
+      for(let d=3;d<=6;d++)if(tiles[path[k]+d*(dx+dy*N)]===STONE)cliff=true;
+      if(cliff)continue;
+      narrow ||= site;
+      for(let d=2;d<=9 && !cliff;d++)for(let u=-2;u<=2;u++){
+        if(tiles[path[k]+d*(dx+dy*N)+u*step]===STONE)cliff=true;
+      }
+      if(!cliff)return site;
+    }
+  }
+  return narrow || fallback;
+}
+
 // Keep the original random stream, object IDs and save coordinates intact.
 // 498 is the closest whole-tile side length to 352 × sqrt(2).
 export function genWorld(seed, floor = 1) {
@@ -473,6 +510,7 @@ export function genWorld(seed, floor = 1) {
       if(d===dy*N || d===dx+dy*N)q.y=y+dy*T;
     }
   }
+  if(floor===1)for(const h of hamlets)if(h.road?.length>80)h.fuel=fuelSite(h.road,tiles,road,lot);
   const wards=settlements(town,coast,sites,N);
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
   return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,wards,buildings,

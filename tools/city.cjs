@@ -186,6 +186,28 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
    });
    assert.ok(clearance>60,'Distant peaks obstruct the town');
    await p.screenshot({path:'/tmp/town3d.png'});
+   // Verify both real forecourts, including GPS arrival and one paid repair.
+   const fuel=await p.evaluate(async()=>{
+     const {world,P,blocked,enterCar}=__game;
+     const sites=world.town.hamlets.map(h=>h.fuel).filter(Boolean);
+     const results=[];
+     for(const q of sites){
+       const cs=Math.cos(q.yaw),sn=Math.sin(q.yaw);
+       const sample=(u,v)=>[(q.x+cs*u+sn*v)*16,(q.y+cs*v-sn*u)*16];
+       const grade=__r3.gy(...sample(0,0));
+       for(const u of [-3.2,-2.2,0,2.2,3.2,3.9])for(const v of [-2.3,.2,1.9,2.3]){
+         if(Math.abs(__r3.gy(...sample(u,v))-grade)>.01)throw Error('Uneven fuel site');
+       }
+       for(let v=1.8;v<=4;v+=.1)if(blocked(...sample(0,v),9))throw Error('Blocked approach');
+       P.x=q.px*16;P.y=q.py*16;
+       if(!P.car)enterCar({model:'sedan',x:P.x,y:P.y,yaw:q.yaw,hp:100,hue:0});
+       P.inv.coin=100;P.car.hp=80;P.car.v=0;
+       for(let i=0;i<30;i++)await new Promise(requestAnimationFrame);
+       results.push([P.car.hp,P.inv.coin]);
+     }
+     return results;
+   });
+   assert.deepEqual(fuel,[[100,76],[100,76]]);
  }
  await p.tap('#bPhone');await p.tap('[data-app=streets]');
  await p.waitForSelector('.cityDesk');

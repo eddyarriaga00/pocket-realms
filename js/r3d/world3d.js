@@ -187,6 +187,8 @@ export async function createR3D(G) {
     const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
     for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
+    // Include the shop, sign footing and both pump islands in one grade.
+    for(const h of world.town?.hamlets || [])if(h.fuel)flats.push([h.fuel.x,h.fuel.y,4.25,7,1]);
     // Preserve the order of overlapping plateaus. Most rows meet only one or two.
     const rowFlats=Array.from({length:n1},()=>[]);
     for(const f of flats){
@@ -1324,7 +1326,16 @@ export async function createR3D(G) {
       F.keep = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, l = new T.Mesh(new T.SphereGeometry(0.09, 8, 6), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false })); l.position.set(Math.cos(a) * 2.55, 0.2, Math.sin(a) * 2.55); g.add(l); F.keep.push(l); }
       add(new T.BoxGeometry(0.08, 2.6, 0.08), tm('#8a93a6'), 3.1, 1.3, 0); const sock = add(new T.ConeGeometry(0.22, 0.9, 8).rotateZ(Math.PI / 2), tm('#ff7aa4'), 3.55, 2.45, 0); F.keep.push(sock); }
     else if (q.kind === 'gas') { const W1 = tm('#f4f6fb'), PK = tm('#ff7aa4'), DK = tm('#3a4152');
-      add(new T.BoxGeometry(6.4, 0.12, 4.6), tm('#4a4f5c'), 0, 0.06, 0); add(new T.BoxGeometry(5.6, 0.34, 3.6), W1, 0, 3.5, 0.2); add(new T.BoxGeometry(5.7, 0.14, 3.7), PK, 0, 3.26, 0.2);
+      // Flush apron meets the ribbon at local z=3.9. Paint joins the
+      // canopy batch, without a separate texture or draw per marking.
+      add(new T.BoxGeometry(6.4,.08,6.3),tm('#4a4f5c'),0,0,.85);
+      for(const side of [-1,1]){
+        add(new T.BoxGeometry(.065,.01,3.35),W1,side*2.85,.046,1.95);
+        add(new T.BoxGeometry(.065,.01,.8),W1,side*.67,.046,.97);
+        const arrow=add(new T.BoxGeometry(.065,.01,.55),W1,side*.18,.046,2.7);
+        arrow.rotation.y=side*.78;
+      }
+      add(new T.BoxGeometry(5.6, 0.34, 3.6), W1, 0, 3.5, 0.2); add(new T.BoxGeometry(5.7, 0.14, 3.7), PK, 0, 3.26, 0.2);
       for (const sx of [-2.2, 2.2]) add(new T.BoxGeometry(0.22, 3.3, 0.22), W1, sx, 1.65, 0.2);
       for (const sx of [-1, 1]) { add(new T.BoxGeometry(0.9, 0.16, 0.5), DK, sx, 0.2, 0.2); add(new T.BoxGeometry(0.5, 1.25, 0.34), W1, sx, 0.9, 0.2); add(new T.BoxGeometry(0.52, 0.2, 0.36), PK, sx, 1.62, 0.2); const sc = new T.Mesh(new T.PlaneGeometry(0.34, 0.24), new T.MeshBasicMaterial({ color: '#5fe0c8', toneMapped: false })); sc.position.set(sx, 1.2, 0.38); g.add(sc); (F.keep ||= []).push(sc); add(new T.BoxGeometry(0.05, 0.5, 0.05), DK, sx + 0.3, 0.8, 0.3); }
       add(new T.BoxGeometry(3.2, 2.5, 1.8), tm('#e3e7f0'), 0, 1.25, -2.6); add(new T.BoxGeometry(3.4, 0.16, 2.0), DK, 0, 2.58, -2.6); add(new T.BoxGeometry(0.8, 1.7, 0.06), DK, -0.9, 0.9, -1.68);

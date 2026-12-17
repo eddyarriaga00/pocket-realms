@@ -6892,7 +6892,12 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   const wipe = (tx, ty, r) => { if (!Number.isFinite(tx) || !Number.isFinite(ty)) return; const c = Math.ceil(r); for (let j = Math.max(0, (ty | 0) - c); j <= Math.min(N - 1, (ty | 0) + c); j++) for (let i = Math.max(0, (tx | 0) - c); i <= Math.min(N - 1, (tx | 0) + c); i++) { if (Math.hypot(i + 0.5 - tx, j + 0.5 - ty) > r + 0.5) continue; bare[j * N + i] = 1;
     for (const o of world.grid[j * N + i]) if ((o.type === 'tree' || o.type === 'rock' || o.type === 'bush') && !o.gone && !o.street && Math.hypot(o.x / T - tx, o.y / T - ty) < r) { o.gone = true; o.solid = false; o.cleared = true; n++; } } };
   const each = (f) => { try { f(); } catch (e) { console.warn('clearSites', e); } };
-  each(() => { for (const q of WORK.roadside()) { const r = { pad: 4.6, dz: 4.6, scrap: 4.6, hoop: 6, gas: 5, cam: 1.3, sign: 1.2 }[q.kind]; if (r) wipe(q.x, q.kind === 'hoop' ? q.y + 2 : q.y, r); if (q.kind === 'gas') wipe(q.px, q.py, 3); } });
+  each(() => { for (const q of WORK.roadside()) { const r = { pad: 4.6, dz: 4.6, scrap: 4.6, hoop: 6, gas: 5, cam: 1.3, sign: 1.2 }[q.kind]; if (r) wipe(q.x, q.kind === 'hoop' ? q.y + 2 : q.y, r); if (q.kind === 'gas') {
+      wipe(q.px,q.py,3);
+      // Keep the former pull-off clear for returning drivers and parked cars.
+      if(q.px!==q.oldPx || q.py!==q.oldPy)wipe(q.oldPx,q.oldPy,3);
+    }
+  } });
   each(() => { for (const q of MONO.stations()) wipe(q.x, q.y, 3.4); }); each(() => { for (const q of METRO.all()) wipe(q.x, q.y, 2.2); }); each(() => { for (const q of BUS.stops) wipe(q.x, q.z, 1.6); });
   each(() => { for (const q of BUS.stops) for (const o of world.objects) if ((o.type === 'lamppost' || o.type === 'furn' || (o.type === 'tree' && o.street)) && !o.gone && Math.hypot(o.x / T - q.x, o.y / T - q.z) < 1.9) { o.gone = true; o.solid = false; o.cleared = true; n++; } }); /* no lamp post through the shelter roof */
   each(() => { for (const q of BUS.stops) for (const o of world.objects) { if (o.type !== 'car' || o.gone || o.mine || Math.hypot(o.x / T - q.x, o.y / T - q.z) > 3.4) continue; o.gone = true; n++; /* nobody parks across a bus stop */
