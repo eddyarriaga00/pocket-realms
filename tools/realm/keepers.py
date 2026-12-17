@@ -132,6 +132,34 @@ elif kind=='quill':
         box(s*.125,-.233,.392,.176,.03,.032,sea,-s*.26)
     taper(0,-.245,.232,.045,.044,.095,gold,0,5,pi)
     box(0,-.201,.41,.061,.038,.061,gold,pi/4)
+elif kind=='snowhare':
+    # A winter coat, dark ear tips, white eye rings and a divided muzzle.
+    fur,cream,umber,ear='b39780','fff1d9','493637','da9884'
+    part('Hare',(0,0,0))
+    egg(0,.049,.172,.149,.213,.155,fur)
+    egg(0,-.042,.174,.129,.142,.14,cream)
+    egg(0,.255,.198,.063,.064,.065,cream)
+    for s in [-1,1]:
+        egg(s*.098,.083,.133,.075,.132,.125,fur)
+        egg(s*.109,.028,.042,.051,.125,.036,cream)
+        egg(s*.059,-.111,.092,.036,.036,.082,fur)
+        egg(s*.056,-.139,.034,.037,.066,.026,cream)
+    part('HareHead',(0,-.108,.247))
+    egg(0,-.152,.289,.116,.123,.115,fur)
+    egg(0,-.227,.263,.087,.064,.056,cream)
+    for s in [-1,1]:
+        egg(.088*s,-.216,.309,.025,.029,.031,cream)
+        egg(.092*s,-.226,.311,.02,.023,.027,umber)
+        egg(.099*s,-.242,.322,.007,.007,.007,'ffffff')
+        egg(s*.029,-.259,.26,.036,.036,.03,cream)
+    egg(0,-.294,.281,.016,.011,.012,umber)
+    for s,label in [(-1,'EarL'),(1,'EarR')]:
+        part(label,(s*.05,-.124,.356))
+        egg(.077*s,-.125,.466,.042,.04,.131,fur,s*.24)
+        egg(.078*s,-.156,.465,.026,.016,.109,ear,s*.24)
+        egg(.101*s,-.126,.567,.024,.026,.041,umber,s*.24)
+elif kind=='bound':
+    exec(Path('tools/realm/bound.py').read_text())
 else:raise ValueError(kind)
 target=Path.cwd()/'models/eclipse'/kind
 b.context.preferences.filepaths.save_version=0

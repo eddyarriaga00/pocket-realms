@@ -1,3 +1,5 @@
+import {heroIcon,ages} from './growth.js';
+import {passage,awakening,schoolMark,sealReady} from './passage.js';
 import {stations,available,winterGoal} from './winter.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
 export const landmarks=[
@@ -28,6 +30,10 @@ export const inWard=f=>f?.campaign && !f.done && f.step>=9 && !(f.step===9 && f.
 export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
 export function objective(f){
+  const stop=passage(f);
+  if(stop)return stop;
+  if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
+  if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap the sword or press J to break free. There is no time limit.'};
   if(available(f))return winterGoal(f)||{...trail[5],hint:f.winter?.index===10?'First winter complete. Rest at the cottage to turn 15.':'Tap this objective for winter quests or rest at home to turn 15.'};
   if(!practice(f))return trail[f.step];
   const first=f.step===5;
@@ -40,28 +46,28 @@ export function objective(f){
 export const chapterHours=[.631,.658,.044,.053,.085,.49,.31,.34,.46,.55,.18,.25,.32,.53,.19,.28,.51,.12,.27,.36,.41,.45];
 export const trail=[
   {...point(439.5,210.5),title:'Find the wayside lamp',hint:'Follow the gold arrow through the Lost Forest.',action:'Follow the lamplight',lines:[
-    ['war','The road wars','Two kings fought over the last bridge out of the Lost Forest. When the soldiers finally went home, the people who kept the road made an oath.'],
-    ['crossing','The oath','Give a stranger shelter. Leave a light for those who follow. The night your parents died, a knight named Elias Veyr carried you across that bridge.'],
-    ['boots','Elias · Five years ago','“The lock is for the monsters. The lamp is for anyone running from them.”'],
-    ['home','Age 12 · The Lost Forest','You’re late getting back from the snares. The lamp beside the road has gone out. Elias never lets that happen.']
+    ['war','The road wars','Miners broke through to another world. The first war was against the monsters that climbed out. The second was over who could cross the last bridge to safety.'],
+    ['crossing','The oath','After the wars, the road keepers swore to give every stranger shelter. The night you were born, your parents led a monster east. Elias Veyr carried you west.'],
+    ['boots','Elias','“I buried your parents at the crossing. Your mother taught me to leave that light on. The lock is for the monsters. The lamp is for anyone running from them.”'],
+    ['home','The Lost Forest of Magic','Elias, the exiled magician who raised you, always lights the road home. Tonight you’re late back from the snares. The lamp is dark.']
   ]},
   {...point(440.5,201.9),title:'Get to Elias’s cottage',hint:'Walk up to the front steps.',action:'Run home',lines:[
-    ['bell','The empty hook','You strike a spark. In the new light you see a brass bell hanging inside the lamp. It belongs above your door.'],
-    ['measure','Elias · Yesterday','“If the bell rings, take the north window. Run to the birches.” You asked him what to do if you were outside. He laughed. “Stay there.”'],
-    ['spoon','The first toll','The bell rings in your hand. From the cottage comes the sound of every dish in the house breaking at once.']
+    ['bell','The brass bell','You light the wick. Inside the lamp hangs the brass bell from your baby blanket. Elias keeps it above the cottage door. Who moved it?'],
+    ['measure','Elias','“If the bell rings, take the north window. Run to the birches.” You asked him what to do if you were outside. He laughed. “Stay there.”'],
+    ['spoon','The first toll','The bell rings in your hand. It only rings when the ground begins to open. You tie it to your belt. Up the path, every dish in the cottage breaks at once.']
   ]},
   {...point(440.5,216.5),title:'Find the buried sword',hint:'Go back past the lamp to the red banners.',action:'Search for the sword',lines:[
     ['breach','Beneath the cottage','The floor has opened. Elias stands knee-deep in darkness, holding the two edges of the breach together. One strand of it reaches for your shadow.'],
-    ['knot','Elias','“My sword is under the red banners. If anything follows you, cut the part that touches the ground.”'],
-    ['escape','Your last words','His hands are shaking. You have time to say one thing.'],
-    ['cairn','Daybreak','Elias held the breach shut from underneath. The house is still standing. He is gone.']
+    ['knot','Elias','“It’s come for you. Run for the red banners. My sword is buried there. If anything follows, cut the part that touches the ground.”'],
+    ['escape','A promise to Elias','His hands are shaking. You have time to say one thing.'],
+    ['cairn','Daybreak','He pulls the darkness off your heels and falls with it. By dawn the breach has sealed from below. Elias gave his life to close it.']
   ]},
-  {...point(440.5,212.9),title:'Defeat the bound shade',hint:'Use your attack button or J. Dodge when it winds up.',action:'Draw your blade',lines:[
-    ['ravine','The order of the road','Two red pennants. A sword sunk to the hilt. On the guard you find the same twelve marks Elias cut into your door.'],
-    ['beast','The thing that followed','Your shadow rises from the grass. A white edge runs through it. You know exactly where to cut.']
+  {...point(440.5,212.9),title:'Defeat the bound shade',hint:'Use your attack button or J. Dodge when it winds up.',action:'Face the bound shade',lines:[
+    ['ravine','The order of the road','You wrench the sword from the stone. Six marks on each side of the guard. One for every birthday Elias measured you against the cottage door.'],
+    ['beast','The thing that followed','The shade pins you by the throat. As your sight goes dark, the blade turns black with a white edge. You cut through its claws and roll free. Its shadow stretches across the grass.']
   ]},
   {...point(439.5,210.5),title:'Return to the lamp',hint:'Take the safe road back to the light.',action:'Carry the flame',lines:[
-    ['slash','Eclipse','Black on one side. White on the other. Your cut parts the shade and stops a hair’s breadth above the grass.'],
+    ['slash','Eclipse','You remember his words. Cut where it touches the ground. The last stroke leaves a black line edged in white. The shade comes apart. The grass beneath it stands uncut.'],
     ['bank','A record only you can see','Affinity · Eclipse. Growth limit · ∞. You close your eyes. The writing is still there.']
   ]},
   {...point(440.5,201.9),title:'Prepare for winter',hint:'Go to the cottage steps. Rest when you’re ready to turn fifteen.',action:'Walk back to the cottage',lines:[
@@ -92,7 +98,7 @@ export const trail=[
     ['city','The road to Aozora','You lock the cottage and put the key in your pocket. The Arlens wait beside the lamp until you’re ready. Beyond the city gates, Ilsa keeps the register of new arrivals.']
   ]},
   {...clinic,verb:'Deliver',title:'Deliver the linen',hint:'Walk south to the white cross. Elena needs fresh sheets.',action:'Take the basket',lines:[
-    ['supper','The sixth place','Lily counts the spoons twice. Leo gives you the one with a bent handle. “That one’s mine. It gets the corners.”'],
+    ['supper','Lily','“Five.” Lily counts the spoons again. “Oh. We need six.” Leo slides his bent spoon over to you. “Keep it. It gets the corners.”'],
     ['desk','Amelia','“Mum. You gave away my desk.” You offer to work on the floor. She moves her books to one side. “Now I sound awful. Sit down.”'],
     ['stairs','Your first morning','Amelia sets a basket by your boots. “Clean linen to the infirmary. You carry one handle. I’ll take the other.”']
   ]},
@@ -119,7 +125,7 @@ export const trail=[
   ]},
   {...clinic,verb:'Help',title:'Earn the examination fee',hint:'Take a winter shift at the infirmary before you turn eighteen.',action:'Take the winter shift · Age 17',lines:[
     ['desk','A year of shared evenings','You work mornings downstairs. At night Amelia quizzes you on the road wars. The loser folds the sheets.'],
-    ['letter','Age 17 · First in the district','Mathematics 100. History 98. Practical wards 99. “You lost two marks arguing with a dead general,” Amelia says. “Worth it.”'],
+    ['letter','First in the district','Mathematics 100. History 98. Practical wards 99. “You lost two marks arguing with a dead general,” Amelia says. “Worth it.”'],
     ['tuition','Aetheris College of Magic','The college invites you to sit its scholarship exam next spring. There is one place with tuition, lodging and books paid in full.']
   ]},
   {...gate,verb:'Exam',title:'Sit the scholarship exam',hint:'Follow the street north to the twin spires of Aetheris.',action:'Go to Aetheris · Age 18',lines:[
@@ -130,7 +136,7 @@ export const trail=[
     ['academy','Aetheris · Examiner Sen','“The written paper is over. You have twelve minutes to bring everyone inside a failing ward.”'],
     ['model','The logging bridge','The model on the table is the crossing where you met the Arlens. “Five hundred residents. One in five awakens. How many mages can you put on the wall?”'],
     ['exam','Examiner Sen','“Seven trained wardens. Two are ill. The rest must hold the road.”'],
-    ['map','Your practical','“Leave a signal for the last cart at the well. Then close the ward at the school post. Seal it too early and the people outside are stranded.”']
+    ['model','Your practical','“Leave a signal for the last cart at the well. Then close the ward at the school post. Seal it too early and the people outside are stranded.”']
   ]},
   {...yard,verb:'Seal',title:'Seal the ward',hint:'Reach the school post and close the ward behind the cart.',action:'Guard the road',lines:[
     ['lantern','One light','You hang the lantern where the driver can see it. From the south comes the sound of wheels, then a single answering bell.']
@@ -143,16 +149,23 @@ export const trail=[
     ['letter','Admissions','You placed first overall. Aetheris awards you the full scholarship.'],
     ['siblings','The Arlens','Amelia wants you to read the last part aloud. “Books are included.” She laughs. “The other last part.”'],
     ['door','You','“I got in.”'],
-    ['academy','First term · Age 18','You step through the doors of Aetheris. The porter gives you a brass key and your first field assignment. Report to Ilsa at the city register.']
+    ['academy','First term','You step through the doors of Aetheris. The porter gives you a brass key and your first field assignment. Report to Ilsa at the city register.']
   ]}
 
 ];
-export function forestScene(state,finish,save){
-  const part=trail[state.step];
+// Explicit speaker credits keep narration and player choices separate.
+// Resolve the final title after branch-specific dialogue substitutions.
+const voices=new Map([
+  ['Elias','elias'],['This morning · Elias','elias'],['Elena','elena'],
+  ['Elena Arlen','elena'],['Daniel','daniel'],['Amelia','amelia'],
+  ['Amelia’s diagram','amelia'],['Leo','leo'],['Lily','lily'],
+  ['Aetheris · Examiner Sen','sen'],['Examiner Sen','sen']
+]);
+export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const d=document.createElement('dialog');
   d.id='forestScene';
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
-  d.innerHTML='<img alt=""><article aria-live="polite"><small></small><h2></h2><p></p></article><footer></footer>';
+  d.innerHTML='<img alt=""><article aria-live="polite"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
   const el=q=>d.querySelector(q);
   function button(label,fn){
     const b=document.createElement('button');
@@ -165,13 +178,38 @@ export function forestScene(state,finish,save){
   }
   function draw(){
     let [image,title,line]=part.lines[state.line];
+    if(state.edition===1){
+      if(state.step===0&&state.line===0)line='The kings dug a mine so deep it tore a hole between worlds. The first war was against what climbed out. The second was over the one bridge left standing.';
+      if(state.step===0&&state.line===1)line='For sixty winters, soldiers decided who could cross. When the wars ended, the keepers swore an oath. If a stranger asks to cross, help them get home.';
+      if(state.step===0&&state.line===2)line='“Your parents died at that crossing the night you were born. Your mother taught me to leave a light on. The lock is for monsters. The lamp is for anyone running from them.”';
+      if(state.step===0&&state.line===3)line='You’re twelve. Elias Veyr, the exiled magician who raised you, always lights the road home. Tonight you’re late back from the snares. The lamp is dark.';
+      if(state.step===2&&state.line===1)line='“It’s come for you. I have to close the fold from underneath. My sword is buried by the red banners. If it follows you, cut the part that touches the ground.”';
+      if(state.step===4&&state.line===1)line='Eclipse · Level '+(state.awakeLevel||1)+' · No limit. Every third level strengthens your blade. You close your eyes. The writing stays. Somewhere, the gods turn a blank page in their register.';
+      const m=state.seen||{};
+      if(state.step===1&&state.line===0)line=(m.snare==='free'?'The hare ran straight past the unlit lamp. ':'You free the hare at the lamp. The frost is rising from your own footprints. ')+line;
+      if(state.step===2&&state.line===3){
+        image='knot';title='The north window';
+        line='He knots the measuring thread around your hand. “When you reach the birches, give it two tugs. I’ll know you’re safe.” You climb out. The thread pays out behind you.';
+      }
+      if(state.step===3&&state.line===0&&m.farewell==='wrist')line+=' The thread tightens against your pulse.';
+      if(state.step===3&&state.line===1)line='The shade pins you by the throat. Your sight narrows to a single white line across its claws. You can still move your sword hand.';
+      if(state.step===4&&state.line===0)line='The first cut broke its grip. The last one severed its shadow. It falls through the crack, leaving every blade of grass intact. You make it back to the road.';
+      if(state.step===5&&state.line===0&&m.farewell==='wick')line+=' The flame burns white where you wove in the thread.';
+      if(state.step===9&&state.line===0)line+=(m.rest==='song'?' “Eighty-six steps,” he says. “I counted them in my sleep.”':' “My turn to give you a hand,” he says.');
+      if(state.step===15&&state.line===0)line=(m.homework==='six'?'“Six spans, seven posts. You forgot the first one.” ':'“Seven. Good. Most people forget the first one.” ')+line;
+      if(state.step===16&&state.line===0)line=m.linen==='bridge'?'Amelia draws a new bridge across the logging road. On the back you work out the load each post will carry. You study like this for a year.':'You get good at invisible stitches. Amelia gets good at spotting missing digits. You work mornings and share the desk every night for a year.';
+      if(state.step===16&&state.line===1&&m.homework==='six')line='Mathematics 97. History 98. Practical wards 99. Amelia circles the maths mark. “You’ll never forget that first post again.”';
+      if(state.step===17&&state.line===1)line='Daniel has sharpened Elias’s old pencil with his pocketknife. “Come home before the exam. I’ve something for you. And don’t chew the good end.”';
+      if(state.step===20&&state.line===0)line=(m.cart==='wait'?'At your second signal a child steps out from behind the well. The driver makes room. ':'The child waves to you from the cart. ')+line;
+      if(state.step===21&&state.line===2&&m.farewell==='wrist')line='You tug twice on the thread around your wrist. “I got in.”';
+    }
     if(state.step===7&&state.line===4&&state.rescue==='straps'){
       image='roots';line='The straps part. The glassback plunges after the pack. The clinic still has its road. Daniel watches two months of rent disappear into the rapids.';
     }
     if(state.step===9&&state.line===3&&state.rescue==='straps')line='“We lost the harvest. I can take night shifts. You’re allowed to come anyway.”';
     if(state.step===1&&state.line===1&&state.bell==='read'){
       image='notches';title='Inside the rim';
-      line='A child’s name, scratched into the brass. Yours. Beneath it, in Elias’s hand, “If the bell rings, take the north window. Run to the birches.”';
+      line='Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. Run for the birches. E.”';
     }
     if(state.step===19&&state.bell==='read')line+=' You turn the bell over. A new name is scratched inside. Someone is waiting for this driver, too.';
     if(state.step===5&&state.line===1&&state.promise==='home')line='You carry the flask to the lamp. “I got home, Elias.” Somewhere down the road a tired voice asks if there’s enough for two.';
@@ -179,15 +217,51 @@ export function forestScene(state,finish,save){
     if(state.step===11&&state.line===0)line=(state.rescue==='bridge'?'“Your roots saved this ward. We still have to fetch linen by the ford.”':'“We lost our roots, but the bridge is still there. Fresh medicine came this morning.”');
     if(state.step===14&&state.line===1)line=(state.family==='both'?'“Elias Veyr, then Daniel and Elena Arlen. In that order.”':'“Foster parents. I like the sound of it.”')+' Daniel passes you the pen.';
     if(state.step===18&&state.line===2)line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
-    if(state.step===21&&state.line===0)line='School marks 99 / 100. Entrance exam '+state.score+' / 100. '+line;
-    el('img').src='icons/eclipse/'+image+'.webp';
+    if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
+    if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
+    const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'?'.svg':'.webp');
+    if(picture.getAttribute('src')!==src){
+      picture.alt=image==='ward-plan'?'Two boundary posts 30 paces apart. The first 5 paces are marked in gold.':'';
+      picture.hidden=false;
+      picture.onerror=()=>{picture.hidden=true};
+      picture.src=src;
+    }
     const birthday=state.step===14&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
-    el('small').textContent='AGE '+(birthday||state.age||12)+'   ·   '+(state.line+1)+' / '+part.lines.length;
-    el('h2').textContent=title;
+    let when='Age '+(birthday||state.age||12);
+    if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
+    if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
+    if(state.step===1&&state.line===1&&state.bell!=='read')when='Yesterday · Age 12';
+    if(state.edition!==1&&state.step===2&&state.line===3)when='Age 12 · Dawn';
+    el('small').textContent=when;
+    el('header span').textContent=(state.line+1)+' / '+part.lines.length;
+    const speaker=voices.get(title);
+    const player=title==='You'&&Number.isInteger(avatar)&&avatar>=1&&avatar<=6;
+    const previous=el('.speaker');
+    const face=speaker?'icons/eclipse/speaker-'+speaker+'.webp':
+      player?heroIcon(avatar,ages.includes(state.age)?state.age:12,true):null;
+    d.classList.toggle('voiced',!!face);
+    // A reused image can display the previous speaker until the next download finishes.
+    if(!face)previous.hidden=true;
+    else if(previous.getAttribute('src')!==face||previous.hidden){
+      const portrait=new Image();
+      portrait.className='speaker';
+      portrait.alt='';
+      portrait.onerror=()=>{
+        if(!d.contains(portrait))return;
+        portrait.hidden=true;
+        d.classList.remove('voiced');
+      };
+      previous.replaceWith(portrait);
+      portrait.src=face;
+    }
+    el('h2').textContent=title==='Aetheris · Examiner Sen'?'Examiner Sen':
+      title==='This morning · Elias'?'Elias':title;
     el('p').textContent=state.step===2&&state.line===3?
       (state.promise==='light'?'“I know you will,” he says. ':'“You already have,” he says. ')+line:line;
     el('footer').replaceChildren();
-    if(state.step===1&&state.line===0&&state.campaign){
+    if(part.choices&&state.line===part.lines.length-1){
+      for(const [value,label] of part.choices)button(label,()=>{state.result=value;advance()});
+    }else if(state.step===1&&state.line===0&&state.campaign){
       button('Remember his instructions',()=>{state.bell='remember';advance()});
       button('Read the engraving',()=>{state.bell='read';advance()});
     }else if(state.step===2&&state.line===2){
@@ -204,10 +278,13 @@ export function forestScene(state,finish,save){
         button(label,()=>{state.answer=answer;state.score=score;advance()});
       }
     }else{
-      const action=state.step===5&&!state.campaign?'Return to the coast':part.action;
+      const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
       button(state.line===part.lines.length-1?action:'Continue',advance);
     }
-    if(state.step===0&&state.line===3)el('p').textContent+=' Drag on the left to walk and on the right to look around.';
+    const controls=el('aside');
+    controls.hidden=!(state.step===0&&state.line===3);
+    if(!controls.hidden)controls.textContent='Drag on the left to walk, on the right to look.';
+    d.classList.toggle('choice',el('footer').childElementCount>1);
     d.scrollTop=0;
     el('button').focus({preventScroll:true});
   }

@@ -8,10 +8,11 @@ from math import sin,cos,pi
 
 b.ops.wm.read_factory_settings(use_empty=True)
 b.context.preferences.filepaths.save_version=0
-out=Path('models/eclipse/orders')
+out=Path('models/eclipse/growth')
 doc=json.loads(Path('tools/realm/motion.json').read_text())
+doc['asset']['copyright']='Head adapted from Blender Studio Project Heist, Julien Kaspar, CC BY 4.0 https://studio.blender.org/training/realistic-human-research/use-of-base-meshes/'
 data=bytearray(base64.b64decode(doc.pop('motion')))
-palette=['edbd91','d6edf7','243553','122138','248899','33324e','33293b','714133','59414b','eebb5d','f2e4bd','73eaf0','8ba4bc','53415c']
+palette=['edbd91','d6edf7','243553','122138','248899','33324e','33293b','714133','59414b','eebb5d','f2e4bd','73eaf0','8ba4bc','c16c59']
 materials=[]
 for i,c in enumerate(palette):
     m=b.data.materials.new('Dye %02d'%i)
@@ -134,9 +135,13 @@ cut(0,-.165,1.112,.068,.012,.045,7,1)
 band(0,0,1.019,.2,.144,.133,3,1,.89)
 for side,leg,arm in ((1,45,8),(-1,49,27)):
     x=side*.091
-    oval(x,0,.859,.09,.104,.292,5,leg)
+    surface([(x,.006,.575,.071,.078),(x,-.004,.658,.078,.086),
+             (x,-.011,.755,.085,.101),(x,-.004,.893,.094,.112),
+             (x,.017,1.023,.098,.119),(x,.012,1.105,.081,.103)],5,leg,14)
     oval(x,0,.611,.081,.086,.095,5,leg)
-    band(x,0,.372,.065,.076,.483,6,leg+1,1.22)
+    surface([(x,0,.098,.065,.075),(x,.002,.188,.061,.069),
+             (x,.012,.321,.07,.081),(x,.014,.421,.079,.088),
+             (x,0,.506,.078,.087),(x,0,.589,.071,.078)],6,leg+1,14)
     band(x,0,.545,.088,.097,.086,8,leg+1,.92)
     for i in range(3):
         cut(x,-.084,.339+i*.045,.104,.014,.015,7,leg+1,side*.42*(-1)**i)
@@ -146,26 +151,85 @@ for side,leg,arm in ((1,45,8),(-1,49,27)):
     oval(x,-.03,.091,.081,.151,.083,6,leg+2)
     oval(x,-.032,.037,.085,.155,.037,3,leg+2)
     band(x,-.04,.073,.082,.157,.031,8,leg+2,.92)
-    oval(side*.325,.063,1.59,.192,.075,.079,2,arm)
+    oval(side*.23,.054,1.586,.107,.092,.091,2,arm)
+    oval(side*.346,.058,1.589,.151,.073,.078,2,arm)
+    oval(side*.415,.077,1.579,.083,.059,.063,2,arm)
     oval(side*.477,.064,1.59,.08,.074,.074,3,arm+1)
     band(side*.608,.064,1.59,.074,.067,.269,8,arm+1,.74,side*pi/2)
     for i in range(2):
         band(side*(.528+i*.144),.064,1.59,.077-i*.005,.073-i*.005,.025,9 if i!=1 else 4,arm+1,1,side*pi/2)
-    oval(side*.8,.066,1.59,.092,.054,.047,8,arm+2)
-    oval(side*.784,.018,1.565,.06,.026,.024,8,arm+2,-.38*side,8)
-    for i in range(4):oval(side*.889,.031+i*.024,1.587,.055-.004*i,.015,.02,8,arm+2,0,8)
-    oval(side*.183,0,1.916,.03,.03,.051,0,6)
-    oval(side*.187,-.018,1.862,.016,.017,.025,9,6,n=8)
-# Shape the chin and crown separately to keep the eyes and talking mouth on the surface.
-oval(0,0,1.952,.194,.177,.207,0,6,n=24)
-head=b.context.object
-for v in head.data.vertices:
-    z=v.co.z
-    if z<0:
-        v.co.x*=1+.27*z
-        v.co.y-=.25*z*z
-oval(0,-.17,1.891,.012,.017,.018,0,6,n=8)
-oval(0,.024,2.006,.199,.184,.166,1,6,n=20)
+    # A continuous palm, then individual curled fingers. The weapon stays
+    # attached to the original hand joint so a shorter reach also moves the grip.
+    oval(side*.793,.065,1.592,.081,.055,.043,8,arm+2)
+    oval(side*.781,.025,1.566,.048,.026,.023,8,arm+2,-.42*side,8)
+    oval(side*.817,.013,1.548,.033,.021,.02,8,arm+2,.42*side,8)
+    for i,length in enumerate((.046,.052,.047,.037)):
+        y=.027+i*.025
+        oval(side*.857,y,1.585,length,.0145,.017,8,arm+2,.22*side,8)
+        oval(side*(.852+length),y,1.557,.029,.013,.014,8,arm+2,1.33*side,8)
+        oval(side*.831,y,1.615,.016,.013,.009,7,arm+2,n=8)
+    oval(side*.187,-.018,1.862,.014,.016,.021,9,6,n=8)
+
+# Source: Blender Studio Project Heist, CC BY 4.0. See tools/realm/credits.md.
+# Shape the artist's edge loops around the Eclipse rig and the orbit of each eye.
+points,quads=json.loads(Path('tools/realm/heist-head.json').read_text())
+def sculpt_head(youth):
+    verts=[]
+    for x,y,z in points:
+        a=abs(x)
+        def gauss(dx,dz):
+            return math.exp(-dx*dx-dz*dz)
+        def clamp(v):
+            return max(0,min(v,1))
+        front=clamp((-y-.054)/.052)
+        jaw=clamp((1.67-z)/.098)
+        eye=gauss((a-.03)/.025,(z-1.677)/.02)*front
+        # Taper the lower third, open up the eyes and shorten the midface.
+        sx=2.25*(1+(.205*youth-.205)*jaw**1.45)
+        X=x*sx+eye*(x-math.copysign(.03,x))*.47
+        Z=1.925-.009*youth+(z-1.677)*(1.49-.295*youth if z<1.677 else 1.935)
+        Z+=eye*(z-1.677)*(.12+.2*youth)
+        Z+=jaw*.009*youth
+        Z-=gauss(x/.033,(z-1.568)/.028)*front*.014
+        # Keep the original philtrum and eyelids while softening the nose.
+        depth=(-y-.041)*1.78
+        depth+=front*(.012*eye+.006*gauss((a-.045)/.026,(z-1.654)/.022))
+        depth-=front*gauss(x/.02,(z-1.646)/.02)*(.009+.008*youth)
+        depth-=front*jaw*.023
+        depth-=.087*clamp((y+.024)/.073)
+        # Small stylised nose with a defined bridge, built on the original loops.
+        nasal=gauss(a/.022,(z-1.645)/.017)*front
+        X*=1-.32*nasal
+        depth-=.009*nasal
+        depth+=.009*gauss(a/.026,(z-1.611)/.012)*front
+        depth-=.011*gauss(a/.037,(z-1.571)/.023)*front
+        Z+=.004*gauss(a/.028,(z-1.604)/.011)*front
+        depth+=.008*eye
+        if a>.076:X=math.copysign(.171+(a-.076)*1.62,x)
+        verts.append((X,-depth,Z))
+    mesh=b.data.meshes.new('Heist adapted face')
+    mesh.from_pydata(verts,[],quads)
+    obj=b.data.objects.new('Face',mesh)
+    b.context.collection.objects.link(obj)
+    piece(obj,0,6)
+    for f in mesh.polygons:f.use_smooth=True
+    smooth=obj.modifiers.new('Soften transition planes','SMOOTH')
+    smooth.factor=.48
+    smooth.iterations=4
+    b.context.view_layer.objects.active=obj
+    b.ops.object.modifier_apply(modifier=smooth.name)
+    # Bake ear and jaw detail once, simplify only after fitting.
+    reduce=obj.modifiers.new('Game topology','DECIMATE')
+    reduce.ratio=.58
+    b.ops.object.modifier_apply(modifier=reduce.name)
+for variant,age in enumerate((12,15,16,17,18),7):
+    sculpt_head((18-age)/6)
+variant=0
+# Fit the hairline around the temples and behind the fringe.
+surface([(0,.034,1.993,.191,.171),(0,.008,2.018,.196,.199),
+         (0,.002,2.061,.187,.183),(0,.001,2.106,.163,.152),
+         (0,0,2.139,.114,.115),(0,0,2.16,.061,.071),
+         (0,0,2.169,.01,.014)],1,6,28)
 oval(0,.101,1.924,.175,.105,.133,1,6,n=16)
 # Shibu: fluted cuirass, ice-blue half cape and a single plate arm.
 variant=1
@@ -328,7 +392,7 @@ for o in b.context.scene.objects:
                 x,y,z=world@v.co
                 a,c,h=(rot@(v.normal if key[1]<0 else face.normal)).normalized()
                 pos.append((x,z,-y));norm.append((a,h,-c))
-                tags.append((o['dye']*16,o['variant']*32,0))
+                tags.append((o['dye']*16,o['variant']*16,0))
                 j=o['joint']
                 # Blend across the tunic seams as the spine twists.
                 if j in (2,3):

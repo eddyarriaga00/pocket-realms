@@ -1,4 +1,4 @@
-import {swatch,finishSurface} from './masonry.js';
+import {swatch,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {stations} from '../eclipse/winter.js';
@@ -80,10 +80,12 @@ function verge(terrain,city){
   return group;
 }
 export async function forestSet(terrain,city=false,glowTex){
-  const loader=new GLTFLoader();
+  const loader=new GLTFLoader().register(landmarkSurfaces);
   const objects=await Promise.all((city?borough:landmarks).map(async ([name,x,z,w,d,turn])=>{
     const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+(name==='oath'?'?v=231':''),import.meta.url).href);
-    scene.userData.width=name==='font'?1.73:Math.max(w,d);
+    // The oath's solid base is only .8 tiles wide on either side of centre.
+    // The pennants at ±1.3 project much farther into the camera path.
+    scene.userData.width=name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
     scene.rotation.y=turn||0;
     scene.position.set(x,terrain(x*16,z*16),z);
     scene.traverse(mesh=>{

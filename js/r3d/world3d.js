@@ -1,3 +1,4 @@
+import {heroAge} from '../eclipse/growth.js';
 import {inWard} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
@@ -15,6 +16,7 @@ import { coastLights } from './coast.js';
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
+import {armoryPose} from "./knight.js";
 import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -2383,7 +2385,7 @@ export async function createR3D(G) {
     const turn=st.snap || 12;
     c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || resume || turn>=40 ? 1 : -Math.expm1(-turn*dt));
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
-    const height=childhood?1-(18-e.stats.lostForest.age)*.03:(st.height||1);
+    const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const r = c.ch.root; r.scale.setScalar(PS*height); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
     animate(c.ch, dt, { skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
@@ -2492,33 +2494,61 @@ export async function createR3D(G) {
   }
   // Keep one identity per speaker so the existing rig cache and visibility
   // checks also handle the family. No portrait download per encounter.
-  function relation(name,hair,coat,style='long',height=1){
-    return {name,height,look:look3({style},{sword:false,hair,coat,trim:'#eac681',face:name.length%5})};
+  function relation(name,avatar,height=1,age=18){
+    return {name,height,look:look3({avatar},{sword:false,age,relation:name})};
   }
-  const elena=relation('Elena','#744026','#21565a'),daniel=relation('Daniel','#5c453b','#723844','spiky'),
-    amelia=relation('Amelia','#ae5938','#433665'),leo=relation('Leo','#a06646','#90492e','spiky',.76),
-    sen=relation('Sen','#c0bec5','#25395d');
+  const elias=relation('Elias',1,1.04),elena=relation('Elena',5),daniel=relation('Daniel',6,1.02),
+    amelia=relation('Amelia',2,.97,16),leo=relation('Leo',1,.78,12),
+    lily=relation('Lily',4,.72,12),sen=relation('Sen',4,1.02);
   const visits={
-    8:[[elena,439.4,202.5],[daniel,441.5,202.5]],
-    9:[[amelia,414.5,197.3],[daniel,414.5,195.7]],
-    10:[[elena,418.5,202.2]],11:[[leo,415.4,205.7]],12:[[elena,418.5,203.2],[leo,418.5,201.7]],
-    13:[[daniel,414.5,195.8],[elena,414.5,197.3]],14:[[amelia,418.5,195.4]],
+    1:[[elias,439.8,202.2]],2:[[elias,439.8,202.2]],
+    7:[[elena,439.2,215.6],[daniel,438.7,215.2]],
+    9:[[amelia,414.5,197.3],[lily,414.5,195.7],[leo,415.1,195.5]],
+    10:[[elena,418.5,202.2]],11:[[leo,415.4,205.7]],12:[[elena,418.5,203.2]],
+    13:[[daniel,414.5,195.8],[elena,414.5,197.3]],14:[[amelia,416,199]],
     15:[[amelia,418.5,195.4]],16:[[elena,418.5,202.2]],
-    17:[[sen,415.6,193]],18:[[leo,415.5,206]],19:[[sen,418.3,195.4]],
+    17:[[sen,415.6,193],[daniel,414.5,195.8]],18:[[leo,415.5,206]],19:[[sen,418.3,195.4]],
     20:[[sen,416.5,192.6],[amelia,415,193.2],[daniel,418,193.2],[elena,419,193.2]]
   };
+  const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
   function chapterCast(P,dt){
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1||G.indoor)return;
     const cast=visits[f.step];
-    if(!cast)return;
-    for(const [actor,u,v] of cast){
+    // Give the closest family member the floor while the others listen.
+    let speaker=null, nearest=2.5*2.5;
+    if(cast&&!G.gentle)for(const [actor,u,v] of cast){
+      const d=(P.x/TS-u)**2+(P.y/TS-v)**2;
+      if(d<nearest){nearest=d;speaker=actor;}
+    }
+    if(cast)for(const [actor,u,v] of cast){
+      if(actor===elias&&(!f.edition||f.seen?.farewell))continue;
       const x=u*TS,y=v*TS;
-      person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:3,height:actor.height,talk:Math.hypot(P.x-x,P.y-y)<2.5*TS});
+      person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:3,height:actor.height,
+        cast:actor===elias,crouch:actor===daniel&&f.step===7,talk:actor===speaker,
+        listening:!!speaker&&actor!==speaker&&Math.hypot(P.x-x,P.y-y)<3.5*TS});
+    }
+    const group=walkingWith[f.step];
+    if(!group)return;
+    for(const [i,actor] of group.entries()){
+      // Keep the splinted leg supported and give the hero a clear approach
+      // to the lamp. Clamp city companions to the walkable street.
+      const side=i?1:-1;
+      const passingLamp=f.step===8&&Math.abs(P.y/TS-209.8)<1.15;
+      const x=f.step===8?(passingLamp?440.8*TS:P.x)+side*.72*TS:
+        Math.max(414.9*TS,Math.min(419*TS,P.x+side*.79*TS));
+      const y=P.y+(f.step===10?-.68:.73)*TS;
+      if(actor.walkStep!==f.step||Math.hypot(actor.x-x,actor.y-y)>3*TS){
+        actor.x=x;actor.y=y;actor.walkStep=f.step;
+      }
+      const k=1-Math.exp(-6*dt);
+      actor.x+=(x-actor.x)*k;actor.y+=(y-actor.y)*k;
+      person(actor,actor.look,actor.x,actor.y,null,dt,{idleYaw:Math.atan2(P.x-actor.x,P.y-actor.y),height:actor.height,
+        pitch:actor===daniel?.18:0,snap:5});
     }
   }
   function people(dt, t) {
-    const P = G.P, pl = look3(P.look, { arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = look3(P.look, { age:heroAge(P.stats.lostForest), arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
@@ -2539,7 +2569,7 @@ export async function createR3D(G) {
       const f=G.fishing;
       (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep, P.stats.lostForest?.step);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -2632,7 +2662,7 @@ export async function createR3D(G) {
     }
     c.cr.tick(e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = e.hit > 0;
-    for (const m of c.cr.mats) { m.emissive.setScalar(hit ? 0.75 : 0); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
+    for (const m of c.cr.mats) { if(!m.userData.ember)m.emissive.setScalar(hit ? 0.75 : 0); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
     r.visible = fade > 0.02 && G.started; return c;
   }
   // elemental auras: a small glowing sigil over a foe that carries one, and a shell of ice round a frozen foe
@@ -2660,7 +2690,22 @@ export async function createR3D(G) {
   }
   function creatures(dt, t) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
-    for (const e of G.enemies) { if (e.dead || e.wb || e.wbPart || e.kind === 'thug') continue; const mk = CREATURE[e.kind] || CREATURE.slime, v = G.eVar ? G.eVar(e) : null; beast(e, () => mk(v ? v.c : tint[e.kind]), e.x, e.y, dt, t, { scale: (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), fade: e.fade }); if (!(e.fade < 0.5) && Math.hypot(e.x - G.P.x, e.y - G.P.y) < 24 * TS) elMark(e, (CS[e.kind] || 1) * (e.rare ? 1.4 : 1) * (v && v.s || 1), 0); }
+    for (const e of G.enemies) {
+      if (e.dead || e.wb || e.wbPart || e.kind === 'thug') continue;
+      const bound=e.forestShade&&e.kind==='shade'&&boundFactory;
+      // A slow connection may have put the fallback on screen first.
+      const previous=bound&&beasts.get(e);
+      if(previous&&previous.cr.root.name!=='BoundShade'){
+        scene.remove(previous.outer);
+        for(const material of previous.cr.mats)material.dispose();
+        beasts.delete(e);
+      }
+      const mk=bound||CREATURE[e.kind]||CREATURE.slime, v=G.eVar?G.eVar(e):null;
+      const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
+      const aim=bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
+      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale,fade:e.fade,yaw:aim});
+      if(!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
+    }
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
         const sx = e.x / TS, sz = e.y / TS, sy = gy(e.x, e.y) + (1 + e.h * 0.064) * 0.95 - 0.02, tx = e.ax / TS, tz = e.ay / TS, ty = gy(e.ax, e.ay) + 0.7; _hv.set(tx - sx, ty - sy, tz - sz); const L = _hv.length(); _hv.normalize();
         m.position.set(sx, sy, sz); m.quaternion.setFromUnitVectors(_hu, _hv); m.scale.set(1, L, 1); m.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 30)); m.visible = true; }
@@ -3258,6 +3303,7 @@ export async function createR3D(G) {
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
   let keepersDraw,keepersLoading=false;
+  let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
   function render() {
@@ -3266,6 +3312,16 @@ export async function createR3D(G) {
     const forestGroup=city?borough:clearing;
     (city?clearing:borough).visible=false;
     forestGroup.visible=!!(G.P.stats.lostForest&&G.FLOOR===1&&!G.indoor&&Math.abs(G.P.x/TS-440)<68&&Math.abs(G.P.y/TS-208)<72);
+    // Warm the boss while the player reads the cottage scene. Saved games
+    // may resume directly in combat. Scenery never waits on this request.
+    const chapter=G.P.stats.lostForest;
+    if(clearing.visible&&chapter?.step>=2&&chapter.step<=3&&!chapter.defeated&&
+       !boundFactory&&!boundPending&&performance.now()>boundRetry){
+      boundPending=true;
+      import('./bound.js').then(m=>m.loadBound()).then(create=>{boundFactory=create}).catch(()=>{
+        boundRetry=performance.now()+10000;
+      }).finally(()=>{boundPending=false});
+    }
     if(forestGroup.visible&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
       forestGroup.userData.loading=true;
       import('./forest.js').then(m=>m.forestSet(gy,city,glowTex)).then(items=>{
@@ -3593,7 +3649,7 @@ export async function createR3D(G) {
   // Height and distance for silhouettes that extend beyond the usual crop.
   // Use the resolved hair style so saved aliases get the same framing.
   const bustFrames = {
-    high: [1.59, 1.68], afro: [1.57, 1.81], mohawk: [1.59,1.7], bun: [1.56,1.72], curly: [1.55,1.66],
+    high: [1.59, 1.68], afro: [1.545, 1.76], mohawk: [1.59,1.7], bun: [1.56,1.72], curly: [1.55,1.66],
     ponytail: [1.54, 1.5], long: [1.54, 1.5], bob: [1.54, 1.5],
     spiky: [1.49, 1.91, .07], twin: [1.44, 2.02, .14], wild: [1.55, 2.35, .13]
   };
@@ -3601,6 +3657,7 @@ export async function createR3D(G) {
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
     const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248;
     const look = look3(rawLook || {}, o.extra || {}), av = look.avatar;
+    if(rawLook===G.P.look)look.age??=heroAge(G.P.stats.lostForest);
     const yaw = o.yaw ?? .38;
     // Preserve exact turn angles: a front view is distinct from the default.
     // The six orders supply their own hair and coat in makeCharacter.
@@ -3615,14 +3672,16 @@ export async function createR3D(G) {
     if (R.getContext().isContextLost()) return null;
     const ch = makeCharacter({...look,sword:false});
     const worldFade = CAMFADE.value, worldHairTime = HAIR_T.value;
-    ch.root.rotation.y = yaw;
     ch.t = 0;
     for (let k = 0; k < 4; k++) animate(ch, .2, { speed: 0 });
+    if(ch.mantle)armoryPose(ch);
+    ch.root.rotation.y = yaw;
     const model = ch.root;
     pScene.add(model);
     model.updateMatrixWorld(true);
     if (o.bust) {
-      const [y, distance, depth = 0] = av===2 ? [1.53,2.25] : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
+      const youth=(18-(look.age||18))/6;
+      const [y, distance, depth = 0] = ch.mantle ? [(1.565-.143*youth)*ch.stature,(1.57+.31*youth)*ch.stature] : av ? [1.58-.13*youth,(av===2?2.37:av===5?1.69:1.51)+.29*youth] : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
       // Wide locks sweep behind the head and shift sideways as it turns.
       const x = -depth * Math.sin(yaw);
       pCam.position.set(x, y + .02, distance);

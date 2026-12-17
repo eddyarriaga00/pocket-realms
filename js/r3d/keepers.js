@@ -1,3 +1,4 @@
+import {breach} from './breach.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {keepers,visitor,courier,guardReady} from '../eclipse/keepers.js';
@@ -5,6 +6,26 @@ import {keepers,visitor,courier,guardReady} from '../eclipse/keepers.js';
 // Each Blender part has its origin at its joint. Only one instance of a
 // speaker ever exists, including when Quill leaves the street to follow.
 export function cast(scene,ground){
+  let drawBreach,fleeAt;
+  function hare(f,t,gentle){
+    const released=f.seen?.snare==='free'||(f.seen?.snare==='track'&&f.step===1);
+    if(f.step>1||f.step===1&&f.seen?.snare==='free')return;
+    const r=figures.get('snowhare');
+    if(!r||r.retry<performance.now()){load('snowhare');return}
+    if(!r.root)return;
+    const {root,bones}=r;
+    if(!released&&f.seen?.snare)return;
+    if(released)fleeAt??=t;
+    const run=released?t-fleeAt:0;
+    if(released&&(gentle||run>1.6))return;
+    const x=(f.step===0?440.5:439.9)+run*1.5,z=(f.step===0?212.5:210.6)-run*2.2;
+    root.visible=true;
+    root.position.set(x,ground(x*16,z*16)+.035+.23*Math.abs(Math.sin(10*run)),z);
+    root.rotation.y=released?2.55:-.8;
+    bones.HareHead.rotation.y=gentle?0:.16*Math.sin(3*t);
+    bones.EarR.rotation.x=gentle?0:.28*Math.pow(Math.sin(t*4),8);
+    bones.EarL.rotation.z=gentle?0:.22*Math.sin(3*t);
+  }
   const figures=new Map(),loader=new GLTFLoader();
   let lastX,lastZ;
   function load(id){
@@ -72,11 +93,14 @@ export function cast(scene,ground){
   const circle=halo(0xffd781),mark=halo(0x8bf6ed);
   return (G,dt)=>{
     const {P,time:t,gentle}=G,f=P.stats.lostForest;
+    if(!drawBreach&&f?.edition===1&&!f.done)drawBreach=breach(scene,ground);
+    if(drawBreach)drawBreach(G);
     for(const r of figures.values())if(r.root)r.root.visible=false;
     circle.visible=mark.visible=false;
     if(!G.started||G.indoor||P.dead||P.car||P.riding||P.swim||!f?.campaign){
       lastX=undefined;return;
     }
+    if(f.edition===1&&!f.done&&G.FLOOR===1)hare(f,t,gentle);
     if(guardReady(f)){
       circle.visible=true;
       circle.position.set(P.x/16,ground(P.x,P.y)+.16+(P.jz||0)*.55,P.y/16);

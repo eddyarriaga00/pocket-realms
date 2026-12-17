@@ -53,16 +53,68 @@ body.contrast #opening .opPanel {background:#020815}
   #opening aside small {display:none}
   body.largeText #opening aside {display:none}
 }
-#forestScene{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;background:#11121e;color:#fff2dc;width:min(92vw,440px);max-height:91dvh;border:1px solid #a47c4d;border-radius:18px;overflow:auto;touch-action:pan-y;font-family:Georgia,serif}
-#forestScene::backdrop{background:#050615cb}
-#forestScene img{display:block;width:100%;height:min(40dvh,84vw,390px);object-fit:cover;mask-image:linear-gradient(black 78%,transparent)}
+/* Illustrated story pages stay opaque while the playable world initializes. */
+#forestScene{
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;
+  background:#11121e;color:#fff2dc;width:min(94vw,456px);
+  max-height:calc(100dvh - max(14px,env(safe-area-inset-top)) - max(14px,env(safe-area-inset-bottom)));
+  border:1px solid #a47c4d;border-radius:18px;overflow:auto;overscroll-behavior:contain;
+  touch-action:pan-y;font-family:Georgia,serif;box-shadow:0 24px 60px #0009;
+}
+#forestScene::backdrop{background:radial-gradient(ellipse at 50% 24%,#372637,#10101c 58%,#080910)}
+#forestScene > img:not([hidden]){
+  display:block;width:100%;height:min(43dvh,91vw,450px);object-fit:cover;
+  mask-image:linear-gradient(black 77%,transparent);
+}
+#forestScene > img[hidden]+article{padding-top:7%}
+#forestScene .speaker{
+  position:absolute;right:6%;top:0;transform:translateY(-45%);
+  width:var(--portrait);aspect-ratio:1;object-fit:cover;object-position:50% 18%;
+  border-radius:50%;border:1.5px solid #efca8c;box-sizing:border-box;
+  background:radial-gradient(ellipse at 50% 35%,#876953,#372838 68%);
+  box-shadow:0 0 0 3px #161422,0 0 0 4px #b28a5866,0 6px 14px #09091499;
+  pointer-events:none;
+}
+#forestScene .speaker[hidden]{display:none}
+#forestScene.voiced{--portrait:clamp(52px,19vw,84px)}
+#forestScene.voiced header,#forestScene.voiced h2{margin-right:calc(var(--portrait) + 14px)}
+#forestScene.voiced > img[hidden]+article{padding-top:calc(var(--portrait)*.6)}
+#forestScene.voiced > img[hidden]+article .speaker{top:calc(var(--portrait)*.6)}
 #forestScene article{padding:0 6%;position:relative}
-#forestScene small{font:700 11px system-ui;letter-spacing:.18em;color:#ffce89}
-#forestScene h2{font:normal clamp(24px,7vw,32px)/1.08 Georgia,serif;margin:8px 0}
-#forestScene p{font:normal clamp(16px,4.5vw,20px)/1.4 Georgia,serif;margin:10px 0 18px}
+#forestScene header{display:flex;align-items:center;gap:10px;color:#f0c688}
+#forestScene header::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#c69957aa,#c6995738)}
+#forestScene small{font:700 11px/1.35 system-ui;letter-spacing:.13em;text-transform:uppercase}
+#forestScene header span{order:1;font:600 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+#forestScene h2{font:normal clamp(24px,7vw,32px)/1.1 Georgia,serif;margin:9px 0;text-wrap:balance}
+#forestScene p{font:normal clamp(16px,4.5vw,20px)/1.43 Georgia,serif;margin:10px 0 18px}
+#forestScene aside{font:500 13px/1.4 system-ui;color:#edca9b;margin:-4px 0 16px}
 #forestScene footer{display:grid;gap:8px;margin:0 6% 6%}
-#forestScene button{min-height:48px;border:0;border-radius:10px;background:#fae0aa;color:#272039;font:700 16px system-ui;touch-action:manipulation}
+#forestScene button{
+  min-height:48px;padding:8px;border:1px solid #ffe3a4;border-radius:10px;
+  background:linear-gradient(125deg,#e4b775,#ffe4b5);color:#272039;
+  font:700 16px system-ui;touch-action:manipulation;
+}
+#forestScene.choice button{background:#252330;color:#ffe2ae;border-color:#ae844e}
+#forestScene button:focus-visible{outline:2px solid #fff3d8;outline-offset:2px}
+#forestScene button:active{filter:brightness(.85)}
+#forestScene.choice > img:not([hidden]){height:min(28dvh,62vw)}
+@media(max-height:720px){
+  #forestScene > img:not([hidden]){height:32dvh}
+  #forestScene.choice > img:not([hidden]){height:21dvh}
+  #forestScene button{min-height:44px;font-size:15px}
+  #forestScene p{font-size:16px;margin:8px 0 14px}
+  #forestScene h2{font-size:24px}
+  #forestScene small{letter-spacing:.08em}
+}
+@media(max-width:350px){
+  #forestScene > img:not([hidden]){height:29dvh}
+  #forestScene.choice > img:not([hidden]){height:17dvh}
+}
 
+/* Keep both scale labels above the fade even on a compact phone. */
+#forestScene.choice > img[src$="ward-plan.svg"]:not([hidden]){
+  height:min(50vw,228px,29dvh);object-fit:contain;background:#101a2b;
+}
 body.r3d #start.eclipse.on[data-page=landing]{
   --mint:#ffdc9b;
   background:linear-gradient(#050818ba,transparent 40%,#080e1d24 54%,#070d1af5 79%),url('../icons/eclipse/cover.webp') center 43% / cover #080e1d;
@@ -78,8 +130,6 @@ body.forestPath #hud #clock{background:#19172adb;color:#ffda9e;font:600 12px Geo
 body.forestPath #hud #quest{background:linear-gradient(105deg,#171526eb,#201a25ab);border:1px solid #eabe7659;border-left:3px solid #ecbc71;color:#ffeac5}
 body.forestPath #hud #quest small{color:#fff7e6}
 body.forestPath #hud #quest:not(.brief) small{display:block}
-#forestScene:has(button+button) img{height:min(26dvh,62vw)}
-@media(max-height:650px){#forestScene:has(button+button) img{height:16dvh}#forestScene button{min-height:44px;font-size:14px}}
 body.beforeSword #hud :is(#hotbar,#bStorm,.art){display:none!important}
 body.forestPath #hud #bStorm:not(.ready){visibility:hidden}
 #keeperBook{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,396px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:18px;border:1px solid #d6a65d;border-radius:18px;color:#fff3d6;background:radial-gradient(ellipse at 90% 0,#344448,transparent 58%),#101523;box-shadow:0 15px 44px #050717a6;text-align:left;font:16px/1.4 Georgia,serif}
@@ -104,3 +154,10 @@ body.forestPath #hud #bStorm:not(.ready){visibility:hidden}
 #keeperBook .flight .past{background:#155656;color:#abf7e8}
 #keeperBook .flight .goal{color:#ffda94;border-color:#edc078}
 @media(max-height:650px){#keeperBook{padding:12px;font-size:15px;max-height:95dvh}#keeperBook p{margin:7px 0}#keeperBook h2{margin:2px 0}}
+
+/* Leave the middle of the path and the dodge control clear on first draw. */
+body.forestPath #hbName{top:65%}
+@media(max-height:720px), (max-width:355px){
+  body.forestPath #hbName{left:28%;top:64%}
+  body.forestPath #hbName b{font-size:13px}
+}

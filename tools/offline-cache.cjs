@@ -52,7 +52,25 @@ const worker=readFileSync(require.resolve('../sw.js'),'utf8');
           assert.deepEqual(await get('models/car.glb',true),[206,'2']);
           assert.deepEqual(await get('js/game.js'),[200,'2']);
           await page.waitForFunction(async()=>(await (await caches.match('js/game.js'))?.text())==='2');
+          const cast=['models/eclipse/knight.glb','models/eclipse/oath.glb','icons/eclipse/age-12-3.webp','icons/eclipse/age-12-3-face.webp'];
+          await page.evaluate(async paths=>{
+            const assets=await caches.open('pocketrealms-assets-v1');
+            for(const path of paths)await assets.put(path,new Response('old'));
+          },cast);
           offline=true;
+          for(const path of cast)assert.deepEqual(await get(path),[200,'old']);
+          offline=false;
+          for(const path of cast)assert.deepEqual(await get(path),[200,'2']);
+          await page.waitForFunction(async paths=>{
+            const cache=await caches.open('pocketrealms-assets-v1');
+            for(const path of paths){
+              if(await cache.match(path))return false;
+              if(await (await cache.match(path,{ignoreSearch:true}))?.text()!=='2')return false;
+            }
+            return true;
+          },cast);
+          offline=true;
+          for(const path of cast)assert.deepEqual(await get(path),[200,'2']);
           assert.deepEqual(await get('js/game.js'),[200,'2']);
           assert.deepEqual(await get('models/car.glb'),[200,'1']);
         }

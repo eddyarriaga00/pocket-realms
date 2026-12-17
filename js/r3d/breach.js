@@ -1,0 +1,113 @@
+import * as T from 'three';
+import {awakening,passage,sealReady} from '../eclipse/passage.js';
+
+// The same strip of thread links the post, the house and the counter.
+// Change vertices in place while the player runs. No new curves per frame.
+export function breach(scene,ground){
+  const root=new T.Group();
+  root.name='The measuring thread';
+  scene.add(root);
+  function mesh(geometry,color,parent=root){
+    const obj=new T.Mesh(geometry,new T.MeshBasicMaterial({color,side:T.DoubleSide}));
+    parent.add(obj);
+    return obj;
+  }
+  function strip(color){
+    const geometry=new T.PlaneGeometry(1,1,40,1);
+    const obj=mesh(geometry,color),pos=geometry.attributes.position;
+    pos.setUsage(T.DynamicDrawUsage);
+    obj.frustumCulled=false;
+    return (x,z,u,v,h,k,width,t,drop)=>{
+      const dx=u-x,dz=v-z,length=Math.max(.01,Math.hypot(dx,dz));
+      for(let i=0;i<=40;i++){
+        const f=i/40,s=Math.sin(f*Math.PI);
+        const w=width*(1+.25*Math.cos(12*f+t)),bend=s*.062*Math.sin(f*13+t);
+        const y=h+f*(k-h)+s*(.038*Math.cos(f*11+t)-drop);
+        const a=x+dx*f+bend*dz/length,b=z+dz*f-bend*dx/length;
+        pos.setXYZ(i,a+w*dz/length,y+w*.5,b-w*dx/length);
+        pos.setXYZ(i+41,a-w*dz/length,y-w*.5,b+w*dx/length);
+      }
+      pos.needsUpdate=true;
+      obj.visible=true;
+      return obj;
+    };
+  }
+  const silk=strip(0xffecca),lash=strip(0x090613);
+  const crack=new T.Group();root.add(crack);
+  const center=ground(440.5*16,202*16);
+  crack.position.set(440.5,center+.07,202);
+  const fissure=new T.Shape();
+  for(const side of [1,-1])for(let i=0;i<=46;i++){
+    const f=side>0?i/46:1-i/46;
+    const edge=Math.sin(f*Math.PI)*(.24+.14*Math.cos(72*f)+.18*Math.sin(143*f));
+    const x=5.2*f-2.6,y=.13*Math.sin(39*f)+.09*Math.sin(18*f)+edge*side;
+    if(!i&&side>0)fissure.moveTo(x,y);
+    else fissure.lineTo(x,y);
+  }
+  fissure.closePath();
+  const fracture=new T.ShapeGeometry(fissure);
+  const lip=mesh(fracture,0xffc899,crack),voidMesh=mesh(fracture,0x080614,crack);
+  lip.rotation.x=voidMesh.rotation.x=-Math.PI/2;
+  voidMesh.position.y=.008;
+  lip.scale.set(1.035,1.16,1);
+  const shard=new T.OctahedronGeometry(1);
+  const ash=new T.InstancedMesh(shard,new T.MeshBasicMaterial({color:0x1a1021}),46);
+  const mote=new T.Object3D();
+  ash.frustumCulled=false;crack.add(ash);
+  const beacon=mesh(shard,0xffd181);
+  const loop=mesh(new T.TorusGeometry(.24,.014,5,32),0xfbbb72);
+  const counter=mesh(new T.TorusGeometry(.32,.012,5,48),0xfff5dc);
+  counter.scale.y=1.35;
+  const black=mesh(new T.CircleGeometry(.31,40),0x0a0814);
+  black.scale.y=1.35;
+  const threadStart=root.children.slice(0,2);
+  return G=>{
+    const {P}=G,f=P.stats.lostForest;
+    root.visible=!!(G.started&&!G.indoor&&!P.dead&&f?.edition===1&&!f.done&&G.FLOOR===1);
+    if(!root.visible)return;
+    const t=G.gentle?0:G.time;
+    const s=passage(f),x=P.x/16,z=P.y/16;
+    beacon.visible=loop.visible=!!s;
+    if(s){
+      const y=ground(s.x,s.y);
+      beacon.position.set(s.x/16,y+.6+.05*Math.sin(t*3),s.y/16);
+      beacon.rotation.y=t;
+      beacon.scale.set(.054,.113,.054);
+      loop.position.set(s.x/16,y+.05,s.y/16);
+      loop.rotation.x=-Math.PI/2;
+    }
+    for(const obj of threadStart)obj.visible=false;
+    counter.visible=black.visible=false;
+    crack.visible=f.step===2&&!f.seen?.farewell||f.step===1&&!!f.seen?.measure;
+    if(crack.visible){
+      for(let i=0;i<ash.count;i++){
+        const a=(t*.45+i*.618)%1;
+        mote.position.set(Math.sin(57*i)*2.1+.1*Math.cos(t+4*i),a*1.65,.16*Math.cos(77*i));
+        mote.rotation.set(t+i,i*2.4+t*.6,3*i);
+        mote.scale.set(.032,.087,.025).multiplyScalar(Math.sin(a*Math.PI)*1.6);
+        mote.updateMatrix();
+        ash.setMatrixAt(i,mote.matrix);
+      }
+      ash.instanceMatrix.needsUpdate=true;
+      if(f.step===1)silk(439.8,202.2,441.9,206,center+.65,ground(441.9*16,206*16)+.74,.015,t*2,.22);
+      else silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
+    }
+    if(sealReady(f)){
+      const y=ground(419*16,196.5*16)+.8;
+      silk(416.6,196.5,419,196.5,y,y,.024,t,.15);
+    }
+    if(awakening(f)){
+      const e=G.enemies.find(e=>e.forestShade&&!e.dead);
+      if(!e)return;
+      const u=e.x/16,v=e.y/16,h=ground(e.x,e.y)+.98,k=ground(P.x,P.y)+.62;
+      lash(u,v,x,z,h,k,.096,t*3,-.15);
+      silk(u,v,x,z,h+.069,k+.065,.013,t*3,-.15);
+      const yaw=Math.atan2(x-u,z-v);
+      counter.position.set((x+u)/2,(h+k)/2+.1,(z+v)/2);
+      counter.rotation.set(0,yaw,-.65,'YXZ');
+      black.rotation.copy(counter.rotation);
+      black.position.copy(counter.position);
+      black.translateZ(-.013);
+    }
+  };
+}

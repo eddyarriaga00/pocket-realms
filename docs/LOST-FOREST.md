@@ -6,18 +6,28 @@ Every new character in play.html begins with Eclipse. Pick a hero and choose **B
 
 The ward keeps a new character on the forest road while the story unfolds. The objective opens a chapter journal. The phone button opens settings and backpack tabs. Travel, building and city apps unlock after admission to Aetheris. Ordinary monster spawns pause during the opening so the two scripted encounters have room to play out.
 
-1. **The road wars.** Elias carries the orphan across the last bridge. At the end of the memory, control passes to the player on the forest road.
-2. **A dark lamp.** Choose to remember Elias’s instructions or read the bell. The engraving returns in the scholarship practical. Walk to the beacon and use **Light**. Its missing flame and the bell inside it establish that something is wrong at home.
-3. **The north window.** Follow the road to the cottage. **Knock** at the steps. The breach wants the child and Elias holds it shut. The player’s last words to Elias change his answer and the ending.
-4. **The oath.** Walk south past the lamp. Find the red pennants and use **Draw** at the sword. Fight the bound shade using ordinary attacks and dodges. The next memory waits for this particular enemy to fall.
-5. **The second cup.** Return to the first lamp. Use **Leave tea**. The shelter oath passes to the player through an act they perform. Make three cuts beside the red training post with the attack button. Each strike saves independently.
-6. **Three winters.** Return to the cottage and choose **Rest** to advance from age twelve to fifteen. Follow the cries to the pennants and use **Look**.
-7. **The rescue.** Choose which to cut in the illustrated crossing scene. Save the roots or the bridge. Defeat the wolf in the clearing, then go to the cottage and use **Shelter**.
-8. **The sixth place, age 15.** Find Amelia at the washhouse, carry linen to the infirmary, draw water with Leo and return to Elena. Come home and tell the registrar who belongs on your form.
-9. **School, age 16.** Meet Amelia in the yard. Practice two controlled cuts, then take your marks home.
-10. **The fee, age 17.** Work a winter shift at the infirmary to earn the entrance fee.
-11. **The scholarship, age 18.** At the twin spires answer Sen’s question, signal the last cart at the well and seal the school ward. Return for your admission letter. The answer changes the score. The full scholarship is guaranteed on completing the practical.
-12. **First assignment.** Enter Aetheris in the illustrated sequence, then speak to Ilsa in the original city. The school interior and east wing are future work.
+1. **The road wars.** The last bridge explains the keepers’ oath. At twelve, check the wire beside the lamp. Free the hare immediately or follow the frost and free it at the beacon.
+2. **A dark lamp.** Light the wick. Read the engraving or remember Elias’s instructions. Touch the red post for the story of the hundred bells and the last morning at home.
+3. **The north window.** Knock at the cottage. Make a promise to Elias. Follow the measuring thread back to the lamp, turn and choose what to do with the loose end. The breach closes with Elias inside.
+4. **The oath.** Draw the buried sword under the red banners. Strike to cut through the bound shade’s attack. This first stroke has no timer. Defeat the shade using ordinary attacks and dodges. Eclipse adds one point of blade damage every three levels.
+5. **The second cup.** Leave the tea at the lamp. Practice three cuts beside the red post.
+6. **Three winters.** Rest at the cottage. Stay twelve to try the ten winter quests, or explicitly advance to fifteen. Follow the cries south and use **Look**.
+7. **The rescue.** Choose the roots or the bridge. Fight the wolf. Help Daniel at the lamp and lead the couple to shelter.
+8. **The sixth place, age 15.** Find the Arlen washhouse. Sort sheets with Amelia, deliver them to Elena, fetch water with Leo and sign the family register at home.
+9. **School, age 16.** Count the posts on Amelia’s diagram and practice two controlled cuts. The answer changes your mathematics grade and district average.
+10. **The fee, age 17.** Draw water and join Amelia on the night shift at the infirmary.
+11. **The scholarship, age 18.** Collect your fee at home and answer Sen’s question at the gates. Light the signal at the well. Check the cart and decide how to bring in the last traveler. Strike beside the red school post, then seal the ward and collect your results.
+12. **First assignment.** Enter Aetheris in the illustrated sequence, then speak to Ilsa in the original city. Your notebook remains in the journal. Playable college interiors are future work.
+
+## Difficulty and saves
+
+Standard returns a fallen character to the cottage or the washhouse. Walk over the grave to recover lost materials. The Arlens carry any outstanding bag across the two one-way region changes. Hardcore is an explicit new-slot choice. Death replaces the slot with a memorial. **Journeys → Archive** frees the slot while keeping the entry in the local Hall of Remembrance. Hardcore disables transfer codes. Clearing site data also clears local memorials.
+
+New saves use `stats.lostForest.edition = 1`. Interludes keep the surrounding chapter number, a page index and a separate marker. `seen` records their answers. The original 22 chapter numbers remain stable. The ten winter quests and both keeper puzzles are optional.
+
+## Verification
+
+Run a local server at 127.0.0.1 port 8175 with Playwright available to Node. Run `HERO=4 node tools/forest.cjs` and `HERO=1 COMPACT=1 node tools/forest.cjs` for both rescue routes. Run `tools/story-pages.cjs`, `tools/opening-touch.cjs`, `tools/opening-views.cjs`, `tools/eclipse-death.cjs`, `tools/selection.cjs`, `tools/winter.cjs`, `tools/keepers.cjs` and `tools/forest-return.cjs` with Node for layout, input, saves, optional encounters and compatibility.
 
 ## Save compatibility
 
@@ -37,6 +47,6 @@ The two encounters save into the current slot’s lostForest.iven and lostForest
 
 ### Asset pipeline
 
-- Run `uv run --with 'mcp>=1,<2' tools/realm/studio.py build iven quill` for the two articulated Blender figures. The export joins components at their joint origins and bakes palette values into vertex colors. Each source keeps its separate editable pieces.
+- Run `uv run --with 'mcp>=1,<2' tools/realm/studio.py build iven quill snowhare` for the three articulated Blender figures. The export joins components at their joint origins and bakes palette values into vertex colors. Each source keeps its separate editable pieces.
 - Run `uv run --with numpy --with pillow tools/realm/surfaces.py` for the six procedural WebP swatches. Surface IDs are the Blender material names in js/r3d/masonry.js.
 - The campaign loads figures as needed. The street and forest share materials. Paving follows the local ground slope. Each verge uses one instanced batch for leaves.

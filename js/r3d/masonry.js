@@ -28,6 +28,23 @@ const surfaces={
 };
 const recipes=new Map();
 for(const [key,list] of Object.entries(surfaces))for(const id of list.split(' '))recipes.set(id,key);
+// Only register on the landmark loader. Its Heartwood preview is
+// replaced by the shared, world-scaled oak texture in finishSurface.
+// Skip the blob URL and PNG decode before glTF starts resolving maps.
+export function landmarkSurfaces({json}){
+  return {
+    name:'PocketRealmsLandmarkSurfaces',
+    beforeRoot(){
+      for(const material of json.materials||[]){
+        if(recipes.get(material.name)!=='oak')continue;
+        const pbr=material.pbrMetallicRoughness;
+        const source=json.textures?.[pbr?.baseColorTexture?.index]?.source;
+        const image=json.images?.[source];
+        if(image?.name==='Heartwood'&&image.bufferView!=null)delete pbr.baseColorTexture;
+      }
+    }
+  };
+}
 export function finishSurface(mesh){
   const m=mesh.material,kind=recipes.get(m.name);
   if(!kind)return;

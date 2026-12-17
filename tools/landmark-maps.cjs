@@ -1,0 +1,58 @@
+// Exercise both real sets in isolation, including material setup after parsing.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch();
+  try{
+    const page=await browser.newPage({serviceWorkers:'block'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto((process.argv[2]||'http://127.0.0.1:8188')+'/tools/knight.html?capture');
+    await page.waitForFunction(()=>window.knight);
+    const result=await page.evaluate(async()=>{
+      const {forestSet}=await import('/js/r3d/forest.js');
+      const {swatch,landmarkSurfaces}=await import('/js/r3d/masonry.js');
+      // An unrelated image, a non-oak material and an external URL must survive.
+      const materials=['582e23','582e23','custom','582e23'].map((name,i)=>({
+        name,pbrMetallicRoughness:{baseColorTexture:{index:[0,1,0,2][i]}}
+      }));
+      const images=[{name:'Heartwood',bufferView:0},{name:'Other',bufferView:1},{name:'Heartwood',uri:'wood.png'}];
+      landmarkSurfaces({json:{materials,images,textures:images.map((_,source)=>({source}))}}).beforeRoot();
+      const kept=materials.map(m=>m.pbrMetallicRoughness.baseColorTexture?.index??null);
+      const {landmarks,borough}=await import('/js/eclipse/forest.js');
+      const {Texture}=await import('three');
+      const original=URL.createObjectURL;
+      let png=0;
+      URL.createObjectURL=function(blob){
+        if(blob.type==='image/png')png++;
+        return original.call(URL,blob);
+      };
+      const oak=swatch('oak'),wood=['582e23','925032','884927','733822','49253a','966037'];
+      const coverage={};
+      try{
+        const glow=new Texture();
+        for(const [city,sites] of [[false,landmarks],[true,borough]]){
+          const objects=await forestSet(()=>0,city,glow);
+          if(objects.length!==sites.length+2)throw Error('Missing landmark');
+          sites.forEach(([id],i)=>{
+            let count=0;
+            objects[i].traverse(mesh=>{
+              if(!mesh.isMesh||!wood.includes(mesh.material.name))return;
+              if(mesh.material.map!==oak||!mesh.geometry.attributes.uv)throw Error('Incorrect oak on '+id);
+              count++;
+            });
+            coverage[id]=count;
+          });
+        }
+        for(let i=0;i<100&&!oak.image;i++)await new Promise(resolve=>setTimeout(resolve,25));
+        return {png,coverage,kept,src:oak.image?.src};
+      }finally{URL.createObjectURL=original}
+    });
+    console.log(result);
+    assert.deepEqual(errors,[]);
+    assert.match(result.src,/oak\.webp$/);
+    assert.deepEqual(result.kept,[null,1,0,2]);
+    assert.deepEqual(result.coverage,{cottage:5,beacon:2,post:2,oath:3,still:3,spring:0,
+      resin:2,chimes:3,loom:3,college:3,arlen:3,infirmary:3,font:2});
+    assert.equal(result.png,0,'Decoded embedded PNG despite runtime surface replacement');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

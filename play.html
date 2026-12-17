@@ -231,9 +231,18 @@
   <section id="creator" hidden>
     <nav><button id="pickBack">‹ Back</button><small id="pickSlot"></small><button id="shuffle">Shuffle</button></nav>
     <h2>Choose your hero</h2>
+    <div class="portraitTools">
+      <small id="heroAge"></small>
+      <div role="group" aria-label="Hero preview">
+        <button id="pickFaces" aria-pressed="true">Faces</button>
+        <button id="pickOutfits" aria-pressed="false">Outfits</button>
+      </div>
+    </div>
     <div id="optAvatar"></div>
     <p id="heroRole" aria-live="polite"></p>
-    <label for="name">Your name</label>
+    <div class="nameRow"><label for="name">Your name</label>
+      <button type="button" id="difficulty" aria-pressed="false" aria-label="Hardcore mode">Standard ◇</button>
+    </div>
     <input id="name" maxlength="14" autocomplete="off" placeholder="Wanderer" enterkeyhint="done">
     <button id="enter" class="launch"></button>
   </section>
@@ -241,6 +250,7 @@
     <nav><button data-back>‹ Back</button><small>Journeys</small></nav>
     <h2>Save slots</h2>
     <div id="journeys"></div>
+    <details id="memorialRoll" hidden><summary>Hall of Remembrance</summary><div></div></details>
     <details><summary>Backup &amp; restore</summary>
       <label for="targetSlot">Save slot</label>
       <select id="targetSlot"><option value="1">01</option><option value="2">02</option><option value="3">03</option></select>

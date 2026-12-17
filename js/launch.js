@@ -1,3 +1,4 @@
+import {rollKey} from './eclipse/memorial.js';
 // Shared by the title and game. Restore slots and install preferences exactly
 // once, even when the game module arrives long after a save was selected.
 import { installOptions } from './options.js';
@@ -6,7 +7,7 @@ import { openAccount } from './pocket.js';
 import { FLOORS } from './floors.js';
 
 const $ = s => document.querySelector(s);
-const VERSION_LINE = 'PocketRealms v2.34.0';
+const VERSION_LINE = 'PocketRealms v2.35.0';
 const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
 /* a second copy of every save slot in IndexedDB (as Pocket City does). iPhones can clear a site's localStorage after a few
    weeks away; the copy brings the save back on the next launch. A slot you deleted yourself leaves a marker so it stays deleted */
@@ -34,7 +35,7 @@ const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
 {
   const backups = await Promise.race([VAULT.all().catch(() => ({})),
     new Promise(resolve => setTimeout(() => resolve({}), 2500))]);
-  for (const k of [slotKey(1), slotKey(2), slotKey(3)]) {
+  for (const k of [slotKey(1), slotKey(2), slotKey(3), rollKey]) {
     try {
       if (localStorage.getItem('pocketrealms.gone.' + k)) {
         VAULT.del(k);
@@ -45,7 +46,7 @@ const VAULT = (() => { let dbp = null, connection = null, lastPut = 0, pend = 0;
       // Repair an interrupted mirror from the authoritative local checkpoint.
       if (k === slotKey(initialSlot) && primary && primary !== backups[k]) {
         const checkpoint = JSON.parse(primary);
-        if (checkpoint.v === 3 && checkpoint.inv && Number.isFinite(checkpoint.x) &&
+        if (checkpoint.memorial || checkpoint.v === 3 && checkpoint.inv && Number.isFinite(checkpoint.x) &&
             Number.isFinite(checkpoint.y)) VAULT.mirror(k, true);
       }
     } catch {}

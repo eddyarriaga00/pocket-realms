@@ -112,6 +112,10 @@ elif kind=='oath':
     box(0,0,1.58,.24,.12,1.6,steel)
     box(0,-.07,1.67,.042,.02,1.35,'a9fcfe*')
     box(0,0,2.3,1,.23,.12,gold)
+    # Six cuts on either quillon, repeated on both faces.
+    for side in (-1,1):
+        for i in range(6):
+            box(side*(.18+.052*i),0,2.3,.018,.242,.081,'382935')
     cone(0,0,2.66,.094,.7,oak,1,8)
     for i in range(5):cone(0,0,2.41+i*.125,.102,.035,gold,1,8)
     gem(0,0,3.04,.15,.15,.18,gold)

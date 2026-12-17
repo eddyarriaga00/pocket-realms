@@ -58,7 +58,7 @@ The world, names and art are all its own and fictional.
 
 ## Credits
 
-The Eclipse cast uses original Blender geometry, with Quaternius CC0 animation clips. The six orders share one rig and one runtime file in `models/eclipse/orders.glb`. Their outfit numbers match existing save slots’ avatar IDs. Rebuild the cast and First Winter scenery with Blender and `uv run --with 'mcp>=1,<2' tools/realm/studio.py build cast still spring chimes resin loom`.
+The Eclipse cast uses original costumes and hair, Quaternius CC0 animation clips and adapted head geometry from [Blender Studio’s Project Heist](https://studio.blender.org/training/realistic-human-research/use-of-base-meshes/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [character credits and modifications](tools/realm/credits.md). The six orders share one rig and one runtime file in `models/eclipse/growth.glb`. Their outfit numbers match existing save slots’ avatar IDs. Rebuild the cast and First Winter scenery with Blender and `uv run --with 'mcp>=1,<2' tools/realm/studio.py build cast still spring chimes resin loom`.
 
 To try First Winter, finish the three practice cuts at age 12, open the tracked objective and choose **Begin this task**. Pausing a task keeps its progress. Resting at the cottage advances the story to age 15 and closes unfinished winter quests.
 

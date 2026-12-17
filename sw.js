@@ -3,7 +3,11 @@
    name (character models, sounds, textures, icons, the 3D library) are cache first and kept across updates, so they are
    downloaded once and an update no longer fetches 20 MB of models again. */
 const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textures|icons|js\/vendor)\//;
-const CACHE = 'pocketrealms-v266';
+// The rebuilt cast and story props use versioned cache keys. Bump with a model or
+// portrait refresh. Keep the previous asset until its replacement is stored.
+const CAST = /\/(?:models\/eclipse\/(?:knight|oath)\.glb|icons\/eclipse\/(?:age-(?:12|15|16|17|18)-[1-6](?:-face)?|speaker-[a-z]+)\.webp)$/;
+const CAST_REVISION = 'mantle-50';
+const CACHE = 'pocketrealms-v317';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -23,26 +27,38 @@ const OURS = u => u.origin === self.location.origin || /^(fonts\.googleapis\.com
 
 // Keep writes alive after returning a response. A full or blocked cache
 // must never turn a successful download into a failed model or script.
-function remember(event, response, existing) {
+function remember(event, response, existing, key=event.request, previous) {
   const copy = response.clone();
   event.waitUntil((async () => {
     try {
       const cache = existing || await caches.open(CACHE);
-      await cache.put(event.request, copy);
+      await cache.put(key, copy);
+      if (previous) await cache.delete(previous);
     } catch { /* Still usable online. */ }
   })());
 }
 
 async function asset(event) {
   const req = event.request;
-  let cache;
+  const url = new URL(req.url);
+  const cast = CAST.test(url.pathname);
+  if (cast) url.search = '?cast=' + CAST_REVISION;
+  const key = cast ? url.href : req;
+  let cache, previous;
   try {
     cache = await caches.open(ASSETS);
-    const hit = await cache.match(req, {ignoreSearch:true});
+    const hit = await cache.match(key, {ignoreSearch:!cast});
     if (hit) return hit;
+    if (cast) [previous] = await cache.keys(req, {ignoreSearch:true});
   } catch { /* Fall through to the network. */ }
-  const response = await fetch(req);
-  if (cache && response.status === 200) remember(event, response, cache);
+  let response;
+  try {
+    response = await fetch(req, cast ? {cache:'no-cache'} : undefined);
+  } catch (error) {
+    if (previous) return (await cache.match(previous)) || Response.error();
+    throw error;
+  }
+  if (cache && response.status === 200) remember(event, response, cache, key, previous);
   return response;
 }
 

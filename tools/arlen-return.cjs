@@ -20,6 +20,13 @@ const {webkit}=require('playwright'), assert=require('node:assert/strict');
     await page.waitForFunction(()=>window.__game && JSON.parse(render_game_to_text()).started);
   };
   await resume();
+  // The original save spawns near the register. Let the scheduled
+  // greeting finish before attempting to open the journal on a slow frame.
+  await page.waitForSelector('#talk.open');
+  assert.deepEqual(await page.evaluate(()=>__game.talkQ()),['ilsa','offer','s1']);
+  await page.tap('#cineSkip');
+  await page.tap('#talkBtns [data-talk=bye]');
+  await page.waitForSelector('#talk.open',{state:'detached'});
   await page.tap('#quest');await page.tap('[data-j=story]');await page.tap('[data-forest]');
   await page.waitForSelector('#forestScene[open]');
   for(let i=0;i<5;i++)await page.tap('#forestScene button');

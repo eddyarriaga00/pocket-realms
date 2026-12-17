@@ -1,4 +1,7 @@
-import {available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
+import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
+import {passage,awakening,memories,sealReady} from './eclipse/passage.js';
+import {heroAge,heroIcon} from './eclipse/growth.js';
+import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {trail,forestScene,forestHit,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
@@ -535,6 +538,16 @@ function walkIn(dx, dy, dt) {
   const x0 = P.x, y0 = P.y; pMove = true; try { move(P, dx, dy); } finally { pMove = false; }
   if (Math.hypot(P.x - x0, P.y - y0) > len * 0.55) { P.stuck = 0; return; }
   const ux = dx / len, uy = dy / len; P.stuck = (P.stuck || 0) + dt;
+  // The rescue fight can leave the player east of the spring. Follow
+  // its rim toward the lamp when westward input meets the stone edge.
+  if(inForestChapter()&&P.stats.lostForest.step===8&&ux<-.8){
+    const [x,y,w,h]=forestStations.spring;
+    const edge=(x+w)*T+4;
+    if(P.x>=edge&&P.x+dx<edge&&Math.abs(P.y-y*T)<h*T+4){
+      move(P,0,(uy>.15?1:-1)*len);
+      return;
+    }
+  }
   // The beacon is a Blender prop outside the harvestable-object grid. After
   // knockback, forward movement toward the cottage can land squarely on it.
   if(inForestChapter()&&Math.abs(uy)>.8&&dist(P,trail[0])<19&&
@@ -1123,7 +1136,11 @@ const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBo
 const WEP_ORDER = ['fist', 'blade', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
-const wepName = id => id === 'blade' ? (BLADES[P.blade] || 'Blade') : WEP[id].name;
+const wepName = id => {
+  if(id!=='blade')return WEP[id].name;
+  if(P.blade===1&&P.stats.lostForest?.campaign&&!beforeSword())return 'Elias’s Blade';
+  return BLADES[P.blade]||'Blade';
+};
 function beforeSword(){
   return onForestPath() && P.stats.lostForest.step<3;
 }
@@ -1241,7 +1258,20 @@ function doAttack() {
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   const f=P.stats.lostForest;
-  const eclipse=inForestChapter() && f.step>=3;
+  const eclipse=(inForestChapter() && f.step>=3)||(f?.awakened && f.done && wid==='blade');
+  if(awakening(f)){
+    const shade=enemies.find(e=>e.forestShade&&!e.dead);
+    if(shade&&dist(shade,P)<2.65*T){
+      f.awakened=true;
+      shade.sw=shade.sd=0;shade.sr=1.6;
+      P.iT=Math.max(P.iT,1.6);
+      burst(shade.x,shade.y-12,'#ffffff',20,84,.45);
+      callout={text:'ECLIPSE',col:'#fff',life:1.35,max:1.35};
+      slashes.push({eclipse:true,x:P.x,y:P.y-12,a:P.angle,life:.37,max:.37,by:P,fin:true});
+      sfx('dash');refreshWinter();
+      return;
+    }
+  }
   const drill=eclipse && winterGoal(f);
   if(drill?.cut && dist(drill,P)<2.25*T){
     P.angle=Math.atan2(drill.y-P.y,drill.x-P.x);
@@ -1260,9 +1290,15 @@ function doAttack() {
       qtCache=forestGoal();qtT=0;renderQuest();save();
     }
   }
+  if(sealReady(f)&&dist(P,trail[19])<2.25*T){
+    f.sealed=true;
+    burst(trail[19].x,trail[19].y-12,'#fff6d3',28,72,.6);
+    sfx('bell');
+    refreshWinter();
+  }
   if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
-  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach + (e.rad || 0)) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
@@ -1435,6 +1471,7 @@ function shieldHit(e, n, a, o) {
     callout = { text: 'SHIELD BROKEN', col, life: 1, max: 1 }; sfx('shatter'); shake(0.3, a, 2); stop(0.1); P.stats.shields = (P.stats.shields || 0) + 1; P.charge = Math.min(100, P.charge + 12); }
 }
 function damage(e, n, a, o = {}) {
+  if(e.forestShade&&awakening(P.stats.lostForest))return;
   if (e.spire && o.el && o.el === SPIRE.ley()) n = Math.round(n * 1.5); // the Spire's ley line
   if (e.kind === 'drone' && o.el === 'electro') { n *= 2; if (Math.random() < 0.4) float(e.x, e.y - 40, 'Short circuit!', '#b57aff'); } // electro fries their circuits
   if (e.shield && !e.dead) { shieldHit(e, n, a, o); return; }
@@ -1945,7 +1982,15 @@ function nearFire(x, y, pad = 0) {
 // a safe zone with an empty meter must not immediately cost the last HP.
 let exposureTime = 0;
 function updateSurvival(dt) {
-  if (P.dead || onForestPath()) return;
+  if(P.dead)return;
+  // grave pickup
+  if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
+    for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
+    toast('Materials recovered.'); sfx('quest'); grave.gone = true; grave = null;
+    if (markOf()?.field === 'grave') setMark(null); else save();
+  }
+  // Food and exposure pause in the prologue. Recovery must still run there.
+  if(onForestPath())return;
   if ((indoorT -= dt) <= 0) { indoorT = 0.4; const was = indoor; indoor = checkIndoor(); if (indoor && !was) { float(P.x, P.y - 34, 'Home', '#ffd9a0', true); sfx('ui'); P.stats.homes = (P.stats.homes || 0) + 1; } }
   const tile = world.tileAt(P.x, P.y), cold = tile === SNOW && FLOOR === 1, fire = nearFire(P.x, P.y);
   const trait=P.stats.fieldNotes?.trait;
@@ -1983,12 +2028,7 @@ function updateSurvival(dt) {
     }
   } else exposureTime = 0;
   if (P.food > 45 && P.warm > 35) P.hp = Math.min(P.maxHp, P.hp + dt * ((fire ? 2 : 0.5) * (trait==='mend' ? 1.5 : 1) * (P.rested ? 2 : 1) + (PARTY.el() === 'hydro' && performance.now() - lastHurtMs > 5000 ? 1.2 : 0)));
-  // grave pickup
-  if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
-    for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
-    toast('Materials recovered.'); sfx('quest'); grave.gone = true; grave = null;
-    if (markOf()?.field === 'grave') setMark(null); else save();
-  }
+
 }
 function updateFires(dt) {
   for (const f of fires) if (f.fuel > 0 && !f.gone) {
@@ -2003,19 +2043,36 @@ function die(cause = 'Defeated') {
   if(kitPlan)toggleBuild(false);
   P.dead = true; P.hp = 0; P.stats.deaths++; holdAtk = false;
   P.stats.lastDeath = cause;
+  const f=P.stats.lostForest;
+  const shelter=inForestChapter()?(inWard(f)?'the washhouse':'the cottage'):null;
+  if(f?.mode==='hardcore'){
+    f.memorial={id:f.runId,age:f.age,avatar:P.look.avatar,name:P.name,level:P.lvl,
+      college:!!f.college,cause,place:shelter?(inWard(f)?'Aozora':'Lost Forest'):FLOORS[FLOOR].name};
+    save(true);
+    releaseControls();
+    $('#dead h1').textContent='In remembrance';
+    $('#fallPlace').textContent=P.name+' · Age '+f.age+' · '+f.memorial.place;
+    $('#deadInfo').textContent=cause+' · Level '+P.lvl+'. This Hardcore journey has ended. Your name remains in the Hall of Remembrance.';
+    $('#reviveBtn').style.display='none';
+    $('#recoverRoute').hidden=true;
+    $('#respawn').textContent='Return to title';
+    $('#dead').classList.add('on');
+    return;
+  }
   burst(P.x, P.y - 14, P.look.scarf[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
-  const helper = bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
+  if(shelter){f.fallen=true;save(true)}
+  const helper = shelter?null:bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
   $('#fallPlace').textContent = cause + ' · ' + FLOORS[FLOOR].name + ' · Day ' + clock.day;
   $('#reviveBtn').style.display = helper ? '' : 'none';
   if (helper) $('#reviveBtn').textContent = `Call ${helper.name} · 50% HP`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
-  $('#respawn').textContent = homeBed() ? 'Wake in your bed' : 'Wake at the shrine';
+  $('#respawn').textContent = shelter?'Wake at '+shelter:homeBed() ? 'Wake in your bed' : 'Wake at the shrine';
   const bill = FLOOR === 1 && inCityPx(P.x, P.y, 2) ? MONEY.bill(0.1, 300) : 0; if (bill) FEED.event('wasted'); // downtown, the hospital sends a bill: a tenth of your wallet, never the bank
-  const held = MATERIALS.filter(k => P.inv[k] > recoveryCount(P.stats,k,P.inv[k])), home = homeBed() ? 'your bed' : 'the shrine';
+  const held = MATERIALS.filter(k => P.inv[k] > recoveryCount(P.stats,k,P.inv[k])), home = shelter||(homeBed() ? 'your bed' : 'the shrine');
   $('#recoverRoute').hidden = !held.length && !grave;
   $('#routeBag').checked = !markOf();
   $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay ${grave ? 'at the previous grave' : 'where you were defeated'}.</b> Walk over the marker to collect them.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
-    <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${BLADES[P.blade]}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
+    <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${wepName('blade')}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
     <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
   const key=P.stats.fieldNotes?.protected;
   if(MATERIALS.includes(key) && P.inv[key]>0){
@@ -2025,7 +2082,15 @@ function die(cause = 'Defeated') {
   }
   setTimeout(() => $('#dead').classList.add('on'), 700);
 }
-$('#respawn').addEventListener('click', () => {
+$('#respawn').addEventListener('click',wakeAtShelter);
+function wakeAtShelter(){
+  if(P.stats.lostForest?.memorial){
+    save(true);
+    if(!saveWarning)location.assign(location.pathname);
+    return;
+  }
+  if(P.stats.lostForest?.fallen)delete P.stats.lostForest.fallen;
+  else if(!P.dead)return;
   const items = {}; let any = false;
   for (const k of MATERIALS) if (P.inv[k]) {
     const keep=recoveryCount(P.stats,k,P.inv[k]);
@@ -2040,9 +2105,10 @@ $('#respawn').addEventListener('click', () => {
   const hb = homeBed(), home = inForestChapter() ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   Object.assign(P, home, { pk: null, jz: 0, jT: 0, vx: 0, vy: 0, hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
   if (grave && $('#routeBag').checked) setMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
-  revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save();
-});
+  revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save(true);
+}
 $('#reviveBtn').addEventListener('click', () => {
+  if(P.stats.lostForest?.memorial)return;
   const b = bots.find(b => b.name === $('#reviveBtn').dataset.bot); if (!b) return;
   revive = { bot: b, t: 0, elapsed: 0 }; botSay(b, pick(LINES.revive)); $('#dead').classList.remove('on');
 });
@@ -2139,7 +2205,7 @@ function useAction() {
     const action=winterActions()[0];
     if(action)return action;
   }
-  if(!useSkip&&forestActionReady())return {k:trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
+  if(!useSkip&&forestActionReady())return {k:passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const id=nearKeeper(P);
     if(id){
@@ -2266,6 +2332,12 @@ function use(a0) {
   if(a.forest){
     if(forestActionReady()){
       const f=P.stats.lostForest;
+      if(f.edition===1&&f.step===5&&f.winter?.index!==10){
+        f.interlude='winter';f.line=0;showForest();return;
+      }
+      if(passage(f)){
+        f.interlude=true;f.line=0;showForest();return;
+      }
       if(f.step===0||f.step===18)sfx('bell');
       if(f.step===5)f.age=15;
       if(f.step===6)f.defeated=false;
@@ -4423,7 +4495,7 @@ function renderBag() {
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
   const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
-  $('#mAvatar').src = 'icons/eclipse/regalia-' + P.look.avatar + '.webp';
+  $('#mAvatar').src = heroIcon(P.look.avatar,heroAge(P.stats.lostForest));
   if (menuTab === 'status' || menuTab === 'system') {
     const profile = menuTab === 'status';
     const names = profile ? [['hero','Hero'],['growth','Growth'],['quests','Quests'],['record','Record']]
@@ -4453,11 +4525,11 @@ const MENU = {
     const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
-      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}</span><b>$${P.inv.coin || 0}</b></div>
-      <div class="stat-top"><div class="stage"><img id="mBig" src="icons/eclipse/regalia-${P.look.avatar}.webp" alt=""></div>
+      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · Age '+heroAge(P.stats.lostForest):''}</span><b>$${P.inv.coin || 0}</b></div>
+      <div class="stat-top"><div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar,heroAge(P.stats.lostForest))}" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%'))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
-      <div class="gear">${slot('Weapon', 'blade' + P.blade, BLADES[P.blade], 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
+      <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
@@ -4862,6 +4934,15 @@ function updateEnemies(dt) {
         else if (e.st <= 0) { e.state = 'recover'; e.st = 0.8; }
       } else if (e.st <= 0) { e.state = 'stalk'; e.st = rand(0.9, 1.8); }
     } else { // shade
+      if(e.forestShade&&awakening(P.stats.lostForest)){
+        e.sa=Math.atan2(P.y-e.y,P.x-e.x);
+        e.sw=.36;e.sd=0;
+        if(dist(e,P)>1.45*T){
+          const step=Math.min(39*dt,dist(e,P)-1.45*T);
+          e.x+=Math.cos(e.sa)*step;e.y+=Math.sin(e.sa)*step;
+        }
+        continue;
+      }
       if ((!clock.night && !e.fromBoss) || e.dying) { e.dying = true; e.fade -= dt * 0.8; if (e.fade <= 0) { e.dead = true; burst(e.x, e.y - 6, '#4f88bd', 6, 20, 0.6, -30); } continue; }
       e.fade = Math.min(1, e.fade + dt);
       if (e.sw > 0) { // wind-up: it stops, swells and its eyes flare, then lunges where you were
@@ -4959,7 +5040,8 @@ function updateClock(dt) {
   if(onForestPath()){
     const f=P.stats.lostForest;
     f.beforeHour??=clock.t;
-    clock.t=chapterHours[f.step];
+    const escaping=f.edition===1&&f.step===2&&!f.seen?.farewell;
+    clock.t=escaping ? .69 : chapterHours[f.step];
     clock.night=clock.t>.64||clock.t<.02;
     updateFront(dt);updateScore();
     return;
@@ -5452,7 +5534,7 @@ const J_PAGES = {
     const forest=P.stats.lostForest;
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(FLOOR===1&&!forest?.done)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
-    if(forest)h=keeperNotes(forest)+h;
+    if(forest)h=memories(forest)+keeperNotes(forest)+h;
     if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
@@ -5633,7 +5715,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Speak to her to begin your life in Aozora.</small>';
   }
   if(inForestChapter()&&!run){
-    const qf=objective(P.stats.lostForest);
+    const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
     if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
   }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
@@ -5800,7 +5882,7 @@ const RX_TIP = { melt: 'Melt! Pyro on Cryo (or the other way) hits much harder.'
   swirl: 'Swirl! Gale Whirl spreads the element it touches to everyone around.', shatter: 'Shatter! A frozen foe breaks for bonus damage.' };
 // the party: four heroes to swap between, each infusing their combo finisher with an element
 const PARTY = initParty({ P, sfx, save: () => save(), glass: n => earnGlass(n), burst, float, toast, ring: (x, y, r, col) => rings.push({ x, y, life: 0.5, max: 0.5, r, col }),
-  full: id => { if (!r3) return null; return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); },
+  full: id => { if (!r3) return null; return r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1, extra:{age:heroAge(P.stats.lostForest)} }); },
   onSwap: () => { save(); }, blocked: () => P.dead ? 'Not now.' : P.car ? 'Get out of the car to swap heroes.' : null });
 // Wishes: Star Glass earned in the city, spent on the banner in the phone's Wishes app
 const wishArt = {};
@@ -5810,7 +5892,7 @@ const WISH = initWish({ P, sfx, save, toast, gainXP, give, HEROES: PARTY.HEROES,
   petsMissing: () => ['shiba', 'cat', 'whelp'].filter(k => !(P.stats.pets || []).includes(k)), petName: k => PETS[k][0], ownPet: k => { const own = (P.stats.pets ||= []); if (!own.includes(k)) own.push(k); if (!P.stats.pet) P.stats.pet = k; },
   iconUrl: k => ICON_URL[k], pause: () => {}, done: () => { if (phoneOpen() && phView === 'wish') renderPhoneApp(); },
   heroArt: id => heroArtOf(id) });
-function heroArtOf(id) { if (wishArt[id]) return wishArt[id]; if (!r3) return null; try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1 }); return c ? (wishArt[id] = c.toDataURL('image/png')) : null; } catch (e) { return null; } }
+function heroArtOf(id) { const key=heroAge(P.stats.lostForest)+"/"+id; if (wishArt[key]) return wishArt[key]; if (!r3) return null; try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1, extra:{age:heroAge(P.stats.lostForest)} }); return c ? (wishArt[key] = c.toDataURL('image/png')) : null; } catch (e) { return null; } }
 const RELIC = initRelics({ P, sfx, save, toast, float, heroArt: id => heroArtOf(id) });
 function earnGlass(n) { try { WISH.earn(n); } catch (e) { return; } float(P.x, P.y - 58, `+${n} Star Glass`, '#ff9ae6'); }
 $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagation(); });
@@ -7048,6 +7130,18 @@ function save(forceMirror = false) {
   // Use elapsed time even when a slow device drops simulation steps.
   saveT = performance.now() + 5000;
   try {
+    const f=P.stats.lostForest;
+    if(f?.mode==='hardcore'){
+      if(f.memorial){
+        localStorage.setItem(SAVE_KEY,JSON.stringify(tombstone(f.memorial)));
+        VAULT.mirror(SAVE_KEY,true);
+        remember(f.memorial,VAULT);
+        markSession(false);saveWarning=false;return;
+      }
+      // A second tab may still be open after a character died or was archived.
+      const other=recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY)||'null'));
+      if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))return;
+    }
     localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
@@ -7143,8 +7237,10 @@ function forestJournal(){
   const f=P.stats.lostForest;
   const current=objective(f);
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
-  return '<article class="jnow"><small>Eclipse · Age '+f.age+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
-    winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+  const mode=f.mode==='hardcore'?' · Hardcore':'';
+  const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
+  return '<article class="jnow"><small>Eclipse · Age '+f.age+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
+    power+memories(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
 function chapterShelter(){
@@ -7159,7 +7255,7 @@ function keepToForest(){
   else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
   if(time>wardNotice){
     wardNotice=time+4;
-    toast((city?'Stay in the ward. ':'The outer ward is sealed. ')+objective(P.stats.lostForest).title+'.',3200);
+    toast(city?'Stay inside the ward.':'The outer ward is sealed. Follow the gold arrow.',3200);
   }
 }
 function applyForestArrival(f){
@@ -7182,6 +7278,7 @@ function inForestChapter(){
 function forestGoal(){
   if(!inForestChapter())return null;
   const f=P.stats.lostForest;
+  if(grave&&f.campaign&&dist(P,grave)>12&&markOf()?.field==='grave')return grave;
   if(f.step===3||f.step===7)return enemies.find(e=>e.forestShade&&!e.dead)||trail[f.step];
   return objective(f);
 }
@@ -7194,7 +7291,30 @@ function showForest(){
   const f=P.stats.lostForest;
   releaseControls();paused=true;
   save();
+  const stop=f.interlude&&passage(f);
+  if(stop){
+    // Use a separate page cursor so a stop never triggers a chapter transition.
+    const page={step:-1,line:f.line,age:f.age};
+    forestScene(page,()=>{
+      delete f.line;delete f.interlude;
+      if(stop.id==='winterChoice'){
+        if(page.result==='grow'){f.age=15;f.step=6;f.line=0;showForest();return}
+        paused=false;refreshWinter();openJournal('story');return;
+      }
+      (f.seen??={})[stop.id]=page.result||true;
+      if(stop.id==='farewell')sfx('bell');
+      else sfx('ui');
+      releaseControls();paused=overlayOpen();resetTiming();refreshWinter();renderUsePrompt();
+    },()=>{f.line=page.line;save(true)},stop,P.look.avatar);
+    return;
+  }
   forestScene(f,()=>{
+    if(f.campaign&&grave&&(f.step===9||f.step===21)){
+      for(const [k,v] of Object.entries(grave.items))if(v)give(k,v,P.x,P.y-10,true);
+      grave.gone=true;grave=null;
+      if(markOf()?.field==='grave')setMark(null);
+      toast('The Arlens brought your bag.',3000);
+    }
     if(f.step===9)forestPlace(416.5*T,206.5*T);
     if(f.step===14)f.age=16;
     if(f.step===16)f.age=17;
@@ -7223,15 +7343,20 @@ function showForest(){
       toast(f.college?'Aetheris · Full scholarship earned':'Eclipse · The road home  +50 XP',3500);
     }else{
       if(f.step===0)forestPlace(440.5*T,214.5*T);
+      if(f.edition===1&&f.step===3){
+        P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+      }
       qtCache=forestGoal();qtT=0;
     }
     releaseControls();paused=overlayOpen();resetTiming();renderQuest();useMoreT=0;renderUsePrompt();save(true);
-  },save);
+  },save,undefined,P.look.avatar);
 }
 function forestActionReady(){
   if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
   const f=P.stats.lostForest;
-  if(f.line!=null||f.step===3||f.step===7||practice(f)||winterGoal(f))return false;
+  if(f.line!=null||f.step===3||f.step===7||sealReady(f)||practice(f)||winterGoal(f))return false;
+  const stop=passage(f);
+  if(stop)return dist(P,stop)<1.52*T;
   if(inWard(f))return dist(P,trail[f.step])<2.15*T;
   const goal=trail[f.step];
   if(f.step===1||f.step===5||f.step===8){
@@ -7246,10 +7371,16 @@ function forestTick(){
     const spot=trail[f.step];
     if(dist(P,spot)<130&&!enemies.some(e=>e.forestShade&&!e.dead)){
       const e=mkEnemy(f.step===7?'wolf':'shade',spot.x,spot.y,true);
-      e.forestShade=true;e.fade=1;enemies.push(e);qtCache=e;
+      e.forestShade=true;e.fade=1;
+      if(e.kind==='shade'){
+        e.gname='Bound Shade';
+        if(awakening(f)){e.sw=.36;e.sa=Math.atan2(P.y-e.y,P.x-e.x)}
+      }
+      enemies.push(e);qtCache=e;
     }
     return;
   }
+  if(f.step===3&&f.awakened)f.awakeLevel=P.lvl;
   f.step++;f.line=0;showForest();
 }
 
@@ -7260,7 +7391,8 @@ function beginJourney() {
     started = true; startAt = performance.now(); document.body.classList.add('playing');
     const ilsa=npcs.find(n=>n.id==='ilsa');
     if(!had){
-      P.stats.lostForest={campaign:true,step:0,age:12,line:0,home:{x:P.x,y:P.y}};
+      P.stats.lostForest={campaign:true,edition:1,mode:journey.mode||"standard",step:0,age:12,line:0,home:{x:P.x,y:P.y}};
+      if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       forestPlace(440.5*T,214.5*T);
     }
     if(onForestPath()){
@@ -7274,6 +7406,7 @@ function beginJourney() {
     }
     if(inForestChapter()){
       SOC.daily();updateScore();
+      if(P.stats.lostForest.fallen)wakeAtShelter();
       if(P.stats.lostForest.line!=null)showForest();
       else {qtCache=forestGoal();qtT=0;renderQuest();}
       return;
@@ -7367,7 +7500,9 @@ function bootTick() {
   const ready = !!r3 && (BOOT.frames >= 3 || BOOT.skip);
   // Milestones, not a byte count. Never start play without a renderer.
   const goal = ready ? 100 : !r3 ? 20 : hero ? 94 : 45 + Math.round(40*lp);
-  const m = ready ? 'Ready to explore' : !r3 ? 'Preparing the islands' : hero ? 'Lighting the coast' : 'Loading your hero';
+  const prologue=!had||onForestPath();
+  const m=ready?'Ready to explore':!r3?(prologue?'Preparing Eclipse':'Preparing the islands'):
+    hero?(prologue?'Lighting the road':'Lighting the coast'):'Loading your hero';
   if (msg.textContent !== m) msg.textContent = m;
   if (goal > BOOT.shown) {
     BOOT.shown=goal; el2.style.width=goal+'%';
@@ -7394,7 +7529,7 @@ export const rendererReady = import('./r3d/world3d.js').then(m => m.createR3D(G3
 /* ---------- loop: fixed 60 Hz steps ---------- */
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
-let qualityDirty = false, coveredSince = 0;
+let qualityDirty = false, coveredSince = 0, storyWarmAt = 0;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const key of Object.keys(keys)) delete keys[key];
@@ -7491,6 +7626,12 @@ function runFrame(now) {
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.
+  // Illustrated pages cover the whole screen. Submit one preparation frame
+  // and one for deferred scenery, then let the GPU sleep until the page closes.
+  if(started&&paused&&P.stats.lostForest?.line!=null&&!qualityDirty){
+    if(storyWarmAt>now)return;
+    storyWarmAt=storyWarmAt?Infinity:now+600;
+  }else storyWarmAt=0;
   const atlas = $('#map').classList.contains('open');
   const covered = keeperOpen || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
   if (qualityDirty || !started || !paused || !covered) {

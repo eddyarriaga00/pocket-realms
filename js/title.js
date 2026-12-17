@@ -1,8 +1,10 @@
+import {roll,recordedSave,remember} from './eclipse/memorial.js';
+import {heroAge,heroIcon} from './eclipse/growth.js';
 import { HEROES } from './party.js';
 import { unlock, isMuted, setMuted } from './audio.js';
 
 const $ = s => document.querySelector(s);
-const portrait = id => 'icons/eclipse/regalia-' + id + '.webp';
+const portrait = (id,save) => heroIcon(id,save?heroAge(save.stats?.lostForest):12);
 const slotLabel = i => 'Slot 0' + i;
 const stats = d => d.stats?.lostForest?.campaign&&!d.stats.lostForest.done ? (d.stats.lostForest.step>=9?'Arlen years':'Lost Forest')+' · Age '+d.stats.lostForest.age : 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
 
@@ -11,7 +13,8 @@ function decodeSave(code) {
   const raw = decodeURIComponent(escape(atob(code.slice(4)))), d = JSON.parse(raw);
   if (!d?.inv || typeof d.inv !== 'object' || raw.length > 3e6) throw Error();
   for (const k of ['x', 'y', 'hp', 'maxHp', 'lvl']) if (!Number.isFinite(d[k])) throw Error();
-  if (d.lvl < 1 || d.lvl > 999 || d.maxHp < 1 || d.maxHp > 1e6) throw Error();
+  if (d.lvl < 1 || !Number.isSafeInteger(d.lvl) || d.maxHp < 1 || d.maxHp > 1e6) throw Error();
+  if(d.memorial||d.stats?.lostForest?.mode==='hardcore')throw Error();
   for (const n of Object.values(d.inv)) if (!Number.isFinite(+n)) throw Error();
   return raw;
 }
@@ -25,7 +28,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try {
         const k = slotKey(i);
         const legacy = i === 1 && !localStorage.getItem('pocketrealms.gone.' + k);
-        return JSON.parse(localStorage.getItem(k) || (legacy && localStorage.getItem('pocketrealms.save.v1')) || 'null');
+        return recordedSave(JSON.parse(localStorage.getItem(k) || (legacy && localStorage.getItem('pocketrealms.save.v1')) || 'null'));
       } catch { return null; }
     }
     const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 4;
@@ -34,6 +37,19 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       menu.dataset.page = id;
       $('#' + id).scrollTop = 0;
     }
+    let mode;
+    function difficulty(value){
+      mode=value==='hardcore'?'hardcore':'standard';
+      const b=$('#difficulty');
+      b.hidden=!!saved;
+      b.setAttribute('aria-pressed',String(mode==='hardcore'));
+      b.textContent=mode==='hardcore'?'Hardcore ◆':'Standard ◇';
+    }
+    $('#difficulty').onclick=()=>{
+      if(saved)return;
+      if(mode==='hardcore')difficulty('standard');
+      else if(confirm('Hardcore gives you one life. Death ends this character permanently and leaves a memorial on this device. Backup transfers are disabled. Standard lets you wake at shelter and recover your materials. Enable Hardcore?'))difficulty('hardcore');
+    };
     function home(i) {
       slot = i;
       saved = read(i);
@@ -48,9 +64,10 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
         interrupted ||= !!saved && +sessionStorage.getItem(slotKey(i) + '.active') > Date.now() - 3600000 &&
           (document.wasDiscarded || performance.getEntriesByType('navigation')[0]?.type === 'reload');
       } catch {}
+      difficulty(saved?.stats?.lostForest?.mode||draft?.mode);
       avatar = draft?.avatar || hero(saved);
       input.value = saved?.name || draft?.name || '';
-      $('#coverHero').src = portrait(avatar);
+      $('#coverHero').src = portrait(avatar,saved);
       $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? floors[saved.floor || 1]?.name || 'The coast' : 'Prologue');
       const inForest=saved?.stats?.lostForest&&!saved.stats.lostForest.done&&!saved.stats.lostForest.away;
       menu.classList.toggle('eclipse',!saved||inForest);
@@ -59,7 +76,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Lost Forest';
       $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Age 12 · Find your way home before the bell rings.';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
-      $('#editLook').hidden = !saved;
+      $('#editLook').hidden = !saved||!!saved.memorial;
+      if(saved?.memorial){
+        $('#chapter').textContent=slotLabel(i)+' ✦ In remembrance';
+        $('#contSub').textContent='Hardcore · Age '+saved.memorial.age+' · '+saved.memorial.cause;
+        $('#tapTxt').textContent='View journeys';
+      }else if(saved&&mode==='hardcore')$('#contSub').textContent=stats(saved)+' · Hardcore';
       show('landing');
     }
     function select(id) {
@@ -71,11 +93,33 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       const b = document.createElement('button');
       b.dataset.hero = id;
       b.dataset.element = h.el;
-      b.innerHTML = '<img alt="" src="' + portrait(id) + '"><b>' + h.name + '</b><span>' + h.el + '</span>';
+      b.innerHTML = '<img alt=""><b>' + h.name + '</b><span>' + h.el + '</span>';
       b.onclick = () => select(+id);
       grid.append(b);
     }
+    function previews(face) {
+      const age=saved?heroAge(saved.stats?.lostForest):12;
+      $('#heroAge').textContent='Age '+age;
+      $('#pickFaces').setAttribute('aria-pressed',String(face));
+      $('#pickOutfits').setAttribute('aria-pressed',String(!face));
+      for(const button of grid.children){
+        const icon=button.querySelector('img');
+        const id=button.dataset.hero;
+        const src=heroIcon(id,age,face);
+        icon.onerror=face?()=>{
+          if(icon.getAttribute('src')!==src)return;
+          icon.onerror=null;
+          icon.classList.remove('closeup');
+          icon.src=heroIcon(id,age);
+        }:null;
+        icon.classList.toggle('closeup',face);
+        if(icon.getAttribute('src')!==src)icon.src=src;
+      }
+    }
+    $('#pickFaces').onclick=()=>previews(true);
+    $('#pickOutfits').onclick=()=>previews(false);
     function edit() {
+      previews(true);
       select(avatar);
       $('#pickSlot').textContent = slotLabel(slot);
       $('#enter').textContent = saved ? 'Save & continue' : 'Begin Eclipse';
@@ -83,11 +127,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     }
     function launch() {
       if (launching) return;
+      if (read(slot)?.memorial){slots();return}
       launching = true;
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       try { unlock(); } catch {}
       try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
-      const choice = { slot, avatar, name: input.value.trim().slice(0,14), interrupted };
+      const choice = { slot, avatar, mode, name: input.value.trim().slice(0,14), interrupted };
       if (!saved) try {
         sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
       } catch {}
@@ -116,17 +161,24 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
         const d = read(i), row = document.createElement('div');
         row.className = 'saveEntry';
         const b = document.createElement('button');
-        b.innerHTML = (d ? '<img alt="" src="' + portrait(hero(d)) + '">' : '<i>＋</i>') +
+        b.innerHTML = (d ? '<img alt="" src="' + portrait(hero(d),d) + '">' : '<i>＋</i>') +
           '<span><small>' + slotLabel(i) + (i === slot ? ' · Selected' : '') + '</small><b></b>' +
           (d ? stats(d) : 'Empty slot') + '</span>›';
         b.querySelector('b').textContent = d ? d.name || 'Wanderer' : 'New journey';
+        if(d?.memorial){
+          b.disabled=true;
+          b.querySelector('span').lastChild.textContent='Fallen · Age '+d.memorial.age+' · Hardcore';
+        }else if(d?.stats?.lostForest?.mode==='hardcore')b.querySelector('small').textContent+=' · Hardcore';
         b.onclick = () => { home(i); if (!d) edit(); };
         row.append(b);
         if (d) {
           const del = document.createElement('button');
-          del.textContent = 'Delete';
+          del.textContent = d.memorial?'Archive':'Delete';
           del.onclick = () => {
-            if (!confirm('Delete ' + (d.name || 'Wanderer') + ' from slot ' + i + ' permanently?')) return;
+            if(d.memorial){
+              if(!confirm('Keep the memorial and free this slot for another character?'))return;
+              remember(d.memorial,vault);
+            }else if (!confirm('Delete ' + (d.name || 'Wanderer') + ' from slot ' + i + ' permanently?')) return;
             localStorage.removeItem(slotKey(i));
             vault.forget(slotKey(i));
             try { sessionStorage.removeItem(slotKey(i) + '.draft'); } catch {}
@@ -138,7 +190,14 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       }
       target.value = slot;
       code.value = status.textContent = '';
-      $('#saves details').open = false;
+      for(const details of document.querySelectorAll('#saves details'))details.open=false;
+      const book=$('#memorialRoll'),records=roll();
+      book.hidden=!records.length;
+      book.querySelector('div').replaceChildren(...records.map(r=>{
+        const p=document.createElement('p');
+        p.textContent=r.name+' · Age '+r.age+' · Lv '+r.level+' · '+r.place+' · '+r.cause;
+        return p;
+      }));
       show('saves');
     }
     $('#bSaves').onclick = slots;
@@ -146,6 +205,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     $('#copyCode').onclick = async () => {
       const d = read(+target.value);
       if (!d) { status.textContent = 'This slot is empty.'; return; }
+      if(d.stats?.lostForest?.mode==='hardcore'){status.textContent='Hardcore journeys stay on this device.';return}
       code.value = 'PR1:' + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
       code.select();
       try { await navigator.clipboard.writeText(code.value); status.textContent = 'Copied.'; }
@@ -156,6 +216,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try { raw = decodeSave(code.value.trim()); }
       catch { status.textContent = 'Check your backup code.'; return; }
       const i = +target.value, k = slotKey(i);
+      if(read(i)?.memorial){status.textContent='Archive the memorial before reusing this slot.';return}
       if (read(i) && !confirm('Replace the save in slot ' + i + '?')) return;
       try {
         localStorage.setItem(k, raw);

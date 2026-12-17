@@ -1,3 +1,4 @@
+import {heroAge,heroIcon} from './eclipse/growth.js';
 // The party: up to four heroes you swap between mid-fight, Genshin style. Each hero (one of the full character models)
 // carries an element that infuses the last cut of their combo, so a quick swap sets up reactions with the next hero's
 // arts. The column of portraits sits on the right edge; tap one (or press ` to cycle) to swap in with a burst.
@@ -127,12 +128,12 @@ export function initParty(api) {
 
   // the column on the HUD: a portrait per hero, the active one lifted and ringed, a sigil in its element's colour
   // Shared with the title. A HUD icon must never fetch a full 3D model.
-  function shot(id) { return 'icons/eclipse/regalia-' + id + '.webp'; }
+  function shot(id) { return heroIcon(id,heroAge(P.stats.lostForest)); }
   function hud(elm, hide, dt) {
     if (!hide && cur() && (bondT += dt) >= 12) { bondT = 0; bond(1); }
     if (!elm) return; if (cd > 0) cd -= dt;
     const vis = !hide && (cur() > 0); elm.hidden = !vis; if (!vis) return;
-    const L = list(), k = L.join(',') + '|' + cur() + '|' + Math.ceil(Math.max(0, cd) * 4);
+    const L = list(), k = heroAge(P.stats.lostForest) + '|' + L.join(',') + '|' + cur() + '|' + Math.ceil(Math.max(0, cd) * 4);
     if (k === key) return; key = k; resoCheck();
     elm.innerHTML = L.map((id, i) => { const h = HEROES[id], c = EL_COL[h.el], on = id === cur(), src = shot(id);
       return `<button class="pty${on ? ' on' : ''}" data-hero="${id}" style="--c:${c}" aria-label="Swap to ${h.name}, ${EL_NAME[h.el]}"><i>${src ? `<img src="${src}" alt="">` : h.name[0]}</i><em>${i + 1}</em><b></b>${cd > 0 && !on ? '<s></s>' : ''}</button>`; }).join('');

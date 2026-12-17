@@ -1,0 +1,158 @@
+<!doctype html><meta charset="utf-8"><title>Eclipse · Armory</title>
+<style>html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 75%,#72645e,#302c2d)}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js","three/addons/":"../js/vendor/addons/"}}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>canvas{touch-action:none}body{overflow:hidden}</style>
+<style>
+nav{display:flex;position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#211d1be8;border:1px solid #ffffff32;border-radius:24px;padding:3px;gap:2px;z-index:2}
+button,select{color:#f7ebd7;background:none;font:500 14px system-ui;border:none;border-radius:24px;min-height:44px;padding:0 14px}
+button[aria-pressed=true]{background:#804040}
+option{color:black}
+[hidden]{display:none}
+@media(max-width:470px){nav{max-width:96vw}button,select{padding:0 6px;font-size:12px}}
+</style>
+<nav aria-label="Hero preview" hidden>
+<select aria-label="Hero" id="hero"></select>
+<select aria-label="Age" id="age"></select>
+<button id="inspect" aria-pressed="false">Face</button>
+<button id="jog" aria-pressed="false">Run</button>
+<button id="spin" aria-pressed="false">Turn</button>
+</nav>
+<script type=module>
+import * as T from 'three';
+import {armoryPose} from '../js/r3d/knight.js';
+import {ages} from '../js/eclipse/growth.js';
+import {loadCharacters,makeCharacter,animate} from '../js/r3d/character.js';
+const params=new URLSearchParams(location.search);
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(20,1,.01,30);
+scene.add(new T.HemisphereLight(0xfff8f0,0xcac1cc,1.48));
+function light(x,y,z,color,power,shadow=false){
+ const sun=new T.DirectionalLight(color,power);
+ sun.position.set(x,y,z);
+ sun.castShadow=shadow;
+ if(shadow){
+   sun.shadow.mapSize.set(2048,2048);
+   Object.assign(sun.shadow.camera,{left:-1.6,right:1.6,top:2,bottom:-1});
+   sun.shadow.normalBias=.003;
+ }
+ scene.add(sun);
+}
+light(4,5,4,0xffeee0,2.1,true);
+light(-3,2,-2,0xffe4d6,2.4);
+light(-4,1,3,0xb6ccff,.52);
+const floor=new T.Mesh(new T.PlaneGeometry(15,15),new T.ShadowMaterial({opacity:.29}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+await loadCharacters('../models/');
+const menu=document.querySelector('nav');
+const select=document.querySelector('#age');
+const hero=document.querySelector('#hero');
+const names=['Shibu','Shino','Vivi','Vita','Victoria','Fumiriya'];
+names.forEach((name,i)=>hero.add(new Option(name,i+1,false,+params.get('hero')===i+1)));
+const age=ages.includes(+params.get('age'))?+params.get('age'):18;
+for(const a of ages)select.add(new Option('Age '+a,a,false,a===age));
+const roles=new Map([['Elias',1],['Daniel',6],['Elena',5],['Amelia',2],['Leo',1],['Lily',4],['Sen',4]]);
+const relation=roles.has(params.get('story'))?params.get('story'):undefined;
+if(relation){
+  hero.options[roles.get(relation)-1].text=relation;
+  hero.value=roles.get(relation);
+  select.value=({Amelia:16,Leo:12,Lily:12})[relation]||18;
+  hero.disabled=select.disabled=true;
+}
+menu.hidden=params.has('capture');
+let yaw=-.27,zoom=false,running=false,turning=false,ch;
+function build(){
+  if(ch){scene.remove(ch.root);ch.dispose()}
+  ch=makeCharacter({avatar:+hero.value,age:+select.value,sword:params.has('waist')&&!relation,relation});
+  if(!ch.mantle)throw Error('Knight failed to load');
+  ch.t=0;
+  scene.add(ch.root);
+  for(let i=0;i<4;i++)animate(ch,.2,{speed:running?6:0});
+  if(!running)armoryPose(ch);
+}
+function draw(a=yaw,b=zoom){
+  yaw=a;zoom=b;
+  const youth=(18-select.value)/6;
+  const target=b?(1.565-.14*youth)*ch.stature:.877;
+  const distance=(b?(1.49+.25*youth)*ch.stature:5.45)*Math.max(1,(running&&!b?.89:.59)/camera.aspect)*(menu.hidden?1:1.11);
+  camera.position.set(0,b?target-.045:.77,distance);
+  camera.lookAt(0,target-(menu.hidden||b?0:.064),0);
+  ch.root.rotation.y=yaw;
+  if(params.has('helm')&&ch.helmet&&!running){
+    const hand=ch.mesh.skeleton.bones[29];
+    const focus=hand.children.find(c=>c.geometry===ch.helmet).getWorldPosition(new T.Vector3());
+    focus.y-=.039;
+    camera.position.copy(focus).add(new T.Vector3(0,.057,1.43));
+    camera.lookAt(focus);
+  }else if(params.has('yoke')){
+    // Follow the upper spine through the forward lean, looking down the cape.
+    const focus=ch.mesh.skeleton.bones[4].getWorldPosition(new T.Vector3());
+    focus.y+=.06*ch.stature;
+    camera.position.copy(focus).add(new T.Vector3(0,1.2*ch.stature,2.42*ch.stature));
+    camera.lookAt(focus);
+  }else if(params.has('fringe')){
+    const focus=ch.bones['DEF-head'].getWorldPosition(new T.Vector3());
+    focus.y+=.135*ch.stature;
+    camera.position.copy(focus).add(new T.Vector3(0,.13,1.86*ch.stature));
+    camera.lookAt(focus);
+  }else if(params.has('collar')){
+    // Follow the actor through a full stride so the front fastenings
+    // stay in frame when the neck pitches forward.
+    const focus=ch.bones['DEF-head'].getWorldPosition(new T.Vector3());
+    focus.y-=.085*ch.stature;
+    camera.position.copy(focus).add(new T.Vector3(0,.016,2.26*ch.stature));
+    camera.lookAt(focus);
+  }else if(params.has('waist')){
+    const focus=ch.mesh.skeleton.bones[1].getWorldPosition(new T.Vector3());
+    camera.position.copy(focus).add(new T.Vector3(0,.06,2.07));
+    camera.lookAt(focus);
+  }else if(params.has('knees')){
+    const focus=ch.mesh.skeleton.bones[46].getWorldPosition(new T.Vector3());
+    camera.position.copy(focus).add(new T.Vector3(0,.09,1.92));
+    camera.lookAt(focus);
+  }else if(params.has('boots')){
+    const ankle=ch.bones['DEF-footL'];
+    const focus=ankle.getWorldPosition(new T.Vector3());
+    focus.y+=.038;
+    camera.position.copy(focus).add(new T.Vector3(0,.182,running?3.04:2.64));
+    camera.lookAt(focus);
+  }
+  renderer.render(scene,camera);
+}
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  draw();
+}
+let last=0,frame=0;
+function tick(now){
+  const dt=Math.min(.05,(now-last)/1000);
+  last=now;
+  if(running)animate(ch,dt,{speed:6});
+  draw(yaw+(turning?dt*.7:0));
+  frame=(running||turning)?requestAnimationFrame(tick):0;
+}
+function update(){
+  for(const [name,on] of Object.entries({inspect:zoom,jog:running,spin:turning}))
+    document.getElementById(name).setAttribute('aria-pressed',String(on));
+  if(!frame)tick(performance.now());
+}
+hero.onchange=select.onchange=()=>{build();draw()};
+const closeup=()=>{zoom=!zoom;update()};
+document.querySelector('#inspect').onclick=closeup;
+document.querySelector('#jog').onclick=()=>{running=!running;build();update()};
+document.querySelector('#spin').onclick=()=>{turning=!turning;update()};
+const canvas=renderer.domElement;
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))draw(yaw+e.movementX*.012)};
+canvas.ondblclick=closeup;
+onresize=resize;
+build();
+resize();
+window.knight={get ch(){return ch},draw};
+</script>
