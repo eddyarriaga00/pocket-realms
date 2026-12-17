@@ -6,24 +6,40 @@ import {keepers,visitor,courier,guardReady} from '../eclipse/keepers.js';
 // Each Blender part has its origin at its joint. Only one instance of a
 // speaker ever exists, including when Quill leaves the street to follow.
 export function cast(scene,ground){
-  let drawBreach,fleeAt;
+  let drawBreach,hopAt,homeAt;
   function hare(f,t,gentle){
-    const released=f.seen?.snare==='free'||(f.seen?.snare==='track'&&f.step===1);
-    if(f.step>1||f.step===1&&f.seen?.snare==='free')return;
+    if(f.step>1||f.step===1&&f.seen?.measure)return;
     const r=figures.get('snowhare');
     if(!r||r.retry<performance.now()){load('snowhare');return}
     if(!r.root)return;
-    const {root,bones}=r;
-    if(!released&&f.seen?.snare)return;
-    if(released)fleeAt??=t;
-    const run=released?t-fleeAt:0;
-    if(released&&(gentle||run>1.6))return;
-    const x=(f.step===0?440.5:439.9)+run*1.5,z=(f.step===0?212.5:210.6)-run*2.2;
+    const {root,bones}=r,choice=f.seen?.snare;
+    if(!choice)hopAt=homeAt=undefined;
+    else hopAt??=t;
+    if(f.step===1)homeAt??=t;
+    const tracked=choice==='track';
+    // Four short hops to the lamp, or straight to cover on the far verge.
+    // On the first toll both paths converge at the red post.
+    let x=440.5,z=212.5,lift=0,turn=-.8;
+    if(choice){
+      const toPost=f.step===1&&f.line==null;
+      const start=toPost?homeAt:hopAt;
+      const elapsed=gentle?1:Math.min(1,(t-start)/(toPost?1.56:1.25));
+      const hops=toPost?5:4,phase=elapsed*hops,arc=phase%1;
+      const u=(Math.floor(phase)+arc*arc*(3-2*arc))/hops;
+      const endX=tracked?440.19:441.65,endZ=tracked?210.23:209.18;
+      const sx=toPost?endX:x,sz=toPost?endZ:z;
+      const dx=(toPost?441.07:endX)-sx,dz=(toPost?206.41:endZ)-sz;
+      x=sx+dx*u;z=sz+dz*u;
+      lift=.195*4*arc*(1-arc);
+      turn=elapsed<1?Math.atan2(dx,dz):toPost?-.66:tracked?.61:-.79;
+      if(f.step===1&&f.line!=null)homeAt=undefined;
+    }
     root.visible=true;
-    root.position.set(x,ground(x*16,z*16)+.035+.23*Math.abs(Math.sin(10*run)),z);
-    root.rotation.y=released?2.55:-.8;
-    bones.HareHead.rotation.y=gentle?0:.16*Math.sin(3*t);
-    bones.EarR.rotation.x=gentle?0:.28*Math.pow(Math.sin(t*4),8);
+    root.position.set(x,ground(x*16,z*16)+.035+lift,z);
+    root.rotation.y=turn;
+    bones.HareHead.rotation.y=gentle?0:.19*Math.sin(3*t);
+    bones.HareHead.rotation.x=gentle?0:.055*Math.sin(t*5)+lift*.45;
+    bones.EarR.rotation.x=gentle?0:.28*Math.pow(Math.sin(t*4),8)+lift;
     bones.EarL.rotation.z=gentle?0:.22*Math.sin(3*t);
   }
   const figures=new Map(),loader=new GLTFLoader();
@@ -37,6 +53,17 @@ export function cast(scene,ground){
         if(o.isMesh){o.castShadow=o.receiveShadow=true;bones[o.name]=o}
       });
       root.visible=false;
+      if(id==='snowhare'){
+        root.name='Wayside hare';
+        const whiskers=[];
+        for(const side of [-1,1])for(let i=-1;i<=1;i++){
+          whiskers.push(.031*side,.024+.006*i,.174,.085*side,.026+.014*i,.195,
+            .085*side,.026+.014*i,.195,.163*side,.029+.031*i,.188);
+        }
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(whiskers,3));
+        bones.HareHead.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0xf6d2b7,transparent:true,opacity:.65})));
+      }
       record.root=root;record.bones=bones;
       scene.add(root);
     },undefined,err=>{

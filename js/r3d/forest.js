@@ -72,7 +72,9 @@ function bootprints(terrain,frost){
   let lastX,lastZ,base=0,cursor=0;
   mesh.userData.tracks=(P,f)=>{
     const x=P.x/16,z=P.y/16;
-    mesh.visible=frost.value>.46;
+    const trail=f.edition===1&&f.seen?.snare==='track'&&(f.step===0||f.step===1&&!f.seen.measure);
+    mesh.visible=trail||frost.value>.46;
+    mesh.material.color.setHex(trail?0x281f46:0x617597);
     const paired=mesh.visible&&f.winter?.index===10;
     if(!mesh.visible||paired!==(base>0)){
       cursor=0;lastX=lastZ=undefined;
@@ -94,7 +96,7 @@ function bootprints(terrain,frost){
     for(let k=.32;k<=d;k+=.32){
       const side=cursor%2?1:-1;
       lastX+=dx*.32/d;lastZ+=dz*.32/d;
-      place(base+cursor,lastX-side*dz*.081/d,lastZ+side*dx*.081/d,yaw+side*.09,.86);
+      place(base+cursor,lastX-side*dz*.081/d,lastZ+side*dx*.081/d,yaw+side*.09,trail?1.34:.86);
       cursor=(cursor+1)%limit;
       mesh.count=Math.min(base+limit,mesh.count+1);
     }
@@ -357,15 +359,44 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       const rolls=scene.getObjectByName('WarmRolls');
       const glass=scene.userData.lamp;
       const amber=glass?.color.clone();
-      scene.userData.wayside=f=>{
+      // The exported bell shares the lamp origin. Pivot it at the hook.
+      if(bell){
+        bell.geometry.translate(0,-2.31,-.285);bell.position.set(0,2.31,.285);
+        // Fine brass wire around the lip and the sun from the keeper's oath.
+        const trim=new T.InstancedMesh(new T.TorusGeometry(1,.032,5,40),new T.MeshBasicMaterial({color:0xffdc8b}),3);
+        const ring=new T.Object3D();
+        for(const [i,r,y] of [[0,.093,-.35],[1,.079,-.327],[2,.046,-.242]]){
+          ring.rotation.x=Math.PI/2;ring.scale.setScalar(r);ring.position.set(0,y,0);
+          ring.updateMatrix();trim.setMatrixAt(i,ring.matrix);
+        }
+        trim.visible=false;bell.add(trim);
+        const badge=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0x603426}),9);
+        for(let i=0;i<9;i++){
+          const a=i*Math.PI/4;
+          ring.position.set(i?Math.sin(a)*.024:0,-.282+(i?Math.cos(a)*.024:0),.062-(i?Math.cos(a)*.011:0));
+          ring.rotation.set(-.38,0,i?-a:.785);
+          ring.scale.set(i?.004:.018,i?.012:.018,.008);ring.updateMatrix();badge.setMatrixAt(i,ring.matrix);
+        }
+        badge.visible=false;bell.add(badge);
+        scene.userData.filigree=[trim,badge];
+      }
+      let toll;
+      scene.userData.wayside=(f,t,gentle)=>{
         const winter=f.winter;
-        if(bell)bell.visible=f.step===0||(f.step===1&&f.line!=null&&f.line<2);
+        if(bell){
+          bell.visible=f.step===0||(f.step===1&&f.line!=null&&!f.interlude);
+          for(const detail of scene.userData.filigree)detail.visible=f.step===1;
+          const ringing=bell.visible&&f.step===1&&f.line===2;
+          if(ringing)toll??=t;else toll=undefined;
+          const elapsed=t-(toll??t);
+          bell.rotation.z=gentle?0:ringing?.64*Math.sin(10*elapsed)*Math.exp(-1.35*elapsed):.043*Math.sin(2*t);
+        }
         if(coat)coat.visible=f.step===5&&winter?.index===7&&!winter.step;
         if(rolls)rolls.visible=f.step===5&&winter?.index===8;
         if(glass){
           if(f.step>0)glass.color.copy(amber);
           else glass.color.setHex(0x254656);
-          glass.emissiveIntensity=f.step>0?1.6:0;
+          glass.emissiveIntensity=f.step===1&&f.line!=null?.44:f.step>0?1.6:0;
         }
       };
       // Two little brass suns mark the child's reply in Ash on the sill.
@@ -414,11 +445,88 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     const firs=valley.getObjectByName('Western firs').material.clone();
     snowcap(firs,frost,.85);
     for(const side of ['Western firs','Eastern firs'])valley.getObjectByName(side).material=firs;
-    path.userData.tracks=(P,f)=>{
+    const bank=lanternBank(terrain);
+    border.add(bank);
+    path.userData.tracks=(P,f,t,gentle)=>{
+      if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);
+      else bank.visible=false;
       petals.visible=frost.value<.49;
       tracks.userData.tracks(P,f);
     };
   }
   objects.push(path,border,valley);
   return objects;
+}
+
+// Clumps are baked together in local coordinates. One draw for the entire
+// bank and one for the fireflies. Nothing is placed in the walking lane.
+function lanternBank(ground){
+  const xyz=[],colors=[];
+  const color=new T.Color();
+  function triangle(a,b,c,hex,shade=1){
+    xyz.push(...a,...b,...c);
+    color.setHex(hex).multiplyScalar(shade);
+    for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b);
+  }
+  function mushroom(x,y,z,r,cap){
+    const top=[x,y+1.85*r,z],base=[x,y-.25*r,z];
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,b=a+Math.PI/4;
+      const point=(u,s,h)=>[x+s*r*Math.cos(u),y+h*r,z+s*r*Math.sin(u)];
+      const l=point(a,1,1.02),p=point(b,1,1.02),u=point(a,.64,1.62),v=point(b,.64,1.62);
+      triangle(l,p,u,cap,.83+.12*Math.sin(a));
+      triangle(p,u,v,cap);triangle(u,v,top,0xffde99);
+      triangle(l,p,point(a,0,.84),0xf5c896);
+      triangle(base,point(a,.31,1),point(b,.31,1),0xf8dbb2);
+    }
+  }
+  function frond(x,y,z,a,l){
+    const c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v,h)=>[x+l*(u*c-v*s),y+l*(u*(1.6-u)+h),z+l*(u*s+v*c)];
+    for(let j=0;j<6;j++){
+      const u=.1+j*.14,w=.186-.11*u;
+      for(const side of [-1,1]){
+        triangle(at(u,0,0),at(u+.2,side*w,.02),at(u+.18,0,0),side<0?0x4e9679:0x8fba74,.7+u*.53);
+      }
+    }
+    triangle(at(0,-.025,0),at(0,.025,0),at(.92,0,.1),0x91b757);
+  }
+  for(let i=0;i<22;i++){
+    const side=i%2?1:-1,z=203.38+i*.51+.28*Math.cos(i*9),x=440.55+side*(1.34+.17*Math.cos(i*4));
+    if(Math.abs(z-210.5)<.64&&side<0||Math.abs(z-206)<.65&&side>0)continue;
+    const y=ground(x*16,z*16);
+    for(let k=0;k<6;k++)frond(x,y,z,k*1.047+i,.28+.14*Math.cos(i+k*3.4));
+    for(let j=0;j<3;j++){
+      const u=x-side*(.11+j*.068),v=z+.26-.082*j;
+      if(i%4===0||i%5===2)continue;
+      const offset=.11*Math.sin(i*2.87);
+      mushroom(u+offset,ground((u+offset)*16,v*16)-.023,v,.098-.021*j,i%3?0xf28943:0xda4457);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const bank=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  bank.name='Lantern bank';bank.receiveShadow=true;
+  const swarm=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffde83}),32);
+  swarm.frustumCulled=false;bank.add(swarm);
+  const stamp=new T.Object3D();
+  const sites=Array.from({length:swarm.count},(_,i)=>{
+    const x=440.55+(i%2?1:-1)*(1.33+.31*Math.sin(i)),z=203.15+i*.334;
+    return [x,ground(x*16,z*16),z];
+  });
+  bank.userData.dusk=(t,gentle)=>{
+    bank.visible=true;
+    swarm.visible=!gentle;
+    if(gentle)return;
+    for(let i=0;i<sites.length;i++){
+      const [x,y,z]=sites[i],a=t*.67+i*4.6;
+      stamp.position.set(x+.21*Math.cos(a),y+.48+.22*Math.sin(a*1.4),z+.21*Math.sin(a));
+      stamp.scale.setScalar(.009+.008*Math.sin(a*2.8));
+      stamp.updateMatrix();swarm.setMatrixAt(i,stamp.matrix);
+    }
+    swarm.instanceMatrix.needsUpdate=true;
+  };
+  return bank;
 }

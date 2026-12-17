@@ -45,6 +45,8 @@ export function objective(f){
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
     title:f.household.tug?'Tug once more':'Signal Elias',hint:'Run to the lamp by the birches. Pull twice on the red thread.'};
   if(stop)return stop;
+  if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
+    hint:f.seen.snare==='free'?'The hare ran past the dark lamp. Tap the lamp on your left.':'Follow the frozen tracks to the lamp on the left. Tap Light.'};
   if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
   if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap the sword or press J to break free. There is no time limit.'};
   if(available(f))return winterGoal(f)||{...trail[5],hint:f.winter?.index===10?'First winter complete. Rest at the cottage to turn 15.':'Tap this objective for winter quests or rest at home to turn 15.'};
@@ -177,6 +179,8 @@ const voices=new Map([
 export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const d=document.createElement('dialog');
   d.id='forestScene';
+  const closeup=part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
+  if(closeup)d.dataset.inspect=part.id||'lamp';
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
   d.innerHTML='<img alt=""><article aria-live="polite"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
   const el=q=>d.querySelector(q);
@@ -210,7 +214,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       if(state.step===2&&state.line===1)line='“It’s come for you. I have to close the fold from underneath. My sword is buried by the red banners. If it follows you, cut the part that touches the ground.”';
       if(state.step===4&&state.line===1)line='Eclipse · Level '+(state.awakeLevel||1)+' · No limit. Every third level strengthens your blade. You close your eyes. The writing stays. Somewhere, the gods turn a blank page in their register.';
       const m=state.seen||{};
-      if(state.step===1&&state.line===0)line=(m.snare==='free'?'The hare ran straight past the unlit lamp. ':'You free the hare at the lamp. The frost is rising from your own footprints. ')+line;
+      if(state.step===1&&state.line===0)line=(m.snare==='free'?'The wick catches. ':'Black frost fills your footprints. ')+'In the lantern hangs the bell from your baby blanket. Elias always keeps it above the cottage door.';
       if(state.step===2&&state.line===3){
         image='knot';title='The north window';
         line='He knots the measuring thread around your hand. “When you reach the birches, give it two tugs. I’ll know you’re safe.” You climb out. The thread pays out behind you.';
@@ -255,6 +259,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
     if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
     if(state.step===1&&state.line===1&&state.bell!=='read')when='Yesterday · Age 12';
+    if(closeup&&state.line===0)when=part.id==='snare'?'Lost Forest · Dusk':'Wayside lamp';
     if(state.edition!==1&&state.step===2&&state.line===3)when='Age 12 · Dawn';
     el('small').textContent=when;
     el('header span').textContent=(state.line+1)+' / '+part.lines.length;
@@ -303,7 +308,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      button(state.line===part.lines.length-1?action:'Continue',advance);
+      button(state.line===part.lines.length-1?action:closeup?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);

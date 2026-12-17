@@ -6,9 +6,9 @@ const stop=(id,x,y,verb,title,hint,lines,action,choices)=>({
 export const sealReady=f=>f?.edition===1&&f.step===19&&!f.done&&!f.sealed&&
   (f.seen?.cart==='wait'||f.seen?.straggler);
 const stops={
-  0:stop('snare',440.5,212.5,'Inspect','Check the last snare','Walk toward the lamp. Inspect the gold thread beside the path.',[
-    ['bank','A loop of copper','A hare kicks once in the wire. Beyond it, a trail of black frost runs uphill. You can free the hare with a twist of your wrist. To follow those tracks before they melt, you’ll have to take the whole snare.']
-  ],null,[['free','Open the loop'],['track','Lift the snare and follow the frost']]),
+  0:stop('snare',440.5,212.5,'Inspect','Check the last snare','Walk up the road and tap the hare, or use Inspect.',[
+    ['bank','A loop of copper','The wire tightens when the hare moves. Black ice crawls up the road. Do you untwist the loop here, or lift it clear and follow the tracks?']
+  ],null,[['free','Open the loop'],['track','Lift the wire and follow the frost']]),
   1:stop('measure',441.6,206,'Touch','Find the twelfth notch','Look for the red post on the right, halfway home.',[
     ['crossing','The night you were born','You know this sound. Your father once pressed the bell into Elias’s hand. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','A hundred bells','Elias made it ring in a hundred places at once. He carried you away through the shallows. Your parents took the only road that still had a bell of its own.'],
@@ -61,7 +61,8 @@ export function memories(f){
   const m=f.seen;
   if(!m)return '';
   const notes=[
-    m.snare&&(m.snare==='free'?'I let the hare go. It knew which way to run.':'I saw the frost coming out of my own footprints.'),
+    m.snare&&(m.snare==='free'?'I let the hare go. It knew which way to run.':'I followed the hare to the lamp. Black frost grew in my footprints.'),
+    f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
     m.measure&&'Elias measured twelve winters on the red post.',
     m.farewell&&(m.farewell==='wrist'?'I wear the length of thread that held us together.':'The last thread between us burns in the lamp.'),
     f.awakened&&'I cut through the shade’s attack. Eclipse has no ceiling.',

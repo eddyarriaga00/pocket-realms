@@ -205,3 +205,25 @@ body.r3d #map.surveyOpen{background:#080f18;overflow:auto;touch-action:pan-y}
 @media(max-height:680px),(max-width:355px){
  #survey section img{display:none}
 }
+
+/* Leave the subject in the upper half. The illustration stays available
+   until the matching mesh has actually loaded. */
+body:has(#forestScene.inWorld[open]) #hud{visibility:hidden}
+#forestScene.inWorld::backdrop{background:linear-gradient(180deg,#0d10272b,transparent 35%,#100d2170 66%,#090712eb)}
+#forestScene.inWorld{
+  margin:auto auto max(14px,env(safe-area-inset-bottom));padding:20px 0 0;
+  background:linear-gradient(140deg,#191526fa,#100f1df5);
+  border-color:#b69261;box-shadow:0 12px 42px #08030a9e;
+}
+#forestScene.inWorld>img{display:none}
+#forestScene.inWorld article{padding-top:0}
+#forestScene.inWorld p{font-size:clamp(16px,4.4vw,19px);line-height:1.35}
+#forestScene.inWorld footer{margin-bottom:5%}
+#forestScene.inWorld.choice button:first-child{color:#291b22;background:linear-gradient(120deg,#ffdea2,#e9b373)}
+@media(max-height:715px){
+  #forestScene.inWorld{padding-top:12px}
+  #forestScene.inWorld h2{font-size:21px;margin:6px 0}
+  #forestScene.inWorld p{font-size:15px;line-height:1.22;margin:6px 0 10px}
+  #forestScene.inWorld footer{gap:5px;margin-bottom:11px}
+}
+body.forestPath #hud #quest.withinReach small{display:none}

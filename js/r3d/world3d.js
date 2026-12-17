@@ -2692,7 +2692,7 @@ export async function createR3D(G) {
     const heroX=vault?F.x+((room.x+10)*TS-F.x)*over:F.x;
     const heroY=vault?F.y+((room.y+.38)*TS-F.y)*over:F.y;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      listening:listening||!!speaker, skating:rideBoard,
+      hide:!!G.inspect,listening:listening||!!speaker, skating:rideBoard,
       alt:vault?.83*over+.19*Math.sin(vault*Math.PI):0,
       pitch:vault?-.33*Math.sin(vault*Math.PI):0,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -3660,6 +3660,19 @@ export async function createR3D(G) {
       talkOffset.lerp(talkAim, -Math.expm1(-8 * dt));
       look = talkAim.copy(look).add(talkOffset);
     }
+    // Frame the actual prop above the decision panel. Do not write to
+    // the orbit rig, so closing the view restores the player's heading.
+    const inspect=G.inspect;
+    if(inspect){
+      const snare=inspect==='snare';
+      const dialogue=document.getElementById('forestScene');
+      if(!dialogue.classList.contains('inWorld')&&(snare?scene.getObjectByName('Wayside hare'):clearing.getObjectByName('BlanketBell')))
+        dialogue.classList.add('inWorld');
+      const x=snare?440.5:439.5,z=snare?212.5:210.5;
+      const y=gy(x*TS,z*TS),compact=innerHeight<715;
+      camera.position.set(x+(snare?-.88:.28),y+(snare?.87:2.18),z+(snare?1.31:1.65));
+      look=talkAim.set(x,y+(snare?(compact?-.14:.02):(compact?1.69:1.83)),z+(snare?0:.29));
+    }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
@@ -3766,12 +3779,13 @@ export async function createR3D(G) {
           }
           continue;
         }
-        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter);
+        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter,t,G.gentle);
         if(obj.userData.path)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
+        if(inspect==='lamp'&&obj.userData.wayside)obj.visible=true;
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle);
         if(obj.visible&&obj.userData.firelight){
@@ -3789,7 +3803,7 @@ export async function createR3D(G) {
         }
         if(obj.userData.drill)obj.userData.drill(chapter,dt,G.gentle);
         if(obj.userData.flame){
-          obj.userData.wayside?.(chapter);
+          obj.userData.wayside?.(chapter,t,G.gentle);
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;
           obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
@@ -3797,7 +3811,7 @@ export async function createR3D(G) {
           const {flame,pool}=obj.userData;
           if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,'#ffb663',.35+nightK*2.4,4.4);
           flame.visible=pool.visible=lit;
-          flame.material.opacity=G.gentle?.8:.82+.07*Math.sin(t*4.3);
+          flame.material.opacity=inspect==='lamp'?.19:G.gentle?.8:.82+.07*Math.sin(t*4.3);
         }
       }
     }
@@ -3844,7 +3858,7 @@ export async function createR3D(G) {
     if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
-    guidance.draw(t, G.started && !G.indoor && G.route ? G.route() : null, G.P, H);
+    guidance.draw(t, G.started && !inspect && !G.indoor && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
     // Use the register only during the first seven field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.

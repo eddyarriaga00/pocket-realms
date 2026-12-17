@@ -80,12 +80,12 @@ export function breach(scene,ground){
   rime.name='Black frost';root.add(rime);
   const tint=new T.Color();
   for(let i=0;i<24;i++){
-    const v=i/23,x=440.88+.804*Math.sin(v*Math.PI)+v*.41,z=212.26-4.47*v;
+    const v=i/23,x=440.87+.23*Math.sin(v*7)-v*.96,z=212.26-2.32*v;
     const y=ground(x*16,z*16)+.029;
     for(let j=0;j<4;j++){
-      const h=.105+.112*Math.sin(i*11+j*4)**2;
-      mote.position.set(x+j*.056,y+.025,z+.052*Math.sin(i+j));
-      mote.scale.set(j?.055:.207,j?h:.039,j?.068:.222);
+      const h=.032+.095*Math.sin(i*11+j*4)**2;
+      mote.position.set(x+j*.043+.046*Math.sin(i*7),y+.029,z+.052*Math.sin(i+j));
+      mote.scale.set(j?.034:.131,j?h:.023,j?.046:.127);
       mote.rotation.set(j?.25:0,i*.36,j?.523-j*.461:0);
       mote.updateMatrix();rime.setMatrixAt(i*4+j,mote.matrix);
       rime.setColorAt(i*4+j,tint.set([0x211c39,0x62559b,0x1a1431,0x9ab7ee][j]));
@@ -99,8 +99,8 @@ export function breach(scene,ground){
     const s=passage(f),x=P.x/16,z=P.y/16;
     trap.visible=f.step===0&&!f.seen?.snare;
     rime.visible=trap.visible||(f.step===0&&f.seen?.snare==='track');
-    beacon.visible=loop.visible=!!s;
-    if(s){
+    beacon.visible=loop.visible=!!s&&!G.inspect;
+    if(s&&!G.inspect){
       const y=ground(s.x,s.y);
       beacon.position.set(s.x/16,y+.6+.05*Math.sin(t*3),s.y/16);
       beacon.rotation.y=t;

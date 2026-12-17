@@ -2401,7 +2401,7 @@ function use(a0) {
       if(passage(f)){
         f.interlude=true;f.line=0;showForest();return;
       }
-      if(f.step===0||f.step===18)sfx('bell');
+      if(f.step===0&&f.edition===1)sfx('ui');else if(f.step===0||f.step===18)sfx('bell');
       if(f.step===5)f.age=15;
       if(f.step===6)f.defeated=false;
       if(f.step===14)f.cuts=0;
@@ -3400,6 +3400,26 @@ function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [..
 let startAt = 0;
 function tapPerson(cx, cy) {
   if (performance.now() - startAt < 1200) return false; // the tap that dived in is not a tap on whoever stands behind the button
+  // Use the same reach and story gates as the action button. A short
+  // tap on the visible prop works after turning or zooming the camera.
+  const f=P.stats.lostForest;
+  if(r3&&f?.edition===1&&f.step<=1&&inForestChapter()&&!G3.indoor&&!paused){
+    const stop=passage(f);
+    if(f.step===0||stop?.id==='measure'){
+      const target=stop||trail[0],low=stop?.id==='snare';
+      const [x,y,depth]=r3.toS(target.x,target.y,low?4:6);
+      const [u,v,far]=r3.toS(target.x,target.y,low?8:stop?27:39);
+      if(depth>0&&far>0){
+        const dx=u-x,dy=v-y,rx=cx*DPR-x,ry=cy*DPR-y;
+        const along=clamp((rx*dx+ry*dy)/(dx*dx+dy*dy||1),0,1);
+        if(Math.hypot(rx-along*dx,ry-along*dy)<34*DPR){
+          if(forestActionReady())use({forest:true,k:'Inspect'});
+          else toast(low?'Walk closer to the hare.':stop?'Walk closer to the red post.':'Walk closer to the lamp.',1700);
+          return true;
+        }
+      }
+    }
+  }
   const w = r3 && personAt3(cx, cy); if (!w) return false;
   if (w.npc) { if (dist(w, P) < 60) openTalk(w); else toast(`Walk closer to talk to ${w.name}.`); } else openSocial(w);
   return true;
@@ -5565,7 +5585,7 @@ function draw() {
   if (!ROOM.inside && !HOME.inside && (qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const pin = inForestChapter()?null:markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
   const arrowColor = pin ? '#52ffea' : '#ffda70';
-  if (qt && started && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
+  if (qt && started && !G3.inspect && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
     const [x, y, depth] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
     const W = ui.width, H = ui.height, m = 44 * DPR;
     if (depth > 0 && x > m && x < W - m && y > m * 2 && y < H - m * 3) { const b = Math.sin(time * 6) * 3 * DPR; label(x, y + b, '▼', arrowColor, 16); }
@@ -5827,6 +5847,9 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
+  const nearOpening=innerHeight<=715&&P.stats.lostForest?.edition===1&&P.stats.lostForest.step<=1&&
+    !SET.longMessages&&forestActionReady();
+  $('#quest').classList.toggle('withinReach',nearOpening);
   $('#quest').classList.toggle('brief', !ROOM.chapter&&performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
   const g = $('#quest .gps'); if (!g) return;
@@ -7469,7 +7492,10 @@ function showForest(){
       qtCache=forestGoal();qtT=0;
     }
     releaseControls();paused=overlayOpen();resetTiming();renderQuest();useMoreT=0;renderUsePrompt();save(true);
-  },save,undefined,P.look.avatar);
+  },()=>{
+    if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
+    save();
+  },undefined,P.look.avatar);
 }
 function forestActionReady(){
   if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
@@ -7581,6 +7607,11 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  get inspect(){
+    const f=P.stats.lostForest;
+    if(!started||f?.edition!==1||f.line==null||f.step>1)return null;
+    return document.getElementById('forestScene')?.dataset.inspect;
+  },
   // Terrain builds during the dive, before a new slot gets its first checkpoint.
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,
@@ -7762,7 +7793,7 @@ function runFrame(now) {
   // alive, but don't render a hidden world or continuously rebuild map pins.
   // Illustrated pages cover the whole screen. Submit one preparation frame
   // and one for deferred scenery, then let the GPU sleep until the page closes.
-  if(started&&paused&&P.stats.lostForest?.line!=null&&!qualityDirty){
+  if(started&&paused&&P.stats.lostForest?.line!=null&&!qualityDirty&&!G3.inspect){
     if(storyWarmAt>now)return;
     storyWarmAt=storyWarmAt?Infinity:now+600;
   }else storyWarmAt=0;
