@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:process.env.COMPACT?{width:320,height:568}:{width:440,height:956},deviceScaleFactor:3,serviceWorkers:'block'});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',m=>{if(/shader error|context lost|Game frame failed/i.test(m.text()))errors.push(m.text());});
  p.setDefaultTimeout(60000);
  await p.route('**/game.js*',async r=>{
    const response=await r.fetch();
@@ -42,6 +43,31 @@ const assert=require('node:assert/strict');
  await ride('plane');
  await shot('plane');
  assert.equal(await p.evaluate(()=>fixture.P.pk?.plane),true);
+ if(process.env.FLIGHT){
+   const result=await p.evaluate(async()=>{
+     const {P,PK}=fixture;
+     for(let n=0;n<6;n++)PK.flap();
+     const x=P.x,y=P.y, intervals=[];
+     let prev=0, distance=0;
+     for(let i=0;i<240;i++){
+       if(fixture.useAction().k!=='Land')throw Error('lost landing controls over city');
+       const key=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'][Math.floor(i/60)];
+       if(i%60===0)window.dispatchEvent(new KeyboardEvent('keydown',{code:key,bubbles:true}));
+       const t=await new Promise(requestAnimationFrame);
+       if(prev)intervals.push(t-prev);
+       prev=t;
+       distance=Math.max(distance,Math.hypot(P.x-x,P.y-y)/16);
+       if(i%60===59)window.dispatchEvent(new KeyboardEvent('keyup',{code:key,bubbles:true}));
+     }
+     intervals.sort((a,b)=>a-b);
+     return {distance,frames:intervals.length,p95:intervals[Math.floor(intervals.length*.95)],max:intervals.at(-1),over100:intervals.filter(t=>t>100).length};
+   });
+   console.log('Flight',result);
+   await shot('banked');
+   assert(result.distance>10);
+   assert.deepEqual(errors,[]);
+   return;
+ }
  await p.evaluate(()=>{
    const {PK,P}=fixture;
    PK.walk(1,0,.08,64);PK.walk(0,-1,.08,64);

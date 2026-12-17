@@ -2044,6 +2044,12 @@ function useAction() {
   if (WHEEL.riding) return { k: 'Riding', sub: `Sky Wheel · ${WHEEL.left}s` };
   if (BALLOON.riding) return { k: 'Riding', sub: BALLOON.left ? `Balloon · ${BALLOON.left}s` : 'Balloon · lifting off' };
   if (CAB.riding) return { k: 'Get out', sub: 'Pay the meter' };
+  // Ground interactions must never replace the flight controls overhead.
+  if(P.pk?.mode==='fly'){
+    const k=P.pk;
+    const sub=k.landing?'Setting down':k.heli?(k.plane?'Gull':'Heli')+' · '+Math.round(k.alt)+' m':undefined;
+    return {k:'Land',sub};
+  }
   { const a=groundAction(); if(a)return a; }
   { const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
@@ -2085,7 +2091,7 @@ function useAction() {
   { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
   { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
   { const gt = grappleOk() && (!P.pk || P.pk.mode === 'roof' || P.pk.mode === 'glide') && PK.grappleTarget(P.angle); if (gt && P.pk) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } }
-  if (P.pk) { const _a = { sub: P.pk.mode === 'fly' && P.pk.heli ? (P.pk.landing ? 'Setting down' : (P.pk.plane?'Gull':'Heli')+' · '+Math.round(P.pk.alt)+' m') : undefined, k: P.pk.mode === 'fly' ? 'Land' : P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' }; if (useOk(_a)) return _a; }
+  if (P.pk) { const _a = { k: P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' }; if (useOk(_a)) return _a; }
   let np, talkDistance = 30;
   for (const n of npcs) { const d = dist(n, P); if (d < talkDistance) { np = n; talkDistance = d; } }
   if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }

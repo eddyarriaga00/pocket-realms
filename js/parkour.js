@@ -97,7 +97,20 @@ export function initParkour(api) {
       for (const b of buildings()) if (inside(b, P.x, P.y, -3)) { const h = surface(b,P.x,P.y); if(h==null)continue; if (k.alt <= h && k.alt > h - 1.2) { land(b, h); return true; } if (k.alt < h - 1.2) { k.alt = 0; break; } } // a roof below you catches you; a wall stops you
       if (k.alt <= 0) land(null); return true; }
     if (k.mode === 'fly') { // on the dragon: the stick steers, Jump flaps you higher, and you sink slowly between flaps
-      if (k.landing) { const fl = roofUnder(P.x, P.y); k.alt = Math.max(fl, k.alt - 7 * dt); k.cruise = 0; if (k.alt <= fl + 0.25) { const b = fl > 0 && buildings().find(b => inside(b, P.x, P.y, -2) && heightOf(b) === fl); if (b) land(b, fl); else land(null); } return true; }
+      if(k.landing){
+        // The aircraft stays in place during descent. Sample once, then check
+        // again at contact in case a streamed shell was replaced en route.
+        k.cruise=0;
+        k.bank=(k.bank||0)*Math.exp(-6*dt);
+        k.touchdown??=landingSite().h;
+        k.alt=Math.max(k.touchdown,k.alt-7*dt);
+        if(k.alt<=k.touchdown+.25){
+          const site=landingSite();
+          k.touchdown=site.h;
+          if(k.alt<=site.h+.25)land(site.b,site.h);
+        }
+        return true;
+      }
       const m = Math.hypot(dx, dy), g = sp * (k.plane ? 5.35 : k.heli ? 4.6 : 2.7) * (k.v || 1) * dt;
       if(k.heli){
         // Preserve the shortest turn across north. Partial stick allows fine positioning.
@@ -181,11 +194,38 @@ export function initParkour(api) {
     sfx('dash');burst(P.x,P.y-20,'#bff6ff',8,50);
     return true;
   }
-  function roofUnder(x, y) { let h = 0; for (const b of buildings()) if (inside(b, x, y, 6)) h = Math.max(h, heightOf(b)); return h; }
+  // Static lot footprints belong to a world. Reuse a padded neighborhood
+  // for nearby flight and skydive queries, keeping streamed heights live.
+  const radius=8*T, nearby=[];
+  let source, count, centerX, centerY;
+  function flightLots(x,y){
+    const lots=buildings();
+    if(source!==lots || count!==lots.length || Math.abs(x-centerX)>radius || Math.abs(y-centerY)>radius){
+      source=lots; count=lots.length; centerX=x; centerY=y;
+      nearby.length=0;
+      for(const b of lots)if(inside(b,x,y,radius+6))nearby.push(b);
+    }
+    return nearby;
+  }
+  function roofUnder(x,y){
+    let h=0;
+    for(const b of flightLots(x,y))if(inside(b,x,y,6))h=Math.max(h,heightOf(b));
+    return h;
+  }
+  function landingSite(){
+    const {x,y}=P;
+    let b=null,h=0;
+    for(const lot of flightLots(x,y)){
+      if(!inside(lot,x,y,-2))continue;
+      const top=surface(lot,x,y);
+      if(top>h){b=lot;h=top;}
+    }
+    return {b,h};
+  }
   // the sky dragon: up you go, and down again where you choose
   function fly(on, heli, plane=false) {
     if (on) { if (P.car || P.riding) return false; const base = P.pk ? P.pk.alt : 0; P.pk = { mode: 'fly', alt: Math.max(base, 0) + (heli ? 6 : 2.5), v: 1, cruise: 0, heli: !!heli, plane }; if (heli) { sfx('rev'); return true; } sfx('roar'); burst(P.x, P.y, '#bffff0', 18, 70); return true; }
-    if (!P.pk || P.pk.mode !== 'fly') return false; if (P.pk.heli) { if (!P.pk.landing) { P.pk.landing = true; toast('Setting down…', 1400); } return true; } const h = roofUnder(P.x, P.y), b = h > 0 && buildings().find(b => inside(b, P.x, P.y, -2) && heightOf(b) === h);
+    if (!P.pk || P.pk.mode !== 'fly') return false; if (P.pk.heli) { if (!P.pk.landing) { P.pk.landing = true; toast('Setting down…', 1400); } return true; } const {b,h}=landingSite();
     if (b) { land(b,h); return true; } if (P.pk.alt - h > 3) { P.pk.mode = 'glide'; P.pk.v = 1; toast('Gliding down', 1200); return true; } land(null); return true;
   }
   // out of the helicopter door: the glider opens and the pilot flies home without you
