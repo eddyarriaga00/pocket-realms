@@ -25,4 +25,18 @@ The ward keeps a new character on the forest road while the story unfolds. The o
 
 ## Art source
 
-Editable scenes live in models/eclipse. Run `uv run --with 'mcp>=1,<2' tools/realm/studio.py build` from the project root with Blender on PATH. Pass one or more asset names to regenerate just those scenes. The local stdio MCP server accepts cottage, beacon, oath, post, arlen, infirmary, font and college. Rebuilding rewrites the generated Blender files and GLBs. Keep hand-edited variants separately. The game requests only runtime GLBs. The ward is a story-specific section of Floor 1, separate from the old city layout.
+Editable scenes live in models/eclipse. Run `uv run --with 'mcp>=1,<2' tools/realm/studio.py build` from the project root with Blender on PATH. Pass one or more asset names to regenerate just those scenes. The local stdio MCP server accepts cottage, beacon, oath, post, arlen, infirmary, font, college, iven and quill. Rebuilding rewrites the generated Blender files and GLBs. Keep hand-edited variants separately. The game requests only runtime GLBs. The ward is a story-specific section of Floor 1, separate from the old city layout.
+
+## The last watch
+
+Sir Iven stands just east of the lamp outside combat. Choose Speak and turn the three seals. A correct oath grants one ward. A monster hit consumes it after the usual invulnerability and dodge checks. A perfect dodge restores it. After leaving the forest, an unfinished oath is available as a rubbing in the story journal.
+
+Quill waits on the western side of the street between the washhouse and the well. The night post puzzle requires one continuous route from Gate to Home via Ink, Paper and Seal. Undo removes a step. Reset starts the route over. The companion can fetch monster remains up to four tiles away on foot, using the regular loot action. Pockets, player deposits and street containers retain their original reach. Call or rest Quill in the story journal. After admission, an undelivered letter gives access to the route if missed.
+
+The two encounters save into the current slot’s lostForest.iven and lostForest.quill records. They do not advance the story. Run tools/keepers.cjs on the local server at port 8175 to exercise the puzzles, charge and recharge, collection and persistence. Pass a base URL as the first argument to test a published build.
+
+### Asset pipeline
+
+- Run `uv run --with 'mcp>=1,<2' tools/realm/studio.py build iven quill` for the two articulated Blender figures. The export joins components at their joint origins and bakes palette values into vertex colors. Each source keeps its separate editable pieces.
+- Run `uv run --with numpy --with pillow tools/realm/surfaces.py` for the six procedural WebP swatches. Surface IDs are the Blender material names in js/r3d/masonry.js.
+- The campaign loads figures as needed. The street and forest share materials. Paving follows the local ground slope. Each verge uses one instanced batch for leaves.

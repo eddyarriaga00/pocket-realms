@@ -1,3 +1,4 @@
+import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {trail,forestScene,forestHit,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
@@ -474,6 +475,9 @@ let pMove = false; function bodyAt(x, y, r) {
 }
 let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
+  if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&P.stats.lostForest.step<9&&
+     P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
+     Math.abs(x-keepers.iven.x*T)<r+5&&Math.abs(y-keepers.iven.z*T)<r+5)return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest)))return true;
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
@@ -568,7 +572,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
+  if (keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
@@ -699,7 +703,8 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-const overlayOpen = () => P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+let keeperOpen=false;
+const overlayOpen = () => keeperOpen || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -906,6 +911,7 @@ function give(item, n, x, y, quiet, batch=false) {
 }
 // Search is a bonus. Existing automatic drops and quest credit stay intact.
 // The records belong to this visit only and never retain a monster's rig.
+let quillFlight=null;
 const remains=[], pickupFX=[];
 function pickupArc(item,source){
   if(SET.reduceMotion || SET.calm || pickupFX.length>=20)return;
@@ -966,6 +972,13 @@ function groundAction(street=false){
     if(useOk(action)){best=action; range=d;}
   }
   if(!street){
+    if(courier(P.stats.lostForest)){
+      range=4*T;
+      for(const q of remains){
+        if(!q.body&&dist(P,q)>=26)offer(q,'Fetch','Quill');
+      }
+      range=26;
+    }
     for(const q of remains)offer(q,'Loot',q.body?'Pockets':'Remains');
     for(const q of deposits())offer(q,'Pick up',ITEM_NAMES[q.item]+' ×'+q.n);
     return best;
@@ -992,8 +1005,11 @@ function scoutStreet(kind){
   fieldRoute(best,best.label+' · '+ITEM_NAMES[kind==='supply'||kind==='food'?best.item:kind],'streetFind');
   return true;
 }
+function salvageReach(q){
+  return courier(P.stats.lostForest)&&!q.body&&remains.includes(q)?4*T:26;
+}
 function collectGround(q,batch=false,part=null){
-  if(lootReach(q)>=26 || G3.indoor)return;
+  if(lootReach(q)>=salvageReach(q) || G3.indoor)return;
   const list=deposits(), index=list.indexOf(q);
   if(index>=0){
     list.splice(index,1); pickupArc(q.item,q);
@@ -1017,7 +1033,11 @@ function collectGround(q,batch=false,part=null){
 }
 function searchLoot(q,batch=false){
   const i=remains.indexOf(q);
-  if(i<0 || lootReach(q)>=26)return;
+  if(i<0 || lootReach(q)>=salvageReach(q))return;
+  if(dist(P,q)>=26){
+    quillFlight={x:q.x/T,z:q.y/T,at:time,floor:FLOOR};
+    float(q.x,q.y-22,'Quill','#abeaff');
+  }
   remains.splice(i,1); pickupArc(q.item,q);
   give(q.item,q.n,q.x,q.y-18,false,batch);
   P.stats.searched=(P.stats.searched||0)+1;
@@ -1458,7 +1478,14 @@ let lastHurtMs = 0;
 // their telegraphs crawl at a quarter speed while you don't, the world greys out, and your counters hit harder
 let pdT = 0, pdCd = 0; const PD_LEN = 1.7; document.body.insertAdjacentHTML('beforeend', '<div id="pdv" aria-hidden="true"></div>');
 function perfectDodge(fx, fy) {
-  if (pdCd > 0 || P.dead || P.car) return; pdT = PD_LEN; pdCd = 3.2; document.body.classList.add('pdodge'); P.iT = Math.max(P.iT, 0.45); P.charge = Math.min(100, P.charge + 14);
+  if (pdCd > 0 || P.dead || P.car) return;
+  const ward=P.stats.lostForest?.iven;
+  if(ward?.won&&!ward.charged){
+    ward.charged=true;
+    float(P.x,P.y-52,'Ward restored','#ffdb89');
+    save();
+  }
+  pdT = PD_LEN; pdCd = 3.2; document.body.classList.add('pdodge'); P.iT = Math.max(P.iT, 0.45); P.charge = Math.min(100, P.charge + 14);
   const c = PARTY.el() ? EL[PARTY.el()].col : '#8ff6ff', a = Math.atan2(P.y - fy, P.x - fx);
   callout = { text: 'PERFECT DODGE', col: '#8ff6ff', life: 1.1, max: 1.1 }; sfx('pdodge'); buzz(40); stop(0.05);
   rings.push({ x: P.x, y: P.y + 2, life: 0.55, max: 0.55, r: 46, col: '#8ff6ff' }); rings.push({ x: P.x, y: P.y + 2, life: 0.8, max: 0.8, r: 70, col: c });
@@ -1475,6 +1502,12 @@ function hurt(n, fx, fy, cause = 'Combat') {
   lastHurtMs = performance.now();
   if (P.dashT > 0.04 && P.iT <= 0 && !P.dead) perfectDodge(fx, fy);
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
+  if(cause==='Monster attack'&&guardReady(P.stats.lostForest)){
+    P.stats.lostForest.iven.charged=false;
+    P.iT=.8;
+    rings.push({x:P.x,y:P.y,life:.55,max:.55,r:34,col:'#ffda81'});
+    float(P.x,P.y-32,'Iven’s ward','#ffe196');sfx('bell');save();return;
+  }
   n = Math.max(1, Math.round(n * ({ warden: 0.75, reaver: 1.2 }[path()] || 1) * PARTY.resoDef()));
   if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
   P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
@@ -2069,6 +2102,13 @@ function useMore(first) { if((first.relay || first.skiff) && P.car)return [{k:'E
   try { for (let n = 0; n < 3; n++) { const a = useAction(); if (!a || USE_SOLO.has(a.k)) break; out.push(a); useSkip.add(useKey(a)); } } finally { useSkip = null; } return out; }
 function useAction() {
   if(!useSkip&&forestActionReady())return {k:trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
+  if(onForestPath()&&!G3.indoor){
+    const id=nearKeeper(P);
+    if(id){
+      const a={k:'Speak',keeper:id,sub:keepers[id].name};
+      if(useOk(a))return a;
+    }
+  }
   if (P.pk?.mode==='zip') return {k:'Zipping'};
   if (KON.inside) return KON.action() || { k: 'Eat' };
   if (SUB.inside) return SUB.action() || { k: 'Eat' };
@@ -2164,9 +2204,22 @@ function useAction() {
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
   return { k: 'Eat' };
 }
+function openKeeper(id){
+  if(keeperOpen)return;
+  releaseControls();keeperOpen=true;paused=true;
+  meetKeeper(id,P.stats.lostForest,save,sfx,()=>{
+    keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+    save(true);useMoreT=0;renderUsePrompt();renderQuest();renderJournal();
+  });
+}
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.keeper){
+    if(keeperOpen||nearKeeper(P)!==a.keeper||G3.indoor)return;
+    openKeeper(a.keeper);
+    return;
+  }
   if(a.forest){
     if(forestActionReady()){
       const f=P.stats.lostForest;
@@ -5361,6 +5414,7 @@ const J_PAGES = {
     const forest=P.stats.lostForest;
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(FLOOR===1&&!forest?.done)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
+    if(forest)h=keeperNotes(forest)+h;
     if(forest)h='<article class="jentry"><h3>Eclipse · The Lost Forest</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
@@ -5409,6 +5463,13 @@ const J_PAGES = {
 };
 function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
 $('#journal').addEventListener('click', e => { const t = e.target;
+  const memory=t.closest('[data-memory]')?.dataset.memory;
+  if(memory==='iven'||memory==='quill'){openKeeper(memory);return;}
+  if(t.closest('[data-courier]')){
+    const owl=P.stats.lostForest?.quill;
+    if(owl?.won){owl.resting=!owl.resting;save(true);renderJournal();sfx('ui');}
+    return;
+  }
   if(t.closest('[data-forest]')){
     if(onForestPath())return;
     if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.college){
@@ -7029,7 +7090,7 @@ function forestJournal(){
   const current=objective(f);
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
   return '<article class="jnow"><small>Eclipse · Age '+f.age+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
-    (f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+    keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
 function chapterShelter(){
@@ -7214,6 +7275,7 @@ const G3 = {
   get footBeat(){return WATCH.officers;},
   get trafficStop(){return !!WATCH.stop;},
   get gentle(){return SET.calm || SET.reduceMotion;},
+  get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
   interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
@@ -7353,7 +7415,7 @@ let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
-  if (started && P.stats.lostForest?.line==null) pollPad();
+  if (started && !keeperOpen && P.stats.lostForest?.line==null) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if (burstCine && started && !paused) { burstTick(frame); time += frame * 0.05; }
@@ -7376,7 +7438,7 @@ function runFrame(now) {
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.
   const atlas = $('#map').classList.contains('open');
-  const covered = atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
+  const covered = keeperOpen || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
   if (qualityDirty || !started || !paused || !covered) {
     coveredSince = 0;
     draw();

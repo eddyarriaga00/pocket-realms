@@ -269,13 +269,17 @@ export async function createR3D(G) {
         vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
         \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         float t1 = texture2D(uTex, vWp.xz * 0.29).r, t2 = texture2D(uTex, vWp.zx * 0.063 + 0.37).r;
-        float steep = smoothstep(0.86, 0.66, normalize(vNw).y) * step(0.12, vWp.y);
+        float steep = (1.0 - smoothstep(0.66, 0.86, normalize(vNw).y)) * step(0.12, vWp.y);
         float band = vWp.y * 1.15 + t2 * 1.4 + sin(vWp.x * 0.35 + vWp.z * 0.27) * 0.35, bf = fract(band);
-        vec3 rk = uRock * (0.74 + t1 * 0.3 + smoothstep(0.0, 0.12, bf) * smoothstep(1.0, 0.7, bf) * 0.2 + step(0.5, fract(band * 0.5)) * 0.07);
+        vec3 rk = uRock * (0.74 + t1 * 0.3 + smoothstep(0.0, 0.12, bf) * (1.0 - smoothstep(0.7, 1.0, bf)) * 0.2 + step(0.5, fract(band * 0.5)) * 0.07);
         float t3 = texture2D(uTex, vWp.xz * 0.021 + 0.11).r, t4 = texture2D(uTex, vWp.xz * 0.9 + 0.5).r, bl = texture2D(uBlade, vWp.xz * 0.62).r, edge = (t1 - 0.5) * 0.7 + (t4 - 0.5) * 0.35;
         // living ground: brushed with short blade strokes, in broad lighter and deeper patches
         vec3 gr = diffuseColor.rgb * (0.8 + bl * 0.42 + t2 * 0.1);
-        gr = mix(gr, gr * vec3(1.06, 1.1, 1.0) + vec3(0.0, 0.025, 0.012), smoothstep(0.5, 0.6, t3)); gr = mix(gr, gr * vec3(0.8, 0.88, 0.94), smoothstep(0.47, 0.36, t3));
+        gr = mix(gr, gr * vec3(1.06, 1.1, 1.0) + vec3(0.0, 0.025, 0.012), smoothstep(0.5, 0.6, t3)); gr = mix(gr, gr * vec3(0.8, 0.88, 0.94), (1.0 - smoothstep(0.36, 0.47, t3)));
+        // Reuse the same terrain samples for silver grass tips and warm
+        // patches of leaf mould. No additional fragment texture reads.
+        gr *= mix(vec3(.78,.84,.87),vec3(1.07,1.06,1.01),smoothstep(.33,.6,t1+edge*.35));
+        gr += vec3(.036,.024,.006)*smoothstep(.54,.69,t4+.28*(t2-.5))*smoothstep(.36,.66,bl);
         // snow: blue hollows and a glitter of ice
         float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
         vec3 snc = diffuseColor.rgb * (0.86 + t1 * 0.14 + (t4 - 0.5) * 0.12 + sin((vWp.x * 0.8 - vWp.z) * 3.2 + t2 * 7.0) * 0.035) * mix(vec3(0.76, 0.84, 1.0), vec3(1.0), smoothstep(0.4, 0.62, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
@@ -301,7 +305,9 @@ export async function createR3D(G) {
         // rock shows on the steep; grass creeps a little way down it
         steep *= smoothstep(-0.25, 0.25, steep - 0.5 + edge * 0.9) ;
         diffuseColor.rgb = mix(gr, rk, clamp(steep, 0.0, 1.0));
-        diffuseColor.rgb *= 1.0 - uWet * (0.14 + 0.16 * max(rd, pz)); // rain soaks the ground, the paths and cobbles most
+        float puddle = smoothstep(.50,.64,t2+t4*.11) * max(rd,pz);
+        diffuseColor.rgb *= 1.0 - uWet * (.14 + .16*max(rd,pz)+.08*puddle);
+        diffuseColor.rgb += vec3(.026,.045,.064) * puddle * uWet; // rain soaks the ground, the paths and cobbles most
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
     // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
     { const lp = [], lc = [], bp = [], vq = (i, j) => j * n1 + i, ceil = (i, j) => Math.min(Ht[vq(i, j)] - 0.45, H[vq(i, j)] + 2.7 + vn(i * 0.7, j * 0.7) * 0.9);
@@ -463,16 +469,19 @@ export async function createR3D(G) {
   }
   // a hand-painted look for the ground: soft blotches and short brush strokes, tiled, multiplied over the land colours at two scales
   let _blade = null;
+  function wrapOffsets(p,r,size){
+    return p<r?[0,size]:p>size-r?[0,-size]:[0];
+  }
   function bladeTex() { // short upright brush strokes, lighter and darker, tiled: the ground reads as grass even where no tuft stands
     if (_blade) return _blade; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rnd(977); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S); x.lineCap = 'round';
     for (let i = 0; i < 2600; i++) { const px = r() * S, py = r() * S, l = 5 + r() * 9, a = (r() - 0.5) * 0.9, lt = r() > 0.42; x.strokeStyle = lt ? `rgba(255,255,255,${0.1 + r() * 0.2})` : `rgba(0,0,0,${0.08 + r() * 0.16})`; x.lineWidth = 1 + r() * 1.6;
-      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.quadraticCurveTo(px + ox + Math.sin(a) * l * 0.4, py + oy - l * 0.5, px + ox + Math.sin(a) * l, py + oy - l); x.stroke(); } }
+      for (const ox of wrapOffsets(px,l+2,S)) for (const oy of wrapOffsets(py,l+2,S)) { x.beginPath(); x.moveTo(px + ox, py + oy); x.quadraticCurveTo(px + ox + Math.sin(a) * l * 0.4, py + oy - l * 0.5, px + ox + Math.sin(a) * l, py + oy - l); x.stroke(); } }
     _blade = new T.CanvasTexture(c); _blade.wrapS = _blade.wrapT = T.RepeatWrapping; _blade.anisotropy = 4; return _blade;
   }
   let _paint = null;
   function paintTex() {
     if (_paint) return _paint; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rnd(4242); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S);
-    const dab = (px, py, w, h, a, col) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.save(); x.translate(px + ox, py + oy); x.rotate(a); x.fillStyle = col; x.beginPath(); x.ellipse(0, 0, w, h, 0, 0, 7); x.fill(); x.restore(); } };
+    const dab = (px, py, w, h, a, col) => { const radius=Math.max(w,h)+1; for (const ox of wrapOffsets(px,radius,S)) for (const oy of wrapOffsets(py,radius,S)) { x.save(); x.translate(px + ox, py + oy); x.rotate(a); x.fillStyle = col; x.beginPath(); x.ellipse(0, 0, w, h, 0, 0, 7); x.fill(); x.restore(); } };
     for (let i = 0; i < 90; i++) dab(r() * S, r() * S, 18 + r() * 30, 12 + r() * 22, r() * 3, r() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)');
     for (let i = 0; i < 1100; i++) dab(r() * S, r() * S, 3 + r() * 7, 0.8 + r() * 1.6, (r() - 0.5) * 1.1, r() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)');
     _paint = new T.CanvasTexture(c); _paint.wrapS = _paint.wrapT = T.RepeatWrapping; _paint.anisotropy = 4; return _paint;
@@ -2107,10 +2116,11 @@ export async function createR3D(G) {
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
-        if (fade > 0 && y > 0.02 && FL !== 2) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+        if (fade > 0 && y > 0.02 && FL !== 2 && !(forestRoad&&!townRoad&&z>201.8&&z<215.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
+        if(forestRoad&&!townRoad&&z>201.8&&z<215.3&&Math.abs(x-440.57)<1.04)continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
@@ -3287,6 +3297,7 @@ export async function createR3D(G) {
     if (bH && bHw === world && world.town && world.town.city) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
+  let keepersDraw,keepersLoading=false;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
   function render() {
@@ -3528,13 +3539,18 @@ export async function createR3D(G) {
     const lensX = camera.position.x, lensZ = camera.position.z;
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
+    if(keepersDraw)keepersDraw(G,dt);
+    else if(!keepersLoading && H && G.P.stats.lostForest?.campaign && G.started){
+      keepersLoading=true;
+      import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy)}).catch(e=>console.warn('Keeper render unavailable',e));
+    }
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
         if(obj.userData.path)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
-        const t=(dx*rayX+dz*rayZ)/rayLen2;
+        const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
-        obj.visible=!(t>-.1 && t<1 && (dx-t*rayX)**2+(dz-t*rayZ)**2<radius*radius);
+        obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         if(obj.userData.blade)obj.userData.blade.visible=G.P.stats.lostForest.step<3;
         if(obj.userData.flame){
           const lit=G.P.stats.lostForest.step>0;

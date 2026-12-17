@@ -82,3 +82,25 @@ body.forestPath #hud #quest:not(.brief) small{display:block}
 @media(max-height:650px){#forestScene:has(button+button) img{height:16dvh}#forestScene button{min-height:44px;font-size:14px}}
 body.beforeSword #hud :is(#hotbar,#bStorm,.art){display:none!important}
 body.forestPath #hud #bStorm:not(.ready){visibility:hidden}
+#keeperBook{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,396px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:18px;border:1px solid #d6a65d;border-radius:18px;color:#fff3d6;background:radial-gradient(ellipse at 90% 0,#344448,transparent 58%),#101523;box-shadow:0 15px 44px #050717a6;text-align:left;font:16px/1.4 Georgia,serif}
+#keeperBook::backdrop{background:#070c18c9}
+#keeperBook header,#keeperBook footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#keeperBook small{letter-spacing:.14em;font:700 11px system-ui;text-transform:uppercase;color:#f0c382}
+#keeperBook h2{font:normal clamp(23px,6.4vw,30px)/1.12 Georgia,serif;margin:6px 0 12px}
+#keeperBook p{margin:10px 0 14px}
+#keeperBook p[role=status]{font:500 14px/1.35 system-ui;color:#adede7;min-height:2.7em}
+#keeperBook button{border:1px solid #a78e626e;background:#253347;color:#fff2d9;border-radius:10px;font:650 14px system-ui;min-height:44px;touch-action:manipulation;padding:5px}
+#keeperBook button:focus-visible{outline:3px solid #8de6eb;outline-offset:1px}
+#keeperBook header button{width:44px;font-size:22px}
+#keeperBook footer button{flex:1}
+#keeperBook footer button:last-child{background:#ffe1a4;color:#291c19}
+#keeperBook section{display:grid;gap:6px}
+#keeperBook .seals{grid-template-columns:repeat(3,1fr)}
+#keeperBook .seals svg{display:block;margin:6px auto;width:36px;height:36px;stroke:#87f2ed;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#keeperBook .flight{grid-template-columns:repeat(4,minmax(0,1fr))}
+#keeperBook .flight button{font-size:13px;min-height:clamp(44px,6.6dvh,60px)}
+#keeperBook .flight button:disabled{background:#0c101a;color:#8894a6}
+#keeperBook .flight .here{background:#95eee2;color:#142f38}
+#keeperBook .flight .past{background:#155656;color:#abf7e8}
+#keeperBook .flight .goal{color:#ffda94;border-color:#edc078}
+@media(max-height:650px){#keeperBook{padding:12px;font-size:15px;max-height:95dvh}#keeperBook p{margin:7px 0}#keeperBook h2{margin:2px 0}}

@@ -6,7 +6,7 @@ from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 
 root=Path(__file__).resolve().parents[2]
-assets=('cottage','beacon','oath','post','arlen','infirmary','font','college')
+assets=('cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill')
 server=FastMCP('Eclipse Atelier')
 
 @server.tool()
@@ -15,7 +15,7 @@ def render_realm(asset:str)->str:
     if asset not in assets:
         raise ValueError('Expected '+', '.join(assets))
     result=subprocess.run(['blender','-b','--factory-startup','--python-exit-code','1','-P',
-         'tools/realm/model.py','--',asset],cwd=root,capture_output=True,text=True,timeout=480)
+         'tools/realm/keepers.py' if asset in ('iven','quill') else 'tools/realm/model.py','--',asset],cwd=root,capture_output=True,text=True,timeout=480)
     if result.returncode:
         raise RuntimeError((result.stdout+result.stderr)[-1200:])
     target=root/'models/eclipse'/(asset+'.glb')

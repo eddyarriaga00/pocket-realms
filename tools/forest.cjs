@@ -115,6 +115,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
  await p.tap('#quest');await p.tap('[data-j=story]');
  assert.match(await p.innerText('#jBody'),/A Name in the Register/);
  await shot('arrival');
+ for(const id of ['iven','quill']){
+   await p.tap('[data-memory='+id+']');
+   await p.waitForSelector('#keeperBook[open]');
+   await p.tap('#keeperBook header button');
+   assert.ok((await state())[2].college);
+   assert.equal(await p.locator('#journal.open').count(),1);
+ }
+ await p.tap('#jClose');
+ assert.equal((await state())[3],false);
  assert.deepEqual(errors,[]);
  console.log('Forest chapter passed',f.rescue);
  }finally{await b.close()}
