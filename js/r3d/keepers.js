@@ -5,7 +5,10 @@ import {keepers,visitor,courier,guardReady} from '../eclipse/keepers.js';
 
 // Each Blender part has its origin at its joint. Only one instance of a
 // speaker ever exists, including when Quill leaves the street to follow.
-export function cast(scene,ground){
+export function cast(scene,ground,glowTex){
+  const shade=new T.Mesh(new T.PlaneGeometry(.73,.49).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:glowTex,color:0x170f2a,transparent:true,depthWrite:false}));
+  shade.visible=false;scene.add(shade);
   let drawBreach,hopAt,homeAt;
   function hare(f,t,gentle){
     if(f.step>1||f.step===1&&f.seen?.measure)return;
@@ -36,6 +39,8 @@ export function cast(scene,ground){
     }
     root.visible=true;
     root.position.set(x,ground(x*16,z*16)+.035+lift,z);
+    shade.visible=true;shade.position.set(x,ground(x*16,z*16)+.054,z);
+    shade.material.opacity=.65-lift*1.65;
     root.rotation.y=turn;
     bones.HareHead.rotation.y=gentle?0:.19*Math.sin(3*t);
     bones.HareHead.rotation.x=gentle?0:.055*Math.sin(t*5)+lift*.45;
@@ -123,7 +128,7 @@ export function cast(scene,ground){
     if(!drawBreach&&f?.edition===1&&!f.done)drawBreach=breach(scene,ground);
     if(drawBreach)drawBreach(G);
     for(const r of figures.values())if(r.root)r.root.visible=false;
-    circle.visible=mark.visible=false;
+    shade.visible=circle.visible=mark.visible=false;
     if(!G.started||G.indoor||P.dead||P.car||P.riding||P.swim||!f?.campaign){
       lastX=undefined;return;
     }

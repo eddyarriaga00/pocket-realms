@@ -111,7 +111,10 @@ function paving(terrain,city,kit,frost){
   const tiles=new T.InstancedMesh(geo,new T.MeshStandardMaterial({
     roughness:city ? .78:.96,vertexColors:!!kit,map:swatch(city?'flags':'lichen')
   }),columns*rows+(city?0:Object.keys(stations).length*3));
-  if(!city)snowcap(tiles.material,frost,.87);
+  if(!city){
+    snowcap(tiles.material,frost,.87);
+    tiles.material.roughness=.66;weatherStone(tiles.material);
+  }
   tiles.name=name;
   tiles.receiveShadow=true;
   const group=new T.Group();
@@ -134,15 +137,21 @@ function paving(terrain,city,kit,frost){
     stone.updateMatrix();tiles.setMatrixAt(n,stone.matrix);
     tiles.setColorAt(n,color.set(tint).multiplyScalar(shade));
   }
-  const palette=city?[0xcbbcac,0xbeb7b6,0xc9b6aa,0xbfb2af]:[0xa2a693,0xb59e82,0x979487,0x999e87,0x9b9189];
+  const palette=city?[0xcbbcac,0xbeb7b6,0xc9b6aa,0xbfb2af]:[0xaebebb,0xc5b6aa,0x9cacc2,0x9dafaa,0xb8aec0];
   for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
     const n=j*columns+i,v=Math.sin(n*792.41);
     const x=(city?416.5:440.5)+(i-(columns-1)/2)*.68+(j%2)*(city ? .17:.14);
     const z=(city?192.6:202)+j*.51;
     const edge=city&&(i===0||i===columns-1);
     const tint=edge?0x687486:palette[(n*7+j*3+Math.round(v+1))%palette.length];
-    set(n,x,z,city ? .657:.66+v*.012,city ? .49:.456+v*.025,
-        v*(city ? .009:.072)+(n%2)*Math.PI,tint,.89+v*.11);
+    if(!city){
+      // Irregular, shaded shoulders around a worn strip down the middle.
+      const edgeLight=i===1?1.22:.89+.19*Math.cos(j*1.37);
+      const opening=.98+.12*Math.cos(j*.52)+.08*Math.sin(j*1.97+i*2);
+      set(n,x,z,.66+v*.012,.456+v*.025,v*.072+(n%2)*Math.PI,tint,edgeLight*opening);
+      continue;
+    }
+    set(n,x,z,.657,.49,v*.009+(n%2)*Math.PI,tint,.89+v*.11);
     if(stars&&i===3&&j%5===2){
       stone.scale.setScalar(1);stone.updateMatrix();
       stars.setMatrixAt(Math.floor(j/5),stone.matrix);
@@ -446,8 +455,9 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     snowcap(firs,frost,.85);
     for(const side of ['Western firs','Eastern firs'])valley.getObjectByName(side).material=firs;
     const bank=lanternBank(terrain);
-    border.add(bank);
+    const beams=canopyLight(terrain);border.add(bank,beams);
     path.userData.tracks=(P,f,t,gentle)=>{
+      beams.userData.phase(f);
       if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);
       else bank.visible=false;
       petals.visible=frost.value<.49;
@@ -529,4 +539,96 @@ function lanternBank(ground){
     swarm.instanceMatrix.needsUpdate=true;
   };
   return bank;
+}
+
+// A small tiling mask shared by the temporary and finished paving. The
+// red channel describes canopy gaps, the green channel stone fractures.
+let bankMask;
+function stoneMask(){
+  if(bankMask)return bankMask;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  let seed=4827;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  ctx.fillStyle='#22ff00';ctx.fillRect(0,0,512,512);
+  const spot=document.createElement('canvas');spot.width=spot.height=64;
+  const pen=spot.getContext('2d'),glow=pen.createRadialGradient(32,32,1,32,32,32);
+  glow.addColorStop(0,'#ffff00');glow.addColorStop(.44,'#ffff0090');glow.addColorStop(1,'#ffff0000');
+  pen.fillStyle=glow;pen.fillRect(0,0,64,64);
+  for(let i=0;i<28;i++){
+    const x=512*rand(),y=512*rand();
+    for(let j=0;j<14;j++){
+      const a=x+rand()*98-49,b=y+rand()*84-42,w=12+rand()*63;
+      for(let u=a+w>512?-512:0;u<=512;u+=512)for(let v=b+w*.71>512?-512:0;v<=512;v+=512)
+        if(a+u<512&&b+v<512)ctx.drawImage(spot,a+u,b+v,w,w*.71);
+    }
+  }
+  ctx.strokeStyle='#174019bf';ctx.lineWidth=1.1;
+  for(let j=0;j<34;j++){
+    let x=rand()*420+46,y=rand()*420+46,a=rand()*6.28;
+    ctx.beginPath();ctx.moveTo(x,y);
+    for(let k=0;k<9;k++){
+      const angle=a+rand()*1.9-.95;
+      x+=Math.cos(angle)*5;y+=Math.sin(angle)*5;
+      ctx.lineTo(x,y);
+      if(k===4){ctx.lineTo(x+7*Math.sin(angle),y-7*Math.cos(angle));ctx.moveTo(x,y)}
+    }
+    ctx.stroke();
+  }
+  bankMask=new T.CanvasTexture(canvas);
+  bankMask.wrapS=bankMask.wrapT=T.RepeatWrapping;
+  return bankMask;
+}
+
+function weatherStone(mat){
+  const snow=mat.onBeforeCompile,mask=stoneMask();
+  mat.customProgramCacheKey=()=>'keeper-fieldstone-1';
+  mat.onBeforeCompile=s=>{
+    snow(s);
+    s.uniforms.uCanopy={value:mask};
+    s.vertexShader='varying vec2 vBank;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vBank=(instanceMatrix*vec4(position,1.)).xz-vec2(440.,210.);`);
+    s.fragmentShader='varying vec2 vBank; uniform sampler2D uCanopy;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 marks=texture2D(uCanopy,vBank*.29).rg;
+      vec2 bevel=abs(vMapUv-.5)*2.;
+      float edge=smoothstep(.73,1.,max(bevel.x,bevel.y)+.12*marks.r);
+      float moss=edge*smoothstep(.36,1.06,abs(vBank.x-.5));
+      diffuseColor.rgb*=mix(vec3(.65,.78,.91),vec3(1.48,1.32,1.05),marks.r);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.38,.47,.61),edge*.78);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.125,.073),moss*.64);
+      diffuseColor.rgb*=marks.g;`);
+  };
+}
+
+// A few soft shafts in the gaps between the trees. All shafts share the
+// same geometry and fade out at both ends and as the camera approaches.
+function canopyLight(terrain){
+  const geo=new T.BufferGeometry(),pos=[],uv=[],indices=[];
+  for(const [x,z,w] of [[439.2,213.24,.4],[440.44,212.19,.69],[441.49,211.8,.21],
+    [441.37,208.75,.67],[440.12,208.6,.21],[440.54,205.67,.52],[439.32,205.92,.24]]){
+    const y=terrain(x*16,z*16),i=pos.length/3;
+    pos.push(x-w,y,z,x+w,y,z,x-3.2-w*.38,y+5,z-1.2,x-3.2+w*.38,y+5,z-1.2);
+    uv.push(0,0,1,0,0,1,1,1);indices.push(i,i+1,i+2,i+1,i+3,i+2);
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
+  const tint={value:new T.Color()};
+  const mat=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,
+    blending:T.AdditiveBlending,uniforms:{tint},
+    vertexShader:`varying vec2 st;varying float fade;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+        fade=smoothstep(1.5,4.,-p.z)*(1.-smoothstep(11.,21.,-p.z));
+        st=uv;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying vec2 st;varying float fade;uniform vec3 tint;
+      void main(){float w=1.-abs(2.*st.x-1.);
+        float beam=w*w*smoothstep(0.,.18,st.y)*(1.-smoothstep(.64,1.,st.y));
+        gl_FragColor=vec4(tint,.12*beam*fade);}`});
+  mat.forceSinglePass=true;
+  const rays=new T.Mesh(geo,mat);rays.name='Canopy light';
+  rays.userData.phase=f=>{rays.visible=f.edition===1&&f.step<=2&&!f.done;
+    tint.value.setHex(f.step===1?0xaabfff:0xffd2a1)};
+  return rays;
 }

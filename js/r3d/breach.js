@@ -73,24 +73,61 @@ export function breach(scene,ground){
     new T.Vector3(.142,.02,-.215),new T.Vector3(-.22,.032,-.179),new T.Vector3(-.33,.018,.04),
     new T.Vector3(-.18,.029,.25),new T.Vector3(.118,.022,.285),new T.Vector3(.32,.036,.075)
   ]);
-  mesh(new T.TubeGeometry(wire,38,.015,5,false),0xffb655,trap);
+  // Bake a narrow polished ridge and tarnished underside into the wire.
+  const copper=new T.TubeGeometry(wire,64,.0105,8,false);
+  const normals=copper.attributes.normal,patina=[],metal=new T.Color();
+  const copperMid=new T.Color(0xe48343),glint=new T.Color(0xffefb2);
+  for(let i=0;i<normals.count;i++){
+    const shine=Math.max(0,normals.getY(i)*.85+normals.getZ(i)*.52);
+    metal.set(0x87351e).lerp(copperMid,shine)
+      .lerp(glint,shine**12);
+    metal.multiplyScalar(.9+.1*Math.cos(Math.floor(i/9)*.81)).toArray(patina,i*3);
+  }
+  copper.setAttribute('color',new T.Float32BufferAttribute(patina,3));
+  trap.add(new T.Mesh(copper,new T.MeshBasicMaterial({vertexColors:true})));
   const ribbon=mesh(new T.BoxGeometry(.114,.21,.051),0xc33447,trap);
   ribbon.position.set(.87,.255,.116);ribbon.rotation.z=.57;
-  const rime=new T.InstancedMesh(shard,new T.MeshLambertMaterial(),96);
+  // Keep the ash geometry separate. Ice graduates from ink to bright tips.
+  const ice=shard.clone(),facets=[],vertex=ice.attributes.position;
+  for(let i=0;i<vertex.count;i++){
+    const tip=Math.max(0,vertex.getY(i));
+    facets.push(.045+.955*tip,.025+.975*tip,.12+.88*tip);
+  }
+  ice.setAttribute('color',new T.Float32BufferAttribute(facets,3));
+  const rime=new T.InstancedMesh(ice,new T.MeshLambertMaterial({vertexColors:true}),96);
+  const veins=[];
+  function vein(x,y,z,u,h,v,w){
+    const dx=v-z,dz=x-u,k=w/Math.hypot(dx,dz);
+    veins.push(x-dx*k,y,z-dz*k,x+dx*k,y,z+dz*k,u,h,v);
+  }
+  let last;
   rime.name='Black frost';root.add(rime);
   const tint=new T.Color();
   for(let i=0;i<24;i++){
     const v=i/23,x=440.87+.23*Math.sin(v*7)-v*.96,z=212.26-2.32*v;
     const y=ground(x*16,z*16)+.029;
+    const a=x+.038+.048*Math.sin(i*7),b=y+.052;
+    if(last){
+      vein(a,b,z,...last,.014);
+      vein(...last,a,b,z,.007);
+      const side=i%2?1:-1;
+      vein(a,b,z,a+side*(.12+.09*Math.sin(i*5)**2),y+.029,z-.08,.009);
+    }
+    last=[a,b,z];
     for(let j=0;j<4;j++){
       const h=.032+.095*Math.sin(i*11+j*4)**2;
       mote.position.set(x+j*.043+.046*Math.sin(i*7),y+.029,z+.052*Math.sin(i+j));
-      mote.scale.set(j?.034:.131,j?h:.023,j?.046:.127);
-      mote.rotation.set(j?.25:0,i*.36,j?.523-j*.461:0);
+      mote.scale.set(j?.027:.1,j?h:.019,j?.031:.103);
+      mote.rotation.set(j?.41*Math.cos(i):0,i*.36,j?.82-j*.51:0);
       mote.updateMatrix();rime.setMatrixAt(i*4+j,mote.matrix);
-      rime.setColorAt(i*4+j,tint.set([0x211c39,0x62559b,0x1a1431,0x9ab7ee][j]));
+      rime.setColorAt(i*4+j,tint.set([0x251a45,0x8f82ef,0x393876,0x8efaff][j]));
     }
   }
+  const seamGeo=new T.BufferGeometry();
+  seamGeo.setAttribute('position',new T.Float32BufferAttribute(veins,3));
+  const seam=mesh(seamGeo,0x94eaff);
+  seam.material.transparent=true;seam.material.depthWrite=false;
+  seam.material.forceSinglePass=true;
   return G=>{
     const {P}=G,f=P.stats.lostForest;
     root.visible=!!(G.started&&!G.indoor&&!P.dead&&f?.edition===1&&!f.done&&G.FLOOR===1);
@@ -99,6 +136,8 @@ export function breach(scene,ground){
     const s=passage(f),x=P.x/16,z=P.y/16;
     trap.visible=f.step===0&&!f.seen?.snare;
     rime.visible=trap.visible||(f.step===0&&f.seen?.snare==='track');
+    seam.visible=rime.visible;
+    if(seam.visible)seam.material.opacity=.76+.16*Math.sin(2.2*t);
     beacon.visible=loop.visible=!!s&&!G.inspect;
     if(s&&!G.inspect){
       const y=ground(s.x,s.y);

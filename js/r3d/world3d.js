@@ -3360,9 +3360,9 @@ export async function createR3D(G) {
   contacts.count=0;
   scene.add(contacts);
   const contactMatrix=new T.Matrix4();
-  function groundPeople() {
+  function groundPeople(woodland) {
     contacts.count=0;
-    if (!cityG || G.indoor) return;
+    if ((!cityG&&!woodland) || G.indoor) return;
     for(const {ch} of chars.values()) {
       if (!ch.root.visible || !ch.root.parent) continue;
       const p=ch.root.position;
@@ -3371,6 +3371,14 @@ export async function createR3D(G) {
         contactMatrix.makeScale(.78,1,.56).setPosition(p.x,p.y+.015,p.z);
         contacts.setMatrixAt(contacts.count++,contactMatrix);
         if (contacts.count===contacts.instanceMatrix.count) break;
+        continue;
+      }
+      if(woodland){
+        const y=gy(p.x*TS,p.z*TS);
+        if(Math.abs(p.y-y)>.14)continue;
+        contactMatrix.makeScale(.86,1,.56).setPosition(p.x,y+.053,p.z);
+        contacts.setMatrixAt(contacts.count++,contactMatrix);
+        if(contacts.count===contacts.instanceMatrix.count)break;
         continue;
       }
       const tile=Math.floor(p.z)*N+Math.floor(p.x);
@@ -3474,6 +3482,7 @@ export async function createR3D(G) {
     // Warm the boss while the player reads the cottage scene. Saved games
     // may resume directly in combat. Scenery never waits on this request.
     const chapter=G.P.stats.lostForest;
+    const woodland=G.started&&clearing.visible&&chapter?.edition===1&&!chapter.done&&!chapter.away&&chapter.step<=2;
     if(clearing.visible&&chapter?.step>=6&&chapter.step<=7&&!rimeFactory)warmRime();
     if(clearing.visible&&chapter?.step>=2&&chapter.step<=3&&!chapter.defeated&&
        !boundFactory&&!boundPending&&performance.now()>boundRetry){
@@ -3689,6 +3698,7 @@ export async function createR3D(G) {
       sunDir.set(Math.cos(phase)*.85, .3 + Math.sin(phase)*.85, .5).normalize();
       if (daylight < 1) sunDir.lerp(moonDir, 1-daylight).normalize();
     } else sunDir.copy(moonDir);
+    if(woodland)sunDir.set(-.62,.74,-.34).normalize();
     followSun();
     sC(sun.color, .55 + ar*.45, .5 + ag*.48, .45 + ab*.5);
     sun.color.lerp(moonLight, 1-daylight);
@@ -3710,12 +3720,28 @@ export async function createR3D(G) {
       cTop.lerp(colOf('#101941'), dusk*.83);
       cHor.lerp(colOf('#4b447a'), dusk*.79);
     }
+    if(woodland){
+      // Dusk at the snare, moonrise at the bell, first light on the run back.
+      const dawn=chapter.step===2,blue=chapter.step===1;
+      cTop.set(dawn?0x414788:blue?0x141b54:0x28235e);
+      cHor.set(dawn?0xffb296:blue?0x9478bc:0xff9288);
+      hemi.color.set(dawn?0xc9d8ff:blue?0x90bafa:0x9ec3fa);
+      hemi.groundColor.set(dawn?0xa27782:blue?0x6b568f:0x866287);
+      hemi.intensity=blue?1.65:1.83;
+      sun.color.set(dawn?0xffdeb1:blue?0xb9dfff:0xffc999);
+      sun.intensity=(blue?1.45:1.87)*(1-.45*(cl.intensity||0));
+    }
     if(frost.value){
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
     }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
+    if(woodland&&!cl.blizzard){
+      scene.fog.color.set(chapter.step===2?0xbb91b5:chapter.step===1?0x655d9c:0x936d9d);
+      scene.fog.near=6.2;
+      scene.fog.far=44;
+    }
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45); if (farMesh) farMesh.visible = !(G.home || G.kon || G.room || G.sub);
@@ -3763,7 +3789,7 @@ export async function createR3D(G) {
     if(keepersDraw)keepersDraw(G,dt);
     else if(!keepersLoading && H && G.P.stats.lostForest?.campaign && G.started){
       keepersLoading=true;
-      import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy)}).catch(e=>console.warn('Keeper render unavailable',e));
+      import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy,glowTex)}).catch(e=>console.warn('Keeper render unavailable',e));
     }
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
@@ -3790,7 +3816,7 @@ export async function createR3D(G) {
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle);
         if(obj.visible&&obj.userData.firelight){
           const warmth=G.gentle?1:1+.033*Math.sin(t*3.2);
-          lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(.65+nightK*3.4),5.8);
+          lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(woodland?6.6:.65+nightK*3.4),5.8);
         }
         if(obj.userData.blade){
           obj.userData.blade.visible=chapter.step<3;
@@ -3848,13 +3874,16 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
-    people(dt, t); groundPeople(); creatures(dt, t);
+    people(dt, t); groundPeople(woodland); creatures(dt, t);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);
     for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
+    if(woodland&&chapter.step===0){
+      lightAt(441.12,gy(440.5*TS,212.5*TS)+1.08,212.28,'#76dfff',1.46,3.7);
+    }
     if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
