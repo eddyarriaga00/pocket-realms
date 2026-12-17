@@ -67,7 +67,8 @@ const worker=readFileSync(require.resolve('../sw.js'),'utf8');
           assert.deepEqual(await get('js/missing.js'),[404,'unavailable']);
           assert.equal(attempts,1);
           failing='';
-          const cast=['models/eclipse/cottage.glb','models/eclipse/beacon.glb','models/eclipse/post.glb','models/eclipse/knight.glb','models/eclipse/oath.glb','icons/eclipse/age-12-3.webp','icons/eclipse/age-12-3-face.webp'];
+          const cast=['models/eclipse/arlen.glb','models/eclipse/college.glb','models/eclipse/infirmary.glb',
+            'models/eclipse/cottage.glb','models/eclipse/beacon.glb','models/eclipse/post.glb','models/eclipse/knight.glb','models/eclipse/oath.glb','icons/eclipse/age-12-3.webp','icons/eclipse/age-12-3-face.webp'];
           await page.evaluate(async paths=>{
             const assets=await caches.open('pocketrealms-assets-v1');
             for(const path of paths)await assets.put(path,new Response('old'));
