@@ -1965,7 +1965,12 @@ export async function createR3D(G) {
     uploadPlantAttribute(mesh.instanceMatrix, count);
     if (mesh.instanceColor) uploadPlantAttribute(mesh.instanceColor, count);
   }
+  // Collect nearby live crowns in the existing visible-cell traversal.
+  // x, z, scale, stable phase, crown height and distance fade.
+  const cherryStride=6, cherrySources=new Float32Array(32*cherryStride);
+  let cherryEnd=0;
   function fillNature() {
+    cherryEnd=0;
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; A.gn = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
@@ -1982,7 +1987,17 @@ export async function createR3D(G) {
         else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
         else if (o.type === 'bush') key = o.berries ? 'bushB' : 'bush'; else continue;
         const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? (o.oak ? 0.8 : 0.7) + hs * 0.4 : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.7 + hs * 0.7;
-        D.position.set(x, hRaw(x, z) - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
+        const ground=hRaw(x,z);
+        if(tree && o.kind==='blossom' && !o.charred && FL===1 && cityK<=.3 &&
+           (x-pcx)**2+(z-pcz)**2<81 && cherryEnd<cherrySources.length){
+          cherrySources[cherryEnd++]=x;
+          cherrySources[cherryEnd++]=z;
+          cherrySources[cherryEnd++]=s;
+          cherrySources[cherryEnd++]=hs;
+          cherrySources[cherryEnd++]=ground+3.8*s;
+          cherryEnd++; // fade is refreshed in effects each frame
+        }
+        D.position.set(x, ground - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
         let ghost = false;
         if (tree && A.g) {
           const ox = x - cx, oz = z - cz;
@@ -2751,18 +2766,48 @@ export async function createR3D(G) {
     // forecast doesn't switch every petal on or off in the same frame.
     // Fade before the city boundary so the whole swarm never pops out
     // together when a car crosses into the countryside.
-    const fringe = clamp((cityK - .3) * 5);
+    // A village cherry can shed alongside Frostfest flakes, but not in a
+    // blizzard or on the frozen highlands. Keep the same city particle budget.
+    const grove=cherryEnd>0 && cityK<=.3 && tile!==SNOW && !cl.blizzard;
+    const fringe = clamp((grove ? .3-cityK : cityK-.3) * 5);
     pU.petalOpacity.value = fringe * fringe * (3 - 2 * fringe) * (1 - clamp(rainK / .36));
     if (mode) { const cnt = mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
-    else if (cityK > 0.3 && FL === 1 && pU.petalOpacity.value > 0 && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
+    if ((!mode || grove) && FL === 1 && pU.petalOpacity.value > 0 && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
       const step=G.streetPaused?0:dt*(G.gentle ? .32 : 1);
       blossomTime+=step;
       const b=blossomTime, gust=Math.pow(.5+.5*Math.sin(b*.63),4);
       const drift=.4+.56*gust;
       const dx=drift*streetWind.x, dz=drift*streetWind.y;
-      for (let i=0;i<(G.gentle?42:110);i++) {
+      if(grove){
+        // Tree-local trajectories avoid dragging particles behind the car.
+        // Fade each petal in under the canopy and out at terrain height.
+        for(let i=0;i<cherryEnd;i+=cherryStride){
+          const d2=(cherrySources[i]-tgt.x)**2+(cherrySources[i+1]-tgt.z)**2;
+          cherrySources[i+5]=clamp((64-d2)/28);
+        }
+        // Take one petal from every tree before the next pass. Dense
+        // groves share the budget even when facing the last grid row.
+        let left=G.gentle?42:110;
+        for(let j=0;j<(G.gentle?3:8) && left>0;j++){
+          for(let i=0;i<cherryEnd && left>0;i+=cherryStride){
+            const fade=cherrySources[i+5];
+            if(!fade)continue;
+            const x=cherrySources[i],z=cherrySources[i+1],s=cherrySources[i+2];
+            const seed=cherrySources[i+3],top=cherrySources[i+4];
+            const phase=seed*6.283+j*2.4, age=(seed+j*.381966+b*(.15+.01*(j%4)))%1;
+            const swing=phase+b*1.25, travel=age*1.2;
+            const px=x+Math.cos(phase)*s+dx*travel+.28*Math.sin(swing);
+            const pz=z+Math.sin(phase)*s+dz*travel+.23*Math.cos(swing);
+            const floor=hRaw(px,pz), y=top+(floor-top)*age;
+            if(y<=floor)continue;
+            const scale=fade*Math.min(1,age*8,(1-age)*8);
+            left--;
+            put(px,y,pz,petalColors[j%3],-scale*(.15+.06*Math.abs(Math.sin(swing))),swing*(j%2?1:-1));
+          }
+        }
+      }else for (let i=0;i<(G.gentle?42:110);i++) {
         const w=petals[i], phase=b*(.85+.12*(i%6))+w.p;
         w.y-=(.42+.045*(i%7)-.24*gust*Math.sin(phase))*step;
         w.x+=(dx+.4*Math.sin(phase))*step;

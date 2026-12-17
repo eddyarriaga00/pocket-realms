@@ -17,7 +17,9 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('#talk.open');
  if(await p.isVisible('#cineSkip'))await p.tap('#cineSkip');
  await p.tap('[data-talk=accept]');
- await p.waitForTimeout(750);if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'));
+ if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
+ await p.waitForFunction(()=>!__game.G3.streetPaused);
  await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
  const tree=await p.evaluate(()=>{
    const {P,G3,blocked}=__game, {cam}=__r3;
@@ -232,6 +234,40 @@ const assert=require('node:assert/strict');
  });
  console.log('City fringe',fringe);
  for(const [i,want] of [1,.5,0,.5,1].entries())assert.ok(Math.abs(fringe[i]-want)<.08);
+ // A single village cherry should shed locally, then stop when felled.
+ const grove=await p.evaluate(async()=>{
+   const {P,G3}=__game, h=G3.world.town.hamlets[0];
+   const tree=G3.world.objects.find(o=>o.kind==='blossom' && !o.gone && !o.down &&
+     Math.hypot(o.x/16-h.i,o.y/16-h.j)<7);
+   const x=tree.x/16,z=tree.y/16;
+   P.x=tree.x;P.y=tree.y-35;
+   __r3.cam.yaw=Math.PI;__r3.cam.pitch=.12;__r3.zoom(6);
+   let points;
+   __r3.scene.traverse(m=>{if(m.isPoints && m.geometry.attributes.spin)points=m});
+   const sample=async frames=>{
+     for(let i=0;i<frames;i++)await new Promise(requestAnimationFrame);
+     const g=points.geometry,{position,sz}=g.attributes;
+     let count=0,radius=0,sum=0;
+     for(let i=0;i<g.drawRange.count;i++)if(sz.getX(i)<0){
+       count++;sum+=position.getY(i);
+       radius=Math.max(radius,Math.hypot(position.getX(i)-x,position.getZ(i)-z));
+     }
+     return {count,radius,sum,alpha:points.material.uniforms.petalOpacity.value};
+   };
+   const first=await sample(55),next=await sample(8);
+   tree.down=true;
+   const stump=await sample(6);
+   tree.down=false;
+   const restored=await sample(8);
+   return {first,next,stump,restored};
+ });
+ console.log('Village cherry',grove);
+ await p.screenshot({path:'/tmp/sakura-village.png'});
+ assert.equal(grove.first.count,compact?3:8);
+ assert.ok(grove.first.alpha>.9 && grove.first.radius<4);
+ assert.notEqual(grove.first.sum,grove.next.sum);
+ assert.equal(grove.stump.count,0);
+ assert.equal(grove.restored.count,grove.first.count);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
