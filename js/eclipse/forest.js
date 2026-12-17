@@ -22,7 +22,12 @@ export function wardClutter(o){
   return o.x>=409*16 && o.x<=424*16 && o.y>=187*16 && o.y<=211*16 &&
     (o.type==='rock'||o.type==='tree'||o.type==='bush');
 }
-export function forestHit(x,y,r,city=false){
+// Keep the handcart on the west verge, clear of both exam routes.
+export const lastCart={x:413.74,z:201.15,w:.76,d:1.58};
+export const onPractical=f=>f?.edition===1&&f.step===19&&inWard(f)&&!f.away;
+export function forestHit(x,y,r,city=false,chapter){
+  if(city&&onPractical(chapter)&&Math.abs(x-lastCart.x)<lastCart.w+r&&
+     Math.abs(y-lastCart.z)<lastCart.d+r)return true;
   for(const [name,u,v,w,h] of city?borough:landmarks){
     if(Math.abs(x-u)<w+r && Math.abs(y-v)<h+r)return true;
     if(name==='oath'&&Math.abs(Math.abs(x-u)-1.3)<.07+r&&Math.abs(y-v)<.07+r)return true;

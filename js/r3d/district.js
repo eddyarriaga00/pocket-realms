@@ -1,3 +1,4 @@
+import {lastCart} from '../eclipse/forest.js';
 import * as T from 'three';
 
 // The perimeter lies beyond the playable ward. Build each side as a single
@@ -43,6 +44,14 @@ export function district(terrain,city){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   if(city){
     const lamps=[];
+    // Cull a facade and its windows together when the orbit camera
+    // moves behind it. Other streets stay visible across the lane.
+    function facade(name,edge){
+      batch(name).userData.edge=edge;
+      for(const pane of lamps)block(...pane);
+      batch(name+' lights',light).userData.edge=edge;
+      lamps.length=0;
+    }
     const slate=[0x38496a,0x57394c,0x48527a,0x734137];
     for(const side of [-1,1]){
       for(let j=0;j<6;j++){
@@ -79,7 +88,7 @@ export function district(terrain,city){
           block(front-side*1.16,y+2.11,at,.08,.23,.48,col);
         }
       }
-      batch(side<0?'Weavers’ row':'Apothecaries’ row');
+      facade(side<0?'Weavers’ row':'Apothecaries’ row',side<0?'west':'east');
     }
     // Bell towers and a second roofline behind the examination hall.
     for(const x of [409,413,420,424]){
@@ -90,7 +99,7 @@ export function district(terrain,city){
       block(x,y+h+4.8,z,.11,.94,.11,0xe4bd79);
       for(const dx of [-.65,0,.65])lamps.push([x+dx,y+h-2.5,z+1.53,.34,1.89,.08,0xffd88d]);
     }
-    batch('Aetheris bell towers');
+    facade('Aetheris bell towers','north');
     // An open gate frames the southern road and the exam cart.
     const y=ground(416.5,211);
     for(const x of [412.9,420.1]){
@@ -110,9 +119,44 @@ export function district(terrain,city){
       lamps.push([x+side*.52,y+2.49,209.4,.21,.47,.13,0xffab52]);
     }
     block(416.5,y+3.94,209.95,.56,.98,.25,0xb7a58b,.81,.25);
-    batch('South gate');
-    for(const pane of lamps)block(...pane);
-    batch('Windows at dusk',light);
+    facade('South gate','south');
+
+    // The practical exam's two-wheel handcart. Rim faces and spokes
+    // share the same draw as the slatted bed, mirror and tied bundles.
+    const {x:cx,z:cz}=lastCart,cy=ground(cx,cz)+.04;
+    const oak=0x955532,iron=0x443744,brass=0xe5ae57;
+    block(cx,cy+.42,cz,1.42,.1,.11,iron);
+    block(cx,cy+.53,cz,1.1,.11,1.74,oak);
+    for(const side of [-1,1]){
+      const wx=cx+side*.646;
+      const rim=(angle,r,offset=0)=>[wx+offset,cy+.47+r*Math.cos(angle),cz+r*Math.sin(angle)];
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8,b=a+Math.PI/8;
+        face(rim(a,.47,-.055),rim(a,.47,.055),rim(b,.47,.055),rim(b,.47,-.055),iron);
+        for(const d of [-.055,.055])face(rim(a,.47,d),rim(b,.47,d),rim(b,.39,d),rim(a,.39,d),oak);
+        if(i%2===0)face(rim(a-.23,.07),rim(a+.23,.07),rim(a+.053,.41),rim(a-.053,.41),brass);
+      }
+      block(wx,cy+.39,cz,.2,.16,.16,brass);
+      block(cx+side*.43,cy+.55,cz-.99,.073,.09,1.15,oak);
+      for(const v of [-.81,.81])block(cx+side*.51,cy+.6,cz+v,.088,.62,.088,iron);
+      for(let i=0;i<3;i++){
+        block(cx+side*.51,cy+.66+i*.18,cz,.066,.145,1.66,oak);
+        block(cx,cy+.66+i*.18,cz+side*.81,1.02,.145,.066,0x704328);
+      }
+      block(cx,cy+.66,cz+side*.37,.88,.66,.69,side>0?0x30727b:0x973942,.65,.52);
+      block(cx,cy+1.32,cz+side*.37,.068,.016,.53,brass);
+    }
+    block(cx+.48,cy+1.1,cz-.76,.06,.62,.06,oak);
+    block(cx+.48,cy+1.57,cz-.76,.33,.36,.08,brass);
+    block(cx+.48,cy+1.61,cz-.76,.26,.28,.092,0xa9dce6);
+    batch('Last cart').userData.practical=true;
+    // The lamp and the second light farther down the road.
+    for(const [x,y,z] of [[cx+.51,cy+1.2,cz+.81],[416.6,ground(416.6,211)+1.1,211]]){
+      block(x,y,z,.19,.32,.19,0xffcf69);
+      block(x,y+.32,z,.27,.12,.27,0x95553e,.06,.06);
+      block(x,y-.03,z,.24,.04,.24,0x753c32);
+    }
+    batch('Road signals',light).userData.signal=true;
   }else{
     // Water and the old crossing continue the south road beyond the seal.
     const x=440.5,y=ground(x,222),z=224;

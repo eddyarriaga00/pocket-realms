@@ -1,5 +1,5 @@
 import {heroAge} from '../eclipse/growth.js';
-import {inWard,wardClutter} from '../eclipse/forest.js';
+import {inWard,wardClutter,onPractical} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
@@ -2506,6 +2506,7 @@ export async function createR3D(G) {
   const elias=relation('Elias',1,1.04),elena=relation('Elena',5),daniel=relation('Daniel',6,1.02),
     amelia=relation('Amelia',2,.97,16),leo=relation('Leo',1,.78,12),
     lily=relation('Lily',4,.72,12),sen=relation('Sen',4,1.02);
+  const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   const visits={
     1:[[elias,439.8,202.2]],2:[[elias,439.8,202.2]],
     7:[[elena,439.2,215.6],[daniel,438.7,215.2]],
@@ -2533,6 +2534,18 @@ export async function createR3D(G) {
       person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:3,height:actor.height,
         cast:actor===elias,crouch:actor===daniel&&f.step===7,talk:actor===speaker,
         listening:!!speaker&&actor!==speaker&&Math.hypot(P.x-x,P.y-y)<3.5*TS});
+    }
+    if(onPractical(f)){
+      const scout=f.seen?.cart==='scout'&&!f.seen.straggler;
+      const guide=f.seen?.straggler;
+      const dx=(scout?415.9:415.65)*TS,dy=(scout?204.6:199.75)*TS;
+      person(driver,driver.look,dx,dy,null,dt,{height:driver.height,
+        idleYaw:Math.atan2(P.x-dx,P.y-dy),talk:!G.gentle&&Math.hypot(P.x-dx,P.y-dy)<1.7*TS});
+      if(scout||guide){
+        const x=(scout?415.22:415.7)*TS,y=(scout?206.31:200.46)*TS;
+        person(traveler,traveler.look,x,y,null,dt,{height:traveler.height,
+          idleYaw:Math.atan2(P.x-x,P.y-y),crouch:scout,listening:!scout});
+      }
     }
     const group=walkingWith[f.step];
     if(!group)return;
@@ -3570,7 +3583,12 @@ export async function createR3D(G) {
       for(const obj of forestGroup.children){
         if(obj.userData.district){
           obj.visible=!!chapter?.campaign&&!chapter.done&&!chapter.away;
-          if(obj.visible&&!city)for(const piece of obj.children){
+          if(obj.visible)for(const piece of obj.children){
+            const edge=piece.userData.edge;
+            if(edge)piece.visible=edge==='west'?lensX>413.35:edge==='east'?lensX<419.65:
+                                  edge==='south'?lensZ<209: lensZ>188.25;
+            if(piece.userData.practical)piece.visible=onPractical(chapter);
+            if(piece.userData.signal)piece.visible=onPractical(chapter)&&!chapter.seen?.straggler&&chapter.seen?.cart!=='wait';
             if(piece.userData.crossing)piece.visible=chapter.rescue!=='bridge';
           }
           continue;

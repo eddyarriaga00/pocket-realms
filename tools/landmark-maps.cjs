@@ -34,7 +34,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const objects=await forestSet(()=>0,city,glow);
           if(objects.length!==sites.length+3)throw Error('Missing landmark');
           const district=objects.at(-1);
-          if(!district.userData.district||district.children.length!==5)throw Error('Missing street or valley');
+          if(!district.userData.district||district.children.length!==(city?10:5))throw Error('Missing street or valley');
           if(!district.getObjectByName(city?'South gate':'Last crossing'))throw Error('No southern approach');
           for(const m of district.children){
             if(!m.geometry.attributes.position.array.every(Number.isFinite))throw Error('Invalid district surface');

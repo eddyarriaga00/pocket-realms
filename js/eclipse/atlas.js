@@ -1,6 +1,6 @@
 // A north-up survey of the playable wards. Distances are in world tiles.
 // The illustrated layer is shared by the journal-sized chart and the HUD.
-import {landmarks,borough,inWard,objective} from './forest.js';
+import {landmarks,borough,inWard,objective,lastCart,onPractical} from './forest.js';
 import {keepers,visitor} from './keepers.js';
 
 export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,208];
@@ -38,8 +38,8 @@ function note(id,f){
  return names[id];
 }
 let sheet,area,owner,pin,chapter;
-function survey(city,broken){
- if(sheet&&city===area&&sheet.broken===broken)return sheet;
+function survey(city,broken,practical){
+ if(sheet&&city===area&&sheet.broken===broken&&sheet.practical===practical)return sheet;
  area=city;
  const mid=city?416.5:440.5,top=city?186.5:193.5,scale=city?18:15;
  const X=x=>180+(x-mid)*scale,Y=z=>(z-top)*scale;
@@ -98,11 +98,22 @@ function survey(city,broken){
      box(u-6,v-6,12,12,'#101f25');box(u-4,v-4,8,8,id==='post'||id==='oath'?'#ef7756':'#e9bb70');
    }
  }
+ if(practical){
+   const x=X(lastCart.x),y=Y(lastCart.z);
+   for(const sign of [-1,1]){
+     box(x+sign*7-1,y-27,2,17,'#d99a60');
+     box(x+sign*12-2,y-8,4,16,'#191923');
+   }
+   box(x-10,y-16,20,32,'#dfa468');
+   box(x-8,y-14,16,13,'#983d48');
+   box(x-8,y+1,16,13,'#337781');
+   box(x-1,y-14,2,28,'#efcea0');
+ }
  for(let i=0;i<6500;i++)box(rand()*360,rand()*450,rand()*2,1,i%2?'#fff3c011':'#020e1b24');
  const [l,t,r,b]=city?wardBounds:forestBounds;
  c.setLineDash([3,4]);c.strokeStyle='#8de7e484';c.lineWidth=1.2;
  c.strokeRect(X(l),Y(t),X(r)-X(l),Y(b)-Y(t));c.setLineDash([]);
- return sheet={canvas,X,Y,sites,broken};
+ return sheet={canvas,X,Y,sites,broken,practical};
 }
 function point(p){return [p.x/16,p.y/16]}
 function active(f){
@@ -114,7 +125,7 @@ function dots(c,x,y,r,col){
  c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill();c.strokeStyle='#101a2c';c.lineWidth=r*.32;c.stroke();
 }
 export function storyMini(c,w,p,target,mark){
- const f=p.stats.lostForest,s=survey(inWard(f),f.rescue==='bridge'),chosen=active(f);
+ const f=p.stats.lostForest,s=survey(inWard(f),f.rescue==='bridge',onPractical(f)),chosen=active(f);
  const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260;
  c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
  c.fillStyle=area?'#273140':'#12383b';c.fillRect(0,0,w,w);c.translate(w/2,w/2);c.scale(k,k);
@@ -152,7 +163,7 @@ function route(city,start,end,blocked){
  line.push(start);return line.reverse();
 }
 export function openSurvey(root,p,target,blocked,close,journal){
- const f=p.stats.lostForest,city=inWard(f),s=survey(city,f.rescue==='bridge'),start=point(p);
+ const f=p.stats.lostForest,city=inWard(f),s=survey(city,f.rescue==='bridge',onPractical(f)),start=point(p);
  const goal=target?.type==='grave'?{title:'Recover your materials',hint:'Walk over the dropped bundle to retrieve it.'}:objective(f);
  const dest=point(target||goal);
 
