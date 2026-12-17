@@ -3722,6 +3722,7 @@ export async function createR3D(G) {
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
+        if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle);
         if(obj.visible&&obj.userData.firelight){
           const warmth=G.gentle?1:1+.033*Math.sin(t*3.2);

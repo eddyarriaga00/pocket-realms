@@ -182,6 +182,7 @@ elif kind in ('arlen','college','infirmary'):
             for s in (-1,1):box(s*2.28,-2,1.21,.07,.07,2.42,oak)
             box(0,-2.19,2.31,5,.045,.045,oak)
             for i in range(5):box(i*.85-1.72,-2.22,1.95,.66,.04,.72,['f0dcb5','558da7','ba5961'][i%3])
+    exec(Path('tools/realm/ward_fronts.py').read_text())
 elif kind=='font':
     for j in range(12):
         a=j*pi/6
@@ -259,13 +260,15 @@ def combine(objects,name):
     b.ops.object.join()
     b.ops.object.transform_apply(location=True,rotation=True,scale=True)
     b.context.object.name=name
-if moving:
+runtime_maps=bool(moving) or kind in ('arlen','infirmary')
+if runtime_maps:
     # The in-game loader projects the shared swatches. Keep Heartwood
     # inside the editable scene but skip its pixels and UVs on the phone.
     for key in (oak,brass,'925032','884927','733822','49253a'):
         if key not in mats:continue
         shader=mats[key].node_tree.nodes.get('Principled BSDF')
         for link in list(shader.inputs['Base Color'].links):mats[key].node_tree.links.remove(link)
+if moving:
     pieces=set().union(*moving.values())
     if kind=='oath':
         pieces.update(blade)
@@ -290,4 +293,4 @@ if moving:
         obj.data.materials.append(mat)
 else:
     combine(list(sc.objects),kind)
-b.ops.export_scene.gltf(filepath=str(target.with_suffix('.glb')),export_format='GLB',export_yup=True,export_texcoords=not moving)
+b.ops.export_scene.gltf(filepath=str(target.with_suffix('.glb')),export_format='GLB',export_yup=True,export_texcoords=not runtime_maps)

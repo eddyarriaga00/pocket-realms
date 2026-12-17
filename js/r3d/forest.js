@@ -282,7 +282,9 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
   let ready;
   const kit=footway().then(parts=>ready=parts);
   const objects=await Promise.all((city?borough:landmarks).map(async ([name,x,z,w,d,turn])=>{
-    const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+((name==='oath'||name==='cottage')?'?v=336':''),import.meta.url).href);
+    const version=['arlen','college','infirmary'].includes(name)?'?v=338':
+      name==='oath'||name==='cottage'?'?v=336':'';
+    const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+version,import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
     // The pennants at ±1.3 project much farther into the camera path.
     scene.userData.width=name==='post' ? .84 : name==='beacon' ? .64 : name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
@@ -324,6 +326,22 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     if(name==='oath'){
       scene.userData.blade=scene.getObjectByName('EliasBlade');
       dressPennants(scene);
+    }
+    if(name==='college'){
+      const hour=scene.getObjectByName('AetherHour'),minute=scene.getObjectByName('AetherMinute');
+      // Exported in building coordinates. Put each hand's pivot at the
+      // spindle once, then turn it by the same clock as the player's HUD.
+      if(hour&&minute){
+        for(const hand of [hour,minute]){
+          hand.geometry.translate(0,-4.964,0);
+          hand.position.y=4.964;
+        }
+        scene.userData.dial=time=>{
+          const mins=Math.floor(((time+.25)%1)*1440);
+          hour.rotation.z=-Math.PI*(mins%720)/360;
+          minute.rotation.z=-Math.PI*(mins%60)/30;
+        };
+      }
     }
     if(name==='cottage')dressHearth(scene);
     if(name==='spring'){

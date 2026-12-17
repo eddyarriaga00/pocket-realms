@@ -137,9 +137,27 @@ export function district(terrain,city){
         block(x-side*(i*.12),y+3.05+i*.18,211,.33,.24,2.1,0xa99a89);
       }
       for(let i=0;i<4;i++)block(416.5+side*3.6,y+i*1.34,211,3.12,.14,3.12,0x655965);
-      lamps.push([x+side*.52,y+2.49,209.4,.21,.47,.13,0xffab52]);
+      const torch=x+side*.52;
+      block(torch,y+2.36,209.37,.37,.13,.31,0x4e3542);
+      block(torch,y+2.96,209.37,.43,.26,.43,0xbb8547,.07,.07);
+      lamps.push([torch,y+2.49,209.32,.21,.47,.13,0xffab52]);
+      // Radiating stones on the inside face of the old toll arch.
+      for(let i=0;i<8;i++){
+        const point=(j,r)=>[416.5+side*r*Math.cos(j*Math.PI/16),
+          y+2.61+r*.67*Math.sin(j*Math.PI/16),209.82];
+        face(point(i,2.07),point(i+.96,2.07),point(i+.96,2.68),point(i,2.68),
+          i%2?0xd8bca0:0xb7a089);
+      }
+      for(const dx of [.18,.8,1.42]){
+        const u=416.5+side*dx;
+        block(u,y+4.71,209.964,.44,.08,.32,0x322a3b);
+        lamps.push([u,y+4.78,209.9,.092,.21,.05,0xffbe66]);
+      }
     }
-    block(416.5,y+3.94,209.95,.56,.98,.25,0xb7a58b,.81,.25);
+    block(416.5,y+3.94,209.8,.54,1,.22,0xb7a58b,.8,.22);
+    const jewel=(x,h)=>[416.5+x,y+h,209.66];
+    face(jewel(0,4.02),jewel(.27,4.35),jewel(0,4.68),jewel(-.27,4.35),0x16415e);
+    lamps.push([416.5,y+4.16,209.61,.068,.38,.04,0x8de8f7]);
     facade('South gate','south');
 
     // The practical exam's two-wheel handcart. Rim faces and spokes
@@ -171,8 +189,48 @@ export function district(terrain,city){
     block(cx+.48,cy+1.57,cz-.76,.33,.36,.08,brass);
     block(cx+.48,cy+1.61,cz-.76,.26,.28,.092,0xa9dce6);
     batch('Last cart',surface('oak')).userData.practical=true;
-    // The lamp and the second light farther down the road.
-    for(const [x,y,z] of [[cx+.51,cy+1.2,cz+.81],[416.6,ground(416.6,211)+1.1,211]]){
+    // The examiner's second light belongs to the last child outside the
+    // gate. The hood and lamp disappear together once help is offered.
+    const road=ground(416.25,213.5);
+    // The silhouettes share the unlit signal batch. Bake folds and shading
+    // into the rings so the cloak stays legible against a night sky.
+    function mantle(rings,color,pleat=0){
+      let prev;
+      for(const [y,w,d,lean=0] of rings){
+        const ring=[];
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8,r=1+(i%2?pleat:-pleat);
+          ring.push([416.25+lean+w*r*Math.sin(a),road+y,213.5-d*r*Math.cos(a)]);
+        }
+        if(prev)for(let i=0;i<16;i++){
+          const j=(i+1)%16;
+          face(prev[i],prev[j],ring[j],ring[i],color,.78+.23*Math.sin(i*.39)+(i%2?-.18:0));
+        }
+        prev=ring;
+      }
+    }
+    for(const dx of [-.105,.105]){
+      block(416.25+dx,road,213.5,.106,.44,.18,0x302030);
+      block(416.25+dx,road,213.43,.135,.114,.3,0x423337);
+      block(416.25+dx,road+.139,213.49,.126,.04,.21,0x86573a);
+    }
+    mantle([[.22,.32,.26],[.27,.31,.25]],0xb08355,.09);
+    mantle([[.27,.31,.25],[.74,.189,.163],[.82,.243,.165],[.95,.121,.12]],0x403758,.09);
+    mantle([[.9,.19,.17],[1.04,.231,.236],[1.23,.189,.206,-.028],
+      [1.32,.125,.14,-.055],[1.37,0,0,-.079]],0x39344f);
+    block(416.25,road+.948,213.258,.265,.046,.218,0x241d2b,.192,.04);
+    block(416.25,road+.979,213.229,.156,.024,.123,0xbb7750,.213,.018);
+    for(const dx of [-.052,.052])block(416.25+dx,road+1.04,213.208,.029,.03,.035,0x251e30);
+    mantle([[.837,.18,.2],[.901,.231,.227],[.976,.185,.239]],0xaf423c);
+    block(416.143,road+.61,213.303,.104,.075,.29,0x972e37,.13,.09);
+    block(416.143,road+.63,213.26,.104,.01,.023,0xedac61);
+    block(416.25,road+.8,213.299,.067,.04,.075,0xf2b851);
+    block(416.011,road+.542,213.484,.13,.228,.287,0x352b43,.084,.163);
+    block(416.51,road+.694,213.47,.293,.16,.165,0x55446d);
+    block(416.644,road+.712,213.45,.102,.14,.109,0x875739);
+    block(416.68,road+.77,213.46,.04,.16,.04,0xbc8238);
+    for(const dx of [-.087,.087])block(416.68+dx,road+.36,213.363,.021,.022,.32,0x855535);
+    for(const [x,y,z] of [[cx+.51,cy+1.2,cz+.81],[416.68,road+.36,213.46]]){
       block(x,y,z,.19,.32,.19,0xffcf69);
       block(x,y+.32,z,.27,.12,.27,0x95553e,.06,.06);
       block(x,y-.03,z,.24,.04,.24,0x753c32);
