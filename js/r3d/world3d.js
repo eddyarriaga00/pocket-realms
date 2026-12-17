@@ -2393,7 +2393,7 @@ export async function createR3D(G) {
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const r = c.ch.root; r.scale.setScalar(PS*height); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, dt, { splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2550,7 +2550,7 @@ export async function createR3D(G) {
       const k=1-Math.exp(-6*dt);
       actor.x+=(x-actor.x)*k;actor.y+=(y-actor.y)*k;
       person(actor,actor.look,actor.x,actor.y,null,dt,{idleYaw:Math.atan2(P.x-actor.x,P.y-actor.y),height:actor.height,
-        pitch:actor===daniel?.18:0,snap:5});
+        splint:actor===daniel,snap:5});
     }
   }
   function people(dt, t) {

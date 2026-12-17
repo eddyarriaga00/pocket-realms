@@ -264,6 +264,9 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         float d=clamp((1.61-position.y)*.75,0.,1.);
         transformed.z+=d*d*(.044*sin(position.x*13.+motion.x*2.-d*6.)-.43*motion.y);
         transformed.y+=d*d*motion.y*.18;
+        // Daniel's travelling cloak clears the bindings on his calf.
+        // Keep both the border and the wool on the same lifted hem.
+        if(keeper==2.)transformed.y+=.32*max(0.,1.32-position.y);
         if(order==4.)transformed.y-=.065*motion.y*smoothstep(.0,.12,d)*(1.-smoothstep(.12,.48,d));
       }
       #ifdef USE_SKINNING

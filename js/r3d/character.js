@@ -668,6 +668,33 @@ function action(ch, name) {
 // Fixed accessory shapes are identical across actors. Lazily create one
 // buffer set per shape. Animated capes and coat tails still own their vertices.
 const gearGeo = {};
+
+// Daniel's field dressing follows the left shin from knee to ankle.
+// Bake the cut branch, bindings and knot into one vertex-coloured draw.
+function fieldSplint(){
+  const positions=[],colors=[],indices=[];
+  function part(geo,tint,x,y,z,tilt=0){
+    geo.rotateZ(tilt).translate(x,y,z);
+    const base=positions.length/3,col=new T.Color(tint);
+    positions.push(...geo.attributes.position.array);
+    for(let i=0;i<geo.attributes.position.count;i++) colors.push(col.r,col.g,col.b);
+    for(const i of geo.index.array) indices.push(i+base);
+    geo.dispose();
+  }
+  part(new T.CylinderGeometry(.016,.022,.38,8),0x895133,.094,.235,0,.071);
+  part(new T.CylinderGeometry(.016,.016,.006,8),0xeab777,.081,.425,0,.071);
+  for(const [y,r] of [[.124,.115],[.316,.101]]){
+    part(new T.CylinderGeometry(r-.004,r,.053,16),0xc4ac8b,.009,y,0);
+    part(new T.CylinderGeometry(r+.002,r+.005,.026,16),0xf1e2c3,.009,y+.01,0,.135);
+    part(new T.BoxGeometry(.034,.029,.032),0xe6d5b2,.023,y,r);
+    part(new T.BoxGeometry(.018,.067,.012),0xcbb394,.041,y+.027,r,-.45);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return geo;
+}
 export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) {
   if (look.avatar && !look.modern) look={...look,...suits[look.avatar]};
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
@@ -807,7 +834,17 @@ function fixation(t,start,hold){
 export function animate(ch, dt, st = {}) {
   // At most two ground clips contribute to a pose. Keep the blend local
   // without allocating a differently shaped target object for every actor.
-  const sp = st.speed || 0;
+  // Only the escort uses the dressing. A cached rig can reappear later
+  // at the washhouse, where Daniel has recovered.
+  if(st.splint && !ch.gear.splint){
+    const brace=new T.Mesh(gearGeo.splint ??= fieldSplint(),
+      gearGeo.linen ??= new T.MeshLambertMaterial({vertexColors:true}));
+    brace.name='Arlen field splint';
+    ch.bones['DEF-shinL'].add(brace);
+    ch.gear.splint=brace;
+  }
+  if(ch.gear.splint)ch.gear.splint.visible=!!st.splint;
+  const sp = st.splint ? Math.min(2.17,st.speed||0) : st.speed || 0;
   let base='Idle_Loop', next=null, blend=0, jumpWeight=0;
   if (st.cast) base='Spell_Simple_Shoot';
   else if (st.crouch) base='Crouch_Idle_Loop';
@@ -864,7 +901,17 @@ export function animate(ch, dt, st = {}) {
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
   const head=ch.bones['DEF-head'];
   if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);
+  const spine=ch.bones['DEF-spine002'];
+  if(ch.beforeBrace)spine.quaternion.copy(ch.beforeBrace);
   ch.mixer.update(dt); ch.t += dt;
+  if(st.splint){
+    // Bend from the waist so both soles stay on the walk cycle. Favour
+    // the uninjured side on contact and keep the gaze on the path.
+    (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
+    const shift=st.gentle?0:moving*Math.cos(2*Math.PI*(ch.stridePhase||0));
+    spine.rotateX(.17+.025*shift);
+    spine.rotateZ(.072+.043*shift);
+  }else if(ch.beforeBrace)ch.beforeBrace=null;
   if(head) {
     (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
     const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.punchT>0);
