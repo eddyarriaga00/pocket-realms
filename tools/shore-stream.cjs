@@ -18,7 +18,21 @@ const assert=require('node:assert/strict');
     await p.route('**/world3d.js*',async route=>{
       const response=await route.fetch();
       const body=(await response.text())
-        .replace('  function build() {','  function build() { const buildStart=performance.now();')
+        .replace('  function build() {',`  function build() {
+      const retired=window.retiredLand={meshes:0,disposed:0,bytes:0,sharedDrops:0};
+      const shared=new Set();
+      for(const m of land.children){
+        if(!m.isInstancedMesh)continue;
+        retired.meshes++;
+        retired.bytes+=m.instanceMatrix.array.byteLength+(m.instanceColor?.array.byteLength||0);
+        m.addEventListener('dispose',()=>retired.disposed++);
+        if(m.userData.role)shared.add(m.geometry);
+      }
+      const observe=()=>retired.sharedDrops++;
+      for(const g of shared)g.addEventListener('dispose',observe);
+      const buildStart=performance.now();`)
+        .replace('    for (const [, m] of props)',`    for(const g of shared)g.removeEventListener('dispose',observe);
+    for (const [, m] of props)`)
         .replace('    sampleRow(-1);','    const startGrid=performance.now();sampleRow(-1);')
         .replace('    const idx = tileIndices(0,0,N,N,n1);',`
     window.gridMs=performance.now()-startGrid;
@@ -92,6 +106,10 @@ const assert=require('node:assert/strict');
       const info=await p.evaluate(()=>({...currentWater(),...maskStats}));
       console.log({floor,gridMs:Math.round(await p.evaluate(()=>gridMs)),maskMs:Math.round(info.times.at(-1)),buildMs:Math.round(await p.evaluate(()=>lastBuildMs)),
         disposedMaps:info.textures,disposedMaterials:info.materials});
+      const retired=await p.evaluate(()=>retiredLand);
+      console.log(retired);
+      assert.equal(retired.disposed,retired.meshes,'release all retired instance buffers');
+      assert.equal(retired.sharedDrops,0,'keep shared kit geometry resident');
       assert.equal(info.size,1992);
       assert.equal(info.transparent,floor!==2);
       if(floor<=2)await p.screenshot({path:'/tmp/shore-'+floor+'.png',scale:'css'});

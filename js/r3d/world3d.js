@@ -152,7 +152,19 @@ export async function createR3D(G) {
       terrain.children[0]?.material.dispose();
     }
     world = G.world; FL = G.FLOOR; pal = NATURE[FL] || NATURE[1];
-    for (const c of [...land.children]) { land.remove(c); c.geometry && c.geometry.dispose(); } lidTop = lidUnder = null; for (const k in NAT) delete NAT[k];
+    releaseFoliage();
+    lidTop?.material.dispose();
+    lidUnder?.material.dispose();
+    lidTop=lidUnder=null;
+    for(const c of [...land.children]){
+      land.remove(c);
+      if(c.isInstancedMesh){
+        c.dispose();
+        // Grass and flowers reuse grassMat. Cave crystals own their material.
+        if(c!==grass && c!==flowers)c.material.dispose();
+      }
+      c.geometry?.dispose();
+    }
     for (const [, m] of props) if (m) scene.remove(m); props.clear(); preload.length=0; structFog=-1; structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
@@ -379,10 +391,33 @@ export async function createR3D(G) {
   // trees, rocks and bushes: one instanced set per kind, refilled around you as you move. Once the nature kit has loaded
   // they are its models, a near copy and a lighter far one each; until then (and for stumps and ore) the drawn ones.
   const KNEAR2 = (lean ? 12 : 24) ** 2, TC = new T.Color(), TW = new T.Color(1, 1, 1);
-  function dropSet(m) { if (!m) return; if (m.removeFrom) m.removeFrom(land); else land.remove(m); }
+  // Instance matrices and colours belong to each mesh, even when several
+  // levels of detail or floors share the same kit geometry and material.
+  function releaseFoliage(){
+    function release(set,sharedGeometry=false){
+      if(!set)return;
+      if(set instanceof KitSet){
+        set.removeFrom(land);
+        for(const mesh of set.parts)mesh.dispose();
+      }else{
+        land.remove(set);
+        set.dispose();
+        if(!sharedGeometry)set.geometry.dispose();
+        if(set===stones)set.material.dispose();
+      }
+    }
+    for(const key in NAT){
+      const entry=NAT[key];
+      if(entry.kit)for(const level of entry.lod)release(level);
+      else release(entry.s);
+      release(entry.g,true); // procedural ghosts share the solid mesh's geometry
+      delete NAT[key];
+    }
+    for(const set of [stones,ferns,reeds,shrooms,blooms,blooms2,plants,clover])release(set);
+    stones=ferns=reeds=shrooms=blooms=blooms2=plants=clover=null;
+  }
   function makeNature() {
     kitIn = KIT.ready;
-    for (const k in NAT) { const A = NAT[k]; if (A.kit) A.lod.forEach(dropSet); else dropSet(A.s); dropSet(A.g); delete NAT[k]; }
     const K = KIT.ready && !/[?&]drawn\b/.test(location.search), LM = FL === 2 ? pal.oak : null, SN = new T.Color(pal.snow);
     // leaves are white; each kind is tinted from the floor's palette, one tree a shade lighter than the next
     const tint = (leaf, o = {}) => { const L = leaf.map(c => new T.Color(c)), B = new T.Color(o.bark || '#ffffff'), F = new T.Color(o.flower || '#ffffff'), Rk = new T.Color(o.rock || '#ffffff');
@@ -419,7 +454,6 @@ export async function createR3D(G) {
   // the small things: loose stones, ferns, reeds, mushrooms, and (from the kit) flowers and broad-leaved plants
   let cityK = 0, bH = null, bHw = null, camPull = 1, blooms = null, blooms2 = null, plants = null, clover = null;
   function makeDeco() {
-    for (const m of [stones, ferns, reeds, shrooms, blooms, blooms2, plants, clover]) dropSet(m);
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
     const kd = (name, n, sh = false) => new KitSet(name, n, foliageTime, { shadow: sh }).addTo(land);
     reeds = deco(reedGeo(), 500); blooms = blooms2 = plants = clover = null;
@@ -3256,7 +3290,7 @@ export async function createR3D(G) {
     R.shadowMap.autoUpdate = shadowInterval === 1;
     if (shadowInterval > 1) R.shadowMap.needsUpdate = castShadows && (!sun.shadow.map || frame % shadowInterval === 0);
     if (G.world !== world) { build(); first = true; }
-    if (KIT.ready && !kitIn && world) { kitIn = true; makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
+    if (KIT.ready && !kitIn && world) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
     const P = G.P, t = G.time; UT.value = t; lightCount = 0;
