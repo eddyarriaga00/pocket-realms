@@ -3380,7 +3380,9 @@ function duelTick(dt) {
 // a portrait on a canvas: the 3D body rendered in a little studio
 function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; if (!c || !r3) return; const im = r3.portrait(look, o); if (!im) return; if (c.width !== im.width) { c.width = im.width; c.height = im.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }
 const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
-const npcX = n => ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 });
+const npcX = n => n.id==='ilsa'&&P.stats.lostForest?.college
+  ? {sword:false,avatar:4,age:18,relation:'Ilsa'}
+  : ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 });
 function renderSocial(force) {
   const w = socialT; if (!w) return;
   const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;

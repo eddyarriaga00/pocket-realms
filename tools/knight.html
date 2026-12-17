@@ -55,7 +55,7 @@ const names=['Shibu','Shino','Vivi','Vita','Victoria','Fumiriya'];
 names.forEach((name,i)=>hero.add(new Option(name,i+1,false,+params.get('hero')===i+1)));
 const age=ages.includes(+params.get('age'))?+params.get('age'):18;
 for(const a of ages)select.add(new Option('Age '+a,a,false,a===age));
-const roles=new Map([['Elias',1],['Daniel',6],['Elena',5],['Amelia',2],['Leo',1],['Lily',4],['Sen',4]]);
+const roles=new Map([['Elias',1],['Daniel',6],['Elena',5],['Amelia',2],['Leo',1],['Lily',4],['Sen',4],['Ilsa',4]]);
 const relation=roles.has(params.get('story'))?params.get('story'):undefined;
 if(relation){
   hero.options[roles.get(relation)-1].text=relation;
@@ -77,8 +77,8 @@ function build(){
 function draw(a=yaw,b=zoom){
   yaw=a;zoom=b;
   const youth=(18-select.value)/6;
-  const target=b?(1.565-.14*youth)*ch.stature:.877;
-  const distance=(b?(1.49+.25*youth)*ch.stature:5.45)*Math.max(1,(running&&!b?.89:.59)/camera.aspect)*(menu.hidden?1:1.11);
+  const target=relation==='Ilsa'?(b?1.67:.974):b?(1.565-.14*youth)*ch.stature:.877;
+  const distance=(relation==='Ilsa'?(b?2.24:6.14):b?(1.49+.25*youth)*ch.stature:5.45)*Math.max(1,(running&&!b?.89:.59)/camera.aspect)*(menu.hidden?1:1.11);
   camera.position.set(0,b?target-.045:.77,distance);
   camera.lookAt(0,target-(menu.hidden||b?0:.064),0);
   ch.root.rotation.y=yaw;

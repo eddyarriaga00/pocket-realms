@@ -24,6 +24,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
            Object.assign(P,{x:n.x+16,y:n.y+15});
            openTalk(n);
          },
+         portrait(){
+           const n=npcs.find(n=>n.id==='ilsa');
+           return r3.portrait(n.look,{bust:1,hi:true,extra:npcX(n)}).toDataURL();
+         },
          next(id){
            delete nq().on[id];nq().done[id]=1;
          },
@@ -43,6 +47,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.tap('#cineSkip');
    await p.waitForFunction(()=>__r3.scene.getObjectByName('Aetheris register')&&__r3.cineDbg().cineK>.9);
    await p.waitForTimeout(400);
+   const registrar=await p.evaluate(()=>{
+     const ch=[...__r3.chars.values()].find(c=>c.ch.look.relation==='Ilsa')?.ch;
+     const seal=ch?.root.getObjectByName('Register seal');
+     return !!(ch?.mantle&&seal?.parent===ch.face&&seal.layers.isEnabled(2)&&ch.root.visible);
+   });
+   const portrait=await p.evaluate(()=>termTest.portrait());
+   require('node:fs').writeFileSync('/tmp/term-registrar.png',Buffer.from(portrait.split(',')[1],'base64'));
+   assert.ok(registrar,'Ilsa and her fitted hat must appear together');
    await p.screenshot({path:'/tmp/term-'+entry+'.png'});
    await p.tap('#talkBtns [data-entry='+entry+']');
    await p.waitForFunction(()=>termTest.read()[1]);

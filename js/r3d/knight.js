@@ -134,6 +134,10 @@ export async function loadKnight(base){
     }:null;
     const stories=Object.create(null);
     const name=[null,'Elias','Amelia',null,'Sen','Elena','Daniel'][id];
+    if(id===4){
+      const dress=range(start[common],start[scabbard]);
+      stories.Ilsa=()=>({...textures,geometry:dress,sheathed:dress});
+    }
     if(name)stories[name]=storyWardrobe(range(start[common],start[scabbard]),id,extras[id],textures);
     if(apprentice && id===1)stories.Leo=storyWardrobe(apprentice.empty,7,extras[7],textures);
     if(apprentice && id===4)stories.Lily=storyWardrobe(apprentice.empty,8,extras[8],textures);
@@ -164,6 +168,7 @@ const early=[null,[263,218,347,61],[772,226,350,62],[1289,227,350,62],
 const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].map(n=>n&&new T.Vector2(...n));
 // Story cast share the knight rigs and face maps but own their dyes.
 const household={
+  Ilsa:['#911b3a','#c3c9df','#e7b969','#38ccda','#eabda4','#246f99'],
   Elias:['#292944','#d2cebf','#bb9566','#edf8ff','#e8c8af','#8cbcb9'],
   Daniel:['#863931','#463733','#976c42','#ccaa61','#e2b89a','#463126'],
   Elena:['#186268','#683926','#e6c887','#b7fff5','#dcaf93','#966e44'],
@@ -182,7 +187,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
     shader.uniforms.order={value:id};
-    shader.uniforms.keeper={value:role==='Elias'?1:role==='Daniel'?2:role==='Elena'?3:role==='Sen'?4:role==='Leo'?-1:role==='Lily'?-2:role==='Amelia'?-3:0};
+    shader.uniforms.keeper={value:role==='Ilsa'?5:role==='Elias'?1:role==='Daniel'?2:role==='Elena'?3:role==='Sen'?4:role==='Leo'?-1:role==='Lily'?-2:role==='Amelia'?-3:0};
     shader.uniforms.features={value:features[id]};
     shader.uniforms.faces={value:faces};
     shader.uniforms.early={value:early[id]};
@@ -1056,6 +1061,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
       if(panel==4.){
         if(st.x>.9)albedo=vec3(.002,.0016,.0023);
         else if(st.x>.7)albedo=vec3(.205,.143,.079)*(1.+grain*detail*.28);
+      }
+      if(keeper==5. && (panel==18.||panel==19.)){
+        // Preserve the bright embroidery. Redye the violet warp only.
+        float warp=smoothstep(.0,.18,(albedo.b-albedo.g)/(.03+albedo.r));
+        float luma=dot(albedo,vec3(.28,.58,.14));
+        albedo=mix(albedo,luma*vec3(3.2,.43,.75),warp);
       }
       diffuseColor.rgb*=albedo;
     `).replace('#include <specularmap_fragment>',`

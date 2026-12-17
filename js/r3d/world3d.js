@@ -2472,7 +2472,9 @@ export async function createR3D(G) {
   // Cache the resolved outfit, never a rig. Source looks can be edited
   // in place or replaced. Match every palette input read by look3 above.
   const residents=new WeakMap();
+  const registrar=look3({avatar:4},{sword:false,age:18,relation:'Ilsa'});
   function residentLook(actor,npc){
+    if(npc&&actor.id==='ilsa'&&G.P.stats.lostForest?.college)return registrar;
     const src=actor.look, prev=residents.get(actor);
     const length=actor.name.length, city=FL===1;
     const scarf=src?.scarf ? src.scarf[0] : null;
@@ -3756,7 +3758,7 @@ export async function createR3D(G) {
     model.updateMatrixWorld(true);
     if (o.bust) {
       const youth=(18-(look.age||18))/6;
-      const [y, distance, depth = 0] = ch.mantle ? [(1.565-.143*youth)*ch.stature,(1.57+.31*youth)*ch.stature] : av ? [1.58-.13*youth,(av===2?2.37:av===5?1.69:1.51)+.29*youth] : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
+      const [y, distance, depth = 0] = look.relation==='Ilsa' ? [1.67,2.06] : ch.mantle ? [(1.565-.143*youth)*ch.stature,(1.57+.31*youth)*ch.stature] : av ? [1.58-.13*youth,(av===2?2.37:av===5?1.69:1.51)+.29*youth] : Object.hasOwn(bustFrames, ch.hairStyle) ? bustFrames[ch.hairStyle] : classicFrame;
       // Wide locks sweep behind the head and shift sideways as it turns.
       const x = -depth * Math.sin(yaw);
       pCam.position.set(x, y + .02, distance);
