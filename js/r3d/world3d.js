@@ -3699,7 +3699,15 @@ export async function createR3D(G) {
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
-        if(obj.userData.blade)obj.userData.blade.visible=G.P.stats.lostForest.step<3;
+        if(obj.userData.story)obj.userData.story(chapter,t,G.gentle);
+        if(obj.visible&&obj.userData.firelight){
+          const warmth=G.gentle?1:1+.033*Math.sin(t*3.2);
+          lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(.65+nightK*3.4),5.8);
+        }
+        if(obj.userData.blade){
+          obj.userData.blade.visible=chapter.step<3;
+          if(obj.visible&&obj.userData.blade.visible)lightAt(obj.position.x,obj.position.y+1.93,obj.position.z+.58,'#9be3ff',1.06*nightK,4);
+        }
         if(obj.visible && obj.userData.ripple){
           const phase=G.gentle?.48:(t*.49)%1;
           obj.userData.ripple.scale.setScalar(.12+.58*phase);
@@ -3713,6 +3721,7 @@ export async function createR3D(G) {
           obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
           const lit=G.P.stats.lostForest.step>0;
           const {flame,pool}=obj.userData;
+          if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,'#ffb663',.35+nightK*2.4,4.4);
           flame.visible=pool.visible=lit;
           flame.material.opacity=G.gentle?.8:.82+.07*Math.sin(t*4.3);
         }

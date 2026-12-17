@@ -143,12 +143,71 @@ function verge(terrain,city){
   group.add(litter);
   return group;
 }
+// All visible repairs follow the existing quest cursor, including after reload.
+// The older offline meshes may lack any of the separately named pieces.
+function dressHearth(scene){
+  const bell=scene.getObjectByName('DoorBell'),patch=scene.getObjectByName('PitchPatch');
+  const soot=scene.getObjectByName('SootSun'),brace=scene.getObjectByName('StormBrace');
+  let fire;
+  scene.traverse(o=>{if(o.material?.name==='ffad33*')fire=o.material});
+  const amber=fire?.color.clone();
+  scene.userData.story=(f,t,calm)=>{
+    const n=f.winter?.index||0;
+    if(bell)bell.visible=f.step>=5;
+    if(patch)patch.visible=n>=1;
+    if(soot)soot.visible=f.step===5&&n===5;
+    if(brace)brace.visible=f.step===5&&n>=7;
+    scene.userData.firelight=f.step<2||f.step>=5;
+    if(fire){
+      // After the breach the fire stays out until the child comes home.
+      const cold=f.step>=2&&f.step<5;
+      if(cold)fire.color.setHex(0x19304b);
+      else fire.color.copy(amber);
+      fire.emissiveIntensity=cold ? .035 : calm ? .85 : .85+.044*Math.sin(t*3.2)+.027*Math.sin(t*7);
+    }
+  };
+}
+
+function dressPennants(scene){
+  const west=scene.getObjectByName('WestPennant'),east=scene.getObjectByName('EastPennant');
+  const torn=scene.getObjectByName('TornPennant');
+  if(!west||!east||!torn)return;
+  const breeze={value:0};
+  const fabric=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const shadow=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
+  // Fold the free ends and their shadows together, pinned at the rail.
+  fabric.onBeforeCompile=shadow.onBeforeCompile=shader=>{
+    shader.uniforms.uBreeze=breeze;
+    shader.vertexShader='uniform float uBreeze;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      float hem=clamp((3.22-position.y)*.58,0.,1.);
+      float beat=uBreeze*2.5+position.x*2.7-hem*4.;
+      transformed.z+=hem*hem*(.085+.13*sin(beat));
+      transformed.x+=hem*.05*sin(beat*.64);`);
+  };
+  for(const flag of [west,east,torn]){
+    flag.material=fabric;
+    flag.customDepthMaterial=shadow;
+    flag.geometry.computeBoundingSphere();
+    flag.geometry.boundingSphere.radius+=.24;
+  }
+  scene.userData.story=(f,t,calm)=>{
+    const w=f.winter;
+    // The right-hand cloth comes off the bar for the loom. The blade
+    // and its pedestal remain independent of the missing pennant.
+    const mend=f.step===5&&w?.index===3;
+    torn.visible=mend&&!w.step;
+    east.visible=!mend;
+    breeze.value=calm?0:t;
+  };
+}
+
 export async function forestSet(terrain,city=false,glowTex){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
   const objects=await Promise.all((city?borough:landmarks).map(async ([name,x,z,w,d,turn])=>{
-    const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+(name==='oath'?'?v=231':''),import.meta.url).href);
+    const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+((name==='oath'||name==='cottage')?'?v=336':''),import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
     // The pennants at ±1.3 project much farther into the camera path.
     scene.userData.width=name==='post' ? .84 : name==='beacon' ? .64 : name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
@@ -186,7 +245,11 @@ export async function forestSet(terrain,city=false,glowTex){
         }
       };
     }
-    if(name==='oath')scene.userData.blade=scene.getObjectByName('EliasBlade');
+    if(name==='oath'){
+      scene.userData.blade=scene.getObjectByName('EliasBlade');
+      dressPennants(scene);
+    }
+    if(name==='cottage')dressHearth(scene);
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));
       ripple.position.y=.365;

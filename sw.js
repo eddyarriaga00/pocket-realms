@@ -5,10 +5,11 @@
 const ASSETS = 'pocketrealms-assets-v1', HEAVY = /^\/[^?]*\/(models|sounds|textures|icons|js\/vendor)\//;
 // The rebuilt cast and story props use versioned cache keys. Bump with a model or
 // portrait refresh. Keep the previous asset until its replacement is stored.
-const CAST = /\/(?:models\/eclipse\/(?:knight|oath)\.glb|icons\/eclipse\/(?:age-(?:12|15|16|17|18)-[1-6](?:-face)?|speaker-[a-z]+)\.webp)$/;
+const CAST = /\/(?:models\/eclipse\/knight\.glb|icons\/eclipse\/(?:age-(?:12|15|16|17|18)-[1-6](?:-face)?|speaker-[a-z]+)\.webp)$/;
 const CAST_REVISION = 'mantle-51';
 const WAYSIDE = /\/models\/eclipse\/(?:beacon|post)\.glb$/;
-const CACHE = 'pocketrealms-v335';
+const HEARTH = /\/models\/eclipse\/(?:cottage|oath)\.glb$/;
+const CACHE = 'pocketrealms-v336';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -58,20 +59,21 @@ async function fetchCode(req, download) {
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const wayside = WAYSIDE.test(url.pathname);
-  const cast = wayside || CAST.test(url.pathname);
-  if (cast) url.search = wayside ? '?wayside=68' : '?cast=' + CAST_REVISION;
-  const key = cast ? url.href : req;
+  const version = HEARTH.test(url.pathname) ? '?hearth=69' :
+    WAYSIDE.test(url.pathname) ? '?wayside=68' :
+    CAST.test(url.pathname) ? '?cast=' + CAST_REVISION : '';
+  if (version) url.search = version;
+  const key = version ? url.href : req;
   let cache, previous;
   try {
     cache = await caches.open(ASSETS);
-    const hit = await cache.match(key, {ignoreSearch:!cast});
+    const hit = await cache.match(key, {ignoreSearch:!version});
     if (hit) return hit;
-    if (cast) [previous] = await cache.keys(req, {ignoreSearch:true});
+    if (version) [previous] = await cache.keys(req, {ignoreSearch:true});
   } catch { /* Fall through to the network. */ }
   let response;
   try {
-    response = await fetchCode(req, () => fetch(req, cast ? {cache:'no-cache'} : undefined));
+    response = await fetchCode(req, () => fetch(req, version ? {cache:'no-cache'} : undefined));
   } catch (error) {
     if (previous) return (await cache.match(previous)) || Response.error();
     throw error;

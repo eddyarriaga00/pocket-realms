@@ -97,6 +97,7 @@ if kind=='cottage':
     box(1.64,.6,5.12,.79,.84,.28,'45364c')
     box(0,-2,2.64,.08,.98,.1,oak)
     lantern(0,-2.34,2.17)
+    exec(Path('tools/realm/hearth.py').read_text())
 elif kind in ('beacon','post'):
     exec(Path('tools/realm/wayside.py').read_text())
 elif kind=='oath':
@@ -115,15 +116,7 @@ elif kind=='oath':
     gem(0,0,3.04,.15,.15,.18,gold)
     gem(0,-.13,2.32,.13,.08,.16,'a9fcfe*')
     blade=set(sc.objects)-pedestal
-    for x in (-1.3,1.3):
-        cone(x,0,1.52,.058,3.84,oak,1)
-        gem(x,0,3.48,.075,.075,.19,gold)
-        box(x,0,3.22,.98,.11,.09,brass)
-        box(x,0,2.46,.78,.06,1.53,red)
-        box(x,-.04,1.94,.55,.03,.55,red,0,pi/4)
-        box(x,-.066,2.55,.38,.04,.38,gold,0,pi/4)
-        box(x,-.088,2.55,.24,.04,.24,'351d43',0,pi/4)
-        box(x,-.094,2.31,.054,.04,.83,gold)
+    exec(Path('tools/realm/pennants.py').read_text())
 elif kind in ('arlen','college','infirmary'):
     # Street fronts face south. The two trades use different rooflines and signs.
     school=kind=='college'
@@ -266,16 +259,17 @@ def combine(objects,name):
     b.ops.object.join()
     b.ops.object.transform_apply(location=True,rotation=True,scale=True)
     b.context.object.name=name
-if kind=='oath':
-    combine([o for o in sc.objects if o not in blade],kind)
-    combine([o for o in sc.objects if o in blade],'EliasBlade')
-elif moving:
+if moving:
     # The in-game loader projects the shared swatches. Keep Heartwood
     # inside the editable scene but skip its pixels and UVs on the phone.
-    for key in (oak,brass):
+    for key in (oak,brass,'925032','884927','733822','49253a'):
+        if key not in mats:continue
         shader=mats[key].node_tree.nodes.get('Principled BSDF')
         for link in list(shader.inputs['Base Color'].links):mats[key].node_tree.links.remove(link)
     pieces=set().union(*moving.values())
+    if kind=='oath':
+        pieces.update(blade)
+        combine([o for o in sc.objects if o in blade],'EliasBlade')
     combine([o for o in sc.objects if o not in pieces],kind)
     # One vertex-colour draw per moving object, including the wool and trim.
     mat=b.data.materials.new('Wayside')
