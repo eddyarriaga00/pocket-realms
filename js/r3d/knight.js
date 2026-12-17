@@ -139,6 +139,7 @@ export async function loadKnight(base){
       stories.Ilsa=()=>({...textures,geometry:dress,sheathed:dress});
     }
     if(name)stories[name]=storyWardrobe(range(start[common],start[scabbard]),id,extras[id],textures);
+    if(id===6)stories.Bram=stories.Daniel;
     if(apprentice && id===1)stories.Leo=storyWardrobe(apprentice.empty,7,extras[7],textures);
     if(apprentice && id===4)stories.Lily=storyWardrobe(apprentice.empty,8,extras[8],textures);
     cast.push({...textures,stories,apprentice,geometry:range(start[common],start[hilt]),
@@ -168,6 +169,7 @@ const early=[null,[263,218,347,61],[772,226,350,62],[1289,227,350,62],
 const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].map(n=>n&&new T.Vector2(...n));
 // Story cast share the knight rigs and face maps but own their dyes.
 const household={
+  Bram:['#a45f26','#706356','#c58544','#78cca3','#dfaf91','#576773'],
   Ilsa:['#911b3a','#c3c9df','#e7b969','#38ccda','#eabda4','#246f99'],
   Elias:['#292944','#d2cebf','#bb9566','#edf8ff','#e8c8af','#8cbcb9'],
   Daniel:['#863931','#463733','#976c42','#ccaa61','#e2b89a','#463126'],
@@ -187,7 +189,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
     shader.uniforms.order={value:id};
-    shader.uniforms.keeper={value:role==='Ilsa'?5:role==='Elias'?1:role==='Daniel'?2:role==='Elena'?3:role==='Sen'?4:role==='Leo'?-1:role==='Lily'?-2:role==='Amelia'?-3:0};
+    shader.uniforms.keeper={value:role==='Bram'?6:role==='Ilsa'?5:role==='Elias'?1:role==='Daniel'?2:role==='Elena'?3:role==='Sen'?4:role==='Leo'?-1:role==='Lily'?-2:role==='Amelia'?-3:0};
     shader.uniforms.features={value:features[id]};
     shader.uniforms.faces={value:faces};
     shader.uniforms.early={value:early[id]};
@@ -271,6 +273,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         transformed.y+=d*d*motion.y*.18;
         // Daniel's travelling cloak clears the bindings on his calf.
         // Keep both the border and the wool on the same lifted hem.
+        if(keeper==6.)transformed.y+=.49*max(0.,1.38-position.y);
         if(keeper==2.)transformed.y+=.32*max(0.,1.32-position.y);
         if(order==4.)transformed.y-=.065*motion.y*smoothstep(.0,.12,d)*(1.-smoothstep(.12,.48,d));
       }
@@ -308,7 +311,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
               transformed.y-=.014*tuck;
             }
           }
-          if(keeper==2.){
+          if(keeper==2.||keeper==6.){
             // Fold the rogue's loose fringe under Daniel's combed part.
             float brushed=smoothstep(.094,.147,position.z)*smoothstep(1.89,1.945,position.y)
                          *(1.-smoothstep(1.984,2.053,position.y));
@@ -502,6 +505,15 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           transformed.z+=.007*cheek;
           transformed.y-=.009*jaw;
         }
+        if(keeper==6.){
+          // Broad chin, high nasal bridge and a heavier brow for Old Bram.
+          float ridge=1.-smoothstep(.009,.042,abs(position.x));
+          float nose=1.-smoothstep(.0,.066,abs(position.y-1.89));
+          float arch=1.-smoothstep(.0,.025,abs(position.y-1.963));
+          transformed.x*=1.+.11*jaw+.071*cheek+.16*ridge*nose*front;
+          transformed.z+=front*(.017*ridge*nose+.009*arch+.011*jaw);
+          transformed.y-=.011*jaw*front;
+        }
         // Keep the hinge under the ears and carry the chin with the jaw.
         float hinge=(1.-smoothstep(1.765,1.84,position.y))*smoothstep(.024,.128,position.z);
         transformed.y-=motion.w*.012*hinge;
@@ -570,10 +582,10 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         float pupil=(1.-smoothstep(12.,24.,abs(eye.x)))*(1.-smoothstep(5.,11.,abs(eye.y)));
         vec2 pigment=vec2(px.x,features.y+eye.y)-pupil*gaze*(1.-motion.z);
         vec2 sight=eye-vec2(sideSign*gaze.x,gaze.y)*(1.-motion.z);
-        if(keeper==2.||keeper==3.||keeper==0.||keeper==1.){
+        if(keeper==6.||keeper==2.||keeper==3.||keeper==0.||keeper==1.){
           // Lift the inner brow without shifting the painted lid or iris.
           float arch=smoothstep(11.,23.,-eye.y)*(1.-smoothstep(28.,52.,-eye.y));
-          pigment.y+=(keeper==0.?5.*youth:keeper==1.?10.:keeper==2.?12.:8.)*arch*(1.-smoothstep(-21.,14.,eye.x));
+          pigment.y+=(keeper==0.?5.*youth:keeper==1.?10.:keeper==2.?12.:keeper==6.?11.:8.)*arch*(1.-smoothstep(-21.,14.,eye.x));
         }
         vec2 mouth=px-vec2(features.x,features.z);
         if(keeper==3.||(keeper==0. && order!=6.)){
@@ -589,7 +601,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           pigment.y-=gap*mix(-2.,5.,smoothstep(-1.,3.,mouth.y))*(1.-smoothstep(6.,22.,abs(mouth.y)));
         }
         albedo=complexion(pigment);
-        if(keeper==1.||keeper==2.){
+        if(keeper==1.||keeper==2.||keeper==6.){
           // Pale hair catches the light along the keeper’s brow. Keep the
           // skin and the painted lashes beneath it visible.
           float arch=1.-smoothstep(.44,1.,length(vec2(eye.x/52.,(pigment.y-features.y+31.)/21.)));
@@ -722,11 +734,33 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             float pepper=smoothstep(.05,.47,grain)*detail;
             albedo=mix(albedo,hair*(.36+.72*pepper),stubble*lipClear*(.52+.34*detail*grain));
           }
+          if(keeper==6.){
+            // Grey at the jaw and temples. Leave the moving lip seam bare.
+            float beardLine=1.846+.057*smoothstep(.055,.145,abs(rest.x));
+            float beard=1.-smoothstep(-.015,.009,rest.y-beardLine+grain*.009);
+            float clearLip=smoothstep(.8,1.31,length((px-vec2(features.x,features.z))/vec2(39.,12.)));
+            float whiskers=sin(rest.x*1832.+sin(134.*rest.y)*2.2+grain*5.);
+            float strand=detail*detail;
+            float grey=.24+.44*smoothstep(.063,.131,abs(rest.x));
+            vec3 whisker=mix(hair*.45,vec3(.42,.36,.29),grey);
+            albedo=mix(albedo,whisker*(.71+detail*(.47*grain+.114*strand*whiskers)),
+                       beard*clearLip*smoothstep(.018,.086,rest.z)*.84);
+            float fold=abs(abs(rest.x)-.036-(1.884-rest.y)*.42);
+            float crease=(1.-smoothstep(.001,.005,fold))*smoothstep(1.804,1.826,rest.y)
+                         *(1.-smoothstep(1.858,1.883,rest.y));
+            albedo*=1.-crease*.28*detail;
+          }
           vec2 orbital=vec2(abs(rest.x)-.061,rest.y-1.931);
           float bag=length(orbital/vec2(.051,.024));
           float crease=(1.-smoothstep(.0,.13,abs(bag-1.23)))*step(orbital.y,0.);
           float socket=1.-smoothstep(.55,1.9,bag);
-          float ageShadow=keeper==1.?.69:.44;
+          if(keeper==6.){
+            float temple=smoothstep(.093,.132,abs(rest.x));
+            float fan=abs(sin(atan(orbital.y,orbital.x)*9.));
+            albedo*=1.-.19*temple*socket*detail*(1.-smoothstep(.08,.44,fan));
+            albedo*=1.+.26*soft+.14*socket;
+          }
+          float ageShadow=keeper==6.?.77:keeper==1.?.69:.44;
           albedo*=1.-ageShadow*(.20*socket+.22*crease)*smoothstep(.081,.13,rest.z);
           if(keeper==3.)albedo*=1.+.22*soft+.13*flush+.14*socket;
           if(keeper==2.)albedo*=1.+.27*soft+.19*socket*smoothstep(.08,.13,rest.z);
@@ -817,7 +851,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         albedo*=1.27;
       }else if(panel==1.||panel==6.){
 
-        albedo=cloth*(.52+dot(albedo,vec3(4.,11.,5.)));
+        vec3 dye=keeper==6. && panel==6. && rest.y>1.44?vec3(.071,.234,.142):cloth;
+        albedo=dye*(.52+dot(albedo,vec3(4.,11.,5.)));
         float thread=sin(rest.x*1610.)*sin(rest.y*1680.);
         albedo*=1.+(.13*thread+.19*grain)*detail;
         // The scarf UV rows follow the winding of the wool, including

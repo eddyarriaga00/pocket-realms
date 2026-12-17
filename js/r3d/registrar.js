@@ -66,3 +66,54 @@ export function registrarHat(){
   felt.name='Register seal';
   return felt;
 }
+
+// The field smith's knitted cap has a folded, ribbed cuff. The bent pin
+// crossing the cuff is the twin of the one Ilsa hands the student.
+let smith;
+export function bramCap(){
+  if(smith)return smith.clone();
+  const xyz=[],rgb=[],idx=[],t=new T.Color(),N=96;
+  function add(x,y,z,color,shade){
+    xyz.push(x,y,z);t.set(color).multiplyScalar(shade);
+    rgb.push(t.r,t.g,t.b);
+  }
+  const ochre=0x9a5224,copper=0xcd8039,edge=0x623022;
+  const rows=[
+    [.125,1.984,edge],[.225,1.987,edge],[.237,1.997,ochre],[.238,2.007,copper],
+    [.236,2.016,ochre],[.233,2.05,ochre],[.23,2.061,copper],[.221,2.066,edge],
+    [.222,2.073,ochre],[.213,2.104,ochre],[.21,2.126,copper],
+    [.195,2.146,ochre],[.168,2.173,ochre],[.105,2.197,ochre],[.001,2.217,edge]];
+  rows.forEach(([r,y,color],j)=>{
+    const q=(y-1.984)/.233;
+    for(let i=0;i<N;i++){
+      const a=2*Math.PI*i/N,s=Math.sin(a),c=Math.cos(a);
+      const fold=.011*Math.cos(7*a+q)*q+.0021*(i%2);
+      const lip=(.033*c-.013*s-.023)*(1-q);
+      const x=(r+fold)*s-.033*q*q;
+      const z=(r+fold)*c*1.075-.009-.029*q;
+      add(x,y+lip,z,color,(i%2?.91:1.04)*(.95+.055*Math.sin(9*a+j*.5)));
+      if(j){
+        const u=(j-1)*N+i,v=(j-1)*N+(i+1)%N;
+        idx.push(u,v,u+N,v,v+N,u+N);
+      }
+    }
+  });
+  // A bright ridge down each face of the pin catches the lantern light.
+  function pin(x,y,w,h){
+    const k=xyz.length/3;
+    for(const [u,v,d,b] of [[-w,0,0,.6],[0,h,0,1.5],[w,0,0,.95],[0,-h,0,.5],[0,0,.008,1.3]]){
+      const a=(x+u)/.236;
+      add(.245*Math.sin(a),y+v+u*.31,.262*Math.cos(a)-.009+d,0xe4b05a,b);
+    }
+    for(let i=0;i<4;i++)idx.push(k+i,k+4,k+(i+1)%4);
+  }
+  pin(-.112,2.033,.056,.007);
+  pin(-.084,2.042,.018,.017);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  smith=new T.Mesh(g,new T.MeshPhongMaterial({vertexColors:true,shininess:9,specular:0x14100e,side:T.DoubleSide}));
+  smith.name='Twin nail';
+  return smith;
+}

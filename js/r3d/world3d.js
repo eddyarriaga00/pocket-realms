@@ -2472,8 +2472,10 @@ export async function createR3D(G) {
   // Cache the resolved outfit, never a rig. Source looks can be edited
   // in place or replaced. Match every palette input read by look3 above.
   const residents=new WeakMap();
+  const smith=look3({avatar:6},{sword:false,age:18,relation:'Bram'});
   const registrar=look3({avatar:4},{sword:false,age:18,relation:'Ilsa'});
   function residentLook(actor,npc){
+    if(npc&&actor.id==='bram'&&G.P.stats.lostForest?.college)return smith;
     if(npc&&actor.id==='ilsa'&&G.P.stats.lostForest?.college)return registrar;
     const src=actor.look, prev=residents.get(actor);
     const length=actor.name.length, city=FL===1;

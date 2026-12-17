@@ -24,8 +24,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
            Object.assign(P,{x:n.x+16,y:n.y+15});
            openTalk(n);
          },
-         portrait(){
-           const n=npcs.find(n=>n.id==='ilsa');
+         portrait(id='ilsa'){
+           const n=npcs.find(n=>n.id===id);
            return r3.portrait(n.look,{bust:1,hi:true,extra:npcX(n)}).toDataURL();
          },
          next(id){
@@ -69,6 +69,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.tap('#cineSkip');
    await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2)&&__r3.cineDbg().cineK>.9);
    await p.waitForTimeout(400);
+   const smith=await p.evaluate(()=>{
+     const ch=[...__r3.chars.values()].find(c=>c.ch.look.relation==='Bram')?.ch;
+     const nail=ch?.root.getObjectByName('Twin nail');
+     return !!(ch?.mantle&&nail?.parent===ch.face&&nail.layers.isEnabled(2)&&ch.root.visible);
+   });
+   assert.ok(smith,'Bram and his pin should be in the same shot');
+   const pin=await p.evaluate(()=>termTest.portrait('bram'));
+   require('node:fs').writeFileSync('/tmp/term-smith.png',Buffer.from(pin.split(',')[1],'base64'));
    await p.screenshot({path:'/tmp/term-bram-'+entry+'.png'});
    assert.deepEqual(errors,[]);
    await p.close();console.log(entry,'passed');

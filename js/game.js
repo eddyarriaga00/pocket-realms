@@ -3382,6 +3382,8 @@ function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; 
 const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
 const npcX = n => n.id==='ilsa'&&P.stats.lostForest?.college
   ? {sword:false,avatar:4,age:18,relation:'Ilsa'}
+  : n.id==='bram'&&P.stats.lostForest?.college
+  ? {sword:false,avatar:6,age:18,relation:'Bram'}
   : ({ sword: false, face: n.name.length % 5, skirt: n.name.length % 2 === 0, avatar: NPC_AV[n.id] || 1 + n.name.length % 5 });
 function renderSocial(force) {
   const w = socialT; if (!w) return;
