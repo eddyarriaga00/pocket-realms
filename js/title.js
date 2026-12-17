@@ -84,11 +84,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       const scene = chapterFor(saved);
       const eclipse = scene !== 'coast';
       menu.classList.toggle('eclipse', eclipse);
+      menu.dataset.chapter=scene;
       $('#landing header small').textContent = eclipse ? 'Eclipse' : 'The Lantern Coast';
       const chapter = eclipse ? places[scene] : floors[saved.floor || 1]?.name || 'The coast';
       $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? chapter : 'Prologue');
       $('#contName').textContent = saved ? saved.name || 'Wanderer' : 'The Lost Forest';
-      $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Age 12 · Find your way home before the bell rings.';
+      $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Age 12 · Check the last snare before dark.';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
       $('#editLook').hidden = !saved||!!saved.memorial;
       if(saved?.memorial){

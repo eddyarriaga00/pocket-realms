@@ -46,20 +46,15 @@ const assert = require('node:assert/strict');
     assert.ok(await p.isVisible('body.contrast.reduceMotion.largeText #tapGo'));
     await tap('#tapGo');await tap('#enter');
     await p.waitForFunction(()=>JSON.parse(render_game_to_text()).started);
-    if(real) {
-      await p.waitForSelector('body.scene');
-      await p.waitForTimeout(500);
-      assert.match(await p.textContent('#talkText'),/Hero Agency/);
-      await snap('scene');
-      await tap('#cineSkip');await tap('[data-talk=accept]');
-      await p.waitForTimeout(700);
-      if (await p.isVisible('body.cut #cutSkip')) await tap('#cutSkip');
-    }
+    await p.waitForSelector('#forestScene[open]');
+    await snap('scene');
+    for(let i=0;i<4;i++)await tap('#forestScene button');
+    await p.waitForSelector('#forestScene',{state:'hidden'});
     await tap('#bSight');await p.waitForSelector('#bSight[aria-pressed=true]');
     if(!real)await p.waitForFunction(()=>window.sight.on);
     await snap('sight');
     await tap('#bSight');
-    await tap('#bPhone');await tap('[data-app=set]');
+    await tap('#bPhone');await p.waitForSelector('#bag.open');
     await snap('settings');
     await tap(access);await tap('[name=largeText]');
     await p.keyboard.press('Escape');

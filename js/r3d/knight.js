@@ -837,6 +837,10 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         // the deeper layers behind the ears and under the chin.
         float tuft=sin(rest.x*126.+3.*sin(rest.y*26.)+rest.z*84.);
         float nape=1.-smoothstep(.05,.14,rest.z);
+        if(keeper==1.){
+          float silver=smoothstep(.14,.95,tuft+.24*fibre);
+          lock+=.19*silver+.075*(1.-fall);
+        }
         lock*=mix(.85,.92,nape)+.16*tuft+.18*nape*(1.-along);
         albedo=hair*lock*(1.+.35*grain*detail+.23*fibre+.14*sin(across*.7));
       }else if(panel==24.){
@@ -931,6 +935,17 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             albedo=mix(albedo,vec3(.34,.153,.059)*(.79+.34*grain*detail),gilt);
           }
           albedo+=detail*vec3(.026,.013,.009)*abs(grain);
+        }
+        // A matching hearth mark on the child's cape and Elias's mantle.
+        // Work in rest space so the stitching follows the animated folds.
+        if(panel==1. && rest.z<0. && (keeper==1. || (keeper==0. && youth>.75))){
+          vec2 p=vec2(rest.x,rest.y-1.17);
+          float diamond=abs(p.x)+abs(p.y)*.72;
+          float wire=min(abs(diamond-.123),abs(diamond-.093));
+          wire=min(wire,max(abs(p.x),abs(p.y)-.185));
+          float aa=clamp(fwidth(diamond),.003,.028);
+          float braid=1.-smoothstep(.004,.007+aa,wire);
+          albedo=mix(albedo,vec3(.89,.51,.155)*(.84+.16*thread*detail),braid*.94);
         }
       }else if(panel==7.||panel==12.){
         albedo=trim*(1.+grain*detail*.65);

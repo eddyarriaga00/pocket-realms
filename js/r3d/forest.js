@@ -513,6 +513,31 @@ function lanternBank(ground){
       mushroom(u+offset,ground((u+offset)*16,v*16)-.023,v,.098-.021*j,i%3?0xf28943:0xda4457);
     }
   }
+  // Flower spikes and arching blades use the same bank mesh as the ferns.
+  // Build them once, including the folded petals and their paler undersides.
+  for(let i=0;i<32;i++){
+    const side=i%2?-1:1,z=203.19+i*.354,x=440.51+side*(1.47+.38*Math.sin(13*i)**2);
+    if(side<0&&Math.abs(z-210.5)<.63||side>0&&Math.abs(z-206)<.58)continue;
+    const y=ground(x*16,z*16),h=.29+.36*Math.cos(i*3.7)**2;
+    const at=(t,u=0,v=0)=>[x+u-.12*side*t*t,y+t*h,z+v+.08*t];
+    triangle(at(0,-.019),at(0,.019),at(1),0x7eb65c);
+    for(let j=0;j<7;j++){
+      const a=i+j*2.4,c=Math.cos(a),s=Math.sin(a),t=.05*j;
+      const base=at(t),tip=at(t+.16,.26*c,.26*s),ridge=at(t+.29,.13*c,.13*s);
+      for(const sign of [-1,1]){
+        const edge=at(t+.18,.14*c+.042*s*sign,.14*s-.042*c*sign);
+        triangle(base,ridge,edge,sign<0?0x246452:0x469561);
+        triangle(edge,ridge,tip,sign<0?0x62a451:0xa9d568);
+      }
+      const k=.59+j*.066,r=.061-j*.004;
+      const bloom=at(k,r*c,r*s),lip=at(k-.09,r*c*1.74,r*s*1.74);
+      for(const sign of [-1,1]){
+        const edge=at(k-.068,r*(1.4*c+.62*s*sign),r*(1.4*s-.62*c*sign));
+        triangle(at(k+.035),bloom,edge,i%3?0x9471e6:0xf67384);
+        triangle(bloom,edge,lip,i%3?0xe1beff:0xffe2ab);
+      }
+    }
+  }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));

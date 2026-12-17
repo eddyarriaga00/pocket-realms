@@ -117,11 +117,10 @@ body.contrast #opening .opPanel {background:#020815}
 }
 body.r3d #start.eclipse.on[data-page=landing]{
   --mint:#ffdc9b;
-  background:linear-gradient(#050818ba,transparent 40%,#080e1d24 54%,#070d1af5 79%),url('../icons/eclipse/cover.webp') center 43% / cover #080e1d;
+  background:#080f15;
 }
 #start.eclipse #landing .vista:before,#start.eclipse #coverHero{display:none}
 #start.eclipse #landing header{text-shadow:0 2px 12px #000}
-#start.eclipse #landing .launch{background:linear-gradient(110deg,#e7ac61,#fff2c6);color:#281912;box-shadow:0 4px 0 #926342}
 body.forestPath #chat,body.forestPath #party,body.forestPath #bBoard,body.forestPath #who{display:none!important}
 body.forestPath #quest{border-left:2px solid #f6cd8d}
 body.forestPath #quest small{display:block}
@@ -227,3 +226,51 @@ body:has(#forestScene.inWorld[open]) #hud{visibility:hidden}
   #forestScene.inWorld footer{gap:5px;margin-bottom:11px}
 }
 body.forestPath #hud #quest.withinReach small{display:none}
+
+/* The first playable landmark doubles as the frontispiece. */
+#start.eclipse[data-chapter=ward] #landing{--title-art:url('../icons/eclipse/city.webp')}
+#start.eclipse[data-chapter=academy] #landing{--title-art:url('../icons/eclipse/academy.webp')}
+#start.eclipse #landing{
+  position:relative;isolation:isolate;padding-inline:min(6vw,31px);
+  background:linear-gradient(180deg,#07111c 0%,#07121fdd 14%,#07121f00 34%,transparent 52%,#07121dd9 71%,#080f15 86%),
+    var(--title-art,url('../icons/eclipse/home.webp')) center 42% / max(100%,78dvh) auto no-repeat;
+}
+#start.eclipse #landing nav button,#start.eclipse #landing .optionLinks button{
+  background:none;border:0;border-radius:3px;padding:0 3px;font:500 clamp(12px,3.3vw,15px) system-ui;color:#e4e4dc;
+}
+#start.eclipse #landing header{margin-top:clamp(10px,4dvh,54px);display:flex;flex-direction:column-reverse;gap:8px}
+#start.eclipse #landing header span{display:none}
+#start.eclipse #landing header small{display:flex;align-items:center;justify-content:center;gap:14px;letter-spacing:.48em;font:600 11px system-ui}
+#start.eclipse #landing header small:before,#start.eclipse #landing header small:after{
+  content:"";height:1px;width:14%;background:linear-gradient(90deg,transparent,#edc78a)}
+#start.eclipse #landing header small:after{transform:rotate(180deg)}
+#start.eclipse #landing h1{color:#fff4d6;font:normal clamp(32px,9.4vw,54px)/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.005em}
+#start.eclipse #landing h1 em{color:inherit;font:inherit;margin-left:.18em}
+#start.eclipse #landing .vista{min-height:58px;margin:0;pointer-events:none}
+#start.eclipse #landing .vista:after{
+  content:"";position:absolute;top:70%;left:8%;width:3px;height:3px;background:#ffdf91;border-radius:50%;
+  box-shadow:12vw 3vh 2px #ffe493,27vw -6vh 1px #f9ad4d,40vw 2vh 1px #ffc463,66vw -5vh 2px #fff1a4,54vw 5vh 2px #f6bc77;
+  animation:forestLights 7s ease-in-out infinite alternate}
+@keyframes forestLights{from{opacity:.28}to{transform:translate(10px,-22px);opacity:.94}}
+body.reduceMotion #start.eclipse #landing .vista:after{animation:none}
+@media(prefers-reduced-motion:reduce){#start.eclipse #landing .vista:after{animation:none}}
+body.r3d #start.eclipse #landing footer{background:linear-gradient(transparent,#080f15 66%);text-align:left;margin:0}
+body.r3d #start.eclipse #landing #chapter{padding:0;background:none;color:#edc78a;font-size:10px;letter-spacing:.21em}
+#start.eclipse #landing #contName{text-align:left;font-weight:400;color:#fff6e3;font-size:clamp(29px,8.8vw,44px)}
+#start.eclipse #landing #contSub{color:#d4dfdf;text-wrap:pretty}
+#start.eclipse #landing .launch{
+  margin:clamp(12px,2.7vh,26px) auto 4px;border-radius:3px;border:1px solid #ffdfa0;
+  outline:1px solid #75431c8a;outline-offset:-5px;background:linear-gradient(105deg,#c69350,#ffe2a3 50%,#d6a25d);
+  box-shadow:0 3px 15px #0006;font:600 18px Georgia,serif;letter-spacing:.02em}
+#start.eclipse #landing .launch:focus-visible{outline:3px solid white;outline-offset:2px}
+#start.eclipse #landing .launch:before{content:"✦";position:absolute;left:6%;font-size:13px}
+#start.eclipse #landing #editLook{width:100%;color:#efce98}
+#start.eclipse #landing .optionLinks{gap:0;justify-content:space-between}
+#start.eclipse #landing .optionLinks button{flex:none;color:#cdd7db;font-size:clamp(11px,3vw,14px)}
+#start.eclipse #landing #pocketLogin.connected{color:#94ffdc}
+#start.eclipse #landing #kick{text-align:center;margin:0;font-size:9px;color:#8e9ca4}
+@media(max-height:690px){
+  #start.eclipse #landing header{margin-top:2px;gap:2px}
+  #start.eclipse #landing .launch{margin-top:10px}
+  #start.eclipse #landing .vista{min-height:20px}
+}

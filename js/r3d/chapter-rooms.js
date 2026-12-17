@@ -5,6 +5,7 @@ import * as T from 'three';
 export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   g.name=L.chapter;
   const oak=0x673626,edge=0x341d22,honey=0xac6941,brass=0xf6b75b,ivory=0xffe4b2;
+  const cottage=L.chapter==='keeperHome',bronze=0xb5743c;
   const school=L.chapter==='starHall',clinic=L.chapter==='herbHall',wash=L.chapter==='washHome';
   const accent=L.acc,inks=[0x326978,0x944055,0xb77839,0x4e436f,0x365244];
   const wood=[],round=[],lit=[],shade=[];
@@ -83,7 +84,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     box(x,1.55,.16,1.79,1.72,.1,edge);
     for(let j=-1;j<=1;j++){
       for(let k=0;k<3;k++)glow(x+j*.46,1.075+k*.47,.224,.411,.417,.036,
-        school||clinic?[0xa2dfed,0x7ec7eb,0x638ac5][k]:[0xffca75,0xffad58,0xff8544][k]);
+        cottage||school||clinic?[0xa2dfed,0x7ec7eb,0x638ac5][k]:[0xffca75,0xffad58,0xff8544][k]);
     }
     for(const a of [-1,1]){
       box(x+a*.803,1.54,.31,.22,1.51,.18,accent);
@@ -204,6 +205,47 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       box(x,2.108,z+.667,.464,.464,.105,accent,.785);
       glow(x,2.108,z+.731,.075,.526,.03,0xffdf94);
       glows.push([x,.93,z+1.12,'#ff7a2c']);
+      if(cottage){
+        // Recessed stone voussoirs around the firebox, with a brass keystone.
+        for(let i=-5;i<=5;i++){
+          const a=i*.244;
+          box(x+1.04*Math.sin(a),.58+.78*Math.cos(a),z+.83,.241,.31,.178,
+            [0xb09983,0x907b72,0x77646a][Math.abs(i)%3],-a);
+        }
+        box(x,1.35,z+.94,.135,.135,.04,brass,.785);
+        for(let n=-5;n<=5;n++){
+          box(x+n*.144,.24+.037*Math.sin(n*7),z+.94,.137,.088,.12,edge,n*.75);
+          glow(x+n*.144,.25+.037*Math.sin(n*7),z+1.005,.078,.027,.015,n%2?0xff983d:0xff4b1e,n*.75);
+        }
+        for(const s of [-1,1]){
+          box(x+s*.71,.41,z+.991,.048,.43,.052,0x231c28);
+          rod(x+s*.71,.644,z+.991,.056,.068,bronze);
+          // Sprigs of wintergreen, red rowan berries and brass curtain rings.
+          for(let i=0;i<10;i++){
+            const u=x+s*(.28+i*.128),y=1.76-.071*Math.sin(i*.37);
+            for(const k of [-1,1])
+              box(u,y+k*.055,z+.904,.179,.061,.052,k<0?0x265443:0x679057,k*s*.59);
+            if(i%3===0)rod(u,y,z+.95,.041,.079,0xc43332);
+          }
+          for(let i=0;i<5;i++){
+            const u=x+s*(2.28+i*.041);
+            box(u,1.576,.417,.055,1.55,.08,i%2?0x4b2036:0x80364a,s*.035);
+            box(u,1.31,.464,.059,.068,.034,brass);
+          }
+        }
+        // A kettle hangs to one side so the flame remains visible.
+        const u=x+.49,v=z+.929,iron=0x252031;
+        for(const [r,h,c] of [[.148,.47,iron],[.195,.54,iron],[.223,.61,iron],[.216,.68,iron],[.194,.75,bronze],[.15,.812,iron]])
+          rod(u,h,v,r,.075,c);
+        rod(u,.872,v,.053,.06,brass);
+        for(let j=-4;j<=4;j++){
+          const a=j*.37;
+          box(u+.204*Math.sin(a),.708+.315*Math.cos(a),v,.092,.025,.025,bronze,-a);
+        }
+        box(u,1.213,v,.026,.419,.027,iron);
+        box(u-.24,.704,v,.093,.265,.092,iron,.72);
+        cottageAir(g,canvasTex);
+      }
       if(L.alone){
         // The two small boots beneath the mantel from the window memory.
         for(const side of [-1,1]){
@@ -223,6 +265,14 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         rod(x+s*(w/2-.082),1.15,z-d/2+.12,.093,.114,brass);
       }
       box(x,.773,z-d/2+.12,w-.21,.46,.11,oak);
+      if(cottage&&x>7){
+        for(const s of [-1,1]){
+          const u=x+.13*s;
+          box(u,.081,z+d*.48,.213,.135,.35,edge);
+          rod(u,.189,z+d*.46,.105,.24,oak);
+          rod(u,.267,z+d*.46,.112,.035,bronze);
+        }
+      }
     }else if(id==='shelf'){
       box(x,1.05,z-d*.42,w,2.1,.12,edge);
       for(const s of [-1,1])box(x+s*(w/2-.064),1.06,z,.129,2.12,d,oak);
@@ -269,6 +319,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           const u=x+a*.97,v=z+s*.49;
           rod(u,h+.05,v,.233,.095,ivory);rod(u,h+.103,v,.18,.022,0xcb662c);
           rod(u+.318,h+.116,v,.074,.225,brass);
+          if(cottage){
+            rod(u-.284,h+.024,v,.062,.027,bronze);
+            box(u-.438,h+.022,v,.246,.025,.034,honey);
+            if(s<0)box(u+.174,h+.102,v,.109,.008,.014,edge);
+          }
         }
         rod(x,h+.14,z,.199,.28,0x61322c);rod(x,h+.32,z,.105,.142,honey);
       }else{
@@ -396,6 +451,27 @@ function escapeWindow(g,canvasTex){
     }
     c.fillStyle='#ffd679';c.fillRect(122,185,5,10);
   });
+  // Distant firs behind the fixed panes, with a clear sightline to the
+  // opening sash when the alarm sounds. Both windows share one texture.
+  const glass=new T.MeshBasicMaterial({map:outside,transparent:true,opacity:.72});
+  const panes=new T.InstancedMesh(new T.PlaneGeometry(.411,.417),glass,18);
+  const matrix=new T.Matrix4();
+  let index=0;
+  for(const x of [4,10])for(let j=-1;j<=1;j++)for(let k=0;k<3;k++){
+    matrix.makeTranslation(x+j*.46,1.075+k*.47,.245);
+    panes.setMatrixAt(index++,matrix);
+  }
+  // Sample continuous scenery across the leading rather than repeating
+  // the moon in every pane.
+  glass.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vec2 pane=instanceMatrix[3].xy;
+      vMapUv=(uv+vec2((pane.x-(pane.x<7.?4.:10.))/.46+1.,(pane.y-1.075)/.47))/3.;
+      if(pane.x<7.)vMapUv.x=.46*(1.-vMapUv.x);
+    `);
+  };
+  g.add(panes);
   const view=new T.Mesh(new T.PlaneGeometry(1.49,1.47),new T.MeshBasicMaterial({map:outside}));
   view.position.set(10,1.56,.354);view.name='Birches';g.add(view);
   const pane=new T.Mesh(new T.BoxGeometry(1.46,1.46,.045),
@@ -432,5 +508,49 @@ function escapeWindow(g,canvasTex){
       prev.copy(next);
     }
     cord.instanceMatrix.needsUpdate=true;
+  };
+}
+
+// Dust and steam share one reusable transparent batch. The window light
+// falls across the boards under the characters and stays off the walls.
+function cottageAir(g,canvasTex){
+  const pool=canvasTex(256,256,c=>{
+    const soft=c.createRadialGradient(128,128,0,128,128,128);
+    soft.addColorStop(0,'#ffd59288');soft.addColorStop(1,'#ff743100');
+    c.fillStyle=soft;c.fillRect(0,0,256,256);
+    c.shadowColor='#9edcff';c.shadowBlur=9;
+    c.fillStyle='#91caff32';
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)c.fillRect(58+i*49,58+j*49,41,41);
+  });
+  for(const s of [-1,1]){
+    const patch=new T.Mesh(new T.PlaneGeometry(2.7,4.8).rotateX(-Math.PI/2),
+      new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.42}));
+    patch.position.set(7+s*2.35,.031,2.71);patch.rotation.y=-s*.42;g.add(patch);
+  }
+  const soft=canvasTex(64,64,c=>{
+    const a=c.createRadialGradient(32,32,0,32,32,32);
+    a.addColorStop(0,'#fff');a.addColorStop(.32,'#ffffff7a');a.addColorStop(1,'#ffffff00');
+    c.fillStyle=a;c.fillRect(0,0,64,64);
+  });
+  const air=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    map:soft,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),52);
+  air.name='Kettle steam and hearth sparks';air.frustumCulled=false;
+  air.instanceMatrix.setUsage(T.DynamicDrawUsage);g.add(air);
+  const stamp=new T.Object3D(),color=new T.Color();
+  for(let i=0;i<air.count;i++)air.setColorAt(i,color.setHex(i<14?0x746563:i<32?0xff8d32:0xebd7a8));
+  g.userData.air=(t,still)=>{
+    air.visible=!still;
+    if(still)return;
+    for(let i=0;i<air.count;i++){
+      const steam=i<14,ember=i<32;
+      const f=(t*(steam?.58:ember?.79:.11)+i*.618)%1;
+      const r=Math.sin(f*Math.PI)*(steam?.065+.18*f:ember?.047:.034);
+      if(steam)stamp.position.set(7.17+f*.09*Math.sin(t*2+f*6),.82+f*.72,1.91+.04*Math.sin(i));
+      else if(ember)stamp.position.set(6.88+.53*Math.sin(i*32)+f*.09*Math.cos(t+i),.31+f*.91,1.94);
+      else stamp.position.set(7+(i%2?1:-1)*(2.45+.72*Math.sin(i)+.2*Math.cos(t+i)),.36+f*1.9,1.9+Math.sin(i*8));
+      stamp.scale.set(r,r*(steam?1.72:1.24),1);stamp.rotation.x=-.43;
+      stamp.updateMatrix();air.setMatrixAt(i,stamp.matrix);
+    }
+    air.instanceMatrix.needsUpdate=true;
   };
 }

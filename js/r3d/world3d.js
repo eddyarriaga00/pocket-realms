@@ -1371,6 +1371,18 @@ export async function createR3D(G) {
       if(crack.visible)crack.material.color.setScalar(G.gentle?.86:.76+.23*Math.sin(t*3));
     }
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
+    if(L.chapter==='keeperHome'){
+      F.g.userData.air?.(t,G.gentle);
+      const pulse=G.gentle?1:1+.048*Math.sin(t*7.2)+.031*Math.sin(t*4.1);
+      hemi.color.set(0xc5d6ff);hemi.groundColor.set(0xb27b74);
+      hemi.intensity=1.42;sun.intensity=.39;sun.color.set(0xffe3c9);
+      lightAt(v.x+7,y0+1.15,v.y+2.33,'#ff994b',6.2*pulse,6.7);
+      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#83bbff',3.1,6);
+      lightAt(v.x+6.8,y0+2.63,v.y+6.57,'#ffe3bd',5.2,8);
+      lightAt(v.x+4,y0+1.93,v.y+1.33,'#89ccff',2.9,6);
+      lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffc269',1.24*pulse,4);
+      return;
+    }
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
     if (F.tick && (F.tvT = (F.tvT || 0) + dt) > 0.25) { F.tvT = 0; F.tick(t); } // the TVs play
     for (const [x, y, z, c] of F.glows.slice(0, 2)) lightAt(v.x + x, y0 + y, v.y + z, c, 1.8, 5);
@@ -3362,11 +3374,20 @@ export async function createR3D(G) {
   const contactMatrix=new T.Matrix4();
   function groundPeople(woodland) {
     contacts.count=0;
-    if ((!cityG&&!woodland) || G.indoor) return;
+    const cottage=G.indoor&&G.room?.L?.chapter==='keeperHome';
+    if (!cottage&&((!cityG&&!woodland)||G.indoor)) return;
     for(const {ch} of chars.values()) {
       if (!ch.root.visible || !ch.root.parent) continue;
       const p=ch.root.position;
       if (p.distanceToSquared(camera.position)>144) continue;
+      if(cottage){
+        const y=roomFx.g.position.y;
+        if(Math.abs(p.y-y)>.16)continue;
+        contactMatrix.makeScale(1.07,1,.71).setPosition(p.x,y+.039,p.z);
+        contacts.setMatrixAt(contacts.count++,contactMatrix);
+        if(contacts.count===contacts.instanceMatrix.count)break;
+        continue;
+      }
       if (ch.root===chars.get(G.P)?.ch.root && G.P.pk?.mode==='roof') {
         contactMatrix.makeScale(.78,1,.56).setPosition(p.x,p.y+.015,p.z);
         contacts.setMatrixAt(contacts.count++,contactMatrix);

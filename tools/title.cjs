@@ -17,7 +17,8 @@ const assert = require('node:assert/strict');
       await p.goto((process.argv[2] || 'http://127.0.0.1:8175')+'/play.html');
       await p.waitForSelector('#start.ready');
       const shot = async id => {
-        await p.evaluate(()=>Promise.all([...document.querySelectorAll('#start img')].map(i=>i.decode())));
+        // Portrait sources are assigned only when the picker opens.
+        await p.evaluate(()=>Promise.all([...document.querySelectorAll('#start section:not([hidden]) img')].map(i=>i.decode())));
         if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/'+id+width+'.png'});
       };
       await shot('home');
@@ -59,6 +60,10 @@ const assert = require('node:assert/strict');
       await p.reload();
       await p.waitForSelector('#start.ready');
       assert.equal(await p.textContent('#tapTxt'),'Review your hero');
+      assert.equal(await p.getAttribute('#start','data-chapter'),'forest');
+      assert.ok(await p.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage.includes('home.webp') &&
+        el.scrollHeight<=el.clientHeight+1));
+      await shot('forest');
       await p.tap('#tapGo');
       assert.equal(await p.inputValue('#name'),'New arrival');
       assert.equal(await p.getAttribute('#optAvatar [aria-pressed=true]','data-hero'),'6');
