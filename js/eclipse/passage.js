@@ -49,9 +49,13 @@ const scout=stop('straggler',415.4,205.5,'Guide','Bring the last traveler in','R
 const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','Choose when to leave the forest.',[
   ['study','The empty chair','Elias’s desk is yours now. You can spend this winter helping the people who use the road. Once you turn fifteen, the first winter will be over.']
 ],null,[['stay','Stay at 12 · Open winter quests'],['grow','Three winters later · Age 15']]);
+// Stand on the paving beside the lamp. The old pole centre remains
+// inside the interaction radius for saves made before this change.
+const signal={...stops[2],x:440.4*16};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
+  if(f.step===2&&f.household?.escape==='outside'&&!f.seen?.farewell)return signal;
   const s=f.step===19&&f.seen?.cart==='scout'?scout:stops[f.step];
   return s&&!f.seen?.[s.id]?s:null;
 }

@@ -318,3 +318,23 @@ body:has(#keeperBook[data-watch][open]) :is(#hud,#ui){visibility:hidden}
   content:"";display:inline-block;width:7px;height:7px;
   margin:0 0 1px 14px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);
 }
+
+/* The ridge belongs to the forest route only. Keep the retry controls
+   and the progress bar clear, even on short displays. */
+#boot .keeperRidge{display:none}
+#boot[data-scene=forest]:not(.failed) .keeperRidge{
+  display:block;position:absolute;bottom:100%;left:0;width:100%;
+  pointer-events:none;filter:drop-shadow(0 1px 3px #0009);
+}
+@media(max-height:500px){
+  #boot[data-scene=forest]:not(.failed) .keeperRidge{display:none}
+}
+/* The brass road lantern and household hearth distinguish directions
+   from spoken lines without depending on colour or an icon font. */
+#hud #quest :is(.trailGoal,.hearthGoal) > b::before {
+  content:"";display:inline-block;width:1em;height:1.15em;vertical-align:-.21em;margin-right:4px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22'%3E%3Cpath fill='none' stroke='%23ffda94' stroke-width='1.6' d='M7 5V3a2 2 0 0 1 4 0v2M2 9l7-5 7 5H2Zm2 0 1 9h8l1-9M4 20h10'/%3E%3Cpath fill='%23fff0c8' d='m9 10 2 4-2 3-2-3z'/%3E%3C/svg%3E");
+}
+#hud #quest .hearthGoal > b::before {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22'%3E%3Cpath fill='%23ffcd80' d='M8 1c1 6-5 7-5 12 0 3 2 5 5 5-3-4 1-5 1-9 4 5 3 7 2 9 6-2 6-8 3-12l-1 4Q13 4 8 1Z'/%3E%3Cpath stroke='%23ffda94' stroke-width='2' d='M2 20h14'/%3E%3C/svg%3E");
+}

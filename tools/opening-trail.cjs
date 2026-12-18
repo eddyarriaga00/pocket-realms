@@ -38,6 +38,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }
     assert.equal(plates.size,4);
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('Wayside hare')?.visible);
+    assert.ok(await p.evaluate(()=>{
+      const hare=__r3.scene.getObjectByName('Wayside hare');
+      return ['Hare','HareHead','Forefeet','Hindfeet','EarL','EarR'].every(name=>{
+        const part=hare.getObjectByName(name);
+        return part?.geometry.attributes.color && part.material.vertexColors && part.material.metalness===0;
+      });
+    }), 'Expected the articulated winter coat and diffuse fur material');
     await p.waitForTimeout(1500);await snap('road');
     await prop(440.5,212.5,5);
     assert.equal(await p.locator('#forestScene').count(),0);

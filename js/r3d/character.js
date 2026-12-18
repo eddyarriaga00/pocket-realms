@@ -848,6 +848,23 @@ export function animate(ch, dt, st = {}) {
   // without allocating a differently shaped target object for every actor.
   // Only the escort uses the dressing. A cached rig can reappear later
   // at the washhouse, where Daniel has recovered.
+  // A strand of Elias’s cord survives every outfit and age change. The
+  // right wrist and the weapon have independent attachments on the rig.
+  if(st.keepsake&&!ch.gear.keepsake&&ch.bones['DEF-handR']){
+    if(!gearGeo.thread){
+      const turns=[];
+      for(let i=0;i<=48;i++){
+        const a=i*Math.PI/8;
+        turns.push(new T.Vector3(.069*Math.cos(a),i*.0012-.053,.062*Math.sin(a)));
+      }
+      gearGeo.thread=new T.TubeGeometry(new T.CatmullRomCurve3(turns),48,.008,5);
+      gearGeo.redCord=new T.MeshBasicMaterial({color:0xdc2e40});
+    }
+    const cord=new T.Mesh(gearGeo.thread,gearGeo.redCord);
+    cord.name='Elias’s keepsake';ch.bones['DEF-handR'].add(cord);
+    ch.gear.keepsake=cord;
+  }
+  if(ch.gear.keepsake)ch.gear.keepsake.visible=!!st.keepsake;
   if(st.splint && !ch.gear.splint){
     const brace=new T.Mesh(gearGeo.splint ??= fieldSplint(),
       gearGeo.linen ??= new T.MeshLambertMaterial({vertexColors:true}));

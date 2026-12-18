@@ -22,7 +22,7 @@ export function cast(scene,ground,glowTex){
     const tracked=choice==='track';
     // Four short hops to the lamp, or straight to cover on the far verge.
     // On the first toll both paths converge at the red post.
-    let x=440.5,z=212.5,lift=0,turn=-1.32;
+    let x=440.5,z=212.5,lift=0,turn=-1.32,stride=0;
     if(choice){
       const toPost=f.step===1&&f.line==null;
       const start=toPost?homeAt:hopAt;
@@ -34,6 +34,7 @@ export function cast(scene,ground,glowTex){
       const dx=(toPost?441.07:endX)-sx,dz=(toPost?206.41:endZ)-sz;
       x=sx+dx*u;z=sz+dz*u;
       lift=.195*4*arc*(1-arc);
+      stride=Math.sin(arc*Math.PI*2);
       turn=elapsed<1?Math.atan2(dx,dz):toPost?-.66:tracked?.61:-.79;
       if(f.step===1&&f.line!=null)homeAt=undefined;
     }
@@ -44,6 +45,13 @@ export function cast(scene,ground,glowTex){
     root.rotation.y=turn;
     // Short scanning movements between longer still periods.
     const listen=gentle?0:Math.tanh(5*Math.sin(t*1.37));
+    // Tuck the forelegs on the rise, then reach forward before landing.
+    // Optional pivots allow an older cached hare to finish the same run.
+    if(bones.Forefeet)bones.Forefeet.rotation.x=.53*stride-.71*lift;
+    if(bones.Hindfeet)bones.Hindfeet.rotation.x=.39*stride+.63*lift;
+    const breath=gentle||lift?0:Math.sin(t*5.6);
+    bones.Hare.scale.y=1+.012*breath;
+    bones.HareHead.position.y=.247+.003*breath;
     bones.HareHead.rotation.y=.104*listen;
     bones.HareHead.rotation.x=gentle?0:.018*Math.sin(t*4.2)+lift*.45;
     bones.EarR.rotation.x=gentle?0:-.17*Math.pow(Math.sin(t*2),12)-lift;
@@ -54,7 +62,7 @@ export function cast(scene,ground,glowTex){
   function load(id){
     const record={retry:Infinity};
     figures.set(id,record);
-    loader.load(new URL('../../models/eclipse/'+id+'.glb',import.meta.url).href,({scene:root})=>{
+    loader.load(new URL('../../models/eclipse/'+id+'.glb'+(id==='snowhare'?'?v=351':''),import.meta.url).href,({scene:root})=>{
       const bones={};
       root.traverse(o=>{
         if(o.isMesh){
@@ -67,10 +75,10 @@ export function cast(scene,ground,glowTex){
         root.name='Wayside hare';
         bones.HareHead.attach(bones.EarL);
         bones.HareHead.attach(bones.EarR);
-        const whiskers=[];
+        const whiskers=[],muzzle=bones.Forefeet ? .161 : .199;
         for(const side of [-1,1])for(let i=-1;i<=1;i++){
-          whiskers.push(.034*side,.036+.004*i,.199,.074*side,.037+.011*i,.205,
-            .074*side,.037+.011*i,.205,.127*side,.039+.022*i,.191);
+          whiskers.push(.036*side,.041+.004*i,muzzle,.078*side,.042+.011*i,muzzle+.008,
+            .078*side,.042+.011*i,muzzle+.008,.13*side,.044+.022*i,muzzle-.008);
         }
         const geo=new T.BufferGeometry();
         geo.setAttribute('position',new T.Float32BufferAttribute(whiskers,3));
@@ -210,6 +218,7 @@ function dress(o,id){
     return;
   }
   mat.roughness=.89;
+  if(id==='snowhare')mat.metalness=0;
   mat.customProgramCacheKey=()=>'keeper-fur-79';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.coat={value:coatTexture()};

@@ -1,4 +1,24 @@
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+// Optional detail only. The bowls, quest items and table remain playable
+// if the kit is offline. A request can outlive a short room visit.
+function keeperKit(g,kit,x,y,z){
+  const url=new URL('../../models/eclipse/keeper-'+kit+'.glb',import.meta.url);
+  new GLTFLoader().load(url.href,({scene})=>{
+    scene.traverse(o=>{
+      if(!o.isMesh)return;
+      if(g.userData.disposed)o.geometry.dispose();
+      o.material.dispose();
+      if(!g.userData.disposed)o.material=new T.MeshLambertMaterial({vertexColors:true});
+    });
+    if(g.userData.disposed)return;
+    scene.name='Keeper '+kit;
+    scene.position.set(x,y,z);
+    g.add(scene);
+  },undefined,()=>{ /* existing place settings are the offline fallback */ });
+}
+
 
 // Room-local instancing keeps the cost of a whole bookcase independent
 // of its book count. buildRoom owns and releases every batch and canvas.
@@ -8,7 +28,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   const cottage=L.chapter==='keeperHome',bronze=0xb5743c;
   const school=L.chapter==='starHall',clinic=L.chapter==='herbHall',wash=L.chapter==='washHome';
   const accent=L.acc,inks=[0x326978,0x944055,0xb77839,0x4e436f,0x365244];
-  const wood=[],round=[],lit=[],shade=[];
+  const wood=[],round=[],lit=[],shade=[],beds=[];
   const box=(x,y,z,w,h,d,c,a=0)=>wood.push([x,y,z,w,h,d,c,a]);
   const rod=(x,y,z,r,h,c)=>round.push([x,y,z,r,h,r,c]);
   const glow=(x,y,z,w,h,d,c,a=0)=>lit.push([x,y,z,w,h,d,c,a]);
@@ -258,8 +278,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       bench(x,z,w,d,.38);
       box(x,.52,z,w-.11,.28,d-.1,ivory);
       box(x,.72,z-d*.31,w*.69,.18,.55,0xfff1d0);
-      box(x,.671,z+d*.14,w-.034,.098,d*.68,accent);
-      for(let j=0;j<5;j++)box(x,.729,z+d*(.36-j*.094),w-.052,.023,j===0?.085:.021,j?0x462942:brass);
+      if(cottage)beds.push([x,z,w,d]);
+      else{
+        box(x,.671,z+d*.14,w-.034,.098,d*.68,accent);
+        for(let j=0;j<5;j++)box(x,.729,z+d*(.36-j*.094),w-.052,.023,j===0?.085:.021,j?0x462942:brass);
+      }
       for(const s of [-1,1]){
         box(x+s*(w/2-.082),.571,z-d/2+.12,.135,1.14,.135,oak);
         rod(x+s*(w/2-.082),1.15,z-d/2+.12,.093,.114,brass);
@@ -315,6 +338,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         for(let j=0;j<6;j++)bottle(x-.51+j*.284,h,z-.148,inks[j%5],.28+(j%3)*.103);
         rod(x,h+.08,z+.206,.195,.16,0xc6b39c);
       }else if(id==='supper'){
+        if(cottage&&!L.alone&&!L.house?.recovery)keeperKit(g,'supper',x,h,z);
         for(const s of L.alone?[1]:[-1,1])for(const a of wash?[-1,0,1]:[0]){
           const u=x+a*.97,v=z+s*.49;
           rod(u,h+.05,v,.233,.095,ivory);rod(u,h+.103,v,.18,.022,0xcb662c);
@@ -322,7 +346,15 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           if(cottage){
             rod(u-.284,h+.024,v,.062,.027,bronze);
             box(u-.438,h+.022,v,.246,.025,.034,honey);
-            if(s<0)box(u+.174,h+.102,v,.109,.008,.014,edge);
+            if(s<0){
+              const chip=batch([
+                [.193,.101,.056,.069,.012,.014,edge,0,-.48],
+                [.226,.073,.069,.016,.065,.017,edge,.15],
+                [.216,.034,.074,.014,.033,.014,edge,-.47]
+              ],shapes.box(1,1,1),new T.MeshLambertMaterial());
+              chip.name='Cracked bowl';chip.position.set(u,h,v);
+              g.userData.bowl={chip,far:v,near:z+.49};
+            }
           }
         }
         rod(x,h+.14,z,.199,.28,0x61322c);rod(x,h+.32,z,.105,.142,honey);
@@ -337,6 +369,19 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         if(id==='altar')glows.push([x,1.5,z,'#a9caff']);
       }
     }
+  }
+  if(beds.length){
+    for(const [x] of beds){
+      box(x,1.98,.222,2.31,1.01,.056,edge);
+      for(const s of [-1,1]){
+        box(x+s*1.108,1.98,.269,.052,.966,.062,honey);
+        box(x,1.98+s*.459,.269,2.258,.047,.062,honey);
+        for(const t of [-1,1])box(x+s*1.106,1.98+t*.459,.308,.065,.065,.029,brass,.785);
+      }
+    }
+    crossingPrints(g,canvasTex);
+    keeperQuilts(g,canvasTex,beds);
+    keeperKit(g,'joinery',7,0,0);
   }
   // The same room may be reused across visits. Keep the changes in
   // independent batches so a completed errand needs no room rebuild.
@@ -426,6 +471,103 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     new T.MeshBasicMaterial({map:falloff,transparent:true,depthWrite:false}));
 }
 
+// Elias holds the two banks of the split apart with separate hands.
+// Keep every effect in room space so leaving the room releases it with
+// the furniture. The old house can be revisited with no spell active.
+function keeperWard(g,canvasTex){
+  const ward=new T.Group();
+  ward.name='Keeper seal';ward.visible=false;g.add(ward);
+  const ink=canvasTex(384,384,c=>{
+    c.translate(192,192);
+    c.strokeStyle='#ffdc94';c.fillStyle='#fff4c8';
+    c.shadowColor='#ff893a';c.shadowBlur=6;
+    for(const r of [118,126,161,168]){
+      c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.lineWidth=r===161?4:2;c.stroke();
+    }
+    for(let i=0;i<32;i++){
+      c.save();c.rotate(i*Math.PI/16);
+      if(i%4===0){
+        c.beginPath();c.moveTo(0,-185);c.lineTo(10,-145);c.lineTo(0,-104);c.lineTo(-10,-145);c.closePath();c.fill();
+      }else{
+        c.beginPath();c.moveTo(-6,-140);c.lineTo(0,-152);c.lineTo(6,-140);
+        if(i%2)c.lineTo(0,-134);
+        c.lineWidth=3;c.stroke();
+      }
+      c.restore();
+    }
+    c.lineWidth=2;
+    for(let i=0;i<2;i++){c.rotate(Math.PI/4);c.strokeRect(-83,-83,166,166)}
+  });
+  const seal=new T.Mesh(new T.PlaneGeometry(2.46,2.46).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:ink,transparent:true,depthWrite:false}));
+  seal.position.set(6.94,.062,4.32);ward.add(seal);
+  // Gold strands follow the actual gloved hands even as Elias turns to
+  // speak. A bound wrist carries three turns of red measuring thread.
+  const count=14,mat=new T.MeshBasicMaterial({color:0xffdc93});
+  const strands=new T.InstancedMesh(new T.CylinderGeometry(.008,.008,1,5),mat,count*2);
+  const knots=new T.InstancedMesh(new T.TorusGeometry(.055,.008,5,20),new T.MeshBasicMaterial({color:0xd63041}),6);
+  knots.name='Wrist bindings';
+  const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),18);
+  const obj=new T.Object3D(),tint=new T.Color();
+  for(const batch of [strands,knots,shards]){
+    batch.frustumCulled=false;batch.instanceMatrix.setUsage(T.DynamicDrawUsage);ward.add(batch);
+  }
+  for(let i=0;i<shards.count;i++)shards.setColorAt(i,tint.setHex(i%3?0x301e49:0xd1c4ff));
+  const origin=new T.Vector3(),dest=new T.Vector3(),v=new T.Vector3(),prev=new T.Vector3();
+  const axis=new T.Vector3(0,1,0),normal=new T.Vector3(0,0,1);
+  function bind(hand,slot){
+    hand.getWorldPosition(origin).sub(g.position);
+    hand.getWorldQuaternion(obj.quaternion);
+    obj.quaternion.multiply(turn);
+    const size=slot?.84:1.26;
+    obj.scale.setScalar(size);
+    for(let i=0;i<3;i++){
+      obj.position.copy(origin).addScaledVector(v.copy(normal).applyQuaternion(obj.quaternion),size*(i*.02-.039));
+      obj.updateMatrix();knots.setMatrixAt(slot*3+i,obj.matrix);
+    }
+  }
+  const turn=new T.Quaternion().setFromUnitVectors(normal,axis);
+  function strand(hand,side,t){
+    hand.getWorldPosition(origin).sub(g.position);
+    dest.set(6.94+side*.71,.072,4.32+side*.29);
+    prev.copy(origin);
+    obj.scale.set(1,1,1);
+    for(let i=1;i<=count;i++){
+      const u=i/count,bend=Math.sin(u*Math.PI);
+      v.lerpVectors(origin,dest,u);
+      v.x+=side*bend*(.12+.025*Math.sin(t*3+u*7));
+      v.y+=.09*bend;
+      obj.position.lerpVectors(prev,v,.5);
+      prev.subVectors(v,prev);
+      obj.scale.y=prev.length()+.001;
+      obj.quaternion.setFromUnitVectors(axis,prev.normalize());
+      obj.updateMatrix();strands.setMatrixAt((side<0?0:count)+i-1,obj.matrix);
+      prev.copy(v);
+    }
+  }
+  return (h,hero,left,right,gentle)=>{
+    ward.visible=!!(h?.alarm&&left&&right&&h.people[0]?.name==='Elias');
+    if(!ward.visible)return;
+    const t=gentle?0:h.time,bound=h.mem.thread===3;
+    seal.rotation.y=gentle?0:.07*Math.sin(t*1.6);
+    seal.material.opacity=(bound?.94:.65)+.055*Math.sin(t*3.2);
+    knots.visible=bound&&!!hero;
+    if(knots.visible){
+      bind(left,0);bind(hero,1);knots.instanceMatrix.needsUpdate=true;
+    }
+    strand(left,1,t);strand(right,-1,t);
+    strands.instanceMatrix.needsUpdate=true;
+    for(let i=0;i<shards.count;i++){
+      const u=(i*.618+t*.37)%1,k=Math.sin(Math.PI*u)*(.019+.013*(i%3));
+      const side=Math.sin(i*11),x=6.94+.32*side+.16*Math.sin(i);
+      obj.position.set(x,.09+u*(bound?.34:.72),4.3+.57*side);
+      obj.rotation.set(i+t*.4,i*3,t+i);
+      obj.scale.set(k,k*1.91,k);obj.updateMatrix();shards.setMatrixAt(i,obj.matrix);
+    }
+    shards.instanceMatrix.needsUpdate=true;
+  };
+}
+
 // A single articulated sash and a rope with fixed GPU storage. The same
 // room can be visited before and after the alarm, including on resume.
 function escapeWindow(g,canvasTex){
@@ -488,7 +630,10 @@ function escapeWindow(g,canvasTex){
   const cord=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,1,6),new T.MeshBasicMaterial({color:0xff4550}),12);
   cord.frustumCulled=false;cord.name='Measuring thread';g.add(cord);
   const start=new T.Vector3(),end=new T.Vector3(),prev=new T.Vector3(),next=new T.Vector3(),dir=new T.Vector3(),up=new T.Vector3(0,1,0);
-  g.userData.escapeTick=(dt,h,hero,keeper,gentle)=>{
+  let ward;
+  g.userData.escapeTick=(dt,h,hero,keeper,right,gentle)=>{
+    if(h?.alarm&&!ward)ward=keeperWard(g,canvasTex);
+    ward?.(h,hero,keeper,right,gentle);
     pane.visible=view.visible=!!h?.alarm;
     const target=h?.escape==='open'?-1.37:0;
     pane.rotation.y+=(target-pane.rotation.y)*(gentle?1:1-Math.exp(-7*dt));
@@ -553,4 +698,149 @@ function cottageAir(g,canvasTex){
     }
     air.instanceMatrix.needsUpdate=true;
   };
+}
+
+// One texture and one mesh for both beds. The blue half remembers the
+// blanket from the bridge. The russet half carries the keeper's sun.
+function keeperQuilts(g,canvasTex,beds){
+  const cloth=canvasTex(512,288,c=>{
+    function star(x,y,r,points=8){
+      c.beginPath();
+      for(let i=0;i<points*2;i++){
+        const a=i*Math.PI/points,l=i%2?r*.37:r;
+        c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);
+      }
+      c.closePath();c.fill();
+    }
+    for(let side=0;side<2;side++){
+      c.save();c.translate(side*256,0);
+      c.fillStyle=side?'#772b3e':'#20435e';c.fillRect(0,0,256,288);
+      const gold='#f4c47e';
+      c.strokeStyle=gold;
+      for(const r of [13,18,31]){
+        c.lineWidth=r===18?3:1;c.strokeRect(r,r,256-2*r,288-2*r);
+      }
+      c.fillStyle=gold;
+      for(let i=0;i<12;i++)for(const x of [25,231])star(x,34+i*20,5,4);
+      for(let i=0;i<11;i++)for(const y of [25,263])star(38+18*i,y,4,4);
+      for(let i=0;i<38;i++){
+        c.fillStyle=i%2?'#fdcf84':'#f7e4ba';
+        star(40+(i*71)%175,46+(i*29)%103,1.6+i%3,4);
+      }
+      c.fillStyle=gold;
+      if(side){
+        star(128,117,61);
+        c.fillStyle='#622735';star(128,117,37);
+        c.fillStyle='#ffdc9b';star(128,117,21,4);
+      }else{
+        c.beginPath();c.arc(128,109,42,0,Math.PI*2);c.fill();
+        c.fillStyle='#20435e';c.beginPath();c.arc(143,98,37,0,Math.PI*2);c.fill();
+        c.fillStyle=gold;star(144,104,18,4);
+      }
+      for(let row=0;row<2;row++){
+        c.fillStyle=side?(row?'#351f37':'#ac5550'):(row?'#14253d':'#41718a');
+        c.fillRect(32,201+row*24,192,48-row*24);
+        for(let j=0;j<9;j++){
+          const x=44+j*21,h=23+16*Math.sin(j*9.4+row+j*j);
+          for(let i=0;i<3;i++){
+            const y=204+row*25-i*9;
+            c.beginPath();c.moveTo(x-12,y);c.lineTo(x,y-h);c.lineTo(x+12,y);c.fill();
+          }
+        }
+      }
+      c.fillStyle=gold;
+      for(let i=0;i<5;i++)star(88+i*20,236,i===2?10:4,4);
+      for(let y=0;y<288;y+=3){
+        c.fillStyle='#150c2429';c.fillRect(0,y,256,1);
+        c.fillStyle='#fffad110';c.fillRect(y,0,1,288);
+      }
+      c.restore();
+    }
+  });
+  const positions=[],uv=[],indices=[];
+  const nx=32,nz=24;
+  for(const [x,z,w,d] of beds){
+    const offset=positions.length/3;
+    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+      const u=i/nx,v=j/nz,s=2*u-1,edge=Math.abs(s);
+      const drape=T.MathUtils.smoothstep(edge,.75,1);
+      const fold=Math.sin(v*21+x)+.5*Math.sin(v*40);
+      const tuck=Math.exp(-((v-.056)**2)*350);
+      const rise=.024*Math.cos(s*11+fold*.54)+.017*Math.sin(s*24+v*5+x);
+      const width=Math.min(edge*1.315,1)*w*.5+.045*drape;
+      positions.push(x+Math.sign(s)*(width+.023*drape*fold),
+        .756+rise+.061*tuck-.32*drape+.02*fold*drape,z+d*(v*.685-.202)+.026*Math.sin(s*8));
+      uv.push(((x>7?1:0)+.003+.994*u)/2,1-v);
+      if(i<nx&&j<nz){
+        const a=offset+j*(nx+1)+i,b=a+nx+1;
+        indices.push(a,b,a+1,b,b+1,a+1);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const blankets=new T.Mesh(geo,new T.MeshLambertMaterial({map:cloth,side:T.DoubleSide}));
+  blankets.name='Bridge moon and keeper sun';blankets.receiveShadow=true;
+  g.add(blankets);
+}
+
+// Paired woodcuts above the beds. Two times of day on the same crossing.
+function crossingPrints(g,canvasTex){
+  const map=canvasTex(512,112,c=>{
+    for(let k=0;k<2;k++){
+      c.save();c.translate(256*k,0);
+      c.beginPath();c.rect(0,0,256,112);c.clip();
+      const tint=c.createLinearGradient(0,0,0,87);
+      tint.addColorStop(0,k?'#802c3e':'#16254b');tint.addColorStop(1,k?'#ffbf65':'#9ac0cc');
+      c.fillStyle=tint;c.fillRect(0,0,256,112);
+      c.fillStyle='#ffe0a0';
+      c.beginPath();c.arc(k?161:84,40,21,0,2*Math.PI);c.fill();
+      for(let i=0;i<22;i++)c.fillRect((i*79)%251,8+(i*13)%37,2,2);
+      for(let j=0;j<2;j++){
+        c.fillStyle=k?(j?'#843d42':'#ba6552'):(j?'#303553':'#48587b');
+        c.beginPath();c.moveTo(0,112);
+        for(let i=0;i<=16;i++)c.lineTo(i*16,55+15*j+12*Math.sin(i*1.33+j*2)+8*Math.cos(i*2.7));
+        c.lineTo(256,112);c.fill();
+      }
+      c.fillStyle=k?'#d79b64':'#748da4';c.fillRect(0,84,256,28);
+      c.fillStyle='#ffdc8d';
+      for(let i=0;i<6;i++)c.fillRect((k?161:84)+Math.sin(i*3.72)*8-10,86+i*4,22,2);
+      c.fillStyle='#181e32';
+      c.beginPath();c.moveTo(0,112);c.lineTo(0,71);c.lineTo(256,71);c.lineTo(256,112);
+      c.lineTo(169,112);c.bezierCurveTo(166,69,90,69,87,112);c.closePath();c.fill();
+      for(const s of [-1,1]){
+        const x=128+s*57;
+        c.fillRect(x-8,48,16,31);
+        c.beginPath();c.moveTo(x-12,49);c.lineTo(x,28);c.lineTo(x+12,49);c.fill();
+        c.fillStyle='#ffd37f';c.fillRect(x-2,54,4,8);c.fillStyle='#181e32';
+        for(let i=0;i<5;i++){
+          const u=128+s*(77+i*12);
+          for(let j=0;j<4;j++){
+            const y=78-10*j;
+            c.beginPath();c.moveTo(u-13,y);c.lineTo(u,y-26-14*Math.sin(i*2.5));c.lineTo(u+13,y);c.fill();
+          }
+        }
+      }
+      c.fillStyle='#ffe3a0';c.fillRect(0,69,256,2);
+      for(let j=0;j<112;j+=3){c.fillStyle='#27152929';c.fillRect(0,j,256,1)}
+      c.strokeStyle='#ffcf84';c.lineWidth=2;c.strokeRect(5,5,246,102);
+      c.restore();
+    }
+  });
+  const geo=new T.BufferGeometry();
+  const p=[],uv=[];
+  for(let i=0;i<2;i++){
+    const x=2.02+9.96*i;
+    for(const y of [1.54,2.42])for(const s of [-1,1]){
+      p.push(x+s*1.09,y,.256);
+      uv.push(i*.5+(s<0?.004:.496),y>2?1:0);
+    }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex([0,1,2,1,3,2,4,5,6,5,7,6]);geo.computeVertexNormals();
+  const prints=new T.Mesh(geo,new T.MeshLambertMaterial({map}));
+  prints.name='Crossing • moonrise and dawn';g.add(prints);
 }

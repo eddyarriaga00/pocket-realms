@@ -1,0 +1,160 @@
+"""Run from repo root with blender -b -t 4 --python-exit-code 1 -P tools/keeper-furnishings.py.
+Set KEEPER_KIT to supper or joinery and KEEPER_SOURCE to an optional editable .blend path.
+Author in tabletop coordinates. Bake the set into one vertex-coloured primitive.
+"""
+import os
+import bpy as b
+from math import sin, cos, pi
+from pathlib import Path
+
+b.ops.wm.read_factory_settings(use_empty=True)
+out=Path.cwd()/'models/eclipse'
+parts=[]
+materials={}
+def add(name,c):
+    obj=b.context.object
+    obj.name=name
+    if c not in materials:
+        mat=b.data.materials.new(name=c)
+        mat.diffuse_color=tuple((v/255)**2.2 for v in bytes.fromhex(c))+(1,)
+        materials[c]=mat
+    obj.data.materials.append(materials[c])
+    parts.append(obj)
+    return obj
+
+def oval(name,pos,scale,c,turn=0):
+    b.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=pos)
+    obj=add(name,c)
+    obj.scale=scale
+    obj.rotation_euler.z=turn
+    return obj
+
+def block(name,pos,size,c,angle=0,bevel=0):
+    b.ops.mesh.primitive_cube_add(size=1,location=pos)
+    obj=add(name,c)
+    obj.scale=size
+    obj.rotation_euler.z=angle
+    if bevel:
+        b.ops.object.transform_apply(location=False,rotation=False,scale=True)
+        mod=obj.modifiers.new('Eased corners','BEVEL')
+        mod.width=bevel
+        mod.segments=1 if kit=='joinery' else 2
+        b.ops.object.modifier_apply(modifier=mod.name)
+    return obj
+
+def lathe(name,x,y,profile,c,n=20):
+    verts=[(x+r*cos(i*2*pi/n),y+r*sin(i*2*pi/n),h) for r,h in profile for i in range(n)]
+    faces=[]
+    for ring in range(len(profile)-1):
+        for i in range(n):
+            a=ring*n+i
+            d=ring*n+(i+1)%n
+            faces.append((a,d,d+n,a+n))
+    mesh=b.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    obj=b.data.objects.new(name,mesh)
+    b.context.collection.objects.link(obj)
+    b.context.view_layer.objects.active=obj
+    add(name,c)
+    return obj
+
+cream='FFE2AB'
+gold='EAAF57'
+def supper():
+    # Folded linen falls over both long edges.
+    block('Woad linen',(0,0,.006),(1.23,1.67,.012),'25465A')
+    for s in [-1,1]:
+        block('Fringed end',(0,s*.838,-.081),(1.23,.018,.177),'25465A')
+        for j in range(19):
+            block('Flax tassel',((j-9)*.064,s*.84,-.186),(.027,.015,.05+.019*(j%2)),cream)
+        for k in range(2):
+            block('Woven border',(s*(.536+.043*k),0,.014),(.014,1.66,.004),cream if k else gold)
+        for j in range(7):
+            block('Inlay',(s*.557,(j-3)*.235,.017),(.052,.052,.006),gold,pi/4)
+    # Scored rye on a cutting board
+    block('Alder trencher',(-1.095,-.248,.042),(1.02,.685,.081),'A76539',-.07,.035)
+    oval('Dark crust',(-1.18,-.224,.169),(.353,.244,.18),'A14F22',-.11)
+    oval('Dusting of flour',(-1.18,-.224,.204),(.333,.229,.157),'DE903D',-.11)
+    for i in range(-1,2):
+        obj=oval('Score',(-1.18+i*.142,-.224,.36-i*i*.015),(.029,.131,.014),'7D3F21',-.38)
+        obj.rotation_euler.y=i*.29
+    for i in range(2):
+        oval('Slice crust',(-.793+i*.069,-.277,.141+i*.069),(.112,.19,.071),'873D21',-.16)
+        oval('Crumb',(-.793+i*.069,-.277,.162+i*.069),(.101,.167,.061),cream,-.16)
+    # Salt-fired pitcher with a pulled spout, brass collar and swept handle
+    x,y=1.18,.302
+    jug=lathe('Glazed ewer',x,y,[(.131,.005),(.14,.043),(.205,.144),(.208,.27),(.118,.395),(.104,.47),(.14,.525),(.119,.532),(.089,.46),(.086,.387),(.006,.38)],'237578')
+    for v in jug.data.vertices:
+        if v.co.z>.52 and v.co.x<x-.085:
+            v.co.z+=.057
+            v.co.x-=.06
+    for h,r in [(.062,.155),(.254,.212),(.29,.198),(.46,.114)]:
+        lathe('Slip band',x,y,[(r,h-.011),(r+.005,h),(r,h+.011)],gold)
+    b.ops.mesh.primitive_torus_add(major_segments=24,minor_segments=6,major_radius=.141,minor_radius=.024,location=(x+.2,y,.318),rotation=(pi/2,0,0))
+    add('Pitcher handle','236163').scale.x=.82
+    lathe('Fruit dish',1.1,-.321,[(.13,.002),(.26,.107),(.265,.133),(.242,.138),(.118,.032),(.005,.032)],'9D5938')
+    for i in range(3):
+        a=i*2*pi/3
+        u,v=1.1+.117*cos(a),-.321+.113*sin(a)
+        oval('Orchard fruit',(u,v,.155),(.106,.111,.103),['B83426','D5691B','B8A036'][i])
+        block('Twig',(u,v,.261),(.016,.019,.056),'44271F',a)
+        oval('Leaf',(u+.043,v,.271),(.061,.027,.012),'538348',.21)
+
+def joinery():
+    oak='653828'
+    edge='3B1D20'
+    honey='BB7040'
+    # The childhood bed and the keeper's bed share tools, not heraldry.
+    for side in [-1,1]:
+        x=side*4.98
+        dye='24506A' if side<0 else '862C39'
+        # Raised, scalloped crest rail. The back of each slat ends at the wall.
+        for i in range(-4,5):
+            h=.38+.23*cos(i*.394)
+            block('Cedar stave',(x+i*.202,-.452,.9+h*.5),(.201,.154,h),oak if i%2 else '76402F',bevel=.012)
+            block('Copper cap',(x+i*.202,-.452,.9+h),(.205,.168,.041),honey)
+        block('Head rail',(x,-.551,.983),(1.972,.06,.07),honey)
+        for s in [-1,1]:
+            u=x+s*.97
+            lathe('Turned oak',u,-.46,[(.096,.85),(.124,1.09),(.096,1.17),(.069,1.27),(.121,1.364),(.077,1.427),(.004,1.45)],oak,10)
+            lathe('Neck bead',u,-.46,[(.093,1.235),(.096,1.246),(.086,1.274)],gold,10)
+            oval('Acorn',(u,-.46,1.46),(.063,.063,.082),gold)
+            lathe('Foot post',u,-3.676,[(.126,.021),(.126,.114),(.091,.151),(.09,.62),(.137,.679),(.103,.748),(.01,.751)],oak,8)
+            lathe('Ferrule',u,-3.676,[(.109,.534),(.106,.6)],gold,8)
+            oval('Foot knob',(u,-3.676,.792),(.079,.079,.093),honey)
+            for k in range(3):
+                block('Raised panel',(x+s*(.154+k*.292),-3.714,.488),(.261,.065,.242),oak,bevel=.022)
+                obj=block('Leaf',(x+s*(.154+k*.292),-3.758,.49),(.084,.028,.084),honey if k!=1 else gold)
+                obj.rotation_euler.y=pi/4
+        block('Footboard',(x,-3.661,.478),(1.87,.106,.298),edge,bevel=.022)
+        block('Top rail',(x,-3.676,.65),(1.92,.161,.072),honey,bevel=.012)
+        block('Moulding',(x,-3.704,.317),(1.92,.092,.067),oak)
+        # Heraldic lozenge and enamel with gold studs.
+        for size,c,y in [(.327,gold,-.55),(.262,dye,-.575),(.085,cream,-.6)]:
+            boss=block('Lozenge',(x,y,1.261),(size,.032,size),c)
+            boss.rotation_euler.y=pi/4
+        # A knotted neck roll rests against the existing pillow.
+        oval('Feather bolster',(x,-.827,.868),(.722,.225,.156),cream)
+        for s in [-1,1]:
+            oval('Binding',(x+s*.532,-.827,.868),(.045,.182,.121),dye)
+            oval('Knot',(x+s*.729,-.827,.866),(.071,.057,.056),gold)
+
+kit=os.getenv('KEEPER_KIT','supper')
+{'supper':supper,'joinery':joinery}[kit]()
+# Leave editable originals in the private workspace, export only the baked set.
+if os.environ.get('KEEPER_SOURCE'):
+    b.ops.wm.save_as_mainfile(filepath=str(Path(os.environ['KEEPER_SOURCE']).resolve()))
+b.ops.object.select_all(action='SELECT')
+b.context.view_layer.objects.active=parts[0]
+b.ops.object.join()
+b.ops.object.transform_apply(location=True,rotation=True,scale=True)
+obj=b.context.object
+obj.name='Veyr '+kit
+mesh=obj.data
+attr=mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
+for poly in mesh.polygons:
+    rgba=mesh.materials[poly.material_index].diffuse_color
+    if len(poly.vertices)==3:poly.use_smooth=True
+    for vi in poly.vertices:attr.data[vi].color=rgba
+mesh.materials.clear()
+b.ops.export_scene.gltf(filepath=str(out/f'keeper-{kit}.glb'),export_format='GLB',export_texcoords=False,export_vertex_color='ACTIVE',export_materials='NONE')

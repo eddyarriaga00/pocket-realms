@@ -495,6 +495,50 @@ function blanketBell(bell){
   return body;
 }
 
+// The measuring thread pays out from the right cottage window. After
+// the first tug its slack vanishes and a pulse runs back to Elias.
+function escapeLine(path,terrain){
+  const x=442.15,z=201.48;
+  const anchor=new T.Vector3(x,terrain(440.5*16,199.5*16)+1.29,z);
+  const hand=new T.Vector3(),last=new T.Vector3(),v=new T.Vector3(),axis=new T.Vector3(0,1,0);
+  const o=new T.Object3D(),color=new T.Color();
+  const thread=new T.InstancedMesh(new T.CylinderGeometry(.013,.013,1,5),
+    new T.MeshBasicMaterial(),32);
+  thread.name='Signal to Elias';
+  thread.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  thread.frustumCulled=false;
+  path.add(thread);
+  let pull;
+  return (wrist,t,gentle,active,tug)=>{
+    thread.visible=!!(active&&wrist);
+    if(!thread.visible){pull=undefined;return}
+    if(tug)pull??=t;
+    else pull=undefined;
+    const phase=t-(pull??t);
+    const slack=tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
+    const wave=gentle?0:.045*Math.sin(t*4);
+    wrist.getWorldPosition(hand);
+    last.copy(hand);
+    for(let i=1;i<=thread.count;i++){
+      const u=i/thread.count,bend=4*u*(1-u);
+      const pulse=tug&&!gentle?Math.max(0,1-Math.abs(u-phase*1.65)*7):0;
+      v.lerpVectors(hand,anchor,u);
+      v.x+=bend*wave;
+      v.y-=bend*(slack+.095-.09*pulse);
+      o.position.lerpVectors(last,v,.5);
+      last.subVectors(v,last);
+      o.scale.set(1+pulse,last.length()+.002,1+pulse);
+      o.quaternion.setFromUnitVectors(axis,last.normalize());
+      o.updateMatrix();thread.setMatrixAt(i-1,o.matrix);
+      color.setHex(tug?0xff6552:0xeb314a);
+      color.g+=pulse*.69;color.b+=pulse*.28;
+      thread.setColorAt(i-1,color);
+      last.copy(v);
+    }
+    thread.instanceMatrix.needsUpdate=thread.instanceColor.needsUpdate=true;
+  };
+}
+
 export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
@@ -574,7 +618,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       const coat=scene.getObjectByName('PinnedCoat');
       const rolls=scene.getObjectByName('WarmRolls');
       const glass=scene.userData.lamp;
-      const amber=glass?.color.clone();
+      const amber=glass?.color.clone(),ember=glass?.emissive.clone();
       const shell=bell&&blanketBell(bell);
       let toll,inscription;
       scene.userData.wayside=(f,t,gentle)=>{
@@ -593,7 +637,13 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
         if(coat)coat.visible=f.step===5&&winter?.index===7&&!winter.step;
         if(rolls)rolls.visible=f.step===5&&winter?.index===8;
         if(glass){
-          if(f.step>0)glass.color.copy(amber);
+          const white=f.seen?.farewell==='wick';
+          flame.material.color.setHex(white?0xe0f5ff:0xffa33e);
+          pool.material.color.setHex(white?0xc9eaff:0xffad52);
+          if(white)glass.emissive.setHex(0xdaf6ff);
+          else glass.emissive.copy(ember);
+          if(white)glass.color.setHex(0xe0f5ff);
+          else if(f.step>0)glass.color.copy(amber);
           else glass.color.setHex(0x254656);
           glass.emissiveIntensity=f.step===1&&f.line!=null?.44:f.step>0?1.6:0;
         }
@@ -637,6 +687,12 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
   });
   const border=verge(terrain,city),valley=district(terrain,city);
   if(!city){
+    let signal;
+    path.userData.signalTick=(f,wrist,t,gentle)=>{
+      const active=f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
+      if(active&&!signal)signal=escapeLine(path,terrain);
+      signal?.(wrist,t,gentle,active,f?.household?.tug);
+    };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);
     const [joints,petals]=border.children;

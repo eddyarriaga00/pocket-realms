@@ -74,6 +74,30 @@ window.addEventListener('error', event => {
     <p class="edition">Eclipse</p>
   </div>
   <div class="journey">
+    <svg class="keeperRidge" viewBox="0 0 360 58" aria-hidden="true" fill="#111f29" stroke="#d6b57c" stroke-linejoin="round" stroke-linecap="round">
+      <defs>
+        <path id="ridgeFir" d="M0 0v-6l-9 1 6-9-4 1 5-9-3 1 5-12 5 12-3-1 5 9-4-1 6 9-9-1v6"/>
+      </defs>
+      <path opacity=".6" d="M25 55 66 32 76 36 115 8 130 24 143 18 184 46 215 26 230 32 257 13 272 27 280 25 316 53"/>
+      <path fill="none" opacity=".75" d="m96 22 13-2 5 5 4-7 10 4m115 1 12-2 2 4 6-6"/>
+      <g stroke-width="1.1">
+        <use href="#ridgeFir" transform="translate(47 54) scale(.72)"/>
+        <use href="#ridgeFir" x="60" y="50"/>
+        <use href="#ridgeFir" transform="translate(76 49) scale(.62)"/>
+        <use href="#ridgeFir" x="118" y="52"/>
+        <use href="#ridgeFir" transform="translate(136 52) scale(.8)"/>
+        <use href="#ridgeFir" transform="translate(221 52) scale(.74)"/>
+        <use href="#ridgeFir" x="235" y="50"/>
+        <use href="#ridgeFir" transform="translate(288 54) scale(.74)"/>
+        <use href="#ridgeFir" x="302" y="51"/>
+        <use href="#ridgeFir" transform="translate(316 53) scale(.62)"/>
+      </g>
+      <path d="M156 52V32l24-19 24 19v20m-53-17 29-24 29 24m-16-15v-6h5v10"/>
+      <path fill="#ffce71" d="M176 52V39q4-5 8 0v13m-22-15h6v7h-6zm30 0h6v7h-6zm-12-14 4 5-4 5-4-5z"/>
+      <path fill="none" d="M196 10q5-5 13-4t12-4M125 47l14-6 16 5m50 0 15-4 12 3"/>
+      <path d="M6 58Q50 55 68 46t46 0q16 9 39 5t28 1q32 3 58-7t49 1q28 11 66 12" />
+      <path stroke="none" fill="#fcd68a" d="m87 4 1 5 5 1-5 1-1 5-1-5-5-1 5-1zm64 2 1 4 4 1-4 1-1 4-1-4-4-1 4-1zm128 1 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+    </svg>
     <header><span id="bootMsg">Opening your save</span><span id="bootPct" aria-hidden="true">…</span></header>
     <div class="bbar" role="progressbar" aria-labelledby="bootMsg" aria-valuemin="0" aria-valuemax="100"><i id="bootFill"></i></div>
     <button hidden id="bootRetry" type="button">Reload game</button>

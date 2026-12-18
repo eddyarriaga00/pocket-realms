@@ -1,7 +1,7 @@
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
 const routes={
-  breach:[[7.42,3.6,-.55,6,'warm'],[6.43,4.1,1.16,4,'warm']],
+  breach:[[7.42,3.6,-.55,6,'brace'],[6.43,4.1,1.16,4,'brace']],
   Elias:[[6.52,5.3,-1.57,6,'stir'],[7.2,2.23,3.14,7,'warm'],[8.52,4.92,1.57,5,'sort']],
   Elena:[[4.62,6.3,-.64,5,'fold'],[4.56,7.87,-1.57,8,'fold'],[4.55,4.2,0,0],[4.1,2.55,-1.57,6,'smooth'],[4.55,4.2,0,0]],
   Daniel:[[5.85,3.56,0,9,'sort'],[6.61,2.21,3.14,8,'warm']],
@@ -59,7 +59,10 @@ export function tickHouse(L,dt,x,z){
     a.talking=!!h.text&&a.name===h.speaker;
     a.facing=a.talking&&Math.hypot(x-a.x,z-a.z)<2.6;
     if(a.seated){a.beat+=dt;continue}
-    if(a.talking)continue;
+    if(a.talking){
+      if(h.alarm)a.beat+=dt;
+      continue;
+    }
     if(h.alarm&&h.mem.thread===3){
       a.yaw=Math.atan2(6.91-a.x,4.38-a.z);
       a.work='brace';a.beat+=dt;continue;
@@ -160,6 +163,8 @@ export function houseActions(L,x,z,act){
       {k:'Climb out',sub:'Birches',story:1}:{k:'Unlatch',sub:'Window',job:'latch'}];
     return [];
   }
+  if(act?.find==='keeperHome:supper'&&!h.alarm&&h.people[0]?.name==='Elias'&&h.mem.peel===3&&!h.mem.goodBowl)
+    out.push({k:'Swap bowls',sub:'For Elias',job:'goodBowl'});
   if(h.supper&&h.mem.spoon===3&&act?.find==='washHome:supper')
     out.push({k:'Share meal',sub:'Continue',story:9});
   if(job?.[1]&&act?.find===L.chapter+':'+job[1])out.push({k:job[2],sub:job[3],job:job[0]});
@@ -208,9 +213,14 @@ export function interact(L,f,action){
     }
     return;
   }
+  if(action.job==='goodBowl'){
+    m.goodBowl=true;
+    line('Elias','You switched them. Here, turn the crack away from your lip. There. Now we can both eat.');
+    return;
+  }
   if(action.job==='tea'){
     if(++m.tea===2)line('Elena','The chipped one is fine. Turn the crack away from the lip.');
-    else line('Elena','You set the cracked one by your own place. Who taught you that?');
+    else line('Elena',m.goodBowl?'You turned the crack away from your lip before I could show you. Elias taught you that, didn’t he?':'You set the cracked one by your own place. Who taught you that?');
     return;
   }
   if(action.job==='peel'){
@@ -239,7 +249,7 @@ export function interact(L,f,action){
       }
       m.peel||=1;
       text=['','Stew’s bitter. Find the orange peel by my bottles, will you?','Stir it into the pot. One turn, nice and slow.',
-        again?'One day you’ll have to make this without me. Write it down.':'You take the good bowl. I know which way to hold the cracked one.'][m.peel];break;
+        m.goodBowl?'The last of the rye is yours. I’ve had the best bowl in the house.':again?'One day you’ll have to make this without me. Write it down.':'You take the good bowl. I know which way to hold the cracked one.'][m.peel];break;
     case 'Lily':
       m.spoon||=1;
       if(m.spoon===3)m.linen||=1;

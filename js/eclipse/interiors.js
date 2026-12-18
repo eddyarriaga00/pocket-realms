@@ -66,7 +66,7 @@ export function chapterLayout(key,f){
 
 // Store only known notebook keys. Never interpolate text from a save.
 const finds={
-  'keeperHome:quilt':['boots','The cedar chest','I found his boots under the bed. One sole is worn through.'],
+  'keeperHome:quilt':['boots','Two woodcuts','His boots were worn through. Above our beds, the same bridge at dusk and dawn.'],
   'keeperHome:supper':['spoon','The good bowl','Elias always gave me the good bowl.'],
   'keeperHome:shelf':['study','Field guide','He kept a drawing of my very first snare.'],
   'keeperHome:study':['desk','The north window','From the north window, make for the birches.'],
@@ -83,14 +83,27 @@ const finds={
   'starHall:study':['model','A pencilled path','A student traced a second path along the riverbank.'],
   'starHall:orrery':['exam','A white edge','I saw Eclipse in the shadow of the brass sun.']
 };
-export function findScene(act){
+export function findScene(act,f){
   const [image,title]=finds[act.find];
-  return {action:'Keep in notebook',lines:[[image,title,act.text]]};
+  let text=act.text;
+  if(act.find==='keeperHome:supper'&&f?.household?.goodBowl){
+    text=f.step<2?'You gave Elias the good bowl. The cracked one is still warm.':
+      'Your thumb finds the crack. For once he let you take the chipped one.';
+  }
+  const lines=[[image,title,text]];
+  if(act.find==='keeperHome:quilt'){
+    const memory=f?.step>=2?
+      'You lie where Elias slept. From here you see the moon over your bed. All those nights you thought he was watching the door, he was looking across at you.':
+      '“Why did I get the dark one?” you asked when he hung the prints. “Look across the room,” he said. From your pillow, the sun is coming up over the bridge.';
+    lines.push(['crossing','From your pillow',memory]);
+  }
+  return {action:'Keep in notebook',lines};
 }
 export function roomNotes(f){
   const m=f.household||{};
   const scenes=[
     [m.peel===3,'Orange peel','Elias showed me the part of the recipe he never wrote down.'],
+    [m.goodBowl,'A place for Elias','I switched our bowls. He turned the chipped edge away from my lip.'],
     [m.thread===3,'Two tugs','I tied the measuring thread around his wrist.'],
     [m.tea===3,'Three cups','I turned the chipped edge away, just as Elias used to do.'],
     [m.spoon===3,'Six places','Leo gave me his bent spoon. Lily counted me in.'],

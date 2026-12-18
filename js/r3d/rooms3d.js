@@ -35,6 +35,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     return m;
   }
   function dispose(){
+    g.userData.disposed=true;
     const owned=new Set();
     g.traverse(o=>{
       // Three sprites share one quad. Instanced mesh buffers have a separate lifetime.

@@ -1,0 +1,54 @@
+// Observe a fresh save and a return during the illustrated prologue. Keep
+// timing diagnostic only. The invariants apply equally on a slow device.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+    const errors=[];
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+    await page.addInitScript(()=>{
+      const boot=window.bootTrace={maxGap:0,progress:[]};
+      let last;
+      function frame(){
+        const now=performance.now(),r=window.__r3,g=window.__game;
+        if(last)boot.maxGap=Math.max(boot.maxGap,Math.round(now-last));
+        last=now;
+        const pct=document.querySelector('#boot .bbar')?.getAttribute('aria-valuenow');
+        if(pct&&+pct!==boot.progress.at(-1))boot.progress.push(+pct);
+        if(!boot.hero&&g?.P&&r?.heroReady?.()&&r.chars?.has(g.P)){
+          boot.hero=r.chars.get(g.P).ch;
+          boot.origin=[g.P.x,g.P.y];
+          boot.camera=[r.camera.position.x,r.camera.position.z];
+        }
+        if(!document.querySelector('#forestScene[open]'))requestAnimationFrame(frame);
+        else boot.story=Math.round(now);
+      }
+      requestAnimationFrame(frame);
+    });
+    await page.goto((process.argv[2]||'http://127.0.0.1:8176')+'/play.html');
+    let home;
+    for(const fresh of [true,false]){
+      if(!fresh)await page.reload();
+      await page.tap('#start.ready #tapGo');
+      if(fresh)await page.tap('#enter');
+      await page.waitForFunction(()=>bootTrace.story&&__r3.scene.getObjectByName('BlanketBell'));
+      const report=await page.evaluate(()=>{
+        const {hero,...trace}=bootTrace;
+        const {P}=__game,f=P.stats.lostForest;
+        return {...trace,reused:hero===__r3.chars.get(P).ch,home:[f.home.x,f.home.y],age:f.age,line:f.line};
+      });
+      console.log(fresh?'Fresh':'Resume',JSON.stringify(report));
+      if(fresh)home=report.origin;
+      assert.deepEqual(report.home,home);
+      assert.equal(report.line,fresh?0:1);
+      assert.equal(report.age,12);
+      assert.ok(report.reused);
+      assert.ok(Math.hypot(report.camera[0]-440.5,report.camera[1]-214.5)<10);
+      assert.equal(report.progress.at(-1),100);
+      assert.deepEqual(report.progress,[...report.progress].sort((a,b)=>a-b));
+      if(fresh)await page.tap('#forestScene button');
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

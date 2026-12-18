@@ -10,7 +10,7 @@ const CAST_REVISION = 'mantle-51';
 const WAYSIDE = /\/models\/eclipse\/(?:beacon|post)\.glb$/;
 const HEARTH = /\/models\/eclipse\/(?:cottage|oath)\.glb$/;
 const WARD = /\/models\/eclipse\/(?:arlen|college|infirmary)\.glb$/;
-const CACHE = 'pocketrealms-v350';
+const CACHE = 'pocketrealms-v351';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -60,7 +60,8 @@ async function fetchCode(req, download) {
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const version = /\/models\/eclipse\/(?:snowhare|quill|iven)\.glb$/.test(url.pathname) ? '?keepers=79' :
+  const version = url.pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
+    /\/models\/eclipse\/(?:quill|iven)\.glb$/.test(url.pathname) ? '?keepers=79' :
     WARD.test(url.pathname) ? '?ward=71' :
     HEARTH.test(url.pathname) ? '?hearth=69' :
     WAYSIDE.test(url.pathname) ? '?wayside=68' :

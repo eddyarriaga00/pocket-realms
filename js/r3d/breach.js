@@ -68,13 +68,26 @@ export function breach(scene,ground){
   trap.position.set(440.5,ground(440.5*16,212.5*16)+.049,212.5);
   const peg=mesh(new T.CylinderGeometry(.043,.064,.52,7),0x834322,trap);
   peg.position.set(.767,.19,.11);peg.rotation.z=-.18;
-  const wire=new T.CatmullRomCurve3([
-    new T.Vector3(.8,.32,.11),new T.Vector3(.55,.159,.147),new T.Vector3(.32,.018,.081),
+  // A double turn around the tilted stake and a sliding eye. Keep the
+  // bends in one continuous wire, sampled more densely around the knots.
+  const turns=[];
+  for(let i=0;i<=32;i++){
+    const a=i*Math.PI/8,y=.385-.002*i;
+    turns.push(new T.Vector3(.767+.182*(y-.19)-.052*Math.cos(a),y,.11+.052*Math.sin(a)));
+  }
+  turns.push(
+    new T.Vector3(.55,.159,.147),new T.Vector3(.32,.018,.081),
     new T.Vector3(.142,.02,-.215),new T.Vector3(-.22,.032,-.179),new T.Vector3(-.33,.018,.04),
-    new T.Vector3(-.18,.029,.25),new T.Vector3(.118,.022,.285),new T.Vector3(.32,.036,.075)
-  ]);
+    new T.Vector3(-.18,.029,.25),new T.Vector3(.118,.022,.285),new T.Vector3(.319,.043,.103)
+  );
+  for(let i=0;i<=24;i++){
+    const a=i*Math.PI/6;
+    turns.push(new T.Vector3(.343+.0017*i-.012*Math.cos(a),.029+.001*i+.021*Math.cos(a),
+      .088+.0005*i+.022*Math.sin(a)));
+  }
+  const wire=new T.CatmullRomCurve3(turns);
   // Bake a narrow polished ridge and tarnished underside into the wire.
-  const copper=new T.TubeGeometry(wire,64,.0105,8,false);
+  const copper=new T.TubeGeometry(wire,192,.007,8,false);
   const normals=copper.attributes.normal,patina=[],metal=new T.Color();
   const copperMid=new T.Color(0xe48343),glint=new T.Color(0xffefb2);
   for(let i=0;i<normals.count;i++){
@@ -161,7 +174,7 @@ export function breach(scene,ground){
       }
       ash.instanceMatrix.needsUpdate=true;
       if(f.step===1)silk(439.8,202.2,441.9,206,center+.65,ground(441.9*16,206*16)+.74,.015,t*2,.22);
-      else silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
+      else if(!f.household?.escape)silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
     }
     if(sealReady(f)){
       const y=ground(419*16,196.5*16)+.8;

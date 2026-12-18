@@ -148,7 +148,7 @@ export async function createR3D(G) {
   let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null, roadMaterial = null;
   function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
 
-  function build() {
+  function* build() {
     // The land sweep releases the plane geometry. Its custom sampler
     // and material belong to this floor alone, including lava floors.
     if (water) {
@@ -242,43 +242,53 @@ export async function createR3D(G) {
       const row=rows[(j+1)&1];
       for(let i=-1;i<=N;i++)row[i+1]=elev(i,j);
     };
+    yield .12;
     sampleRow(-1);
     const snowWeight = (i,j,n) => SNOWY && n > 5.2 ? sm(n + vn(i * 0.4, j * 0.4) * 1.6, 5.6, 7.6) : 0;
     Ht = new Float32Array(n1 * n1); const colT = new Float32Array(n1 * n1 * 3), cT = new T.Color(), rockD = cols[STONE].clone().multiplyScalar(0.42), snowC = new T.Color(pal.snow), SNOWY = FL === 1 || FL === 4;
     const topC = FL === 2 ? cols[STONE] : SNOWY ? cols[SNOW] : cols[GRASS].clone().lerp(cols[STONE], 0.25);
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      if(i===0)sampleRow(j);
-      let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
-      // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
-      // Keep the original addition order without unpacking four pairs per vertex.
-      for (let y=j-1;y<=j;y++) for(let x=i-1;x<=i;x++) {
-        const t=tl(x,y), k=y*N+x;
-        a+=rows[(y+1)&1][x+1]/4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
-        if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd >= 2) wP += 0.25; if (t === SNOW) wN += 0.25;
-        const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
-      if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
-      if (a > 0.02) {
-        // Only vertices bordering stone receive either octave of rock relief.
-        const relief=st ? st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1) : 0;
-        a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + relief;
-        for (const flat of rowFlats[j]) {
-          const dx=Math.abs(i-flat[0]), r1=flat[3];
-          if(dx>=r1)continue;
-          const dz=Math.abs(j-flat[1]), d=flat[4]?Math.max(dx,dz):Math.hypot(dx,dz);
-          if(d<r1){
-            const k=sm(d,flat[2],r1);
-            a=flat[5]+(a-flat[5])*k;
-            at*=k;
+    // Keep the inner loop synchronous. Each strip consumes the preceding
+    // strip's last sample row, exactly as in the full sweep.
+    function strip(start,end){
+      for (let j=start;j<end;j++) for (let i=0;i<=N;i++) {
+        if(i===0)sampleRow(j);
+        let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
+        // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
+        // Keep the original addition order without unpacking four pairs per vertex.
+        for (let y=j-1;y<=j;y++) for(let x=i-1;x<=i;x++) {
+          const t=tl(x,y), k=y*N+x;
+          a+=rows[(y+1)&1][x+1]/4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
+          if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd >= 2) wP += 0.25; if (t === SNOW) wN += 0.25;
+          const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
+        if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
+        if (a > 0.02) {
+          // Only vertices bordering stone receive either octave of rock relief.
+          const relief=st ? st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1) : 0;
+          a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + relief;
+          for (const flat of rowFlats[j]) {
+            const dx=Math.abs(i-flat[0]), r1=flat[3];
+            if(dx>=r1)continue;
+            const dz=Math.abs(j-flat[1]), d=flat[4]?Math.max(dx,dz):Math.hypot(dx,dz);
+            if(d<r1){
+              const k=sm(d,flat[2],r1);
+              a=flat[5]+(a-flat[5])*k;
+              at*=k;
+            }
           }
         }
+        const top=a+Math.max(0,at), q=j*n1+i, snow=snowWeight(i,j,a);
+        cT.copy(c).lerp(snowC,top===a?snow:snowWeight(i,j,top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
+        if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, snow); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, snow);
+        const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
       }
-      const top=a+Math.max(0,at), q=j*n1+i, snow=snowWeight(i,j,a);
-      cT.copy(c).lerp(snowC,top===a?snow:snowWeight(i,j,top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
-      if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, snow); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, snow);
-      const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
+    }
+    for(let j=0;j<n1;j+=64){
+      strip(j,Math.min(j+64,n1));
+      yield .12+.5*Math.min(j+64,n1)/n1;
     }
     const idx = tileIndices(0,0,N,N,n1);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
+    yield .7;
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
     tmat.onBeforeCompile = s => { s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
@@ -379,6 +389,7 @@ export async function createR3D(G) {
       farMesh.userData.far = 1;
       land.add(farMesh);
     }
+    yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
@@ -416,6 +427,7 @@ export async function createR3D(G) {
         fo = max(fo, smoothstep(0.27, 0.29, ld + sin(uT * 0.9 + vWp.x * 1.1 - vWp.z * 1.6) * 0.03) * (1.0 - smoothstep(0.3, 0.33, ld)) * 0.7);
         diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`); };
     water = new T.Mesh(new T.PlaneGeometry(N + 700, N + 700), wm); water.rotation.x = -Math.PI / 2; water.position.set(N / 2, WL, N / 2); land.add(water);
+    yield .91;
     makeNature();
     grass = new T.InstancedMesh(tuftGeo(), grassMat, GRASSN); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
     flowers = new T.InstancedMesh(flowerGeo(), grassMat, 1400); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
@@ -1366,6 +1378,8 @@ export async function createR3D(G) {
         prop.visible=source?!(L.house.mem[source]>=2):L.house.mem[prop.name]===3;
       }
     }
+    const bowl=F.g.userData.bowl;
+    if(bowl)bowl.chip.position.z=L.house?.mem.goodBowl ? bowl.near : bowl.far;
     const crack=F.g.userData.crack;
     if(crack){
       crack.visible=!!L.house?.alarm;
@@ -1379,7 +1393,10 @@ export async function createR3D(G) {
       hemi.intensity=1.42;sun.intensity=.39;sun.color.set(0xffe3c9);
       lightAt(v.x+7,y0+1.15,v.y+2.33,'#ff994b',6.2*pulse,6.7);
       lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#83bbff',3.1,6);
-      lightAt(v.x+6.8,y0+2.63,v.y+6.57,'#ffe3bd',5.2,8);
+      if(L.house?.alarm){
+        const stable=L.house.mem.thread===3;
+        lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',stable?3.6:4.1*pulse,5);
+      }else lightAt(v.x+6.8,y0+2.63,v.y+6.57,'#ffe3bd',5.2,8);
       lightAt(v.x+4,y0+1.93,v.y+1.33,'#89ccff',2.9,6);
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffc269',1.24*pulse,4);
       return;
@@ -2495,7 +2512,7 @@ export async function createR3D(G) {
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0), c.yaw, st.roll || 0, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { chore:st.chore, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, dt, { keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2635,7 +2652,7 @@ export async function createR3D(G) {
         const yaw=a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated,alt:a.seated?-.342:0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
-          chore:a.work&&!a.talking&&!a.facing?a:null});
+          chore:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
       return;
     }
@@ -2647,7 +2664,8 @@ export async function createR3D(G) {
       if(d<nearest){nearest=d;speaker=actor;}
     }
     if(cast)for(const [actor,u,v] of cast){
-      if(actor===elias&&(!f.edition||f.seen?.farewell))continue;
+      // A player who climbed out left Elias behind at the seal.
+      if(actor===elias&&(!f.edition||f.seen?.farewell||f.household?.escape))continue;
       const x=u*TS,y=v*TS;
       person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:3,height:actor.height,
         cast:actor===elias,crouch:actor===daniel&&f.step===7,talk:actor===speaker,
@@ -2685,7 +2703,7 @@ export async function createR3D(G) {
     }
   }
   function people(dt, t) {
-    const P = G.P, pl = look3(P.look, { age:heroAge(P.stats.lostForest), arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
@@ -2714,8 +2732,9 @@ export async function createR3D(G) {
     if(room?.L?.house?.recovery)roomFx.g.userData.repairTick?.(chars.get(daniel)?.ch.bones);
     if(room?.L?.house&&roomFx?.g.userData.escapeTick){
       roomFx.g.userData.escapeTick(dt,room.L.house,me?.ch.bones['DEF-handR'],
-        chars.get(elias)?.ch.bones['DEF-handL'],G.gentle);
+        chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
+    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle);
     gearDraw(me);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
@@ -3187,6 +3206,7 @@ export async function createR3D(G) {
   let stage = null, stageW = null; const FOCP = { x: 0, y: 0 };
   const hTop = (x, z) => { if (!Ht) return hRaw(x, z); x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = Math.round(x), j = Math.round(z); return Math.max(hRaw(x, z), Ht[j * (N + 1) + i]); };
   function stageAt() {
+    if(G.openingStage)return G.openingStage;
     if (stageW === world && stage) return stage; stageW = world; { const C = world.town && world.town.city; if (C) { // in the city: on the plaza, looking back past the hero at the beacon and the towers, with nothing in the way
       const cx = C.si + 0.5, cz = C.sj + 0.5, solid = world.objects.filter(o => o.solid || o.type === 'stall' || o.type === 'furn');
       const clear = (x0, z0, x1, z1, r) => { for (let f = 0; f <= 1; f += 0.1) { const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; if (solid.some(o => Math.hypot(o.x / TS - x, o.y / TS - z) < r + Math.min(1.6, (o.r || 4) / TS))) return false; } return true; };
@@ -3533,10 +3553,11 @@ export async function createR3D(G) {
         boundRetry=performance.now()+10000;
       }).finally(()=>{boundPending=false});
     }
-    if(forestGroup.visible&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
+    if((forestGroup.visible||G.openingStage)&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
       forestGroup.userData.loading=true;
       import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost)).then(items=>{
         forestGroup.add(...items);
+        if(!city)clearing.userData.signalTick=items.find(o=>o.userData.path)?.userData.signalTick;
       }).catch(error=>{
         forestGroup.userData.loading=false;
         forestGroup.userData.retry=performance.now()+10000;
@@ -3583,7 +3604,12 @@ export async function createR3D(G) {
     const shadowInterval = tier >= 2 ? 3 : 1;
     R.shadowMap.autoUpdate = shadowInterval === 1;
     if (shadowInterval > 1) R.shadowMap.needsUpdate = castShadows && (!sun.shadow.map || frame % shadowInterval === 0);
-    if (G.world !== world) { build(); first = true; }
+    // Existing floor changes are atomic to the gameplay loop.
+    if (G.world !== world) {
+      const work=build();
+      while(!work.next().done){}
+      first=true;
+    }
     if (KIT.ready && !kitIn && world) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
@@ -3869,7 +3895,11 @@ export async function createR3D(G) {
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
-        if(inspect==='lamp'&&obj.userData.wayside)obj.visible=true;
+        if(obj.userData.wayside){
+          if(inspect==='lamp')obj.visible=true;
+          else if(chapter.step===2&&chapter.household?.escape&&
+            Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
+        }
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle);
         if(obj.visible&&obj.userData.firelight){
@@ -3893,7 +3923,7 @@ export async function createR3D(G) {
           obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
           const lit=G.P.stats.lostForest.step>0;
           const {flame,pool}=obj.userData;
-          if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,'#ffb663',.35+nightK*2.4,4.4);
+          if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#e0f5ff':'#ffb663',.35+nightK*2.4,4.4);
           flame.visible=pool.visible=lit;
           flame.material.opacity=inspect==='lamp'?.19:G.gentle?.8:.82+.07*Math.sin(t*4.3);
         }
@@ -4030,7 +4060,7 @@ export async function createR3D(G) {
     const resolved=look3(rawLook || {},o.extra || {});
     const look=o.bust && rawLook!==G.P.look ? nonPlayerLook(resolved) : resolved;
     const av=look.avatar;
-    if(rawLook===G.P.look)look.age??=heroAge(G.P.stats.lostForest);
+    if(rawLook===G.P.look)look.age??=G.openingStage?.age??heroAge(G.P.stats.lostForest);
     const yaw = o.yaw ?? .38;
     // Preserve exact turn angles: a front view is distinct from the default.
     // The six orders supply their own hair and coat in makeCharacter.
@@ -4141,5 +4171,17 @@ export async function createR3D(G) {
       if (m > 100) { const o = t * 4, k = A[t] / 255; d[o] = d[o] * k + 14 * (1 - k); d[o + 1] = d[o + 1] * k + 16 * (1 - k); d[o + 2] = d[o + 2] * k + 30 * (1 - k); d[o + 3] = Math.max(A[t], 230); } }
     x.putImageData(im, 0, 0); const url = cv2.toDataURL(); iCache.set(key, url); return url;
   };
+  // While the loading screen owns input, yield between terrain batches.
+  // Only expose the renderer after the entire floor is ready.
+  if(G.openingStage){
+    let start=performance.now();
+    for(const stage of build()){
+      G.terrainProgress(stage);
+      if(performance.now()-start<12)continue;
+      await new Promise(resolve=>setTimeout(resolve,0));
+      start=performance.now();
+    }
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+  }
   return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks, walkers: () => walkers });
 }

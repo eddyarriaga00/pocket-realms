@@ -2365,7 +2365,7 @@ function use(a0) {
       (f.roomNotes||={})[a.act.find]=true;
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();
-    },()=>{},findScene(a.act));
+    },()=>{},findScene(a.act,f));
     return;
   }
   if(a.chapterRoom){
@@ -2390,7 +2390,7 @@ function use(a0) {
       const f=P.stats.lostForest;
       if(f.step===2&&f.household?.escape==='outside'&&passage(f)?.id==='farewell'){
         if(!f.household.tug){
-          f.household.tug=true;sfx('ui');toast('The thread pulls tight. Once more.',2800);
+          f.household.tug=true;sfx('ui');
           renderUsePrompt();renderQuest();save(true);return;
         }
         f.household.escape='safe';sfx('bell');
@@ -5839,13 +5839,25 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   if(inForestChapter()&&!run){
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
-    if(qf?.title)h='<div class="obj"><b>✦ '+qf.title+'</b>'+gps+'</div><small>'+qf.hint+'</small>';
+    if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+qf.hint+'</small>';
   }
   if(ROOM.chapter){
     const [name,hint]=ROOM.hint();
-    h='<div class="obj"><b>'+name+'</b>'+gps+'</div><small>'+hint+'</small>';
+    h='<div class="obj hearthGoal"><b>'+name+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
-  if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h; $('#quest').innerHTML = h; }
+  if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h;
+    const card=$('#quest');
+    card.innerHTML=h;
+    // Give the current instruction to screen readers even when the HUD
+    // folds the hint away. Leave the constantly changing metres out.
+    if(card.querySelector('#storyHint')){
+      card.setAttribute('aria-label',card.querySelector('.obj > b').textContent+'. Open journal');
+      card.setAttribute('aria-describedby','storyHint');
+    }else{
+      card.setAttribute('aria-label','Objective: open Quests');
+      card.removeAttribute('aria-describedby');
+    }
+  }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
   const nearOpening=innerHeight<=715&&P.stats.lostForest?.edition===1&&P.stats.lostForest.step<=1&&
     !SET.longMessages&&forestActionReady();
@@ -7330,7 +7342,11 @@ document.addEventListener('freeze', () => save(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 /* ---------- start: character creator and the dive ---------- */
+// Let the renderer prepare the first playable view without moving the player
+// or committing a draft before the game records the original return point.
 const had = load();
+const openingStage=!had ? {x:440.5,z:214.5,yaw:0,age:12} :
+  inForestChapter()&&onForestPath() ? {x:P.x/T,z:P.y/T,yaw:0} : null;
 journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
 P.look = { ...P.look, avatar: journey.avatar };
@@ -7445,7 +7461,10 @@ function showForest(){
         paused=false;refreshWinter();openJournal('story');return;
       }
       (f.seen??={})[stop.id]=page.result||true;
-      if(stop.id==='farewell')sfx('bell');
+      if(stop.id==='farewell'){
+        sfx('bell');
+        toast(page.result==='wick'?'The wick burns white.':'The red thread circles your wrist.');
+      }
       else sfx('ui');
       releaseControls();paused=overlayOpen();resetTiming();refreshWinter();renderUsePrompt();
     },()=>{f.line=page.line;save(true)},stop,P.look.avatar);
@@ -7539,7 +7558,7 @@ function beginJourney() {
     if(!had){
       P.stats.lostForest={campaign:true,edition:1,mode:journey.mode||"standard",step:0,age:12,line:0,home:{x:P.x,y:P.y}};
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      forestPlace(440.5*T,214.5*T);
+      forestPlace(openingStage.x*T,openingStage.z*T);
     }
     if(onForestPath()){
       document.body.classList.add('forestPath');
@@ -7616,6 +7635,8 @@ const G3 = {
     return document.getElementById('forestScene')?.dataset.inspect;
   },
   // Terrain builds during the dive, before a new slot gets its first checkpoint.
+  get openingStage(){return started ? null : openingStage},
+  terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,
   remains, pickupFX, deposits, streetItems, opened,
@@ -7667,9 +7688,10 @@ function bootTick() {
   if (hero || BOOT.skip) $('#slowHero').hidden = true;
   const ready = !!r3 && (BOOT.frames >= 3 || BOOT.skip);
   // Milestones, not a byte count. Never start play without a renderer.
-  const goal = ready ? 100 : !r3 ? 20 : hero ? 94 : 45 + Math.round(40*lp);
+  const goal = ready ? 100 : !r3 ? 20 + Math.round(BOOT.stage*24) : hero ? 94 : 45 + Math.round(40*lp);
   const prologue=el.dataset.scene !== 'coast';
-  const m=ready?'Ready to explore':!r3?(prologue?'Preparing Eclipse':'Preparing the islands'):
+  const terrain=BOOT.stage<.65?'Shaping the land':'Laying the roads';
+  const m=ready?'Ready to explore':!r3&&BOOT.stage?terrain:!r3?(prologue?'Preparing Eclipse':'Preparing the islands'):
     hero?(prologue?'Lighting the road':'Lighting the coast'):'Loading your hero';
   if (msg.textContent !== m) msg.textContent = m;
   if (goal > BOOT.shown) {

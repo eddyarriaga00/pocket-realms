@@ -43,7 +43,8 @@ export const practice=f=>f?.campaign && !f.done && f.line==null &&
 export function objective(f){
   const stop=passage(f);
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
-    title:f.household.tug?'Tug once more':'Signal Elias',hint:'Run to the lamp by the birches. Pull twice on the red thread.'};
+    title:f.household.tug?'Tug once more':'Signal Elias',
+    hint:f.household.tug?'One pull reached the window. Tap Tug again to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
   if(stop)return stop;
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare ran past the dark lamp. Tap the lamp on your left.':'Follow the frozen tracks to the lamp on the left. Tap Light.'};
@@ -218,6 +219,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }
     if(part.id==='farewell'&&state.signalled&&state.line===0)
       line='You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
+    if(part.id==='farewell'&&state.signalled&&state.line===1)
+      line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
     if(part===trail[state.step]&&state.household){
       const m=state.household;
       if(state.step===9&&state.line===0&&m.tea===3)line='For the third morning in a row you set three cups on the table. Daniel has fixed the window latch from his seat by the fire.';
