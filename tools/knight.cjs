@@ -16,7 +16,7 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       await p.screenshot({path:'/tmp/shibu-'+label+'.png'});
     }
     const stats=await p.evaluate(async()=>{
-      const {makeCharacter,animate,swing}=await import('../js/r3d/character.js');
+      const {makeCharacter,animate,swing,nonPlayerLook}=await import('../js/r3d/character.js');
       const {armoryPose}=await import('../js/r3d/knight.js');
       const results=[];
       const geometries=new Set();
@@ -251,6 +251,20 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       }
       results.push({avatar,triangles:mesh.drawRange.count/3});
       }
+      // Saved NPC looks and peer portraits may still request avatar 1.
+      // Check that only Shibu gets his adult armor, hilt and carried visor.
+      const player=makeCharacter({avatar:1,age:18,sword:false});
+      if(!player.helmet)throw Error('Shibu lost his helmet');
+      for(const relation of [undefined,'Pell','Iven','Elias','Leo']){
+        const saved={avatar:1,age:relation==='Leo'?12:18,sword:false,relation};
+        const guest=makeCharacter(nonPlayerLook(saved));
+        if(saved.avatar!==1||guest.mesh.geometry===player.mesh.geometry||guest.helmet)
+          throw Error('Player wardrobe leaked to '+(relation||'unnamed actor'));
+        if(relation==='Pell'&&!guest.root.getObjectByName('Folding spectacles'))
+          throw Error('Stationer lost his frames');
+        guest.dispose();
+      }
+      player.dispose();
       const keeper=makeCharacter({avatar:1,age:18,sword:false,relation:'Elias'});
       const keeperMesh=keeper.mesh.geometry;
       const {start:from,count}=keeperMesh.drawRange;

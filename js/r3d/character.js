@@ -696,7 +696,14 @@ function fieldSplint(){
   geo.setIndex(indices);geo.computeVertexNormals();
   return geo;
 }
+// Only the player's Shibu can resolve to the first knight wardrobe.
+// Elias and Leo have dedicated story meshes with their own garments.
+export function nonPlayerLook(look){
+  if(look.avatar!==1||look.modern||look.relation==='Elias'||look.relation==='Leo')return look;
+  return {...look,avatar:6};
+}
 export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) {
+  if(look.relation)look=nonPlayerLook(look);
   if (look.avatar && !look.modern) look={...look,...suits[look.avatar]};
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });

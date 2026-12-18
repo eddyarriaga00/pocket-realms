@@ -134,13 +134,13 @@ export async function loadKnight(base){
     }:null;
     const stories=Object.create(null);
     const name=[null,'Elias','Amelia',null,'Sen','Elena','Daniel'][id];
-    const unarmed={1:'Pell',3:'Nettle',4:'Ilsa'}[id];
+    const unarmed={3:'Nettle',4:'Ilsa'}[id];
     if(unarmed){
       const dress=range(start[common],start[scabbard]);
       stories[unarmed]=()=>({...textures,geometry:dress,sheathed:dress});
     }
     if(name)stories[name]=storyWardrobe(range(start[common],start[scabbard]),id,extras[id],textures);
-    if(id===6)stories.Bram=stories.Daniel;
+    if(id===6)stories.Pell=stories.Bram=stories.Daniel;
     if(apprentice && id===1)stories.Leo=storyWardrobe(apprentice.empty,7,extras[7],textures);
     if(apprentice && id===4)stories.Lily=storyWardrobe(apprentice.empty,8,extras[8],textures);
     cast.push({...textures,stories,apprentice,geometry:range(start[common],start[hilt]),
@@ -171,7 +171,6 @@ const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].ma
 // Story cast share the knight rigs and face maps but own their dyes.
 const keeperId={Elias:1,Daniel:2,Elena:3,Sen:4,Ilsa:5,Bram:6,Pell:7,Nettle:8,Leo:-1,Lily:-2,Amelia:-3};
 const household={
-  Iven:['#582228','#211d1f','#93765b','#a58259','#edd4c4','#594735'],
   Nettle:['#226451','#415439','#ffbf77','#d7614e','#ffd2a6','#b9612d'],
   Pell:['#563873','#bd7130','#e5af55','#5bc2ee','#ecc49e','#398355'],
   Bram:['#a45f26','#706356','#c58544','#78cca3','#dfaf91','#576773'],
@@ -194,7 +193,6 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
     shader.uniforms.order={value:id};
-    shader.uniforms.warden={value:role==='Iven'?1:0};
     shader.uniforms.keeper={value:keeperId[role]||0};
     shader.uniforms.features={value:features[id]};
     shader.uniforms.faces={value:faces};
@@ -208,7 +206,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
     shader.uniforms.gaze={value:gaze};
     shader.uniforms.strideAngle=stride;
     shader.uniforms.youth={value:youth};
-    const common='uniform float keeper,order,warden; uniform vec3 cloth,hair,trim,gem,skin,iris; uniform vec4 motion; uniform float youth; varying float panel; varying vec3 rest,axis;\n';
+    const common='uniform float keeper,order; uniform vec3 cloth,hair,trim,gem,skin,iris; uniform vec4 motion; uniform float youth; varying float panel; varying vec3 rest,axis;\n';
     shader.vertexShader=common+'uniform float strideAngle; attribute float _panel; attribute vec2 _flow;\n'+shader.vertexShader.replace('#include <skinnormal_vertex>',`
       // Roll the sheathed sword edge-forward around its own long axis.
       // Both straps are weighted along their length, not by world height.
@@ -331,7 +329,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
               transformed.y-=.014*tuck;
             }
           }
-          if(keeper==2.||keeper==6.){
+          if(keeper==2.||keeper==6.||keeper==7.){
             // Fold the rogue's loose fringe under Daniel's combed part.
             float brushed=smoothstep(.094,.147,position.z)*smoothstep(1.89,1.945,position.y)
                          *(1.-smoothstep(1.984,2.053,position.y));
@@ -488,8 +486,6 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           // Shibu grows into the high cheekbones and finer bridge of
           // the college portrait. Elias and Leo share only the base mesh.
           if(keeper==0.){
-            transformed.x*=1.+warden*(.049*jaw+.024*cheek);
-            transformed.z+=warden*.006*ridge*noseBand;
             float outer=smoothstep(.026,.102,abs(position.x));
             float plane=1.-smoothstep(0.,.069,abs(position.y-1.812));
             float bridge=ridge*noseBand*front;
@@ -748,11 +744,6 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           albedo*=1.-stubble*beard*(1.-lips)*(.28+.29*grain*detail);
           if(keeper==0. && youth<.1){
             albedo*=1.-beard*(1.-lips)*(.17+.33*detail*grain);
-            // A healed cut on Iven's cheek, tapering before the eye.
-            float cut=abs(rest.x-.083-(1.879-rest.y)*.55);
-            float taper=1.-smoothstep(.012,.051,abs(rest.y-1.868));
-            albedo*=1.-warden*taper*(1.-smoothstep(.0006,.0035,cut))
-                           *smoothstep(.048,.092,rest.z)*vec3(.24,.53,.58);
             albedo=mix(albedo,vec3(dot(albedo,vec3(.27,.61,.12))),.16);
           }
           float brow=1.-smoothstep(.0,.034,abs(rest.y-1.952));
@@ -1251,7 +1242,7 @@ export function armoryPose(ch){
     b.quaternion.premultiply(parent.clone().invert().multiply(twist).multiply(parent));
     b.updateMatrixWorld(true);
   }
-  const road=ch.helmet&&ch.look.avatar===1&&(!ch.look.relation||ch.look.relation==='Iven');
+  const road=ch.helmet&&ch.look.avatar===1&&!ch.look.relation;
   rotate(3,0,ch.helmet ? .17 : .31,0);
   direct(45,46,road?.175:ch.helmet ? .115 : .12,-1,.17);
   direct(46,47,.096,-1,-.09);
@@ -1283,7 +1274,7 @@ export function armoryPose(ch){
     foot.position.copy(foot.parent.worldToLocal(origin));
     foot.updateMatrixWorld(true);
   }
-  if(ch.look.avatar===1&&(!ch.look.relation||ch.look.relation==='Iven')){
+  if(ch.look.avatar===1&&!ch.look.relation){
     // Keep the child's eyes level and let the older knight look back
     // towards the portrait camera across the raised pauldron.
     rotate(6,ch.helmet?-.35:-.288,ch.helmet?-.185:-.31,.015);

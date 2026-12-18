@@ -2,7 +2,7 @@
 export const termCast = new Map([
   ['ilsa', {avatar:4,relation:'Ilsa',role:'Aetheris · City registrar'}],
   ['bram', {avatar:6,relation:'Bram',role:'Aetheris · Smith'}],
-  ['pell', {avatar:1,relation:'Pell',role:'Aetheris · Stationer'}],
+  ['pell', {avatar:6,relation:'Pell',role:'Aetheris · Stationer'}],
   ['nettle', {avatar:3,relation:'Nettle',role:'Aetheris · Hearth cook'}]
 ]);
 

@@ -22,7 +22,7 @@ import { coastLights } from './coast.js';
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
-import { loadCharacters, makeCharacter, weaponModel, animate, swing, punch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
@@ -2468,7 +2468,7 @@ export async function createR3D(G) {
       return null;
     }
     const key=appearanceKey(c,look);
-    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(look, false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0 }; snapshotAppearance(c,look); c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(hero?look:nonPlayerLook(look), false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0 }; snapshotAppearance(c,look); c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     // While culled, position samples keep updating but the mixer sleeps.
     // Resume from the latest velocity after a turn, without replaying old
     // steps or feeding a long frame into cloth and facial animation.
@@ -3717,10 +3717,10 @@ export async function createR3D(G) {
     if(G.watchman){
       const {x,z}=roadside.iven,y=gy(x*TS,z*TS);
       const full=G.watchman==='full';
-      const depth=full?3.34:2.78;
+      const depth=full?4.57:3.36;
       camera.zoom=2.31*Math.min(1,camera.aspect/.43);camera.updateProjectionMatrix();
       camera.position.set(x,y+(full?.57:.98),z+depth);
-      look=talkAim.set(x,y+(full?.606:.791),z);
+      look=talkAim.set(x-(full?.034:0),y+(full?.87:.891),z);
     }
     if(inspect){
       const snare=inspect==='snare';
@@ -4019,7 +4019,9 @@ export async function createR3D(G) {
   const classicFrame = [1.51, 1.5];
   function portrait(rawLook, o = {}) { // -> a canvas (cached). o.bust frames head and shoulders, o.yaw turns the body
     const W = o.hi ? 300 : 192, H = o.hi ? 388 : 248;
-    const look = look3(rawLook || {}, o.extra || {}), av = look.avatar;
+    const resolved=look3(rawLook || {},o.extra || {});
+    const look=o.bust && rawLook!==G.P.look ? nonPlayerLook(resolved) : resolved;
+    const av=look.avatar;
     if(rawLook===G.P.look)look.age??=heroAge(G.P.stats.lostForest);
     const yaw = o.yaw ?? .38;
     // Preserve exact turn angles: a front view is distinct from the default.
