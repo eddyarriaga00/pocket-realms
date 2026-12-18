@@ -3729,8 +3729,16 @@ export async function createR3D(G) {
         dialogue.classList.add('inWorld');
       const x=snare?440.5:439.5,z=snare?212.5:210.5;
       const y=gy(x*TS,z*TS),compact=innerHeight<715;
-      camera.position.set(x+(snare?-.88:.28),y+(snare?.87:2.18),z+(snare?1.31:1.65));
-      look=talkAim.set(x,y+(snare?(compact?-.14:.02):(compact?1.69:1.83)),z+(snare?0:.29));
+      if(snare){
+        camera.position.set(x-.88,y+.87,z+1.31);
+        look=talkAim.set(x,y+(compact ? -.14 : .02),z);
+      }else{
+        const reading=chapter?.bell==='read'&&chapter.line===1;
+        // Aim below the bell so its rim stays clear of the choices.
+        const drop=compact ? (reading ? .126 : .17) : .095;
+        camera.position.set(x+(reading ? 0 : .115),y+(reading ? 1.99 : 2.13),z+1.07);
+        look=talkAim.set(x,y+(reading ? 2.06 : 2.035)-drop,z+(reading ? .45 : .34));
+      }
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero

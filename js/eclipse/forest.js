@@ -176,6 +176,22 @@ const voices=new Map([
   ['Amelia’s diagram','amelia'],['Leo','leo'],['Lily','lily'],
   ['Aetheris · Examiner Sen','sen'],['Examiner Sen','sen']
 ]);
+// Marginal illustrations for the four opening plates. Keep the actual time
+// and page number in text for VoiceOver and when the illustration is hidden.
+const openingMarks=[
+  'M3 28 17 5l5 9 5-6 11 20M12 28v-6a5 5 0 0 1 10 0v6M17 19v5m-2 0h4M26 4l1 3 3 1-3 1-1 3',
+  'M3 24h4v-7l-2-2v-4h3v2h3v-2h3v4l-2 2v7M28 24v-7l-2-2v-4h3v2h3v-2h3v4l-2 2v7h4M12 17h16M12 24q8-12 16 0M4 28q4-2 8 0t8 0 8 0 8 0M20 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z',
+  'M9 24c6-6 1-16 11-16s5 10 11 16ZM16 24q4 8 8 0M18 8V6a2 2 0 0 1 4 0v2M12 21h16M20 12l2 3-2 3-2-3ZM6 10l3 2m-5 4h3m27-6-3 2m5 4h-3',
+  'M3 26h34M11 26V15l9-9 9 9v11M8 17 20 5l12 12M18 26v-7a2 2 0 0 1 4 0v7M20 12l2 2-2 2-2-2ZM5 26v-6m-3 1 3-8 3 8M34 26v-6m-3 1 3-8 3 8'
+];
+function openingInk(page){
+  return `<svg class="chronicle" aria-hidden="true" viewBox="0 0 236 36" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+    <path opacity=".65" d="M2 19h55l8-3h22l6 3-6 3H65l-8-3m177 0h-55l-8 3h-22l-6-3 6-3h22l8 3"/>
+    <path fill="currentColor" d="M70 19l6-2 6 2-6 2zm84 0 6-2 6 2-6 2z"/>
+    <path transform="translate(98 2)" stroke-width="1.35" d="${openingMarks[page]}"/>
+  </svg>`;
+}
+
 export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const d=document.createElement('dialog');
   d.id='forestScene';
@@ -195,6 +211,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   }
   function draw(){
     let [image,title,line]=part.lines[state.line];
+    if(state.step===0&&part===trail[0]){
+      d.classList.add('openingPlate');
+      el('.chronicle')?.remove();
+      el('article').insertAdjacentHTML('afterbegin',openingInk(state.line));
+    }
     if(part.id==='farewell'&&state.signalled&&state.line===0)
       line='You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
     if(part===trail[state.step]&&state.household){
@@ -207,10 +228,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       if(state.step===5&&state.line===0&&m.peel===3)line+=' The smell of orange peel still clings to your fingers.';
     }
     if(state.edition===1){
-      if(state.step===0&&state.line===0)line='The kings dug a mine so deep it tore a hole between worlds. The first war was against what climbed out. The second was over the one bridge left standing.';
-      if(state.step===0&&state.line===1)line='For sixty winters, soldiers decided who could cross. When the wars ended, the keepers swore an oath. If a stranger asks to cross, help them get home.';
-      if(state.step===0&&state.line===2)line='“Your parents died at that crossing the night you were born. Your mother taught me to leave a light on. The lock is for monsters. The lamp is for anyone running from them.”';
-      if(state.step===0&&state.line===3)line='You’re twelve. Elias Veyr, the exiled magician who raised you, always lights the road home. Tonight you’re late back from the snares. The lamp is dark.';
+      if(state.step===0&&state.line===0)line='The kings dug until they broke through to another world. They fought together against what climbed out. Then they fought each other for the last bridge home.';
+      if(state.step===0&&state.line===1)line='For sixty winters the keepers had sworn to turn no one away. At the bridge your mother wrapped you in blue wool and put you in the arms of a keeper named Elias.';
+      if(state.step===0&&state.line===2)line='“Why leave the lamp on?” you asked. “Your parents died drawing a monster away from that bridge,” Elias said. “The lock is for monsters. The lamp is for anyone running from them.”';
+      if(state.step===0&&state.line===3)line='You’re twelve now. In all the years Elias Veyr, the exiled magician, has raised you, he’s never let that flame go out. Tonight you’re late back from the snares. The lamp is dark.';
       if(state.step===2&&state.line===1)line='“It’s come for you. I have to close the fold from underneath. My sword is buried by the red banners. If it follows you, cut the part that touches the ground.”';
       if(state.step===4&&state.line===1)line='Eclipse · Level '+(state.awakeLevel||1)+' · No limit. Every third level strengthens your blade. You close your eyes. The writing stays. Somewhere, the gods turn a blank page in their register.';
       const m=state.seen||{};

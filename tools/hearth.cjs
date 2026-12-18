@@ -33,12 +33,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const get=id=>__r3.scene.getObjectByName(id);
         return {
           lit:get('DoorBell').parent.userData.firelight,
+          smoke:get('Veyr cottage • hearth smoke').visible,
+          hardware:get('Veyr cottage • keeper ironwork').isMesh,
           visible:['EastPennant','TornPennant','EliasBlade','DoorBell','PitchPatch','SootSun','StormBrace']
             .filter(id=>get(id).visible).join(' '),
           flag:get('WestPennant').visible&&!!get('WestPennant').customDepthMaterial
         };
       });
-      assert.deepEqual(result,{lit:step!==2,visible:shown,flag:true},name);
+      assert.deepEqual(result,{lit:step!==2,smoke:step!==2,hardware:true,visible:shown,flag:true},name);
       await p.screenshot({path:'/tmp/hearth-'+name+'.png'});
     }
     assert.deepEqual(errors,[]);

@@ -29,7 +29,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     };
     await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
-    for(let i=0;i<4;i++)await p.tap('#forestScene button');
+    const plates=new Set();
+    for(let i=0;i<4;i++){
+      const mark=p.locator('#forestScene .chronicle path:last-child');
+      await mark.waitFor({state:'attached'});
+      plates.add(await mark.getAttribute('d'));
+      await p.tap('#forestScene button');
+    }
+    assert.equal(plates.size,4);
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('Wayside hare')?.visible);
     await p.waitForTimeout(1500);await snap('road');
     await prop(440.5,212.5,5);
@@ -47,7 +54,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.locator('#forestScene button').last().tap();
     await p.reload();await p.tap('#start.ready #tapGo');await view('rim');
     assert.match(await p.innerText('#forestScene p'),/mother/);
-    await p.tap('#forestScene button');await view('toll');await p.tap('#forestScene button');
+    const engraving=()=>p.evaluate(()=>__r3.scene.getObjectByName('Elias • warning inside rim')?.visible);
+    assert.equal(await engraving(),true);
+    await p.tap('#forestScene button');await view('toll');
+    assert.equal(await engraving(),false);
+    await p.tap('#forestScene button');
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Wayside hare').position.z<206.5);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.bell),'read');
     await walk('Touch');await prop(441.6,206,9);

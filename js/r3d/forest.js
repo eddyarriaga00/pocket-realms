@@ -231,7 +231,141 @@ function verge(terrain,city){
 }
 // All visible repairs follow the existing quest cursor, including after reload.
 // The older offline meshes may lack any of the separately named pieces.
-function dressHearth(scene){
+function foundry(){
+  const verts=[],colors=[],normals=[],paint=new T.Color();
+  function cast(g,tint,x=0,y=0,z=0){
+    const {position:p,normal:n}=g.attributes;
+    paint.setHex(tint);
+    for(let i=0;i<(g.index||p).count;i++){
+      const j=g.index?g.index.getX(i):i;
+      verts.push(x+p.getX(j),y+p.getY(j),z+p.getZ(j));
+      normals.push(n.getX(j),n.getY(j),n.getZ(j));
+      colors.push(paint.r,paint.g,paint.b);
+    }
+    g.dispose();
+  }
+  function finish(){
+    const g=new T.BufferGeometry();
+    for(const [key,data] of [['position',verts],['normal',normals],['color',colors]]){
+      g.setAttribute(key,new T.Float32BufferAttribute(data,3));
+      data.length=0;
+    }
+    return g;
+  }
+  return {cast,finish};
+}
+
+// The same eight rays are stamped on the blanket bell. Keep all fixed
+// hardware, wood and foliage in one vertex-coloured draw.
+function keeperDoor(scene,glowTex){
+  const {cast,finish}=foundry();
+  const iron=0x362939,gilt=0xeab25f,patina=0x956040,leaf=0x326053;
+  function ring(x,y,z,r,t,c){
+    cast(new T.TorusGeometry(r,t,6,32),c,x,y,z);
+  }
+  function nail(x,y,z,r=.022){
+    cast(new T.IcosahedronGeometry(r,0),gilt,x,y,z);
+  }
+  function line(points,r,c){
+    const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    cast(new T.TubeGeometry(path,points.length*2,r,5),c);
+  }
+  // Wrought strap hinges with split scroll ends and rivet heads.
+  for(const y of [.63,1.62]){
+    cast(new T.BoxGeometry(.51,.05,.043),iron,-.425,y,1.876);
+    cast(new T.CylinderGeometry(.033,.033,.18,10),patina,-.65,y,1.9);
+    for(const s of [-1,1]){
+      line([[-.47,y,1.9],[-.32,y+s*.055,1.9],[-.21,y+s*.111,1.9],[-.17,y+s*.075,1.9],[-.21,y+s*.06,1.9]],.012,iron);
+    }
+    for(const x of [-.57,-.43,-.26])nail(x,y,1.907);
+  }
+  // Sun escutcheon and hanging ring pull.
+  cast(new T.CylinderGeometry(.16,.16,.058,24).rotateX(Math.PI/2),iron,0,1.36,1.893);
+  ring(0,1.36,1.93,.143,.012,gilt);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    cast(new T.OctahedronGeometry(1).scale(.029,.068,.018).rotateZ(-a),gilt,.078*Math.sin(a),1.36+.078*Math.cos(a),1.93);
+  }
+  nail(0,1.36,1.95,.053);
+  ring(0,1.246,1.975,.109,.017,patina);
+  ring(.395,1.02,1.866,.102,.016,iron);
+  // The roof lantern has a cage and guard rails, even when the fire dies.
+  for(const y of [2.235,2.41,2.585]){
+    cast(new T.CylinderGeometry(.156,.156,.023,6),iron,0,y,2.34);
+  }
+  for(const s of [-1,1]){
+    cast(new T.BoxGeometry(.025,.37,.027),iron,s*.119,2.41,2.414);
+    for(let i=0;i<2;i++){
+      cast(new T.BoxGeometry(.016,.285,.018).rotateZ(.926*s),iron,0,2.323+i*.175,2.483);
+    }
+    // Damp moss follows the pitch of the bargeboards. Deterministic patches
+    // leave the central lantern, the winter pitch patch and the sill readable.
+    for(let i=0;i<28;i++){
+      const x=.19+i*.105,y=4.84-.82*x;
+      const damp=.5+.26*Math.sin(i*.87+s)+.23*Math.sin(i*1.29);
+      if(damp<.24)continue;
+      cast(new T.IcosahedronGeometry(1,0).scale(.184,.03+.107*damp,.16).rotateZ(-s*.686),
+        damp>.62?0x506338:0x324831,s*x,y,2.256);
+      if(damp>.52){
+        cast(new T.IcosahedronGeometry(1,0).scale(.088,.068,.096),0x809249,s*x,y+.025,2.365);
+        const length=.16+damp*.29;
+        line([[s*x,y,2.37],[s*(x+.045),y-.12,2.39],[s*x,y-length,2.4]],.012,leaf);
+        for(let j=0;j<5;j++){
+          const dir=j%2?-1:1;
+          cast(new T.OctahedronGeometry(1).scale(.044,.082,.016).rotateZ(dir*.66),
+            j%2?0x647235:0x3c643e,s*x+.035*dir,y-.065-length*j*.21,2.413);
+        }
+      }
+    }
+    // A store of split logs under each deep eave. Rings are separate end
+    // grain, with uneven radii and setbacks so the stack reads in profile.
+    for(let row=0;row<3;row++)for(let j=0;j<4-row;j++){
+      const x=s*(1.65+.199*(j+row*.5)),y=.165+row*.171,z=1.91+.045*Math.cos(row+j*3+s);
+      cast(new T.CylinderGeometry(.1,.104,.39,9).rotateX(Math.PI/2),row%2?0x4f3029:0x623724,x,y,z);
+      cast(new T.CircleGeometry(.081,9),0xbd8150,x,y,z+.198);
+      cast(new T.CircleGeometry(.044,8),0x956039,x+.009,y,z+.2);
+    }
+    // Trailing ivy curls over the window boxes and up the corner posts.
+    for(let k=0;k<3;k++){
+      const x=s*(1.34+.34*k),drop=[.29,.55,.38][k];
+      const vine=u=>[x+.052*Math.sin(6*u+k),1.05-drop*u,2.035+.041*Math.sin(Math.PI*u)];
+      line([0,.25,.5,.75,1].map(vine),.009,leaf);
+      for(let j=0;j<8;j++){
+        const [px,py,pz]=vine(j/8),dir=j%2?1:-1;
+        cast(new T.OctahedronGeometry(1).scale(.043,.073,.019).rotateZ(dir*.82),[leaf,0x508154,0x82994a][(j+k)%3],px+dir*.037,py-.03,pz);
+      }
+    }
+  }
+  const hardware=new T.Mesh(finish(),new T.MeshStandardMaterial({vertexColors:true,roughness:.56}));
+  hardware.name='Veyr cottage • keeper ironwork';scene.add(hardware);
+  // Thin drifting woodsmoke. One batch, no per-frame particle creation.
+  const smoke=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+    map:glowTex,color:0xc8bdd4,transparent:true,depthWrite:false,opacity:.135,side:T.DoubleSide
+  }),9);
+  smoke.name='Veyr cottage • hearth smoke';
+  smoke.position.set(1.64,5.23,-.6);
+  smoke.boundingSphere=new T.Sphere(new T.Vector3(-.8,1,0),2.6);
+  smoke.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(smoke);
+  const puff=new T.Object3D();
+  let still=false;
+  return (lit,t,calm)=>{
+    smoke.visible=lit;
+    if(!lit||!scene.visible||calm&&still)return;
+    still=calm;
+    for(let i=0;i<smoke.count;i++){
+      const u=(i/smoke.count+(calm?0:t*.184))%1;
+      puff.position.set(-1.85*u*u+.11*Math.sin(9*u),2.47*u,.1*Math.sin(i));
+      puff.rotation.set(0,.57*Math.sin(i),u*2);
+      puff.scale.setScalar((.57+1.36*u)*(1-T.MathUtils.smoothstep(u,.68,1)));
+      puff.updateMatrix();smoke.setMatrixAt(i,puff.matrix);
+    }
+    smoke.instanceMatrix.needsUpdate=true;
+  };
+}
+
+function dressHearth(scene,glowTex){
+  const smoke=keeperDoor(scene,glowTex);
   const bell=scene.getObjectByName('DoorBell'),patch=scene.getObjectByName('PitchPatch');
   const soot=scene.getObjectByName('SootSun'),brace=scene.getObjectByName('StormBrace');
   let fire;
@@ -244,6 +378,7 @@ function dressHearth(scene){
     if(soot)soot.visible=f.step===5&&n===5;
     if(brace)brace.visible=f.step===5&&n>=7;
     scene.userData.firelight=f.step<2||f.step>=5;
+    smoke(scene.userData.firelight,t,calm);
     if(fire){
       // After the breach the fire stays out until the child comes home.
       const cold=f.step>=2&&f.step<5;
@@ -286,6 +421,78 @@ function dressPennants(scene){
     east.visible=!mend;
     breeze.value=calm?0:t;
   };
+}
+
+// A curved decal follows the inner wall. Paint once, only on the read branch.
+function rimLettering(){
+  const plate=document.createElement('canvas');
+  plate.width=plate.height=512;
+  const ctx=plate.getContext('2d');
+  ctx.translate(256,256);
+  ctx.font='italic bold 46px Georgia,serif';
+  ctx.textAlign='center';
+  function scratch(words,radius,step,base){
+    ctx.save();
+    ctx.rotate(base-step*(words.length-1)/2);
+    for(const letter of words){
+      ctx.fillStyle='#482216';ctx.fillText(letter,2,-radius+2);
+      ctx.fillStyle='#ffdf94';ctx.fillText(letter,0,-radius);
+      ctx.rotate(step);
+    }
+    ctx.restore();
+  }
+  scratch('Run for the birches',169,.152,0);
+  scratch('— E —',-194,-.185,0);
+  const ink=new T.CanvasTexture(plate);
+  ink.colorSpace=T.SRGBColorSpace;
+  const g=new T.RingGeometry(.045,.078,64,6);
+  const {position:p,uv}=g.attributes;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getY(i),r=Math.hypot(x,z);
+    uv.setXY(i,.5+x/.156,.5+z/.156);
+    p.setXYZ(i,x,-.078-(r-.045)*2.56,z);
+  }
+  const letters=new T.Mesh(g,new T.MeshBasicMaterial({map:ink,transparent:true,depthWrite:false,side:T.DoubleSide}));
+  letters.name='Elias • warning inside rim';
+  return letters;
+}
+
+// Preserve the exported hook and quest node. The shell pivots independently
+// from the tether when the player turns the bell over to inspect the rim.
+function blanketBell(bell){
+  const {cast,finish}=foundry();
+  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.27});
+  const band=(r,y,w,c)=>cast(new T.TorusGeometry(r,w,6,40).rotateX(Math.PI/2),c,0,y);
+  const gold=0xffdd8c,bronze=0x814321;
+  cast(new T.CylinderGeometry(.005,.005,.161,10),0x691926,0,-.08);
+  for(let i=0;i<3;i++)band(.006,-.134-i*.007,.003,i===1?gold:bronze);
+  cast(new T.TorusGeometry(.019,.004,8,24),gold,0,-.174);
+  for(const s of [-1,1]){
+    const points=[[0,-.14,0],[s*.044,-.132,.009],[s*.051,-.158,.005],[0,-.147,.012],[s*.037,-.181,.018],[s*.079,-.218,.002],[s*.09,-.27,-.016]];
+    const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    cast(new T.TubeGeometry(path,32,.006,6),s>0?0xad283a:0x80192a);
+  }
+  bell.geometry.dispose();
+  bell.geometry=finish();bell.material=metal;
+  bell.position.set(0,2.31,.331);
+  // Rolled lip, undercut waist and a recessed inner wall.
+  const profile=[[.083,-.166],[.074,-.148],[.053,-.089],[.044,-.044],[.026,-.026],[0,-.026],[0,0],[.025,-.003],[.042,-.013],[.052,-.032],[.055,-.057],[.064,-.095],[.077,-.128],[.097,-.157],[.097,-.166],[.083,-.166]];
+  cast(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)).reverse(),48),0xd39445);
+  for(const [r,y,w,c] of [[.096,-.163,.005,gold],[.092,-.151,.002,bronze],[.086,-.14,.002,gold],[.052,-.035,.003,gold],[.054,-.045,.002,bronze],[.03,-.005,.003,gold]])band(r,y,w,c);
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    cast(new T.SphereGeometry(.003,6,4),gold,.081*Math.sin(a),-.133,.081*Math.cos(a));
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    cast(new T.OctahedronGeometry(1).scale(.004,.014,.002).rotateZ(-a).rotateX(-.31),bronze,.026*Math.sin(a),-.087+.026*Math.cos(a),.062-.008*Math.cos(a));
+  }
+  cast(new T.OctahedronGeometry(.014).scale(1,1,.26).rotateX(-.31),0x922536,0,-.087,.062);
+  cast(new T.CylinderGeometry(.005,.005,.142,8),bronze,0,-.097);
+  cast(new T.SphereGeometry(.021,16,10),0x643423,0,-.177);
+  const body=new T.Mesh(finish(),metal);
+  body.name='Keeper sun • chased brass';body.position.y=-.19;bell.add(body);
+  return body;
 }
 
 export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
@@ -354,7 +561,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
         };
       }
     }
-    if(name==='cottage')dressHearth(scene);
+    if(name==='cottage')dressHearth(scene,glowTex);
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));
       ripple.position.y=.365;
@@ -368,33 +575,16 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       const rolls=scene.getObjectByName('WarmRolls');
       const glass=scene.userData.lamp;
       const amber=glass?.color.clone();
-      // The exported bell shares the lamp origin. Pivot it at the hook.
-      if(bell){
-        bell.geometry.translate(0,-2.31,-.285);bell.position.set(0,2.31,.285);
-        // Fine brass wire around the lip and the sun from the keeper's oath.
-        const trim=new T.InstancedMesh(new T.TorusGeometry(1,.032,5,40),new T.MeshBasicMaterial({color:0xffdc8b}),3);
-        const ring=new T.Object3D();
-        for(const [i,r,y] of [[0,.093,-.35],[1,.079,-.327],[2,.046,-.242]]){
-          ring.rotation.x=Math.PI/2;ring.scale.setScalar(r);ring.position.set(0,y,0);
-          ring.updateMatrix();trim.setMatrixAt(i,ring.matrix);
-        }
-        trim.visible=false;bell.add(trim);
-        const badge=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0x603426}),9);
-        for(let i=0;i<9;i++){
-          const a=i*Math.PI/4;
-          ring.position.set(i?Math.sin(a)*.024:0,-.282+(i?Math.cos(a)*.024:0),.062-(i?Math.cos(a)*.011:0));
-          ring.rotation.set(-.38,0,i?-a:.785);
-          ring.scale.set(i?.004:.018,i?.012:.018,.008);ring.updateMatrix();badge.setMatrixAt(i,ring.matrix);
-        }
-        badge.visible=false;bell.add(badge);
-        scene.userData.filigree=[trim,badge];
-      }
-      let toll;
+      const shell=bell&&blanketBell(bell);
+      let toll,inscription;
       scene.userData.wayside=(f,t,gentle)=>{
         const winter=f.winter;
         if(bell){
           bell.visible=f.step===0||(f.step===1&&f.line!=null&&!f.interlude);
-          for(const detail of scene.userData.filigree)detail.visible=f.step===1;
+          const reading=f.step===1&&f.line===1&&f.bell==='read';
+          if(reading&&!inscription)shell.add(inscription=rimLettering());
+          if(inscription)inscription.visible=reading;
+          shell.rotation.x=reading?-1.42:0;
           const ringing=bell.visible&&f.step===1&&f.line===2;
           if(ringing)toll??=t;else toll=undefined;
           const elapsed=t-(toll??t);
