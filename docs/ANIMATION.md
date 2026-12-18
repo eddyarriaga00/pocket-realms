@@ -119,3 +119,13 @@ after any change to posing.
 through it, flinch when `hit` rises, and step through the jab / cross / hook
 set instead of repeating the jab. Stances yield to a swing or punch in
 progress.
+
+## Boats and backing up (2.39.2)
+
+- A ride model can carry `userData.seat` (how far back the rider sits, in
+  model units) and `userData.tiller` (a model-space point for the right
+  hand). The skiff has both; the jet ski has a seat and its bar.
+- `st.back` runs the walk, jog and sprint strides in reverse. `person()` sets
+  it when someone moves against the way they face, with hysteresis.
+- A melee weapon is sheathed on any ride; guns stay in hand.
+- Still open: the cart has no wheel to hold, and `Crouch_Fwd_Loop` is unused.

@@ -23,7 +23,7 @@ import { coastLights } from './coast.js';
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
-import { reach } from './pose.js';
+import { reach, fist } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -989,7 +989,7 @@ export async function createR3D(G) {
     add(new T.PlaneGeometry(0.28, 0.16).rotateX(-0.6).translate(0, 0.6, 0.56), new T.MeshBasicMaterial({ color: '#9fe8ff', transparent: true, opacity: 0.5, depthWrite: false }));
     for (const sx of [-1, 1]) add(new T.BoxGeometry(0.02, 0.06, 1.3).translate(sx * 0.365, 0.24, -0.15), pink);
     add(new T.CylinderGeometry(0.09, 0.07, 0.16, 10).rotateX(Math.PI / 2).translate(0, 0.08, -0.95), dark);
-    body.scale.setScalar(PS * 1.25); g.userData = { body, bar: [body, .28, .62, .36] }; return g;
+    body.scale.setScalar(PS * 1.25); g.userData = { body, seat: -.13, bar: [body, .28, .62, .36] }; return g;
   }
   function skiMesh(c, P, dt) {
     const key=c.skiff?'skiff':'ski';
@@ -2537,7 +2537,9 @@ export async function createR3D(G) {
     { const free=!(warp||resume||reset||st.ride||st.down||st.swim||st.roll||st.pitch||st.seated||st.skating||G.gentle), step=Math.max(dt,.004);
       let turned=c.yaw-yawWas; turned-=Math.round(turned/(2*Math.PI))*2*Math.PI;
       const bank=free?clamp(-turned/step*.03*Math.min(1,c.sp/4.5),-.2,.2):0, tilt=free?clamp((c.sp-spWas)/step*.009,-.07,.11)+(c.sp>5.4?.035:0):0, ease=-Math.expm1(-7*dt);
-      c.bank=(c.bank||0)+(bank-(c.bank||0))*ease; c.tilt=(c.tilt||0)+(tilt-(c.tilt||0))*ease; c.spWas=c.sp; }
+      c.bank=(c.bank||0)+(bank-(c.bank||0))*ease; c.tilt=(c.tilt||0)+(tilt-(c.tilt||0))*ease; c.spWas=c.sp;
+      /* moving against the way they face: hysteresis keeps a sideways step from flickering */
+      const along=v>.4?Math.cos(Math.atan2(dx,dy)-c.yaw):1; c.back=free&&(c.back?along<-.15:along<-.5); }
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
@@ -2548,7 +2550,7 @@ export async function createR3D(G) {
     // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
     let gazeAt=st.look||null;
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
-    animate(c.ch, dt, { look:gazeAt, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, dt, { look:gazeAt, back:c.back, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2770,7 +2772,9 @@ export async function createR3D(G) {
     const opening=P.stats.lostForest;
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
     const firstToll=atBell&&opening.line===2;
-    const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+    /* the helm sits back on the seat, not on the bow */
+    const seat=bikeOn&&drv&&P.car.boat?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
+    const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.boat&&!P.car.skiff)),
       chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
@@ -2789,6 +2793,15 @@ export async function createR3D(G) {
         reach(me.ch,side,barEnd,1,barPole.set(side==='L'?.5:-.5,-.8,-.3).applyQuaternion(barTurn));
       }
     }
+    /* in the skiff the right hand holds the outboard's tiller */
+    if(me&&bikeOn&&drv&&drv.m.userData.tiller&&P.car.skiff){
+      drv.m.updateWorldMatrix(true,false);
+      me.ch.root.updateWorldMatrix(true,false);
+      me.ch.root.getWorldQuaternion(barTurn);
+      barEnd.copy(drv.m.userData.tiller).applyMatrix4(drv.m.matrixWorld);
+      reach(me.ch,'R',barEnd,1,barPole.set(-.7,-.3,-.6).applyQuaternion(barTurn));
+      fist(me.ch,'R',.9);
+    }
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
       roomFx?.g.userData.rindTick?.(carryPeel&&me?.ch.bones['DEF-handL']);
@@ -2806,7 +2819,7 @@ export async function createR3D(G) {
       const f=G.fishing;
       (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead ? 'fist' : wep, atBell?0:opening?.step);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead || (P.car && !gun) ? 'fist' : wep, atBell?0:opening?.step);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit

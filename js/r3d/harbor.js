@@ -43,6 +43,9 @@ export function makeRide(type) {
     box(0x277edd,0,.31,-.69,.63,.32,.36);
     box(ivory,0,.49,-.69,.66,.06,.39);
     box(ivory,0,.34,-.16,1,.08,.28);
+    /* the outboard's tiller, swung toward the helm's right hand */
+    part(new T.BoxGeometry(.045,.045,.54).rotateY(.46),ink,-.12,.58,-.86);
+    part(new T.BoxGeometry(.06,.06,.12).rotateY(.46),red,-.24,.58,-.62);
     for(const s of [-1,1]){
       box(mint,s*.53,.2,0,.13,.33,2.2);
       box(ivory,s*.53,.37,0,.16,.05,2.23);
@@ -65,6 +68,7 @@ export function makeRide(type) {
   }
   const m=new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true}));
   parts.forEach(g=>g.dispose());
+  if(type==='skiff'){m.userData.tiller=new T.Vector3(-.24,.6,-.62);m.userData.seat=-.56}
   if(type==='plane'){
     const prop=new T.Mesh(new T.BoxGeometry(.09,1.36,.05),new T.MeshLambertMaterial({color:ink}));
     prop.position.z=1.68; m.add(prop);

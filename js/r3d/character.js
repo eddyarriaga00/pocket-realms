@@ -936,10 +936,12 @@ export function animate(ch, dt, st = {}) {
                 jogW*Math.max(.7,Math.min(1.5,sp/3.8))/jd +
                 sprintW*Math.max(.8,Math.min(1.45,sp/7))/sd)/moving;
     const phase=ch.stridePhase ?? (ch.t%1);
-    if (walk) { walk.time=phase*wd; walk.timeScale=rate*wd; }
-    if (jog) { jog.time=phase*jd; jog.timeScale=rate*jd; }
-    if (sprint) { sprint.time=phase*sd; sprint.timeScale=rate*sd; }
-    ch.stridePhase=(phase+dt*rate)%1;
+    /* backing away from what you face runs the same stride in reverse */
+    const way=st.back ? -1 : 1;
+    if (walk) { walk.time=phase*wd; walk.timeScale=rate*wd*way; }
+    if (jog) { jog.time=phase*jd; jog.timeScale=rate*jd*way; }
+    if (sprint) { sprint.time=phase*sd; sprint.timeScale=rate*sd*way; }
+    ch.stridePhase=(phase+dt*rate*way+1)%1;
   }
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
   const head=ch.bones['DEF-head'];
