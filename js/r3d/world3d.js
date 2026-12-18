@@ -1454,6 +1454,7 @@ export async function createR3D(G) {
     (clearing.visible?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0),inShot,WL+.04,car=>props.get(car));
   const outfit=accessories(),sport=sports(scene,G,TS,gy,camera);
   api.playBall=sport.launch;
+  const lookPoint=new T.Vector3(),heroLook=new T.Vector3();
   const barEnd=new T.Vector3(),barHub=new T.Vector3(),barAxis=new T.Vector3(),barPole=new T.Vector3(),barTurn=new T.Quaternion();
   const tollPose={work:'firstToll'};
   const rainPose={work:'rainshade'};
@@ -2507,7 +2508,7 @@ export async function createR3D(G) {
       return null;
     }
     const key=appearanceKey(c,look);
-    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(hero?look:nonPlayerLook(look), false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0 }; snapshotAppearance(c,look); c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(hero?look:nonPlayerLook(look), false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0, fresh: true }; snapshotAppearance(c,look); c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
     // While culled, position samples keep updating but the mixer sleeps.
     // Resume from the latest velocity after a turn, without replaying old
     // steps or feeding a long frame into cloth and facial animation.
@@ -2540,8 +2541,14 @@ export async function createR3D(G) {
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
-    const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0) + c.tilt, c.yaw, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
+    c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
+    const tip = c.fall * c.fall * (3 - 2 * c.fall), settle = c.fall > .78 ? Math.sin((c.fall - .78) / .22 * Math.PI) * .06 : 0;
+    r.rotation.set(st.down ? -Math.PI / 2 * (tip - settle) : c.lean + (st.pitch || 0) + c.tilt, c.yaw, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS * tip;
+    // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
+    let gazeAt=st.look||null;
+    if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
+    animate(c.ch, dt, { look:gazeAt, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2764,11 +2771,12 @@ export async function createR3D(G) {
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
     const firstToll=atBell&&opening.line===2;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+      look:facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.boat&&!P.car.skiff)),
       chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
       const [fork,reachX,barY,barZ]=drv.m.userData.bar;
@@ -2798,7 +2806,7 @@ export async function createR3D(G) {
       const f=G.fishing;
       (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep, atBell?0:opening?.step);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead ? 'fist' : wep, atBell?0:opening?.step);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit

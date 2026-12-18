@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,HILT,hiltLocal} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,HILT,hiltLocal} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -881,7 +881,8 @@ export function animate(ch, dt, st = {}) {
   if(ch.gear.splint)ch.gear.splint.visible=!!st.splint;
   const sp = st.splint ? Math.min(2.17,st.speed||0) : st.speed || 0;
   let base='Idle_Loop', next=null, blend=0, jumpWeight=0;
-  if (st.cast) base='Spell_Simple_Shoot';
+  if (st.swim || st.down) base='Idle_Loop';
+  else if (st.cast) base='Spell_Simple_Shoot';
   else if (st.crouch) base='Crouch_Idle_Loop';
   else if (st.dance) base='Dance_Loop';
   else if (sp < .25) { if (st.talk) base='Idle_Talking_Loop'; }
@@ -989,6 +990,26 @@ export function animate(ch, dt, st = {}) {
     const gaze=studying ? -.25 : st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;
     head.quaternion.multiply(_q1.setFromAxisAngle(_up,gaze));
     head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),studying ? .32 : nod*ch.restWeight));
+    // Turn to whoever is near: chest a little, neck more, head most. Nobody cranes to look behind.
+    if(st.look||ch.lookW){
+      let yaw=0,pitch=0,on=0;
+      if(st.look&&!st.gentle&&!studying&&!st.skating&&!st.aim&&!st.cast&&!st.dance&&!st.air&&!(ch.swingT>0)&&sp<2.6){
+        ch.root.updateWorldMatrix(true,false);
+        head.getWorldPosition(_d).sub(st.look).negate().applyQuaternion(ch.root.getWorldQuaternion(_q1).invert());
+        yaw=Math.atan2(_d.x,_d.z);pitch=Math.atan2(_d.y,Math.hypot(_d.x,_d.z));
+        if(Math.abs(yaw)<1.75){on=1;yaw=Math.max(-1.05,Math.min(1.05,yaw));pitch=Math.max(-.4,Math.min(.45,pitch))}
+        else yaw=pitch=0;
+      }
+      const f=1-Math.exp(-dt*5.5);
+      ch.lookW=(ch.lookW||0)+(on-(ch.lookW||0))*f;
+      if(on){ch.lookYaw=(ch.lookYaw||0)+(yaw-(ch.lookYaw||0))*f;ch.lookPitch=(ch.lookPitch||0)+(pitch-(ch.lookPitch||0))*f}
+      if(ch.lookW<.004&&!on)ch.lookW=0;
+      const y=(ch.lookYaw||0)*ch.lookW,p=(ch.lookPitch||0)*ch.lookW;
+      const chest=ch.bones['DEF-spine003'],neck=ch.bones['DEF-neck'];
+      if(chest)chest.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.18));
+      if(neck)neck.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.3));
+      head.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.5)).multiply(_q1.setFromAxisAngle(_d.set(1,0,0),-p*.7));
+    }
   }
   if(st.seated){
     // Preserve the foot orientation from the idle clip as the knees bend.
@@ -1136,6 +1157,10 @@ export function animate(ch, dt, st = {}) {
     ch.dashW = (ch.dashW || 0) + ((st.dash ? 1 : 0) - (ch.dashW || 0)) * Math.min(1, dt * 16); if (ch.dashW > .02) dashPose(ch, ch.dashW);
     if (melee && ch.dashW < .5) carryPose(ch, dt, sp, st.grip || st.aim || st.cast || st.dance || st.crouch || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
   }
+  /* in the water and on the ground the whole body has its own shape */
+  ch.swimW = (ch.swimW || 0) + ((st.swim ? 1 : 0) - (ch.swimW || 0)) * Math.min(1, dt * 6);
+  if (ch.swimW > .02) { ch.swimGo = (ch.swimGo ?? 0) + ((sp > .4 ? 1 : 0) - (ch.swimGo ?? 0)) * Math.min(1, dt * 3.5); swimPose(ch, dt, ch.swimGo, ch.swimW); }
+  if (st.down > 0) downPose(ch, Math.min(1, +st.down));
   // a gun held up: the right arm points straight ahead, two-handed guns bring the left hand to the barrel, and a shot kicks both up a touch
   const aimW = ch.aimW = (ch.aimW || 0) + ((st.aim ? 1 : 0) - (ch.aimW || 0)) * Math.min(1, dt * 14);
   if (aimW > 0.01 && !(ch.swingT > 0)) { const B = ch.bones; ch.root.updateWorldMatrix(true, false); const rq = ch.root.getWorldQuaternion(_q3);

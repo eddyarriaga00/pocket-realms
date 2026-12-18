@@ -388,3 +388,67 @@ export function startCut(ch,dur,cutIndex){
   ch.swingCut=((cutIndex%CUTS.length)+CUTS.length)%CUTS.length;
 }
 export const CUT_COUNT=CUTS.length;
+
+// Swimming. Under way it is a front crawl: each hand reaches past the head,
+// pulls down the front of the body and recovers behind, half a turn apart,
+// with a fast shallow kick. Holding still it is treading water: hands scull
+// out to the sides and the legs pedal slowly. `moving` blends the two.
+const _sw=new T.Vector3(),_sp=new T.Vector3();
+export function swimPose(ch,dt,moving,w=1){
+  const B=ch.bones;
+  ch.swimT=(ch.swimT||0)+dt*(2.4+2.6*moving);
+  const t=ch.swimT,head=B['DEF-head'],neck=B['DEF-neck'];
+  /* face lifted clear of the water, rolling a little with each stroke */
+  if(neck)neck.quaternion.multiply(_q.setFromAxisAngle(X,-.3*moving*w));
+  if(head)head.quaternion.multiply(_q.setFromAxisAngle(X,-.42*moving*w)).multiply(_r.setFromAxisAngle(Y,Math.sin(t)*.16*moving*w));
+  const chest=B['DEF-spine003'];
+  if(chest)chest.quaternion.multiply(_q.setFromAxisAngle(Y,Math.sin(t)*.2*moving*w));
+  for(const side of ['L','R']){
+    const out=side==='L'?1:-1,ph=t+(side==='L'?Math.PI:0);
+    const th=B['DEF-thigh'+side],sh=B['DEF-shin'+side],ft=B['DEF-foot'+side];
+    const kick=Math.sin(ph*2.2)*.3*moving+Math.sin(ph*.9)*.34*(1-moving);
+    const knee=(.22+.2*Math.sin(ph*2.2+1.1))*moving+(.55+.3*Math.sin(ph*.9+1.3))*(1-moving);
+    if(th)th.quaternion.multiply(_q.setFromAxisAngle(X,(kick-.12*(1-moving))*w)).multiply(_r.setFromAxisAngle(Z,out*.14*(1-moving)*w));
+    if(sh)sh.quaternion.multiply(_q.setFromAxisAngle(X,knee*w));
+    if(ft)ft.quaternion.multiply(_q.setFromAxisAngle(X,.5*moving*w));
+  }
+  ch.root.updateWorldMatrix(true,false);
+  ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  for(const side of ['L','R']){
+    const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+    if(!up||!fo||!ha)continue;
+    _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+    const arm=_s.distanceTo(_e)+_e.distanceTo(_h),out=side==='L'?1:-1,ph=t+(side==='L'?Math.PI:0);
+    _sw.set(out*.1,.86*Math.cos(ph),.14+.5*Math.sin(ph));
+    _sp.set(out*(.52+.2*Math.sin(ph*.9)),-.12+.06*Math.cos(ph*.9),.42);
+    _pw.copy(_sp).lerp(_sw,moving).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    _ew.set(out*.8,-.2*(1-moving),-.5*moving-.1).applyQuaternion(_root);
+    reach(ch,side,_pw,w,_ew);
+    fist(ch,side,.12,.2);
+  }
+}
+// Knocked flat: not a plank. Arms fall open at different heights, one knee
+// stays bent and the head rolls to one side.
+export function downPose(ch,w){
+  const B=ch.bones,rot=(n,ax,a)=>{const b=B[n];if(b)b.quaternion.multiply(_q.setFromAxisAngle(ax,a*w))};
+  rot('DEF-head',Y,.55);rot('DEF-head',X,-.12);rot('DEF-neck',Y,.2);
+  rot('DEF-spine002',Y,-.1);rot('DEF-spine003',Z,.06);
+  rot('DEF-thighL',Z,.2);rot('DEF-thighR',Z,-.1);
+  rot('DEF-thighL',X,-.62);rot('DEF-shinL',X,1.05);
+  rot('DEF-shinR',X,.14);rot('DEF-footR',X,.4);rot('DEF-footL',X,.3);
+  ch.root.updateWorldMatrix(true,false);
+  ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  for(const side of ['L','R']){
+    const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+    if(!up||!fo||!ha)continue;
+    _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+    const arm=_s.distanceTo(_e)+_e.distanceTo(_h),out=side==='L'?1:-1;
+    if(side==='L')_pw.set(.74,.5,-.04);else _pw.set(-.8,-.42,-.04);
+    _pw.multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    _ew.set(out*.6,side==='L'?-.5:.4,-.5).applyQuaternion(_root);
+    reach(ch,side,_pw,w,_ew);
+    fist(ch,side,.3,.3);
+  }
+}

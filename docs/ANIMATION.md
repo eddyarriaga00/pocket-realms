@@ -92,3 +92,22 @@ after any change to posing.
 - No hands on the skiff's tiller or the cart. Drivers are hidden inside cars, so the wheel needs none.
 - `Crouch_Fwd_Loop` is unused: nothing in the game sneaks yet.
 - At twelve, the off hand falls a little short of a long gun's fore-end.
+
+## Look-at, swimming and falls (2.39.0)
+
+- **Look-at.** `animate` takes `st.look`, a world point. The turn is shared
+  by chest (18%), neck (30%) and head (50%), yaw clamped to ±1.05 and pitch
+  to about ±.4, eased in and out (`ch.lookW`). A point more than 100° round
+  is ignored, so nobody cranes backwards. It is off while aiming, casting,
+  dancing, skating, swinging, in the air or moving fast. `person()` feeds it:
+  anyone standing within about four tiles of the hero looks at them, and the
+  hero looks at whoever they are facing in a conversation.
+- **Swimming.** `swimPose(ch, dt, moving, w)` in `pose.js`. `moving` 1 is a
+  front crawl (hands half a turn apart, flutter kick, face lifted); 0 is
+  treading water (hands scull out to the sides, legs pedal). The world leans
+  the body 1.16 rad under way and eases the depth between the two. The sword
+  is sheathed in the water.
+- **Falls.** `st.down` is now 0…1. `person()` eases the tip-back over about
+  half a second with one small settle, and `downPose` opens the arms, bends
+  one knee and rolls the head.
+- `tools/poses.cjs` checks all three.

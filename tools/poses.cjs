@@ -52,6 +52,18 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
           r.cup=at(B['DEF-handL']).distanceTo(at(c.foreOf,c.foreOf.userData.fore.x,c.foreOf.userData.fore.y,c.foreOf.userData.fore.z));
           c.setWep('blade');lab.step(i,{},.4);
         }
+        {
+          const eyes=x=>{lab.step(i,{look:x&&new lab.T.Vector3(x,1.4,1.5).add(c.root.position)},1.2);return c.lookW*c.lookYaw};
+          r.look=[eyes(2),eyes(-2),eyes(0)];
+          lab.step(i,{look:new lab.T.Vector3(.4,1.4,-2).add(c.root.position)},1.2);r.behind=c.lookW;lab.step(i,{},.8);
+        }
+        {
+          const gap=()=>Math.abs(at(B['DEF-handL']).y-at(B['DEF-handR']).y);
+          let far=0;lab.step(i,{swim:true,speed:2},1);
+          for(let n=0;n<10;n++){lab.step(i,{swim:true,speed:2},.12);far=Math.max(far,gap())}
+          r.stroke=far;lab.step(i,{},.9);r.dry=c.swimW;
+          lab.step(i,{down:1},.3);r.sprawl=at(B['DEF-handL']).distanceTo(at(B['DEF-handR']));lab.step(i,{},.5);
+        }
         out.push(r);
       });
       return out;
@@ -69,6 +81,11 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
       assert.ok(r.cuts[2].pommel<.12,'the off hand meets the pommel');
       if(r.blows)for(const far of r.blows)assert.ok(far>.3,'a punch reaches out');
       if(r.fore!=null)assert.ok(r.fore<.1,'the off hand finds the fore-end');
+      assert.ok(r.look[0]>.6&&r.look[1]<-.6&&r.look[2]===0,'the head turns to whoever is beside them');
+      assert.ok(r.stroke>.3,'a crawl puts one hand forward while the other pulls');
+      assert.ok(r.dry<.02,'the stroke stops on dry land');
+      assert.ok(r.sprawl>.6&&Number.isFinite(r.sprawl),'arms fall open when knocked flat');
+      assert.ok(r.behind<.05,'nobody cranes to look behind');
       if(r.cup!=null)assert.ok(r.cup<.1,'the off hand cups the pistol grip');
     }
   }finally{await b.close()}
