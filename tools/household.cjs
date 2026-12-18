@@ -138,9 +138,23 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await wait(450);
       assert.deepEqual((await vial())[0],shelf);
     }
-    if(offline)assert.equal(missing.size,3);
+    if(offline)assert.equal(missing.size,4);
     else await p.waitForFunction(()=>__r3.scene.getObjectByName('Keeper joinery'));
-    if(!offline)await p.waitForFunction(()=>__r3.scene.getObjectByName('Keeper studies'));
+    if(!offline)await p.waitForFunction(()=>__r3.scene.getObjectByName('Keeper studies')&&__r3.scene.getObjectByName('Keeper heirlooms'));
+    assert.deepEqual(await p.evaluate(()=>{
+      const part=id=>__r3.scene.getObjectByName(id);
+      return [part('Cottage fallback').visible,!!part('CopperKettle'),!!part('BridgeBoots')?.visible,
+        part('RootSample')?.parent.name||null,part('Bitter root sample').count];
+    }),[offline,!offline,false,offline?null:'Bitter root sample',offline?5:0]);
+    if(!offline)assert.deepEqual(await p.evaluate(()=>{
+      const part=id=>__r3.scene.getObjectByName(id);
+      return [part('ScarletSpool').parent.name,part('CitrusRibbon').parent.name,part('HearthMasonry').visible];
+    }),['thread source','peel source',true]);
+    if(!offline)assert.equal(await p.evaluate(()=>{
+      const part=id=>__r3.scene.getObjectByName(id);
+      return part('CopperKettle').material===part('RootSample').material&&
+        part('CopperKettle').material===part('ServingBoard').material;
+    }),true);
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Field notes • north window'));
     await spot(10.4,8.86);await snap('desk');
     await click('Field notes');
@@ -223,7 +237,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       __r3.scene.getObjectByName('BlanketBell').parent.userData.lamp.emissive.getHex()===0xdaf6ff:
       __r3.chars.get(__game.P).ch.gear.keepsake?.visible,wick);
     await snap('keepsake');await hear(46);
-    await enter(5,12,[]);await leave();
+    await enter(5,12,[]);
+    if(!offline){
+      await p.waitForFunction(()=>__r3.scene.getObjectByName('BridgeBoots')?.visible);
+      assert.ok(!await p.evaluate(()=>__r3.scene.getObjectByName('RootSample').visible));
+    }
+    await snap('return');await leave();
     await enter(8,15,['Daniel','Elena']);await hear(36);
     await talk('Daniel');await wait(680);await snap('bench');await prop('Window catch');
     await talk('Elena');await spot(2.2,6.75);await click('Take cups');

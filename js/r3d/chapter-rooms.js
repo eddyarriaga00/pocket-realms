@@ -1,20 +1,24 @@
+import {MeshoptDecoder} from '../vendor/addons/libs/meshopt_decoder.module.js';
 import {palmWorld} from './grip.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 // Optional detail only. The bowls, quest items and table remain playable
 // if the kit is offline. A request can outlive a short room visit.
-function keeperKit(g,kit,x,y,z){
+function keeperKit(g,kit,x,y,z,fit){
   const url=new URL('../../models/eclipse/keeper-'+kit+'.glb',import.meta.url);
-  new GLTFLoader().load(url.href,({scene})=>{
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url.href,({scene})=>{
     scene.traverse(o=>{
       if(!o.isMesh)return;
       if(g.userData.disposed)o.geometry.dispose();
       o.material.dispose();
-      if(!g.userData.disposed)o.material=new T.MeshLambertMaterial({vertexColors:true});
+      // All four kits are vertex-painted. The room disposes shared resources
+      // once, even for pieces parented to a moving hand or bowl.
+      if(!g.userData.disposed)o.material=g.userData.keeperPaint??=new T.MeshLambertMaterial({vertexColors:true});
     });
     if(g.userData.disposed)return;
     if(kit==='supper')g.userData.dressTable?.(scene);
+    fit?.(scene);
     scene.name='Keeper '+kit;
     scene.position.set(x,y,z);
     g.add(scene);
@@ -31,6 +35,17 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   const school=L.chapter==='starHall',clinic=L.chapter==='herbHall',wash=L.chapter==='washHome';
   const accent=L.acc,inks=[0x326978,0x944055,0xb77839,0x4e436f,0x365244];
   const wood=[],round=[],lit=[],shade=[],beds=[];
+  const spareWood=[],spareRound=[];
+  // Keep the coarse props in two independent batches until every replacement
+  // is present. Never remove furniture from rooms sharing the same recipes.
+  function fallbackRange(){
+    const i=wood.length,j=round.length;
+    return ()=>{
+      if(!cottage)return;
+      spareWood.push(...wood.splice(i));
+      spareRound.push(...round.splice(j));
+    };
+  }
   const box=(x,y,z,w,h,d,c,a=0)=>wood.push([x,y,z,w,h,d,c,a]);
   const rod=(x,y,z,r,h,c)=>round.push([x,y,z,r,h,r,c]);
   const glow=(x,y,z,w,h,d,c,a=0)=>lit.push([x,y,z,w,h,d,c,a]);
@@ -172,6 +187,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);
       c.closePath();c.fillStyle=fill;c.fill();
     }
+    if(cottage)return bridgeRunner(c,w,h,diamond);
     for(const a of [5,12,30,34]){
       c.lineWidth=a===12?5:2;c.strokeStyle=a===30?'#45233b':'#ffca73';
       c.strokeRect(a,a,w-a*2,h-a*2);
@@ -361,6 +377,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           }
         }
         // A kettle hangs to one side so the flame remains visible.
+        const finishKettle=fallbackRange();
         const u=x+.49,v=z+.929,iron=0x252031;
         for(const [r,h,c] of [[.148,.47,iron],[.195,.54,iron],[.223,.61,iron],[.216,.68,iron],[.194,.75,bronze],[.15,.812,iron]])
           rod(u,h,v,r,.075,c);
@@ -371,15 +388,18 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         }
         box(u,1.213,v,.026,.419,.027,iron);
         box(u-.24,.704,v,.093,.265,.092,iron,.72);
+        finishKettle();
         cottageAir(g,canvasTex);
       }
       if(L.alone){
+        const finishShoes=fallbackRange();
         // The two small boots beneath the mantel from the window memory.
         for(const side of [-1,1]){
           box(x+side*.125,.16,z+1.14,.211,.178,.339,oak);
           rod(x+side*.125,.271,z+1.076,.105,.285,edge);
           rod(x+side*.125,.378,z+1.076,.116,.05,honey);
         }
+        finishShoes();
       }
     }else if(id==='quilt'){
       bench(x,z,w,d,.38);
@@ -396,12 +416,14 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }
       box(x,.773,z-d/2+.12,w-.21,.46,.11,oak);
       if(cottage&&x>7){
+        const finishBoots=fallbackRange();
         for(const s of [-1,1]){
           const u=x+.13*s;
           box(u,.081,z+d*.48,.213,.135,.35,edge);
           rod(u,.189,z+d*.46,.105,.24,oak);
           rod(u,.267,z+d*.46,.112,.035,bronze);
         }
+        finishBoots();
       }
     }else if(id==='shelf'){
       box(x,1.05,z-d*.42,w,2.1,.12,edge);
@@ -464,8 +486,10 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
             vial.userData.held=carry===1;
           };
         }
+        const finishBrew=fallbackRange();
         for(let j=0;j<6;j++)bottle(x-.51+j*.284,h,z-.148,inks[j%5],.28+(j%3)*.103);
-        rod(x,h+.08,z+.206,.195,.16,0xc6b39c);
+        finishBrew();
+        if(!cottage)rod(x,h+.08,z+.206,.195,.16,0xc6b39c);
       }else if(id==='supper'){
         if(cottage&&!L.alone&&!L.house?.recovery){
           keeperKit(g,'supper',x,h,z);
@@ -507,8 +531,38 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     }
     crossingPrints(g,canvasTex);
     keeperQuilts(g,canvasTex,beds);
+    const proxies=[
+      batch(spareWood,shapes.box(1,1,1),new T.MeshLambertMaterial()),
+      batch(spareRound,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial())
+    ];
+    for(const mesh of proxies)mesh.name='Cottage fallback';
+    keeperKit(g,'heirlooms',0,0,0,scene=>{
+      const vial=g.getObjectByName('Bitter root sample');
+      const sample=scene.getObjectByName('RootSample');
+      const small=scene.getObjectByName('BridgeBoots');
+      if(!sample||!small||!['MendedBoots','CopperKettle','Bitters','ScarletSpool','CitrusRibbon','HearthMasonry'].every(id=>scene.getObjectByName(id))){
+        scene.visible=false;
+        return;
+      }
+      small.visible=L.alone;
+      for(const [key,id] of [['thread','ScarletSpool'],['peel','CitrusRibbon']]){
+        const source=g.getObjectByName(key+' source'),detail=scene.getObjectByName(id);
+        if(!source){detail.visible=false;continue}
+        source.count=0;
+        source.add(detail);
+      }
+      if(vial){
+        // Preserve the transform even if the kit arrives mid-lift.
+        vial.count=0;
+        vial.add(sample);
+      }else sample.visible=false;
+      for(const mesh of proxies)mesh.visible=false;
+    });
     keeperKit(g,'joinery',7,0,0);
-    keeperKit(g,'studies',10.41,.82,7.76);
+    // The studies mesh already supplies the full berry mortar.
+    const mortar=batch([[10.22,.9,5.176,.195,.16,.195,0xc6b39c]],
+      shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
+    keeperKit(g,'studies',10.41,.82,7.76,()=>{mortar.visible=false});
     // The same woodcut is physically open on the writing desk. Downsample
     // before uploading. Plain handwritten lines remain if the plate fails.
     const plate=new Image();
@@ -834,6 +888,66 @@ function escapeWindow(g,canvasTex){
 
 // Dust and steam share one reusable transparent batch. The window light
 // falls across the boards under the characters and stays off the walls.
+// One woven panel from the bridge to the keeper's sun. Reuse the existing
+// rug texture and its mipmaps, including the narrow stitched selvedges.
+function bridgeRunner(c,w,h,diamond){
+  const wool='#592137',indigo='#212136',gold='#d39750',pale='#ffdfa2';
+  c.fillStyle=wool;c.fillRect(0,0,w,h);
+  const stitch=(points,col,width)=>{
+    c.beginPath();
+    for(const [x,y] of points)c.lineTo(x,y);
+    c.strokeStyle=col;c.lineWidth=width;c.stroke();
+  };
+  const disc=(x,y,r,color)=>{
+    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+  };
+  for(const [inset,color] of [[4,gold],[9,indigo],[29,gold],[34,'#993f3c']]){
+    c.fillStyle=color;c.fillRect(inset,inset,w-2*inset,h-2*inset);
+  }
+  for(let i=0;i<3;i++){
+    const y=152+232*i;
+    for(const [r,color] of [[95,indigo],[87,gold],[82,wool],[74,indigo]])diamond(128,y,r,color);
+    if(i===0){
+      for(let j=0;j<16;j++){
+        const a=j*Math.PI/8;
+        stitch([27,j%2?36:46].map(r=>[128+r*Math.sin(a),y+r*Math.cos(a)]),gold,5);
+      }
+      disc(128,y,23,pale);disc(128,y,18,'#bd532f');diamond(128,y,14,pale);
+    }else if(i===1){
+      // The crossing reflected in three currents.
+      stitch([[78,y],[107,y-19],[149,y-19],[178,y]],pale,7);
+      for(const x of [100,156])stitch([[x,y+9],[x,y-27]],gold,5);
+      for(let j=0;j<3;j++){
+        const d=y+12+j*10,l=34-j*8;
+        stitch([[128-l,d],[121,d+3],[138,d-2],[128+l,d]],'#76b3ae',4);
+      }
+    }else{
+      disc(128,y,36,pale);disc(142,y-12,31,indigo);diamond(147,y-9,10,gold);
+    }
+    for(const side of [-1,1]){
+      for(const dir of [-1,1]){
+        const x=128+side*65,z=y+dir*64;
+        for(let j=0;j<3;j++){
+          const t=z+j*10,r=10+j*4;
+          stitch([[x-r,t],[x,t-14],[x+r,t]],'#41303c',7);
+          stitch([[x-r,t],[x,t-14],[x+r,t]],'#cd884b',3);
+        }
+      }
+    }
+  }
+  for(let y=21;y<h-12;y+=21)for(const x of [19,w-19]){
+    diamond(x,y,7,gold);diamond(x,y,3,wool);
+  }
+  for(let y=268;y<=500;y+=232)for(const x of [65,191]){
+    diamond(x,y,20,indigo);diamond(x,y,14,gold);diamond(x,y,9,wool);
+  }
+  for(let i=0;i<h;i+=3){
+    c.fillStyle=i%9?'#190e2236':'#ffd69722';c.fillRect(0,i,w,1);
+  }
+  c.fillStyle='#1c141f1f';
+  for(let x=0;x<w;x+=4)c.fillRect(x,0,1,h);
+}
+
 function cottageAir(g,canvasTex){
   const pool=canvasTex(256,256,c=>{
     const soft=c.createRadialGradient(128,128,0,128,128,128);
@@ -853,6 +967,21 @@ function cottageAir(g,canvasTex){
     a.addColorStop(0,'#fff');a.addColorStop(.32,'#ffffff7a');a.addColorStop(1,'#ffffff00');
     c.fillStyle=a;c.fillRect(0,0,64,64);
   });
+  // Firelight falls across the floorboards. The darker stripes are cast
+  // by the two vertical irons on the hearth, away from the central fire.
+  const spill=canvasTex(128,128,(ctx,w,h)=>{
+    const glow=ctx.createRadialGradient(64,4,0,64,4,71);
+    glow.addColorStop(0,'#ffb045cd');glow.addColorStop(.47,'#e766215b');
+    glow.addColorStop(1,'#c53c0b00');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    ctx.globalCompositeOperation='destination-out';
+    ctx.strokeStyle='#0007';ctx.lineWidth=4;
+    for(const s of [-1,1]){
+      ctx.beginPath();ctx.moveTo(64+s*19,0);ctx.lineTo(64+s*53,88);ctx.stroke();
+    }
+  });
+  const cast=new T.Mesh(new T.PlaneGeometry(4.8,4.6).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:spill,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  cast.position.set(7,.032,4.15);cast.name='Firelight through irons';g.add(cast);
   const air=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
     map:soft,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),52);
   air.name='Kettle steam and hearth sparks';air.frustumCulled=false;
@@ -860,6 +989,7 @@ function cottageAir(g,canvasTex){
   const stamp=new T.Object3D(),color=new T.Color();
   for(let i=0;i<air.count;i++)air.setColorAt(i,color.setHex(i<14?0x746563:i<32?0xff8d32:0xebd7a8));
   g.userData.air=(t,still)=>{
+    cast.material.opacity=still?.51:.51+.038*Math.sin(t*7.2)+.024*Math.sin(t*4.1);
     air.visible=!still;
     if(still)return;
     for(let i=0;i<air.count;i++){

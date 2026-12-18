@@ -9,7 +9,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[],earlyProps=[];
     page.on('request',r=>{
-      if(/\/(blanket-bell|waymark|winter-gifts|measure-post|forest-craft)\.glb/.test(r.url()))earlyProps.push(r.url());
+      if(/\/(blanket-bell|waymark|winter-gifts|measure-post|forest-craft|keeper-heirlooms)\.glb/.test(r.url()))earlyProps.push(r.url());
     });
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
     // Optional same-device comparison of the three shared outfit atlases.

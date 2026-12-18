@@ -9,12 +9,13 @@ from tempfile import TemporaryDirectory
 from typing import Literal
 
 root=Path(__file__).resolve().parents[2]
-assets=('forest-craft','measure-post','winter-gifts','blanket-bell','waymark','trail-loot','cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare','cast','still','spring','chimes','resin','loom','knight')
+assets=('keeper-heirlooms','forest-craft','measure-post','winter-gifts','blanket-bell','waymark','trail-loot','cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare','cast','still','spring','chimes','resin','loom','knight')
 server=FastMCP('Eclipse Atelier')
 
 # These meshes are looked up by name at runtime. Validate the entire export
 # (including the street companion to trail loot) before replacing any GLB.
 prop_meshes={
+    'keeper-heirlooms':'CopperKettle MendedBoots BridgeBoots Bitters CitrusRibbon ScarletSpool RootSample HearthMasonry',
     'forest-craft':'Feverfew SunTokens Apothecary Pestle PitchPail PooledAmber Bobbins NoteKeys IceSong Hone Sheaf WindowHerbs',
     'measure-post':'TwelveWinters KnotFringe PracticeBindings',
     'winter-gifts':'LoafLeft LoafRight LooseEnds RainWool StarDarn Willow',
@@ -56,6 +57,8 @@ def render_realm(asset:str)->str:
         if asset in prop_meshes:
             outputs=[staged]
             if asset=='trail-loot':outputs.append(staged.with_name('street-loot.glb'))
+            if asset=='keeper-heirlooms':
+                subprocess.run(['node','tools/realm/pack.mjs',str(staged)],cwd=root,check=True)
             for path in outputs:validate_prop(path)
             for path in outputs:path.replace(target.parent/path.name)
         if asset=='knight':
