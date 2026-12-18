@@ -2710,7 +2710,15 @@ function craft(id,count=1) {
 }
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
 const ITEM_TIER = { iron: 2, cooked: 2, fish: 2, cfish: 2, pepper: 2, hide: 2, essence: 3, ember: 3, tonic: 3, rod: 3, coin: 3, cinder: 4, antler: 5, lantern: 5 }; // 1 grey, 2 green, 3 blue, 4 purple, 5 gold
-const ICON_URL = {}; for (const k of ITEMS) ICON_URL[k] = icon(k).toDataURL();
+// Avoid synchronous PNG readbacks for unopened panels. Preserve explicit
+// overrides (weapon SVGs, pets, etc.) even before the first lookup.
+function deferIcon(table,key,paint){
+  let url;
+  Object.defineProperty(table,key,{enumerable:true,configurable:true,
+    get(){return url ??= paint().toDataURL()},set(value){url=value}});
+}
+const ICON_URL = {};
+for (const k of ITEMS) deferIcon(ICON_URL,k,()=>icon(k));
 ICON_URL.coin = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2.5' y='8' width='27' height='16' rx='3.5' fill='#23a58e' stroke='#c9fff3' stroke-width='1.6'/><circle cx='16' cy='16' r='5.2' fill='#137462'/><path d='M18 13.6c-.5-.7-1.3-1-2.1-1-1.2 0-2 .6-2 1.5 0 2 4.3 1.1 4.3 3.3 0 .9-.9 1.6-2.2 1.6-1 0-1.8-.4-2.3-1.1M16 11.5v9' stroke='#eafff9' stroke-width='1.3' fill='none' stroke-linecap='round'/></svg>"); // cash: a teal note, not a gold coin
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
@@ -4638,7 +4646,11 @@ function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.po
  for (const w of walls) if ((w.piece === 'door' || w.piece === 'fgate') && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
-const PIECE_URL = { floor: ART.plank.toDataURL(), wall: ART.hwall.toDataURL(), door: ART.door.toDataURL(), window: ART.window.toDataURL(), sfloor: ART.slab.toDataURL(), swall: ART.swall.toDataURL(), torch: ART.torch.toDataURL(), table: ART.table.toDataURL(), bench: ART.bench.toDataURL(), chest: ART.chest.toDataURL(), plot: ART.plot.toDataURL(), path: ART.path.toDataURL(), fence: ART.fence.toDataURL(), fgate: ART.fgate.toDataURL(), bridge: ART.bridge.toDataURL(), sign: ART.sign.toDataURL(), furnace: ART.furnace.toDataURL(), hbed: ART.hbed.toDataURL(), chair: ART.chair.toDataURL(), lamp: ART.lamp.toDataURL(), ...Object.fromEntries([...DECOR].map(k => [k, ART[k].toDataURL()])), remove: icon('pick').toDataURL() };
+const PIECE_URL = {};
+const pieceArt = {floor:'plank', wall:'hwall', door:'door', window:'window', sfloor:'slab', swall:'swall', torch:'torch', table:'table', bench:'bench', chest:'chest', plot:'plot', path:'path', fence:'fence', fgate:'fgate', bridge:'bridge', sign:'sign', furnace:'furnace', hbed:'hbed', chair:'chair', lamp:'lamp'};
+for(const [key,art] of Object.entries(pieceArt)) deferIcon(PIECE_URL,key,()=>ART[art]);
+for(const key of DECOR) deferIcon(PIECE_URL,key,()=>ART[key]);
+deferIcon(PIECE_URL,'remove',()=>icon('pick'));
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Profile', items: 'Backpack', arts: 'Skills', craft: 'Crafting', feats: 'Trophies', system: 'Settings' };
 let menuTab = 'status';
 try {
@@ -4646,7 +4658,7 @@ try {
   if (TABS.includes(tab)) menuTab = tab;
 } catch {}
 let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
-for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) ICON_URL[k] = icon(k).toDataURL();
+for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) deferIcon(ICON_URL,k,()=>icon(k));
 const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
 const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp', tonic: 'camp', jerky: 'camp' };
 const ITEM_INFO = {
@@ -7440,7 +7452,7 @@ function mapCard(pin) {
   $('#mzIn').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.4); sfx('ui'); });
   $('#mzOut').addEventListener('click', () => { const r = c.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.4); sfx('ui'); });
   { const nav = $('#mcats'); try { const c = localStorage.getItem('pocketrealms.mapcat'); if (MAP_CATS.some(q => q[0] === c)) MAP.cat = c; } catch {}
-    const paint = () => { const seen = mapPins().filter(p => mapSeen(p) && p[0] !== 'mark'), cnt = k => k === 'coast' ? ((P.stats.coastStops?.[FLOOR]||0).toString(2).split('1').length-1)+'/8' : k === 'all' ? seen.length : seen.filter(p => (MAP_CAT[p[0]] || 'places') === k).length; nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}<i>${cnt(k)}</i></button>`).join(''); }; paint(); MAP.paintCats = paint;
+    const paint = () => { const seen = mapPins().filter(p => mapSeen(p) && p[0] !== 'mark'), cnt = k => k === 'coast' ? ((P.stats.coastStops?.[FLOOR]||0).toString(2).split('1').length-1)+'/8' : k === 'all' ? seen.length : seen.filter(p => (MAP_CAT[p[0]] || 'places') === k).length; nav.innerHTML = MAP_CATS.map(([k, n]) => `<button type="button" data-cat="${k}"${MAP.cat === k ? ' class="on"' : ''}>${n}<i>${cnt(k)}</i></button>`).join(''); }; MAP.paintCats = paint; // toggleMap refreshes counts from the current floor.
     nav.addEventListener('click', e => { const t = e.target.closest('[data-cat]'); if (!t) return; MAP.cat = t.dataset.cat;
       if (MAP.cat==='coast') MAP.view=fitPath(world.coast.map(q=>[q.i,q.j]),c.clientWidth,c.clientHeight);
       else if (MAP.view.z < 1.5) MAP.view={x:P.x/T,y:P.y/T,z:7};

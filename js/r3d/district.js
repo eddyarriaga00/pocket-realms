@@ -242,21 +242,70 @@ export function district(terrain,city){
     for(let j=-14;j<14;j++){
       const wave=Math.sin(j*.46)*.55;
       const next=Math.sin((j+1)*.46)*.55;
-      face([x+j,y+.1,z-1.9+wave],[x+j,y+.1,z+2.1+wave],
-        [x+j+1,y+.1,z+2.1+next],[x+j+1,y+.1,z-1.9+next],j%3?0x246774:0x267984);
-      for(let n=0;n<4;n++)block(x+j,y+.12,z+wave+rand()*3.2-1.6,.15+rand()*.7,.012,.04,0x99e5d7);
+      // Continuous shallows on both banks. Keep the old random sequence
+      // so the fir silhouettes stay in place across saved playthroughs.
+      const banks=[-1.9,-1.53,-1.16,.94,1.61,2.1];
+      const water=[0x4f9990,0x337e80,0x205e70,0x286d78,0x49908a];
+      for(let i=0;i<water.length;i++){
+        const l=z+banks[i],r=z+banks[i+1];
+        face([x+j,y+.1,l+wave],[x+j,y+.1,r+wave],
+             [x+j+1,y+.1,r+next],[x+j+1,y+.1,l+next],water[i],.97+.04*Math.sin(j));
+      }
+      for(let n=0;n<4;n++){
+        const p=x+j,q=z+wave+rand()*3.2-1.6,len=.15+rand()*.7;
+        const drift=len*(next-wave)*.45;
+        face([p,y+.119,q],[p+len*.42,y+.121,q+drift+.034],
+          [p+len,y+.12,q+drift],[p+len*.36,y+.121,q+drift-.012],n?0x6eb9bd:0xa7eee0);
+      }
+      if(Math.abs(j)<2)continue;
+      // Broken slate shelves and sedges share the river draw.
+      const side=j%2?1:-1,p=x+j+.42,q=z+wave+side*(1.73+.18*Math.sin(j*3));
+      const h=.18+.12*Math.cos(j*2);
+      block(p,y-.08,q,.68,h+.15,.56,0x4e645d,.43,.34);
+      block(p+.09,y+h+.063,q,.36,.042,.32,0x728342,.29,.24);
+      for(let i=0;i<6;i++){
+        const u=p-.39+.038*i,v=q+.14*Math.cos(i);
+        bough([u-.035,y+.09,v],[u+.035,y+.09,v],[u+.11*Math.sin(i+j),y+.43+.14*Math.sin(i*4),v+side*.13],
+          i%2?0xa1b752:0x6f9346,.89);
+      }
     }
     batch('River current');
+    function plank(k,dz){
+      const w=2.58+.096*Math.sin(4*k),cx=x+.048*Math.cos(5*k);
+      const top=y+.423+.009*Math.sin(3*k);
+      block(cx,y+.25,z+dz,w,top-y-.25,.398, k%2?0x895e42:0x946a4c,w-.022,.38);
+      for(const side of [-1,1]){
+        block(x+side*.91,top,z+dz,.061,.013,.064,0x453b34,.045,.044);
+        const u=cx+side*w*.5;
+        bough([u-side*.02,top+.002,z+dz-.048],[u-side*.02,top+.002,z+dz+.018],
+          [u-side*(.18+.09*Math.cos(k)),top+.002,z+dz],0x573825,.8);
+      }
+    }
     for(const side of [-1,1]){
       for(const dz of [-1.45,1.45]){
-        block(x+side*1.22,y-.07,z+dz,.29,1.62,.29,0x4b3025);
-        block(x+side*1.22,y+1.45,z+dz,.37,.19,.37,0xb5844a);
+        const px=x+side*1.22,pz=z+dz;
+        block(px,y-.07,pz,.29,1.62,.29,0x4b3025);
+        block(px,y+1.45,pz,.37,.19,.37,0xb5844a,.16,.16);
+        for(const h of [.49,1.08,1.35])block(px,y+h,pz,.312,.068,.312,0x403739);
+        for(let i=0;i<4;i++)block(px,y+.71+i*.058,pz,.33,.044,.33,0xbf935c);
+        block(px,y+1.64,pz,.13,.13,.13,0xffb942,.045,.045);
       }
-      for(let k=0;k<3;k++)block(x,y+.25,z+side*(1.28+.42*k),2.59,.17,.4,0x805639);
+      for(let k=3;k<6;k++)plank(k*side,.42*k*side);
+      // Bed the unbroken ends on stone abutments, even after the span falls.
+      block(x,y-.33,z+side*2.01,2.69,.58,.69,0x655244,2.53,.67);
+      for(let k=0;k<2;k++){
+        block(x,y-.33,z+side*(2.55+.38*k),2.52-k*.18,.608-k*.139,.397,0x80604a);
+      }
     }
     batch('East fork',surface('oak'));
-    for(let k=-2;k<=2;k++)block(x,y+.25,z+k*.42,2.57,.17,.4,k%2?0x895e42:0x946a4c);
-    for(const side of [-1,1])block(x+side*1.22,y+1.18,z,.15,.14,3.2,0x694535);
+    // All spanning timbers, including the support beams and rails, must
+    // vanish together when the crossing is lost.
+    for(let k=-2;k<=2;k++)plank(k,.42*k);
+    for(const side of [-1,1]){
+      block(x+side*.91,y+.104,z,.182,.151,4.55,0x533726);
+      block(x+side*1.22,y+1.18,z,.15,.14,3.2,0x694535);
+      for(let j=-2;j<=2;j++)block(x+side*1.22,y+.4,z+j*.45,.076,.79,.086,0x79543b);
+    }
     batch('Last crossing',surface('oak')).userData.crossing=true;
     // Scalloped whorls leave gaps between the boughs. Each bank is still
     // one draw, including the smaller second growth near the tree line.
@@ -266,12 +315,21 @@ export function district(terrain,city){
       const twist=rand()*6;
       for(let j=0;j<5;j++){
         const base=y+h*(.14+.157*j),radius=h*(.194-.026*j);
-        const crown=[x,base+h*(j===4?.25:.35),z];
+        const lean=h*.032*j/4;
+        const crown=[x+lean*Math.sin(twist),base+h*(j===4?.25:.35),z+lean*Math.cos(twist)];
         let first,last;
         for(let k=0;k<=12;k++){
           const a=twist+k*Math.PI/6+j*.7,d=radius*(k%2?.6:.88+rand()*.27);
           const tip=k===12?first:[x+d*Math.cos(a),base+h*(k%2?.075:rand()*.035),z+d*Math.sin(a)];
-          if(last)bough(last,tip,crown,[0x102e39,0x123d42,0x185052,0x246461,0x38786c][j],.75+.38*rand());
+          if(last){
+            const tint=[0x102e39,0x123d42,0x185052,0x246461,0x38786c][j];
+            const shade=.75+.38*rand();
+            if(k%3===1){
+              const branch=[x+(last[0]+tip[0]-2*x)*.64,base-h*.042,z+(last[2]+tip[2]-2*z)*.64];
+              bough(last,branch,crown,tint,shade*.84);
+              bough(branch,tip,crown,tint,shade*1.09);
+            }else bough(last,tip,crown,tint,shade);
+          }
           else first=tip;
           last=tip;
         }
@@ -300,6 +358,13 @@ export function district(terrain,city){
           const bright=prev[0][1]<y;
           const shade=.8+.23*rand();
           face(prev[0],prev[1],next[1],next[0],bright?0xe3e5ed:0x879dc4,shade);
+          if(y-line>1.2){
+            // Pale fingers of snow follow the split between two facets.
+            const depth=.22+.17*Math.sin(i*2);
+            const toe=next[1].map((v,k)=>v+(next[2][k]-v)*depth);
+            toe[2]+=.06;
+            bough(prev[1],next[1],toe,bright?0xdbe5f7:0x91acd6,shade);
+          }
           face(prev[1],prev[2],next[2],next[1],far?(bright?0x9caed2:0x677ba7):(bright?0x7585ad:0x485884),shade);
           face(prev[2],prev[3],next[3],next[2],far?0x586688:0x334366,shade);
         }

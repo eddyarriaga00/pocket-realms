@@ -27,6 +27,9 @@ export function wardClutter(o){
 export const inClearing=f=>f?.campaign&&!f.done&&!f.away&&!inWard(f);
 export function clearingClutter(o){
   if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
+  // Exclude seeded berry bushes from both the deck and the exposed
+  // channel after the bridge falls. Share this with interaction queries.
+  if(Math.abs(o.x-440.5*16)<1.85*16&&Math.abs(o.y-224*16)<3.1*16)return true;
   if(o.x<436*16||o.x>445*16||o.y<198*16||o.y>220*16)return false;
   return forestHit(o.x/16,o.y/16,o.type==='tree'?.48:.22);
 }

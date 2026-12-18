@@ -60,6 +60,10 @@ export function look3(l = {}, o = {}) { // a saved look (palette names) as colou
 export async function createR3D(G) {
   // Load the shared cast and movement clips, before terrain construction.
   const ensemble=await loadCharacters('models/');
+  // Decoder, context creation and the island distance fields otherwise
+  // share one uninterrupted task on cached mobile launches.
+  const openingFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  if(G.openingStage)await openingFrame();
   const suit=ensemble.knight?.[1];
   // Share the driver's shader-link wait with texture uploads. All six
   // outfits sample these same textures. Submit at most one per frame.
@@ -71,6 +75,7 @@ export async function createR3D(G) {
   const recovering = !!G.interrupted;
   const lean = G.saver || recovering;
   const R = new T.WebGLRenderer({ canvas: cv, antialias: !lean, powerPreference: 'high-performance' });
+  if(G.openingStage)await openingFrame();
   const maxTex = R.capabilities.maxTextureSize || 4096; // the street texture is sized to what this GPU can hold
   R.shadowMap.enabled = true;
   // Shadow and bloom targets allocate on first use. Saver never draws
@@ -2244,6 +2249,10 @@ export async function createR3D(G) {
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
       if(forestRoad && (townRoad?i>=411&&i<=421&&j>=189&&j<211:i>=439&&i<=441&&j>=202&&j<220))continue;
+      // The scenic ford continues beyond the story boundary. Keep meadow
+      // plants on its banks instead of growing through the bridge planks.
+      if(forestRoad&&!townRoad&&j>=220&&j<=227&&i>=426&&i<=454&&
+         (i>=439&&i<=441||Math.abs(j+.5-224-.55*Math.sin((i-440)*.46))<1.9))continue;
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
         if (rdT < 2 && !(world.lot && world.lot[j * N + i] && rdT !== 1) && !(world.bare && world.bare[j * N + i]) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
@@ -4320,6 +4329,7 @@ export async function createR3D(G) {
   // While the loading screen owns input, yield between terrain batches.
   // Only expose the renderer after the entire floor is ready.
   if(G.openingStage){
+    await openingFrame();
     let start=performance.now();
     for(const stage of build()){
       G.terrainProgress(stage);

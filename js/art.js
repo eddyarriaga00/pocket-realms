@@ -124,9 +124,18 @@ export function avatar(look = {}) {
   const K = { s: '#f6d2b0', S: '#dba985', k: '#141a2a', pants: '#2f3448', pants2: '#1d2131', boot: '#5a3e2c', boot2: '#33241a', belt: '#2a2018',
     gold: '#b9a6ff', inner: '#dfe6f0', mouth: '#c98276', blush: '#f4b0a4', sheath: '#3c271a', grip: '#2a1c12' };
   const out = { scarf: [r1, r2], look: { style: st, hair: look.hair || 'silver', coat: look.coat || 'night', eye, scarf: [r1, r2] } };
-  for (const dir of ['down', 'up', 'right']) out[dir] = [0, 1, 2, 3].map(f => draw(dir, f));
-  out.left = out.right.map(flip);
-  out.flash = {}; for (const d of ['down', 'up', 'right', 'left']) out.flash[d] = out[d].map(c => silhouette(c));
+  // 3D actors use the palette immediately. Paint only the 2D poses a
+  // portrait actually requests, keeping left frames mirrored as before.
+  out.flash = {};
+  for (const dir of ['down','up','right','left']) {
+    let frames, flashes;
+    Object.defineProperty(out, dir, { enumerable:true, get(){
+      return frames ??= dir==='left' ? out.right.map(flip) : [0,1,2,3].map(f=>draw(dir,f));
+    }});
+    Object.defineProperty(out.flash, dir, { enumerable:true, get(){
+      return flashes ??= out[dir].map(c=>silhouette(c));
+    }});
+  }
   return out;
 
   function draw(dir, f) {

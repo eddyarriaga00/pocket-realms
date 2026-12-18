@@ -14,9 +14,10 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
      await r.fulfill({response:res,body:await res.text()+'\nbeginJourney();$("#boot").style.display="none";window.vehicle={drive,DASH,hud,closePhone,T,breed,mkEnemy,eVar};'});
    });
  }
+ await require('./legacy-slot.cjs')(p);
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
  await p.waitForSelector('#start.ready');
- await p.tap('#tapGo');await p.tap('#enter');
+ await p.tap('#tapGo');
  await p.waitForFunction(()=>window.__game && JSON.parse(render_game_to_text()).started);
  if(real){
    await p.waitForSelector('body.scene');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');

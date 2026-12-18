@@ -10,6 +10,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   p.on('console',m=>{if(m.type()==='error'&&!(process.env.GIFT_OFFLINE&&/load resource/i.test(m.text()))){errors.push(m.text());console.log(m.text().slice(0,200))}});
   p.on('request',r=>requests.push(r.url()));
+  if(process.env.GIFT_OFFLINE)await p.route('**/forest-craft.glb',r=>r.abort());
   if(process.env.GIFT_OFFLINE)await p.route('**/winter-gifts.glb',r=>r.abort());
   await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
@@ -38,6 +39,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
      return goal;
     });
     console.log(a.title,a.verb);
+    if(!process.env.GIFT_OFFLINE){
+      await p.waitForFunction(({n,step})=>{
+        const part=name=>__r3.scene.getObjectByName(name);
+        return ['Apothecary','Pestle','PitchPail','Bobbins','NoteKeys','Hone','Sheaf','WindowHerbs'].every(k=>part(k)?.visible)
+          &&part('Feverfew')?.visible===(n<1||n===1&&!step)
+          &&part('SunTokens')?.visible===(n>=6)
+          &&part('PooledAmber')?.visible===([0,5,9].includes(n)&&step<=(n===5?1:0))
+          &&part('IceSong')?.visible===(n===6&&!step);
+      },{n,step:w.step});
+      if(n===6&&!w.step)await shot('song');
+    }
     if(a.site==='spring'&&n===1||a.site==='chimes'&&n===2||a.site==='loom'&&n===3)await shot(a.site);
     if(a.cut){
       for(let j=0;j<9 && (await state()).step===w.step && (await state()).active;j++){

@@ -1092,10 +1092,57 @@ function dressWorkshop(scene,name){
     if(elapsed>=1)return;
     elapsed=Math.min(1,elapsed+dt);
     mesh.material.emissiveIntensity=idle+.32*(1-elapsed)**3;
+    const pestle=scene.userData.pestle;
+    if(pestle){
+      const angle=elapsed*Math.PI*4;
+      const stroke=calm?0:Math.sin(Math.PI*elapsed);
+      pestle.rotation.z=stroke*(.34*Math.cos(angle)-.47);
+      pestle.rotation.x=.27*stroke*Math.sin(angle);
+    }
     if(name==='loom'){
       const t=calm?1:T.MathUtils.smoothstep(elapsed,0,.48);
       mesh.position.x=start+(end-start)*t;
       mesh.position.y=1.084+(under?-.042:.064)*Math.sin(Math.PI*t);
+    }
+  };
+}
+
+// Local origins match the Blender landmarks. Request only after the
+// opening dialogue. All stations remain usable with the base GLBs offline.
+async function forestCraft(sites){
+  const {scene}=await new GLTFLoader().loadAsync(new URL('../../models/eclipse/forest-craft.glb',import.meta.url).href);
+  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.79,side:T.DoubleSide});
+  const pieces={};
+  for(const [site,names] of Object.entries({
+    beacon:['Feverfew','SunTokens'],still:['Apothecary','Pestle'],resin:['PitchPail','PooledAmber'],
+    chimes:['NoteKeys'],loom:['Bobbins'],spring:['IceSong'],oath:['Hone'],
+    post:['Sheaf'],cottage:['WindowHerbs']
+  })){
+    for(const name of names){
+      const part=scene.getObjectByName(name);
+      if(!part)continue;
+      part.material=paint;
+      part.receiveShadow=part.castShadow=true;
+      part.visible=false;
+      sites[site].add(part);
+      pieces[name]=part;
+    }
+  }
+  sites.still.userData.pestle=pieces.Pestle;
+  const {Feverfew,SunTokens,PooledAmber,IceSong}=pieces;
+  let last;
+  return f=>{
+    const n=f.winter?.index??0, step=f.winter?.step??0;
+    const state=f.step*1000+n*10+step;
+    if(state===last)return;
+    last=state;
+    for(const piece of Object.values(pieces))piece.visible=true;
+    if(Feverfew)Feverfew.visible=n<1||n===1&&!step;
+    if(PooledAmber)PooledAmber.visible=f.step===5&&[0,5,9].includes(n)&&step<=(n===5?1:0);
+    if(IceSong)IceSong.visible=f.step===5&&n===6&&!step;
+    if(SunTokens){
+      sites.beacon.userData.suns.children.forEach(o=>o.visible=false);
+      SunTokens.visible=n>=6;
     }
   };
 }
@@ -1337,7 +1384,14 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
     const bank=lanternBank(terrain);
     const beams=canopyLight(terrain);border.add(bank,beams);
+    const sites=Object.fromEntries(landmarks.map(([name],i)=>[name,objects[i]]));
+    let requested=false,updateCraft;
     path.userData.tracks=(P,f,t,gentle,ch)=>{
+      if(!requested&&f.edition===1&&(f.step>0||f.line==null)){
+        requested=true;
+        forestCraft(sites).then(update=>{updateCraft=update}).catch(()=>{ /* offline landmark fallback */ });
+      }
+      updateCraft?.(f);
       breeze(t,gentle);
       beams.userData.phase(f);
       if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);

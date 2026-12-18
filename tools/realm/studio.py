@@ -9,12 +9,13 @@ from tempfile import TemporaryDirectory
 from typing import Literal
 
 root=Path(__file__).resolve().parents[2]
-assets=('measure-post','winter-gifts','blanket-bell','waymark','trail-loot','cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare','cast','still','spring','chimes','resin','loom','knight')
+assets=('forest-craft','measure-post','winter-gifts','blanket-bell','waymark','trail-loot','cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare','cast','still','spring','chimes','resin','loom','knight')
 server=FastMCP('Eclipse Atelier')
 
 # These meshes are looked up by name at runtime. Validate the entire export
 # (including the street companion to trail loot) before replacing any GLB.
 prop_meshes={
+    'forest-craft':'Feverfew SunTokens Apothecary Pestle PitchPail PooledAmber Bobbins NoteKeys IceSong Hone Sheaf WindowHerbs',
     'measure-post':'TwelveWinters KnotFringe PracticeBindings',
     'winter-gifts':'LoafLeft LoafRight LooseEnds RainWool StarDarn Willow',
     'blanket-bell':'BlanketCup KeeperCage Tongue WovenTie',
