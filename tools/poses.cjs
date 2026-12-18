@@ -1,0 +1,61 @@
+// Check that hands hold what they carry: the sword grip, the two-handed
+// finisher and a shouldered long gun. Drives tools/anim-lab.html, which
+// steps the rig by hand, so nothing here depends on frame timing.
+//   python3 tools/serve.py 8175 &  node tools/poses.cjs http://127.0.0.1:8175
+const assert=require('node:assert/strict');
+const engine=require('playwright')[process.env.BROWSER||'chromium'];
+(async()=>{
+  const b=await engine.launch(engine.name()==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{});
+  try{
+    const p=await b.newPage({viewport:{width:390,height:844}});
+    const errors=[];p.on('pageerror',e=>errors.push(e.message));
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/tools/anim-lab.html?cast=a1,a3@12,hero');
+    await p.waitForFunction(()=>window.__ready);
+    const results=await p.evaluate(()=>{
+      const {T,CH,chars}=lab,out=[];
+      const at=(o,x=0,y=0,z=0)=>{o.updateWorldMatrix(true,false);return new T.Vector3(x,y,z).applyMatrix4(o.matrixWorld)};
+      chars.forEach((c,i)=>{
+        const B=c.bones,sw=c.gear.sword,r={i};
+        lab.step(i,{},.5);
+        // A fingertip lies against the grip; with nothing held it hangs clear of the palm.
+        const tip=()=>at(B['DEF-f_middle03R'],0,.02,0).distanceTo(at(B['DEF-handR'],-.026,.098,.004));
+        r.closed=tip();
+        if(c.setWep){c.setWep('fist');lab.step(i,{},.1);r.open=tip();c.setWep('blade');lab.step(i,{},.1)}
+        // Each cut: the blade travels, the feet do not, and the pose hands back cleanly.
+        r.cuts=[0,1,2].map(cut=>{
+          const foot=at(B['DEF-footL']),tips=[];let pommel=0;
+          CH.swing(c,.3,1,cut);
+          for(let k=0;k<34;k++){
+            lab.step(i,{},1/60);
+            tips.push(at(sw,0,.8,0));
+            if(cut===2&&k===17)pommel=at(B['DEF-handL'],.026,.098,.004).distanceTo(at(sw,0,-.105,0));
+          }
+          const slid=at(B['DEF-footL']).distanceTo(foot);
+          lab.step(i,{},.5);
+          let sweep=0;for(let k=1;k<tips.length;k++)sweep+=tips[k].distanceTo(tips[k-1]);
+          return {sweep,slid,pommel,rest:c.swingT};
+        });
+        if(c.foreOf!==undefined&&c.look.arms){
+          c.setWep('rifle');lab.step(i,{aim:2},.6);
+          r.fore=at(B['DEF-handL']).distanceTo(at(c.foreOf,c.foreOf.userData.fore.x,c.foreOf.userData.fore.y,c.foreOf.userData.fore.z));
+          c.setWep('blade');lab.step(i,{},.4);
+        }
+        out.push(r);
+      });
+      return out;
+    });
+    console.log(JSON.stringify(results,(k,v)=>typeof v==='number'?+v.toFixed(3):v));
+    assert.deepEqual(errors,[]);
+    for(const r of results){
+      assert.ok(r.closed<.075,'fingers wrap the grip');
+      if(r.open!=null)assert.ok(r.open>r.closed+.02,'an empty hand hangs open');
+      for(const c of r.cuts){
+        assert.ok(c.sweep>1.2,'the blade sweeps an arc');
+        assert.ok(c.slid<.05,'feet stay planted through a standing cut');
+        assert.equal(c.rest,-1);
+      }
+      assert.ok(r.cuts[2].pommel<.12,'the off hand meets the pommel');
+      if(r.fore!=null)assert.ok(r.fore<.1,'the off hand finds the fore-end');
+    }
+  }finally{await b.close()}
+})();

@@ -1,4 +1,5 @@
 import {palmLocal} from './grip.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,HILT,hiltLocal} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -617,10 +618,10 @@ function gunModels() {
   const flash = (g, y) => { const f = new T.Group(); for (let i = 0; i < 3; i++) { const p = new T.Mesh(_gm.fp ||= new T.PlaneGeometry(0.09, 0.2).translate(0, 0.1, 0), flashMat); p.rotation.y = i * Math.PI / 3; f.add(p); } f.position.y = y; f.visible = false; g.add(f); g.userData.muzzle = f; };
   { const g = new T.Group(); part(g, _gm.bat ||= C(0.036, 0.017, 0.68, 10).translate(0, 0.34, 0), alu, 0, 0.0, 0); part(g, _gm.batT ||= C(0.019, 0.019, 0.2, 8), tape, 0, 0, 0); part(g, _gm.batK ||= C(0.026, 0.026, 0.02, 10), tape, 0, -0.1, 0); part(g, _gm.batE ||= C(0.0362, 0.0362, 0.04, 10), vio, 0, 0.62, 0); out.bat = g; }
   { const g = new T.Group(); part(g, _gm.pS ||= B(0.032, 0.21, 0.042), metal, 0, 0.07, 0.034); part(g, _gm.pG ||= B(0.03, 0.05, 0.11), dark, 0, -0.012, -0.02, -0.25); part(g, _gm.pT ||= B(0.008, 0.04, 0.03), acc, 0, 0.03, -0.005); part(g, _gm.pM ||= B(0.034, 0.03, 0.01), vio, 0, 0.155, 0.056); flash(g, 0.18); out.pistol = g; }
-  { const g = new T.Group(); part(g, _gm.sB ||= B(0.04, 0.3, 0.07), metal, 0, 0.09, 0.04); part(g, _gm.sBr ||= C(0.012, 0.012, 0.1, 6), dark, 0, 0.28, 0.05); part(g, _gm.sG ||= B(0.03, 0.05, 0.1), dark, 0, -0.01, -0.03, -0.2); part(g, _gm.sMag ||= B(0.026, 0.05, 0.16), acc, 0, 0.1, -0.06, 0.1); part(g, _gm.sSt ||= B(0.02, 0.16, 0.03), dark, 0, -0.12, 0.05); part(g, _gm.sR ||= B(0.042, 0.06, 0.012), vio, 0, 0.18, 0.08); flash(g, 0.33); out.smg = g; }
-  { const g = new T.Group(); part(g, _gm.gBr ||= C(0.016, 0.016, 0.62, 8).translate(0, 0.31, 0), metal, 0, 0.0, 0.05); part(g, _gm.gTu ||= C(0.014, 0.014, 0.44, 8).translate(0, 0.22, 0), dark, 0, 0.0, 0.02); part(g, _gm.gPu ||= B(0.04, 0.14, 0.045), wood, 0, 0.26, 0.02); part(g, _gm.gRc ||= B(0.045, 0.16, 0.07), metal, 0, -0.02, 0.04); part(g, _gm.gSt ||= B(0.04, 0.3, 0.07), wood, 0, -0.22, 0.0, 0.18); flash(g, 0.64); out.shotgun = g; }
+  { const g = new T.Group(); part(g, _gm.sB ||= B(0.04, 0.3, 0.07), metal, 0, 0.09, 0.04); part(g, _gm.sBr ||= C(0.012, 0.012, 0.1, 6), dark, 0, 0.28, 0.05); part(g, _gm.sG ||= B(0.03, 0.05, 0.1), dark, 0, -0.01, -0.03, -0.2); part(g, _gm.sMag ||= B(0.026, 0.05, 0.16), acc, 0, 0.1, -0.06, 0.1); part(g, _gm.sSt ||= B(0.02, 0.16, 0.03), dark, 0, -0.12, 0.05); part(g, _gm.sR ||= B(0.042, 0.06, 0.012), vio, 0, 0.18, 0.08); flash(g, 0.33); g.userData.fore = new T.Vector3(0, 0.2, -0.01); out.smg = g; }
+  { const g = new T.Group(); part(g, _gm.gBr ||= C(0.016, 0.016, 0.62, 8).translate(0, 0.31, 0), metal, 0, 0.0, 0.05); part(g, _gm.gTu ||= C(0.014, 0.014, 0.44, 8).translate(0, 0.22, 0), dark, 0, 0.0, 0.02); part(g, _gm.gPu ||= B(0.04, 0.14, 0.045), wood, 0, 0.26, 0.02); part(g, _gm.gRc ||= B(0.045, 0.16, 0.07), metal, 0, -0.02, 0.04); part(g, _gm.gSt ||= B(0.04, 0.3, 0.07), wood, 0, -0.22, 0.0, 0.18); flash(g, 0.64); g.userData.fore = new T.Vector3(0, 0.26, -0.015); out.shotgun = g; }
   { const g = new T.Group(); part(g, _gm.rRc ||= B(0.042, 0.34, 0.075), metal, 0, 0.06, 0.04); part(g, _gm.rBr ||= C(0.011, 0.011, 0.36, 6).translate(0, 0.18, 0), dark, 0, 0.23, 0.05); part(g, _gm.rHg ||= B(0.046, 0.2, 0.06), acc, 0, 0.3, 0.04); part(g, _gm.rMag ||= B(0.028, 0.06, 0.14), dark, 0, 0.09, -0.05, 0.25);
-    part(g, _gm.rG ||= B(0.03, 0.05, 0.1), dark, 0, -0.04, -0.03, -0.2); part(g, _gm.rSt ||= B(0.04, 0.22, 0.08), metal, 0, -0.22, 0.03); part(g, _gm.rSc ||= C(0.016, 0.016, 0.12, 8), vio, 0, 0.08, 0.1); flash(g, 0.6); out.rifle = g; }
+    part(g, _gm.rG ||= B(0.03, 0.05, 0.1), dark, 0, -0.04, -0.03, -0.2); part(g, _gm.rSt ||= B(0.04, 0.22, 0.08), metal, 0, -0.22, 0.03); part(g, _gm.rSc ||= C(0.016, 0.016, 0.12, 8), vio, 0, 0.08, 0.1); flash(g, 0.6); g.userData.fore = new T.Vector3(0, 0.3, 0.0); out.rifle = g; }
   for (const g of Object.values(out)) { g.rotation.order = 'ZYX'; g.rotation.set(GR[0], GR[1], GR[2]); g.traverse(o => { if (o.isMesh && o.material !== flashMat) o.castShadow = true; }); }
   return out;
 }
@@ -786,9 +787,12 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
     ch.wep = 'blade'; ch.setWep = id => {
       if(look.arms && !weps[id] && (id==='luna'||id==='nova')){weps[id]=weaponModel(id);sw.add(weps[id]);}
-      if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; };
+      if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
-    sw.userData.rest = () => { palmLocal(sw.position); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
+    // Blades, bats and staves sit in the closed fist. Guns keep the frame their models were built for.
+    const GUN = { pistol: 1, smg: 1, shotgun: 1, rifle: 1 };
+    sw.userData.rest = () => { if (!GUN[ch.wep] && SR.length !== 3) { hiltLocal(sw.position); sw.quaternion.copy(HILT); return; } palmLocal(sw.position); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
+    sw.userData.gun = () => !!GUN[ch.wep];
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
   }
   if(knight){
@@ -897,6 +901,11 @@ export function animate(ch, dt, st = {}) {
   const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
+  // A landing or a flinch plays once over the pose and hands back to it.
+  if (ch.wasAir && !st.air && ch.airT > .24 && !st.crouch && !st.seated && !st.skating) react(ch, 'Jump_Land', .36, Math.min(.8, ch.airT * 1.5) * (sp > 2.5 ? .45 : 1));
+  ch.airT = st.air ? (ch.airT || 0) + dt : 0; ch.wasAir = !!st.air;
+  let ow = 0;
+  if (ch.shotT > 0) { const a = ch.acts[ch.shot]; ch.shotT -= dt; ow = ch.shotT > 0 ? Math.max(0, Math.min(1, (ch.shotD - ch.shotT) * 16, ch.shotT * 7)) * ch.shotK : 0; if (a) a.setEffectiveWeight(ow); }
   const baseWeight=(1-blend)*(1-jumpWeight), nextWeight=blend*(1-jumpWeight);
   for (const n of POSES) {
     const from=ch.w[n] || 0;
@@ -908,7 +917,7 @@ export function animate(ch, dt, st = {}) {
     // Exact zero lets Three skip the tracks of clips that finished fading.
     ch.w[n]=Math.abs(w-target)<.0005 ? target : w;
     // We own the fades here. The mixer still advances stable clips.
-    const weight=ch.w[n]*(1-pw);
+    const weight=ch.w[n]*(1-pw)*(1-ow);
     if (a.weight!==weight) a.setEffectiveWeight(weight);
   }
   // All three clips start at left-foot contact. Blend cadence in cycles
@@ -1103,26 +1112,30 @@ export function animate(ch, dt, st = {}) {
     }
   }
   HAIR_T.value = performance.now() / 1000;
-  // a sword swing laid over the clip: the right arm and the blade reach out as one line and sweep an arc across the front
-  // of the body, high on one side to low on the other. Aimed in world space, so it reads the same whatever clip is playing.
+  // a sword cut laid over the clip (pose.js): the wrist follows a path from the shoulder, the hips and chest drive it, and
+  // the fist keeps hold of the grip. Aimed in the actor's frame, so it reads the same whatever clip is playing.
   const sw = ch.gear.sword;
+  const melee = sw && ch.wep !== 'fist' && !sw.userData.gun();
   if (ch.swingT > 0) {
-    ch.swingT -= dt; const u = 1 - Math.max(0, ch.swingT) / ch.swingD, s = ch.swingDir || 1, B = ch.bones;
-    const w = u < 0.18 ? u / 0.18 : u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1, k = u < 0.18 ? 0 : u > 0.6 ? 1 : (u - 0.18) / 0.42, e = k * k * (3 - 2 * k);
-    const ph = (s > 0 ? 2.1 - e * 3.0 : -0.9 + e * 3.0), hy = s > 0 ? 0.55 - e * 0.85 : -0.3 + e * 0.8;
-    ch.root.updateWorldMatrix(true, false); const arm = B['DEF-upper_armR']; arm.parent.updateWorldMatrix(true, false);
-    _d.set(-Math.sin(ph), hy, Math.cos(ph)).normalize().applyQuaternion(ch.root.getWorldQuaternion(_q1));
-    _q2.setFromUnitVectors(_up, _d); arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
-    arm.quaternion.slerp(_q1, w); B['DEF-forearmR'].quaternion.slerp(_q2.identity(), w * 0.85); if (B['DEF-handR']) B['DEF-handR'].quaternion.slerp(_q2, w);
-    B['DEF-spine002'].quaternion.multiply(_q2.setFromAxisAngle(_up, s * (e - 0.4) * 0.7 * w));
-    if (sw) { sw.userData.rest(); sw.quaternion.slerp(_q2.identity(), w); }
-  } else if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
+    if (sw) sw.userData.rest();
+    if (melee) fist(ch, 'R', 1);
+    cutPose(ch, dt, sp, !!st.air);
+  } else {
+    if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
+    // Fingers close on whatever the hand holds and hang loose when it is empty.
+    fist(ch, 'R', melee ? 1 : sw && ch.wep !== 'fist' ? .8 : ch.punchT > 0 ? .9 : .24, melee ? 1 : .5);
+    fist(ch, 'L', ch.punchT > 0 ? .9 : st.aim === 2 ? .6 : .24, .5);
+    if (melee) carryPose(ch, dt, sp, st.aim || st.cast || st.dance || st.crouch || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
+  }
   // a gun held up: the right arm points straight ahead, two-handed guns bring the left hand to the barrel, and a shot kicks both up a touch
   const aimW = ch.aimW = (ch.aimW || 0) + ((st.aim ? 1 : 0) - (ch.aimW || 0)) * Math.min(1, dt * 14);
   if (aimW > 0.01 && !(ch.swingT > 0)) { const B = ch.bones; ch.root.updateWorldMatrix(true, false); const rq = ch.root.getWorldQuaternion(_q3);
     const aimArm = (sd, x, y, w) => { const arm = B['DEF-upper_arm' + sd]; if (!arm) return; arm.parent.updateWorldMatrix(true, false); _d.set(x, y, 1).normalize().applyQuaternion(rq); _q2.setFromUnitVectors(_up, _d); arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2); arm.quaternion.slerp(_q1, w); B['DEF-forearm' + sd].quaternion.slerp(_q2.identity(), w * 0.9); if (B['DEF-hand' + sd]) B['DEF-hand' + sd].quaternion.slerp(_q2.identity(), w); };
-    const kick = st.recoil ? 0.16 : 0; aimArm('R', AIM[0], AIM[1] + kick, aimW); if (st.aim === 2) aimArm('L', AIM[2], AIM[3] + kick, aimW * 0.9);
-    if (sw) { sw.userData.rest(); sw.quaternion.slerp(_q2.identity(), aimW); } }
+    const kick = st.recoil ? 0.16 : 0; if (st.aim === 2 && ch.foreOf) shoulderGun(ch, aimW, kick); else aimArm('R', AIM[0], AIM[1] + kick, aimW);
+    /* shouldered, the fist is the right way up, so the gun turns over in it */
+    if (sw) { sw.userData.rest(); sw.quaternion.slerp(st.aim === 2 && ch.foreOf ? _q2.set(0, 1, 0, 0) : _q2.identity(), aimW); }
+    /* long guns: the off hand goes to the fore-end itself, wherever the kick has put it */
+    if (st.aim === 2) { const g = ch.foreOf; if (g) { B['DEF-handR'].updateWorldMatrix(true, false); sw.updateWorldMatrix(false, false); g.updateWorldMatrix(false, false); support(ch, _d.copy(g.userData.fore).applyMatrix4(g.matrixWorld), aimW); } else aimArm('L', AIM[2], AIM[3] + kick, aimW * 0.9); } }
   
   if(ch.mantle){
     ch.mantle.x=ch.t;
@@ -1171,5 +1184,10 @@ export function animate(ch, dt, st = {}) {
   }
 }
 const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('aim') || '0.06,-0.04,-0.32,-0.1').split(',').map(Number); // arm directions (x, y) for right and left, in the body's frame
+// Play a one-shot clip over the current pose: `dur` seconds on screen at weight `k`.
+export function react(ch, name, dur = .4, k = 1) { const a = action(ch, name); if (!a) return; if (ch.shotT > 0 && ch.shot !== name && ch.acts[ch.shot]) ch.acts[ch.shot].setEffectiveWeight(0); a.reset(); a.timeScale = 1.25; a.play(); a.setEffectiveWeight(0); ch.shot = name; ch.shotT = ch.shotD = dur; ch.shotK = k; }
+export function flinch(ch) { react(ch, 'Hit_Chest', .42, .85); }
 export function punch(ch) { const a = action(ch, 'Punch_Jab'); if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
-export function swing(ch, dur = 0.32, dir = 1) { ch.swingT = ch.swingD = dur; ch.swingDir = dir; }
+// dir is the old two-way call: 1 opens the combo, -1 answers it. `cut` picks a move outright (0, 1, or 2 for the finisher).
+// The cut lands inside `dur`; the follow-through and recovery run on after it.
+export function swing(ch, dur = 0.32, dir = 1, cut = dir > 0 ? 0 : 1) { ch.swingDir = dir; startCut(ch, dur * 1.9, cut); }
