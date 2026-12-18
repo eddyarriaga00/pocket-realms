@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,HILT,hiltLocal} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,HILT,hiltLocal} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -1161,6 +1161,12 @@ export function animate(ch, dt, st = {}) {
   ch.swimW = (ch.swimW || 0) + ((st.swim ? 1 : 0) - (ch.swimW || 0)) * Math.min(1, dt * 6);
   if (ch.swimW > .02) { ch.swimGo = (ch.swimGo ?? 0) + ((sp > .4 ? 1 : 0) - (ch.swimGo ?? 0)) * Math.min(1, dt * 3.5); swimPose(ch, dt, ch.swimGo, ch.swimW); }
   if (st.down > 0) downPose(ch, Math.min(1, +st.down));
+  else if (st.stance || ch.stanceOn) { const k = Math.min(1, dt * 11), busy = ch.swingT > 0 || ch.punchT > 0 || ch.hookT > 0;
+    ch.guardW = (ch.guardW || 0) + ((st.stance === 'guard' && !busy ? 1 : 0) - (ch.guardW || 0)) * k;
+    ch.windW = (ch.windW || 0) + ((st.stance === 'wind' && !busy ? 1 : 0) - (ch.windW || 0)) * k;
+    ch.stagW = (ch.stagW || 0) + ((st.stance === 'stag' ? 1 : 0) - (ch.stagW || 0)) * k * .6;
+    ch.stanceOn = ch.guardW + ch.windW + ch.stagW > .02; ch.stanceT = (ch.stanceT || 0) + dt;
+    if (ch.stanceOn) { stancePose(ch, ch.guardW, ch.windW, ch.stagW, ch.stanceT); if (ch.guardW + ch.windW > .3) { fist(ch, 'L', .9); if (ch.wep === 'fist') fist(ch, 'R', .9); } } }
   // a gun held up: the right arm points straight ahead, two-handed guns bring the left hand to the barrel, and a shot kicks both up a touch
   const aimW = ch.aimW = (ch.aimW || 0) + ((st.aim ? 1 : 0) - (ch.aimW || 0)) * Math.min(1, dt * 14);
   if (aimW > 0.01 && !(ch.swingT > 0)) { const B = ch.bones; ch.root.updateWorldMatrix(true, false); const rq = ch.root.getWorldQuaternion(_q3);

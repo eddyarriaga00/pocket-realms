@@ -2548,7 +2548,7 @@ export async function createR3D(G) {
     // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
     let gazeAt=st.look||null;
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
-    animate(c.ch, dt, { look:gazeAt, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, dt, { look:gazeAt, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2857,11 +2857,12 @@ export async function createR3D(G) {
       person(o,look3(o.look,{sword:false,modern:1,shirt:'#2a3f6e',cap:'#1c2440',boots:'#16181f',legs:'#1f2a44',coat:'#2a3f6e',trim:'#e8eef8'}),o.x,o.y,talking?Math.atan2(dx,dy):null,dt,{talk:talking});
     }
     for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
-    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, always: !h.down, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
+    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, stance: h.stag ? 'stag' : h.wind ? 'wind' : h.guard ? 'guard' : null, always: !h.down, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       // Downed actors remain in the simulation when their rig is culled.
       // Only skip this actor so the rest of the scene and cleanup still run.
       if (!c) continue;
-      if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0; }
+      if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch, c.blow = (c.blow || 0) + 1); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0;
+      if (h.hit > (c.hitWas || 0) + .03 && !h.down) flinch(c.ch); c.hitWas = h.hit || 0; }
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);

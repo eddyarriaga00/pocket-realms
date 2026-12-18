@@ -452,3 +452,36 @@ export function downPose(ch,w){
     fist(ch,side,.3,.3);
   }
 }
+
+// Fight stances for street enemies. `guard`: both fists up in front of the
+// chin, chest hunched. `wind`: the striking hand drawn back past the ear with
+// the chest turned away, the other hand out in front. `stag`: dazed, swaying
+// on the spot with the head down. Each takes its own weight so they can
+// cross-fade.
+export function stancePose(ch,guard,wind,stag,t){
+  const B=ch.bones,rot=(n,ax,a)=>{const b=B[n];if(b&&a)b.quaternion.multiply(_q.setFromAxisAngle(ax,a))};
+  const sway=Math.sin(t*3.1+(ch.swayAt??=Math.random()*6));
+  rot('DEF-spine001',X,.07*guard+.1*stag);rot('DEF-spine002',X,.08*guard+.1*stag);
+  rot('DEF-spine002',Z,.11*sway*stag);rot('DEF-spine003',Z,.08*sway*stag);
+  rot('DEF-spine003',Y,-.42*wind);rot('DEF-spine002',Y,-.2*wind);
+  rot('DEF-neck',Y,.3*wind);rot('DEF-head',Y,.26*wind);
+  rot('DEF-head',X,.1*guard+.42*stag);rot('DEF-head',Z,.16*Math.sin(t*2.3)*stag);
+  const arms=Math.max(guard,wind);
+  if(arms<.02)return;
+  ch.root.updateWorldMatrix(true,false);
+  ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  for(const side of ['L','R']){
+    const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+    if(!up||!fo||!ha)continue;
+    _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+    const arm=_s.distanceTo(_e)+_e.distanceTo(_h),out=side==='L'?1:-1;
+    /* guard target, then pull the right hand back for a wind-up */
+    _sw.set(-out*.05,-.2+(side==='L'?.07:0),.52);
+    if(side==='R')_sp.set(-.34,.3,-.3);else _sp.set(-.08,.12,.62);
+    const mix=wind/(guard+wind||1);
+    _pw.copy(_sw).lerp(_sp,mix).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    _ew.set(out*.5,-.9+(side==='R'?.5*mix:0),-.2-(side==='R'?.6*mix:0)).applyQuaternion(_root);
+    reach(ch,side,_pw,arms,_ew);
+  }
+}

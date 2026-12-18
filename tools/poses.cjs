@@ -62,6 +62,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
           let far=0;lab.step(i,{swim:true,speed:2},1);
           for(let n=0;n<10;n++){lab.step(i,{swim:true,speed:2},.12);far=Math.max(far,gap())}
           r.stroke=far;lab.step(i,{},.9);r.dry=c.swimW;
+          lab.step(i,{stance:'guard'},.8);r.guard=Math.max(at(B['DEF-handL']).distanceTo(at(B['DEF-head'])),at(B['DEF-handR']).distanceTo(at(B['DEF-head'])));lab.step(i,{},.6);
           lab.step(i,{down:1},.3);r.sprawl=at(B['DEF-handL']).distanceTo(at(B['DEF-handR']));lab.step(i,{},.5);
         }
         out.push(r);
@@ -85,6 +86,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
       assert.ok(r.stroke>.3,'a crawl puts one hand forward while the other pulls');
       assert.ok(r.dry<.02,'the stroke stops on dry land');
       assert.ok(r.sprawl>.6&&Number.isFinite(r.sprawl),'arms fall open when knocked flat');
+      assert.ok(r.guard<.42,'a guard brings both fists up under the chin');
       assert.ok(r.behind<.05,'nobody cranes to look behind');
       if(r.cup!=null)assert.ok(r.cup<.1,'the off hand cups the pistol grip');
     }

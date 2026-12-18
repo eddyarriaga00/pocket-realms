@@ -111,3 +111,11 @@ after any change to posing.
   half a second with one small settle, and `downPose` opens the arms, bends
   one knee and rolls the head.
 - `tools/poses.cjs` checks all three.
+
+## Fight stances (2.39.1)
+
+`stancePose(ch, guard, wind, stag, t)` in `pose.js`, driven by `st.stance`
+(`'guard' | 'wind' | 'stag'`). The Crimson Fang brawlers pass their state
+through it, flinch when `hit` rises, and step through the jab / cross / hook
+set instead of repeating the jab. Stances yield to a swing or punch in
+progress.
