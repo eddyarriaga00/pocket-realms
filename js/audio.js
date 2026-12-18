@@ -242,6 +242,7 @@ const BANK = {
 const BUF = {}, LOOP = {}; let loading = false;
 const SND = f => new URL('../sounds/' + f, import.meta.url).href;
 const decode = ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); });
+let warmEffect;
 function loadBank() {
   if (loading || !ctx) return; loading = true;
   // Give each effect one voice before fetching extra takes. Keep a few
@@ -249,20 +250,44 @@ function loadBank() {
   const queue=['water','wind'].map(k=>[k,'loop_'+k+'.mp3',true]);
   const bank=Object.values(BANK);
   for(const [k] of bank)BUF[k]=[];
-  for(let i=0;i<Math.max(...bank.map(b=>b[1]));i++)
-    for(const [k,n] of bank)if(i<n)queue.push([k,k+i+'.mp3',false]);
+  // Only the illustrated opening needs to compete with the first scene.
+  // Warm other sounds on first use, then fill remaining takes after startup.
+  const pending=new Set(bank.map(([k])=>k));
+  let active=0;
+  function pump(){
+    while(active<4&&queue.length){active++;worker().finally(()=>{active--;pump()})}
+  }
+  function enqueue(entries){
+    const fresh=entries.filter(([k])=>pending.delete(k));
+    for(let i=0;i<Math.max(...fresh.map(b=>b[1]));i++)
+      for(const [k,n] of fresh)if(i<n)queue.push([k,k+i+'.mp3',false]);
+    pump();
+  }
+  warmEffect=b=>{if(pending.has(b[0]))enqueue([b])};
+  enqueue([BANK.page,BANK.ui,BANK.book,BANK.bell]);
+  setTimeout(()=>enqueue(bank),12000);
   async function worker(){
     while(queue.length){
+      // WebKit cancels outstanding requests before tearing down a page.
+      // Don't drain the remaining bank into a closing or hidden document.
+      if(document.hidden){
+        await new Promise(resolve=>document.addEventListener('visibilitychange',resolve,{once:true}));
+        continue;
+      }
       const [k,file,loop]=queue.shift();
       try{
         const res=await fetch(SND(file),{priority:'low',signal:AbortSignal.timeout?.(12000)});
         if(!res.ok)continue;
         const buffer=await decode(await res.arrayBuffer());
         if(loop)startLoop(k,buffer);else BUF[k].push(buffer);
-      }catch{ /* Retain the synthesised effect when a take is missing. */ }
+      }catch{
+        // A cancelled fetch can precede pagehide. Yield before advancing
+        // so navigation can finish. Live sessions keep the synth fallback.
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
     }
   }
-  for(let i=0;i<4;i++)worker();
+
 }
 function play(buf, vol, rate = 1, at = 0) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
@@ -272,6 +297,7 @@ export function sfx(name) {
   if (!ctx || muted || ctx.state !== 'running') return;
   const now = performance.now(); if (now - (last[name] || 0) < 35) return; last[name] = now;
   const b = BANK[name], got = b && BUF[b[0]] && BUF[b[0]].length ? BUF[b[0]] : null;
+  if (b) warmEffect?.(b);
   if (got) play(got[(Math.random() * got.length) | 0], b[2] * (0.85 + Math.random() * 0.3), 0.94 + Math.random() * 0.12);
   if (!got || b[3] === 'mix') (SFX[name] || SFX[name === 'book' ? 'page' : ''])?.();
 }
