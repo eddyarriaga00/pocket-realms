@@ -298,6 +298,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
       }
       if(skinIndex.x==6.){
         float headWeight=skinWeight.x;
+        if(order==1. && keeper==0. && youth<.1)transformed.y+=.016*headWeight;
         transformed.y-=(.022+.021*youth)*headWeight;
         if(order==1. && keeper!=7.)transformed.y+=.036*(1.-youth)*headWeight;
         if(panel==3.){
@@ -308,10 +309,23 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             transformed.x+=.016*crown;
             if(keeper==0. && youth<.1){
               float wave=smoothstep(1.94,2.108,position.y);
-              float loose=sin(position.x*77.+position.z*35.);
-              transformed.x+=wave*(.012*loose+.09*position.x);
-              transformed.y+=wave*(.017+.01*loose);
+              float loose=sin(position.x*47.+position.z*21.);
+              // Off-centre part. Sweep the temple locks back past the ears.
+              float part=position.x+.033;
+              float fringe=smoothstep(.102,.18,position.z)*(1.-smoothstep(2.01,2.15,position.y));
+              float sweep=smoothstep(-.044,.044,part)*2.-1.;
+              float temple=smoothstep(.10,.17,abs(position.x));
+              transformed.x+=.033*sweep*fringe;
+              transformed.y+=fringe*(.016+.022*sweep)-.018*temple;
+              transformed.z-=.036*temple*smoothstep(.01,.14,position.z);
+              transformed.x+=wave*(.008*loose+.024*position.x);
+              transformed.y+=wave*(.008+.006*loose);
               transformed.z+=wave*position.z*.078;
+              // Soften peaks along the crown without flattening the loose ends.
+              vec3 dome=transformed-vec3(.006,1.993,.0);
+              float radius=length(dome);
+              float excess=max(0.,radius-.211);
+              transformed-=dome*(.45*wave*excess/max(radius,.001));
             }
             // The forehead stays clear as the loose wave lifts on each footfall.
             // Leo’s fringe stays pinned beneath the brim of his cap.
@@ -442,6 +456,15 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         transformed.x*=1.-(.05+.019*youth)*headWeight;
       }
       #endif
+      if(order==1. && keeper==0. && youth<.1 && position.y>1.43){
+        float high=smoothstep(1.57,1.72,position.y);
+        if(panel==10. && abs(position.x)<.14)transformed.y+=.011*high;
+        if(panel==8.)transformed.y+=.011*high;
+        if(panel==6.){
+          transformed.y+=high*(.013+.048*position.x+.009*sin(position.x*25.+position.z*19.));
+          transformed.z-=.009*high*smoothstep(.07,.18,position.z);
+        }
+      }
       if(panel==25.){
         // Only the beard follows the jaw. The nape rides on the neck.
         float chin=smoothstep(.092,.144,position.z)*(1.-smoothstep(1.79,1.835,position.y));
@@ -453,7 +476,9 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         transformed.z+=ends*motion.y*(.018+.012*ripple)*sign(position.z);
       }
       if(panel==2.){
-        float face=smoothstep(1.736,1.774,position.y);
+        bool shibu=order==1. && keeper==0. && youth<.1;
+        // Include the underside of the chin in the adult jaw deformation.
+        float face=shibu?smoothstep(1.706,1.741,position.y):smoothstep(1.736,1.774,position.y);
         float jaw=(1.-smoothstep(1.75,1.94,position.y))*face;
         float front=smoothstep(.055,.128,position.z);
         vec2 offset=(vec2(abs(position.x),position.y)-vec2(.079,1.86))/vec2(.066,.047);
@@ -493,6 +518,14 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             transformed.x*=1.-adult*(.043*outer*plane+.16*bridge);
             transformed.z+=adult*(.002*bridge-.005*front*outer*plane+.004*brow);
             transformed.y-=adult*(.006*jaw*front*(1.-outer)+.001*bridge);
+          }
+          if(shibu){
+            float mandible=1.-smoothstep(1.76,1.876,position.y);
+            float neck=1.-smoothstep(1.716,1.786,position.y);
+            float tip=smoothstep(.161,.194,position.z)*noseBand;
+            transformed.x*=1.+.15*neck+.045*mandible*face-.04*orbit;
+            transformed.z+=.011*neck-.007*tip-.008*cheek;
+            transformed.y+=.002*tip+.004*mandible*front+.008*orbit*front;
           }
           if(keeper==1.){
             // Keep the lower face fixed to the fitted beard. Define the
@@ -630,6 +663,11 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           // Raise the outer corners as the healer returns to rest.
           float corner=smoothstep(9.,39.,abs(mouth.x))*(1.-smoothstep(41.,58.,abs(mouth.x)));
           float lift=(keeper==3.?4.5:4.*youth)*corner*(1.-smoothstep(5.,25.,abs(mouth.y)))*(1.-motion.w);
+          if(order==1. && keeper==0. && youth<.1){
+            lift+=3.6*corner*(1.-smoothstep(5.,26.,abs(mouth.y)))*(1.-motion.w);
+            float arch=smoothstep(9.,22.,-eye.y)*(1.-smoothstep(32.,54.,-eye.y));
+            pigment.y-=arch*4.*(1.-smoothstep(-19.,26.,eye.x));
+          }
           pigment.y+=lift;
           mouth.y+=lift;
         }
@@ -741,9 +779,9 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           beard*=smoothstep(1.725,1.764,rest.y)*smoothstep(.014,.086,rest.z);
           float lips=1.-smoothstep(.74,1.22,length((px-vec2(features.x,features.z))/vec2(44.,17.)));
           float stubble=keeper==0.?smoothstep(.44,1.,1.-youth):1.-youth;
-          albedo*=1.-stubble*beard*(1.-lips)*(.28+.29*grain*detail);
+          albedo*=1.-stubble*beard*(1.-lips)*(.28+(keeper==0. && youth<.1 ? .14 : .29)*grain*detail);
           if(keeper==0. && youth<.1){
-            albedo*=1.-beard*(1.-lips)*(.17+.33*detail*grain);
+            albedo*=1.-beard*(1.-lips)*(.09+.12*detail*grain);
             albedo=mix(albedo,vec3(dot(albedo,vec3(.27,.61,.12))),.16);
           }
           float brow=1.-smoothstep(.0,.034,abs(rest.y-1.952));
@@ -755,6 +793,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             float hollow=1.-smoothstep(.003,.036,abs(rest.y-1.792-.58*abs(rest.x)));
             float sidePlane=smoothstep(.049,.093,abs(rest.x))*smoothstep(.018,.074,rest.z);
             albedo*=1.-.088*(1.-youth)*hollow*sidePlane;
+            if(youth<.1){
+              float hairline=smoothstep(1.962,2.058,rest.y-.021*sin(rest.x*36.));
+              float temple=smoothstep(.094,.16,abs(rest.x))*smoothstep(1.884,1.964,rest.y);
+              albedo*=1.-.59*max(hairline,temple);
+              albedo*=1.-.33*neck;
+            }
           }
         }
         if(keeper==-3.||keeper==8.||(keeper==0. && order==3.)){
@@ -969,6 +1013,15 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             albedo=mix(albedo,vec3(.34,.153,.059)*(.79+.34*grain*detail),gilt);
           }
           albedo+=detail*vec3(.026,.013,.009)*abs(grain);
+          if(keeper==0. && youth<.1){
+            // Thin diagonal wool ribs on the bias of the draped folds.
+            float seam=rest.y-.51*rest.x-.049*sin(12.*rest.x+rest.z*4.);
+            float ridges=seam*164.+.8*sin(51.*rest.z+rest.x*34.);
+            float relief=panel==6.?sin(ridges)+.45*cos(ridges*2.1):0.;
+            float fade=1.-smoothstep(.5,2.,fwidth(ridges));
+            albedo*=vec3(.54,.72,.69)*(1.+.34*fade*relief);
+            albedo+=vec3(.013,.009,.007)*(.55+grain)*detail;
+          }
         }
         // A matching hearth mark on the child's cape and Elias's mantle.
         // Work in rest space so the stitching follows the animated folds.
@@ -1074,6 +1127,10 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           float base=1.-smoothstep(.17,.212,length(vec3(rest.x,rest.y-1.947,rest.z+.012)));
           under=max(under,.61*base);
           rim*=.65;
+          if(keeper==0. && youth<.1){
+            float ribbon=sin(92.*u+sin(st.y*11.))*(1.-smoothstep(.008,.032,du));
+            albedo+=vec3(.012,.011,.01)*sheen*(1.+.76*ribbon+.23*fine);
+          }
         }
         albedo+=sqrt(hair)*(.011+.085*rim*rim+(.085+.04*fine)*sheen);
         if(keeper>=2.){
@@ -1277,7 +1334,8 @@ export function armoryPose(ch){
   if(ch.look.avatar===1&&!ch.look.relation){
     // Keep the child's eyes level and let the older knight look back
     // towards the portrait camera across the raised pauldron.
-    rotate(6,ch.helmet?-.35:-.288,ch.helmet?-.185:-.31,.015);
+    if(ch.helmet && ch.look.age===18)rotate(6,-.374,-.215,-.026);
+    else rotate(6,ch.helmet?-.35:-.288,ch.helmet?-.185:-.31,.015);
   }else{
     const tilt=ch.look.relation==='Elias'?-.245:ch.look.avatar===6?-.115:-.21;
     rotate(6,ch.helmet?-.36:tilt,ch.helmet?-.44:-.35,.015);
