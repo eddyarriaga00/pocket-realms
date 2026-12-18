@@ -175,7 +175,7 @@ const household={
   Pell:['#563873','#bd7130','#e5af55','#5bc2ee','#ecc49e','#398355'],
   Bram:['#a45f26','#706356','#c58544','#78cca3','#dfaf91','#576773'],
   Ilsa:['#911b3a','#c3c9df','#e7b969','#38ccda','#eabda4','#246f99'],
-  Elias:['#292944','#d2cebf','#bb9566','#edf8ff','#e8c8af','#8cbcb9'],
+  Elias:['#36383c','#c6bca9','#a58358','#edf8ff','#e8c8af','#8cbcb9'],
   Daniel:['#863931','#463733','#976c42','#ccaa61','#e2b89a','#463126'],
   Elena:['#186268','#683926','#e6c887','#b7fff5','#dcaf93','#966e44'],
   Amelia:['#374a75','#a45530','#d6b073','#ffe792','#f9e2c7','#68542e'],
@@ -482,6 +482,15 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
             transformed.z+=adult*(.002*bridge-.005*front*outer*plane+.004*brow);
             transformed.y-=adult*(.006*jaw*front*(1.-outer)+.001*bridge);
           }
+          if(keeper==1.){
+            // Keep the lower face fixed to the fitted beard. Define the
+            // bridge, brows and hollow temples above its attachment.
+            float upper=smoothstep(1.89,1.925,position.y);
+            float temple=smoothstep(.094,.14,abs(position.x));
+            float brow=1.-smoothstep(.0,.032,abs(position.y-1.965));
+            transformed.x*=1.-upper*temple*brow*.036;
+            transformed.z+=.005*brow*front+.004*ridge*noseBand*upper;
+          }
           if(keeper>.5){
             transformed.z+=front*(.009*ridge*noseBand-.009*cheek);
             transformed.x*=1.+.046*ridge*noseBand;
@@ -741,6 +750,15 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         }
         if(keeper>.5){
           if(keeper==1.){
+            float forehead=smoothstep(1.971,1.99,rest.y)*(1.-smoothstep(2.03,2.056,rest.y));
+            float lines=sin(338.*rest.y+abs(rest.x)*28.+grain*1.4);
+            float worn=smoothstep(.57,1.,lines)*forehead;
+            float scar=abs(rest.x+.079+(rest.y-1.914)*.32);
+            float nick=(1.-smoothstep(.001,.004,scar))*smoothstep(1.887,1.912,rest.y)
+                      *(1.-smoothstep(1.968,1.996,rest.y));
+            float frontSkin=smoothstep(.062,.13,rest.z)*detail;
+            albedo*=1.-worn*.23*frontSkin;
+            albedo=mix(albedo,skin*vec3(.92,.58,.47),nick*frontSkin*.65);
             float border=1.804+.083*pow(min(1.,abs(rest.x)*7.6),1.65);
             float down=1.-smoothstep(-.019,.023,rest.y-border-.009*grain*detail);
             down*=smoothstep(.024,.081,rest.z)*smoothstep(.04,.075,abs(rest.x));

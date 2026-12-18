@@ -22,7 +22,7 @@ export function cast(scene,ground,glowTex){
     const tracked=choice==='track';
     // Four short hops to the lamp, or straight to cover on the far verge.
     // On the first toll both paths converge at the red post.
-    let x=440.5,z=212.5,lift=0,turn=-.8;
+    let x=440.5,z=212.5,lift=0,turn=-1.32;
     if(choice){
       const toPost=f.step===1&&f.line==null;
       const start=toPost?homeAt:hopAt;
@@ -42,10 +42,12 @@ export function cast(scene,ground,glowTex){
     shade.visible=true;shade.position.set(x,ground(x*16,z*16)+.054,z);
     shade.material.opacity=.65-lift*1.65;
     root.rotation.y=turn;
-    bones.HareHead.rotation.y=gentle?0:.19*Math.sin(3*t);
-    bones.HareHead.rotation.x=gentle?0:.055*Math.sin(t*5)+lift*.45;
-    bones.EarR.rotation.x=gentle?0:.28*Math.pow(Math.sin(t*4),8)+lift;
-    bones.EarL.rotation.z=gentle?0:.22*Math.sin(3*t);
+    // Short scanning movements between longer still periods.
+    const listen=gentle?0:Math.tanh(5*Math.sin(t*1.37));
+    bones.HareHead.rotation.y=.104*listen;
+    bones.HareHead.rotation.x=gentle?0:.018*Math.sin(t*4.2)+lift*.45;
+    bones.EarR.rotation.x=gentle?0:-.17*Math.pow(Math.sin(t*2),12)-lift;
+    bones.EarL.rotation.z=gentle?0:.087*listen;
   }
   const figures=new Map(),loader=new GLTFLoader();
   let lastX,lastZ;
@@ -55,19 +57,24 @@ export function cast(scene,ground,glowTex){
     loader.load(new URL('../../models/eclipse/'+id+'.glb',import.meta.url).href,({scene:root})=>{
       const bones={};
       root.traverse(o=>{
-        if(o.isMesh){o.castShadow=o.receiveShadow=true;bones[o.name]=o}
+        if(o.isMesh){
+          o.castShadow=o.receiveShadow=true;bones[o.name]=o;
+          if(id==='iven'||id==='quill'||id==='snowhare')dress(o,id);
+        }
       });
       root.visible=false;
       if(id==='snowhare'){
         root.name='Wayside hare';
+        bones.HareHead.attach(bones.EarL);
+        bones.HareHead.attach(bones.EarR);
         const whiskers=[];
         for(const side of [-1,1])for(let i=-1;i<=1;i++){
-          whiskers.push(.031*side,.024+.006*i,.174,.085*side,.026+.014*i,.195,
-            .085*side,.026+.014*i,.195,.163*side,.029+.031*i,.188);
+          whiskers.push(.034*side,.036+.004*i,.199,.074*side,.037+.011*i,.205,
+            .074*side,.037+.011*i,.205,.127*side,.039+.022*i,.191);
         }
         const geo=new T.BufferGeometry();
         geo.setAttribute('position',new T.Float32BufferAttribute(whiskers,3));
-        bones.HareHead.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0xf6d2b7,transparent:true,opacity:.65})));
+        bones.HareHead.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0xf6d2b7,transparent:true,opacity:.42})));
       }
       record.root=root;record.bones=bones;
       scene.add(root);
@@ -100,7 +107,13 @@ export function cast(scene,ground,glowTex){
       b.Shield.rotation.x=b.Buckler.rotation.x=.09*welcome;
       b.Visor.rotation.y=gentle?0:.07*Math.sin(t*1.18);
     }else{
-      const flap=gentle?0:Math.sin(t*10.7);
+      // Lead with the wrist on the downstroke and sweep back on recovery.
+      const beat=t*10.7;
+      const flap=gentle?0:Math.sin(beat)+.14*Math.sin(2*beat);
+      const sweep=gentle?0:.16*Math.cos(beat);
+      b.WingL.rotation.y=sweep;
+      b.WingR.rotation.y=-sweep;
+      b.WingL.rotation.x=b.WingR.rotation.x=-sweep*.86;
       const bob=gentle?0:.055*Math.sin(t*3);
       root.scale.setScalar(following?.55:.93);
       const y=ground(x*16,z*16)+(P.jz||0)*.55+1.05+bob-.65*reach;
@@ -114,7 +127,8 @@ export function cast(scene,ground,glowTex){
       }else root.position.set(x,ground(x*16,z*16)+1.03+bob,z);
       b.WingL.rotation.z=-flap*.51;
       b.WingR.rotation.z=flap*.51;
-      b.OwlHead.rotation.z=gentle?0:.13*Math.sin(t*1.72);
+      b.OwlHead.rotation.y=gentle?0:.28*Math.tanh(4*Math.sin(t*1.21));
+      b.OwlHead.rotation.z=gentle?0:.045*Math.sin(t*1.72);
     }
   }
   function halo(color){
@@ -146,5 +160,52 @@ export function cast(scene,ground,glowTex){
     }
     if(courier(f))show('quill',P,t,dt,gentle,true,G.quillFlight);
     else lastX=undefined;
+  };
+}
+
+// One small swatch for both coats. Generate once at load, with mipmaps so
+// individual guard hairs fade as the camera pulls back to the road.
+let coatMap;
+function coatTexture(){
+  if(coatMap)return coatMap;
+  const c=document.createElement('canvas');
+  c.width=c.height=256;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#afafaf';ctx.fillRect(0,0,256,256);
+  let seed=629;
+  const next=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  for(let i=0;i<4300;i++){
+    const x=next()*256,y=next()*256,l=3+next()*15;
+    const dx=next()*4-2+Math.sin(x*Math.PI/32)*3;
+    ctx.strokeStyle=i%3?'#fff9dc65':'#2c1c17aa';
+    ctx.lineWidth=.6+next();
+    for(let j=y+l>256?-256:0;j<=0;j+=256){
+      ctx.beginPath();ctx.moveTo(x,y+j);ctx.lineTo(x+dx,y+j+l);ctx.stroke();
+    }
+  }
+  coatMap=new T.CanvasTexture(c);
+  coatMap.wrapS=coatMap.wrapT=T.RepeatWrapping;
+  return coatMap;
+}
+function dress(o,id){
+  const mat=o.material;
+  if(id==='iven'){
+    mat.roughness=.59;mat.metalness=.18;
+    return;
+  }
+  mat.roughness=.89;
+  mat.customProgramCacheKey=()=>'keeper-fur-79';
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.coat={value:coatTexture()};
+    shader.vertexShader='varying vec3 furPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      furPos=position;
+    `);
+    shader.fragmentShader='uniform sampler2D coat; varying vec3 furPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 hair=vec2(furPos.x+furPos.z*.67,furPos.y-.36*furPos.z);
+      vec3 fleck=texture2D(coat,hair*4.).rgb;
+      diffuseColor.rgb*=.19+1.25*fleck;
+    `);
   };
 }
