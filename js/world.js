@@ -57,11 +57,12 @@ function fbm(x, y, s) { let v = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) {
 // north and uphill), moisture, and two slow noises that lay out the groves and the flower fields.
 export const BIOME = { SEA: 0, SHORE: 1, MEADOW: 2, FLOWER: 3, PINE: 4, AUTUMN: 5, BLOSSOM: 6, MARSH: 7, FROST: 8, FROZEN: 9, CRAG: 10, STEPPE: 11 };
 export const BIOME_NAMES = ['Open water', 'Shore', 'Meadow', 'Flower fields', 'Pinewood', 'Autumn grove', 'Blossom grove', 'Marsh', 'Frostfield', 'Frozen wood', 'Crags', 'Gold steppe'];
-function coreWorld(seed, floor) {
+function* coreWorld(seed, floor) {
   const N = 352;
   const tiles = new Uint8Array(N * N), biome = new Uint8Array(N * N), r = rng(seed), hf = new Float32Array(N * N), tf = new Float32Array(N * N), mf = new Float32Array(N * N);
   const sm = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    if (!i && !(j%8)) yield 1+Math.floor(4*j/N);
     // a warped island: bays and headlands instead of a round blob, with mountain ranges along the ridges of a second noise
     const wx = i + (fbm(i / 20 + 7, j / 20, seed + 21) - 0.5) * 24, wy = j + (fbm(i / 20, j / 20 + 3, seed + 22) - 0.5) * 24;
     const dx = i / N - 0.5, dy = j / N - 0.51, d = Math.sqrt(dx * dx + dy * dy) * 2;
@@ -86,13 +87,31 @@ function coreWorld(seed, floor) {
       for (let step = 0; step < 160; step++) { seen.add(y * N + x); let best = null, bh = 9;
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, m = Y * N + X; if (X < 2 || Y < 2 || X > N - 3 || Y > N - 3 || seen.has(m)) continue; const v = hf[m] + hash(X, Y, seed + 77) * 0.035; if (v < bh) { bh = v; best = [X, Y]; } }
         if (!best) break; [x, y] = best; const m = y * N + x; if (tiles[m] <= WATER) break; if (tiles[m] !== STONE) tiles[m] = step % 9 === 6 ? SHORE : WATER; } } }
-  { // how far each land tile is from water, for the marshes
-    const dW = new Int16Array(N * N).fill(-1); let q = []; for (let k = 0; k < N * N; k++) if (tiles[k] <= WATER) { dW[k] = 0; q.push(k); }
-    while (q.length) { const nq = []; for (const k of q) { const x = k % N, y = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const m = Y * N + X; if (dW[m] < 0) { dW[m] = dW[k] + 1; nq.push(m); } } } q = nq; }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, t = tiles[k], grove = fbm(i / 19 + 120, j / 19, seed + 61), fl = fbm(i / 14 + 160, j / 14, seed + 71);
-      biome[k] = t <= WATER ? BIOME.SEA : t === SHORE ? BIOME.SHORE : t === STONE ? BIOME.CRAG : t === SNOW ? (mf[k] > 0.53 ? BIOME.FROZEN : BIOME.FROST)
-        : t === FOREST ? (grove < 0.42 ? BIOME.AUTUMN : grove > 0.56 ? BIOME.BLOSSOM : BIOME.PINE)
-        : dW[k] <= 2 && mf[k] > 0.4 ? BIOME.MARSH : tf[k] > 0.6 && mf[k] < 0.4 ? BIOME.STEPPE : fl > 0.58 ? BIOME.FLOWER : BIOME.MEADOW; } }
+  // Marshes only use the first two rings. Check the twelve neighbours
+  // directly instead of flooding every tile and queuing each water cell.
+  yield 5;
+  // A three-cell ocean border guarantees every land lookup is in bounds.
+  const wet=k=>tiles[k]<=WATER;
+  const byWater=k=>wet(k-1)||wet(k+1)||wet(k-N)||wet(k+N)||
+    wet(k-2)||wet(k+2)||wet(k-2*N)||wet(k+2*N)||
+    wet(k-N-1)||wet(k-N+1)||wet(k+N-1)||wet(k+N+1);
+  for(let j=0;j<N;j++){
+    if(!(j%16))yield 5+Math.floor(2*j/N);
+    for(let i=0;i<N;i++){
+      const k=j*N+i,t=tiles[k];
+      if(t<=WATER)biome[k]=BIOME.SEA;
+      else if(t===SHORE)biome[k]=BIOME.SHORE;
+      else if(t===STONE)biome[k]=BIOME.CRAG;
+      else if(t===SNOW)biome[k]=mf[k]>.53?BIOME.FROZEN:BIOME.FROST;
+      else if(t===FOREST){
+        const grove=fbm(i/19+120,j/19,seed+61);
+        biome[k]=grove<.42?BIOME.AUTUMN:grove>.56?BIOME.BLOSSOM:BIOME.PINE;
+      }else if(mf[k]>.4&&byWater(k))biome[k]=BIOME.MARSH;
+      else if(tf[k]>.6&&mf[k]<.4)biome[k]=BIOME.STEPPE;
+      else biome[k]=fbm(i/14+160,j/14,seed+71)>.58?BIOME.FLOWER:BIOME.MEADOW;
+    }
+  }
+  yield 7;
   // spawn: the meadow tile nearest the middle that has open ground round it, well clear of the mountains and the water
   // and, for the city round it, land (or rock or a pond, which get built over) for 33 tiles every way
   const landish = k => tiles[k] > SHORE || (tiles[k] === WATER && hf[k] >= 0.235), cityLand = (i, j) => { let n = 0, m = 0; for (let b = -33; b <= 33; b += 3) for (let a = -33; a <= 33; a += 3) { const x = i + a, y = j + b; m++; if (x > 2 && y > 2 && x < N - 3 && y < N - 3 && landish(y * N + x)) n++; } return n / m; };
@@ -104,8 +123,13 @@ function coreWorld(seed, floor) {
       for (let b = -clear; b <= clear && ok; b += 3) for (let a = -clear; a <= clear; a += 3) { const q = tiles[(j + b) * N + i + a]; if (q === STONE || (q <= WATER && Math.abs(a) < 6 && Math.abs(b) < 6)) { ok = false; break; } }
       const d = (i - N / 2) ** 2 + (j - N * 0.56) ** 2; if (ok && d < best && (!need || cityLand(i, j) >= need)) { best = d; spawn = { x: i * T + 8, y: j * T + 8 }; }
     } }
-  const objects = [], grid = Array.from({ length: N * N }, () => []);
-  const add = o => { objects.push(o); grid[((o.y / T) | 0) * N + ((o.x / T) | 0)].push(o); return o; };
+  yield 8;
+  const objects = [], empty=Object.freeze([]), grid = new Array(N*N).fill(empty);
+  function bucket(k){
+    if(grid[k]===empty)grid[k]=[];
+    return grid[k];
+  }
+  const add = o => { objects.push(o); bucket(((o.y / T) | 0) * N + ((o.x / T) | 0)).push(o); return o; };
   add({ type: 'shrine', x: spawn.x, y: spawn.y - 4, r: 7, solid: true });
   add({ type: 'bell', x: spawn.x + 30, y: spawn.y - 10, r: 4, solid: true });
   add({ type: 'gate', x: spawn.x - 36, y: spawn.y - 12, r: 6, solid: true });
@@ -207,14 +231,75 @@ function coreWorld(seed, floor) {
     const goal = new Map(); for (const sc of city.streets) for (const sd of [-1, 1]) { const o = sd * (EXT + 3) - (sd < 0 ? 1 : 0); if (landT(si + sc - 1, sj + o)) goal.set((sj + o) * N + si + sc - 1, [0, sd, sc]); if (landT(si + o, sj + sc - 1)) goal.set((sj + sc - 1) * N + si + o, [1, sd, sc]); }
     const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], pave = (i, j) => { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = i + a, y = j + b, k = y * N + x; if (x < 3 || y < 3 || x > N - 4 || y > N - 4 || lot[k] === 2 || (road[k] && road[k] !== 4 && road[k] !== 1)) continue; if (tiles[k] === STONE || tiles[k] <= SHORE || tiles[k] === SNOW && false) { if (tiles[k] !== SHORE) { tiles[k] = GRASS; biome[k] = BIOME.MEADOW; } } road[k] = 3; lot[k] = lot[k] || 1; } };
     const step = k => { const t = tiles[k]; if (t === DEEP || (t === WATER && hf[k] < 0.2)) return 0; if (lot[k] === 2) return 0; return t === WATER ? 7 : t === STONE ? 5 : t === SHORE ? 2.2 : road[k] === 3 ? 0.5 : 1; };
-    const inCity = (i, j) => Math.max(Math.abs(i - si), Math.abs(j - sj)) <= EXT + 2, inHam = (i, j, H0) => hamlets.some(H => H !== H0 && Math.abs(i - H.i) <= HW + 1 && Math.abs(j - H.j) <= HH + 1);
+    // Rasterize the road exclusions once per search. Leave one lane
+    // open along the origin town and the city connection points.
+    const blocked=new Uint8Array(N*N);
+    function exclude(x,y,w,h){
+      for(let j=Math.max(0,y-h);j<=Math.min(N-1,y+h);j++)
+        blocked.fill(1,j*N+Math.max(0,x-w),j*N+Math.min(N,x+w+1));
+    }
+    // Reuse the route scratch space. Heap ties must retain the same
+    // ordering: a changed road moves resources referenced by old saves.
+    const dist=new Float32Array(N*N*4),from=new Int32Array(N*N*4);
+    const costs=[],states=[];
+    let length=0;
+    function push(cost,state){
+      let i=length++;
+      while(i){
+        const p=(i-1)>>1;
+        if(costs[p]<=cost)break;
+        costs[i]=costs[p];states[i]=states[p];i=p;
+      }
+      costs[i]=cost;states[i]=state;
+    }
+    function pop(){
+      const cost=costs[--length],state=states[length];
+      let i=0;
+      for(;;){
+        let c=2*i+1;
+        if(c>=length)break;
+        if(c+1<length&&costs[c+1]<costs[c])c++;
+        if(costs[c]>=cost)break;
+        costs[i]=costs[c];states[i]=states[c];i=c;
+      }
+      costs[i]=cost;states[i]=state;
+    }
+    let stage=8;
     for (const H of hamlets) { const toCity = Math.atan2(sj - H.j, si - H.i), west = Math.cos(toCity) < 0, s0 = H.j * N + H.i + (west ? -HW - 1 : HW + 1);
-      const dist = new Float32Array(N * N * 4).fill(1e9), from = new Int32Array(N * N * 4).fill(-1), heap = [[0, s0 * 4 + (west ? 2 : 0)]]; dist[heap[0][1]] = 0; let end = -1;
-      const push = v => { heap.push(v); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
-      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r2 = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r2 < heap.length && heap[r2][0] < heap[m][0]) m = r2; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
-      while (heap.length) { const [d, st] = pop(); if (d > dist[st]) continue; const k = st >> 2, dir = st & 3; if (goal.has(k)) { end = st; break; } const x = k % N, y = (k / N) | 0;
-        for (let nd = 0; nd < 4; nd++) { if (((nd + 2) & 3) === dir) continue; const X = x + DX[nd], Y = y + DY[nd]; if (X < 4 || Y < 4 || X > N - 6 || Y > N - 6) continue; const nk = Y * N + X; if ((inCity(X, Y) && !goal.has(nk)) || inHam(X, Y, H) || (Math.abs(X - H.i) <= HW && Math.abs(Y - H.j) <= HH)) continue;
-          const c0 = step(nk), c1 = step(nk + 1), c2 = step(nk + N); if (!c0 || !c1 || !c2) continue; const nd2 = d + Math.max(c0, c1, c2) + (nd !== dir ? 4 : 0), ns = nk * 4 + nd; if (nd2 < dist[ns]) { dist[ns] = nd2; from[ns] = st; push([nd2, ns]); } } }
+      yield ++stage;
+      blocked.fill(0);
+      exclude(si,sj,EXT+2,EXT+2);
+      for(const k of goal.keys())blocked[k]=0;
+      for(const town of hamlets){
+        const pad=town===H?0:1;
+        exclude(town.i,town.j,HW+pad,HH+pad);
+      }
+      dist.fill(1e9);from.fill(-1);
+      length=0;
+      const first=s0*4+(west?2:0);
+      push(0,first);dist[first]=0;
+      let end=-1,pops=0;
+      while (length) {
+        if(++pops%768===0)yield stage;
+        const d=costs[0],st=states[0];pop();
+        if(d>dist[st])continue;
+        const k=st>>2,dir=st&3;
+        if(goal.has(k)){end=st;break}
+        const x=k%N,y=(k/N)|0;
+        for(let nd=0;nd<4;nd++){
+          if(((nd+2)&3)===dir)continue;
+          const X=x+DX[nd],Y=y+DY[nd];
+          if(X<4||Y<4||X>N-6||Y>N-6)continue;
+          const nk=Y*N+X;
+          if(blocked[nk])continue;
+          const c0=step(nk),c1=step(nk+1),c2=step(nk+N);
+          if(!c0||!c1||!c2)continue;
+          const nd2=d+Math.max(c0,c1,c2)+(nd!==dir?4:0),ns=nk*4+nd;
+          if(nd2<dist[ns]){
+            dist[ns]=nd2;from[ns]=st;push(nd2,ns);
+          }
+        }
+      }
       if (end < 0) continue; H.road = []; const g = goal.get(end >> 2);
       for (let st = end; st >= 0; st = from[st]) { const k = st >> 2; H.road.push(k); pave(k % N, (k / N) | 0); }
       { const [vert, sd, sc] = g; for (let o = EXT + 1; o <= EXT + 3; o++) for (const a of [-1, 0]) { const i = vert ? si + sd * o - (sd < 0 ? 1 : 0) * 0 : si + sc + a, j = vert ? sj + sc + a : sj + sd * o; if (landT(i, j) || tiles[j * N + i] === SHORE) { road[j * N + i] = 3; lot[j * N + i] = lot[j * N + i] || 1; } } } // through the city's outer sidewalk to the street
@@ -225,6 +310,7 @@ function coreWorld(seed, floor) {
   const ash = floor === 2;
   const TREE = [0, 0, 0.04, 0.006, 0.22, 0.17, 0.13, 0.05, 0.07, 0.24, 0.012, 0.012], BUSH = [0, 0, 0.04, 0.05, 0.05, 0.05, 0.04, 0.07, 0, 0.01, 0, 0.02], ROCK = [0, 0.04, 0.02, 0.01, 0.01, 0.012, 0.01, 0.015, 0.05, 0.02, 0.2, 0.06];
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+    if(i===1&&!(j%16))yield 13;
     const t = tiles[j * N + i], bm = biome[j * N + i], x = i * T + 3 + r() * 10, y = j * T + 4 + r() * 10, p2 = r();
     // things stand in groves and outcrops with open ground between, not sprinkled evenly
     const grove = (Math.sin(i * 0.23 + 1.7) * Math.cos(j * 0.19 - 0.6) + Math.sin(i * 0.09 - j * 0.13 + 2.2)) * 0.5, p = r() / (grove > 0.25 ? 1.15 : grove > -0.2 ? 0.5 : 0.14);
@@ -248,6 +334,7 @@ function coreWorld(seed, floor) {
   // hidden caches: six small chests off the beaten track, on fixed spots so they never move
   const land = (x, y) => { for (const [a, b] of [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]]) { const i = ((x + a) / T) | 0, j = ((y + b) / T) | 0; if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) return false; const t = tiles[j * N + i]; if (t <= SHORE) return false; } return true; };
   for (let k = 0, n = 0; k < 14 && n < 6; k++) { let done = false; for (let d = (k < 6 ? 360 : 300) + (k % 3) * 150; d < 950 && !done; d += 22) { const an = k / 6 * Math.PI * 2 + 0.55 + (k < 6 ? 0 : 0.52) + d * 0.004, x = Math.round(spawn.x + Math.cos(an) * d), y = Math.round(spawn.y + Math.sin(an) * d * 0.85); if (land(x, y) && (!trial || Math.hypot(x - trial.x, y - trial.y) > 110)) { for (const o of objects) if (Math.hypot(o.x - x, o.y - y) < 14) { o.gone = true; o.solid = false; o.cleared = true; } add({ type: 'cache', x, y, r: 4, solid: true, id: n++ }); done = true; } } }
+  yield 14;
   // the tidy-up, after everything is placed (it draws no random numbers, so the island stays the same for everyone):
   // nothing wild grows through a parked car, a lamp post, a stall, a bench or a wall, no two trunks share a spot, and
   // kerbside furniture keeps a hand's width clear of the cars parked beside it
@@ -255,7 +342,7 @@ function coreWorld(seed, floor) {
   { const WILD = { tree: 1, rock: 1, bush: 1 }, HARD = { lamppost: 13, tlight: 13, furn: 15, stall: 30, shrine: 22, bell: 16, gate: 26, qboard: 16, well: 18, cache: 13, pillar: 10 }, KERB = { lamppost: 1, tlight: 1, furn: 1 };
     const drop = (o, why) => { o.gone = true; o.solid = false; o.cleared = true; tidy[why]++; };
     const around = (o, rad, fn) => { const i0 = (o.x / T) | 0, j0 = (o.y / T) | 0, c = Math.ceil(rad / T) + 1; for (let j = Math.max(0, j0 - c); j <= Math.min(N - 1, j0 + c); j++) for (let i = Math.max(0, i0 - c); i <= Math.min(N - 1, i0 + c); i++) for (const q of grid[j * N + i].slice()) if (q !== o && !q.gone) fn(q); };
-    const move = (o, x, y) => { const a = grid[((o.y / T) | 0) * N + ((o.x / T) | 0)], k = a.indexOf(o); if (k >= 0) a.splice(k, 1); o.x = x; o.y = y; grid[((y / T) | 0) * N + ((x / T) | 0)].push(o); };
+    const move = (o, x, y) => { const a = grid[((o.y / T) | 0) * N + ((o.x / T) | 0)], k = a.indexOf(o); if (k >= 0) a.splice(k, 1); o.x = x; o.y = y; bucket(((y / T) | 0) * N + ((x / T) | 0)).push(o); };
     for (const o of objects.slice()) { if (o.gone) continue;
       if (o.type === 'car') { const c = Math.cos(o.yaw || 0), s2 = Math.sin(o.yaw || 0); // a car is a box: long along its heading (yaw 0 faces +y)
         around(o, 34, q => { const dx = q.x - o.x, dy = q.y - o.y, al = dx * s2 + dy * c, ac = dx * c - dy * s2; if (Math.abs(al) > 27 || Math.abs(ac) > 25) return;
@@ -363,8 +450,33 @@ function fuelSite(path,tiles,road,lot){
 
 // Keep the original random stream, object IDs and save coordinates intact.
 // 498 is the closest whole-tile side length to 352 × sqrt(2).
-export function genWorld(seed, floor = 1) {
-  const old = coreWorld(seed,floor), width = 352;
+// Travel still needs a complete world in the current turn. Startup consumes
+// exactly the same generator but can return control to the browser between
+// batches, without copying a second world across a worker boundary.
+export function genWorld(seed,floor=1){
+  const build=worldSteps(seed,floor);
+  let next;
+  do next=build.next();while(!next.done);
+  return next.value;
+}
+
+export async function openingWorld(seed,floor,pause){
+  const build=worldSteps(seed,floor);
+  let start=performance.now();
+  for(;;){
+    const next=build.next();
+    if(next.done)return next.value;
+    if(performance.now()-start>=10){
+      await pause(next.value);
+      start=performance.now();
+    }
+  }
+}
+
+function* worldSteps(seed,floor){
+  const old = yield* coreWorld(seed,floor);
+  yield 15;
+  const width = 352;
   const widen = src => {
     const dst = new Uint8Array(N*N);
     for(let y=0;y<width;y++) dst.set(src.subarray(y*width,(y+1)*width),y*N);
@@ -395,6 +507,7 @@ export function genWorld(seed, floor = 1) {
   ].map(([i,j,name,b,color,note],id)=>({i,j,name,b,color,note,id}));
   const high = floor===2;
   for(let j=4;j<N-4;j++) for(let i=j<width?width:4;i<N-4;i++){
+    if(i===(j<width?width:4)&&!(j%8))yield 15+Math.floor(j*3/N);
     let best=Infinity, zone;
     for(const q of coast){
       const d=((i-q.i)/67)**2+((j-q.j)/70)**2;
@@ -413,6 +526,7 @@ export function genWorld(seed, floor = 1) {
       b===B.FROST ? SNOW : grove>.53 ? FOREST : GRASS;
     tiles[k]=t;biome[k]=t===STONE?B.CRAG:t===WATER?B.SEA:b;
   }
+  yield 18;
   // Wind the highway along the headlands. Its raised shoulders bridge channels.
   const coastRoads=[];
   function link(a,b,approach=0) {
@@ -476,6 +590,7 @@ export function genWorld(seed, floor = 1) {
       add({type:'tree',x,y,r:4,solid:true,hp:4,max:4,v,kind,oak:kind!=='pine',snowy,ember:high,charred:high&&kind==='pine'});
     }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
   }
+  yield 19;
   const sites=floor===1?buildSites({town,coast,grid,tiles,road,lot},N,T,add):[];
   // Extend the paved walk behind the curb fixtures up to the shop fronts.
   // Do this after placement so terrain, lots and loot stay deterministic.
@@ -589,7 +704,14 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v
 export function renderMinimap(w) {
   const c = canvas(N, N), x = c.getContext('2d');
   const TC = tileColors(w.floor);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { x.fillStyle = TC[w.tiles[j * N + i]][0]; x.fillRect(i, j, 1, 1); }
+  // One upload instead of ~248k fillStyle switches and draw calls.
+  const colors=TC.map(([hex])=>parseInt(hex.slice(1),16));
+  const image=x.createImageData(N,N),rgba=image.data;
+  for(let k=0;k<w.tiles.length;k++){
+    const rgb=colors[w.tiles[k]],i=k*4;
+    rgba[i]=rgb>>>16;rgba[i+1]=(rgb>>>8)&255;rgba[i+2]=rgb&255;rgba[i+3]=255;
+  }
+  x.putImageData(image,0,0);
   x.fillStyle = w.floor === 2 ? 'rgba(20,14,16,.6)' : 'rgba(20,60,50,.55)';
   for (const o of w.objects) if (o.type === 'tree') x.fillRect((o.x / T) | 0, (o.y / T) | 0, 1, 1);
   return c;

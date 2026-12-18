@@ -46,9 +46,32 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     assert.equal(street.key,'college-paving');
     assert.ok(street.visible>0&&street.visible<street.triangles);
     const overlay=await p.addStyleTag({content:'body > :not(#gl){visibility:hidden!important}'});
+    await p.evaluate(()=>{
+      __game.P.stats.kon.own.umbrella=true;
+      __game.G3.clock.rain=true;
+    });
+    await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.root.getObjectByName('Bound rainshade'));
+    const shades=await p.evaluate(async()=>{
+      const {rainshade}=await import('./js/r3d/raincraft.js');
+      const hero=__r3.chars.get(__game.P).ch.root.getObjectByName('Bound rainshade');
+      const npc=rainshade(0x982f42);
+      const {palmWorld}=await import('./js/r3d/grip.js');
+      const actor=__r3.chars.get(__game.P).ch;
+      for(let i=0;i<12;i++){
+        await new Promise(requestAnimationFrame);
+        const grip=hero.children[1].localToWorld(hero.position.clone().set(0,-.85,0));
+        if(grip.distanceTo(palmWorld(actor.bones['DEF-handL'],grip.clone()))>.001)
+          throw Error('Rainshade slipped from glove');
+      }
+      return hero.children.every((m,i)=>m.geometry===npc.children[i].geometry&&
+        m.geometry.attributes.normal.array.every(Number.isFinite))&&hero.children[0].material.transparent&&
+        !npc.children[0].material.transparent;
+    });
+    assert.ok(shades);
     await p.waitForTimeout(700);
     await p.screenshot({path:'/tmp/lanework-day.png'});
-    await p.evaluate(()=>{__game.G3.clock.t=.81});
+    await p.evaluate(()=>{__game.P.stats.kon.own.umbrella=false;__game.G3.clock.t=.81});
+    await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.root.getObjectByName('Bound rainshade'));
     await p.waitForTimeout(2300);
     await p.screenshot({path:'/tmp/lanework-night.png'});
     await overlay.evaluate(o=>o.remove());

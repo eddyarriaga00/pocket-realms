@@ -65,6 +65,7 @@ export function memories(f){
   const m=f.seen;
   if(!m)return '';
   const notes=[
+    m.larch&&(m.larch==='pitch'?'Elias showed me where the larch keeps its spare glue.':'I made a rubbing of the split larch.'),
     m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':'I lifted the wire without breaking the trail.'),
     f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
     m.measure&&'Elias measured twelve winters on the red post.',
@@ -82,7 +83,7 @@ export function memories(f){
     f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'
   ].filter(Boolean);
-  return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+(m.snare?harePlate(m.snare==='track'):'')+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';
+  return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+(m.snare?harePlate(m.snare==='track'):'')+(m.larch?larchPlate(m.larch==='pitch'):'')+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';
 }
 
 // A pocket field guide in two inks. Its plate records the route chosen at
@@ -115,5 +116,34 @@ function harePlate(tracked){
     <figcaption>Snow hare · ${tracked?'By the lamp':'East verge'}</figcaption>
     <p>${tracked?'Two long prints, two small ones. The long ones land ahead. I followed them to the lamp. Only my boots left black ice.':'It made for the grass. Its ears turned back toward the cottage before I heard a thing.'}</p>
     <p class="keeperHand">“If you lose the trail, look where it was listening.” — Elias</p>
+  </figure>`;
+}
+
+// A second notebook plate. Either drawing can be read without colour.
+function larchPlate(learned){
+  const answer='The hard drops soften by the fire. Elias used a spoonful to seal the hole over my bed.';
+  const bark=Array.from({length:11},(_,i)=>{
+    const x=87+i*13,y=77+i*7%24;
+    return '<path d="M'+x+' '+y+'l-3 19 4 10-6 '+(22+i%3*8)+'"/>';
+  }).join('');
+  const rings=Array.from({length:8},(_,i)=>'<ellipse cx="153" cy="58" rx="'+(8+i*9)+'" ry="'+(3+i*3)+'"/>').join('');
+  return `<figure class="larchPlate" data-answer="${answer}">
+    <figcaption>Field study · Split larch</figcaption>
+    <svg viewBox="0 0 320 190" role="img" aria-label="A ringed stump. Flat shelves grow on the left. Round drops cling to a cut on the right.">
+      <g fill="none" stroke="#643721" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M21 165Q83 157 78 58L227 58Q217 142 277 156L216 151 184 170 126 155 83 172 97 148Z" fill="#bb8052" stroke-width="3"/>
+        <ellipse cx="153" cy="58" rx="75" ry="28" fill="#edc281" stroke-width="3"/>
+        ${rings}${bark}
+        <path d="M214 44L164 59 226 55M104 148l14-18-5-22M149 156l7-18-1-30M126 152l8-28" stroke-width="3"/>
+        <path d="M89 95Q70 77 39 98Q41 122 89 104ZM93 119Q62 108 45 130Q58 146 93 128Z" fill="#eab070" stroke-width="2"/>
+        <path d="M40 98q11 8 48 1M46 130q23 7 46-7M39 98L22 70V50M227 111l49-15V63" stroke-width="2"/>
+        <path d="M206 77q-28 41-8 44t8-44M222 98q-20 33-3 35t3-35M191 122q-18 25-4 26t4-26" fill="#eb8e19" stroke-width="2.4"/>
+        <path d="M198 104l-2 8M215 122v4" stroke="#fff0ba" stroke-width="4"/>
+      </g>
+      <g font-family="Georgia,serif" font-size="19" fill="#50291b"><text x="6" y="42">Shelf</text><text x="260" y="55">Drops</text></g>
+    </svg>
+    <p class="keeperHand">“Rain tonight. Which bit would you use to mend the roof?” — Elias</p>
+    ${learned?'':'<div class="samples"><button data-larch="bracket">Shelf fungus</button><button data-larch="pitch">Hard drops</button></div>'}
+    <p tabindex="-1" role="status">${learned?answer:''}</p>
   </figure>`;
 }

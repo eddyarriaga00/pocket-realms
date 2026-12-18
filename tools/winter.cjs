@@ -36,6 +36,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
      return goal;
     });
     console.log(a.title,a.verb);
+    if(a.site==='spring'&&n===1||a.site==='chimes'&&n===2||a.site==='loom'&&n===3)await shot(a.site);
     if(a.cut){
       for(let j=0;j<9 && (await state()).step===w.step && (await state()).active;j++){
         await p.tap('#bAtk');await p.waitForTimeout(325);
@@ -51,7 +52,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
            assert.equal((await state()).beat,1);
          }
          await p.waitForFunction(s=>document.querySelector('#bUse').ariaLabel.includes(s),a.verb+' · '+(i+1));
+         const prior=a.site==='loom'?await p.evaluate(()=>__r3.scene.getObjectByName('Shuttle').position.x):0;
          await tap(input);
+         if(a.site==='chimes'){
+           await p.waitForFunction(i=>__r3.scene.getObjectByName('Chime'+i)?.material.emissiveIntensity>.09,input,{timeout:1800});
+         }
+         if(a.site==='loom'){
+           await p.waitForFunction(x=>Math.abs(__r3.scene.getObjectByName('Shuttle').position.x-x)<.001,
+             -prior,{timeout:2000});
+         }
         }
       }else await tap(0);
     }

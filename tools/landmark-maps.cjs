@@ -51,6 +51,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
               if(mesh.material.map!==oak||!mesh.geometry.attributes.uv)throw Error('Incorrect oak on '+id);
               count++;
             });
+            // Each new frame uses two timber batches. Verify the moving
+            // assemblies and stone projection independently of batch count.
+            const required={chimes:['Chime0','Chime1','Chime2'],loom:['SunCloth','Shuttle'],
+              spring:['SpringCurb','SpringArch','SpringWater'],still:['CopperWorm']};
+            for(const name of required[id]||[]){
+              const part=objects[i].getObjectByName(name);
+              if(!part?.geometry.attributes.color||!part.material.vertexColors)throw Error('Missing pigment '+name);
+              if((name==='SpringArch'||name==='SpringCurb')&&part.material.map!==swatch('ashlar'))
+                throw Error('Missing ashlar on '+name);
+            }
             coverage[id]=count;
           });
         }
@@ -62,8 +72,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     assert.deepEqual(errors,[]);
     assert.match(result.src,/oak\.webp$/);
     assert.deepEqual(result.kept,[null,1,0,2]);
-    assert.deepEqual(result.coverage,{cottage:5,beacon:2,post:2,oath:3,still:3,spring:0,
-      resin:2,chimes:3,loom:3,college:3,arlen:3,infirmary:3,font:2});
+    assert.deepEqual(result.coverage,{cottage:5,beacon:2,post:2,oath:3,still:2,spring:0,
+      resin:2,chimes:2,loom:2,college:3,arlen:3,infirmary:3,font:2});
     assert.equal(result.png,0,'Decoded embedded PNG despite runtime surface replacement');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

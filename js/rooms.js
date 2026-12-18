@@ -274,7 +274,7 @@ export function initRooms(api) {
   function speak(a){
     if(!household().some(b=>b.k===a.k&&b.sub===a.sub))return;
     interact(cur,P.stats.lostForest,a);
-    const sound={goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',replyPull:'answerCord'};
+    const sound={peel:cur.house.mem.peel===2?'rind':'season',goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',replyPull:'answerCord'};
     sfx(sound[a.job]||(a.job?'page':'ui'));save(true);
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);

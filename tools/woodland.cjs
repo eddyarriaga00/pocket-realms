@@ -13,10 +13,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('Glazed posy'));
     const data=await p.evaluate(async()=>{
-      const names=['Glazed posy','Mossy roots','Shield fern','Winter stars'];
+      const names=['Glazed posy','Mossy roots','Shield fern','Winter stars','Beech spur','Wood sedge','Windfall'];
       const meshes=names.map(n=>__r3.scene.getObjectByName(n));
       const count=meshes.map(m=>m.count);
-      const faces=meshes.reduce((n,m)=>n+m.count*m.geometry.index.count/3,0);
+      const triangles=m=>m.count*m.geometry.index.count/3;
+      const original=meshes.slice(0,4).reduce((n,m)=>n+triangles(m),0);
+      const faces=meshes.reduce((n,m)=>n+triangles(m),0);
       const wind=meshes.map(m=>Math.max(...m.geometry.attributes.bend.array));
       const sample=[];
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -32,14 +34,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         times.sort((a,b)=>a-b);
         sample.push({show,median:Math.round(times[17]),max:Math.round(times.at(-1))});
       }
-      return {faces,count,wind,sample,materials:new Set(meshes.map(m=>m.material)).size};
+      return {faces,original,count,wind,sample,materials:new Set(meshes.map(m=>m.material)).size};
     });
     console.log(JSON.stringify(data));
-    assert.deepEqual(data.count,[2,8,12,12]);
+    assert.deepEqual(data.count.slice(0,5),[2,8,12,12,8]);
+    assert.ok(data.count[5]>=54&&data.count[5]<=61);
+    assert.equal(data.count[6],8);
+    assert.equal(data.wind[6],0);
+    assert.equal(data.wind[4],0);
+    assert.ok(data.wind[5]>.5);
     assert.equal(data.wind[1],0);
     assert.ok(data.wind[0]>.8&&data.wind[2]>.5);
     assert.equal(data.materials,1);
-    assert.ok(data.faces<24000);
+    // Combined bank budget including the eight exposed root clusters.
+    assert.ok(data.original<24000);
+    assert.ok(data.faces<44000);
     assert.deepEqual(errors,[]);
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

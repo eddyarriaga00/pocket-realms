@@ -1,3 +1,4 @@
+import {palmWorld} from './grip.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -13,6 +14,7 @@ function keeperKit(g,kit,x,y,z){
       if(!g.userData.disposed)o.material=new T.MeshLambertMaterial({vertexColors:true});
     });
     if(g.userData.disposed)return;
+    if(kit==='supper')g.userData.dressTable?.(scene);
     scene.name='Keeper '+kit;
     scene.position.set(x,y,z);
     g.add(scene);
@@ -42,6 +44,108 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       temp.updateMatrix();mesh.setMatrixAt(i,temp.matrix);mesh.setColorAt(i,color.set(c));
     });
     mesh.receiveShadow=true;g.add(mesh);return mesh;
+  }
+  // Give each place setting its own pivot. A late download can replace
+  // the clay without resetting a swap or leaving the garnish on the table.
+  function setSupper(x,h,z){
+    rod(x,h+.014,z,.455,.028,edge);
+    const board=new T.Group();
+    board.name='Ash turntable';board.position.set(x,h,z);g.add(board);
+    const base=batch([[0,.057,0,.738,.064,.738,oak],[0,.066,0,.742,.017,.742,brass],
+      [0,.126,0,.064,.077,.064,brass],
+      ...[-1,1].flatMap(s=>[[s*.327,.169,s*.432,.079,.16,.079,honey],
+        [s*.327,.25,s*.432,.068,.007,.068,edge],[-s*.327,.107,s*.432,.058,.027,.058,brass]])
+    ],shapes.cylinder(1,1,1,32),new T.MeshLambertMaterial());
+    board.add(base);
+    const dishes=[];
+    for(const side of [-1,1]){
+      const holder=new T.Group(),mended=side<0;
+      holder.name=mended?'Cracked bowl':'Good bowl';board.add(holder);
+      holder.position.set(0,.089,side*.49);
+      const clay=batch([
+        [0,.041,0,.155,.082,.155,0x366375],
+        [0,.107,0,.223,.067,.223,mended?0xb35e37:0x217a91],
+        [0,.139,0,.227,.013,.227,ivory],
+        [0,.146,0,.201,.006,.201,0xb4541e]
+      ],shapes.cylinder(1,1,1,16),new T.MeshLambertMaterial());
+      holder.add(clay);
+      if(mended)clay.add(batch([
+        [.215,.149,0,.036,.011,.018,edge],
+        [.223,.11,0,.015,.074,.015,edge]
+      ],shapes.box(1,1,1),new T.MeshLambertMaterial()));
+      const peel=batch([0,1,2].map(i=>[(i-1)*.08,.159,.057*Math.cos(i*3),.061,.013,.032,0xffab22,0,i]),
+        shapes.box(1,1,1),new T.MeshLambertMaterial());
+      peel.name='peel';holder.add(peel);
+      dishes.push({holder,clay,side,peel,asset:mended?'Mended':'Whole'});
+    }
+    g.userData.dressTable=scene=>{
+      const top=scene.getObjectByName('ServingBoard');
+      if(top){board.add(top);base.visible=false}
+      for(const dish of dishes){
+        const model=scene.getObjectByName(dish.asset);
+        if(model){dish.holder.add(model);dish.clay.visible=false}
+      }
+    };
+    let phase=L.house?.mem.goodBowl?1:0;
+    g.userData.bowlTick=(dt,mem,gentle)=>{
+      const target=mem.goodBowl?1:0;
+      phase=gentle||!target?target:Math.min(1,phase+dt/.62);
+      const u=phase*phase*(3-2*phase);
+      board.rotation.y=Math.PI*u;
+      for(const {holder,side,peel} of dishes){
+        // Once the board stops, turn the mended lip away from the child.
+        holder.rotation.y=-.64-(side<0?1.14*T.MathUtils.smoothstep(phase,.78,1):0);
+        peel.visible=mem.peel===3;
+      }
+    };
+    g.userData.bowlTick(0,L.house?.mem||{},true);
+  }
+  // The trivet sits on the east end of the supper bench, between the
+  // pitcher and fruit. One rigid spoon pivots inside the broth.
+  function cookpot(x,y,z){
+    box(x-.04,y-.028,z,.62,.073,.62,oak);
+    rod(x,y+.019,z,.233,.038,bronze);
+    rod(x,y+.101,z,.216,.156,0x382a29);
+    rod(x,y+.18,z,.233,.034,0x885732);
+    rod(x,y+.199,z,.203,.009,0xa14816);
+    for(const side of [-1,1]){
+      box(x,y+.14,z+side*.237,.105,.035,.085,bronze);
+      for(let i=0;i<3;i++){
+        const a=i*2.4+side;
+        box(x+.166*Math.cos(a),y+.205,z+.166*Math.sin(a),.045,.016,.032,
+          side<0?0xf8b342:0x71843a,a);
+      }
+    }
+    const spoon=batch([
+      [0,.196,0,.027,.386,.028,0xbd773c],
+      [0,.368,0,.038,.095,.038,0x784127],
+      [0,.337,0,.04,.014,.04,brass],
+      [0,.404,0,.04,.011,.04,brass],
+      [0,0,0,.087,.038,.078,0x88421c],
+      [0,.009,0,.066,.026,.06,0xda8127]
+    ],shapes.cylinder(1,1,1,10),new T.MeshLambertMaterial());
+    spoon.name='Rowan ladle';
+    const bowl=new T.Vector3(x,y+.194,z),hand=new T.Vector3(),axis=new T.Vector3(0,1,0);
+    const direction=new T.Vector3(),rest=new T.Vector3(.135,.24,.061);
+    g.userData.broth=bowl;
+    let mix=0,phase=0;
+    spoon.position.copy(bowl);
+    spoon.quaternion.setFromUnitVectors(axis,direction.copy(rest).normalize());
+    g.userData.stirTick=(dt,ch,gentle)=>{
+      const using=ch?.task==='ladle'&&ch.workBlend>.8;
+      if(using){
+        palmWorld(ch.bones['DEF-handR'],hand).sub(g.position);
+        phase=gentle?0:ch.workTime*3;
+      }
+      const held=using&&hand.distanceToSquared(bowl)<.162&&hand.y>bowl.y+.05;
+      mix=T.MathUtils.clamp(mix+(held?1:-1)*dt*7,0,1);
+      spoon.position.copy(bowl);
+      spoon.position.x+=mix*.074*Math.cos(phase);
+      spoon.position.z+=mix*.074*Math.sin(phase);
+      direction.subVectors(hand,spoon.position).lerp(rest,1-mix);
+      spoon.quaternion.setFromUnitVectors(axis,direction.normalize());
+      spoon.userData.held=mix===1;
+    };
   }
   function candle(x,y,z){
     rod(x,y+.024,z,.105,.048,brass);rod(x,y+.149,z,.056,.226,ivory);
@@ -181,13 +285,16 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         shapes.box(1,1,1),new T.MeshLambertMaterial());
       spring.name='Window catch';spring.frustumCulled=false;
       const left=new T.Vector3(),right=new T.Vector3();
+      const span=new T.Vector3(),across=new T.Vector3(1,0,0);
       g.userData.repairTick=bones=>{
         spring.visible=!!bones;
         if(!bones)return;
-        bones['DEF-handL'].getWorldPosition(left);
-        bones['DEF-handR'].getWorldPosition(right);
+        palmWorld(bones['DEF-handL'],left);
+        palmWorld(bones['DEF-handR'],right);
         spring.position.lerpVectors(left,right,.5).sub(g.position);
-        spring.rotation.z=Math.atan2(left.y-right.y,left.x-right.x);
+        span.subVectors(left,right);
+        spring.scale.x=T.MathUtils.clamp(span.length()/.217,.83,1.65);
+        spring.quaternion.setFromUnitVectors(across,span.normalize());
       };
       box(x,.485,z,w-.06,.115,d-.05,accent);
       for(const s of [-1,1])box(x+s*.52,.7,z-.32,.103,1.09,.105,oak);
@@ -335,29 +442,48 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       bench(x,z,w,d,h);
       candle(x-w*.35,h,z-d*.24);
       if(id==='brew'){
+        if(cottage&&L.house?.people.some(a=>a.name==='Elias')&&!L.house.alarm){
+          // The corked sample lives at the near corner. Lift the whole
+          // assembly by its neck and return it before the route advances.
+          const vial=batch([
+            [0,-.056,0,.075,.134,.075,0x326a65],[0,-.094,0,.077,.018,.077,brass],
+            [0,.027,0,.042,.078,.042,0x438b78],[0,.059,0,.052,.018,.052,brass],
+            [0,.084,0,.035,.037,.035,honey]
+          ],shapes.cylinder(1,1,1,10),new T.MeshLambertMaterial());
+          vial.name='Bitter root sample';
+          const shelf=new T.Vector3(x-w/2+.105,h+.123,z-.23);
+          const grip=shelf.clone();
+          vial.position.copy(shelf);
+          let carry=0;
+          g.userData.vialTick=(dt,ch,a)=>{
+            const holding=a?.work==='inspectVial'&&a.wait>.28&&ch?.task==='inspectVial'&&ch.workBlend>.88&&!a.talking;
+            if(holding)palmWorld(ch.bones['DEF-handL'],grip).sub(g.position);
+            carry=T.MathUtils.clamp(carry+(holding?1:-1)*dt*6,0,1);
+            vial.position.lerpVectors(shelf,grip,carry);
+            vial.rotation.z=-.22*carry*(ch?.vialLift||0);
+            vial.userData.held=carry===1;
+          };
+        }
         for(let j=0;j<6;j++)bottle(x-.51+j*.284,h,z-.148,inks[j%5],.28+(j%3)*.103);
         rod(x,h+.08,z+.206,.195,.16,0xc6b39c);
       }else if(id==='supper'){
-        if(cottage&&!L.alone&&!L.house?.recovery)keeperKit(g,'supper',x,h,z);
-        for(const s of L.alone?[1]:[-1,1])for(const a of wash?[-1,0,1]:[0]){
-          const u=x+a*.97,v=z+s*.49;
-          rod(u,h+.05,v,.233,.095,ivory);rod(u,h+.103,v,.18,.022,0xcb662c);
-          rod(u+.318,h+.116,v,.074,.225,brass);
-          if(cottage){
-            rod(u-.284,h+.024,v,.062,.027,bronze);
-            box(u-.438,h+.022,v,.246,.025,.034,honey);
-            if(s<0){
-              const chip=batch([
-                [.193,.101,.056,.069,.012,.014,edge,0,-.48],
-                [.226,.073,.069,.016,.065,.017,edge,.15],
-                [.216,.034,.074,.014,.033,.014,edge,-.47]
-              ],shapes.box(1,1,1),new T.MeshLambertMaterial());
-              chip.name='Cracked bowl';chip.position.set(u,h,v);
-              g.userData.bowl={chip,far:v,near:z+.49};
+        if(cottage&&!L.alone&&!L.house?.recovery){
+          keeperKit(g,'supper',x,h,z);
+          cookpot(x+1.655,h+.016,z+.09);
+        }
+        if(cottage&&!L.alone)setSupper(x,h,z);
+        else{
+          for(const s of L.alone?[1]:[-1,1])for(const a of wash?[-1,0,1]:[0]){
+            const u=x+a*.97,v=z+s*.49;
+            rod(u,h+.05,v,.233,.095,ivory);rod(u,h+.103,v,.18,.022,0xcb662c);
+            rod(u+.318,h+.116,v,.074,.225,brass);
+            if(cottage){
+              rod(u-.284,h+.024,v,.062,.027,bronze);
+              box(u-.438,h+.022,v,.246,.025,.034,honey);
             }
           }
+          rod(x,h+.14,z,.199,.28,0x61322c);rod(x,h+.32,z,.105,.142,honey);
         }
-        rod(x,h+.14,z,.199,.28,0x61322c);rod(x,h+.32,z,.105,.142,honey);
       }else{
         for(const s of [-1,1]){
           box(x+.269*s,h+.053,z,.54,.079,.716,0x582139);
@@ -432,7 +558,17 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     spool.push([9.68,.838,7.95,.37,.018,.026,0xed2740,0,-.51]);
     keepsake('thread',spool,true);
     keepsake('peel',Array.from({length:7},(_,i)=>[10.98+.105*Math.cos(i),.862,5.21+.105*Math.sin(i),.108,.067,.073,0xff952c,0,-i]),true);
-    keepsake('peel',[-1,1].flatMap(s=>[0,1,2].map(i=>[4.02+i*.08,.947,5.04+s*.49+Math.sin(i*3.7)*.06,.064,.028,.092,0xffb22f])));
+    const curl=new T.CatmullRomCurve3(Array.from({length:17},(_,i)=>
+      new T.Vector3(.038*Math.sin(i*.57),.011*i,.036*(1-Math.cos(i*.57)))));
+    const rind=new T.Mesh(new T.TubeGeometry(curl,24,.014,6),new T.MeshLambertMaterial({color:0xff9622}));
+    rind.name='Orange curl';rind.visible=false;g.add(rind);
+    g.userData.rindTick=hand=>{
+      rind.visible=!!hand;
+      if(hand){
+        palmWorld(hand,rind.position).sub(g.position);
+        hand.getWorldQuaternion(rind.quaternion);
+      }
+    };
   }
   if(L.chapter==='keeperHome'&&!L.alone){
     escapeWindow(g,canvasTex);
@@ -543,7 +679,7 @@ function keeperWard(g,canvasTex){
   }
   const turn=new T.Quaternion().setFromUnitVectors(normal,axis);
   function strand(hand,side,t){
-    hand.getWorldPosition(origin).sub(g.position);
+    palmWorld(hand,origin).sub(g.position);
     dest.set(6.94+side*.71,.072,4.32+side*.29);
     prev.copy(origin);
     obj.scale.set(1,1,1);
@@ -656,8 +792,14 @@ function escapeWindow(g,canvasTex){
     latch.rotation.z=pane.rotation.y;
     cord.visible=!!((h?.drill||h?.alarm&&h.mem.thread===3)&&hero&&keeper);
     if(!cord.visible)return;
-    hero.getWorldPosition(start).sub(g.position);
-    keeper.getWorldPosition(end).sub(g.position);
+    if(h.drill){
+      palmWorld(hero,start).sub(g.position);
+      palmWorld(keeper,end).sub(g.position);
+    }else{
+      // The final binding passes around both wrists, leaving hands free.
+      hero.getWorldPosition(start).sub(g.position);
+      keeper.getWorldPosition(end).sub(g.position);
+    }
     let sag=Math.min(.32,start.distanceTo(end)*.12,start.y*.65,end.y*.65);
     const age=h.drill&&h.pullAt!=null?h.time-h.pullAt:-1;
     if(age>=0&&!gentle){
@@ -724,7 +866,10 @@ function cottageAir(g,canvasTex){
       const steam=i<14,ember=i<32;
       const f=(t*(steam?.58:ember?.79:.11)+i*.618)%1;
       const r=Math.sin(f*Math.PI)*(steam?.065+.18*f:ember?.047:.034);
-      if(steam)stamp.position.set(7.17+f*.09*Math.sin(t*2+f*6),.82+f*.72,1.91+.04*Math.sin(i));
+      const broth=g.userData.broth;
+      if(steam&&broth&&i<5)stamp.position.set(broth.x+.052*Math.sin(i*3+f*4),
+        broth.y+.025+f*.41,broth.z+.045*Math.cos(t*1.4+i));
+      else if(steam)stamp.position.set(7.17+f*.09*Math.sin(t*2+f*6),.82+f*.72,1.91+.04*Math.sin(i));
       else if(ember)stamp.position.set(6.88+.53*Math.sin(i*32)+f*.09*Math.cos(t+i),.31+f*.91,1.94);
       else stamp.position.set(7+(i%2?1:-1)*(2.45+.72*Math.sin(i)+.2*Math.cos(t+i)),.36+f*1.9,1.9+Math.sin(i*8));
       stamp.scale.set(r,r*(steam?1.72:1.24),1);stamp.rotation.x=-.43;

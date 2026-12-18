@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
  const b=await webkit.launch();
  try{
   const p=await b.newPage({viewport:{width:440,height:956},isMobile:true,hasTouch:true});
-  await p.route('**/room-test.html',r=>r.fulfill({contentType:'text/html',body:'<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>'}));
+  await p.route('**/room-test.html',r=>r.fulfill({contentType:'text/html',body:'<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>'}));
   await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/room-test.html');
   const result=await p.evaluate(async()=>{
     const T=await import('three'), {LAYOUTS}=await import('./js/rooms.js'),{buildRoom}=await import('./js/r3d/rooms3d.js');
@@ -18,9 +18,23 @@ const assert=require('node:assert/strict');
     const {chapterLayout}=await import('./js/eclipse/interiors.js');
     const layouts=Object.values(LAYOUTS).concat(['keeperHome','washHome','herbHall','starHall'].map(id=>chapterLayout(id,{step:5})),chapterLayout('keeperHome',{step:1}));
     const guests=chapterLayout('keeperHome',{step:8});
-    guests.house={recovery:true};layouts.push(guests);
+    const {populate}=await import('./js/eclipse/household.js');
+    populate(guests,{step:8});layouts.push(guests);
+    const meal=chapterLayout('keeperHome',{step:0});
+    populate(meal,{step:0});layouts.push(meal);
     for(const layout of layouts){
       const fx=buildRoom(layout,tm,glow),seen=new Set(),released=new Set();
+      if(layout===meal){
+        const board=fx.g.getObjectByName('Ash turntable');
+        const mem={peel:3,goodBowl:true};
+        fx.g.userData.bowlTick(.18,mem,false);
+        if(!(board.rotation.y>0&&board.rotation.y<Math.PI))throw Error('Missing turntable movement');
+        fx.g.userData.bowlTick(.01,mem,true);
+        if(board.rotation.y!==Math.PI)throw Error('Gentle mode did not settle the bowls');
+        for(let i=0;i<150&&!fx.g.getObjectByName('ServingBoard');i++)await new Promise(resolve=>setTimeout(resolve,20));
+        if(fx.g.getObjectByName('ServingBoard')?.parent!==board||board.rotation.y!==Math.PI)
+          throw Error('Late dish kit lost the swap');
+      }
       if(layout===LAYOUTS.club){
         const tiles=fx.g.getObjectByName('Dance floor'),color=new T.Color();
         if(tiles.count!==24)throw Error('Missing dance tiles');

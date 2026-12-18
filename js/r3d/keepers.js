@@ -274,12 +274,14 @@ function snowPrints(scene,ground){
   prints.frustumCulled=false;
   scene.add(prints);
   const stamp=new T.Object3D();
+  // The four marks are one rabbit landing, distinct from the boot tread.
+  stamp.scale.setScalar(.74);
   let first=false,second=false;
   function leg(i,n,x,z,dx,dz){
     stamp.rotation.y=Math.atan2(dx,dz);
     for(let j=0;j<n;j++){
       const px=x+j*dx/n,pz=z+j*dz/n;
-      stamp.position.set(px,ground(px*16,pz*16)+.053,pz);
+      stamp.position.set(px,ground(px*16,pz*16)+.036,pz);
       stamp.updateMatrix();
       prints.setMatrixAt(i+j,stamp.matrix);
     }

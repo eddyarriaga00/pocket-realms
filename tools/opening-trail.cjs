@@ -62,6 +62,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Wayside hare').position.z<210.3);
     await walk('Light');await snap('tracks');
     assert.ok(await p.evaluate(()=>__r3.scene.getObjectByName('Tracks home').count>0));
+    assert.ok(await p.evaluate(()=>{
+      const tracks=__r3.scene.getObjectByName('Tracks home');
+      const foot=__r3.chars.get(__game.P).ch.bones['DEF-footL'];
+      const size=foot.getWorldScale(foot.position.clone());
+      const m=tracks.matrix.clone(),scale=size.clone();
+      for(let i=0;i<tracks.count;i++){
+        tracks.getMatrixAt(i,m);
+        scale.setFromMatrixScale(m);
+        if(Math.abs(scale.x*.091-.171*size.x)>.012||Math.abs(scale.z*.206-.351*size.y)>.018)return false;
+      }
+      return tracks.count>0;
+    }),'Bootprint scale differs from the child rig');
     const bounds=()=>p.evaluate(()=>__r3.scene.getObjectByName('Hare bounds')?.count);
     assert.equal(await bounds(),4);
     await prop(440.19,210.23,5);
@@ -98,12 +110,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const icon=b.querySelector('i').getBoundingClientRect(),text=b.querySelector('b').getBoundingClientRect();
         return rect.width>=90&&rect.height>=44&&icon.right<=text.left&&text.right<=rect.right;
       }),'Supper label overlaps the badge');
+      const checkGrip=async()=>assert.ok(await p.evaluate(()=>{
+        const lamp=__r3.scene.getObjectByName('Elias • road lantern');
+        const keeper=[...__r3.chars].find(([actor])=>actor.name==='Elias')[1].ch;
+        const hand=keeper.bones['DEF-handL'];
+        const crossbar=lamp.localToWorld(lamp.position.clone().set(0,-.005,0));
+        const palm=hand.localToWorld(hand.position.clone().set(0,.09,.02));
+        return lamp.visible&&keeper.task==='lantern'&&palm.distanceTo(crossbar)<.004;
+      }),'Lantern crossbar separated from the palm');
+      await checkGrip();
       const before=await lantern();
       await p.tap('#useMore button:has-text("Supper")');
       await p.waitForFunction(()=>__game.P.stats.lostForest.supperWalk==='going');
       assert.match(await p.innerText('#quest'),/Supper with Elias/);
       assert.match(await p.getAttribute('#bUse','aria-label'),/Skip meal/);
-      await p.waitForTimeout(770);await snap('lead');
+      await p.waitForTimeout(770);await snap('lead');await checkGrip();
       assert.ok(await lantern()<before-.45,'The lamp should move toward home');
       if(process.env.RESUME){
         await p.reload();await p.tap('#start.ready #tapGo');

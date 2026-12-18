@@ -2,7 +2,7 @@
 // walkers around furniture. Only story memories are serialized.
 const routes={
   breach:[[7.42,3.6,-.55,6,'brace'],[6.43,4.1,1.16,4,'brace']],
-  Elias:[[6.52,5.3,-1.57,6,'stir'],[7.2,2.23,3.14,7,'warm'],[8.52,4.92,1.57,5,'sort']],
+  Elias:[[6.37,5.3,-1.57,6,'ladle'],[7.2,2.23,3.14,7,'warm'],[8.68,4.92,1.57,5,'inspectVial']],
   Elena:[[4.62,6.3,-.64,5,'fold'],[4.56,7.87,-1.57,8,'fold'],[4.55,4.2,0,0],[4.1,2.55,-1.57,6,'smooth'],[4.55,4.2,0,0]],
   Daniel:[[5.85,3.56,0,9,'sort'],[6.61,2.21,3.14,8,'warm']],
   Lily:[[6.1,6.38,3.14,6,'count'],[5.42,6.57,-.96,3,'count'],[5.33,8.15,-1.57,5,'fold']],
@@ -277,6 +277,11 @@ export function interact(L,f,action){
         text=['','It’s reaching for your shadow. Get the red thread from my desk. I have to close this from underneath.',
           'Tie it to my wrist. I can hold the edges a little longer.',
           'The sword is under the red banners. Whatever you hear, keep running.'][m.thread];break;
+      }
+      if(f.seen?.larch==='pitch'&&!m.peel){
+        m.peel=1;
+        text='Pitch in your hair again? A little oil will get it out. Then bring me orange peel from the shelf.';
+        break;
       }
       m.peel||=1;
       text=['','Stew’s bitter. Find the orange peel by my bottles, will you?','Stir it into the pot. One turn, nice and slow.',

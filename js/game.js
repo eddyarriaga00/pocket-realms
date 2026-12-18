@@ -6,7 +6,7 @@ import {passage,awakening,memories,sealReady} from './eclipse/passage.js';
 import {heroAge,heroIcon} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
-import {trail,firstNight,forestScene,forestHit,wardClutter,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -27,7 +27,7 @@ import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advance
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
   EMBER, EMBER_PAL, BOAR, BOAR_PAL, drawStag, makeCharred, EMBER_LEAVES,
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
-import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
+import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, openingWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
@@ -208,7 +208,20 @@ let FLOOR = (() => {
     return FLOORS[q]?q:FLOORS[s.floor]?s.floor:1;
   }catch{return 1;}
 })();
-let world = genWorld(FLOORS[FLOOR].seed, FLOOR);
+// 1–19% belongs to world generation. The renderer takes over at 20%.
+async function showTerrain(stage){
+  const fill=$('#bootFill'),bar=fill.parentElement;
+  if(!$('#boot').classList.contains('failed')&&stage>Number(bar.getAttribute('aria-valuenow'))){
+    fill.style.width=stage+'%';
+    bar.setAttribute('aria-valuenow',String(stage));
+    $('#bootPct').textContent=stage+'%';
+    $('#bootMsg').textContent=stage<8?'Shaping the land':stage<13?'Tracing roads':'Growing the forest';
+  }
+  if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+  else await new Promise(resolve=>setTimeout(resolve,0));
+}
+let world = await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain);
+await showTerrain(19);
 let miniBase = renderMinimap(world);
 const ART = {
   pine: [0, 1, 2, 3].map(v => [makePine(false, v), makePine(false, v, 1)]), pineSnow: [0, 1, 2, 3].map(v => [makePine(true, v), makePine(true, v, 1)]),
@@ -469,9 +482,10 @@ const bots = BOTS.map(([name, look], i) => {
 function nearObjects(x, y, rad, fn) {
   const i0 = Math.max(0, Math.floor((x - rad) / T)), i1 = Math.min(N - 1, Math.floor((x + rad) / T));
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
+  const clearing=FLOOR===1&&i1>=436&&i0<=445&&j1>=198&&j0<=220&&inClearing(P.stats.lostForest);
   const ward=FLOOR===1&&i1>=409&&i0<=424&&inWard(P.stats.lostForest);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) {
-    if(!ward||!wardClutter(o))fn(o);
+    if(!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
   }
 }
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
@@ -767,11 +781,29 @@ addEventListener('touchmove', e => {
   }
   if (started && !overlayOpen() && e.cancelable) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { unlock(); lastTouch = performance.now(); for (const t of e.changedTouches) { const tp = taps.get(t.identifier); taps.delete(t.identifier); if (tp && e.type === 'touchend' && !buildOn && started && !P.dead && !overlayOpen() && e.timeStamp - tp.t0 < 300 && Math.hypot(t.clientX - tp.x, t.clientY - tp.y) < 12) tapPerson(tp.x, tp.y); } for (const t of e.changedTouches) if (t.identifier === paintId) { paintId = null; if (e.type === 'touchend' && (r3 || kitPlan) && bTap && buildOn && bTap.mv < 10 && e.timeStamp - bTap.t0 < (window.__dbg ? 5000 : 420)) { selectGround(t.clientX,t.clientY); } aimC = null; bTap = null; }
+const endTouch = e => {
+  unlock();lastTouch=performance.now();
+  for(const t of e.changedTouches){
+    const tp=taps.get(t.identifier);
+    taps.delete(t.identifier);
+    if(tp&&e.type==='touchend'&&!buildOn&&started&&!P.dead&&!overlayOpen()&&
+      e.timeStamp-tp.t0<300&&Math.hypot(t.clientX-tp.x,t.clientY-tp.y)<12){
+      // A consumed tap opens a panel under the finger. Suppress the
+      // synthetic click so it cannot also choose an answer or fold it.
+      if(tapPerson(tp.x,tp.y)&&e.cancelable)e.preventDefault();
+    }
+  }
+  for(const t of e.changedTouches)if(t.identifier===paintId){
+    paintId=null;
+    if(e.type==='touchend'&&(r3||kitPlan)&&bTap&&buildOn&&bTap.mv<10&&e.timeStamp-bTap.t0<(window.__dbg?5000:420)){
+      selectGround(t.clientX,t.clientY);
+    }
+    aimC=null;bTap=null;
+  }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     if (e.type === 'touchend' && buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { selectGround(t.clientX,t.clientY); } // a quick tap on the stick side places too
     stick.id = null; stick.tilt = 0; input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
-addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
+addEventListener('touchend', endTouch,{passive:false}); addEventListener('touchcancel', endTouch);
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
@@ -2220,6 +2252,8 @@ function refreshWinter(){
 function completeWinter(input){
   const f=P.stats.lostForest,a=winterGoal(f);
   if(!a)return;
+  // Movement is room-local and transient, never part of a saved puzzle.
+  r3?.scene.getObjectByName('Workshop '+a.site)?.userData.strike?.(input);
   const message=advanceWinter(f,input);
   const finished=!f.winter.active;
   if(finished)gainXP(18);
@@ -2228,6 +2262,13 @@ function completeWinter(input){
   else sfx(finished?'quest':'ui');
   toast(message,finished?4200:2200);
   refreshWinter();
+}
+function nearLarch(){
+  const f=P.stats.lostForest;
+  if(!inForestChapter()||!f.campaign||f.edition!==1||f.step>1||f.seen?.measure||
+    f.line!=null||G3.indoor||P.dead||P.jz>0||P.riding||P.car||P.pk)return false;
+  const [x,z]=forestStations.resin;
+  return Math.hypot(P.x/T-x,P.y/T-z)<1.78;
 }
 function useAction() {
   if(ROOM.chapter)return ROOM.action()||ROOM.household()[0]||{k:'Eat'};
@@ -2241,6 +2282,10 @@ function useAction() {
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
+    if(nearLarch()){
+      const study={k:'Study',sub:'Split larch',larch:true};
+      if(useOk(study))return study;
+    }
     const id=nearKeeper(P);
     if(id){
       const a={k:'Speak',keeper:id,sub:keepers[id].name};
@@ -2383,7 +2428,7 @@ function use(a0) {
   if(a.supper){
     if(!supperAvailable())return;
     P.stats.lostForest.supperWalk='going';
-    sfx('crockery');refreshWinter();return;
+    sfx('crockery');refreshWinter();renderUsePrompt();return;
   }
   if(a.chapterRoom){
     if(nearbyChapterDoor()?.chapterRoom===a.chapterRoom){
@@ -2397,6 +2442,15 @@ function use(a0) {
   if(a.winterBook){openJournal('story');return;}
   if(a.winter){
     if(winterActions()[a.input]?.k===a.k)completeWinter(a.input);
+    return;
+  }
+  if(a.larch){
+    if(!nearLarch())return;
+    const f=P.stats.lostForest;
+    f.seen??={};
+    if(!f.seen.larch){f.seen.larch='sketch';save(true)}
+    releaseControls();openJournal('story');
+    showFieldPlate('.larchPlate');
     return;
   }
   if(a.keeper){
@@ -3458,15 +3512,18 @@ function tapPerson(cx, cy) {
           const [sx,sy,front]=r3.toS(hx,hz,5);
           if(front>0&&Math.hypot(cx*DPR-sx,cy*DPR-sy)<26*DPR&&Math.hypot(hx-P.x,hz-P.y)<2.4*T){
             openJournal('story');
-            const page=$('#jBody .harePlate');
-            if(page){
-              page.closest('details').open=true;
-              page.scrollIntoView({block:'center',behavior:'instant'});
-            }
+            showFieldPlate('.harePlate');
             return true;
           }
         }
       }
+    }
+  }
+  if(r3&&!paused&&nearLarch()){
+    const [x,z]=forestStations.resin;
+    const [sx,sy,depth]=r3.toS(x*T,z*T,11);
+    if(depth>0&&Math.hypot(cx*DPR-sx,cy*DPR-sy)<35*DPR){
+      use({k:'Study',larch:true});return true;
     }
   }
   const w = r3 && personAt3(cx, cy); if (!w) return false;
@@ -5760,6 +5817,32 @@ const J_PAGES = {
   },
 };
 function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
+function showFieldPlate(selector){
+  const page=$('#jBody').querySelector(selector);
+  if(!page)return;
+  page.closest('details').open=true;
+  page.scrollIntoView({block:'center',behavior:'instant'});
+}
+function studySample(e){
+  const sample=e.target.closest('[data-larch]');
+  if(sample){
+    const seen=P.stats.lostForest?.seen,plate=sample.closest('.larchPlate');
+    if(!plate||seen?.larch!=='sketch')return;
+    const reply=plate.querySelector('[role=status]');
+    if(sample.dataset.larch==='bracket'){
+      reply.textContent='The shelf crumbles between my fingers. I need something that will stick.';
+      sfx('page');return;
+    }
+    seen.larch='pitch';save(true);sfx('rind');
+    plate.querySelector('.samples').remove();
+    reply.textContent=plate.dataset.answer;
+    reply.focus({preventScroll:true});
+    reply.scrollIntoView({block:'nearest',behavior:'instant'});
+    return;
+  }
+}
+$('#bag').addEventListener('click',studySample);
+$('#journal').addEventListener('click',studySample);
 $('#journal').addEventListener('click', e => { const t = e.target;
   const memory=t.closest('[data-memory]')?.dataset.memory;
   if(memory==='iven'||memory==='quill'){openKeeper(memory);return;}
@@ -7775,9 +7858,9 @@ function bootTick() {
   // Milestones, not a byte count. Never start play without a renderer.
   const goal = ready ? 100 : !r3 ? 20 + Math.round(BOOT.stage*24) : hero ? 94 : 45 + Math.round(40*lp);
   const prologue=el.dataset.scene !== 'coast';
-  const terrain=BOOT.stage<.65?'Shaping the land':'Laying the roads';
+  const terrain=BOOT.stage<.65?'Raising the terrain':'Setting the stones';
   const m=ready?'Ready to explore':!r3&&BOOT.stage?terrain:!r3?(prologue?'Preparing Eclipse':'Preparing the islands'):
-    hero?(prologue?'Lighting the road':'Lighting the coast'):'Loading your hero';
+    hero?(prologue?'Lighting the road':'Lighting the coast'):lp===1?'Preparing light and shadow':'Loading your hero';
   if (msg.textContent !== m) msg.textContent = m;
   if (goal > BOOT.shown) {
     BOOT.shown=goal; el2.style.width=goal+'%';

@@ -24,7 +24,7 @@ def render_realm(asset:str)->str:
         env=os.environ.copy()
         if asset=='knight':env['REALM_KNIGHT_STAGE']=str(staged)
         result=subprocess.run(['blender','-b','--factory-startup','--python-exit-code','1','-P',
-             'tools/realm/knight.py' if asset=='knight' else 'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare') else 'tools/realm/model.py','--',asset],cwd=root,env=env,capture_output=True,text=True,timeout=480)
+             'tools/stations.py' if asset in ('loom','chimes','still','spring') else 'tools/resin.py' if asset=='resin' else 'tools/realm/knight.py' if asset=='knight' else 'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare') else 'tools/realm/model.py','--',asset],cwd=root,env=env,capture_output=True,text=True,timeout=480)
         if result.returncode:
             raise RuntimeError((result.stdout+result.stderr)[-1200:])
         if asset=='knight':

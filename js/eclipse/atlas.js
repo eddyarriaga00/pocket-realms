@@ -25,6 +25,8 @@ const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],i
 const art={cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
  oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
 function note(id,f){
+ if(id==='resin'&&f.edition===1&&f.step<2&&!f.seen?.measure)
+   return ['Split larch',f.seen?.larch==='pitch'?'Elias mends the roof with amber from the old tree.':'West of the red banners. Study the stump to draw it in your notebook.'];
  if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];

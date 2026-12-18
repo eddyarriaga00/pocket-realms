@@ -7,7 +7,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GRAD, patchAnime } from './character.js';
-import { plain } from './kit.js';
+import { plain, kitColor } from './kit.js';
 
 export const CITY = { ready: false, parts: {}, size: {}, tex: {} };
 export const NIGHT = { value: 0 }; // 0 by day, 1 at night: windows glow
@@ -26,7 +26,8 @@ export const cityLoad = new Promise(res => new GLTFLoader().setMeshoptDecoder(Me
   g.scene.updateMatrixWorld(true);
   for (const m of g.scene.children) { if (!m.isMesh) continue; const src = m.geometry, geo = new T.BufferGeometry();
     geo.setAttribute('position', plain(src.attributes.position)); geo.setAttribute('normal', plain(src.attributes.normal)); geo.setAttribute('uv', plain(src.attributes.uv));
-    geo.setIndex(Array.from(src.index.array)); geo.applyMatrix4(m.matrixWorld); islands(geo); geo.computeBoundingBox(); geo.computeBoundingSphere();
+    geo.setAttribute('color',kitColor(src));
+    geo.setIndex(src.index.clone()); geo.applyMatrix4(m.matrixWorld); islands(geo); geo.computeBoundingBox(); geo.computeBoundingSphere();
     const map = m.material.map; if (map) { map.magFilter = T.NearestFilter; map.minFilter = T.LinearFilter; map.generateMipmaps = false; CITY.tex[m.material.name] = map; }
     CITY.parts[m.name] = { geo, kit: m.material.name }; CITY.size[m.name] = geo.boundingBox.getSize(new T.Vector3()); }
   CITY.ready = true; res(CITY);
@@ -42,7 +43,7 @@ export function cityMat(kit, hue = 0, glow = !/car|roads/.test(kit), college = f
   // Match the old shader constants, including their four-decimal rounding.
   const angle = Math.fround(Number((hb / 8 * 6.2832).toFixed(4)));
   const rotation = painted ? new T.Vector2(Math.cos(angle), Math.sin(angle)) : null;
-  m = new T.MeshToonMaterial({ gradientMap: GRAD, map: CITY.tex[kit] || null });
+  m = new T.MeshToonMaterial({ vertexColors:true, gradientMap: GRAD, map: CITY.tex[kit] || null });
   if(college)m.name='Aetheris masonry';
   m.onBeforeCompile = s => { patchAnime(s); Object.assign(s.uniforms,reflection); s.uniforms.uNight = NIGHT; s.uniforms.uCT = CTIME; s.uniforms.uWet = WET;
     if (painted) {

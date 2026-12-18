@@ -77,6 +77,17 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  rind:()=>{
+    noise({f:3100,f2:1450,dur:.17,vol:.059});
+    noise({at:.09,f:4500,f2:2900,dur:.11,vol:.032});
+  },
+  season:()=>{
+    for(const at of [0,.09,.21]){
+      tone({at,f:370+at*520,f2:780+at*800,dur:.094,vol:.037});
+      noise({at,f:1100,f2:520,dur:.14,vol:.041});
+    }
+    tone({at:.31,f:940,dur:.24,vol:.023});
+  },
   crockery:()=>{
     for(const [at,f] of [[0,675],[.19,594]]){
       noise({at,f:730,f2:255,dur:.21,vol:.075});
@@ -242,7 +253,7 @@ const BANK = {
 const BUF = {}, LOOP = {}; let loading = false;
 const SND = f => new URL('../sounds/' + f, import.meta.url).href;
 const decode = ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); });
-let warmEffect;
+let warmEffect,warmRemaining;
 function loadBank() {
   if (loading || !ctx) return; loading = true;
   // Give each effect one voice before fetching extra takes. Keep a few
@@ -265,7 +276,17 @@ function loadBank() {
   }
   warmEffect=b=>{if(pending.has(b[0]))enqueue([b])};
   enqueue([BANK.page,BANK.ui,BANK.book,BANK.bell]);
-  setTimeout(()=>enqueue(bank),12000);
+  // Defer combat/crafting takes while the opening is quiet. Reloading
+  // a story plate should not race a timer that starts dozens of fetches.
+  // Individual effects still load on demand (including in silent mode).
+  setTimeout(()=>{
+    warmRemaining=()=>{
+      if(!mood||mood==='forest'||mood==='hearth')return;
+      warmRemaining=null;
+      enqueue(bank);
+    };
+    warmRemaining();
+  },12000);
   async function worker(){
     while(queue.length){
       // WebKit cancels outstanding requests before tearing down a page.
@@ -360,6 +381,7 @@ export function tension(k) { tense = Math.max(0, Math.min(1, k || 0)); } // 0 ca
 export function music(m) {
   if (m === mood || (BT && m)) return;
   mood=m; step=0; syncScore();
+  warmRemaining?.();
   if (!ctx) return;
   if (!timer) timer = setInterval(schedule, 60);
   nextT = Math.max(nextT, ctx.currentTime + 0.05);

@@ -30,16 +30,37 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const [on,count]=await read();
       assert.equal(on,step===5&&index>=9,name);
       if(!on)assert.equal(count,0,name);
-      if(on&&index===10)assert.equal(count,44,name);
+      if(on&&index===10){
+        assert.equal(count,44,name);
+        const [width,length,adult]=await p.evaluate(()=>{
+          const tracks=__r3.scene.getObjectByName('Tracks home');
+          const foot=__r3.chars.get(__game.P).ch.bones['DEF-footL'];
+          const scale=foot.getWorldScale(foot.position.clone()),m=tracks.matrix.clone();
+          tracks.getMatrixAt(0,m);
+          const child=scale.clone().setFromMatrixScale(m);
+          tracks.getMatrixAt(24,m);
+          const grown=scale.clone().setFromMatrixScale(m);
+          return [child.x*.091/scale.x,child.z*.206/scale.y,grown.z/child.z];
+        });
+        assert.ok(Math.abs(width-.171)<.012&&Math.abs(length-.351)<.018&&adult>1.2);
+      }
       await p.screenshot({path:'/tmp/snow70-'+name+'.png'});
       if(name==='winter'){
-        for(let i=0;i<5;i++){
-          await p.evaluate(()=>{__game.P.y-=12});
-          await p.waitForTimeout(135);
-        }
+        // Real gait drives impressions. Moving coordinates without a
+        // locomotion clip cannot reproduce alternating foot contacts.
+        await p.keyboard.down('w');
+        try{
+          await p.waitForFunction(()=>__r3.scene.getObjectByName('Tracks home').count>=6,null,{timeout:6000});
+        }finally{await p.keyboard.up('w')}
+        await p.waitForTimeout(400);
         const [,n]=await read();
-        assert(n>=8&&n<=13,'walking prints '+n);
+        assert(n>=6&&n<=9,'walking prints '+n);
+        await p.waitForTimeout(350);
+        assert.equal((await read())[1],n,'stationary boots left extra tracks');
         await p.screenshot({path:'/tmp/snow70-walk.png'});
+        await p.evaluate(()=>Object.assign(__game.P,{x:440.5*16,y:214*16,vx:0,vy:0}));
+        await p.waitForTimeout(220);
+        assert.equal((await read())[1],n,'teleport stamped a line of prints');
       }
     }
     assert.deepEqual(errors,[]);

@@ -338,16 +338,16 @@ body:has(#keeperBook[data-watch][open]) :is(#hud,#ui){visibility:hidden}
 #hud #quest .hearthGoal > b::before {
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22'%3E%3Cpath fill='%23ffcd80' d='M8 1c1 6-5 7-5 12 0 3 2 5 5 5-3-4 1-5 1-9 4 5 3 7 2 9 6-2 6-8 3-12l-1 4Q13 4 8 1Z'/%3E%3Cpath stroke='%23ffda94' stroke-width='2' d='M2 20h14'/%3E%3C/svg%3E");
 }
-.harePlate {
+:is(.harePlate,.larchPlate) {
   margin:10px 0 14px;padding:5px 9px 10px;border-radius:4px;color:#502c1c;
   background:linear-gradient(113deg,#cfa977,#f4e0b8 22%,#efd8a9 65%,#dbb680);
   box-shadow:inset 0 0 16px #84522640,0 2px 5px #0003;
 }
-.harePlate svg {display:block;width:100%;max-width:340px;margin:auto}
-.harePlate figcaption {font:700 11px/1.5 Georgia,serif;letter-spacing:.11em;text-transform:uppercase;text-align:center}
-body :is(#journal,#bag) .harePlate p {margin:6px 4px 0;color:#3d281e;font:14px/1.36 Georgia,serif}
-body :is(#journal,#bag) .harePlate p.keeperHand {font-style:italic;color:#67331e}
-body.contrast :is(#journal,#bag) .harePlate p {color:#20140f}
+:is(.harePlate,.larchPlate) svg {display:block;width:100%;max-width:340px;margin:auto}
+:is(.harePlate,.larchPlate) figcaption {font:700 11px/1.5 Georgia,serif;letter-spacing:.11em;text-transform:uppercase;text-align:center}
+body :is(#journal,#bag) :is(.harePlate,.larchPlate) p {margin:6px 4px 0;color:#3d281e;font:14px/1.36 Georgia,serif}
+body :is(#journal,#bag) :is(.harePlate,.larchPlate) p.keeperHand {font-style:italic;color:#67331e}
+body.contrast :is(#journal,#bag) :is(.harePlate,.larchPlate) p {color:#20140f}
 
 /* The keeper's field book. Leave the city journal and high contrast
    colour scheme untouched. The icons are drawn at the actual tab size. */
@@ -393,7 +393,7 @@ body.forestPath #journal #jTabs button i {font-size:0;display:block;width:21px;h
 body.forestPath #journal #jTabs [data-j=story] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M2 5Q6 3 12 6Q18 3 22 5V19Q17 17 12 20Q7 17 2 19ZM12 6V20M5 9l4 1M5 12l4 1M15 10l4-1M15 13l4-1'/%3E%3C/svg%3E")}
 body.forestPath #journal #jTabs [data-j=tasks] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M12 2 21 12 12 22 3 12Z M8 12l3 3 5-6'/%3E%3C/svg%3E")}
 body.forestPath #journal #jTabs [data-j=notes] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M3 22 17 7M7 17Q7 4 21 3L19 10 14 12 17 13Q14 17 7 17Z'/%3E%3C/svg%3E")}
-body.forestPath.largeText #journal .harePlate p {font-size:17px}
+body.forestPath.largeText #journal :is(.harePlate,.larchPlate) p {font-size:17px}
 #journal .nightRoute {padding:0;list-style:none;margin:8px 0 0}
 #journal .nightRoute li {display:flex;gap:10px;align-items:baseline;padding:9px 0;font:600 15px/1.4 Georgia,serif;border-top:1px solid #c89c6738;color:#ffe0a7}
 #journal .nightRoute li.done {color:#d4c8bc;font-weight:400}
@@ -445,3 +445,11 @@ body.r3d.forestPath #btns :is(#bUse.hot,#useMore button):focus-visible{outline:2
   body.r3d.forestPath:not(.lefty) #btns.notchChoice #useMore{right:137px}
   body.r3d.forestPath.lefty #btns.notchChoice #useMore{left:137px}
 }
+
+.larchPlate .samples {display:flex;gap:6px;margin:10px 2px 4px;flex-wrap:wrap}
+.larchPlate .samples button {
+  flex:1 1 88px;min-height:44px;padding:7px 4px;border:1px solid #401f12;
+  border-radius:5px;background:#512c1d;color:#fff3c9;font:600 15px/1.25 Georgia,serif
+}
+body.largeText .larchPlate .samples button {font-size:18px}
+.larchPlate button:focus-visible {outline:3px solid #006575;outline-offset:2px}

@@ -1,6 +1,6 @@
 """Run from repo root with blender -b -t 4 --python-exit-code 1 -P tools/keeper-furnishings.py.
 Set KEEPER_KIT to supper, studies or joinery and KEEPER_SOURCE to an optional editable .blend path.
-Author in tabletop coordinates. Bake the set into one vertex-coloured primitive.
+Author in tabletop coordinates. Bake each independently moving assembly into one vertex-coloured primitive.
 """
 import os
 import bpy as b
@@ -52,6 +52,10 @@ def lathe(name,x,y,profile,c,n=20):
             faces.append((a,d,d+n,a+n))
     mesh=b.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
+    # Share normals around the circumference. Keep the top of the board
+    # flat by leaving the corner rings split at the outer edge.
+    if kit=='supper' and name not in ('Ash','Brass hoop'):
+        for poly in mesh.polygons:poly.use_smooth=True
     obj=b.data.objects.new(name,mesh)
     b.context.collection.objects.link(obj)
     b.context.view_layer.objects.active=obj
@@ -72,6 +76,7 @@ def supper():
         for j in range(7):
             block('Inlay',(s*.557,(j-3)*.235,.017),(.052,.052,.006),gold,pi/4)
     # Scored rye on a cutting board
+    start=len(parts)
     block('Alder trencher',(-1.095,-.248,.042),(1.02,.685,.081),'A76539',-.07,.035)
     oval('Dark crust',(-1.18,-.224,.169),(.353,.244,.18),'A14F22',-.11)
     oval('Dusting of flour',(-1.18,-.224,.204),(.333,.229,.157),'DE903D',-.11)
@@ -81,6 +86,7 @@ def supper():
     for i in range(2):
         oval('Slice crust',(-.793+i*.069,-.277,.141+i*.069),(.112,.19,.071),'873D21',-.16)
         oval('Crumb',(-.793+i*.069,-.277,.162+i*.069),(.101,.167,.061),cream,-.16)
+    for piece in parts[start:]:piece.location.x-=.148
     # Salt-fired pitcher with a pulled spout, brass collar and swept handle
     x,y=1.18,.302
     jug=lathe('Glazed ewer',x,y,[(.131,.005),(.14,.043),(.205,.144),(.208,.27),(.118,.395),(.104,.47),(.14,.525),(.119,.532),(.089,.46),(.086,.387),(.006,.38)],'237578')
@@ -205,22 +211,81 @@ def studies():
         lathe('Stopper',x,2.938,[(.05,z-.025),(.055,z+.033),(.043,z+.061),(.001,z+.062)],'A76038',8)
         lathe('Lip',x,2.938,[(.065,z-.058),(.072,z-.045),(.07,z-.026),(.051,z-.02)],gold,8)
 
+# The pair is made on the same wheel, with different glazes. Each vessel
+# travels as a rigid unit, including its foot, broth and decoration.
+def turntable():
+    # Pegged serving board clears the bread board by a finger width.
+    lathe('Ash',0,0,[(.001,.025),(.68,.025),(.732,.043),(.74,.076),(.728,.089),(.001,.089)],'754127',40)
+    lathe('Brass hoop',0,0,[(.741,.054),(.742,.069),(.728,.09),(.71,.091)],gold,40)
+    lathe('Pin',0,0,[(.126,.089),(.119,.109),(.06,.121),(.04,.164),(.057,.174),(.055,.202),(.001,.211)],gold,16)
+    for j in range(8):
+        a=j*pi/4
+        block('Spoke',(.176*cos(a),.176*sin(a),.091),(.066,.066,.005),cream,a+pi/4)
+    for s in [-1,1]:
+        x,y=s*.327,s*.432
+        lathe('Cup',x,y,[(.066,.089),(.073,.106),(.083,.242),(.079,.254),(.066,.25),(.06,.192)],'A85A2A',12)
+        lathe('Lip',x,y,[(.083,.238),(.081,.252),(.067,.254),(.066,.246)],cream,12)
+        lathe('Tea',x,y,[(.067,.22),(.001,.22)],'452023',12)
+        oval('Spoon',(-x,y,.107),(.057,.072,.017),gold)
+        block('Spoon handle',(-x,s*.271,.107),(.025,.244,.022),'C27939')
+        for j in range(5):
+            block('Notch',(s*.593,(j-2)*.097,.091),(.046,.046,.005),gold if j%2 else cream,pi/4)
+
+def porringer(chipped):
+    glaze='B35E37' if chipped else '217A91'
+    lathe('Stoneware',0,0,[(.001,.016),(.079,.016),(.083,.008),(.105,.008),
+        (.112,.032),(.147,.048),(.201,.091),(.226,.135),(.23,.154),
+        (.222,.162),(.207,.154),(.197,.131),(.166,.095),(.13,.069),(.001,.057)],glaze,24)
+    lathe('Fired lip',0,0,[(.229,.146),(.232,.157),(.221,.164),(.207,.158),(.205,.151)],cream,24)
+    lathe('Slip',0,0,[(.193,.083),(.205,.094),(.211,.105)],gold,24)
+    for j in range(12):
+        angle=2*pi*j/12
+        block('Millet',(.217*cos(angle),.217*sin(angle),.12),(.009,.033,.016),cream,angle)
+    lathe('Broth',0,0,[(.199,.134),(.197,.14),(.001,.14)],'AF471D',24)
+    for i in range(9):
+        a=i*2.4
+        r=.06+.027*(i%4)
+        block('Diced roots',(r*cos(a),r*sin(a),.143),(.042,.032,.018),['CC782B','F5C26A','D9551D'][i%3],a)
+    for i in range(4):
+        a=i*1.48
+        block('Parsley',(.114*cos(a),.114*sin(a),.154),(.057,.015,.007),'779141',a+.91)
+    if chipped:
+        # Zigzag across the rim and a pair of copper staples below it.
+        for r,h,w,d,turn in [(.226,.165,.035,.023,.2),(.231,.146,.017,.041,-.21),
+            (.215,.119,.018,.039,.36),(.197,.093,.015,.038,-.19)]:
+            piece=block('Fissure',(r,0,h),(w,.013,d),'311F22')
+            piece.rotation_euler.x=turn
+            piece.rotation_euler.y=.42
+        for r,h in [(.233,.14),(.219,.114)]:
+            block('Staple',(r,0,h),(.008,.053,.008),'F8B258')
+
 kit=os.getenv('KEEPER_KIT','supper')
 {'supper':supper,'joinery':joinery,'studies':studies}[kit]()
+sets=[('Veyr '+kit,parts[:])]
+if kit=='supper':
+    parts.clear()
+    turntable()
+    sets.append(('ServingBoard',parts[:]))
+    for chipped in (True,False):
+        parts.clear()
+        porringer(chipped)
+        sets.append(('Mended' if chipped else 'Whole',parts[:]))
 # Leave editable originals in the private workspace, export only the baked set.
 if os.environ.get('KEEPER_SOURCE'):
     b.ops.wm.save_as_mainfile(filepath=str(Path(os.environ['KEEPER_SOURCE']).resolve()))
-b.ops.object.select_all(action='SELECT')
-b.context.view_layer.objects.active=parts[0]
-b.ops.object.join()
-b.ops.object.transform_apply(location=True,rotation=True,scale=True)
-obj=b.context.object
-obj.name='Veyr '+kit
-mesh=obj.data
-attr=mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
-for poly in mesh.polygons:
-    rgba=mesh.materials[poly.material_index].diffuse_color
-    if len(poly.vertices)==3:poly.use_smooth=True
-    for vi in poly.vertices:attr.data[vi].color=rgba
-mesh.materials.clear()
+for label,assembly in sets:
+    b.ops.object.select_all(action='DESELECT')
+    for piece in assembly:piece.select_set(True)
+    b.context.view_layer.objects.active=assembly[0]
+    b.ops.object.join()
+    b.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    obj=b.context.object
+    obj.name=label
+    mesh=obj.data
+    attr=mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
+    for poly in mesh.polygons:
+        rgba=mesh.materials[poly.material_index].diffuse_color
+        if len(poly.vertices)==3:poly.use_smooth=True
+        for vi in poly.vertices:attr.data[vi].color=rgba
+    mesh.materials.clear()
 b.ops.export_scene.gltf(filepath=str(out/f'keeper-{kit}.glb'),export_format='GLB',export_texcoords=False,export_vertex_color='ACTIVE',export_materials='NONE')

@@ -15,6 +15,21 @@ const LEAF = new Set(['cherry', 'leafN', 'leafT', 'leafP']);
 export function plain(a) { const n = a.count, s = a.itemSize, o = new Float32Array(n * s);
   for (let i = 0; i < n; i++) { o[i * s] = a.getX(i); if (s > 1) o[i * s + 1] = a.getY(i); if (s > 2) o[i * s + 2] = a.getZ(i); if (s > 3) o[i * s + 3] = a.getW(i); } return new T.BufferAttribute(o, s); }
 
+// Bake the short-range contact shadow into the existing vertex colour
+// stream once. Old offline files use white, with no shader variant.
+export function kitColor(src){
+  const {position,color,_cavity}=src.attributes;
+  const out=new Uint8Array(position.count*3);
+  if(!color&&!_cavity)out.fill(255);
+  else for(let i=0,j=0;i<position.count;i++){
+    const shade=_cavity?Math.round(255*_cavity.getX(i)):255;
+    out[j++]=color?Math.round(shade*color.getX(i)):shade;
+    out[j++]=color?Math.round(shade*color.getY(i)):shade;
+    out[j++]=color?Math.round(shade*color.getZ(i)):shade;
+  }
+  return new T.BufferAttribute(out,3,true);
+}
+
 // a white bark with dark marks, for birches
 function birchTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#ece7dc'; x.fillRect(0, 0, 128, 128);
   let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -30,8 +45,8 @@ export const kitLoad = new Promise(res => {
     for (const node of g.scene.children) {
       const meshes = node.isMesh ? [node] : node.children.filter(c => c.isMesh);
       KIT.parts[node.name] = meshes.map(m => { const src = m.geometry, geo = new T.BufferGeometry();
-        for (const k of ['position', 'normal', 'uv', 'color']) if (src.attributes[k]) geo.setAttribute(k, plain(src.attributes[k]));
-        if (!geo.attributes.color) geo.setAttribute('color', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+        for (const k of ['position', 'normal', 'uv']) if (src.attributes[k]) geo.setAttribute(k, plain(src.attributes[k]));
+        geo.setAttribute('color',kitColor(src));
         // The transform only changes vertices. Keep the loader's typed index
         // unless its view would retain a larger shared glTF buffer.
         const index = src.index;

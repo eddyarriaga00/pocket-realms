@@ -7,11 +7,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRAD, patchAnime } from './character.js';
-import { plain } from './kit.js';
+import { plain, kitColor } from './kit.js';
 
 export const VILLAGE = { ready: false, parts: {}, tex: {}, props: {} };
 // unpack a loaded glTF scene into plain geometries in metres, one per material, by node name
-function unpack(g, into, tex, colors) {
+function unpack(g, into, tex) {
   g.scene.updateMatrixWorld(true);
   for (const node of g.scene.children) {
     const meshes = node.isMesh ? [node] : node.children.filter(c => c.isMesh);
@@ -20,17 +20,17 @@ function unpack(g, into, tex, colors) {
     into[node.name] = meshes.map(m => { const src = m.geometry, geo = new T.BufferGeometry(), n = src.attributes.position.count;
       geo.setAttribute('position', plain(src.attributes.position)); geo.setAttribute('normal', plain(src.attributes.normal));
       geo.setAttribute('uv', src.attributes.uv ? plain(src.attributes.uv) : new T.BufferAttribute(new Float32Array(n * 2), 2));
-      if (colors) geo.setAttribute('color', src.attributes.color ? plain(src.attributes.color) : new T.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-      geo.setIndex(Array.from(src.index.array)); geo.applyMatrix4(m.matrixWorld); return { geo, mat: m.material.name }; });
+      geo.setAttribute('color',kitColor(src));
+      geo.setIndex(src.index.clone()); geo.applyMatrix4(m.matrixWorld); return { geo, mat: m.material.name }; });
   }
 }
 const load = (file, fn) => new Promise(res => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(new URL('../../models/' + file, import.meta.url).href, g => { fn(g); res(true); }, undefined, e => { console.warn(file + ' did not load; keeping the drawn town', e); res(false); }));
 export const PTEX = {};
-export const villageLoad = Promise.all([load('village.glb', g => unpack(g, VILLAGE.parts, VILLAGE.tex)), load('townprops.glb', g => unpack(g, VILLAGE.props, PTEX, true))])
+export const villageLoad = Promise.all([load('village.glb', g => unpack(g, VILLAGE.parts, VILLAGE.tex)), load('townprops.glb', g => unpack(g, VILLAGE.props, PTEX))])
   .then(([a, b]) => { VILLAGE.ready = a && b; return VILLAGE; });
 
 const MATS = new Map();
-function villageMat(name, tex, vc = false) {
+function villageMat(name, tex, vc = true) {
   const k = name + '|' + (tex ? tex.uuid : '') + vc; let m = MATS.get(k); if (m) return m;
   m = new T.MeshToonMaterial({ gradientMap: GRAD, map: tex || null, vertexColors: vc, alphaTest: name === 'vine' ? 0.5 : 0, side: name === 'vine' ? T.DoubleSide : T.FrontSide });
   m.onBeforeCompile = s => patchAnime(s); m.customProgramCacheKey = () => 'village' + (name === 'vine') + vc; MATS.set(k, m); return m;

@@ -5,69 +5,12 @@ Each species has a single indexed surface. Z is height in the source.
 from math import pi, cos, sin, tau
 from mathutils import Vector as V
 from pathlib import Path
-from random import Random
-import bpy, os
+import bpy, os, sys
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from forest_mesh import point, radial, lathe, twig, blade, publish, up, rand
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-rand=Random(9212)
-verts,faces,colors=[],[],[]
-
-def point(p,dye,k=1):
-    verts.append(tuple(p))
-    colors.append(tuple(min(1,(v/255)**2.2*k) for v in bytes.fromhex(dye))+(1,))
-    return len(verts)-1
-
-def publish(name):
-    m=bpy.data.meshes.new(name)
-    m.from_pydata(verts,[],faces)
-    m.update()
-    attr=m.color_attributes.new(name='Pigment',type='BYTE_COLOR',domain='POINT')
-    for i,c in enumerate(colors):attr.data[i].color=c
-    for f in m.polygons:f.use_smooth=True
-    ob=bpy.data.objects.new(name,m)
-    bpy.context.collection.objects.link(ob)
-    print(name,len(verts),'vertices',sum(len(f)-2 for f in faces),'triangles')
-    verts.clear()
-    colors.clear()
-    faces.clear()
-
-up=V((0,0,1))
-def radial(a):
-    return V((cos(a),sin(a),0))
-
-def lathe(origin,rings,n,rough=0):
-    previous=None
-    for h,r,dye in rings:
-        row=[]
-        for j in range(n):
-            v=radial(tau*j/n)
-            row.append(point(origin+h*up+v*r*(1+rough*rand.uniform(-1,1)),dye,rand.uniform(.86,1.11)))
-        if previous:
-            for j in range(n):faces.append((previous[j-1],previous[j],row[j],row[j-1]))
-        previous=row
-    faces.append(tuple(row))
-
-def twig(coords,radii,dye,sides=5):
-    previous=None
-    for i,(p,r) in enumerate(zip(coords,radii)):
-        tangent=(coords[min(i+1,len(coords)-1)]-coords[max(0,i-1)]).normalized()
-        u=tangent.cross(V((1,0,0)) if abs(tangent.x)<.85 else up).normalized()
-        v=tangent.cross(u)
-        ring=[point(p+r*(cos(a*tau/sides)*u+sin(a*tau/sides)*v),dye,.64+.46*i/(len(coords)-1)) for a in range(sides)]
-        if previous:
-            for j in range(sides):faces.append((previous[j-1],previous[j],ring[j],ring[j-1]))
-        previous=ring
-    faces.append(tuple(ring))
-
-def blade(base,end,span,bend,dark,light):
-    mid=(base+end)*.5
-    a=point(base,dark,.62)
-    b=point(mid-span+bend*.4,dark)
-    c=point(mid+bend,light,.92)
-    d=point(mid+span+bend*.4,dark,1.16)
-    e=point(end,light)
-    faces.extend([(a,b,c),(a,c,d),(b,e,c),(c,e,d)])
-
 # Curved rachises. The youngest blades stand nearly upright near the centre.
 for i in range(7):
     a=2.4*i
@@ -176,6 +119,61 @@ def hand_lamp():
     twig([V((-.05,0,-.005)),V((.05,0,-.005))],[.014,.014],iron,8)
     publish('Pilgrim lamp')
 hand_lamp()
+
+# Exposed heartwood. The thick end meets the bank, then the taproot
+# surfaces twice before splitting and disappearing under the trail.
+for branch in range(4):
+    start=[0,.28,.46,.65][branch]
+    span=[1.12,.56,.43,.39][branch]
+    path=[]
+    for j in range(11):
+        t=j/10
+        x=start+span*t
+        y=.068*sin(10*x)+[0,.34,-.29,.16][branch]*t+.027*sin(18*t)*t
+        z=(.036+.043*sin(11*x))*(1-.6*t)-.065*t**6
+        path.append(V((x,y,z)))
+    r=[.112,.068,.047,.037][branch]
+    twig(path,[r*(1-.92*j/10) for j in range(11)],'694231',7)
+    for k in ([-1,0,1] if not branch else [0]):
+        ridge=[p+V((0,k*.65,.92-.24*abs(k)))*r*(1-.92*j/10) for j,p in enumerate(path)]
+        twig(ridge[::2],[r*.13*(1-.91*j/10) for j in range(0,11,2)],['9B7042','B68856','513B24'][k+1],3)
+for i in range(15):
+    v=V((rand.uniform(-.13,.31),rand.uniform(-.14,.17),.012))
+    r=rand.uniform(.048,.134)
+    lathe(v,[(-.06,r,'312B21'),(.04,r,'485226'),(.106,r*.46,'91A648')],5,.22)
+publish('Beech spur')
+
+# Bent sedges with bronze seed heads and low, broad wood sorrel.
+for i in range(22):
+    a=2.4*i
+    u=radial(a)
+    p=u*rand.uniform(.03,.17)-up*.027
+    end=p+u*rand.uniform(.05,.18)+up*rand.uniform(.13,.38)
+    blade(p,end,radial(a+pi/2)*rand.uniform(.009,.022),up*.073,'355631','ACBB55' if i%4 else 'D3AC52')
+    if i%7==0:
+        twig([end,end+up*.082+u*.042],[.012,.003],'E7B460',4)
+for i in range(5):
+    p=radial(i*2.4)*.146+up*.068
+    for k in range(3):
+        a=k*tau/3+i
+        blade(p,p+radial(a)*.086+up*.022,radial(a+pi/2)*.039,up*.014,'3D8544','97BE56')
+publish('Wood sedge')
+
+# A windfall trapped along the bank. Forked twigs, a split bark curl,
+# copper beech leaves and the husks of last autumn's nuts.
+twig([V((-.39,-.04,-.042)),V((-.2,.021,.036)),V((.036,.083,.041)),V((.27,.018,.006)),V((.39,0,-.046))],
+     [.036,.034,.027,.015,.008],'975635',5)
+twig([V((-.18,.023,.037)),V((-.067,-.105,.073)),V((.046,-.219,.02))],[.016,.013,.003],'BB884F',4)
+twig([V((-.067,-.105,.073)),V((.011,-.091,.12))],[.009,.003],'E5B266',4)
+for i in range(9):
+    a=i*2.4
+    v=radial(a)
+    origin=v*rand.uniform(.086,.22)+up*.024
+    blade(origin,origin+v*.126,radial(a+pi/2)*.046,up*.028,['91452B','A46927','83482C'][i%3],'EFAC46')
+for i in range(2):
+    p=V((i*.123,-.032,.019))
+    lathe(p,[(-.022,.021,'49251B'),(.041,.043,'A85520'),(.062,.041,'693619'),(.077,.012,'BC803F')],6,.13)
+publish('Windfall')
 
 if os.getenv('WOODLAND_SOURCE'):
     for i,o in enumerate(bpy.context.scene.objects):o.location.x=i*1.25

@@ -10,7 +10,7 @@ const CAST_REVISION = 'mantle-51';
 const WAYSIDE = /\/models\/eclipse\/(?:beacon|post)\.glb$/;
 const HEARTH = /\/models\/eclipse\/(?:cottage|oath)\.glb$/;
 const WARD = /\/models\/eclipse\/(?:arlen|college|infirmary)\.glb$/;
-const CACHE = 'pocketrealms-v352';
+const CACHE = 'pocketrealms-v359';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -60,11 +60,17 @@ async function fetchCode(req, download) {
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const version = url.pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
-    /\/models\/eclipse\/(?:quill|iven)\.glb$/.test(url.pathname) ? '?keepers=79' :
-    WARD.test(url.pathname) ? '?ward=71' :
-    HEARTH.test(url.pathname) ? '?hearth=69' :
-    WAYSIDE.test(url.pathname) ? '?wayside=68' :
+  const version = /\/models\/(?:nature|city|townprops|village)\.glb$/.test(url.pathname) ? '?bake=358' :
+    /\/models\/eclipse\/(?:loom|spring|chimes|still)\.glb$/.test(url.pathname) ? '?craft=358' :
+    url.pathname.endsWith('/models/eclipse/resin.glb') ? '?larch=357' :
+    url.pathname.endsWith('/models/eclipse/keeper-supper.glb') ? '?supper=356' :
+    url.pathname.endsWith('/models/eclipse/woodland.glb') ? '?woodland=357' :
+    url.pathname.endsWith('/models/eclipse/footway.glb') ? '?footway=353' :
+    url.pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
+    /\/models\/eclipse\/(?:quill|iven|belfry|bound|rime|measure|lanework|font)\.glb$/.test(url.pathname) ? '?bake=359' :
+    WARD.test(url.pathname) ? '?ward=359' :
+    HEARTH.test(url.pathname) ? '?hearth=359' :
+    WAYSIDE.test(url.pathname) ? '?wayside=359' :
     CAST.test(url.pathname) ? '?cast=' + CAST_REVISION : '';
   if (version) url.search = version;
   const key = version ? url.href : req;

@@ -1,3 +1,4 @@
+import {palmWorld} from './grip.js';
 import {district} from './district.js';
 import {swatch,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
@@ -24,6 +25,17 @@ function footway(){
         }
         kit[name]=g;
       }
+      // Older offline copies of the kit still supply the main paving.
+      const slate=scene.getObjectByName('SplitSlate')?.geometry;
+      if(slate){
+        const p=slate.attributes.position,uv=new Float32Array(p.count*2);
+        for(let i=0;i<p.count;i++){
+          uv[i*2]=p.getX(i)+.5;
+          uv[i*2+1]=p.getZ(i)+.5+p.getY(i)*.22;
+        }
+        slate.setAttribute('uv',new T.BufferAttribute(uv,2));
+        kit.slate=slate;
+      }
       return kit;
     }).catch(()=>{stones=null;return null});
 }
@@ -42,6 +54,20 @@ function snowcap(material,frost,strength){
   };
 }
 
+// Sample the worn surface, ignoring loose chips. Smooth transitions
+// prevent a camera bob at every joint. This never changes fall physics.
+function trailX(z){
+  return 440.54+.19*Math.sin((z-202)*.81)+.094*Math.cos(z*1.55);
+}
+function soleHeight(x,z){
+  const side=Math.abs(x-trailX(z));
+  if(side>1.18||z<201.68||z>219.15)return 0;
+  const shoulder=T.MathUtils.smoothstep(side,.35,.96);
+  const ends=Math.min(z-201.68,219.15-z);
+  return (.018+.018*shoulder)*T.MathUtils.smoothstep(ends,0,.32)*
+    (1-T.MathUtils.smoothstep(side,.94,1.18));
+}
+
 // One bounded instance buffer. The two trails in the final journal entry
 // live before the circular section, so walking cannot erase the memory.
 function bootprints(terrain,frost){
@@ -56,7 +82,10 @@ function bootprints(terrain,frost){
     'M14 88Q30 82 50 88L51 111Q49 124 32 125Q13 124 13 110Z'
   ]){
     const sole=new Path2D(path);c.fill(sole);
-    c.save();c.clip(sole);c.lineWidth=6;c.strokeStyle='#ffffff60';c.globalCompositeOperation='destination-out';c.stroke(sole);c.restore();
+    c.save();c.clip(sole);
+    c.lineWidth=9;c.strokeStyle='#686868';c.stroke(sole);
+    c.translate(2,3);c.lineWidth=3;c.strokeStyle='#ffffffa0';c.stroke(sole);
+    c.restore();
   }
   c.globalCompositeOperation='destination-out';
   for(const [x,y] of [[17,23],[31,14],[45,22],[16,42],[49,44],[20,62],[43,63],[22,101],[42,101],[32,114]]){
@@ -65,49 +94,64 @@ function bootprints(terrain,frost){
   const geo=new T.PlaneGeometry(.11,.216).rotateX(-Math.PI/2);
   const limit=48,memory=44;
   const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({
-    color:0x617597,map:new T.CanvasTexture(mask),transparent:true,depthWrite:false,opacity:.82
+    color:0x334364,map:new T.CanvasTexture(mask),transparent:true,depthWrite:false,opacity:.91
   }),limit+memory);
   mesh.name='Tracks home';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const stamp=new T.Object3D();
-  function place(i,x,z,yaw,size){
-    const paved=Math.abs(x-440.57)<1.05&&z>201.78&&z<219.06;
-    stamp.position.set(x,terrain(x*16,z*16)+(paved?.045:.014),z);
+  function place(i,x,z,yaw,size,width=size){
+    stamp.position.set(x,terrain(x*16,z*16)+soleHeight(x,z)+.014,z);
     stamp.rotation.y=yaw;
-    stamp.scale.setScalar(size);stamp.updateMatrix();
+    stamp.scale.set(width,1,size);stamp.updateMatrix();
     mesh.setMatrixAt(i,stamp.matrix);mesh.instanceMatrix.needsUpdate=true;
   }
-  let lastX,lastZ,base=0,cursor=0;
-  mesh.userData.tracks=(P,f)=>{
+  const foot=new T.Vector3(),scale=new T.Vector3();
+  let lastX,lastZ,base=0,cursor=0,contact,memoryRig;
+  function soleStamp(i,x,z,yaw,ratio=1){
+    place(i,x,z,yaw,.351*scale.y*ratio/.206,.171*scale.x*ratio/.091);
+  }
+  mesh.userData.tracks=(P,f,ch)=>{
     const x=P.x/16,z=P.y/16;
     const trail=f.edition===1&&f.seen?.snare==='track'&&(f.step===0||f.step===1&&!f.seen.measure);
     mesh.visible=trail||frost.value>.46;
-    mesh.material.color.setHex(trail?0x281f46:0x617597);
+    mesh.material.color.setHex(trail?0x241935:0x334364);
     const paired=mesh.visible&&f.winter?.index===10;
-    if(!mesh.visible||paired!==(base>0)){
-      cursor=0;lastX=lastZ=undefined;
+    const rig=paired&&ch?.bones['DEF-footL'];
+    if(!mesh.visible||paired!==(base>0)||memoryRig!==rig){
+      memoryRig=rig;
+      cursor=0;lastX=lastZ=contact=undefined;
       base=mesh.count=paired?memory:0;
+      if(rig)rig.getWorldScale(scale);
+      else scale.set(.37,.4,.4);
       if(paired)for(let i=0;i<memory;i++){
         const child=i<24,j=child?i:i-24,side=j%2?1:-1;
         const v=j/(child?23:19);
-        place(i,440.5+(child?.34:-.34)+side*.085+.11*Math.sin(v*5),
-          210.15-v*7.94,side*.1,child?.87:1.34);
+        soleStamp(i,440.5+(child?.34:-.34)+side*.085+.11*Math.sin(v*5),
+          210.15-v*7.94,side*.1,child?1:1.26);
       }
     }
     if(!mesh.visible)return;
+    const phase=ch?.stridePhase;
+    const next=phase<.5?'L':'R';
     const dx=x-lastX,dz=z-lastZ,d=Math.hypot(dx,dz);
-    if(lastX===undefined||P.jz>0||P.dead||d>1.5){
-      lastX=x;lastZ=z;return;
+    // Locomotion clips keep advancing while they blend back to idle.
+    // Ignore that residual phase, including after a very short stop.
+    if(!P.moving||lastX===undefined||phase==null||P.jz>0||P.dead||P.riding||P.car||d>1.5){
+      lastX=x;lastZ=z;contact=undefined;return;
     }
-    if(d<.32)return;
-    const yaw=Math.atan2(-dx,-dz);
-    for(let k=.32;k<=d;k+=.32){
-      const side=cursor%2?1:-1;
-      lastX+=dx*.32/d;lastZ+=dz*.32/d;
-      place(base+cursor,lastX-side*dz*.081/d,lastZ+side*dx*.081/d,yaw+side*.09,trail?1.34:.86);
-      cursor=(cursor+1)%limit;
-      mesh.count=Math.min(base+limit,mesh.count+1);
-    }
+    if(d<.08||next===contact)return;
+    const bone=ch.bones['DEF-foot'+next];
+    if(!bone)return;
+    // The boot spans -.049 to .302 on the foot bone, width .171.
+    // Account for the transparent border of the sole stamp. Both the
+    // age scale and the selected hero's proportions are in matrixWorld.
+    bone.getWorldScale(scale);
+    bone.localToWorld(foot.set(0,.126,0));
+    const yaw=Math.atan2(-dx,-dz)+(next==='L'?-.07:.07);
+    soleStamp(base+cursor,foot.x,foot.z,yaw);
+    cursor=(cursor+1)%limit;
+    mesh.count=Math.min(base+limit,mesh.count+1);
+    lastX=x;lastZ=z;contact=next;
   };
   return mesh;
 }
@@ -128,6 +172,40 @@ function paving(terrain,city,kit,frost){
   const group=new T.Group();
   group.userData.path=true;
   group.add(tiles);
+  if(!city&&kit?.slate){
+    // Use the same snow, dampness and lichen shader as the worn lane.
+    // Keep the high fractures outside the boot line and taper loose
+    // flakes toward the joints. Nothing here changes collision height.
+    const outcrop=new T.InstancedMesh(kit.slate,tiles.material,rows*5);
+    outcrop.name='Split slate';
+    outcrop.receiveShadow=true;
+    const chip=new T.Object3D(),tint=new T.Color();
+    let count=0;
+    function rock(x,z,w,h,d,yaw,color){
+      chip.position.set(x,terrain(x*16,z*16)+.013,z);
+      chip.rotation.set(.06*Math.cos(z*2),yaw,.09*Math.sin(z*5),'ZXY');
+      chip.scale.set(w,h,d);
+      chip.updateMatrix();
+      outcrop.setMatrixAt(count,chip.matrix);
+      outcrop.setColorAt(count++,tint.setHex(color));
+    }
+    for(let j=0;j<rows;j++){
+      const side=Math.sin(j*2.47)>0?1:-1;
+      const z=202+j*.51+.23*Math.sin(j*4.17), wave=.5+.5*Math.cos(j*5.71);
+      const x=440.57+side*(.96+.32*wave+.09*Math.sin(j*3.6));
+      if(Math.abs(z-210.5)<.55&&side<0)continue; // bell plinth
+      if(Math.abs(z-206)<.58&&side>0)continue; // measuring post
+      rock(x,z,.33+.22*wave,.09+.115*wave,.29+.1*Math.sin(j*1.71),j*2.4,j%2?0x92a19f:0xb8ad99);
+      rock(x-side*.22,z+.18,.19,.075+.03*wave,.13,j*3.7,0xbfc0b1);
+      rock(x+side*.2,z-.17,.14+.1*wave,.054+.047*wave,.14,j*.85,0x9ba3a1);
+      // Low fragments on the opposite bank break up the dirt boundary.
+      const bank=440.57-side*(1.06+.09*Math.sin(j*1.23));
+      rock(bank,z+.05,.16+.1*wave,.05,.125,j*1.9,0xb9a589);
+      rock(bank-side*.09,z-.077,.086,.034,.074,j*2.71,0x8a8b76);
+    }
+    outcrop.count=count;
+    group.add(outcrop);
+  }
   const stars=city&&kit&&new T.InstancedMesh(kit.Waystar,new T.MeshPhongMaterial({
     vertexColors:true,shininess:31,specular:0x74532b
   }),6);
@@ -146,19 +224,14 @@ function paving(terrain,city,kit,frost){
     tiles.setColorAt(n,color.set(tint).multiplyScalar(shade));
   }
   const palette=city?[0xcbbcac,0xbeb7b6,0xc9b6aa,0xbfb2af]:[0xaebebb,0xc5b6aa,0x9cacc2,0x9dafaa,0xb8aec0];
-  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+  // The school road is dressed masonry. In the wood the only large
+  // flags left are the cottage doorstep and the remnants by the bell.
+  if(city)for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
     const n=j*columns+i,v=Math.sin(n*792.41);
-    const x=(city?416.5:440.5)+(i-(columns-1)/2)*.68+(j%2)*(city ? .17:.14);
-    const z=(city?192.6:202)+j*.51;
-    const edge=city&&(i===0||i===columns-1);
+    const x=416.5+(i-3)*.68+(j%2)*.17;
+    const z=192.6+j*.51;
+    const edge=i===0||i===columns-1;
     const tint=edge?0x687486:palette[(n*7+j*3+Math.round(v+1))%palette.length];
-    if(!city){
-      // Irregular, shaded shoulders around a worn strip down the middle.
-      const edgeLight=i===1?1.22:.89+.19*Math.cos(j*1.37);
-      const opening=.98+.12*Math.cos(j*.52)+.08*Math.sin(j*1.97+i*2);
-      set(n,x,z,.66+v*.012,.456+v*.025,v*.072+(n%2)*Math.PI,tint,edgeLight*opening);
-      continue;
-    }
     set(n,x,z,.657,.49,v*.009+(n%2)*Math.PI,tint,.89+v*.11);
     if(stars&&i===3&&j%5===2){
       stone.scale.setScalar(1);stone.updateMatrix();
@@ -166,14 +239,36 @@ function paving(terrain,city,kit,frost){
     }
   }
   if(!city){
-    let n=columns*rows;
+    let n=0;
+    for(const [dx,z,w,d,a] of [[-.43,202,.75,.41,.16],[.37,202.08,.71,.53,-.14],
+      [-.14,202.57,.57,.35,-.26],[-.82,210.12,.44,.28,.32],[-.6,210.64,.32,.21,.64]]){
+      set(n++,440.54+dx,z,w,d,a,0xb09f88,.83);
+    }
+    // Scree fans thin toward bare earth. Never repeat a full row.
+    let seed=453;
+    const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    for(const [z,offset,num] of [[203.3,.68,9],[205,-.61,7],[206.8,.18,5],[208,.81,13],
+      [209.6,-.82,8],[211.1,.36,6],[212.4,-.73,10],[213.64,.68,9],[215.4,-.45,12],[218,.6,9]]){
+      for(let k=0;k<num;k++){
+        const x=trailX(z)+offset+(rnd()-.5)*.72;
+        const size=.063+.33*rnd()**3;
+        set(n,x,z+(rnd()-.5)*1.29,size,size*(.39+.53*rnd()),rnd()*6.28,palette[n%5],.65+.4*rnd());
+        stone.position.y-=.016*rnd();
+        stone.scale.y=.32+.55*rnd();
+        stone.rotation.x+=.14*rnd();
+        stone.updateMatrix();tiles.setMatrixAt(n++,stone.matrix);
+      }
+    }
     for(const [sx,sz] of Object.values(stations)){
       const side=Math.sign(sx-440.5);
       for(let j=0;j<3;j++){
-        const x=440.5+side*(1.23+j*.42),z=sz+1.13+Math.sin(j*1.8)*.09;
-        set(n++,x,z,.4,.53-j*.04,side*(j-1)*.21,0xb3a387,.82+j*.08);
+        const x=440.5+side*(1.23+j*.42+.115*Math.cos(sz*7+j*3));
+        const z=sz+1.13+.093*Math.sin(j*1.8+sz)-Math.max(0,sz-217.6)*(.57-.21*j);
+        const worn=.5+.5*Math.sin(sz*3+j*1.7);
+        set(n++,x,z,.26+.19*worn,.49-.16*worn,side*(j-1)*.54+sz,0xb3a387,.82+j*.08);
       }
     }
+    tiles.count=n;
   }
   if(kit){
     const blooms=new T.InstancedMesh(kit.Bellstar,new T.MeshLambertMaterial({
@@ -195,7 +290,7 @@ function paving(terrain,city,kit,frost){
   }
   return group;
 }
-// Stream only after the critical landmarks. Four instanced batches share
+// Stream only after the critical landmarks. The instanced batches share
 // one material and one breeze clock. A failed download leaves the existing
 // ground cover, walkable lane and all story triggers intact.
 let woodlandKit;
@@ -215,19 +310,25 @@ function handLamp(path,kit,terrain,glowTex){
   lantern.visible=pool.visible=false;
   path.add(lantern,pool);
   const hand=new T.Vector3();
-  let lastZ,lean=0;
+  const along=new T.Vector3();
+  let lastZ,lastTime,lean=0;
   path.userData.lampTick=(wrist,t,gentle)=>{
     lantern.visible=pool.visible=!!wrist;
     if(!wrist){lastZ=undefined;lean=0;return}
-    wrist.getWorldPosition(hand);
-    hand.y-=.01;
+    palmWorld(wrist,hand);
+    // The iron crossbar is modelled 5 mm below the lamp origin.
+    hand.y+=.005;
     // The bail follows the hand while the base hangs under gravity.
     const dz=lastZ==null?0:hand.z-lastZ;
-    lean=gentle?0:lean*.81+T.MathUtils.clamp(dz*1.2,-.046,.046);
+    const dt=t-lastTime;
+    if(gentle||lastZ==null||dt>=.15)lean=0;
+    else if(dt>0)lean=T.MathUtils.lerp(lean,T.MathUtils.clamp(dz/dt*.067,-.21,.21),1-Math.exp(-11*dt));
+    lastTime=t;
+    along.set(1,0,0).transformDirection(wrist.matrixWorld);
     lastZ=hand.z;
     lantern.position.copy(hand);
-    lantern.rotation.set(lean,.24,0);
-    pool.position.set(hand.x,terrain(hand.x*16,hand.z*16)+.037,hand.z);
+    lantern.rotation.set(lean,Math.atan2(-along.z,along.x),0,'XYZ');
+    pool.position.set(hand.x,terrain(hand.x*16,hand.z*16)+soleHeight(hand.x,hand.z)+.014,hand.z);
     fire.material.opacity=gentle?.52:.52+.041*Math.sin(9*t)+.028*Math.sin(17*t);
   };
 }
@@ -258,14 +359,18 @@ function understory(border,cottage,terrain,frost,path,glowTex){
       if(!geometry.attributes.bend){
         const p=geometry.attributes.position,weights=new Float32Array(p.count);
         const root=name==='Glazed posy' ? .48 : .06;
-        if(name!=='Mossy roots')for(let i=0;i<p.count;i++)weights[i]=T.MathUtils.clamp((p.getY(i)-root)*3.1,0,1);
+        if(name!=='Mossy roots'&&name!=='Beech spur'&&name!=='Windfall')for(let i=0;i<p.count;i++)weights[i]=T.MathUtils.clamp((p.getY(i)-root)*3.1,0,1);
         geometry.setAttribute('bend',new T.BufferAttribute(weights,1));
       }
       const bed=new T.InstancedMesh(geometry,mat,plants.length);
       bed.name=name;bed.receiveShadow=true;
       plants.forEach(([x,z,s,a],i)=>{
         stamp.position.set(x,parent===border?terrain(x*16,z*16):0,z);
-        stamp.rotation.y=a;
+        if(parent===border&&(name==='Beech spur'||name==='Windfall'||name==='Mossy roots')){
+          const slopeX=(terrain((x+.34)*16,z*16)-terrain((x-.34)*16,z*16))/.68;
+          const slopeZ=(terrain(x*16,(z+.34)*16)-terrain(x*16,(z-.34)*16))/.68;
+          stamp.rotation.set(-Math.atan(slopeZ),a,Math.atan(slopeX),'ZXY');
+        }else stamp.rotation.set(0,a,0);
         stamp.scale.setScalar(s);
         stamp.updateMatrix();
         bed.setMatrixAt(i,stamp.matrix);
@@ -288,6 +393,26 @@ function understory(border,cottage,terrain,frost,path,glowTex){
       stars.push([440.55+dx*.91,z-.35,.64+.17*s,a*3]);
     }
     handLamp(path,kit,terrain,glowTex);
+    const sedges=[],spurs=[];
+    for(const [side,z,s,a] of [[-1,203.72,.96,.24],[1,205.2,.93,-.38],[-1,207.32,1.13,-.24],
+      [1,209.13,1.04,.32],[-1,211.39,1.17,-.28],[1,213.47,1.13,.38],[-1,214.97,1.06,.31],[1,217.6,.92,.23]]){
+      spurs.push([trailX(z)+side*(s+.24),z,s,side>0?Math.PI+a:a]);
+    }
+    for(let i=0;i<61;i++){
+      const side=i%2?1:-1,z=202.2+i*.275+.22*Math.sin(i*2.23);
+      const bank=.97+.29*Math.sin(z*1.9+side)+.16*Math.sin(3.47*i);
+      if(Math.abs(z-210.5)<.49&&side<0||Math.abs(z-206)<.55&&side>0)continue;
+      sedges.push([trailX(z)+side*bank,z,.48+.56*bank+.24*Math.cos(i*1.6),i*2.4]);
+    }
+    const windfall=[];
+    for(const [z,offset,scale,a] of [[203.13,.77,.85,1.26],[204.63,-.64,.91,-.52],
+      [207.47,.59,.71,1.16],[208.6,-.83,1.24,2.14],[211.91,.81,.89,-.31],
+      [213.82,-.71,.97,1.2],[215.19,.75,.88,2.21],[217.91,-.85,1.16,.42]]){
+      windfall.push([trailX(z)+offset,z,scale,a]);
+    }
+    batch('Windfall',windfall);
+    batch('Beech spur',spurs);
+    batch('Wood sedge',sedges);
     batch('Shield fern',ferns);
     batch('Mossy roots',roots);
     batch('Winter stars',stars);
@@ -297,34 +422,101 @@ function understory(border,cottage,terrain,frost,path,glowTex){
   return (t,gentle)=>{wind.value=gentle?0:t};
 }
 
+// Pack the five worn approaches into the road mesh. World UVs line up
+// through the junctions. Buried ends let the terrain close over each rut.
+function workPaths(bed,terrain){
+  const positions=[...bed.attributes.position.array],uv=[...bed.attributes.uv.array];
+  const colors=[...bed.attributes.color.array],indices=[...bed.index.array];
+  const col=new T.Color();
+  for(const [x,z] of Object.values(stations)){
+    const start=positions.length/3,side=Math.sign(x-440.5);
+    const join=Math.min(218.65,z+1.13),road=trailX(join)+side*.47;
+    for(let j=0;j<=12;j++){
+      const t=j/12,turn=Math.max(0,(t-.68)/.32);
+      const u=road+(x-road)*t;
+      const v=join+(z+1.15-join)*Math.sin(t*1.77)+.094*Math.sin(t*6.2+z)-.605*turn*turn;
+      for(let i=0;i<7;i++){
+        const across=(i-3)/3,edge=Math.abs(across);
+        const px=u+side*turn*across*.42;
+        const pz=v+across*(.397+.066*Math.cos(u*8+z)+.051*Math.sin(i+v*7));
+        const h=.021-.048*edge**6-.044*(1-t)**12-.05*t**12;
+        positions.push(px,terrain(px*16,pz*16)+h,pz);
+        uv.push(px*.47,pz*.47);
+        col.setHex(edge===1?0x477051:edge>.5?0x715539:0x99613e)
+          .multiplyScalar(.86+.19*Math.sin(px*24+pz*18));
+        colors.push(col.r,col.g,col.b);
+        if(j===12||i===6)continue;
+        const a=start+j*7+i;
+        if(side>0)indices.push(a,a+1,a+7,a+1,a+8,a+7);
+        else indices.push(a,a+7,a+1,a+1,a+7,a+8);
+      }
+    }
+  }
+  bed.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  bed.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  bed.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  bed.deleteAttribute('normal');
+  bed.setIndex(indices);
+}
+
 // A low bed below the ward stones closes green slivers between joints.
 // Petals along the verge share a single geometry and material per district.
-function verge(terrain,city){
+function verge(terrain,city,frost){
   const group=new T.Group();
   group.userData.path=true;
   {
-    const bed=new T.PlaneGeometry(city?4.64:2.1,city?15.7:17.2,city?7:5,city?32:36).rotateX(-Math.PI/2);
+    const bed=new T.PlaneGeometry(city?4.64:2.74,city?15.7:17.2,city?7:12,city?32:68).rotateX(-Math.PI/2);
     const p=bed.attributes.position;
+    const soil=city?null:new T.BufferAttribute(new Float32Array(p.count*3),3);
+    const earth=new T.Color();
     for(let i=0;i<p.count;i++){
       const z=(city?200.27:210.42)+p.getZ(i);
-      const x=(city?416.58:440.57+.062*Math.sin(z*3.1))+p.getX(i);
+      const u=p.getX(i),side=Math.sign(u),edge=Math.abs(u)/1.37;
+      // Sink the ragged outer edge under the turf. Shade the damp hollows
+      // between slabs and leave a warmer ribbon of earth at the shoulder.
+      const wear=.086*Math.sin(z*4.7+side)+.068*Math.cos(z*11.3+side*2);
+      const x=city?416.58+u:trailX(z)+u*(.84+.095*Math.sin(z*1.63)+edge*wear);
       p.setXYZ(i,x,terrain(x*16,z*16)+(city ? .012:.009),z);
-      if(!city)bed.attributes.uv.setXY(i,x*1.4,z*1.4);
+      if(!city){
+        p.setY(i,p.getY(i)+.008*(1-edge)-.041*edge**12);
+        bed.attributes.uv.setXY(i,x*.47,z*.47);
+        earth.setHex(edge>.9?0x338c65:edge>.77?0x517351:edge>.57?0x68492d:0xa26f47)
+          .multiplyScalar(.87+.21*Math.sin(x*21+z*14)+wear);
+        soil.setXYZ(i,earth.r,earth.g,earth.b);
+      }
     }
+    if(soil){bed.setAttribute('color',soil);workPaths(bed,terrain)}
     bed.computeVertexNormals();
-    const joints=new T.Mesh(bed,new T.MeshLambertMaterial({color:city?0x50443f:0x4f563e,map:city?null:swatch('lichen')}));
+    const joints=new T.Mesh(bed,new T.MeshLambertMaterial({color:city?0x50443f:0xffffff,vertexColors:!city,map:city?null:swatch('loam')}));
+    if(!city){joints.name='Keeper paths';snowcap(joints.material,frost,.82)}
     joints.receiveShadow=true;
     group.add(joints);
   }
   const leaf=new T.BufferGeometry();
   leaf.setAttribute('position',new T.Float32BufferAttribute([0,.04,-1,-.55,0,.11,0,.09,.28,.55,0,.11,0,.23,1],3));
   leaf.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);leaf.computeVertexNormals();
-  const count=city?76:155;
+  // Eddy the loose petals into catches against roots. Longer russet
+  // leaves mark last year's leaf mould below the fresh cherry fall.
+  const count=city?76:306;
   const litter=new T.InstancedMesh(leaf,new T.MeshLambertMaterial({side:T.DoubleSide}),count);
   const obj=new T.Object3D(),col=new T.Color();
   let seed=city?197:607;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   for(let i=0;i<count;i++){
+    if(!city&&i>=112){
+      const drift=(i-112)%13,az=drift*2.4;
+      const z=202.75+drift*1.23+.28*Math.cos(az)+(random()+random()-1)*.94;
+      const side=Math.sin(az+.4)<0?-1:1;
+      const x=trailX(z)+side*(.73+.16*Math.sin(az*2.14)+(random()+random()-1)*.46);
+      obj.position.set(x,terrain(x*16,z*16)+.019+random()*.013,z);
+      const scale=.034+.052*random();
+      obj.scale.set(scale,scale*1.3,scale*(1+random()*.6));
+      obj.rotation.set(.056*Math.sin(i*4),az+random()*3.4,.13*Math.cos(i*4));
+      obj.updateMatrix();litter.setMatrixAt(i,obj.matrix);
+      col.setHex([0x99502b,0xb7813d,0xa95926,0x86452c,0xce913d,0xe49293][i%6]);
+      litter.setColorAt(i,col.multiplyScalar(.56+.44*random()));
+      continue;
+    }
     const z=(city?193:202.5)+random()*(city?14:16.8);
     const edge=(i%2?1:-1)*(city?2.02:.88);
     const x=(city?416.5:440.5)+edge*(random()<.23?random():.86+.37*random());
@@ -735,7 +927,7 @@ function escapeLine(path,terrain){
     const phase=t-(pull??t);
     const slack=tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
     const wave=gentle?0:.045*Math.sin(t*4);
-    wrist.getWorldPosition(hand);
+    palmWorld(wrist,hand);
     last.copy(hand);
     for(let i=1;i<=thread.count;i++){
       const u=i/thread.count,bend=4*u*(1-u);
@@ -760,12 +952,55 @@ function escapeLine(path,terrain){
   };
 }
 
+// All movement is relative to the exported pivots. An old offline kit
+// without separated meshes still receives the normal game interactions.
+function dressWorkshop(scene,name){
+  scene.name='Workshop '+name;
+  if(name==='chimes'){
+    const bells=[0,1,2].map(i=>scene.getObjectByName('Chime'+i));
+    if(bells.some(b=>!b))return;
+    const elapsed=[2,2,2];
+    bells.forEach((b,i)=>b.material.emissive.setHex([0xe57512,0x66c8ff,0xa852ee][i]));
+    scene.userData.strike=i=>{if(bells[i])elapsed[i]=0};
+    scene.userData.animateWork=(dt,calm)=>{
+      for(let i=0;i<3;i++){
+        if(elapsed[i]>=2)continue;
+        const t=elapsed[i]=Math.min(2,elapsed[i]+dt);
+        const amp=(1-t*.5)**3;
+        bells[i].rotation.x=calm?0:.48*amp*Math.sin((13-i)*t);
+        bells[i].material.emissiveIntensity=.07+.68*amp;
+      }
+    };
+    for(const bell of bells)bell.material.emissiveIntensity=.07;
+    return;
+  }
+  const mesh=scene.getObjectByName({still:'CopperWorm',loom:'Shuttle',spring:'SpringWater'}[name]);
+  if(!mesh)return;
+  mesh.material.emissive.setHex(name==='spring'?0x28bbcc:0xe37b23);
+  const idle=name==='spring'?.18:0;
+  mesh.material.emissiveIntensity=idle;
+  let elapsed=1,start=mesh.position.x,end=start,under=false;
+  scene.userData.strike=input=>{
+    elapsed=0;start=mesh.position.x;end=end<0?.25:-.25;under=input===1;
+  };
+  scene.userData.animateWork=(dt,calm)=>{
+    if(elapsed>=1)return;
+    elapsed=Math.min(1,elapsed+dt);
+    mesh.material.emissiveIntensity=idle+.32*(1-elapsed)**3;
+    if(name==='loom'){
+      const t=calm?1:T.MathUtils.smoothstep(elapsed,0,.48);
+      mesh.position.x=start+(end-start)*t;
+      mesh.position.y=1.084+(under?-.042:.064)*Math.sin(Math.PI*t);
+    }
+  };
+}
+
 export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
   const objects=await Promise.all((city?borough:landmarks).map(async ([name,x,z,w,d,turn])=>{
-    const version=['arlen','college','infirmary'].includes(name)?'?v=338':
+    const version=stations[name]&&name!=='resin'?'?v=358':name==='resin'?'?v=357':['arlen','college','infirmary'].includes(name)?'?v=338':
       name==='oath'||name==='cottage'?'?v=336':'';
     const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+version,import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
@@ -807,6 +1042,22 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
         }
       };
     }
+    if(name==='resin'){
+      const drops=scene.getObjectByName('PitchDrops');
+      if(drops){
+        // The stump is tapped three times over the winter. A fresh seam
+        // wells up between visits. Paused errands keep their exact state.
+        drops.material.emissive.setHex(0xff7714);
+        drops.material.roughness=.26;
+        snowcap(scene.getObjectByName('Heartwood').material,frost,.58);
+        scene.userData.story=(f,t,still)=>{
+          const w=f.winter;
+          drops.visible=!w||!(w.index===0&&w.step>0||w.index===5&&w.step>1||
+            w.index===9&&w.step>0||w.index>=10);
+          drops.material.emissiveIntensity=still?.38:.38+.12*Math.sin(t*2.2);
+        };
+      }
+    }
     if(name==='oath'){
       scene.userData.blade=scene.getObjectByName('EliasBlade');
       dressPennants(scene);
@@ -828,6 +1079,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       }
     }
     if(name==='cottage')dressHearth(scene,glowTex);
+    if(stations[name]&&name!=='resin')dressWorkshop(scene,name);
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));
       ripple.position.y=.365;
@@ -907,10 +1159,11 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     const slab=initial.children[0];
     slab.geometry.dispose();slab.material.dispose();slab.dispose();
   });
-  const border=verge(terrain,city),valley=district(terrain,city);
+  const border=verge(terrain,city,frost),valley=district(terrain,city);
   if(!city){
     const post=objects.find(o=>o.userData.peg);
     let signal;
+    path.userData.soleHeight=soleHeight;
     path.userData.signalTick=(f,wrist,t,gentle,lampHand)=>{
       path.userData.lampTick?.(lampHand,t,gentle);
       const active=f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
@@ -929,13 +1182,13 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
     const bank=lanternBank(terrain);
     const beams=canopyLight(terrain);border.add(bank,beams);
-    path.userData.tracks=(P,f,t,gentle)=>{
+    path.userData.tracks=(P,f,t,gentle,ch)=>{
       breeze(t,gentle);
       beams.userData.phase(f);
       if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);
       else bank.visible=false;
       petals.visible=frost.value<.49;
-      tracks.userData.tracks(P,f);
+      tracks.userData.tracks(P,f,ch);
     };
   }
   objects.push(path,border,valley);

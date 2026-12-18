@@ -86,8 +86,58 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     };
     const leave=async()=>{await spot(7,9.2);await click('Leave');assert.equal(await p.evaluate(()=>__game.ROOM.inside),false)};
     const prop=async(key,visible=true)=>assert.equal(await p.evaluate(k=>__r3.scene.getObjectByName(k)?.visible,key),visible);
+    // Measure the actual cylinder endpoints against the animated gloves.
+    // Wrist wraps intentionally stay on the wrist when the ward opens.
+    const checkThread=async(wrapped=false)=>assert.ok(await p.evaluate(wrapped=>{
+      const cord=__r3.scene.getObjectByName('Measuring thread');
+      const elias=[...__r3.chars].find(([actor])=>actor.name==='Elias')[1].ch;
+      const child=__r3.chars.get(__game.P).ch;
+      const m=cord.matrix.clone();
+      function error(index,direction,hand){
+        cord.getMatrixAt(index,m);
+        const point=cord.position.clone().set(0,direction*.5,0).applyMatrix4(m);
+        const grip=hand.position.clone().set(0,wrapped?0:.09,wrapped?0:.02);
+        return cord.localToWorld(point).distanceTo(hand.localToWorld(grip));
+      }
+      return error(0,-1,child.bones['DEF-handR'])<.005&&
+        error(cord.count-1,1,elias.bones['DEF-handL'])<.005;
+    },wrapped),'Thread missed a hand');
     await hear(40);
-    await enter(0,12,['Elias']);await hear(36);await snap('cottage');
+    await enter(0,12,['Elias']);
+    const ladle=await p.evaluate(async()=>{
+      const spoon=__r3.scene.getObjectByName('Rowan ladle');
+      const hand=[...__r3.chars].find(([a])=>a.name==='Elias')[1].ch.bones['DEF-handR'];
+      const sample=[];
+      for(let i=0;i<16;i++){
+        await new Promise(requestAnimationFrame);
+        if(!spoon.userData.held)continue;
+        const point=spoon.worldToLocal(hand.localToWorld(hand.position.clone().set(0,.09,.02)));
+        sample.push([Math.hypot(point.x,point.z),point.y,spoon.position.x,spoon.position.z]);
+      }
+      return sample;
+    });
+    console.log('Ladle contact',ladle.length,'frames',Math.min(...ladle.map(v=>v[1])),Math.max(...ladle.map(v=>v[1])));
+    assert.ok(ladle.length>2&&ladle.every(([error,y,x,z])=>error<.005&&y>.05&&y<.42&&Math.hypot(x-5.755,z-5.13)<.09),'Ladle lost contact with hand or stew');
+    assert.ok(ladle.some(([, ,x,z])=>Math.hypot(x-ladle[0][2],z-ladle[0][3])>.012),'Spoon did not turn');
+    await hear(36);await snap('cottage');
+    if(process.env.CHORES){
+      const vial=()=>p.evaluate(()=>{
+        const v=__r3.scene.getObjectByName('Bitter root sample');
+        const ch=[...__r3.chars].find(([e])=>e.name==='Elias')[1].ch;
+        const palm=ch.bones['DEF-handL'].localToWorld(v.position.clone().set(0,.09,.02));
+        return [v.position.toArray(),v.getWorldPosition(v.position.clone()).distanceTo(palm)];
+      });
+      const [shelf]=await vial();
+      await p.waitForFunction(()=>__r3.scene.getObjectByName('Bitter root sample').userData.held&&
+        __game.ROOM.view().L.house.people[0].wait<3.4,null,{timeout:55000});
+      const [lifted,miss]=await vial();
+      console.log('Vial shelf and inspection',shelf,lifted,miss);
+      assert.ok(miss<.005&&lifted[1]>shelf[1]+.2);
+      await snap('vial');
+      await p.waitForFunction(()=>!__r3.scene.getObjectByName('Bitter root sample').userData.held);
+      await wait(450);
+      assert.deepEqual((await vial())[0],shelf);
+    }
     if(offline)assert.equal(missing.size,3);
     else await p.waitForFunction(()=>__r3.scene.getObjectByName('Keeper joinery'));
     if(!offline)await p.waitForFunction(()=>__r3.scene.getObjectByName('Keeper studies'));
@@ -102,7 +152,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await spot(7.8,3.9);await prop('Measuring thread',false);
     assert.equal(await p.evaluate(()=>!!__game.P.stats.lostForest.household.practiced),false);
     await spot(10,1.23);await click('Practice');await click('First pull');
-    await snap('lesson');await click('Once more');await snap('heard');
+    await snap('lesson');await checkThread();await click('Once more');await snap('heard');
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.household.practiced),true);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.household.thread),undefined);
     await prop('Crossing • moonrise and dawn');
@@ -116,20 +166,36 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.waitForFunction(()=>__game.ROOM.view().L.house.people[0].z<5,null,{timeout:30000});
     await talk('Elias');await wait(800);await snap('elias');
     await spot(8.62,4.92);await prop('peel source');await click('Take peel');await prop('peel source',false);
-    await spot(4.1,6.25);await click('Season');await prop('peel');await snap('stew');
-    if(!offline)await prop('Keeper supper');
-    const bowl=()=>p.evaluate(()=>__r3.scene.getObjectByName('Cracked bowl').position.z);
+    await prop('Orange curl');await snap('carry');
+    const checkGrip=async()=>assert.ok(await p.evaluate(()=>{
+      const hand=__r3.chars.get(__game.P).ch.bones['DEF-handL'];
+      const curl=__r3.scene.getObjectByName('Orange curl');
+      return curl.getWorldPosition(curl.position.clone()).distanceTo(hand.localToWorld(hand.position.clone().set(0,.09,.02)))<.005;
+    }),'Rind slipped from palm');
+    await checkGrip();
+    await spot(4.1,6.25);await checkGrip();await click('Season');await prop('Orange curl',false);await prop('peel');await snap('stew');
+    if(!offline){
+      await prop('Keeper supper');
+      assert.equal(await p.evaluate(()=>__r3.scene.getObjectByName('ServingBoard')?.parent.name),'Ash turntable');
+      assert.deepEqual(await p.evaluate(()=>['Mended','Whole'].map(name=>__r3.scene.getObjectByName(name).parent.name)),['Cracked bowl','Good bowl']);
+    }
+    const bowl=name=>p.evaluate(key=>{
+      const dish=__r3.scene.getObjectByName(key),board=dish.parent;
+      const pos=board.parent.worldToLocal(dish.getWorldPosition(dish.position.clone()));
+      return +pos.z.toFixed(3);
+    },name||'Cracked bowl');
     assert.equal(await bowl(),4.55);
-    await click('Swap bowls');await wait(450);await snap('bowl');
-    assert.equal(await bowl(),5.53);
+    await click('Swap bowls');await p.waitForFunction(()=>__r3.scene.getObjectByName('Ash turntable').rotation.y===Math.PI);await snap('bowl');
+    assert.equal(await bowl(),5.53);assert.equal(await bowl('Good bowl'),4.55);
     assert.equal(await p.evaluate(()=>__game.ROOM.household().some(a=>a.job==='goodBowl')),false);
     await leave();
     await enter(1,12,['Elias']);await prop('Breach beneath the cottage');
+    assert.equal(await bowl(),5.53);await prop('Orange curl',false);
     await prop('Keeper seal');await prop('Wrist bindings',false);
     await talk('Elias');await wait(620);await snap('breach');await hear(28);
     await spot(10.45,6.68);await prop('thread source');await click('Take cord');await prop('thread source',false);
     await spot('Elias');await click('Bind');await wait(680);await snap('bind');await click('Answer');
-    await prop('Measuring thread');await prop('Wrist bindings');await snap('promise');
+    await prop('Measuring thread');await prop('Wrist bindings');await snap('promise');await checkThread(true);
     const promise=process.env.LIGHT?'light':'home';
     await click(promise==='light'?'Keep lit':'Thank him');
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),promise);

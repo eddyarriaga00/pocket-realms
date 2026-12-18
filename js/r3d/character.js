@@ -1,3 +1,4 @@
+import {palmLocal} from './grip.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -787,7 +788,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
       if(look.arms && !weps[id] && (id==='luna'||id==='nova')){weps[id]=weaponModel(id);sw.add(weps[id]);}
       if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
-    sw.userData.rest = () => { sw.position.set(0, 0.09, 0.02); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
+    sw.userData.rest = () => { palmLocal(sw.position); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
   }
   if(knight){
@@ -998,10 +999,15 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&sp<.25;
+    const active=st.chore&&(sp<.25||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
+    if(active&&ch.task==='inspectVial'){
+      const remaining=st.chore.wait;
+      ch.vialLift=st.gentle?.55:Math.min(T.MathUtils.smoothstep(5-remaining,.45,1.45),
+        T.MathUtils.smoothstep(remaining,.48,1.5));
+    }
     const k=ch.task,t=ch.workTime||0,amp=st.gentle?0:1;
     const wave=Math.sin(t*3)*amp,arc=Math.cos(t*3)*amp;
     ch.root.updateWorldMatrix(true,false);
@@ -1009,8 +1015,24 @@ export function animate(ch, dt, st = {}) {
     for(const sign of [-1,1]){
       const side=sign>0?'L':'R',arm=ch.bones['DEF-upper_arm'+side];
       if(!arm)continue;
-      let x=sign*.1,y=-.72,z=.87;
+      let x=sign*.1,y=-.72,z=.87,bend;
+      // The carrying arm stays clear of the hip while the free arm swings.
+      // The elbow bends as the forearm reaches out to meet the handle.
       switch(k){
+        case 'rainshade':
+          if(sign<0)continue;
+          x=.14;y=-1;z=.14;bend=.89;
+          break;
+        case 'carryPeel':
+          if(sign<0)continue;
+          x=.27;y=-.88;z=.62;
+          bend=.75+.03*wave;
+          break;
+        case 'lantern':
+          if(sign<0)continue;
+          x=.31;y=-1;z=.13;
+          bend=-.39+.045*wave;
+          break;
         case 'answerLine':
         case 'pullLine':{
           // The child gives each pull by hand. Elias answers in time with
@@ -1019,12 +1041,25 @@ export function animate(ch, dt, st = {}) {
           if((sign>0)!==reply)continue;
           const pull=age=>age>0&&age<.32?Math.sin(age*Math.PI/.32)*amp:0;
           const flex=reply?pull(t-.55)+pull(t-.96):pull(t);
-          x=sign*(.07+.15*flex);y=-.48-.28*flex;z=1.14-.65*flex;
+          x=sign*(.15+.13*flex);y=-.69-.19*flex;z=.88-.58*flex;
+          bend=.04+.24*flex;
           break;
         }
         case 'brace':x=sign*(.45+.05*wave);y=-.47+.06*arc;z=1.13;break;
         case 'warm':y=-.18+.06*wave;x=sign*.24;break;
         case 'fold':x=sign*(.12+.36*wave);y+=.28*arc;break;
+        case 'inspectVial':{
+          if(sign<0)continue;
+          const lift=ch.vialLift;
+          x=.16-.25*lift;y=-.81-.22*lift;z=1-.47*lift;
+          bend=-.32+1.64*lift;
+          break;
+        }
+        case 'ladle':
+          if(sign>0)continue;
+          x=.04+.27*wave;y=-.68;z=.92+.23*arc;
+          bend=.26+.08*arc;
+          break;
         case 'stir':if(sign<0){x+=.34*wave;z+=.32*arc}else y=-1.6;break;
         case 'count':if(sign>0)continue;x=.47*wave;y+=.18*arc;break;
         case 'smooth':z+=.38*wave;y-=.15*arc;break;
@@ -1036,7 +1071,15 @@ export function animate(ch, dt, st = {}) {
       _q2.setFromUnitVectors(_up,_d);
       arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
       arm.quaternion.slerp(_q1,ch.workBlend);
-      ch.bones['DEF-forearm'+side]?.quaternion.slerp(_q2.identity(),.78*ch.workBlend);
+      const fore=ch.bones['DEF-forearm'+side];
+      if(fore&&bend!=null){
+        arm.updateWorldMatrix(false,false);
+        _d.set(sign*.06,bend,1).normalize().applyQuaternion(facing);
+        _q2.setFromUnitVectors(_up,_d);
+        arm.getWorldQuaternion(_q1).invert().multiply(_q2);
+        fore.quaternion.slerp(_q1,ch.workBlend);
+        ch.bones['DEF-hand'+side]?.quaternion.slerp(_q2.identity(),.91*ch.workBlend);
+      }else fore?.quaternion.slerp(_q2.identity(),.78*ch.workBlend);
     }
   }
   if(st.skating){

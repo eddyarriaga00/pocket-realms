@@ -22,6 +22,14 @@ export function wardClutter(o){
   return o.x>=409*16 && o.x<=424*16 && o.y>=187*16 && o.y<=211*16 &&
     (o.type==='rock'||o.type==='tree'||o.type==='bush');
 }
+// Seeded orchard trees sometimes grow directly through the split larch
+// and other workstations. Only clear their footprint in this chapter.
+export const inClearing=f=>f?.campaign&&!f.done&&!f.away&&!inWard(f);
+export function clearingClutter(o){
+  if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
+  if(o.x<436*16||o.x>445*16||o.y<198*16||o.y>220*16)return false;
+  return forestHit(o.x/16,o.y/16,o.type==='tree'?.48:.22);
+}
 // Keep the handcart on the west verge, clear of both exam routes.
 export const lastCart={x:413.74,z:201.15,w:.76,d:1.58};
 export const onPractical=f=>f?.edition===1&&f.step===19&&inWard(f)&&!f.away;

@@ -1,8 +1,10 @@
 // Observe a fresh save and a return during the illustrated prologue. Keep
 // timing diagnostic only. The invariants apply equally on a slow device.
-const {webkit}=require('playwright'),assert=require('node:assert/strict');
+const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const browser=await webkit.launch();
+  const engine=process.env.CHROMIUM?chromium:webkit;
+  const browser=await engine.launch(engine===chromium&&process.platform==='darwin'?
+    {args:['--use-gl=angle','--use-angle=metal']}:{});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[];
@@ -32,6 +34,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       }
       requestAnimationFrame(frame);
     });
+    // Optional failure injection. The first visit rejects the shader
+    // warmup and the reload simulates a driver that never signals ready.
+    let attempts=0;
+    if(process.env.SHADER_FALLBACK)await page.route('**/js/r3d/world3d.js',async route=>{
+      const response=await route.fetch(),source=await response.text();
+      const mock=attempts++?'new Promise(()=>{})':'Promise.reject(new Error("warmup unavailable"))';
+      const body=source.replace('R.compileAsync(view,camera,scene)',mock);
+      assert.notEqual(body,source,'Missing shader warmup test hook');
+      await route.fulfill({response,body});
+    });
     await page.goto((process.argv[2]||'http://127.0.0.1:8176')+'/play.html');
     let home;
     for(const fresh of [true,false]){
@@ -55,6 +67,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.deepEqual(report.progress,[...report.progress].sort((a,b)=>a-b));
       if(fresh)await page.tap('#forestScene button');
     }
+    if(process.env.SHADER_FALLBACK)assert.equal(attempts,2);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

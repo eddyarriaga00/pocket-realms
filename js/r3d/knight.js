@@ -1068,7 +1068,17 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
         float stitch=smoothstep(-.47,.2,sin(rest.z*497.+abs(rest.x)*139.));
         albedo+=vec3(.084,.049,.024)*welt*detail*(.45+.55*stitch);
       }
-      else if(panel==8.)albedo=vec3(.055,.047,.041)*(1.+.02*cos(rest.y*500.));
+      else if(panel==8.){
+        // Split gorget with brass piping and alternating rows of small links.
+        float edge=abs(rest.y-1.702);
+        vec2 p=vec2((abs(rest.x)+rest.z*.63)*99.,rest.y*132.);
+        p.x+=.5*mod(floor(p.y),2.);
+        vec2 loopUV=fract(p)-.5;
+        float loopMask=1.-smoothstep(.052,.15,abs(length(loopUV)-.365));
+        float lip=1.-smoothstep(.002,.006,edge);
+        albedo=vec3(.048,.043,.042)*(1.+detail*(loopMask*(.67+loopUV.y)-.25+grain*.23));
+        albedo=mix(albedo,trim*.46,lip*(.56+.42*detail));
+      }
       else if(panel==3.){
         // Lock-local fibres stay attached as the tip bends. Fade the two
         // spatial frequencies independently once they reach pixel scale.
