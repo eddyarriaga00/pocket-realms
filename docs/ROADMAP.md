@@ -31,7 +31,9 @@ Every release is listed with its notes in [`updates.json`](../updates.json), whi
 
 ### Next for animation
 
-A tiller hand for the skiff, a sneak that uses `Crouch_Fwd_Loop`, and a brace for the off hand when a child shoulders a long gun.
+Done in 2.39.x: look-at for everyone, a swim stroke and treading, eased falls, enemy guard / wind-up / stagger stances, backward stride, the skiff tiller, a seated cart driver with a wheel, and the plaza and quest route taken off gold.
+
+Still open: a sneak that uses `Crouch_Fwd_Loop`, a brace for the off hand when a child shoulders a long gun, sideways strafing steps, and a phone feel-test of cut, dash and landing timing.
 
 ## Early milestones
 
