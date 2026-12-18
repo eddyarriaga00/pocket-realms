@@ -89,14 +89,14 @@ function paintedBoard(word,dye){
       x.beginPath();x.moveTo(4,4+i*2);
       x.bezierCurveTo(126,i*2+9,271,i*2-4,w-4,i*2+4);x.stroke();
     }
-    x.strokeStyle='#dfad61';x.lineWidth=2;x.strokeRect(7,7,w-14,h-14);
+    x.strokeStyle='#f29cc8';x.lineWidth=2;x.strokeRect(7,7,w-14,h-14);
     for(const a of [27,w-27]){
       x.save();x.translate(a,h/2);x.rotate(Math.PI/4);
-      x.fillStyle='#ffcf7e';x.fillRect(-8,-8,16,16);x.fillStyle='#482637';x.fillRect(-4,-4,8,8);x.restore();
+      x.fillStyle='#ffb3dc';x.fillRect(-8,-8,16,16);x.fillStyle='#482637';x.fillRect(-4,-4,8,8);x.restore();
     }
     x.font='bold 36px Georgia,serif';x.textAlign='center';x.textBaseline='middle';
     x.shadowColor='#1f1315';x.shadowBlur=3;x.shadowOffsetY=2;
-    x.fillStyle='#ffebbb';x.fillText(word,w/2,h/2+2,285);
+    x.fillStyle='#ffe6f4';x.fillText(word,w/2,h/2+2,285);
   });
   const mat=new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x967747});
   MATS.set(id,mat);return mat;

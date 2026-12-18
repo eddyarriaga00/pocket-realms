@@ -234,7 +234,7 @@ function flame(s = 1, col = '#ff7a2a') { // three nested cones that flicker
 }
 
 /* ---------- structures: the shrine, the gate, camp things and everything you can build ---------- */
-const WOOD = '#a5754c', WOOD_D = '#6b4630', WOOD_L = '#c9a274', STONE_C = '#8a93a7', STONE_D = '#5c667c', STONE_L = '#b4bdd0', IRON = '#3a4256', GOLD = '#e0b23a', CLOTH = '#c8403a';
+const WOOD = '#a5754c', WOOD_D = '#6b4630', WOOD_L = '#c9a274', STONE_C = '#8a93a7', STONE_D = '#5c667c', STONE_L = '#b4bdd0', IRON = '#3a4256', GOLD = '#f29cc8', CLOTH = '#c8403a';
 /* ---------- the town: storybook houses with bright roofs, timber frames and windows that light up at night ---------- */
 const prismGeo = (w, h, d) => geo(`pr${w},${h},${d}`, () => { const x = w / 2, z = d / 2, v = [[-x, 0, z], [x, 0, z], [0, h, z], [x, 0, -z], [-x, 0, -z], [0, h, -z], [-x, 0, -z], [-x, 0, z], [0, h, z], [-x, 0, -z], [0, h, z], [0, h, -z], [x, 0, z], [x, 0, -z], [0, h, -z], [x, 0, z], [0, h, -z], [0, h, z]]; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v.flat(), 3)); g.computeVertexNormals(); return g; });
 const ROOFS = { guild: '#e2483f', inn: '#3f8fe0', smith: '#5d6680', store: '#2fb894', tower: '#4a7fe0' }, HOME_ROOF = ['#f58a3a', '#9a78e0', '#f27a9e', '#62c25a', '#3fb8c8'];
@@ -467,7 +467,7 @@ export const PIECE = {
     g.userData.tick = (t, ob) => { glow.material = gm(ob.hot > 0 ? '#ffd23a' : Math.sin(t * 8 + ob.x) > 0 ? '#ff8a3a' : '#e8601e'); }; g.userData.light = ob => ['#ff8c32', ob.hot > 0 ? 7 : 4, 0.6, 7]; return g; },
   sign: () => grp(post(0, 0, 0.9), box(0.7, 0.4, 0.06, WOOD_L, 0, 0.95, 0.06), box(0.5, 0.03, 0.01, WOOD_D, 0, 1.02, 0.095), box(0.4, 0.03, 0.01, WOOD_D, 0, 0.9, 0.095)),
   plant: () => { const g = grp(cyl(0.18, 0.13, 0.26, '#b8602e', 0, 0.13, 0, 8)); for (let k = 0; k < 5; k++) { const a = k * 1.256; g.add(rot(scl(sph(0.13, '#55a868', Math.cos(a) * 0.12, 0.42, Math.sin(a) * 0.12, 6, 5), 0.6, 1.5, 0.6), Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); } g.add(sph(0.07, '#ff7aa8', 0, 0.62, 0, 6, 5)); return g; },
-  shelf: () => { const g = grp(box(0.9, 1.4, 0.3, WOOD_D, 0, 0.7, -0.3)); for (const y of [0.35, 0.75, 1.15]) { g.add(box(0.86, 0.05, 0.34, WOOD_L, 0, y, -0.28)); for (let k = 0; k < 4; k++) g.add(box(0.1, 0.24, 0.2, ['#a8323a', '#3f6fb8', '#3f7a52', '#e0b23a'][(k + (y * 10 | 0)) % 4], -0.3 + k * 0.17, y + 0.15, -0.26)); } return g; },
+  shelf: () => { const g = grp(box(0.9, 1.4, 0.3, WOOD_D, 0, 0.7, -0.3)); for (const y of [0.35, 0.75, 1.15]) { g.add(box(0.86, 0.05, 0.34, WOOD_L, 0, y, -0.28)); for (let k = 0; k < 4; k++) g.add(box(0.1, 0.24, 0.2, ['#a8323a', '#3f6fb8', '#3f7a52', '#f29cc8'][(k + (y * 10 | 0)) % 4], -0.3 + k * 0.17, y + 0.15, -0.26)); } return g; },
   banner: () => grp(cyl(0.03, 0.03, 1.9, IRON, 0, 0.95, -0.4, 5), box(0.6, 0.04, 0.04, IRON, 0, 1.85, -0.4), box(0.5, 0.95, 0.02, CLOTH, 0, 1.34, -0.4), rot(box(0.2, 0.2, 0.025, GOLD, 0, 1.4, -0.4), 0, 0, 0.785)),
   pelt: () => grp(scl(cyl(0.45, 0.45, 0.03, '#8e9ab0', 0, 0.02, 0, 9), 1, 1, 1.35), scl(sph(0.16, '#8e9ab0', 0, 0.06, -0.62, 8, 6), 1, 0.5, 1)),
   trophyH: () => grp(box(0.5, 0.6, 0.06, WOOD_D, 0, 1.2, -0.44), sph(0.2, '#4f88bd', 0, 1.25, -0.3, 8, 6), sph(0.04, gm('#b6ffc4'), -0.07, 1.28, -0.13, 6, 4), sph(0.04, gm('#b6ffc4'), 0.07, 1.28, -0.13, 6, 4)),

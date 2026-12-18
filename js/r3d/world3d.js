@@ -592,8 +592,8 @@ export async function createR3D(G) {
         else if (rd === 2) { // warm granite laid in rings round the beacon, two tones, with a dark band where the plaza ends
           const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => at(i + u, j + v) !== 2);
           for (let q = 0; q < 4; q++) { const sx = X + (q & 1) * PX / 2, sy = Y + (q >> 1) * PX / 2, d = Math.hypot(i + (q & 1) * 0.5 + 0.25 - C.si - 0.5, j + (q >> 1) * 0.5 + 0.25 - C.sj - 0.5), ring = Math.floor(d / 1.6);
-            x.fillStyle = vigil ? (edge?'#403d4a':d<1.2?'#b48c5a':ring%2?'#837477':'#65717b')
-              : edge ? '#68539d' : d < 1.2 ? '#ffab54' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
+            x.fillStyle = vigil ? (edge?'#403d4a':d<1.2?'#9c7a94':ring%2?'#837477':'#65717b')
+              : edge ? '#68539d' : d < 1.2 ? '#ff9ad0' : ring % 2 ? '#f6aa91' : '#e589a2'; x.fillRect(sx, sy, PX / 2 + 0.5, PX / 2 + 0.5); } }
         else if (l) { x.fillStyle = l === 2 ? '#8f96a3' : '#b3b9c4'; x.fillRect(X, Y, PX, PX); } }
       // soft contact shadow round every building's footprint, so the walls sit on the pavement instead of floating on it
       x.save(); x.shadowColor = 'rgba(10,14,30,0.55)'; x.shadowBlur = PX * 0.9; x.fillStyle = '#5a606c';

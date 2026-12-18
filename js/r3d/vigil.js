@@ -4,6 +4,17 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 let pending;
+// The plaza keeps no yellow: gilding and bronze are shifted to rose gold,
+// keeping each vertex's own lightness so the modelling still reads.
+const tone=new T.Color(),hsl={};
+function rose(colors){
+  for(let i=0;i<colors.count;i++){
+    tone.fromBufferAttribute(colors,i).getHSL(hsl);
+    if(hsl.h<(hsl.l>.2?.05:.075)||hsl.h>.2||hsl.s<.3)continue;
+    tone.setHSL(.92,hsl.s*.72,hsl.l);colors.setXYZ(i,tone.r,tone.g,tone.b);
+  }
+  colors.needsUpdate=true;
+}
 const names={bell:['Belfry','HollowBell','Clapper'],gate:['Ascent'],qboard:['Notices'],shrine:['Vigil','VigilLight','EclipseStone']};
 async function load(){
   const {scene}=await new GLTFLoader().loadAsync(new URL('../../models/eclipse/belfry.glb',import.meta.url).href);
@@ -16,6 +27,7 @@ async function load(){
     mesh.material=new T.MeshPhongMaterial({vertexColors:true,
       specular:bronze?0x875024:0x231d19,shininess:bronze?38:9,
       emissive:name==='EclipseStone'?0x167668:light?0xff9933:0});
+    if(!light)rose(mesh.geometry.attributes.color);
     mesh.castShadow=mesh.receiveShadow=!light;
     parts.set(name,mesh);
   }
