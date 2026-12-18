@@ -8,7 +8,7 @@ place at Aetheris, then step into an open city. Nothing is for sale.**
 **▶ Play:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Front page:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Now: v2.37.2 · Eclipse.** Every new character begins with **Eclipse**, a playable 3D opening that follows one child
+> **Now: v2.38 · Eclipse.** Every new character begins with **Eclipse**, a playable 3D opening that follows one child
 > from twelve to eighteen: the cottage and Elias, the oath sword, three winters, the Arlen family, and the scholarship
 > exam at the college gates. After admission the city opens, with travel, building, the phone and its apps, vehicles,
 > jobs and the wider questline. Other players are simulated for now.
@@ -25,7 +25,7 @@ arrow. Tap the objective for its journal page; tap the minimap for the chart.
 |---|---|---|
 | Move | drag the stick, bottom left | W A S D |
 | Look | drag anywhere else; pinch to zoom | V puts the camera behind you |
-| Attack | the big button, bottom right. Three taps make a combo: a cut from the shoulder, a backhand, a two-handed finisher. Hold to charge | Space / J |
+| Attack | the big button, bottom right. Three taps make a combo: with the sword a cut from the shoulder, a backhand and a two-handed finisher; bare-handed a jab, a cross and a hook. Hold to charge | Space / J |
 | Dash | » | Shift |
 | Jump | ↥ | X |
 | Action, talk, inspect | the labelled button that appears near things | E |

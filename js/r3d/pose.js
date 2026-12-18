@@ -235,6 +235,34 @@ export function dashPose(ch,w){
     reach(ch,side,_pw,w,_ew);
   }
 }
+// The second and third blows of a fist combo: a straight left, then a
+// right thrown from the hip with the whole chest behind it.
+export function hookPose(ch,dt){
+  const B=ch.bones,side=ch.hookSide||'L',out=side==='L'?1:-1,heavy=side==='R';
+  ch.hookT-=dt;
+  const u=1-Math.max(0,ch.hookT)/ch.hookD;
+  const env=ease(Math.max(0,Math.min(1,u/.12,(1-u)/.3)));
+  const s=u<.4?ease(u/.4):1-ease((u-.4)/.6);
+  const turn=-out*((heavy?.75:.5)*s-.16*(1-s));
+  for(const n of ['DEF-spine001','DEF-spine002','DEF-spine003']){
+    const b=B[n];
+    if(b)b.quaternion.multiply(_q.setFromAxisAngle(Y,turn*env/3)).multiply(_q.setFromAxisAngle(X,.12*s*env/3));
+  }
+  const head=B['DEF-head'];
+  if(head)head.quaternion.multiply(_q.setFromAxisAngle(Y,-turn*env*.6));
+  ch.root.updateWorldMatrix(true,false);
+  ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+  if(!up||!fo||!ha)return;
+  _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+  const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
+  _a.set(out*.16,heavy?-.5:-.3,heavy?.12:.3);
+  _b.set(-out*.24,heavy?.14:.06,.95);
+  _pw.lerpVectors(_a,_b,s).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+  _ew.set(out*.7,-.6,-.3).applyQuaternion(_root);
+  reach(ch,side,_pw,env,_ew);
+}
 // A long gun's fore-end, for the off hand.
 export function support(ch,point,w){
   ch.root.getWorldQuaternion(_root);

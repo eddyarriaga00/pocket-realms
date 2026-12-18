@@ -971,7 +971,7 @@ export async function createR3D(G) {
     const head = new T.Mesh(new T.SphereGeometry(0.07, 10, 8).scale(1.3, 0.8, 0.6), new T.MeshBasicMaterial({ color: '#f4fbff', toneMapped: false })); head.position.set(0, 0.92, 0.86); body.add(head);
     const tail = new T.Mesh(new T.BoxGeometry(0.14, 0.04, 0.03), new T.MeshBasicMaterial({ color: '#ff2f6a', toneMapped: false })); tail.position.set(0, 0.95, -0.85); body.add(tail);
     const beam = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#cdf6ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, opacity: 0.55 })); beam.position.set(0, 0.92, 0.95); beam.scale.setScalar(0.7); body.add(beam);
-    const s = PS * 0.95; body.scale.setScalar(s); body.position.z = 0.1; /* the seat under the rider's hips */ g.userData = { body, fork, front, rear, beam }; return g;
+    const s = PS * 0.95; body.scale.setScalar(s); body.position.z = 0.1; /* the seat under the rider's hips */ g.userData = { body, fork, front, rear, beam, bar: [fork, .3, .06, -.06] }; return g;
   }
   const BIKE_SEAT = 0.08;
   // the Nami jet ski: a white and teal hull with a pointed bow, a dark saddle and bars, a pink stripe and a jet nozzle;
@@ -989,7 +989,7 @@ export async function createR3D(G) {
     add(new T.PlaneGeometry(0.28, 0.16).rotateX(-0.6).translate(0, 0.6, 0.56), new T.MeshBasicMaterial({ color: '#9fe8ff', transparent: true, opacity: 0.5, depthWrite: false }));
     for (const sx of [-1, 1]) add(new T.BoxGeometry(0.02, 0.06, 1.3).translate(sx * 0.365, 0.24, -0.15), pink);
     add(new T.CylinderGeometry(0.09, 0.07, 0.16, 10).rotateX(Math.PI / 2).translate(0, 0.08, -0.95), dark);
-    body.scale.setScalar(PS * 1.25); g.userData = { body }; return g;
+    body.scale.setScalar(PS * 1.25); g.userData = { body, bar: [body, .28, .62, .36] }; return g;
   }
   function skiMesh(c, P, dt) {
     const key=c.skiff?'skiff':'ski';
@@ -2764,19 +2764,19 @@ export async function createR3D(G) {
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
     const firstToll=atBell&&opening.line===2;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&P.car.bike),
+      listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.boat&&!P.car.skiff)),
       chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
-    // On the bike both hands go to the bar ends, wherever the steering and the lean have put them.
-    if(me&&P.car&&P.car.bike&&drv&&drv.bike){
-      const fork=drv.m.userData.fork;
+    // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
+    if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
+      const [fork,reachX,barY,barZ]=drv.m.userData.bar;
       drv.m.updateWorldMatrix(true,true);
       me.ch.root.updateWorldMatrix(true,false);
       const leftward=barAxis.set(1,0,0).applyQuaternion(me.ch.root.getWorldQuaternion(barTurn));
       for(const end of [-1,1]){
-        barEnd.set(end*.3,.06,-.06).applyMatrix4(fork.matrixWorld);
+        barEnd.set(end*reachX,barY,barZ).applyMatrix4(fork.matrixWorld);
         const side=barHub.setFromMatrixPosition(fork.matrixWorld).sub(barEnd).dot(leftward)<0?'L':'R';
         reach(me.ch,side,barEnd,1,barPole.set(side==='L'?.5:-.5,-.8,-.3).applyQuaternion(barTurn));
       }
@@ -2799,7 +2799,7 @@ export async function createR3D(G) {
       (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
     } else tackle?.hide();
     const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep, atBell?0:opening?.step);
-    if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
+    if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;

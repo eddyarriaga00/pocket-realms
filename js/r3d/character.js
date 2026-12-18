@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,HILT,hiltLocal} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,HILT,hiltLocal} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -904,6 +904,8 @@ export function animate(ch, dt, st = {}) {
   const pw = ch.punchT > 0 ? Math.min(1, ch.punchT * 5, (0.42 - ch.punchT) * 12) : 0; if (ch.punchT > 0) { ch.punchT -= dt; ch.acts.Punch_Jab.setEffectiveWeight(pw); } else if (ch.punchT > -1 && ch.acts.Punch_Jab) { ch.acts.Punch_Jab.setEffectiveWeight(0); ch.punchT = -1; }
   // A landing or a flinch plays once over the pose and hands back to it.
   if (ch.wasAir && !st.air && ch.airT > .24 && !st.crouch && !st.seated && !st.skating) react(ch, 'Jump_Land', .36, Math.min(.8, ch.airT * 1.5) * (sp > 2.5 ? .45 : 1));
+  /* the push off the ground, for a real jump from standing or a walk */
+  if (st.air && !ch.wasAir && ch.poseReady && (st.jumpPhase ?? 1) < .15 && sp < 3 && !st.crouch && !st.skating) react(ch, 'Jump_Start', .16, .7);
   ch.airT = st.air ? (ch.airT || 0) + dt : 0; ch.wasAir = !!st.air;
   let ow = 0;
   if (ch.shotT > 0) { const a = ch.acts[ch.shot]; ch.shotT -= dt; ow = ch.shotT > 0 ? Math.max(0, Math.min(1, (ch.shotD - ch.shotT) * 16, ch.shotT * 7)) * ch.shotK : 0; if (a) a.setEffectiveWeight(ow); }
@@ -1126,8 +1128,10 @@ export function animate(ch, dt, st = {}) {
     // Fingers close on whatever the hand holds and hang loose when it is empty.
     // Story work closes the hand that holds the tool: a lantern ring, a bell line, a ladle, a pen.
     const held = ch.workBlend > .3 && HOLDS[ch.task], holdR = st.grip ? .9 : held && held[0] === 'R' ? held[1] : 0, holdL = st.grip ? .9 : held && held[0] === 'L' ? held[1] : 0;
-    fist(ch, 'R', melee && !st.grip ? 1 : sw && ch.wep !== 'fist' && !st.grip ? .8 : ch.punchT > 0 ? .9 : holdR || .24, melee ? 1 : holdR || .5);
-    fist(ch, 'L', ch.punchT > 0 ? .9 : st.aim ? .6 : holdL || .24, holdL || .5);
+    const boxing = ch.punchT > 0 || ch.hookT > 0;
+    if (ch.hookT > 0) hookPose(ch, dt);
+    fist(ch, 'R', melee && !st.grip ? 1 : sw && ch.wep !== 'fist' && !st.grip ? .8 : boxing ? .9 : holdR || .24, melee ? 1 : holdR || .5);
+    fist(ch, 'L', boxing ? .9 : st.aim ? .6 : holdL || .24, holdL || .5);
     /* a dash folds the body forward before the blade settles */
     ch.dashW = (ch.dashW || 0) + ((st.dash ? 1 : 0) - (ch.dashW || 0)) * Math.min(1, dt * 16); if (ch.dashW > .02) dashPose(ch, ch.dashW);
     if (melee && ch.dashW < .5) carryPose(ch, dt, sp, st.grip || st.aim || st.cast || st.dance || st.crouch || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
@@ -1192,7 +1196,12 @@ const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.sea
 // Play a one-shot clip over the current pose: `dur` seconds on screen at weight `k`.
 export function react(ch, name, dur = .4, k = 1) { const a = action(ch, name); if (!a) return; if (ch.shotT > 0 && ch.shot !== name && ch.acts[ch.shot]) ch.acts[ch.shot].setEffectiveWeight(0); a.reset(); a.timeScale = 1.25; a.play(); a.setEffectiveWeight(0); ch.shot = name; ch.shotT = ch.shotD = dur; ch.shotK = k; }
 export function flinch(ch) { react(ch, 'Hit_Chest', .42, .85); }
-export function punch(ch) { const a = action(ch, 'Punch_Jab'); if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
+// blow 0 is the jab clip; 1 and 2 are posed in pose.js, so three taps read as jab, cross, hook
+export function punch(ch, blow = 0) { if (blow % 3) { ch.hookT = ch.hookD = .4; ch.hookSide = blow % 3 === 1 ? 'L' : 'R'; return; } const a = action(ch, 'Punch_Jab'); if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
 // dir is the old two-way call: 1 opens the combo, -1 answers it. `cut` picks a move outright (0, 1, or 2 for the finisher).
 // The cut lands inside `dur`; the follow-through and recovery run on after it.
-export function swing(ch, dur = 0.32, dir = 1, cut = dir > 0 ? 0 : 1) { ch.swingDir = dir; startCut(ch, dur * 1.9, cut); }
+// Called without a cut (companions, rivals, other players), blows that follow closely run through the combo on their own.
+export function swing(ch, dur = 0.32, dir = 1, cut) {
+  if (cut == null) cut = ch.t - (ch.swingAtT ?? -9) < 1.3 ? ((ch.swingCut || 0) + 1) % 3 : dir > 0 ? 0 : 1;
+  ch.swingAtT = ch.t; ch.swingDir = dir; startCut(ch, dur * 1.9, cut);
+}

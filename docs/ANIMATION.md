@@ -1,6 +1,6 @@
 # Animation
 
-How characters move, and where to change it. Current as of v2.37.2.
+How characters move, and where to change it. Current as of v2.38.
 
 ## The rig
 
@@ -18,7 +18,7 @@ thigh / shin / foot / toe). In code the dots are dropped, so `DEF-upper_arm.R` i
 `Idle_Loop`, `Idle_Talking_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Jump_Loop`, `Jump_Start`, `Jump_Land`,
 `Crouch_Idle_Loop`, `Crouch_Fwd_Loop`, `Dance_Loop`, `Punch_Jab`, `Hit_Chest`, `Spell_Simple_Shoot`.
 
-No clip keys the fingers, so a finger pose stays until code changes it. `Jump_Start` and `Crouch_Fwd_Loop` are not used yet.
+No clip keys the fingers, so a finger pose stays until code changes it. `Crouch_Fwd_Loop` is not used yet.
 
 Clips are bound lazily: a passer-by binds only what it plays. `tools/stride.cjs` holds that, and that walk, jog and
 sprint stay locked to one stride phase.
@@ -28,7 +28,7 @@ sprint stay locked to one stride phase.
 `animate(ch, dt, state)` in `js/r3d/character.js`:
 
 1. Pick and blend the locomotion clips from `state.speed`; sample the jump by its real arc.
-2. One-shot overlays: a jab (`punch`), a landing or a flinch (`react`, `flinch`). A landing plays by itself when `state.air` ends after a real fall.
+2. One-shot overlays: a jab (`punch`), a push-off, a landing or a flinch (`react`, `flinch`). The push-off plays when a jump starts from standing or a walk, and the landing when `state.air` ends after a real fall.
 3. `mixer.update`.
 4. Layers over the clip, each aimed in the actor's frame: head and gaze, seated legs, story work (`state.chore`), skating arms, then weapons.
 5. Cloth, mouth, eyes and blink.
@@ -46,13 +46,14 @@ sprint stay locked to one stride phase.
 | `startCut` / `cutPose` | The sword combo. |
 | `carryPose` | Blade low at a walk, trailing on a sprint. |
 | `shoulderGun` / `support` | Long gun to the shoulder, or a pistol pushed out on the midline; off hand to the fore-end or under the grip. |
+| `hookPose` | Blows two and three of the fist combo: a straight left, then a right from the hip. `punch(ch, blow)` picks. |
 | `dashPose` | Chest low and both arms swept back while `state.dash` is set. |
 
 **Grip.** A blade, bat or staff sits at `hiltLocal` with rotation `HILT`: the grip crosses the palm, the blade leaves
 by the thumb and leans toward the knuckles. Guns keep the frame their models were built in (`palmLocal`, in
 `grip.js`), and turn over in the fist when shouldered.
 
-**The combo.** `swing(ch, dur, dir, cut)` starts cut 0, 1 or 2; the game passes `P.combo`. Each cut is a short list of
+**The combo.** `swing(ch, dur, dir, cut)` starts cut 0, 1 or 2; the game passes `P.combo`. Called without a cut, as companions and rivals do, blows that follow closely step through the combo on their own. Each cut is a short list of
 keys in `CUTS`: where the wrist is from the right shoulder in arm lengths, where the blade points, how far the chest
 turns and bows, how far the hips travel, and where the off hand goes. From those, each frame:
 
@@ -64,7 +65,7 @@ turns and bows, how far the hips travel, and where the off hand goes. From those
 A cut started while the last is still on screen begins from that pose. The strike lands inside `dur`; follow-through
 and recovery run to `dur × 1.9`.
 
-**Riding.** With `state.grip` set both fists close, and `world3d.js` solves each wrist to a bar end on the bike's fork after the rider is posed, so the hands follow the steering and the lean.
+**Riding.** With `state.grip` set both fists close, and `world3d.js` solves each wrist to a bar end (`userData.bar` on the bike and the jet ski) after the rider is posed, so the hands follow the steering and the lean.
 
 **Story work.** `HOLDS` in `character.js` lists which hand closes for each chore (lantern, bell line, ladle, pen and
 so on). Add a line there when a new chore holds a tool.
@@ -88,5 +89,6 @@ after any change to posing.
 
 ## Known gaps
 
-- Riders hold the motorbike's bar ends, but there are no hands on a car's wheel, the jet ski or the skiff.
+- No hands on the skiff's tiller or the cart. Drivers are hidden inside cars, so the wheel needs none.
+- `Crouch_Fwd_Loop` is unused: nothing in the game sneaks yet.
 - At twelve, the off hand falls a little short of a long gun's fore-end.

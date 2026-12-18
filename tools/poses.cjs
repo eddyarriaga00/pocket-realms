@@ -35,6 +35,16 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
           let sweep=0;for(let k=1;k<tips.length;k++)sweep+=tips[k].distanceTo(tips[k-1]);
           return {sweep,slid,pommel,rest:c.swingT};
         });
+        // The fist combo: blows two and three carry the wrist well out in front of the chest.
+        if(c.setWep){
+          c.setWep('fist');lab.step(i,{},.3);
+          r.blows=[['L',1],['R',2]].map(([side,blow])=>{
+            let far=0;CH.punch(c,blow);
+            for(let k=0;k<30;k++){lab.step(i,{},1/60);far=Math.max(far,at(B['DEF-hand'+side]).z-at(B['DEF-spine003']).z)}
+            lab.step(i,{},.4);return far;
+          });
+          c.setWep('blade');lab.step(i,{},.2);
+        }
         if(c.foreOf!==undefined&&c.look.arms){
           c.setWep('rifle');lab.step(i,{aim:2},.6);
           r.fore=at(B['DEF-handL']).distanceTo(at(c.foreOf,c.foreOf.userData.fore.x,c.foreOf.userData.fore.y,c.foreOf.userData.fore.z));
@@ -57,6 +67,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
         assert.equal(c.rest,-1);
       }
       assert.ok(r.cuts[2].pommel<.12,'the off hand meets the pommel');
+      if(r.blows)for(const far of r.blows)assert.ok(far>.3,'a punch reaches out');
       if(r.fore!=null)assert.ok(r.fore<.1,'the off hand finds the fore-end');
       if(r.cup!=null)assert.ok(r.cup<.1,'the off hand cups the pistol grip');
     }
