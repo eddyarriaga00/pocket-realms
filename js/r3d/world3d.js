@@ -2642,7 +2642,11 @@ export async function createR3D(G) {
   };
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
   const houseCast={Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
+  // Elias meets the child on the west shoulder of the road. He turns
+  // back at the red post and never walks through the post or the player.
+  let keeperZ=202.2,walkingChapter,lampHand;
   function chapterCast(P,dt){
+    lampHand=null;
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
     if(G.indoor){
@@ -2652,11 +2656,13 @@ export async function createR3D(G) {
         const yaw=a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated,alt:a.seated?-.342:0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
-          chore:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
+          chore:h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt:-1}:
+            a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
       return;
     }
     const cast=visits[f.step];
+    if(walkingChapter!==f){walkingChapter=f;keeperZ=202.2}
     // Give the closest family member the floor while the others listen.
     let speaker=null, nearest=2.5*2.5;
     if(cast&&!G.gentle)for(const [actor,u,v] of cast){
@@ -2666,10 +2672,23 @@ export async function createR3D(G) {
     if(cast)for(const [actor,u,v] of cast){
       // A player who climbed out left Elias behind at the seal.
       if(actor===elias&&(!f.edition||f.seen?.farewell||f.household?.escape))continue;
-      const x=u*TS,y=v*TS;
-      person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:3,height:actor.height,
-        cast:actor===elias,crouch:actor===daniel&&f.step===7,talk:actor===speaker,
+      const ready=actor===elias&&f.edition===1&&f.step===1&&!f.seen?.measure&&!f.interlude;
+      let z=v;
+      if(actor===elias){
+        if(!ready||f.supperWalk==='back')keeperZ=v;
+        else{
+          const target=f.supperWalk==='going'?v:clamp(P.y/TS-1.3,v,205.54);
+          const next=keeperZ+clamp(target-keeperZ,-2.1*dt,1.48*dt);
+          const dx=P.x/TS-u,dz=P.y/TS-next;
+          if(dx*dx+dz*dz>.55*.55||Math.abs(dz)>Math.abs(P.y/TS-keeperZ))keeperZ=next;
+        }
+        z=keeperZ;
+      }
+      const x=u*TS,y=z*TS;
+      const rig=person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:ready?7:3,height:actor.height,
+        cast:actor===elias&&!ready,crouch:actor===daniel&&f.step===7,talk:actor===speaker&&!ready,
         listening:!!speaker&&actor!==speaker&&Math.hypot(P.x-x,P.y-y)<3.5*TS});
+      if(ready&&rig?.ch.root.visible)lampHand=rig.ch.bones['DEF-handL'];
     }
     if(onPractical(f)){
       const scout=f.seen?.cart==='scout'&&!f.seen.straggler;
@@ -2713,7 +2732,8 @@ export async function createR3D(G) {
       !P.moving && !P.car && !P.riding && !P.sit && !P.dead && !P.pk && !P.jT &&
       !rideBoard && !G.onBus && !G.swim && !(P.aimT > 0 || P.atkT > 0);
     driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
-    const room=G.indoor&&G.room, speaker=room?.L?.house?.focus;
+    const room=G.indoor&&G.room,practice=room?.L?.house?.drill?room.L.house:null;
+    const speaker=practice?practice.people[0]:room?.L?.house?.focus;
     const facing = G.cine || (listening && G.talkNpc) || (speaker&&!P.moving&&{
       x:(room.x+speaker.x)*TS,y:(room.y+speaker.z)*TS
     });
@@ -2724,6 +2744,7 @@ export async function createR3D(G) {
     const heroY=vault?F.y+((room.y+.38)*TS-F.y)*over:F.y;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       hide:!!G.inspect||!!G.watchman,listening:listening||!!speaker, skating:rideBoard,
+      chore:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:null,
       alt:vault?.83*over+.19*Math.sin(vault*Math.PI):0,
       pitch:vault?-.33*Math.sin(vault*Math.PI):0,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -2734,7 +2755,7 @@ export async function createR3D(G) {
       roomFx.g.userData.escapeTick(dt,room.L.house,me?.ch.bones['DEF-handR'],
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
-    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle);
+    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand);
     gearDraw(me);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
@@ -3632,7 +3653,21 @@ export async function createR3D(G) {
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     // A conversation stays in the room. Walking away releases the shot.
     const family=interior?.L?.house;
-    if(family?.close>.002&&!G.gentle){
+    // Keep both ends of the practice line visible whichever of his three
+    // workstations Elias reached. Release the frame by walking away.
+    if(family?.frameLine&&!G.gentle){
+      const w=family.frameLine**2*(3-2*family.frameLine);
+      const keeper=family.people[0];
+      const dx=interior.x+keeper.x-px,dz=interior.y+keeper.z-pz;
+      const angle=clamp(-.14*dz,-.46,.1);
+      const across=Math.abs(dx*Math.cos(angle)-dz*Math.sin(angle));
+      const fit=(across*.5+.83)/(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+      tgt.x+=(px+.54*dx-tgt.x)*w;
+      tgt.z+=(pz+.54*dz-tgt.z)*w;
+      tgt.y+=(gy(P.x,P.y)+.88-tgt.y)*w;
+      dist+=(Math.max(5.7+Math.hypot(dx,dz)*.61,fit+1.6)-dist)*w;
+      pitch+=(.54-pitch)*w;yaw+=(angle-yaw)*w;
+    }else if(family?.close>.002&&!G.gentle){
       const w=family.close*family.close*(3-2*family.close);
       tgt.x+=((px+interior.x+family.cx)*.5-tgt.x)*w;
       tgt.z+=((pz+interior.y+family.cz)*.5-tgt.z)*w;

@@ -9,22 +9,25 @@ export function cast(scene,ground,glowTex){
   const shade=new T.Mesh(new T.PlaneGeometry(.73,.49).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:glowTex,color:0x170f2a,transparent:true,depthWrite:false}));
   shade.visible=false;scene.add(shade);
-  let drawBreach,hopAt,homeAt;
+  let drawBreach,hopAt,homeAt,prints,lastStep;
+  // A saved lamp or notch has already been reached. Resume there without
+  // replaying the escape or snapping back to the snare during a close-up.
   function hare(f,t,gentle){
     if(f.step>1||f.step===1&&f.seen?.measure)return;
     const r=figures.get('snowhare');
     if(!r||r.retry<performance.now()){load('snowhare');return}
     if(!r.root)return;
     const {root,bones}=r,choice=f.seen?.snare;
+    const toPost=f.step===1&&(f.line==null||!!f.interlude);
     if(!choice)hopAt=homeAt=undefined;
-    else hopAt??=t;
-    if(f.step===1)homeAt??=t;
+    else hopAt??=lastStep===undefined?t-2:t;
+    if(toPost)homeAt??=lastStep===undefined||f.interlude?t-2:t;
+    lastStep=f.step;
     const tracked=choice==='track';
     // Four short hops to the lamp, or straight to cover on the far verge.
     // On the first toll both paths converge at the red post.
     let x=440.5,z=212.5,lift=0,turn=-1.32,stride=0;
     if(choice){
-      const toPost=f.step===1&&f.line==null;
       const start=toPost?homeAt:hopAt;
       const elapsed=gentle?1:Math.min(1,(t-start)/(toPost?1.56:1.25));
       const hops=toPost?5:4,phase=elapsed*hops,arc=phase%1;
@@ -36,7 +39,10 @@ export function cast(scene,ground,glowTex){
       lift=.195*4*arc*(1-arc);
       stride=Math.sin(arc*Math.PI*2);
       turn=elapsed<1?Math.atan2(dx,dz):toPost?-.66:tracked?.61:-.79;
-      if(f.step===1&&f.line!=null)homeAt=undefined;
+      if(tracked){
+        prints??=snowPrints(scene,ground);
+        prints.show(toPost,phase,endX,endZ);
+      }
     }
     root.visible=true;
     root.position.set(x,ground(x*16,z*16)+.035+lift,z);
@@ -167,6 +173,7 @@ export function cast(scene,ground,glowTex){
     if(drawBreach)drawBreach(G);
     for(const r of figures.values())if(r.root)r.root.visible=false;
     shade.visible=circle.visible=mark.visible=false;
+    if(prints)prints.mesh.visible=false;
     if(!G.started||G.indoor||P.dead||P.car||P.riding||P.swim||!f?.campaign){
       lastX=undefined;return;
     }
@@ -233,4 +240,61 @@ function dress(o,id){
       diffuseColor.rgb*=.19+1.25*fleck;
     `);
   };
+}
+
+// One impression per landing. A bounding hare brings the long hind feet
+// past the forefeet. The split front pair is the tail of the arrow.
+function snowPrints(scene,ground){
+  const points=[],colors=[],indices=[];
+  const rim=new T.Color(0x7dd5df),bed=new T.Color(0x223758);
+  function pad(x,z,w,d){
+    const start=points.length/3;
+    points.push(x,0,z);
+    colors.push(bed.r,bed.g,bed.b);
+    for(let j=0;j<10;j++){
+      const a=j*Math.PI/5;
+      points.push(x+w*Math.cos(a),0,z+d*Math.sin(a));
+      const c=j<5?rim:bed;
+      colors.push(c.r,c.g,c.b);
+      indices.push(start,start+1+(j+1)%10,start+1+j);
+    }
+  }
+  for(const side of [-1,1]){
+    pad(side*.083,.083,.041,.084);
+    pad(side*.042,-.075+side*.047,.034,.046);
+    for(let k=-1;k<=1;k++)pad(side*.083+.024*k,.175-.008*k*k,.011,.016);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  const prints=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),9);
+  prints.name='Hare bounds';prints.visible=false;prints.count=0;
+  // The transforms arrive in two batches. Do not cache an incomplete sphere.
+  prints.frustumCulled=false;
+  scene.add(prints);
+  const stamp=new T.Object3D();
+  let first=false,second=false;
+  function leg(i,n,x,z,dx,dz){
+    stamp.rotation.y=Math.atan2(dx,dz);
+    for(let j=0;j<n;j++){
+      const px=x+j*dx/n,pz=z+j*dz/n;
+      stamp.position.set(px,ground(px*16,pz*16)+.053,pz);
+      stamp.updateMatrix();
+      prints.setMatrixAt(i+j,stamp.matrix);
+    }
+    prints.instanceMatrix.needsUpdate=true;
+  }
+  return {mesh:prints,show(toPost,phase,endX,endZ){
+    if(!first){
+      leg(0,4,440.5,212.5,endX-440.5,endZ-212.5);
+      first=true;
+    }
+    if(toPost&&!second){
+      leg(4,5,endX,endZ,441.07-endX,206.41-endZ);
+      second=true;
+    }
+    prints.count=(toPost?4:0)+Math.ceil(phase);
+    prints.visible=prints.count>0;
+  }};
 }

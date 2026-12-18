@@ -1,4 +1,9 @@
-/* PocketRealms: sound. Music and the bright little chimes are synthesised with WebAudio; impacts, footsteps, doors,
+import {makeScore,orchestral} from './eclipse/score.js';
+let orchestra;
+function syncScore(){
+  orchestra?.select(muted||!vol.music||RAD?null:mood);
+}
+/* PocketRealms: sound. Outside the orchestral cues, music and the bright little chimes are synthesised with WebAudio; impacts, footsteps, doors,
    pages and creatures are short CC0 recordings in sounds/, with the synth as their fallback.
    iOS only allows audio after a touch, so unlock() runs on the first tap. The score follows the time of day, board and combat
    and is scheduled a little ahead of time so it never stutters. */
@@ -24,16 +29,18 @@ export function unlock() {
       const verb = ctx.createConvolver(); verb.buffer = imp; const back = ctx.createGain(); back.gain.value = 0.8; verb.connect(back); back.connect(comp);
       room = ctx.createGain(); room.gain.value = 0.05; sfxBus.connect(room); room.connect(verb); } catch { room = null; }
     musBus = ctx.createGain(); musBus.gain.value = 0.22 * vol.music; musBus.connect(comp);
+    orchestra=makeScore(ctx,musBus);
+    syncScore();
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // iOS: a silent buffer started inside the gesture wakes the context
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state === 'suspended'||ctx.state==='interrupted') ctx.resume().catch(()=>{});
   if(mood && !timer)timer=setInterval(schedule,60);
   loadBank();
 }
-export function setMuted(m) { muted = m; try { localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
+export function setMuted(m) { muted = m; syncScore(); if(!m&&ctx&&!document.hidden)ctx.resume().catch(()=>{}); try { localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
 let dull = null, room = null, dullOn = false, roomK = -1;
 export function muffle(on) { if (!dull || on === dullOn) return; dullOn = on; dull.frequency.setTargetAtTime(on ? 750 : 20000, ctx.currentTime, on ? 0.06 : 0.18); }
@@ -41,6 +48,7 @@ export function space(k) { if (!room || k === roomK) return; roomK = k; room.gai
 export const getVolume = k => vol[k];
 export function setVolume(k, v) { // 0..1 for 'sfx' or 'music', kept between visits
   vol[k] = Math.max(0, Math.min(1, v)); try { localStorage.setItem('pocketrealms.volume', JSON.stringify(vol)); } catch {}
+  if(k==='music')syncScore();
   if(k==='music' && RAD){
     RAD.out.gain.cancelScheduledValues(ctx.currentTime);
     RAD.out.gain.setTargetAtTime(.9*vol.music,ctx.currentTime,.05);
@@ -69,6 +77,32 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  crockery:()=>{
+    for(const [at,f] of [[0,675],[.19,594]]){
+      noise({at,f:730,f2:255,dur:.21,vol:.075});
+      tone({at,f,vol:.041,dur:.36});
+      tone({at,f:f*2.72,vol:.019,dur:.24});
+    }
+  },
+  latch:()=>{
+    noise({f:2600,f2:730,dur:.21,vol:.13});
+    tone({f:291,f2:138,dur:.14,vol:.085,at:.11});
+    noise({at:.16,f:640,f2:148,dur:.45,vol:.2});
+  },
+  cord:()=>{
+    noise({f:1400,f2:380,dur:.27,vol:.076});
+    tone({f:198,f2:293.66,a:.045,dur:.39,vol:.07});
+    bell(587.33,.07,.038,.73);
+  },
+  answerCord:()=>{
+    SFX.cord();
+    // A quieter pair, a fifth below the child's pluck.
+    for(const at of [.55,.96]){
+      noise({at,f:980,f2:270,dur:.16,vol:.047});
+      tone({at,f:137,f2:196,a:.032,dur:.32,vol:.058});
+      bell(392,at+.05,.031,.64);
+    }
+  },
   circuitRing: () => {
     for(const at of [0,.38]){
       noise({dur:.043,vol:.035,f:2900,f2:1300,q:1.5,at});
@@ -210,10 +244,25 @@ const SND = f => new URL('../sounds/' + f, import.meta.url).href;
 const decode = ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); });
 function loadBank() {
   if (loading || !ctx) return; loading = true;
-  const want = new Set(Object.values(BANK).map(b => b[0]));
-  for (const k of want) { const n = Object.values(BANK).find(b => b[0] === k)[1]; BUF[k] = [];
-    for (let i = 0; i < n; i++) fetch(SND(k + i + '.mp3')).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(decode).then(b => BUF[k].push(b)).catch(() => {}); }
-  for (const k of ['water', 'wind']) fetch(SND('loop_' + k + '.mp3')).then(r => r.arrayBuffer()).then(decode).then(b => startLoop(k, b)).catch(() => {});
+  // Give each effect one voice before fetching extra takes. Keep a few
+  // connections available for the first terrain, character and music.
+  const queue=['water','wind'].map(k=>[k,'loop_'+k+'.mp3',true]);
+  const bank=Object.values(BANK);
+  for(const [k] of bank)BUF[k]=[];
+  for(let i=0;i<Math.max(...bank.map(b=>b[1]));i++)
+    for(const [k,n] of bank)if(i<n)queue.push([k,k+i+'.mp3',false]);
+  async function worker(){
+    while(queue.length){
+      const [k,file,loop]=queue.shift();
+      try{
+        const res=await fetch(SND(file),{priority:'low',signal:AbortSignal.timeout?.(12000)});
+        if(!res.ok)continue;
+        const buffer=await decode(await res.arrayBuffer());
+        if(loop)startLoop(k,buffer);else BUF[k].push(buffer);
+      }catch{ /* Retain the synthesised effect when a take is missing. */ }
+    }
+  }
+  for(let i=0;i<4;i++)worker();
 }
 function play(buf, vol, rate = 1, at = 0) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
@@ -231,8 +280,15 @@ function startLoop(k, buf) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.loopStart = 0.06; s.loopEnd = buf.duration - 0.06;
   g.gain.value = 0; s.connect(g).connect(sfxBus); s.start(0, Math.random() * buf.duration * 0.8); LOOP[k] = g;
 }
-export function ambience(water = 0, wind = 0) {
+let embersPending=false;
+export function ambience(water = 0, wind = 0, fire = 0) {
   if (!ctx) return; const t = ctx.currentTime;
+  if(fire&&!muted&&vol.sfx&&!LOOP.embers&&!embersPending){
+    embersPending=true;
+    fetch(SND('eclipse/embers.mp3')).then(r=>r.arrayBuffer()).then(decode)
+      .then(b=>startLoop('embers',b)).catch(()=>{});
+  }
+  if(LOOP.embers)LOOP.embers.gain.setTargetAtTime(.39*fire,t,.33);
   if (LOOP.water) LOOP.water.gain.setTargetAtTime(Math.min(1, water) * 0.22, t, 0.6);
   if (LOOP.wind) LOOP.wind.gain.setTargetAtTime(Math.min(1, wind) * 0.16, t, 0.8);
 }
@@ -277,7 +333,7 @@ let tense = 0;
 export function tension(k) { tense = Math.max(0, Math.min(1, k || 0)); } // 0 calm .. 1 about to fall
 export function music(m) {
   if (m === mood || (BT && m)) return;
-  mood=m; step=0;
+  mood=m; step=0; syncScore();
   if (!ctx) return;
   if (!timer) timer = setInterval(schedule, 60);
   nextT = Math.max(nextT, ctx.currentTime + 0.05);
@@ -287,7 +343,10 @@ function schedule() {
   if(muted || !vol.music || RAD){nextT=ctx.currentTime+.05;return;}
   // Do not replay a backlog of notes after a long mobile frame.
   if(nextT<ctx.currentTime-.06)nextT=ctx.currentTime+.02;
-  const track=SCORES[mood], M=track || MOODS[mood], spb = 60 / (M.bpm * (1 + 0.16 * tense)) / 2; // eighth notes; danger pushes the tempo (as in Hexbreak)
+  // If the file cannot be fetched, keep the offline synth accompaniment.
+  const recorded=orchestral(mood);
+  if(recorded&&!orchestra.failed(mood))return;
+  const track=SCORES[mood], M=track || MOODS[recorded?'night':mood], spb = 60 / (M.bpm * (1 + 0.16 * tense)) / 2; // eighth notes; danger pushes the tempo (as in Hexbreak)
   while (nextT < ctx.currentTime + 0.3) {
     const at = nextT - ctx.currentTime, s = step % 8, bar = Math.floor(step / 8) % 4;
     const shift = [0, 0, 5, 7][bar] * (mood === 'boss' ? 0 : 1);
@@ -377,12 +436,13 @@ export function radio(st) {
   const t = ctx.currentTime;
   if (RAD) { const old = RAD; old.out.gain.setTargetAtTime(0, t, 0.08); clearInterval(old.timer); setTimeout(() => old.out.disconnect(), 600); RAD = null; }
   if (musBus) musBus.gain.setTargetAtTime(st ? 0 : 0.22 * vol.music, t, 0.3); // the radio takes over from the score
-  if (!st || !STATIONS[st]) return;
+  if (!st || !STATIONS[st]) {syncScore();return;}
   const S = STATIONS[st], out = ctx.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(0.9 * vol.music, t + 0.15, 0.2);
   const spk = ctx.createBiquadFilter(); spk.type = 'lowpass'; spk.frequency.value = 6500; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; out.connect(hp).connect(spk).connect(sfxBus);
   // a lead phrase: 16 steps over two bars, notes on the scale, rests between; the second half answers the first
   const ph = []; for (let i = 0; i < 16; i++) ph.push(Math.random() < (S.arp ? 0 : i % 2 ? 0.25 : 0.6) ? S.scale[(Math.random() * 5) | 0] + (Math.random() < 0.25 ? 12 : 0) : null);
   RAD = { st, S, out, step: 0, next: t + 0.25, ph, timer: setInterval(radTick, 50) };
+  syncScore();
 }
 function rv(o) { // one voice into the radio: oscillator(s) through a lowpass with a simple envelope
   const R = RAD, t = ctx.currentTime + o.at, g = ctx.createGain(), fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.lp || 2000; fl.Q.value = o.q || 0.7;

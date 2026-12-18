@@ -338,3 +338,110 @@ body:has(#keeperBook[data-watch][open]) :is(#hud,#ui){visibility:hidden}
 #hud #quest .hearthGoal > b::before {
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22'%3E%3Cpath fill='%23ffcd80' d='M8 1c1 6-5 7-5 12 0 3 2 5 5 5-3-4 1-5 1-9 4 5 3 7 2 9 6-2 6-8 3-12l-1 4Q13 4 8 1Z'/%3E%3Cpath stroke='%23ffda94' stroke-width='2' d='M2 20h14'/%3E%3C/svg%3E");
 }
+.harePlate {
+  margin:10px 0 14px;padding:5px 9px 10px;border-radius:4px;color:#502c1c;
+  background:linear-gradient(113deg,#cfa977,#f4e0b8 22%,#efd8a9 65%,#dbb680);
+  box-shadow:inset 0 0 16px #84522640,0 2px 5px #0003;
+}
+.harePlate svg {display:block;width:100%;max-width:340px;margin:auto}
+.harePlate figcaption {font:700 11px/1.5 Georgia,serif;letter-spacing:.11em;text-transform:uppercase;text-align:center}
+body :is(#journal,#bag) .harePlate p {margin:6px 4px 0;color:#3d281e;font:14px/1.36 Georgia,serif}
+body :is(#journal,#bag) .harePlate p.keeperHand {font-style:italic;color:#67331e}
+body.contrast :is(#journal,#bag) .harePlate p {color:#20140f}
+
+/* The keeper's field book. Leave the city journal and high contrast
+   colour scheme untouched. The icons are drawn at the actual tab size. */
+body.forestPath #journal .jbook {border-radius:12px;max-width:490px}
+body.forestPath:not(.contrast) #journal {
+  background:radial-gradient(ellipse at top,#241916a8,#080811e8);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+body.forestPath:not(.contrast) #journal .jbook {
+  background:linear-gradient(103deg,#251819 0,#191820 9%,#15151e 67%,#211b22);
+  border:1px solid #c59156a1;color:#f7e6cb;
+}
+body.forestPath #journal .jbook header {padding:5px 10px 5px 16px}
+body.forestPath:not(.contrast) #journal .jbook header {
+  background:linear-gradient(105deg,#542829,#361b22 72%,#24151b);
+  border-bottom:3px double #c08c57a3;
+}
+body.forestPath #journal #jTitle {font:600 23px/1.2 Georgia,serif;color:#ffedcf}
+body.forestPath #jTitle::before {
+  content:'';display:inline-block;width:22px;height:28px;margin-right:10px;vertical-align:-6px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 32' fill='none' stroke='%23edbf7e' stroke-linejoin='round'%3E%3Cpath d='M12 1 22 14 12 31 2 14Z M4 14H20M12 3V29'/%3E%3Ccircle cx='12' cy='14' r='7' fill='%234f2226'/%3E%3Cpath d='M12 7Q13 14 19 14Q13 14 12 21Q11 14 5 14Q11 14 12 7Z' fill='%23fff1bf'/%3E%3C/svg%3E");
+}
+body.forestPath #jClose {background:transparent;border:1px solid #f7dbad56;box-shadow:none;color:#ffedcf}
+body.forestPath #journal #jBody {padding:10px 12px 16px}
+body.forestPath:not(.contrast) #journal :is(.jnow,.jentry) {border-radius:6px;border:1px solid #c89c6752;background:#29232a}
+body.forestPath:not(.contrast) #journal .jnow {
+  padding:14px 15px 36px;
+  background:
+   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 34' preserveAspectRatio='none'%3E%3Cpath fill='%23696156' d='M0 20 39 12 75 18 108 7 145 22 200 16 216 19 250 8 282 13 318 4 340 18V34H0Z'/%3E%3Cpath fill='%2327252c' d='M0 12 48 24 87 18 142 26 193 19 242 27 282 17 315 22 340 11V34H0Z'/%3E%3Cpath fill='%2314141b' d='m0 23 9-2-4-1 7-10-3 1 6-10 6 11-3-2 7 12-5-2 8 8 5-9-2 1 6-13 7 14-3-2 7 10 37-3 3-9 4 8 21 3 12-2 4-8 4 9 35 3 38-4 4-11 5 10 26 3 8-14 6 11 7-3 4-13 7 14 18-3 5-11 6 13 7-12-2 1 7-10 5 10-2-1 6 10 5-4 4-10 8 13V34H0Z'/%3E%3C/svg%3E") bottom/100% 33px no-repeat,
+   radial-gradient(ellipse at 90% 140%,#ac7053,#403235 47%,#252530 95%);
+}
+body.forestPath #journal .jnow h3 {font:400 14px/1.6 Georgia,serif;color:#eed8b8}
+body.forestPath #journal .jnow h3 em {font:600 23px/1.17 Georgia,serif;color:#fff4dd}
+body.forestPath:not(.contrast) #journal :is(.jnow p,.jentry>p) {color:#eadfd2;line-height:1.43}
+body.forestPath #journal .jnow p {margin:6px 0}
+body.forestPath #journal .jnow p:last-child {font-style:italic;font-family:Georgia,serif}
+body.forestPath #journal .jentry>summary {cursor:pointer;font:600 16px/1.4 Georgia,serif;color:#f5d3a4;padding:11px 0;margin:-10px 0}
+body.forestPath #journal .jentry[open]>summary {margin-bottom:0}
+body.forestPath:not(.contrast) #journal #jTabs {background:#18151c;border-top:1px solid #996d47;padding:4px 6px}
+body.forestPath #journal #jTabs button {min-height:46px;border-radius:6px}
+body.forestPath:not(.contrast) #journal #jTabs .on {background:#49252b;color:#ffe0ac;box-shadow:inset 0 0 0 1px #d8a66977}
+body.forestPath #journal #jTabs button i {font-size:0;display:block;width:21px;height:21px;background:center/contain no-repeat}
+body.forestPath #journal #jTabs [data-j=story] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M2 5Q6 3 12 6Q18 3 22 5V19Q17 17 12 20Q7 17 2 19ZM12 6V20M5 9l4 1M5 12l4 1M15 10l4-1M15 13l4-1'/%3E%3C/svg%3E")}
+body.forestPath #journal #jTabs [data-j=tasks] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M12 2 21 12 12 22 3 12Z M8 12l3 3 5-6'/%3E%3C/svg%3E")}
+body.forestPath #journal #jTabs [data-j=notes] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M3 22 17 7M7 17Q7 4 21 3L19 10 14 12 17 13Q14 17 7 17Z'/%3E%3C/svg%3E")}
+body.forestPath.largeText #journal .harePlate p {font-size:17px}
+#journal .nightRoute {padding:0;list-style:none;margin:8px 0 0}
+#journal .nightRoute li {display:flex;gap:10px;align-items:baseline;padding:9px 0;font:600 15px/1.4 Georgia,serif;border-top:1px solid #c89c6738;color:#ffe0a7}
+#journal .nightRoute li.done {color:#d4c8bc;font-weight:400}
+#journal .nightRoute li>span {flex:0 0 18px;color:#f2cb83;text-align:center}
+#journal .nightRoute small {display:block;font:13px/1.5 system-ui;color:#ffefde;margin-top:5px}
+body.largeText #journal .nightRoute :is(div,small){font-size:17px}
+
+/* Preserve the two pairs of tally marks at the edges of Elias’s plate. */
+#forestScene > img[src$="north-window.svg"]:not([hidden]){
+  object-fit:contain;height:auto;max-height:36dvh;mask-image:none;
+}
+.jentry .windowPlan{display:block;width:100%;height:auto;margin:.7em auto 0}
+
+/* Hand-stamped brass badges for the opening chapter. The secondary action
+   retains its own symbol and title with larger type or high contrast. */
+body.r3d.forestPath:not(.contrast) #btns :is(#bUse.hot,#useMore button){
+  color:#fff3db;border:1px solid #d4aa6d!important;border-radius:9px;
+  background:linear-gradient(112deg,#392027f7,#1a1822ee 82%);
+  box-shadow:0 3px 10px #110b16a8,inset 0 0 0 2px #22161a,inset 0 0 0 3px #edc28629!important;
+}
+body.r3d.forestPath:not(.contrast) #btns #useMore button{
+  background:linear-gradient(107deg,#143233f5,#171d27f2);border-color:#87bcad!important;
+}
+body.r3d.forestPath:not(.contrast) #btns #bUse .ci,
+body.r3d.forestPath:not(.contrast) #btns #useMore i{
+  color:#3c2418;background:linear-gradient(140deg,#ffebbc,#e2a855);
+  box-shadow:inset 0 0 0 2px #64371155,inset 0 0 0 3px #ffedae88;
+  border-radius:7px;filter:none;
+}
+body.r3d.forestPath:not(.contrast) #btns #bUse .ci{width:31px;height:31px}
+body.r3d.forestPath:not(.contrast) #btns #useMore i{
+  color:#102d32;background:linear-gradient(140deg,#e8ffde,#82bcae);
+}
+body.r3d.forestPath:not(.contrast) #btns #bUse small{color:#f1d0a1}
+body.r3d.forestPath:not(.contrast) #btns #useMore small{color:#c5e6e3}
+body.r3d.forestPath #btns #useMore button{min-height:44px}
+body.r3d.forestPath #btns :is(#bUse.hot,#useMore button):focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (orientation:portrait) and (max-height:760px){
+  body.r3d.forestPath:not(.lefty) #btns #useMore{right:4px}
+  body.r3d.forestPath.lefty #btns #useMore{left:4px;right:auto}
+  body.r3d.forestPath #btns #useMore button small:not(:empty){display:block}
+}
+/* Short portraits otherwise put Touch directly on top of the painted
+   rule and Supper across its ribbon. Keep the whole post tappable. */
+@media (orientation:portrait) and (min-height:550px) and (max-height:715px) and (min-width:310px){
+  body.r3d.forestPath #btns.notchChoice{--notch-row:calc(70dvh - 102px - var(--sb) - var(--st))}
+  body.r3d.forestPath #btns.notchChoice #bUse{--y:var(--notch-row)}
+  body.r3d.forestPath #btns.notchChoice #useMore{bottom:var(--notch-row);width:max-content}
+  body.r3d.forestPath:not(.lefty) #btns.notchChoice #useMore{right:137px}
+  body.r3d.forestPath.lefty #btns.notchChoice #useMore{left:137px}
+}

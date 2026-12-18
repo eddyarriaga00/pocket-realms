@@ -1,5 +1,5 @@
 """Run from repo root with blender -b -t 4 --python-exit-code 1 -P tools/keeper-furnishings.py.
-Set KEEPER_KIT to supper or joinery and KEEPER_SOURCE to an optional editable .blend path.
+Set KEEPER_KIT to supper, studies or joinery and KEEPER_SOURCE to an optional editable .blend path.
 Author in tabletop coordinates. Bake the set into one vertex-coloured primitive.
 """
 import os
@@ -23,7 +23,7 @@ def add(name,c):
     return obj
 
 def oval(name,pos,scale,c,turn=0):
-    b.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=pos)
+    b.ops.mesh.primitive_ico_sphere_add(subdivisions=1 if name in ('Berry','Flower') else 2,location=pos)
     obj=add(name,c)
     obj.scale=scale
     obj.rotation_euler.z=turn
@@ -139,8 +139,74 @@ def joinery():
             oval('Binding',(x+s*.532,-.827,.868),(.045,.182,.121),dye)
             oval('Knot',(x+s*.729,-.827,.866),(.071,.057,.056),gold)
 
+def studies():
+    # The desk is the origin. The apothecary is 2.79 paces toward the fire.
+    # Keep the front left corner clear for the measuring thread.
+    ink='2B212D'
+    teal='285260'
+    brass='B8753E'
+    def stick(name,a,z,r,c,n=7):
+        from mathutils import Vector
+        a,z=Vector(a),Vector(z)
+        b.ops.mesh.primitive_cylinder_add(vertices=n,radius=r,depth=(z-a).length,location=(a+z)/2)
+        obj=add(name,c)
+        obj.rotation_euler=(z-a).to_track_quat('Z','Y').to_euler()
+    # Riveted leather and a quadrant compass open beside the book.
+    for x in [-.47,.47]:
+        for y in [-.31,.31]:
+            block('Corner guard',(x,y,.102),(.105,.09,.021),gold,bevel=.007)
+    for j in range(5):
+        block('Linen stitch',(0,-.24+j*.12,.112),(.034,.06,.026),cream)
+    x,y=1.135,-.276
+    lathe('Compass',x,y,[(.185,.006),(.239,.05),(.236,.102),(.21,.126),(.195,.117),(.194,.092),(.001,.092)],brass)
+    lathe('Enamel',x,y,[(.196,.094),(.001,.094)],teal)
+    for i in range(16):
+        a=i*pi/8
+        block('Hour',(x+.168*cos(a),y+.168*sin(a),.103),(.05 if i%4==0 else .021,.012,.012),cream,a)
+    for s in [-1,1]:
+        stick('Needle',(x,y,.124),(x+s*.061,y+s*.138,.124),.018,'D53225' if s>0 else cream)
+    oval('Pivot',(x,y,.145),(.034,.034,.022),gold)
+    # A feather with gaps in its vane, cut on the right for a left-handed writer.
+    lathe('Inkwell',.79,0,[(.123,.012),(.13,.036),(.128,.064),(.101,.083),(.101,.186),(.111,.197),(.109,.214),(.069,.212),(.064,.19)],brass,12)
+    stick('Quill',(.79,0,.205),(1.031,.058,.969),.016,cream)
+    for j in range(15):
+        q=j/15
+        for s in [-1,1]:
+            if s>0 and j in [3,4,10]:continue
+            x=.884+q*.137
+            z=.487+q*.427
+            r=.025+.092*sin(pi*q)
+            stick('Barb',(x,.01+q*.048,z),(x+r*s,.019+q*.048,z+.105-.044*s),.019,('507787' if j<11 else 'D2AB67') if s>0 else '376373',5)
+    for i in range(2):
+        x=1.02+i*.067
+        stick('Scroll', (x-.282,.31+i*.158,.084),(x+.357,.287+i*.158,.084),.079,cream,10)
+        stick('Sealing ribbon',(x-.048,.299+i*.158,.084),(x+.048,.295+i*.158,.084),.085,'942237',10)
+        oval('Wax seal',(x,.298+i*.158,.164),(.063,.065,.024),'B4311A')
+    # Mortar and red berries. The orange peel remains a movable quest item.
+    x,y=-.19,2.584
+    lathe('Serpentine mortar',x,y,[(.207,0),(.208,.046),(.188,.06),(.211,.115),(.25,.245),(.256,.29),(.209,.29),(.181,.18),(.001,.17)],'39625D',14)
+    lathe('Brass band',x,y,[(.242,.208),(.251,.237)],gold,14)
+    stick('Pestle',(x+.051,y,.194),(x-.237,y+.016,.555),.043,'CCA976')
+    oval('Grip',(x-.23,y+.016,.553),(.055,.057,.065),cream)
+    for i in range(7):
+        a=i*2*pi/7
+        oval('Berry',(x+.119*sin(a),y+.113*cos(a),.214),(.057,.061,.058),'962A37' if i%2 else 'C14427')
+    # A small bundle of dried yarrow. Stems bound together at the base.
+    for j in range(6):
+        a=j*2*pi/6
+        u,v=-.981+.15*cos(a),2.493+.105*sin(a)
+        stick('Stalk',(-.573,2.68,.042),(u,v,.101),.013,'58643B')
+        for i in range(3):
+            oval('Flower',(u+.044*cos(i*2.1),v+.043*sin(i*2.1),.13),(.044,.042,.041),gold if j%2 else cream)
+    stick('Twine',(-.648,2.63,.061),(-.707,2.615,.068),.058,'A32931')
+    for j in range(6):
+        x=-.7+j*.284
+        z=.28+(j%3)*.103
+        lathe('Stopper',x,2.938,[(.05,z-.025),(.055,z+.033),(.043,z+.061),(.001,z+.062)],'A76038',8)
+        lathe('Lip',x,2.938,[(.065,z-.058),(.072,z-.045),(.07,z-.026),(.051,z-.02)],gold,8)
+
 kit=os.getenv('KEEPER_KIT','supper')
-{'supper':supper,'joinery':joinery}[kit]()
+{'supper':supper,'joinery':joinery,'studies':studies}[kit]()
 # Leave editable originals in the private workspace, export only the baked set.
 if os.environ.get('KEEPER_SOURCE'):
     b.ops.wm.save_as_mainfile(filepath=str(Path(os.environ['KEEPER_SOURCE']).resolve()))

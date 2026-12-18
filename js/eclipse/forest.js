@@ -45,6 +45,12 @@ export function objective(f){
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
     title:f.household.tug?'Tug once more':'Signal Elias',
     hint:f.household.tug?'One pull reached the window. Tap Tug again to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
+  if(stop?.id==='measure'){
+    if(f.supperWalk==='going')return {...point(440.5,201.9),title:'Supper with Elias',
+      hint:'Follow his lantern to the cottage. Choose Inside. You can touch the post after supper.'};
+    if(f.supperWalk==='back')return {...stop,hint:'Return to the red post between the cottage and the lamp. Touch the highest notch.'};
+    return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
+  }
   if(stop)return stop;
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare ran past the dark lamp. Tap the lamp on your left.':'Follow the frozen tracks to the lamp on the left. Tap Light.'};
@@ -67,7 +73,7 @@ export const trail=[
     ['boots','Elias','“I buried your parents at the crossing. Your mother taught me to leave that light on. The lock is for the monsters. The lamp is for anyone running from them.”'],
     ['home','The Lost Forest of Magic','Elias, the exiled magician who raised you, always lights the road home. Tonight you’re late back from the snares. The lamp is dark.']
   ]},
-  {...point(440.5,201.9),title:'Get to Elias’s cottage',hint:'Choose Inside at the door to help Elias, or Knock to continue.',action:'Run home',lines:[
+  {...point(440.5,201.9),title:'Get to Elias’s cottage',hint:'Tap the sun on the door or choose Inside to help Elias. Knock to stay outside.',action:'Run home',lines:[
     ['bell','The brass bell','You light the wick. Inside the lamp hangs the brass bell from your baby blanket. Elias keeps it above the cottage door. Who moved it?'],
     ['measure','Elias','“If the bell rings, take the north window. Run to the birches.” You asked him what to do if you were outside. He laughed. “Stay there.”'],
     ['spoon','The first toll','The bell rings in your hand. It only rings when the ground begins to open. You tie it to your belt. Up the path, every dish in the cottage breaks at once.']
@@ -218,7 +224,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       el('article').insertAdjacentHTML('afterbegin',openingInk(state.line));
     }
     if(part.id==='farewell'&&state.signalled&&state.line===0)
-      line='You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
+      line=state.practiced?'One pull. You wait for the second. It comes so faintly you almost miss it. You hear him at the window again. “That’s me saying I heard you.”':
+        'You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
     if(part.id==='farewell'&&state.signalled&&state.line===1)
       line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
     if(part===trail[state.step]&&state.household){
@@ -271,9 +278,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(state.step===18&&state.line===2)line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
     if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
     if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
-    const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'?'.svg':'.webp');
+    const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'||image==='north-window'?'.svg':'.webp');
     if(picture.getAttribute('src')!==src){
-      picture.alt=image==='ward-plan'?'Two boundary posts 30 paces apart. The first 5 paces are marked in gold.':'';
+      picture.alt=image==='north-window'?'Three arrows trace the red cord from the cottage window to a lamp between birches. Two strokes at each end.':
+        image==='ward-plan'?'Two boundary posts 30 paces apart. The first 5 paces are marked in gold.':'';
       picture.hidden=false;
       picture.onerror=()=>{picture.hidden=true};
       picture.src=src;
@@ -344,4 +352,52 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();
+}
+
+// Show only the part of the route the child knows. Derive each check from
+// saved actions, including the shorter route for players who knocked.
+export function firstNight(f,room){
+  const m=f.seen||{},h=f.household||{},rows=[];
+  const add=(text,done)=>rows.push([text,!!done]);
+  const inside=room==='keeperHome';
+  const cleared=f.step>1||m.measure;
+  const lit=f.step>0;
+  add('Free the hare from the copper loop',m.snare||lit);
+  if(m.snare||lit)add('Light the lamp by the birches',lit);
+  if(!cleared&&f.supperWalk==='going')add('Walk home with Elias',false);
+  else if(lit)add('Find the twelfth mark on the red post',cleared);
+  if(cleared)add('Reach the cottage',f.step>1||inside||h.thread);
+  if((f.step===1&&m.measure&&(inside||h.thread))||h.escape){
+    add('Speak to Elias at the split boards',h.thread);
+    if(h.thread)add('Take the measuring cord from the desk',h.thread>=2);
+    if(h.thread>=2)add('Bind the cord to Elias’s wrist',h.thread===3);
+    if(h.thread===3)add('Give Elias your answer',f.promise);
+    if(h.escape)add('Lift the north window latch',h.escape!=='latched');
+    if(h.escape&&h.escape!=='latched')add('Climb out beside the fire',f.step>1);
+    if(f.step===2&&h.escape){
+      add('Pull the cord beside the lamp',h.tug);
+      if(h.tug)add('Pull again so he knows you’re safe',h.escape==='safe');
+    }
+  }
+  if(f.step===2&&(!h.escape||h.escape==='safe'))add('Look back at the cottage',m.farewell);
+  if(m.farewell)add('Search beneath the red banners',false);
+  let instructions=objective(f).hint;
+  if(inside){
+    if(!f.step||!m.measure)instructions='Leave by the south mat to return to the road.';
+    else if(h.escape)instructions=h.escape==='open'?'Stand beside the open window and choose Climb out.':'The latch is on the right side of the fireplace.';
+    else if(h.thread===1)instructions='Find the writing desk against the right wall and choose Take cord.';
+    else instructions='Stand beside Elias at the split in the rug. Choose '+(!h.thread?'Talk.':h.thread===2?'Bind.':'Answer.');
+  }
+  if(!inside&&f.step===1&&m.measure&&h.thread)instructions='Go back through the cottage door to finish helping Elias.';
+  const tasks=rows.map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
+    (!done?'<small>'+instructions+'</small>':'')+'</div></li>').join('');
+  const early=!cleared&&m.snare;
+  const visit=!inside&&early&&!f.supperWalk&&(!h.practiced||!h.goodBowl)?
+    '<p class="jentry">Optional · At the red post choose Supper to have a meal and practice with Elias. You can come back to the post afterward.</p>':'';
+  const supper=inside&&!cleared&&!h.goodBowl?'<p class="jentry">Optional · '+[
+    'Ask Elias what’s cooking.','Find the orange peel beside his bottles.','Season the stew at the table.','Go to the table and give Elias the good bowl.'
+  ][Math.min(3,Math.max(0,h.peel|0))]+'</p>':'';
+  const lesson=inside&&!m.measure&&f.step<2&&!h.practiced?
+    '<p class="jentry">Optional · Read the field notes at the desk. Practice the signal at the window to the right of the fire.</p>':'';
+  return '<article class="jentry"><h3>Before daybreak</h3><ol class="nightRoute">'+tasks+'</ol></article>'+visit+supper+lesson;
 }

@@ -6,7 +6,7 @@ import {passage,awakening,memories,sealReady} from './eclipse/passage.js';
 import {heroAge,heroIcon} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
-import {trail,forestScene,forestHit,wardClutter,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,firstNight,forestScene,forestHit,wardClutter,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -94,6 +94,7 @@ import { initGolf } from './golf.js';
 import { initBalloon } from './balloon.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
+import { storyCue } from './eclipse/score.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -105,6 +106,11 @@ const ICO = {
   radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8 17 3.5"/><circle cx="15.5" cy="14" r="2.6"/><path d="M6.5 12.5h3M6.5 15.5h3"/>',
   dash: '<path d="M3 8h6M2 12h7M3 16h6M12 6l6 6-6 6M16 6l6 6-6 6"/>', jump: '<path d="M12 17V5M7 10l5-5 5 5M5 20h14"/>', sprint: '<path d="M4 6l6 6-6 6M12 6l6 6-6 6"/>',
   burst: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>', phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
+  stew: '<path d="M2 11h20a10 10 0 0 1-20 0Zm6 10h8M7 8c2-3-2-3 0-6m5 6c2-3-2-3 0-6m5 6c2-3-2-3 0-6"/>',
+  spool: '<path d="M4 4h16v3H4zm0 13h16v3H4zM7 7v10M17 7v10M7 11l10-3M7 15l10-3m0 2 5 1"/>',
+  shutter: '<path d="M4 20V10a8 8 0 0 1 16 0v10M2 21h20M4 10h16M12 3v17M7 15h2"/>',
+  postMark: '<path d="m7 5 5-3 5 3v16H7zM7 9h6m-6 4h3m-3 4h5"/>',
+  loopMark: '<path d="M15 9c-6-3-11 2-11 7 0 8 16 7 16-1 0-4-4-6-8-10-3-3 4-5 4 0 0 3-6 5-10 1M4 6 2 2m4 4 4-3"/>',
   map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/>', msg: '<path d="M4 5.5h16v11H10l-5 4v-4H4z"/><path d="M8 10h8M8 13h5"/>',
   bag: '<path d="M6 9a6 6 0 0 1 12 0v11.5H6z"/><path d="M9.5 9V6.5a2.5 2.5 0 0 1 5 0V9M9 14h6"/>', set: '<path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/>',
   quest: '<path d="M10 6.5h10M10 12h10M10 17.5h10M3.5 6.5l1.5 1.5 2.5-2.5M3.5 12l1.5 1.5 2.5-2.5M3.5 17.5 5 19l2.5-2.5"/>', chat: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.3a8 8 0 1 1 15.2-4.2z"/>',
@@ -2173,6 +2179,10 @@ let curUse = null; const grappleOk = () => FLOOR === 1 && cityFloor() && !boss &
 // Everything in reach, not just the first thing: the main button shows the nearest action, and the others stack above it.
 let useSkip = null; const useKey = a => a.k + '|' + useLabel(a).join('|'), useOk = a => !!a && !(useSkip && useSkip.has(useKey(a)));
 const USE_SOLO = new Set(['Riding', 'Diving', 'Eat', 'Exit', 'Stand', 'Reel!', 'Wait…', 'Washing', 'Land', 'Leap', 'Gliding', 'Plunging', 'Zipping', 'Climbing', 'Bus stop', 'Get out']);
+function supperAvailable(){
+  const f=P.stats.lostForest;
+  return f?.step===1&&!f.supperWalk&&passage(f)?.id==='measure'&&forestActionReady();
+}
 function nearbyChapterDoor(){
   if(G3.indoor||!inForestChapter()||traveling||run)return;
   return chapterDoor(P,T,inWard(P.stats.lostForest));
@@ -2184,6 +2194,8 @@ function useMore(first) {
     const extra=first.winter?winterActions().slice(1):[];
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
       extra.push({k:'Winter',sub:'Quests',winterBook:true});
+    if(first.forest&&first.k==='Touch'&&supperAvailable())
+      extra.push({k:'Supper',sub:'With Elias',supper:true});
     const door=nearbyChapterDoor();
     if(door)extra.push(door);
     return extra;
@@ -2368,8 +2380,15 @@ function use(a0) {
     },()=>{},findScene(a.act,f));
     return;
   }
+  if(a.supper){
+    if(!supperAvailable())return;
+    P.stats.lostForest.supperWalk='going';
+    sfx('crockery');refreshWinter();return;
+  }
   if(a.chapterRoom){
     if(nearbyChapterDoor()?.chapterRoom===a.chapterRoom){
+      const f=P.stats.lostForest;
+      if(a.chapterRoom==='keeperHome'&&passage(f)?.id==='measure')f.supperWalk='back';
       ROOM.enter({kind:a.chapterRoom,o:{type:'chapter',door:{x:P.x,y:P.y}}});
       useMoreT=0;renderQuest();
     }
@@ -2390,15 +2409,16 @@ function use(a0) {
       const f=P.stats.lostForest;
       if(f.step===2&&f.household?.escape==='outside'&&passage(f)?.id==='farewell'){
         if(!f.household.tug){
-          f.household.tug=true;sfx('ui');
+          f.household.tug=true;sfx('cord');
           renderUsePrompt();renderQuest();save(true);return;
         }
-        f.household.escape='safe';sfx('bell');
+        f.household.escape='safe';sfx(f.household.practiced?'answerCord':'bell');
       }
       if(f.edition===1&&f.step===5&&f.winter?.index!==10){
         f.interlude='winter';f.line=0;showForest();return;
       }
       if(passage(f)){
+        if(f.step===1)delete f.supperWalk;
         f.interlude=true;f.line=0;showForest();return;
       }
       if(f.step===0&&f.edition===1)sfx('ui');else if(f.step===0||f.step===18)sfx('bell');
@@ -3404,6 +3424,18 @@ function tapPerson(cx, cy) {
   // tap on the visible prop works after turning or zooming the camera.
   const f=P.stats.lostForest;
   if(r3&&f?.edition===1&&f.step<=1&&inForestChapter()&&!G3.indoor&&!paused){
+    // A tap on the brass sun opens the same door as Inside. Never
+    // treat an imprecise tap as Knock, which skips the playable rescue.
+    if(f.step===1&&f.seen?.measure&&f.line==null){
+      const door=nearbyChapterDoor();
+      if(door?.chapterRoom==='keeperHome'){
+        const [x,y,depth]=r3.toS(440.5*T,201.42*T,21);
+        if(depth>0&&Math.hypot(cx*DPR-x,cy*DPR-y)<36*DPR){
+          use(door);
+          return true;
+        }
+      }
+    }
     const stop=passage(f);
     if(f.step===0||stop?.id==='measure'){
       const target=stop||trail[0],low=stop?.id==='snare';
@@ -3416,6 +3448,23 @@ function tapPerson(cx, cy) {
           if(forestActionReady())use({forest:true,k:'Inspect'});
           else toast(low?'Walk closer to the hare.':stop?'Walk closer to the red post.':'Walk closer to the lamp.',1700);
           return true;
+        }
+      }
+      // The lamp and post get first refusal when silhouettes overlap.
+      if(f.seen?.snare&&!f.seen.measure&&f.line==null){
+        const hare=r3.scene.getObjectByName('Wayside hare');
+        if(hare?.visible){
+          const hx=hare.position.x*T,hz=hare.position.z*T;
+          const [sx,sy,front]=r3.toS(hx,hz,5);
+          if(front>0&&Math.hypot(cx*DPR-sx,cy*DPR-sy)<26*DPR&&Math.hypot(hx-P.x,hz-P.y)<2.4*T){
+            openJournal('story');
+            const page=$('#jBody .harePlate');
+            if(page){
+              page.closest('details').open=true;
+              page.scrollIntoView({block:'center',behavior:'instant'});
+            }
+            return true;
+          }
         }
       }
     }
@@ -4724,7 +4773,8 @@ const MENU = {
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Background score and car radio')}
-      ${ch('soundtrack','Soundtrack','Coastline changes with daylight and skating',[[1,'Coastline'],[0,'Classic']])}
+      ${tg('storyScore',SET.storyScore,'Eclipse orchestra','Follow the story with strings, harp, flute and horn')}
+      ${ch('soundtrack','Other music','Plays outside scored scenes',[[1,'Coastline'],[0,'Classic']])}
       <div class="sec">Display</div>${tg('saver', !!SET.saver, 'Battery saver', 'Limit play to 30 FPS and reduce shadows and effects')}${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
@@ -4863,7 +4913,7 @@ $('#tabbody').addEventListener('click', e => {
   const cs = t.closest('[data-cset]'); if (cs) { SET[cs.dataset.cset] = +cs.dataset.v; if(cs.dataset.cset==='soundtrack')updateScore(); saveSet(); applyUi(); sfx('ui'); renderBag(); return; }
   const st = t.closest('[data-set]'); if (st) {
     if (st.dataset.set === 'sound') { setMuted(!isMuted()); renderPhone(); }
-    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if (st.dataset.set === 'saver') qualityDirty = true; if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
+    else { SET[st.dataset.set] = !SET[st.dataset.set]; saveSet(); applyUi(); if(st.dataset.set==='storyScore')updateScore(); if (st.dataset.set === 'saver') qualityDirty = true; if (st.dataset.set === 'shake') shake(0.3); if (st.dataset.set === 'vib') buzz(30); }
     sfx('ui'); renderBag(); return;
   }
   const ac = t.closest('[data-act]'); if (ac) {
@@ -5177,7 +5227,9 @@ function updateClock(dt) {
   updateScore();
 }
 function updateScore(){
+  const cue=SET.storyScore&&inForestChapter()&&storyCue(P.stats.lostForest,ROOM.chapter);
   if(boss || trial || rift || SPIRE.on || WB.fight)music('boss');
+  else if(cue)music(cue);
   else if(!SET.soundtrack)music(clock.night?'night':'day');
   else music(SKATE.on?'wheels':clock.night?'lantern':'coast');
 }
@@ -5668,7 +5720,10 @@ const J_PAGES = {
     return h;
   },
   tasks() {
-    if(onForestPath())return forestJournal();
+    if(onForestPath()){
+      const f=P.stats.lostForest;
+      return f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal();
+    }
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
     let h = recipeCard(); const q = QUESTS[P.quest], now = storyNow();
@@ -5758,7 +5813,12 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     save(true);renderQuest();return;
   }
   if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
-  const tb = t.closest('[data-j]'); if (tb) { jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal(); $('#jBody').scrollTop = 0; return; }
+  const tb = t.closest('[data-j]'); if (tb) {
+    jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal();
+    $('#jBody').scrollTop = 0;
+    if(jTab==='tasks')$('#jBody .nightRoute [aria-current]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+    return;
+  }
   const tk = t.closest('[data-jtrack]'); if (tk) { trackRequest(tk.dataset.jtrack); renderJournal(); return; }
   const npc = t.closest('[data-meet]');
   if (npc) { const n = npcs.find(n=>n.id===npc.dataset.meet); if (n) fieldRoute(n,n.name,'meeting'); return; }
@@ -5862,6 +5922,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const nearOpening=innerHeight<=715&&P.stats.lostForest?.edition===1&&P.stats.lostForest.step<=1&&
     !SET.longMessages&&forestActionReady();
   $('#quest').classList.toggle('withinReach',nearOpening);
+  $('#btns').classList.toggle('notchChoice',!!nearOpening&&passage(P.stats.lostForest)?.id==='measure');
   $('#quest').classList.toggle('brief', !ROOM.chapter&&performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
   const g = $('#quest .gps'); if (!g) return;
@@ -5944,7 +6005,9 @@ function hud(dt) {
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
     tension(P.dead || !started ? 0 : 1 - P.hp / (P.maxHp * 0.4));
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
-    const inside = indoor ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside); }
+    const home=ROOM.chapter==='keeperHome'||ROOM.chapter==='washHome'?ROOM.view():null;
+    const fire=home?1/(1+.085*((P.x/T-home.x-7)**2+(P.y/T-home.y-.89)**2)):0;
+    const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
   $('#clock').innerHTML = onForestPath()?(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · Age '+P.stats.lostForest.age:clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
@@ -5971,7 +6034,20 @@ const ROOM_LABEL = { Enter: ['Enter', '', 'store'], Leave: ['Leave', '', 'store'
   Forge: ['Forge', '', 'craft'], Workbench: ['Craft', '', 'craft'], Anvil: ['Hammer', '', 'craft'], Motorbike: ['Look', '', 'ride'], Classes: ['Classes', '', 'school'], Enrol: ['Enrol', '', 'school'], Read: ['Read', '', 'book'], Librarian: ['Ask', '', 'book'], Study: ['Study', '', 'book'], Globe: ['Spin', '', 'hand'],
   Reception: ['Check in', '', 'cross'], 'Lie down': ['Treat', '', 'cross'], Vending: ['Buy', '', 'hand'], 'Front desk': ['Ask', '', 'badge'], Wanted: ['Bounties', '', 'badge'], 'Holding cell': ['Look', '', 'lock'], Computer: ['Read', '', 'badge'], 'Control panel': ['Check', '', 'hand'], Toolbox: ['Search', '', 'box'],
   Order: ['Order', '', 'hand'], Jack: ['Jack', '', 'car'], Rescue: ['Rescue', '', 'paw'], 'Return cat': ['Return', '', 'paw'], Dance: ['Dance', '', 'hand'], Request: ['Request', '', 'hand'], Bar: ['Order', '', 'hand'], 'Try on': ['Try on', '', 'hand'], Mirror: ['Style', '', 'hand'], Cashier: ['Talk', '', 'talk'], Play: ['Play', '', 'hand'], 'Claw machine': ['Play $1', '', 'hand'], Prizes: ['Prizes', '', 'box'], Run: ['Run', '', 'jump'], Lift: ['Lift', '', 'atk'], Punch: ['Punch', '', 'atk'] };
+const chapterIcons={
+  Inspect:'loopMark',Touch:'postMark',Light:'flame',Knock:'door',Tug:'spool',
+  Practice:'spool','Take cord':'spool',Bind:'spool',Answer:'talk','Thank him':'talk',
+  'Keep lit':'flame',Unlatch:'shutter','Climb out':'shutter',Season:'stew','Swap bowls':'stew',
+  'Take peel':'leaf','Share meal':'stew','Set spoon':'stew'
+};
 function useLabel(a) {
+  if(a.supper)return ['Supper','With Elias','stew'];
+  if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
+  if(a.chapterRoom)return [a.k,a.sub,'door'];
+  if(a.forest||a.job||a.resident||a.story){
+    const icon=a.resident?'talk':chapterIcons[a.k];
+    if(icon)return [a.k,a.sub||'',icon];
+  }
   if(a.forest&&a.k==='Rest')return ['Rest','Age 15 · Eclipse','hand'];
   const l = ((a.act || a.room || a.tc || a.rescue) && ROOM_LABEL[a.k]) || USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
@@ -7390,10 +7466,18 @@ function onForestPath(){
 function forestJournal(){
   const f=P.stats.lostForest;
   const current=objective(f);
+  const direction=inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+    f.step>=6?'Stay within the ward until you can leave with the Arlens.':
+    ROOM.chapter==='keeperHome'&&f.step<2?'Open Tasks for the next step inside the cottage.':
+    f.step===1&&f.supperWalk==='going'?'At the north window you can practice a signal. Ask Elias about the stew to help him cook.':
+    f.step===1&&f.supperWalk==='back'?'The post stands on the east bank of the path.':
+    f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
+    f.step<2&&f.seen?.snare&&!f.seen.measure?'Tap the hare nearby to read its tracks.':
+    f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the gold arrow along the keeper’s road.';
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
-  return '<article class="jnow"><small>Eclipse · Age '+f.age+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+(inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':'Stay within the ward until you can leave with the Arlens.')+'</p></article>'+
+  return '<article class="jnow"><small>Eclipse · Age '+f.age+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+direction+'</p></article>'+
     power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
@@ -7447,13 +7531,14 @@ function forestPlace(x,y){
   qtT=0;qtCache=null;
 }
 function showForest(){
+  updateScore();
   const f=P.stats.lostForest;
   releaseControls();paused=true;
   save();
   const stop=f.interlude&&passage(f);
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age,signalled:f.household?.escape==='safe'};
+    const page={step:-1,line:f.line,age:f.age,signalled:f.household?.escape==='safe',practiced:f.household?.practiced};
     forestScene(page,()=>{
       delete f.line;delete f.interlude;
       if(stop.id==='winterChoice'){

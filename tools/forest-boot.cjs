@@ -8,11 +8,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
     await page.addInitScript(()=>{
-      const boot=window.bootTrace={maxGap:0,progress:[]};
+      const boot=window.bootTrace={maxGap:0,progress:[],longFrames:[]};
       let last;
       function frame(){
         const now=performance.now(),r=window.__r3,g=window.__game;
-        if(last)boot.maxGap=Math.max(boot.maxGap,Math.round(now-last));
+        if(last){
+          const gap=Math.round(now-last);
+          boot.maxGap=Math.max(boot.maxGap,gap);
+          // Record the stage at the *start* of the gap. The first long
+          // frame can occur before the game's own frame counter exists.
+          if(gap>100)boot.longFrames.push({start:Math.round(last),gap,at:boot.progress.at(-1)??'modules'});
+        }
         last=now;
         const pct=document.querySelector('#boot .bbar')?.getAttribute('aria-valuenow');
         if(pct&&+pct!==boot.progress.at(-1))boot.progress.push(+pct);

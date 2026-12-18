@@ -382,6 +382,21 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     crossingPrints(g,canvasTex);
     keeperQuilts(g,canvasTex,beds);
     keeperKit(g,'joinery',7,0,0);
+    keeperKit(g,'studies',10.41,.82,7.76);
+    // The same woodcut is physically open on the writing desk. Downsample
+    // before uploading. Plain handwritten lines remain if the plate fails.
+    const plate=new Image();
+    plate.onload=()=>{
+      if(g.userData.disposed)return;
+      const map=canvasTex(256,160,(c,w,h)=>{
+        c.drawImage(plate,0,0,w,h);
+        c.fillStyle='#53291499';c.fillRect(126,0,4,h);
+      });
+      const leaf=new T.Mesh(new T.PlaneGeometry(.92,.593),new T.MeshLambertMaterial({map}));
+      leaf.rotation.x=-Math.PI/2;leaf.position.set(10.41,.977,7.76);
+      leaf.name='Field notes • north window';g.add(leaf);
+    };
+    plate.src=new URL('../../icons/eclipse/north-window.svg',import.meta.url).href;
   }
   // The same room may be reused across visits. Keep the changes in
   // independent batches so a completed errand needs no room rebuild.
@@ -627,32 +642,51 @@ function escapeWindow(g,canvasTex){
   pane.add(bars);
   const latch=new T.Mesh(new T.BoxGeometry(.21,.066,.064),new T.MeshBasicMaterial({color:0xffd589}));
   latch.position.set(1.35,0,.094);pane.add(latch);
-  const cord=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,1,6),new T.MeshBasicMaterial({color:0xff4550}),12);
+  const cord=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,1,6),new T.MeshBasicMaterial(),24);
   cord.frustumCulled=false;cord.name='Measuring thread';g.add(cord);
   const start=new T.Vector3(),end=new T.Vector3(),prev=new T.Vector3(),next=new T.Vector3(),dir=new T.Vector3(),up=new T.Vector3(0,1,0);
+  const red=new T.Color(0xff4550),amber=new T.Color(0xffec95),tint=new T.Color();
   let ward;
   g.userData.escapeTick=(dt,h,hero,keeper,right,gentle)=>{
     if(h?.alarm&&!ward)ward=keeperWard(g,canvasTex);
     ward?.(h,hero,keeper,right,gentle);
-    pane.visible=view.visible=!!h?.alarm;
+    pane.visible=view.visible=!!(h?.alarm||h?.drill);
     const target=h?.escape==='open'?-1.37:0;
     pane.rotation.y+=(target-pane.rotation.y)*(gentle?1:1-Math.exp(-7*dt));
     latch.rotation.z=pane.rotation.y;
-    cord.visible=!!(h?.alarm&&h.mem.thread===3&&hero&&keeper);
+    cord.visible=!!((h?.drill||h?.alarm&&h.mem.thread===3)&&hero&&keeper);
     if(!cord.visible)return;
     hero.getWorldPosition(start).sub(g.position);
     keeper.getWorldPosition(end).sub(g.position);
-    const sag=Math.min(.32,start.distanceTo(end)*.12,start.y*.65,end.y*.65);
+    let sag=Math.min(.32,start.distanceTo(end)*.12,start.y*.65,end.y*.65);
+    const age=h.drill&&h.pullAt!=null?h.time-h.pullAt:-1;
+    if(age>=0&&!gentle){
+      const pull=t=>t>0&&t<.32?Math.sin(t*9.817):0;
+      sag*=1-.92*(pull(age)+(h.drill===3?pull(age-.55)+pull(age-.96):0));
+    }
     prev.copy(start);
     for(let i=1;i<=cord.count;i++){
       const t=i/cord.count;
       next.lerpVectors(start,end,t);next.y-=4*t*(1-t)*sag;
       dir.subVectors(next,prev);
-      o.position.lerpVectors(prev,next,.5);o.scale.set(1,dir.length()+.002,1);
+      // Send light along the cord, then return two pulses from his hand.
+      // Under reduced motion keep a pair of gold knots in fixed positions.
+      let shine=0;
+      if(age>=0){
+        if(gentle)shine=i===6||h.drill===3&&i===9?1:0;
+        else{
+          const gap=Math.min(Math.abs(t-age/.43),h.drill===3?
+            Math.min(Math.abs(1-t-(age-.55)/.4),Math.abs(1-t-(age-.96)/.4)):2);
+          shine=Math.max(0,1-gap*5);
+        }
+      }
+      cord.setColorAt(i-1,tint.copy(red).lerp(amber,shine));
+      const width=1+shine*1.85;
+      o.position.lerpVectors(prev,next,.5);o.scale.set(width,dir.length()+.002,width);
       o.quaternion.setFromUnitVectors(up,dir.normalize());o.updateMatrix();cord.setMatrixAt(i-1,o.matrix);
       prev.copy(next);
     }
-    cord.instanceMatrix.needsUpdate=true;
+    cord.instanceMatrix.needsUpdate=cord.instanceColor.needsUpdate=true;
   };
 }
 

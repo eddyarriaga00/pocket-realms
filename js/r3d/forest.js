@@ -45,20 +45,28 @@ function snowcap(material,frost,strength){
 // One bounded instance buffer. The two trails in the final journal entry
 // live before the circular section, so walking cannot erase the memory.
 function bootprints(terrain,frost){
-  const geo=new T.BufferGeometry(),points=[],indices=[];
-  for(const [z,w,d] of [[-.039,.046,.064],[.065,.039,.031]]){
-    const start=points.length/3;
-    points.push(0,0,z);
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5;
-      points.push(w*Math.cos(a),0,z+d*Math.sin(a));
-      indices.push(start,start+1+(i+1)%10,start+1+i);
-    }
+  // Stamp a split leather sole with an inset seam and iron hobnails.
+  // Two triangles per print. The tiny shared mask also softens wet edges.
+  const mask=document.createElement('canvas');
+  mask.width=64;mask.height=128;
+  const c=mask.getContext('2d');
+  c.fillStyle='white';
+  for(const path of [
+    'M9 58C1 29 6 4 31 3C58 2 65 31 54 63L48 78Q34 71 16 78Z',
+    'M14 88Q30 82 50 88L51 111Q49 124 32 125Q13 124 13 110Z'
+  ]){
+    const sole=new Path2D(path);c.fill(sole);
+    c.save();c.clip(sole);c.lineWidth=6;c.strokeStyle='#ffffff60';c.globalCompositeOperation='destination-out';c.stroke(sole);c.restore();
   }
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  geo.setIndex(indices);geo.computeVertexNormals();
+  c.globalCompositeOperation='destination-out';
+  for(const [x,y] of [[17,23],[31,14],[45,22],[16,42],[49,44],[20,62],[43,63],[22,101],[42,101],[32,114]]){
+    c.beginPath();c.arc(x,y,3.9,0,2*Math.PI);c.fill();
+  }
+  const geo=new T.PlaneGeometry(.11,.216).rotateX(-Math.PI/2);
   const limit=48,memory=44;
-  const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color:0x617597}),limit+memory);
+  const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({
+    color:0x617597,map:new T.CanvasTexture(mask),transparent:true,depthWrite:false,opacity:.82
+  }),limit+memory);
   mesh.name='Tracks home';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const stamp=new T.Object3D();
@@ -187,6 +195,108 @@ function paving(terrain,city,kit,frost){
   }
   return group;
 }
+// Stream only after the critical landmarks. Four instanced batches share
+// one material and one breeze clock. A failed download leaves the existing
+// ground cover, walkable lane and all story triggers intact.
+let woodlandKit;
+function handLamp(path,kit,terrain,glowTex){
+  const geo=kit.getObjectByName(T.PropertyBinding.sanitizeNodeName('Pilgrim lamp'))?.geometry;
+  if(!geo)return;
+  const lantern=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  lantern.name='Elias • road lantern';
+  const fire=new T.Sprite(new T.SpriteMaterial({
+    map:glowTex,color:0xff9328,transparent:true,opacity:.52,depthWrite:false,blending:T.AdditiveBlending
+  }));
+  fire.position.y=-.29;fire.scale.setScalar(.82);lantern.add(fire);
+  const pool=new T.Mesh(new T.PlaneGeometry(1.55,1.55),new T.MeshBasicMaterial({
+    map:glowTex,color:0xffac53,transparent:true,opacity:.41,depthWrite:false,blending:T.AdditiveBlending
+  }));
+  pool.rotation.x=-Math.PI/2;
+  lantern.visible=pool.visible=false;
+  path.add(lantern,pool);
+  const hand=new T.Vector3();
+  let lastZ,lean=0;
+  path.userData.lampTick=(wrist,t,gentle)=>{
+    lantern.visible=pool.visible=!!wrist;
+    if(!wrist){lastZ=undefined;lean=0;return}
+    wrist.getWorldPosition(hand);
+    hand.y-=.01;
+    // The bail follows the hand while the base hangs under gravity.
+    const dz=lastZ==null?0:hand.z-lastZ;
+    lean=gentle?0:lean*.81+T.MathUtils.clamp(dz*1.2,-.046,.046);
+    lastZ=hand.z;
+    lantern.position.copy(hand);
+    lantern.rotation.set(lean,.24,0);
+    pool.position.set(hand.x,terrain(hand.x*16,hand.z*16)+.037,hand.z);
+    fire.material.opacity=gentle?.52:.52+.041*Math.sin(9*t)+.028*Math.sin(17*t);
+  };
+}
+function understory(border,cottage,terrain,frost,path,glowTex){
+  const wind={value:0};
+  woodlandKit??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/woodland.glb',import.meta.url).href)
+    .then(({scene})=>scene).catch(()=>{woodlandKit=null;return null});
+  woodlandKit.then(kit=>{
+    if(!kit)return;
+    const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+    snowcap(mat,frost,.69);
+    const dust=mat.onBeforeCompile;
+    mat.customProgramCacheKey=()=>'eclipse-understory-1';
+    mat.onBeforeCompile=shader=>{
+      dust(shader);
+      shader.uniforms.windPhase=wind;
+      shader.vertexShader='uniform float windPhase; attribute float bend;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 foot=instanceMatrix[3].xyz;
+        float gust=sin(windPhase*1.87+foot.z*1.9)+.32*sin(windPhase*3.9+foot.x*4.);
+        transformed.x+=.025*gust*bend*bend;
+      `);
+    };
+    const stamp=new T.Object3D(),tint=new T.Color();
+    function batch(name,plants,parent=border){
+      const geometry=kit.getObjectByName(T.PropertyBinding.sanitizeNodeName(name))?.geometry;
+      if(!geometry)return;
+      if(!geometry.attributes.bend){
+        const p=geometry.attributes.position,weights=new Float32Array(p.count);
+        const root=name==='Glazed posy' ? .48 : .06;
+        if(name!=='Mossy roots')for(let i=0;i<p.count;i++)weights[i]=T.MathUtils.clamp((p.getY(i)-root)*3.1,0,1);
+        geometry.setAttribute('bend',new T.BufferAttribute(weights,1));
+      }
+      const bed=new T.InstancedMesh(geometry,mat,plants.length);
+      bed.name=name;bed.receiveShadow=true;
+      plants.forEach(([x,z,s,a],i)=>{
+        stamp.position.set(x,parent===border?terrain(x*16,z*16):0,z);
+        stamp.rotation.y=a;
+        stamp.scale.setScalar(s);
+        stamp.updateMatrix();
+        bed.setMatrixAt(i,stamp.matrix);
+        bed.setColorAt(i,tint.setRGB(1-.09*(i%3),.98-.06*(i%2),.82+.09*(i%4)));
+      });
+      bed.computeBoundingSphere();
+      parent.add(bed);
+    }
+    // Alternate the two banks. Do not surround the practice post, the
+    // lamp's plinth or Iven's feet with a ring of identical plants.
+    const ferns=[],roots=[],stars=[];
+    for(const [dx,z,a,s] of [
+      [-1.14,202.35,2.3,.86],[1.24,202.75,.3,1.1],[-1.47,204.08,-1.1,1.17],
+      [1.2,204.82,-.3,.9],[-1.26,206.81,2,1],[-1.45,208.75,.7,1.26],
+      [1.28,209.84,-1.3,.94],[-1.27,211.43,2.9,.94],[1.17,212.21,.15,.81],
+      [-1.3,213.15,.4,1.22],[1.42,214.19,.16,1.08],[-1.13,215.22,2.3,.81]
+    ]){
+      ferns.push([440.55+dx,z,s*1.13,a]);
+      if(s>.92)roots.push([440.55+dx*1.14,z+.22,s,dx>0?.77:3.91]);
+      stars.push([440.55+dx*.91,z-.35,.64+.17*s,a*3]);
+    }
+    handLamp(path,kit,terrain,glowTex);
+    batch('Shield fern',ferns);
+    batch('Mossy roots',roots);
+    batch('Winter stars',stars);
+    // Keep the pots parented to the house so they fade with its walls.
+    batch('Glazed posy',[[-1.17,2.045,.91,-.25],[1.17,2.015,1.06,.18]],cottage);
+  });
+  return (t,gentle)=>{wind.value=gentle?0:t};
+}
+
 // A low bed below the ward stones closes green slivers between joints.
 // Petals along the verge share a single geometry and material per district.
 function verge(terrain,city){
@@ -364,7 +474,74 @@ function keeperDoor(scene,glowTex){
   };
 }
 
+// The ring pull is the anchor for the same eight-point binding Elias
+// draws indoors. A broken outer arc drains down the planks after the reply.
+function doorWard(scene){
+  const root=new T.Group();
+  root.name='Binding on the cottage door';
+  scene.add(root);
+  const ink=[],gold=[],marks=[];
+  function band(target,x,y,u,v,width,tip=width){
+    const d=Math.hypot(u-x,v-y)||1,ox=(v-y)/d,oy=(x-u)/d;
+    const a=[x+ox*width,y+oy*width,0],b=[x-ox*width,y-oy*width,0];
+    const c=[u+ox*tip,v+oy*tip,0],e=[u-ox*tip,v-oy*tip,0];
+    target.push(...a,...b,...c,...b,...e,...c);
+  }
+  // Keep cracks below the sill, where an escaping child passes the window.
+  for(const s of [-1,1]){
+    for(let j=0;j<4;j++){
+      let x=s*(.15+.36*j),y=.14;
+      for(let i=0;i<8;i++){
+        const a=11*j+17*i+3*s;
+        const u=x+s*(.08*Math.sin(a)+.013),v=y+(.13+.033*Math.cos(a*3))*(j>=2?.76:1.2);
+        band(ink,x,y,u,v,.012*(9-i),.011*(8-i));
+        if(i%2)band(ink,u,v,u+.18*s*Math.cos(a),v+.19,.025,.001);
+        if(i>2&&j<2)band(gold,x,y,u,v,.007,.004);
+        x=u;y=v;
+      }
+    }
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    function spoke(r,b=0){return [r*Math.sin(a+b),1.36+r*Math.cos(a+b)]}
+    for(const s of [-1,1]){
+      band(marks,...spoke(.22),...spoke(.337,s*.145),.008);
+      band(marks,...spoke(.337,s*.145),...spoke(.55),.009,.002);
+      band(marks,...spoke(.57),...spoke(.65),.012,0);
+    }
+    for(let k=0;k<9;k++){
+      const t=k*.074;
+      for(const r of [.421,.463])band(marks,...spoke(r,t+.05),...spoke(r,t+.126),.006);
+    }
+  }
+  function plane(data,col,z){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(data,3));
+    const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:col,side:T.DoubleSide}));
+    m.position.z=z;root.add(m);
+    return m;
+  }
+  plane(ink,0x130f20,1.862);
+  const seam=plane(gold,0xffbe75,1.868);
+  const seal=plane(marks,0xffdd87,1.921);
+  seal.name='Keeper’s sun';
+  const high=new T.Color(0xffeba1),low=new T.Color(0xb96937);
+  return (f,t,calm)=>{
+    const active=f.step===1&&!!f.seen?.measure||f.step===2&&!f.seen?.farewell;
+    const scar=f.step>=2&&f.step<5;
+    root.visible=active||scar;
+    if(!root.visible)return;
+    seal.visible=seam.visible=active;
+    if(active){
+      const strength=calm ? .78 : .65+.23*Math.sin(3*t)+.08*Math.sin(7*t);
+      seal.material.color.copy(low).lerp(high,strength);
+      seam.material.color.copy(seal.material.color);
+    }
+  };
+}
+
 function dressHearth(scene,glowTex){
+  const ward=doorWard(scene);
   const smoke=keeperDoor(scene,glowTex);
   const bell=scene.getObjectByName('DoorBell'),patch=scene.getObjectByName('PitchPatch');
   const soot=scene.getObjectByName('SootSun'),brace=scene.getObjectByName('StormBrace');
@@ -379,6 +556,7 @@ function dressHearth(scene,glowTex){
     if(brace)brace.visible=f.step===5&&n>=7;
     scene.userData.firelight=f.step<2||f.step>=5;
     smoke(scene.userData.firelight,t,calm);
+    ward(f,t,calm);
     if(fire){
       // After the breach the fire stays out until the child comes home.
       const cold=f.step>=2&&f.step<5;
@@ -495,6 +673,46 @@ function blanketBell(bell){
   return body;
 }
 
+// Elias cut one mark per winter in a strip of painted ash. The keeper's
+// practice cuts stay on the dummy itself. The strip belongs only to the
+// forest instance, never the second post in the school courtyard.
+function measuringRule(scene){
+  const pieces=[],red=0xab2631,brass=0xd99b47,wood=0x481e20;
+  const part=(x,y,z,w,h,d,color,a=0)=>pieces.push({x,y,z,w,h,d,color,a});
+  part(0,.81,0,.186,1.46,.11,wood);
+  part(0,.86,.059,.167,1.35,.016,red);
+  for(const y of [.32,1.25])part(.114,y,-.133,.156,.056,.268,wood);
+  for(const s of [-1,1])part(s*.084,.914,.067,.011,1.19,.017,brass);
+  for(const y of [.27,1.438,1.53])part(0,y,0,.214,.044,.166,brass);
+  for(let j=0;j<12;j++){
+    const y=.382+.083*j+.031*Math.sin(j*.34);
+    const w=j===11?.146:j%3===2?.114:.077;
+    const a=.055*Math.sin(j*8);
+    part(-.073+w*.5,y,.075,w,.028,.008,wood,a);
+    part(-.073+w*.5,y+.005,.081,w,.012,.008,j===11?0xfff3b9:0xffbd71,a);
+  }
+  part(0,1.59,.017,.107,.107,.107,brass,Math.PI/4);
+  part(0,1.59,.079,.071,.071,.024,red,Math.PI/4);
+  // Three wraps around a peg beside the newest cut and two loose tails.
+  part(.078,1.28,.115,.031,.032,.13,brass);
+  for(let j=0;j<3;j++)part(.078,1.28,.121+j*.016,.065,.058,.014,0xf34242,.27*j);
+  part(.1,1.163,.143,.023,.224,.012,red,.18);
+  part(.145,1.189,.14,.022,.211,.014,0xed3741,.61);
+  const rule=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({emissive:0x240e08}),pieces.length);
+  const stamp=new T.Object3D(),ink=new T.Color();
+  pieces.forEach(({x,y,z,w,h,d,color,a},i)=>{
+    stamp.position.set(x,y,z);stamp.scale.set(w,h,d);stamp.rotation.z=a;
+    stamp.updateMatrix();rule.setMatrixAt(i,stamp.matrix);rule.setColorAt(i,ink.setHex(color));
+  });
+  rule.name='Twelve winters';
+  rule.position.set(-.313,0,.261);
+  rule.rotation.y=-.26;
+  scene.add(rule);
+  const peg=new T.Object3D();
+  peg.name='Twelfth notch';peg.position.set(.078,1.28,.14);rule.add(peg);
+  return peg;
+}
+
 // The measuring thread pays out from the right cottage window. After
 // the first tug its slack vanishes and a pulse runs back to Elias.
 function escapeLine(path,terrain){
@@ -509,7 +727,7 @@ function escapeLine(path,terrain){
   thread.frustumCulled=false;
   path.add(thread);
   let pull;
-  return (wrist,t,gentle,active,tug)=>{
+  return (wrist,t,gentle,active,tug,measuring)=>{
     thread.visible=!!(active&&wrist);
     if(!thread.visible){pull=undefined;return}
     if(tug)pull??=t;
@@ -524,6 +742,9 @@ function escapeLine(path,terrain){
       const pulse=tug&&!gentle?Math.max(0,1-Math.abs(u-phase*1.65)*7):0;
       v.lerpVectors(hand,anchor,u);
       v.x+=bend*wave;
+      // Lead the cord around the west edge of the post, clear of
+      // its crosspiece. It goes taut when the player finds the notch.
+      if(measuring)v.x-=.76*(1-u)*(10*u)*Math.exp(1-10*u);
       v.y-=bend*(slack+.095-.09*pulse);
       o.position.lerpVectors(last,v,.5);
       last.subVectors(v,last);
@@ -561,6 +782,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       if(name==='beacon'&&m.emissive?.getHex())scene.userData.lamp=m;
     });
     if(name==='post'){
+      if(!city)scene.userData.peg=measuringRule(scene);
       const marks=[1,2,3].map(i=>scene.getObjectByName('PracticeCut'+i));
       const target=scene.getObjectByName('post');
       const edge=new T.MeshBasicMaterial({vertexColors:true});
@@ -687,11 +909,15 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
   });
   const border=verge(terrain,city),valley=district(terrain,city);
   if(!city){
+    const post=objects.find(o=>o.userData.peg);
     let signal;
-    path.userData.signalTick=(f,wrist,t,gentle)=>{
+    path.userData.signalTick=(f,wrist,t,gentle,lampHand)=>{
+      path.userData.lampTick?.(lampHand,t,gentle);
       const active=f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
-      if(active&&!signal)signal=escapeLine(path,terrain);
-      signal?.(wrist,t,gentle,active,f?.household?.tug);
+      const measuring=f?.edition===1&&f.step===1&&!f.done&&!f.away&&post?.visible;
+      const end=measuring?post.userData.peg:wrist;
+      if((active||measuring)&&!signal)signal=escapeLine(path,terrain);
+      signal?.(end,t,gentle,active||measuring,measuring?f.seen?.measure:f?.household?.tug,measuring);
     };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);
@@ -700,9 +926,11 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     const firs=valley.getObjectByName('Western firs').material.clone();
     snowcap(firs,frost,.85);
     for(const side of ['Western firs','Eastern firs'])valley.getObjectByName(side).material=firs;
+    const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
     const bank=lanternBank(terrain);
     const beams=canopyLight(terrain);border.add(bank,beams);
     path.userData.tracks=(P,f,t,gentle)=>{
+      breeze(t,gentle);
       beams.userData.phase(f);
       if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);
       else bank.visible=false;

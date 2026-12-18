@@ -47,9 +47,20 @@ const chatter={
   Leo:['It wasn’t me. The table wobbles.','Try the bottom of the pot. That’s the good bit.'],
   Amelia:['I need my ruler back before the bell.','Who left flour in my ink?']
 };
+// The practice line belongs to this room visit. Only a completed
+// exchange becomes a memory, never a real escape or a consumed spool.
+const byLatch=(x,z)=>Math.hypot(x-10,z-.52)<1.48;
 export function tickHouse(L,dt,x,z){
   const h=L.house;
   h.time+=dt;
+  if(h.drill||h.frameLine){
+    h.frameLine=(h.frameLine||0)+(Number(!!h.drill)-(h.frameLine||0))*(1-Math.exp(-dt*5));
+    if(!h.drill&&h.frameLine<.001)h.frameLine=0;
+  }
+  if(h.drill&&(!byLatch(x,z)||(h.drill===3&&h.time-h.pullAt>1.8))){
+    h.drill=0;
+    if(!h.mem.practiced)h.until=h.time;
+  }
   if(h.choosing&&Math.hypot(x-h.people[0].x,z-h.people[0].z)>=1.85)h.choosing=false;
   if(h.focus&&(h.time>=h.until||Math.hypot(x-h.focus.x,z-h.focus.z)>1.95))h.focus=null;
   h.close+=(Number(!!h.focus)-h.close)*(1-Math.exp(-dt*5));
@@ -58,6 +69,9 @@ export function tickHouse(L,dt,x,z){
   for(const a of h.people){
     a.talking=!!h.text&&a.name===h.speaker;
     a.facing=a.talking&&Math.hypot(x-a.x,z-a.z)<2.6;
+    if(h.drill){
+      a.facing=true;a.beat+=dt;continue;
+    }
     if(a.seated){a.beat+=dt;continue}
     if(a.talking){
       if(h.alarm)a.beat+=dt;
@@ -89,6 +103,7 @@ export function tickHouse(L,dt,x,z){
     if(h.time>=h.next&&!h.mem.thread)say(h,h.people[0],'Stay off the split boards! Come here, quickly.');
     return;
   }
+  if(h.drill)return;
   if(h.time>=h.next&&h.people.length&&!request(L)){
     // Let the other child answer before the next worker takes a turn.
     if(h.reply){
@@ -145,6 +160,7 @@ export function houseHint(L){
   const h=L.house;
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(h.text)return [h.speaker,h.text];
+  if(h.drill&&!h.mem.practiced)return ['Window practice',h.drill===1?'Give the cord a tug. Walk away to let go.':'Tug again to signal you’re safe.'];
   if(h.escape)return h.escape==='open'?['Beyond the sill','Climb through the open window. Run to the birches by the lamp.']:
     ['The north window','Lift the latch on the window to the right of the fire.'];
   const task=request(L);
@@ -159,10 +175,13 @@ export function houseActions(L,x,z,act){
   const out=[],job=request(L),h=L.house;
   if(h.climb)return [];
   if(h.escape){
-    if(Math.hypot(x-10,z-.52)<1.48)return [h.escape==='open'?
+    if(byLatch(x,z))return [h.escape==='open'?
       {k:'Climb out',sub:'Birches',story:1}:{k:'Unlatch',sub:'Window',job:'latch'}];
     return [];
   }
+  if(!h.alarm&&h.people[0]?.name==='Elias'&&!h.mem.practiced&&byLatch(x,z))
+    out.push(h.drill?{k:'Tug',sub:h.drill===1?'First pull':'Once more',job:h.drill===1?'firstPull':'replyPull'}:
+      {k:'Practice',sub:'Red cord',job:'practice'});
   if(act?.find==='keeperHome:supper'&&!h.alarm&&h.people[0]?.name==='Elias'&&h.mem.peel===3&&!h.mem.goodBowl)
     out.push({k:'Swap bowls',sub:'For Elias',job:'goodBowl'});
   if(h.supper&&h.mem.spoon===3&&act?.find==='washHome:supper')
@@ -191,6 +210,18 @@ export function interact(L,f,action){
     a.facing=true;
   }
   h.focus=null;
+  if(action.job==='practice'){
+    h.drill=1;h.pullAt=null;
+    line('Elias','Pretend the river’s up and I can’t hear you. Take your end. Give it a tug.');return;
+  }
+  if(action.job==='firstPull'){
+    h.drill=2;h.pullAt=h.time;
+    line('Elias','One means wait. I stay put. Now give me another.');return;
+  }
+  if(action.job==='replyPull'){
+    h.drill=3;h.pullAt=h.time;m.practiced=true;
+    line('Elias','Two means you’re safe. Feel those two coming back? That’s me saying I heard you.');return;
+  }
   if(action.job==='answer'){
     h.choosing=true;h.focus=h.people[0];
     line('Elias','What will you tell him?');return;
@@ -203,7 +234,7 @@ export function interact(L,f,action){
   }
   if(action.job==='latch'){
     h.escape=m.escape='open';
-    line('Elias','Go. I’ll hold it until you reach the trees.');return;
+    line('Elias',m.practiced?'Just like we practiced. I’ll answer you. Go.':'Go. I’ll hold it until you reach the trees.');return;
   }
   if(action.job==='thread'){
     if(++m.thread===2)line('Elias','Bring the thread here. I need both hands to keep the floor shut.');

@@ -69,7 +69,7 @@ const finds={
   'keeperHome:quilt':['boots','Two woodcuts','His boots were worn through. Above our beds, the same bridge at dusk and dawn.'],
   'keeperHome:supper':['spoon','The good bowl','Elias always gave me the good bowl.'],
   'keeperHome:shelf':['study','Field guide','He kept a drawing of my very first snare.'],
-  'keeperHome:study':['desk','The north window','From the north window, make for the birches.'],
+  'keeperHome:study':['north-window','The north window','From the north window, make for the birches.'],
   'keeperHome:brew':['tea','The missing ingredient','A curl of orange peel takes the edge off bitter root.'],
   'washHome:quilt':['knot','The corner stitch','My name was on the quilt before I ever said yes.'],
   'washHome:supper':['supper','Six places','Lily has started counting six spoons without stopping.'],
@@ -90,6 +90,13 @@ export function findScene(act,f){
     text=f.step<2?'You gave Elias the good bowl. The cracked one is still warm.':
       'Your thumb finds the crack. For once he let you take the chipped one.';
   }
+  if(act.find==='keeperHome:study'){
+    text=f?.step>=2&&!f.household?.tug?'You find two short strokes where the line ends. The ink is brown now. You run your thumb over them until the page is warm.':
+      f?.step>=2?'You lay a finger on the two little marks by the window. You remember how long it took the second pull to reach your hand.':
+      f?.step===1&&f.seen?.measure?'Three arrows from the window to the lamp. Two marks by the birches. You count them again. Pull twice.':
+      f?.household?.practiced?'Two marks beside the lamp. Two beside the window. You draw a little hand around each end of the line.':
+      'Three arrows lead from the north window to the birches. Two marks at each end of the line. “Come practice by the window,” Elias calls. “Right of the fire.”';
+  }
   const lines=[[image,title,text]];
   if(act.find==='keeperHome:quilt'){
     const memory=f?.step>=2?
@@ -104,6 +111,7 @@ export function roomNotes(f){
   const scenes=[
     [m.peel===3,'Orange peel','Elias showed me the part of the recipe he never wrote down.'],
     [m.goodBowl,'A place for Elias','I switched our bowls. He turned the chipped edge away from my lip.'],
+    [m.practiced,'At the window','One tug for wait. Two for safe. Two back for “I heard you.”'],
     [m.thread===3,'Two tugs','I tied the measuring thread around his wrist.'],
     [m.tea===3,'Three cups','I turned the chipped edge away, just as Elias used to do.'],
     [m.spoon===3,'Six places','Leo gave me his bent spoon. Lily counted me in.'],
@@ -114,5 +122,5 @@ export function roomNotes(f){
     scenes.map(([,name,line])=>'<p><b>'+name+'</b> · '+line+'</p>').join('')+'</details>':'';
   const notes=Object.entries(finds).filter(([id])=>f.roomNotes?.[id]);
   return home+(notes.length?'<details class="jentry"><summary>Found indoors · '+notes.length+' / '+Object.keys(finds).length+
-    '</summary>'+notes.map(([,entry])=>'<p><b>'+entry[1]+'</b> · '+entry[2]+'</p>').join('')+'</details>':'');
+    '</summary>'+notes.map(([id,entry])=>(id==='keeperHome:study'?'<img class="windowPlan" loading="lazy" src="icons/eclipse/north-window.svg" alt="The route from the window to the lamp by the birches">':'')+'<p><b>'+entry[1]+'</b> · '+entry[2]+'</p>').join('')+'</details>':'');
 }

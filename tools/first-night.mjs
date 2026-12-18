@@ -1,0 +1,98 @@
+// The route is reconstructed from existing save fields. A player can enter
+// the cottage early, leave during an errand, or skip the room by knocking.
+import assert from 'node:assert/strict';
+import {firstNight,objective} from '../js/eclipse/forest.js';
+import {storyCue} from '../js/eclipse/score.js';
+const f={edition:1,step:0,seen:{},household:{}};
+const h=f.household;
+const check=(match,inside=false)=>{
+  const json=JSON.stringify(f);
+  const html=firstNight(f,inside?'keeperHome':null);
+  assert.equal(JSON.stringify(f),json);
+  assert.doesNotMatch(html,/undefined|null/);
+  assert.equal(html.match(/aria-current/g)?.length,1);
+  assert.match(html.split('aria-current')[1].split('</li>')[0],match);
+  return html;
+};
+assert.doesNotMatch(check(/hare/),/Elias|Arlen|sword|window/);
+f.seen.snare='track';check(/lamp/);
+h.peel=3;
+assert.match(check(/south mat/,true),/good bowl/);
+f.step=1;check(/twelfth/);
+const notch=objective(f);
+assert.equal(storyCue(f),'forest');
+f.supperWalk='going';check(/Walk home/);
+assert.equal(storyCue(f),'hearth');
+assert.deepEqual([objective(f).x,objective(f).y],[440.5*16,201.9*16]);
+f.supperWalk='back';check(/twelfth/);
+assert.equal(storyCue(f,'keeperHome'),'hearth');
+assert.equal(storyCue(f),'forest');
+assert.deepEqual([objective(f).x,objective(f).y],[notch.x,notch.y]);
+delete f.supperWalk;
+f.seen.measure=true;
+check(/Reach the cottage/);
+check(/Speak to Elias/,true);
+h.thread=1;
+check(/Take the measuring cord/,true);
+check(/Go back through/);
+h.thread=2;check(/Bind/,true);
+h.thread=3;check(/answer/,true);
+h.escape='latched';f.promise='light';check(/latch/,true);
+h.escape='open';check(/Climb out/,true);
+f.step=2;h.escape='outside';check(/Pull the cord/);
+h.tug=true;check(/Pull again/);
+h.escape='safe';check(/Look back/);
+f.seen.farewell='wick';check(/red banners/);
+f.household={};delete f.seen.farewell;
+assert.doesNotMatch(check(/Look back/),/window|Bind|cord/);
+console.log('First night tasks passed for both routes, indoor errands and two tugs');
+
+// A practice visit can be interrupted at either pull without consuming the
+// measuring thread. The real window latch is reserved for the escape.
+const {populate,houseActions,houseHint,interact,tickHouse}=await import('../js/eclipse/household.js');
+const {chapterLayout,roomNotes,findScene}=await import('../js/eclipse/interiors.js');
+const visit=state=>{
+  const layout=chapterLayout('keeperHome',state);
+  populate(layout,state);
+  return layout;
+};
+for(const practiced of [false,true]){
+  const state={step:0,edition:1,seen:{},household:{peel:2}};
+  let L=visit(state);
+  const byWindow=()=>houseActions(L,10,1.2);
+  const use=job=>{
+    const action=byWindow().find(a=>a.job===job);
+    assert.ok(action,job);
+    interact(L,state,action);
+  };
+  assert.ok(!houseActions(L,4,1.2).some(a=>a.job==='practice'));
+  use('practice');use('firstPull');
+  tickHouse(L,10,10,1.2);
+  assert.match(houseHint(L)[1],/Tug again/);
+  assert.deepEqual(state.household,{peel:2});
+  tickHouse(L,.1,7,3.2);
+  assert.equal(L.house.drill,0);
+  use('practice');use('firstPull');
+  if(practiced){
+    use('replyPull');
+    assert.match(roomNotes(state),/I heard you/);
+    assert.equal(byWindow().length,0);
+  }
+  L=visit(JSON.parse(JSON.stringify(state)));
+  assert.equal(!!byWindow().find(a=>a.job==='practice'),!practiced);
+  assert.equal(L.house.drill,undefined);
+  state.step=1;state.seen.measure=true;
+  L=visit(state);
+  assert.equal(byWindow().length,0);
+  const act=L.pieces.find(([key])=>key==='study')[5].act;
+  assert.match(findScene(act,state).lines[0][2],/Pull twice/);
+  L.house.escape='latched';
+  use('latch');
+  assert.equal(!!houseHint(L)[1].includes('practiced'),practiced);
+  assert.equal(byWindow()[0].k,'Climb out');
+  state.step=5;
+  L=visit(state);
+  assert.equal(byWindow().length,0);
+  assert.doesNotMatch(findScene(act,state).lines[0][2],/second pull|practice by the window/);
+}
+console.log('Optional window lesson, interrupted practice, old saves, real latch and quiet return passed');

@@ -9,7 +9,7 @@ const stops={
   0:stop('snare',440.5,212.5,'Inspect','Check the last snare','Walk up the road and tap the hare, or use Inspect.',[
     ['bank','A loop of copper','The wire tightens when the hare moves. Black ice crawls up the road. Do you untwist the loop here, or lift it clear and follow the tracks?']
   ],null,[['free','Open the loop'],['track','Lift the wire and follow the frost']]),
-  1:stop('measure',441.6,206,'Touch','Find the twelfth notch','Look for the red post on the right, halfway home.',[
+  1:stop('measure',441.6,206,'Touch','Find the twelfth notch','Touch the red post halfway between the lamp and the cottage.',[
     ['crossing','The night you were born','You know this sound. Your father once pressed the bell into Elias’s hand. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','A hundred bells','Elias made it ring in a hundred places at once. He carried you away through the shallows. Your parents took the only road that still had a bell of its own.'],
     ['boots','Age seven · At the window','“You could have told me they were coming back.” Elias set your boots by the fire. “Then you’d have sat by that window every night.”'],
@@ -65,7 +65,7 @@ export function memories(f){
   const m=f.seen;
   if(!m)return '';
   const notes=[
-    m.snare&&(m.snare==='free'?'I let the hare go. It knew which way to run.':'I followed the hare to the lamp. Black frost grew in my footprints.'),
+    m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':'I lifted the wire without breaking the trail.'),
     f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
     m.measure&&'Elias measured twelve winters on the red post.',
     m.farewell&&(m.farewell==='wrist'?'I wear the length of thread that held us together.':'The last thread between us burns in the lamp.'),
@@ -82,5 +82,38 @@ export function memories(f){
     f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'
   ].filter(Boolean);
-  return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';
+  return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+(m.snare?harePlate(m.snare==='track'):'')+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';
+}
+
+// A pocket field guide in two inks. Its plate records the route chosen at
+// the snare, so returning readers see the same evidence without a new flag.
+function harePlate(tracked){
+  const bounds=(x,y,r)=>`<g transform="translate(${x} ${y}) rotate(${r})" fill="currentColor">
+    <ellipse cx="-5" cy="-3" rx="2.2" ry="5"/><ellipse cx="5" cy="-3" rx="2.2" ry="5"/>
+    <ellipse cx="-2" cy="6" rx="1.7" ry="2.3"/><ellipse cx="2" cy="10" rx="1.7" ry="2.3"/>
+  </g>`;
+  return `<figure class="harePlate">
+    <svg viewBox="0 0 308 122" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+      <g fill="none" stroke="#b98855" opacity=".58">
+        <path d="M5 14V5H303V14M5 108V117H303V108M13 9H295M13 113H295"/>
+        <path d="M158 14V107" stroke-dasharray="1 4"/>
+      </g>
+      <g fill="none" stroke="#543d32">
+        <path d="M19 99q58-5 121 0M32 102h73m5 0h11M55 95l-11-6q-13 5-17-4-1-8 11-8Q37 54 59 51q15-3 29 6l7-9Q80 45 66 22q17-1 33 18-9-23-4-26 13 7 17 28 14 2 21 16l5 4q-2 6-15 6l-8 5-8 15 16 5q2 4-4 4H99l-12-8-16 3q14 2 11 5H55Z" fill="#cba677" stroke-width="1.6"/>
+        <path d="M40 78q-3 4 4 11M52 83q-7-16 11-22 20-2 17 16l-14 9 5 6M79 80l8 9M86 76q10 3 13 16l10 4M89 57q2 9 18 13l8 3M95 48l5-3M75 26l20 17M99 22l9 19M121 64l15-4m-14 5 19 4m-17-6 21 1"/>
+        <path d="M114 53q5-6 10 0-6 5-10 0M133 60l5 2-3 2Z" fill="#483225"/>
+        <circle cx="119" cy="52" r="1" fill="#ffe1a2" stroke="none"/>
+        <path opacity=".65" d="M48 65l8-8m-9 12 11-12M44 77l7-8m4 14 8-6m-7 10 9-8m-4 10 8-9m10 4 7-8m6 7 6-7m2 6 8-8m-7 12 8-9m-10-16 7 5m-4-9 7 6m-9-34 4 9M84 34l6 6M26 99l-4-13 7 7 2-6 3 11m100 0 3-11 2 7 6-12"/>
+      </g>
+      <g color="#4a3529" transform="${tracked?'':'translate(460 0) scale(-1 1)'}">
+        ${bounds(245,92,-40)}${bounds(216,66,-35)}${bounds(212,32,18)}
+        <path d="M267 79q-29-41-57-31m6-5-6 5 7 4" stroke="#964932" fill="none" stroke-width="1.4"/>
+        ${tracked?`<path d="M176 46V25l8-8 8 8v21l-8 5zM173 25h22m-22 21h22m-11 5v51m-4 0h8" stroke="#483225" fill="none" stroke-width="2"/><path d="M184 29l4 9-4 4-4-4z" fill="#b35329"/>`:
+          `<path d="M175 103l-8-22 11 13 4-29 3 27 14-13-11 24m-7-49 3-11 2 14 5-8" stroke="#57472d" fill="none"/>`}
+      </g>
+    </svg>
+    <figcaption>Snow hare · ${tracked?'By the lamp':'East verge'}</figcaption>
+    <p>${tracked?'Two long prints, two small ones. The long ones land ahead. I followed them to the lamp. Only my boots left black ice.':'It made for the grass. Its ears turned back toward the cottage before I heard a thing.'}</p>
+    <p class="keeperHand">“If you lose the trail, look where it was listening.” — Elias</p>
+  </figure>`;
 }

@@ -1011,6 +1011,17 @@ export function animate(ch, dt, st = {}) {
       if(!arm)continue;
       let x=sign*.1,y=-.72,z=.87;
       switch(k){
+        case 'answerLine':
+        case 'pullLine':{
+          // The child gives each pull by hand. Elias answers in time with
+          // the two lower notes. The free arm keeps the ordinary idle pose.
+          const reply=k==='answerLine';
+          if((sign>0)!==reply)continue;
+          const pull=age=>age>0&&age<.32?Math.sin(age*Math.PI/.32)*amp:0;
+          const flex=reply?pull(t-.55)+pull(t-.96):pull(t);
+          x=sign*(.07+.15*flex);y=-.48-.28*flex;z=1.14-.65*flex;
+          break;
+        }
         case 'brace':x=sign*(.45+.05*wave);y=-.47+.06*arc;z=1.13;break;
         case 'warm':y=-.18+.06*wave;x=sign*.24;break;
         case 'fold':x=sign*(.12+.36*wave);y+=.28*arc;break;
