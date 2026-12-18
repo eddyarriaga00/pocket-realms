@@ -5778,7 +5778,7 @@ function draw() {
   // target from there. Refresh it at the actual door before routing.
   if (!ROOM.inside && !HOME.inside && (qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
   const pin = inForestChapter()?null:markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
-  const arrowColor = pin ? '#52ffea' : '#ffda70';
+  const arrowColor = pin ? '#52ffea' : '#ff6ad5';
   if (qt && started && !G3.inspect && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
     const [x, y, depth] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
     const W = ui.width, H = ui.height, m = 44 * DPR;
@@ -7304,7 +7304,7 @@ function drawMini() {
   x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
   drawWard(x,world.wards.zones,toC,z,D,true);
   if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,1.5*D,'#ffc3fd',[2*D,3*D]);
-  pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
+  pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ff6ad5' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
   const rs = RACE.state(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
     if (rs.next) { let [X, Y] = toC(rs.next.x / T, rs.next.y / T); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 8 * D; if (dd > R) { X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
@@ -7386,7 +7386,7 @@ function drawBigMap() {
   for (const rg of regions()) { if (!disc.includes(rg.k) || (V.z * RG < 96 && !rg.town)) continue; const [X, Y] = toC((rg.cx + 0.5) * RG, (rg.cy + 0.5) * RG); x.globalAlpha = clamp(1.3 - V.z / 14, 0.25, 0.95);
     x.font = `italic 600 ${Math.round(clamp(V.z * 2.4, 13, 22) * D)}px 'Iowan Old Style', Palatino, Georgia, serif`; x.lineWidth = 4 * D; x.strokeStyle = 'rgba(14,22,50,.55)'; x.strokeText(rg.name, X, Y); x.fillStyle = '#fff'; x.fillText(rg.name, X, Y); }
   x.globalAlpha = 1;
-  pathOn(x, MAP.route, toC, 3.2 * D, MAP.guide?.quest ? '#ffda70' : '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
+  pathOn(x, MAP.route, toC, 3.2 * D, MAP.guide?.quest ? '#ff6ad5' : '#8fe9dc', [7 * D, 5 * D], -performance.now() / 1000 * 22 * D);
   directions(x,MAP.route,toC,z,D);
   // icons, the important ones on top and larger; labels when zoomed in, dodging each other
   const [PX, PY] = toC(P.x / T, P.y / T);
@@ -7642,7 +7642,7 @@ function forestJournal(){
     f.step===1&&f.supperWalk==='back'?'The post stands on the east bank of the path.':
     f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
     f.step<2&&f.seen?.snare&&!f.seen.measure?'Tap the hare nearby to read its tracks.':
-    f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the gold arrow along the keeper’s road.';
+    f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the pink arrow along the keeper’s road.';
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
@@ -7663,7 +7663,7 @@ function keepToForest(){
   else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
   if(time>wardNotice){
     wardNotice=time+4;
-    toast(city?'Stay inside the ward.':'The outer ward is sealed. Follow the gold arrow.',3200);
+    toast(city?'Stay inside the ward.':'The outer ward is sealed. Follow the pink arrow.',3200);
   }
 }
 function applyForestArrival(f){

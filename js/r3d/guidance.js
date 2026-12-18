@@ -113,7 +113,7 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
     const f=player.stats?.lostForest;
     const story=f?.campaign&&!f.done;
     beam.visible=core.visible=!story;
-    const tint = mark.quest ? 0xffc343 : 0x28ffe3;
+    const tint = mark.quest ? 0xff6ad5 : 0x28ffe3;
     beamMat.color.set(tint);
     ringM.material.color.set(tint);
     strip.material.color.set(tint);
@@ -140,7 +140,7 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
       lastTerrain = terrain;
     }
     strip.visible = !story && stripGeo.drawRange.count>0;
-    trailM.material.color.set(mark.quest ? 0xffe792 : 0xa3fff8);
+    trailM.material.color.set(mark.quest ? 0xffb3ea : 0xa3fff8);
     for (let i=0; i<count; i++) {
       const {position,rotation,along} = arrows[i];
       const wave = .5+.5*Math.sin(t*5-along*.9);

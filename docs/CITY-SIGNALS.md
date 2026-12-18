@@ -4,7 +4,7 @@
 
 ## Try it in five minutes
 
-1. Follow the gold arrows toward an active objective. Open the map, pin another street and watch the trail change to mint.
+1. Follow the pink arrows toward an active objective. Open the map, pin another street and watch the trail change to mint.
 2. Get in a car. Hold Gas with one thumb and steer with the other. Stop, keep holding Brake to reverse, then use Boost on a straight. Try the three steering settings.
 3. Open Phone → Chat. Tap Directions, then try asking a wanderer about music or food. Type @ followed by the wanderer's name to address them.
 4. Socialize with a local. Try Local tips, then build a bond and swap numbers. Open Phone → Texts, choose a contact and tap Meet up. Accept to put the destination on your map.

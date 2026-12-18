@@ -1455,6 +1455,23 @@ export async function createR3D(G) {
   const outfit=accessories(),sport=sports(scene,G,TS,gy,camera);
   api.playBall=sport.launch;
   const lookPoint=new T.Vector3(),heroLook=new T.Vector3();
+  // Standing idle, the hero glances at whoever is closest and holds on them until they wander off.
+  let glance=null;
+  function passerby(hx,hz){
+    const me=chars.get(G.P);
+    if(glance&&(glance.seen<frame-2||!glance.ch.root.visible||Math.hypot(glance.ch.root.position.x-hx,glance.ch.root.position.z-hz)>3.6))glance=null;
+    if(!glance){
+      let best=2.7;
+      for(const c of chars.values()){
+        if(c===me||c.seen<frame-2||!c.ch.root.visible)continue;
+        const away=Math.hypot(c.ch.root.position.x-hx,c.ch.root.position.z-hz);
+        if(away>.45&&away<best){best=away;glance=c}
+      }
+    }
+    if(!glance)return null;
+    const r=glance.ch.root;
+    return heroLook.set(r.position.x,r.position.y+1.5*r.scale.y,r.position.z);
+  }
   const barEnd=new T.Vector3(),barHub=new T.Vector3(),barAxis=new T.Vector3(),barPole=new T.Vector3(),barTurn=new T.Quaternion();
   const tollPose={work:'firstToll'};
   const rainPose={work:'rainshade'};
@@ -2775,7 +2792,7 @@ export async function createR3D(G) {
     /* the helm sits back on the seat, not on the bow */
     const cartOn=!!(P.car&&P.car.cart&&drv), seat=bikeOn&&drv&&(P.car.boat||cartOn)?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):null,
+      look:facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn,
       chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,

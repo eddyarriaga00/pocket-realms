@@ -1535,7 +1535,7 @@ body.r3d #btns button.down{filter:brightness(1.45);box-shadow:0 0 0 2px #80f9eb}
 }
 body.driving #drivePads {bottom:calc(var(--sb) + 86px);gap:8px;align-items:flex-end;touch-action:none}
 body.lefty #drivePads {right:auto;left:calc(var(--sl) + 12px);flex-direction:row-reverse}
-#drivePads #bBoost {width:48px;height:54px;background:linear-gradient(#ffbe5766,#c2742280);border-color:#ffda70}
+#drivePads #bBoost {width:48px;height:54px;background:linear-gradient(#ff8fdc66,#c2348a80);border-color:#ff6ad5}
 #drivePads #bBrake{width:54px;height:66px}
 #drivePads #bGas{width:60px;height:86px}
 #drivePads button{touch-action:none;text-transform:uppercase}
