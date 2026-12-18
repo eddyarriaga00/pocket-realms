@@ -59,7 +59,11 @@ export function look3(l = {}, o = {}) { // a saved look (palette names) as colou
 
 export async function createR3D(G) {
   // Load the shared cast and movement clips, before terrain construction.
-  await loadCharacters('models/');
+  const ensemble=await loadCharacters('models/');
+  const suit=ensemble.knight?.[1];
+  // Share the driver's shader-link wait with texture uploads. All six
+  // outfits sample these same textures. Submit at most one per frame.
+  const warmMaps=suit?[suit.faces,suit.tailoring,suit.childhood]:[];
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
   // Start at full quality on every device. Only an explicit saver choice or crash recovery
@@ -1440,9 +1444,11 @@ export async function createR3D(G) {
       for (const sx of [-1, 1]) { const cup = add(new T.CylinderGeometry(0.038, 0.038, 0.03, 16), L(c), sx * 0.118, 0.055, 0); cup.rotation.z = Math.PI / 2; const glow = add(new T.CylinderGeometry(0.026, 0.026, 0.032, 14), new T.MeshBasicMaterial({ color: a }), sx * 0.122, 0.055, 0); glow.rotation.z = Math.PI / 2; } }
     sk.head.add(g); me.hg = g;
   }
-  const drawGroundItems=groundItems(scene,G,TS,gy,inShot,WL+.04,car=>props.get(car));
+  const drawGroundItems=groundItems(scene,G,TS,(x,y)=>gy(x,y)+
+    (clearing.visible?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0),inShot,WL+.04,car=>props.get(car));
   const outfit=accessories(),sport=sports(scene,G,TS,gy,camera);
   api.playBall=sport.launch;
+  const tollPose={work:'firstToll'};
   const rainPose={work:'rainshade'};
   function gearDraw(me,gr) {
     outfit(me,G.P.stats.kitbag);
@@ -2737,12 +2743,15 @@ export async function createR3D(G) {
     const heroX=vault?F.x+((room.x+10)*TS-F.x)*over:F.x;
     const heroY=vault?F.y+((room.y+.38)*TS-F.y)*over:F.y;
     const equipped=G.gear||{};
+    const opening=P.stats.lostForest;
+    const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
+    const firstToll=atBell&&opening.line===2;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella,
-      chore:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: !!G.inspect || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
       roomFx?.g.userData.rindTick?.(carryPeel&&me?.ch.bones['DEF-handL']);
@@ -2760,7 +2769,7 @@ export async function createR3D(G) {
       const f=G.fishing;
       (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep, P.stats.lostForest?.step);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard ? 'fist' : wep, atBell?0:opening?.step);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1); } me.atk = P.atkT;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -3269,8 +3278,8 @@ export async function createR3D(G) {
   // First-use shader status queries can stall mobile WebGL for hundreds
   // of milliseconds. Start linking after the opening lights, camera and
   // actors have their final transforms, while the load screen owns input.
-  function warmOpening(){
-    if(!R.compileAsync)return;
+  function warmOpening(subject=scene){
+    if(!R.compileAsync){preparedForest=true;return}
     const previous=R.getRenderTarget();
     try{
       scene.updateMatrixWorld();
@@ -3280,7 +3289,7 @@ export async function createR3D(G) {
       // A read-only list for compile, without reparenting any live meshes.
       // Use the real scene for fog, lights and shadow variants.
       const view=new T.Group();
-      scene.traverseVisible(o=>{
+      subject.traverseVisible(o=>{
         if(!(o.isMesh||o.isSprite||o.isLine||o.isPoints)||!o.layers.test(camera.layers))return;
         if(o.frustumCulled&&!(o.isSprite?volume.intersectsSprite(o):volume.intersectsObject(o)))return;
         view.children.push(o);
@@ -3290,15 +3299,16 @@ export async function createR3D(G) {
       compiling=true;
       // Never depend on a driver completing the optional warmup. Return
       // to the ordinary render path on timeout, failure or context loss.
-      const timer=setTimeout(()=>{compiling=false},950);
-      const resume=()=>{clearTimeout(timer);compiling=false};
-      ready.then(resume,resume);
+      const timer=setTimeout(skip,950);
+      function resume(){clearTimeout(timer);compiling=false}
+      function skip(){preparedForest=true;resume()}
+      ready.then(resume,skip);
     }catch(error){
-      compiling=false;
+      compiling=false;preparedForest=true;
       console.warn('Opening shader warmup unavailable',error);
     }finally{R.setRenderTarget(previous)}
   }
-  let openingCompiled=false,compiling=false;
+  let openingCompiled=false,compiling=false,preparedForest=false;
   api.loadP = () => openingCompiled ? 1 : .75;
   api.heroReady = () => !compiling&&chars.has(G.P);
   // camera input. Every look (touch drag, mouse, keys, right stick) goes through look(): a drag is eased in over a few frames so it
@@ -3595,7 +3605,17 @@ export async function createR3D(G) {
     return next;
   }
   function render() {
-    if(compiling)return;
+    if(compiling){
+      const sheet=warmMaps.shift();
+      if(sheet&&!R.getContext().isContextLost()){
+        try{R.initTexture(sheet)}
+        catch(error){
+          warmMaps.length=0;
+          console.warn('Skipping early texture uploads',error);
+        }
+      }
+      return;
+    }
     const city=inWard(G.P.stats.lostForest);
     if(land.userData.asphalt)land.userData.asphalt.visible=!city;
     const forestGroup=city?borough:clearing;
@@ -3827,15 +3847,41 @@ export async function createR3D(G) {
       look=talkAim.set(x-(full?.034:0),y+(full?.87:.891),z);
     }
     if(inspect){
-      const snare=inspect==='snare';
+      const snare=inspect==='snare',tag=inspect==='waymark'||inspect==='waymarkBack';
+      const tally=inspect==='notch'?clearing.getObjectByName('Twelve winters'):null;
+      const gift=inspect==='coat'||inspect==='rolls'||inspect==='repair';
+      const taking=!snare&&!tag&&chapter?.step===1&&chapter.line===2 ? chars.get(G.P)?.ch : null;
       const dialogue=document.getElementById('forestScene');
-      if(!dialogue.classList.contains('inWorld')&&(snare?scene.getObjectByName('Wayside hare'):clearing.getObjectByName('BlanketBell')))
-        dialogue.classList.add('inWorld');
+      if(!dialogue.classList.contains('inWorld')){
+        const subject=inspect==='notch'?tally:gift?clearing.getObjectByName(inspect==='rolls'?'WarmRolls':'PinnedCoat'):tag?scene.getObjectByName('HearthToken'):snare?scene.getObjectByName('Wayside hare'):
+          taking?clearing.getObjectByName('Keeper sun • chased brass'):
+          clearing.getObjectByName(chapter?.bell==='read'&&chapter.line===1?'Elias • warning inside rim':'BlanketBell');
+        if(subject)dialogue.classList.add('inWorld');
+      }
       const x=snare?440.5:439.5,z=snare?212.5:210.5;
       const y=gy(x*TS,z*TS),compact=innerHeight<715;
-      if(snare){
+      if(tally){
+        tally.localToWorld(camera.position.set(-.16,1.347,1.08));
+        look=tally.localToWorld(talkAim.set(.039,compact ? 1.033 : 1.13,.068));
+      }else if(inspect==='repair'){
+        camera.position.set(x+.67,y+1.23,z+.651);
+        look=talkAim.set(x+.606,y+(compact?1.037:1.083),z+.161);
+      }else if(inspect==='coat'){
+        camera.position.set(x+.53,y+1.22,z+(compact?1.59:1.52));
+        look=talkAim.set(x+.385,y+(compact ? .765 : .856),z+.105);
+      }else if(inspect==='rolls'){
+        camera.position.set(x+.084,y+.885,z+1.085);
+        look=talkAim.set(x,y+(compact ? .198 : .285),z+.364);
+      }else if(tag){
+        const h=gy(440.5*TS,212.5*TS)+.239;
+        camera.position.set(441.135,h+.093,213.174);
+        look=talkAim.set(441.152,h-(compact?.082:.059),212.71);
+      }else if(snare){
         camera.position.set(x-.88,y+.87,z+1.31);
         look=talkAim.set(x,y+(compact ? -.14 : .02),z);
+      }else if(taking?.bones?.['DEF-handR']){
+        taking.root.localToWorld(camera.position.set(-.95,1.71,1.85));
+        look=taking.root.localToWorld(talkAim.set(-.19,compact?.94:1.08,.32));
       }else{
         const reading=chapter?.bell==='read'&&chapter.line===1;
         // Aim below the bell so its rim stays clear of the choices.
@@ -3974,7 +4020,7 @@ export async function createR3D(G) {
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         if(obj.userData.wayside){
-          if(inspect==='lamp')obj.visible=true;
+          if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair')obj.visible=true;
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }
@@ -3994,9 +4040,17 @@ export async function createR3D(G) {
           obj.userData.ripple.scale.setScalar(.12+.58*phase);
           obj.userData.ripple.material.opacity=.67*(1-phase);
         }
-        if(obj.userData.drill)obj.userData.drill(chapter,dt,G.gentle);
+        if(obj.userData.drill){
+          if(inspect==='notch'&&obj.userData.peg){
+            obj.visible=true;
+            lightAt(camera.position.x,camera.position.y+.21,camera.position.z,0xffda9d,2.05,2.6);
+          }
+          obj.userData.drill(chapter,dt,G.gentle);
+        }
         if(obj.userData.flame){
-          obj.userData.wayside?.(chapter,t,G.gentle);
+          obj.userData.wayside?.(chapter,t,G.gentle,G.P.name,chars.get(G.P)?.ch,inspect==='repair');
+          if(inspect==='coat'||inspect==='rolls'||inspect==='repair')lightAt(obj.position.x+.46,obj.position.y+1.4,obj.position.z+.81,0xffdab1,1.3,2.6);
+          if(inspect==='lamp'&&chapter.step===1&&chapter.line===2)lightAt(camera.position.x,camera.position.y+.22,camera.position.z,0xffc78b,1.5,3);
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;
           obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
@@ -4103,7 +4157,15 @@ export async function createR3D(G) {
     try{
       if(!openingCompiled&&G.openingStage&&!G.started){
         openingCompiled=true;
+        preparedForest=forestGroup.visible&&forestGroup.children.length>0;
         warmOpening();
+        return;
+      }
+      // On a restored save the clearing can arrive after the initial
+      // shader pass. Give those new materials a separate link window.
+      if(!preparedForest&&G.openingStage&&!G.started&&forestGroup.visible&&forestGroup.children.length){
+        preparedForest=true;
+        warmOpening(forestGroup);
         return;
       }
       if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }

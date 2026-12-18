@@ -1013,7 +1013,9 @@ function placeItem(item){
   if(stack)stack.n++;
   else {
     if(piles.length>=64)return toast('Pick up a stack on this floor first.');
-    const spot=dropSpot(P,piles,(x,y)=>!blocked(x,y,4));
+    // Set supplies beside the route chevron so both stay visible.
+    const offset=FLOOR===1&&inClearing(P.stats.lostForest)?Math.PI/6:0;
+    const spot=dropSpot(P,piles,(x,y)=>!blocked(x,y,4),offset);
     if(!spot)return toast('Move to a clearer spot.');
     piles.push({...spot,item,n:1});
   }
@@ -1293,7 +1295,19 @@ function doAttack() {
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
-  const tgt = aimTarget(); P.target = tgt && !tgt.boss ? tgt : null;
+  const f=P.stats.lostForest;
+  const eclipse=(inForestChapter() && f.step>=3)||(f?.awakened && f.done && wid==='blade');
+  const drill=eclipse&&winterGoal(f);
+  const post=eclipse&&practice(f)&&objective(f);
+  const lesson=drill?.cut?drill:post;
+  const inReach=lesson&&dist(lesson,P)<2.25*T;
+  // Resolve the practice target before the lunge. Otherwise the character
+  // faces the post but steps and tests the hit along the old heading.
+  const tgt = inReach?null:aimTarget(); P.target = tgt && !tgt.boss ? tgt : null;
+  if(inReach){
+    P.angle=Math.atan2(lesson.y-P.y,lesson.x-P.x);
+    P.face=faceAngle(P.angle);
+  }
   let lunge = 0; // with a target just out of reach, the swing steps in to meet it (glides over a few frames, the blade lands at the end)
   if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); lunge = clamp(dist(tgt, P) - (tgt.boss ? 30 : 15), 0, 10); }
   P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
@@ -1301,8 +1315,6 @@ function doAttack() {
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
-  const f=P.stats.lostForest;
-  const eclipse=(inForestChapter() && f.step>=3)||(f?.awakened && f.done && wid==='blade');
   if(awakening(f)){
     const shade=enemies.find(e=>e.forestShade&&!e.dead);
     if(shade&&dist(shade,P)<2.65*T){
@@ -1316,23 +1328,17 @@ function doAttack() {
       return;
     }
   }
-  const drill=eclipse && winterGoal(f);
-  if(drill?.cut && dist(drill,P)<2.25*T){
-    P.angle=Math.atan2(drill.y-P.y,drill.x-P.x);
-    P.face=faceAngle(P.angle);
+  if(inReach&&drill?.cut){
+    if(drill.site==='post')sfx('strawHit');
     if(!drill.finish||fin)completeWinter();
     else float(P.x,P.y-30,'✦ '+(P.combo+1)+' / 3','#fff2bb');
   }
-  if(eclipse && practice(f)){
-    const post=objective(f);
-    if(dist(post,P)<2.25*T){
-      P.angle=Math.atan2(post.y-P.y,post.x-P.x);
-      P.face=faceAngle(P.angle);
-      f.cuts=(f.cuts||0)+1;
-      burst(post.x,post.y-18,'#cdfbff',9,46,.32);
-      float(post.x,post.y-30,practice(f)?'✦ '+f.cuts:'Clean cut','#fff2bb');
-      qtCache=forestGoal();qtT=0;renderQuest();save();
-    }
+  if(inReach&&post){
+    f.cuts=(f.cuts||0)+1;
+    sfx('strawHit');
+    burst(post.x,post.y-18,'#cdfbff',9,46,.32);
+    float(post.x,post.y-30,practice(f)?'✦ '+f.cuts:'Clean cut','#fff2bb');
+    qtCache=forestGoal();qtT=0;renderQuest();save();
   }
   if(sealReady(f)&&dist(P,trail[19])<2.25*T){
     f.sealed=true;
@@ -2263,6 +2269,45 @@ function completeWinter(input){
   toast(message,finished?4200:2200);
   refreshWinter();
 }
+function nearBasket(){
+  const f=P.stats.lostForest;
+  return winterAvailable(f)&&f.winter?.index===8&&!f.winter.gift&&inForestChapter()&&
+    !G3.indoor&&!P.dead&&!P.car&&!P.riding&&!P.pk&&!traveling&&!run&&P.jz<=0&&
+    Math.hypot(P.x/T-439.5,P.y/T-210.5)<2.05;
+}
+function inspectWinterGift(coat){
+  if(document.getElementById('forestScene'))return;
+  const f=P.stats.lostForest,state={step:-1,line:0,age:12};
+  const repair=coat&&f.winter.step===3;
+  releaseControls();paused=true;
+  forestScene(state,()=>{
+    paused=overlayOpen();resetTiming();releaseControls();
+    if(coat){
+      if(winterGoal(f)?.site==='lamp'&&f.winter.index===7&&f.winter.step===(repair?3:0))completeWinter(0);
+    }else if(nearBasket()){
+      f.winter.gift=state.result;
+      f.winter.bread=state.result==='share'?1:2;
+      refreshWinter();sfx('ui');
+      toast('Eat a honey roll from your story journal to recover 15 HP.');
+    }
+    renderUsePrompt();
+  },()=>{},repair?{
+    id:'repair',action:'Leave the coat on the peg',
+    lines:[['bell','Five passes','Over, under. The torn edges hold. You slip a finger beneath the cuff to check for a rough stitch, the way Elias used to do for you.']]
+  }:coat?{
+    id:'coat',action:'Tuck it under your cloak',
+    lines:[['bell','The short sleeve','Someone has gathered the sleeve around a copper pin. The seam below it has split. You can mend that without moving the pin.']]
+  }:{
+    id:'rolls',choices:[['share','Leave one for the next traveller'],['both','Pack both rolls']],
+    lines:[['bell','Still warm','The peg is empty. Beneath it, two honey rolls are wrapped in a checked cloth. A single copper pin holds the corner down.']]
+  });
+}
+function nearWaymark(){
+  const f=P.stats.lostForest;
+  return inForestChapter()&&f.campaign&&f.edition===1&&f.step<=1&&f.seen?.snare&&!f.seen.measure&&
+    f.line==null&&!G3.indoor&&!P.dead&&!P.car&&!P.riding&&!P.pk&&P.jz<=0&&
+    Math.hypot(P.x/T-441.135,P.y/T-212.61)<1.64;
+}
 function nearLarch(){
   const f=P.stats.lostForest;
   if(!inForestChapter()||!f.campaign||f.edition!==1||f.step>1||f.seen?.measure||
@@ -2276,12 +2321,17 @@ function useAction() {
     const action=winterActions()[0];
     if(action)return action;
   }
+  if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
   if(!useSkip&&forestActionReady())return {k:passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
+    if(nearWaymark()&&!P.stats.lostForest.seen.waymark){
+      const tag={k:'Study',sub:'Brass star',waymark:true};
+      if(useOk(tag))return tag;
+    }
     if(nearLarch()){
       const study={k:'Study',sub:'Split larch',larch:true};
       if(useOk(study))return study;
@@ -2439,9 +2489,26 @@ function use(a0) {
     }
     return;
   }
+  if(a.basket){if(nearBasket())inspectWinterGift(false);return;}
   if(a.winterBook){openJournal('story');return;}
   if(a.winter){
-    if(winterActions()[a.input]?.k===a.k)completeWinter(a.input);
+    if(winterActions()[a.input]?.k!==a.k)return;
+    const f=P.stats.lostForest;
+    if(f.winter.index===7&&winterGoal(f)?.site==='lamp')inspectWinterGift(true);
+    else completeWinter(a.input);
+    return;
+  }
+  if(a.waymark){
+    if(!nearWaymark()||document.getElementById('forestScene'))return;
+    const f=P.stats.lostForest;
+    releaseControls();paused=true;
+    forestScene({step:-1,line:0,age:12},()=>{
+      f.seen.waymark=true;
+      paused=overlayOpen();resetTiming();releaseControls();save(true);renderUsePrompt();
+    },()=>sfx('brassTurn'),{id:'waymark',action:'Hang it back',lines:[
+      ['bank','The last marker','One star marks the last snare. Elias faces it toward the road. Your thumb finds scratches on the back.'],
+      ['bank','Two stars','The crooked one is yours. You were seven. Elias held the nail, and you hit his thumb twice. He let you finish.']
+    ]},P.look.avatar);
     return;
   }
   if(a.larch){
@@ -3517,6 +3584,12 @@ function tapPerson(cx, cy) {
           }
         }
       }
+    }
+  }
+  if(r3&&!paused&&nearWaymark()){
+    const [sx,sy,depth]=r3.toS(441.135*T,212.68*T,5);
+    if(depth>0&&Math.hypot(cx*DPR-sx,cy*DPR-sy)<28*DPR){
+      use({k:'Study',waymark:true});return true;
     }
   }
   if(r3&&!paused&&nearLarch()){
@@ -5850,10 +5923,11 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if(winterButton){
     const f=P.stats.lostForest;
     if(!f||P.dead)return;
-    if(winterButton.dataset.winter==='tea'){
-      if(!f.winter?.tea)return;
+    const provision=winterButton.dataset.winter;
+    if(provision==='tea'||provision==='bread'){
+      if(!f.winter?.[provision])return;
       if(P.hp>=P.maxHp){toast('Already at full health.');return;}
-      P.hp=Math.min(P.maxHp,P.hp+25);f.winter.tea--;
+      P.hp=Math.min(P.maxHp,P.hp+(provision==='tea'?25:15));f.winter[provision]--;
       save(true);renderJournal();sfx('ui');return;
     }
     if(!winterAvailable(f))return;
@@ -6018,7 +6092,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
 function renderUsePrompt(){
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
-  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
+  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
     b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
     b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
@@ -7635,7 +7709,11 @@ function showForest(){
       }
       else sfx('ui');
       releaseControls();paused=overlayOpen();resetTiming();refreshWinter();renderUsePrompt();
-    },()=>{f.line=page.line;save(true)},stop,P.look.avatar);
+    },()=>{
+      f.line=page.line;
+      if(stop.id==='measure'&&page.line===stop.lines.length-1)sfx('cord');
+      save(true);
+    },stop,P.look.avatar);
     return;
   }
   forestScene(f,()=>{
@@ -7799,7 +7877,12 @@ const G3 = {
   },
   get inspect(){
     const f=P.stats.lostForest;
-    if(!started||f?.edition!==1||f.line==null||f.step>1)return null;
+    if(started&&paused&&f?.step===5){
+      const gift=document.getElementById('forestScene')?.dataset.inspect;
+      return gift==='coat'||gift==='rolls'||gift==='repair'?gift:null;
+    }
+    if(!started||f?.edition!==1||f.step>1)return null;
+    if(f.line==null&&!paused)return null;
     return document.getElementById('forestScene')?.dataset.inspect;
   },
   // Terrain builds during the dive, before a new slot gets its first checkpoint.

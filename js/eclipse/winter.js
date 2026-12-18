@@ -81,6 +81,9 @@ export function winterNotes(f){
   const button=(k,label)=>'<button class="jbtn" data-winter="'+k+'">'+label+'</button>';
   const entries=quests.slice(0,w.index).reverse().map(([name,,,result])=>'<h3>✓ '+name+'</h3><p>'+result+'</p>').join('');
   return '<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
+    (w.index===8&&!w.gift&&available(f)?'<p>There’s a covered basket at the wayside lamp. Unwrap it before you finish The black edge.</p>':'')+
+    (w.gift?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'')+
+    (w.bread?button('bread','Eat a honey roll · +15 HP ('+w.bread+')'):'')+
     (w.tea?button('tea','Drink fever tea · +25 HP ('+w.tea+')'):'')+
     (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+button('toggle',w.active?'Pause and return to the cottage':w.step?'Resume this task':'Begin this task')+
     '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>':'')+entries+'</article>';

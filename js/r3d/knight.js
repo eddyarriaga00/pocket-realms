@@ -30,10 +30,25 @@ function storyWardrobe(base,owner,extra,textures){
 }
 
 export async function loadKnight(base){
+  // Decode large WebP atlases alongside the rig. In WebKit ordinary image
+  // elements can postpone all three decodes until the first GPU upload.
+  // Preserve the source orientation and straight alpha used by the outfit UVs.
+  async function portrait(name){
+    const url=base+'../textures/eclipse/'+name;
+    if(name.endsWith('.webp')&&typeof createImageBitmap==='function'){
+      try{
+        const image=await new T.ImageBitmapLoader().setOptions({imageOrientation:'none',premultiplyAlpha:'none'}).loadAsync(url);
+        const texture=new T.Texture(image);
+        texture.needsUpdate=true;
+        return texture;
+      }catch{/* Some WebKit builds can display WebP but cannot decode it as a bitmap. */}
+    }
+    return new T.TextureLoader().loadAsync(url);
+  }
   const [asset,map,faces,tailoring,childhood]=await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base+'eclipse/knight.glb'),
-    ...['shibu.jpg','faces.webp','tailoring.webp'].map(name=>new T.TextureLoader().loadAsync(base+'../textures/eclipse/'+name)),
-    new T.TextureLoader().loadAsync(base+'../textures/eclipse/childhood.webp').catch(()=>null)
+    ...['shibu.jpg','faces.webp','tailoring.webp'].map(portrait),
+    portrait('childhood.webp').catch(()=>null)
   ]);
   for(const texture of [map,faces,tailoring,childhood]){
     if(!texture)continue;

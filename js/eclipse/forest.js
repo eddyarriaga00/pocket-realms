@@ -210,7 +210,7 @@ function openingInk(page){
 export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const d=document.createElement('dialog');
   d.id='forestScene';
-  const closeup=part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
+  const closeup=part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
   if(closeup)d.dataset.inspect=part.id||'lamp';
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
   d.innerHTML='<img alt=""><article aria-live="polite"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
@@ -226,6 +226,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   }
   function draw(){
     let [image,title,line]=part.lines[state.line];
+    if(part.id==='measure'&&state.line===part.lines.length-1)d.dataset.inspect='notch';
+    if(part.id==='waymark')d.dataset.inspect=state.line?'waymarkBack':'waymark';
     if(state.step===0&&part===trail[0]){
       d.classList.add('openingPlate');
       el('.chronicle')?.remove();
@@ -299,7 +301,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
     if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
     if(state.step===1&&state.line===1&&state.bell!=='read')when='Yesterday · Age 12';
-    if(closeup&&state.line===0)when=part.id==='snare'?'Lost Forest · Dusk':'Wayside lamp';
+    if(closeup&&state.line===0)when=part.id==='snare'||part.id==='waymark'?'Lost Forest · Dusk':'Wayside lamp';
     if(state.edition!==1&&state.step===2&&state.line===3)when='Age 12 · Dawn';
     el('small').textContent=when;
     el('header span').textContent=(state.line+1)+' / '+part.lines.length;
@@ -348,7 +350,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      button(state.line===part.lines.length-1?action:closeup?'Take the bell':'Continue',advance);
+      button(state.line===part.lines.length-1?action:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);

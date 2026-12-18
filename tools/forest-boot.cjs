@@ -7,10 +7,32 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
     {args:['--use-gl=angle','--use-angle=metal']}:{});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
-    const errors=[];
+    const errors=[],earlyProps=[];
+    page.on('request',r=>{
+      if(/\/(blanket-bell|waymark|winter-gifts|measure-post)\.glb/.test(r.url()))earlyProps.push(r.url());
+    });
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
-    await page.addInitScript(()=>{
+    // Optional same-device comparison of the three shared outfit atlases.
+    // Test only the renderer's fallback, leaving other bitmap users alone.
+    if(process.env.ATLAS_FALLBACK)await page.route('**/js/r3d/knight.js',async route=>{
+      const response=await route.fetch(),src=await response.text();
+      const body=src.replace('const image=await new T.ImageBitmapLoader()', 'throw Error("No WebP bitmap");const image=await new T.ImageBitmapLoader()');
+      assert.notEqual(src,body);
+      await route.fulfill({response,body});
+    });
+    await page.addInitScript(profile=>{
       const boot=window.bootTrace={maxGap:0,progress:[],longFrames:[]};
+      if(profile){
+        const gl=WebGL2RenderingContext.prototype,upload=gl.texSubImage2D;
+        boot.atlases=[];
+        gl.texSubImage2D=function(...args){
+          const image=args.at(-1);
+          if(image?.width!==1536||image.height!==1024)return upload.apply(this,args);
+          const t=performance.now(),result=upload.apply(this,args);
+          boot.atlases.push({kind:image.constructor.name,ms:Math.round(performance.now()-t)});
+          return result;
+        };
+      }
       let last;
       function frame(){
         const now=performance.now(),r=window.__r3,g=window.__game;
@@ -33,7 +55,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
         else boot.story=Math.round(now);
       }
       requestAnimationFrame(frame);
-    });
+    },!!(process.env.PROFILE_ATLASES||process.env.ATLAS_FALLBACK));
     // Optional failure injection. The first visit rejects the shader
     // warmup and the reload simulates a driver that never signals ready.
     let attempts=0;
@@ -57,6 +79,10 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
         return {...trace,reused:hero===__r3.chars.get(P).ch,home:[f.home.x,f.home.y],age:f.age,line:f.line};
       });
       console.log(fresh?'Fresh':'Resume',JSON.stringify(report));
+      if(report.atlases){
+        assert.equal(report.atlases.length,3);
+        if(process.env.ATLAS_FALLBACK)assert.ok(report.atlases.every(a=>a.kind==='HTMLImageElement'));
+      }
       if(fresh)home=report.origin;
       assert.deepEqual(report.home,home);
       assert.equal(report.line,fresh?0:1);
@@ -68,6 +94,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
       if(fresh)await page.tap('#forestScene button');
     }
     if(process.env.SHADER_FALLBACK)assert.equal(attempts,2);
+    assert.deepEqual(earlyProps,[],'Encounter models loaded before leaving the prologue');
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

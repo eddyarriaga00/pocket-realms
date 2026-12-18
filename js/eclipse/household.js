@@ -283,6 +283,11 @@ export function interact(L,f,action){
         text='Pitch in your hair again? A little oil will get it out. Then bring me orange peel from the shelf.';
         break;
       }
+      if(f.seen?.waymark&&!m.peel){
+        m.peel=1;
+        text='My thumb healed. You should’ve seen your face when you hit it the second time. Pass me the orange peel by the bottles?';
+        break;
+      }
       m.peel||=1;
       text=['','Stew’s bitter. Find the orange peel by my bottles, will you?','Stir it into the pot. One turn, nice and slow.',
         m.goodBowl?'The last of the rye is yours. I’ve had the best bowl in the house.':again?'One day you’ll have to make this without me. Write it down.':'You take the good bowl. I know which way to hold the cracked one.'][m.peel];break;

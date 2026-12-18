@@ -164,7 +164,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.tap('#forestScene button');
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.roomNotes['keeperHome:quilt']),true);
     await p.waitForFunction(()=>__game.ROOM.view().L.house.people[0].z<5,null,{timeout:30000});
+    if(process.env.MARK)await p.evaluate(()=>{__game.P.stats.lostForest.seen.waymark=true});
     await talk('Elias');await wait(800);await snap('elias');
+    if(process.env.MARK)assert.match(await p.evaluate(()=>__game.ROOM.view().L.house.text),/thumb healed/);
     await spot(8.62,4.92);await prop('peel source');await click('Take peel');await prop('peel source',false);
     await prop('Orange curl');await snap('carry');
     const checkGrip=async()=>assert.ok(await p.evaluate(()=>{

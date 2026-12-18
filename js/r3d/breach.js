@@ -1,3 +1,4 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {awakening,passage,sealReady} from '../eclipse/passage.js';
 
@@ -66,14 +67,16 @@ export function breach(scene,ground){
   // whether the crystals remain visible on the walk to the lamp.
   const trap=new T.Group();trap.name='Copper snare';root.add(trap);
   trap.position.set(440.5,ground(440.5*16,212.5*16)+.049,212.5);
-  const peg=mesh(new T.CylinderGeometry(.043,.064,.52,7),0x834322,trap);
-  peg.position.set(.767,.19,.11);peg.rotation.z=-.18;
+  const marker=new T.Group();
+  marker.name='Last waymark';marker.position.copy(trap.position);root.add(marker);
+  const peg=mesh(new T.CylinderGeometry(.043,.064,.52,7),0x834322,marker);
+  peg.position.set(.635,.19,.11);peg.rotation.z=-.18;
   // A double turn around the tilted stake and a sliding eye. Keep the
   // bends in one continuous wire, sampled more densely around the knots.
   const turns=[];
   for(let i=0;i<=32;i++){
     const a=i*Math.PI/8,y=.385-.002*i;
-    turns.push(new T.Vector3(.767+.182*(y-.19)-.052*Math.cos(a),y,.11+.052*Math.sin(a)));
+    turns.push(new T.Vector3(.635+.182*(y-.19)-.052*Math.cos(a),y,.11+.052*Math.sin(a)));
   }
   turns.push(
     new T.Vector3(.55,.159,.147),new T.Vector3(.32,.018,.081),
@@ -97,9 +100,53 @@ export function breach(scene,ground){
     metal.multiplyScalar(.9+.1*Math.cos(Math.floor(i/9)*.81)).toArray(patina,i*3);
   }
   copper.setAttribute('color',new T.Float32BufferAttribute(patina,3));
-  trap.add(new T.Mesh(copper,new T.MeshBasicMaterial({vertexColors:true})));
-  const ribbon=mesh(new T.BoxGeometry(.114,.21,.051),0xc33447,trap);
-  ribbon.position.set(.87,.255,.116);ribbon.rotation.z=.57;
+  const wireMesh=new T.Mesh(copper,new T.MeshBasicMaterial({vertexColors:true}));
+  trap.add(wireMesh);
+  const ribbon=mesh(new T.BoxGeometry(.114,.21,.051),0xc33447,marker);
+  ribbon.position.set(.738,.255,.116);ribbon.rotation.z=.57;
+  // The two stamped sides turn around the same loop. Keep a simple
+  // stake and the ordinary notebook picture if the file is unavailable.
+  let token,attempted=false,turned=false,turnStart,releaseAt,previous;
+  function loadMark(){
+    attempted=true;
+    new GLTFLoader().loadAsync(new URL('../../models/eclipse/waymark.glb',import.meta.url).href)
+      .then(({scene})=>{
+        const hazel=scene.getObjectByName('Hazel'),disc=scene.getObjectByName('HearthToken');
+        if(!hazel||!disc)return;
+        peg.visible=ribbon.visible=false;
+        hazel.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+        disc.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:28,specular:0x644029});
+        hazel.position.copy(peg.position);hazel.rotation.copy(peg.rotation);
+        disc.position.set(0,.096,.10);
+        disc.rotation.order='ZXY';
+        disc.material.emissive.setHex(0x210e04);
+        hazel.add(disc);marker.add(hazel);token=disc;
+      }).catch(()=>{});
+  }
+  // A loose coil remains under the peg. The wire is drawn to the side
+  // before it falls. Use the original positions on every frame, so the
+  // result stays the same after a save reload or a reduced-motion change.
+  const pos=copper.attributes.position,rest=pos.array.slice();
+  let drawn=-1,lastBranch;
+  function release(t,branch,gentle){
+    if(!branch)releaseAt=undefined;
+    else releaseAt??=previous===undefined?t-1:t;
+    previous=branch||false;
+    const u=branch?(gentle?1:Math.min(1,Math.max(0,(t-releaseAt)/.58))):0;
+    if(u===drawn&&lastBranch===branch)return;
+    drawn=u;lastBranch=branch;
+    const retract=T.MathUtils.smoothstep(u,0,.78);
+    const arc=Math.sin(u*Math.PI);
+    for(let i=0;i<pos.count;i++){
+      const x=rest[3*i],y=rest[3*i+1],z=rest[3*i+2];
+      const loose=1-T.MathUtils.smoothstep(y,.06,.32);
+      const lift=branch==='track'?.15:.025;
+      pos.setXYZ(i,x+(.573-x)*.79*retract*loose,
+        y+lift*arc*loose+.015*retract*loose,
+        z+(.13-z)*.58*retract*loose);
+    }
+    pos.needsUpdate=true;
+  }
   // Keep the ash geometry separate. Ice graduates from ink to bright tips.
   const ice=shard.clone(),facets=[],vertex=ice.attributes.position;
   for(let i=0;i<vertex.count;i++){
@@ -145,14 +192,30 @@ export function breach(scene,ground){
     const {P}=G,f=P.stats.lostForest;
     root.visible=!!(G.started&&!G.indoor&&!P.dead&&f?.edition===1&&!f.done&&G.FLOOR===1);
     if(!root.visible)return;
-    const t=G.gentle?0:G.time;
+    const t=G.gentle?0:G.time,inspect=G.inspect;
     const s=passage(f),x=P.x/16,z=P.y/16;
     trap.visible=f.step===0&&!f.seen?.snare;
+    marker.visible=f.step<=1&&!f.seen?.measure;
+    if(marker.visible){
+      if(!attempted)loadMark();
+      if(wireMesh.parent!==(trap.visible?trap:marker))(trap.visible?trap:marker).add(wireMesh);
+      release(G.time,f.seen?.snare,G.gentle);
+      if(token){
+        const back=inspect==='waymarkBack',now=performance.now();
+        if(turned!==back){turned=back;turnStart=now}
+        const q=G.gentle||turnStart==null?1:T.MathUtils.smoothstep(now-turnStart,0,420);
+        token.rotation.y=Math.PI*(turned?q:1-q);
+        // Lift the disc off the peg as it turns so the trailing edge
+        // can pass in front of the wood instead of cutting through it.
+        token.rotation.x=-.31*Math.sin(q*Math.PI);
+        token.rotation.z=.18+(G.gentle||inspect?0:.052*Math.sin(t*2.8));
+      }
+    }
     rime.visible=trap.visible||(f.step===0&&f.seen?.snare==='track');
     seam.visible=rime.visible;
     if(seam.visible)seam.material.opacity=.76+.16*Math.sin(2.2*t);
-    beacon.visible=loop.visible=!!s&&!G.inspect;
-    if(s&&!G.inspect){
+    beacon.visible=loop.visible=!!s&&!inspect;
+    if(s&&!inspect){
       const y=ground(s.x,s.y);
       beacon.position.set(s.x/16,y+.6+.05*Math.sin(t*3),s.y/16);
       beacon.rotation.y=t;

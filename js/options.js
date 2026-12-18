@@ -66,6 +66,13 @@ export function installOptions(settings, version, persist) {
     tag.textContent = 'v' + row.v + '  ·  ' + row.date;
     head.append(tag, row.name);
     card.append(head);
+    if(row.id==='2026-12-18a'){
+      const art=document.createElement('img');
+      art.src='icons/eclipse/thread-home.svg';
+      art.alt='';art.width=720;art.height=218;
+      art.style.cssText='width:100%;height:auto;border-radius:9px;margin:0 0 12px';
+      card.append(art);
+    }
     for (const [category,value] of row.lines) {
       const [kind, text] = Array.isArray(value) ? value : [category,value];
       const item = document.createElement('p'), label = document.createElement('b');

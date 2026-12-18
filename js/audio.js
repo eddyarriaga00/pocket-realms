@@ -77,6 +77,17 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
 const SFX = {
+  strawHit:()=>{
+    // Short fibres tearing, then the resonance of the timber under the wrap.
+    noise({at:.082,f:3700,f2:770,dur:.112,vol:.067});
+    tone({at:.096,f:vary(194),f2:85,dur:.13,vol:.085});
+    noise({at:.126,f:530,f2:310,dur:.116,vol:.055});
+  },
+  brassTurn:()=>{
+    noise({f:1900,f2:720,dur:.18,vol:.037});
+    bell(1246,.071,.036,.19);
+    bell(1661,.315,.028,.29);
+  },
   rind:()=>{
     noise({f:3100,f2:1450,dur:.17,vol:.059});
     noise({at:.09,f:4500,f2:2900,dur:.11,vol:.032});

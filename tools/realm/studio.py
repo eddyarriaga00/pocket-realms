@@ -9,8 +9,32 @@ from tempfile import TemporaryDirectory
 from typing import Literal
 
 root=Path(__file__).resolve().parents[2]
-assets=('cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare','cast','still','spring','chimes','resin','loom','knight')
+assets=('measure-post','winter-gifts','blanket-bell','waymark','trail-loot','cottage','beacon','oath','post','arlen','infirmary','font','college','iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare','cast','still','spring','chimes','resin','loom','knight')
 server=FastMCP('Eclipse Atelier')
+
+# These meshes are looked up by name at runtime. Validate the entire export
+# (including the street companion to trail loot) before replacing any GLB.
+prop_meshes={
+    'measure-post':'TwelveWinters KnotFringe PracticeBindings',
+    'winter-gifts':'LoafLeft LoafRight LooseEnds RainWool StarDarn Willow',
+    'blanket-bell':'BlanketCup KeeperCage Tongue WovenTie',
+    'waymark':'Hazel HearthToken',
+    'trail-loot':'berry cfish cinder coin cooked ember essence fish gel hide iron meat pepper stone tonic wood',
+    'street-loot':'basket books cans cargoTray grocery lunch parcel satchel toolbox',
+}
+
+def validate_prop(path):
+    data=path.read_bytes()
+    if data[:8]!=b'glTF\x02\0\0\0' or int.from_bytes(data[8:12],'little')!=len(data):
+        raise ValueError(f'Incomplete GLB for {path.stem}')
+    doc=json.loads(data[20:20+int.from_bytes(data[12:16],'little')])
+    parts={n['name']:doc['meshes'][n['mesh']] for n in doc['nodes'] if 'mesh' in n}
+    if set(parts)!=set(prop_meshes[path.stem].split()):
+        raise ValueError(f'Unexpected mesh names in {path.stem}: {list(parts)}')
+    for name,mesh in parts.items():
+        prim,=mesh['primitives']
+        if not {'POSITION','NORMAL','COLOR_0'}<=prim['attributes'].keys():
+            raise ValueError(f'Missing painted surface on {name}')
 
 @server.tool()
 def render_realm(asset:str)->str:
@@ -22,11 +46,17 @@ def render_realm(asset:str)->str:
     with TemporaryDirectory(dir=target.parent,prefix='.atelier-') as directory:
         staged=Path(directory)/target.name
         env=os.environ.copy()
+        if asset in prop_meshes:env['REALM_PROP_STAGE']=directory
         if asset=='knight':env['REALM_KNIGHT_STAGE']=str(staged)
         result=subprocess.run(['blender','-b','--factory-startup','--python-exit-code','1','-P',
-             'tools/stations.py' if asset in ('loom','chimes','still','spring') else 'tools/resin.py' if asset=='resin' else 'tools/realm/knight.py' if asset=='knight' else 'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare') else 'tools/realm/model.py','--',asset],cwd=root,env=env,capture_output=True,text=True,timeout=480)
+             f'tools/{asset}.py' if asset in prop_meshes else 'tools/stations.py' if asset in ('loom','chimes','still','spring') else 'tools/resin.py' if asset=='resin' else 'tools/realm/knight.py' if asset=='knight' else 'tools/realm/cast.py' if asset=='cast' else 'tools/realm/keepers.py' if asset in ('iven','quill','bound','rime','belfry','lanework','measure','footway','snowhare') else 'tools/realm/model.py','--',asset],cwd=root,env=env,capture_output=True,text=True,timeout=480)
         if result.returncode:
             raise RuntimeError((result.stdout+result.stderr)[-1200:])
+        if asset in prop_meshes:
+            outputs=[staged]
+            if asset=='trail-loot':outputs.append(staged.with_name('street-loot.glb'))
+            for path in outputs:validate_prop(path)
+            for path in outputs:path.replace(target.parent/path.name)
         if asset=='knight':
             subprocess.run(['node','tools/realm/pack.mjs',str(staged)],cwd=root,check=True)
             staged.replace(target)

@@ -8,8 +8,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   p.setDefaultTimeout(14000);
   const errors=[],requests=[];
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
-  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,200))}});
+  p.on('console',m=>{if(m.type()==='error'&&!(process.env.GIFT_OFFLINE&&/load resource/i.test(m.text()))){errors.push(m.text());console.log(m.text().slice(0,200))}});
   p.on('request',r=>requests.push(r.url()));
+  if(process.env.GIFT_OFFLINE)await p.route('**/winter-gifts.glb',r=>r.abort());
   await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
   for(let i=0;i<4;i++)await p.locator('#forestScene button').first().tap();
@@ -18,11 +19,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    Object.assign(__game.P.stats.lostForest,{step:5,age:12,cuts:3});
    __game.P.wep='blade';
   });
+  if(process.env.GIFT_ONLY)await p.evaluate(()=>__game.P.stats.lostForest.winter={index:7,step:0,beat:0});
   const state=()=>p.evaluate(()=>__game.P.stats.lostForest.winter);
   const toggle=async()=>{await p.tap('#quest');await p.tap('[data-winter=toggle]')};
-  const shot=async name=>{await p.waitForTimeout(640);await p.screenshot({path:'/tmp/winter-'+name+'.png',scale:'css'})};
+  const shot=async name=>{await p.waitForTimeout(640);await p.screenshot({path:'/tmp/'+(process.env.PREFIX||'winter-')+name+'.png',scale:'css'})};
   const tap=async i=>p.tap(i?'#useMore [data-um="'+(i-1)+'"]':'#bUse');
-  for(let n=0;n<10;n++){
+  for(let n=process.env.GIFT_ONLY?7:0;n<10;n++){
    await toggle();
    if(!n){
     await toggle();assert.equal((await state()).active,false);await toggle();
@@ -52,6 +54,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
            assert.equal((await state()).beat,1);
          }
          await p.waitForFunction(s=>document.querySelector('#bUse').ariaLabel.includes(s),a.verb+' · '+(i+1));
+         if(input)await p.waitForFunction(([i,label])=>document.querySelector('#useMore [data-um="'+i+'"]')?.ariaLabel.includes(label),[input-1,a.choices[input]]);
          const prior=a.site==='loom'?await p.evaluate(()=>__r3.scene.getObjectByName('Shuttle').position.x):0;
          await tap(input);
          if(a.site==='chimes'){
@@ -62,11 +65,38 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
              -prior,{timeout:2000});
          }
         }
-      }else await tap(0);
+      }else{
+        await tap(0);
+        if(n===7&&a.site==='lamp'){
+          await p.waitForSelector('#forestScene.inWorld[open]');
+          if(!process.env.GIFT_OFFLINE)await p.waitForFunction(()=>__r3.scene.getObjectByName('PinnedCoat').userData.tailored);
+          await shot(w.step?'repair':'coat');
+          if(!process.env.GIFT_OFFLINE)assert.deepEqual(await p.evaluate(()=>__r3.scene.getObjectByName('PinnedCoat').children.map(m=>m.visible)),[!w.step,!!w.step]);
+          await p.tap('#forestScene button');
+        }
+      }
     }
     assert.notDeepEqual(await state(),w);
    }
    assert.equal((await state()).index,n+1);
+   if(n===7){
+     await p.waitForFunction(()=>document.querySelector('#bUse').ariaLabel.includes('Unwrap'));
+     await tap(0);await p.waitForSelector('#forestScene.inWorld[open]');await shot('rolls');
+     const both=!!process.env.BOTH;
+     await p.locator('#forestScene button').nth(+both).tap();
+     assert.equal((await state()).bread,both?2:1);
+     await p.waitForTimeout(300);
+     if(!process.env.GIFT_OFFLINE)assert.deepEqual(await p.evaluate(()=>__r3.scene.getObjectByName('WarmRolls').children.map(o=>o.visible)),[false,!both]);
+     await p.reload();await p.tap('#start.ready #tapGo');
+     await p.waitForFunction(()=>window.__game&&JSON.parse(render_game_to_text()).started);
+     assert.equal((await state()).gift,both?'both':'share');
+     await p.evaluate(()=>__game.P.hp=45);
+     await p.tap('#quest');await p.tap('[data-winter=bread]');
+     assert.equal((await state()).bread,both?1:0);
+     assert.equal(await p.evaluate(()=>__game.P.hp),60);
+     await p.tap('#jClose');
+     if(process.env.GIFT_ONLY){assert.deepEqual(errors,[]);console.log('Gift passed');return}
+   }
   }
   await p.evaluate(()=>__game.P.hp=45);
   await p.tap('#quest');await shot('book');await p.tap('[data-winter=tea]');

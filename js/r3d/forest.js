@@ -794,7 +794,7 @@ function dressPennants(scene){
 }
 
 // A curved decal follows the inner wall. Paint once, only on the read branch.
-function rimLettering(){
+function rimLettering(name){
   const plate=document.createElement('canvas');
   plate.width=plate.height=512;
   const ctx=plate.getContext('2d');
@@ -811,8 +811,19 @@ function rimLettering(){
     }
     ctx.restore();
   }
-  scratch('Run for the birches',169,.152,0);
-  scratch('— E —',-194,-.185,0);
+  // The player supplied their name. Keep it as canvas text, including
+  // combining accents, and fit each inscription to its own half-circle.
+  const glyphs=Intl.Segmenter?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(name),s=>s.segment):Array.from(name);
+  const step=Math.min(.202,2.52/Math.max(1,glyphs.length));
+  ctx.font='italic bold '+Math.min(47,Math.floor(step*236))+'px Georgia,serif';
+  scratch(glyphs,166,step,0);
+  ctx.font='italic bold 38px Georgia,serif';
+  scratch('Run for the birches · E',-199,-.112,0);
+  for(const side of [-1,1]){
+    ctx.fillStyle='#f5bb59';
+    ctx.beginPath();ctx.moveTo(181*side,-19);ctx.lineTo(192*side,0);
+    ctx.lineTo(181*side,19);ctx.lineTo(170*side,0);ctx.fill();
+  }
   const ink=new T.CanvasTexture(plate);
   ink.colorSpace=T.SRGBColorSpace;
   const g=new T.RingGeometry(.045,.078,64,6);
@@ -825,6 +836,64 @@ function rimLettering(){
   const letters=new T.Mesh(g,new T.MeshBasicMaterial({map:ink,transparent:true,depthWrite:false,side:T.DoubleSide}));
   letters.name='Elias • warning inside rim';
   return letters;
+}
+
+// Load the winter exchange only as the child reaches the coat errand.
+// Keep the beacon's original low-cost silhouettes if the download fails.
+let winterKit;
+async function dressPeg(coat,rolls){
+  const kit=await (winterKit??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/winter-gifts.glb',import.meta.url).href)
+    .then(({scene})=>{
+      const parts=['RainWool','Willow','LoafLeft','LoafRight','LooseEnds','StarDarn'].map(k=>scene.getObjectByName(k)?.geometry);
+      if(parts.some(g=>!g?.attributes.color))throw Error('Missing gift');
+      return parts;
+    }).catch(()=>{winterKit=null;return null}));
+  if(!kit)return;
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  coat.geometry.dispose();rolls.geometry.dispose();
+  coat.geometry=kit[0];rolls.geometry=kit[1];
+  coat.material=rolls.material=mat;
+  for(let i=0;i<2;i++){
+    const bread=new T.Mesh(kit[2+i],mat);
+    bread.name=i?'Road roll':'Child’s roll';
+    rolls.add(bread);
+  }
+  const tear=new T.Mesh(kit[4],mat),patch=new T.Mesh(kit[5],mat);
+  tear.name='Split cuff';
+  patch.name='Star stitch';
+  coat.add(tear,patch);
+  coat.userData.tailored=true;
+}
+
+// Keep the inexpensive built-in beacon until the child has freed the
+// hare. A missing detail file must never delay lighting the lamp.
+let brass;
+function bellKit(){
+  return brass??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/blanket-bell.glb',import.meta.url).href)
+    .then(({scene})=>{
+      const kit=['WovenTie','BlanketCup','Tongue','KeeperCage'].map(key=>scene.getObjectByName(key)?.geometry);
+      if(kit.some(g=>!g?.attributes.color))throw Error('Incomplete bell');
+      return kit;
+    }).catch(()=>{brass=null;return null});
+}
+
+function mountBell(bell,[tie,cup,tongue,cage]){
+  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.21,
+    emissive:0x2b1105,side:T.DoubleSide});
+  const body=new T.Mesh(cup,metal);
+  body.name='Keeper sun • chased brass';body.position.y=-.19;
+  const clapper=new T.Mesh(tongue,metal);
+  clapper.name='Bell tongue';clapper.position.y=-.025;
+  body.add(clapper);
+  bell.geometry.dispose();
+  bell.geometry=tie;
+  bell.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  bell.position.set(0,2.31,.331);
+  bell.add(body);
+  const tracery=new T.Mesh(cage,metal);
+  tracery.name='Lantern tracery';
+  bell.parent.add(tracery);
+  return body;
 }
 
 // Preserve the exported hook and quest node. The shell pivots independently
@@ -868,6 +937,30 @@ function blanketBell(bell){
 // Elias cut one mark per winter in a strip of painted ash. The keeper's
 // practice cuts stay on the dummy itself. The strip belongs only to the
 // forest instance, never the second post in the school courtyard.
+// One staged download for the carved tally, the loose ends of the
+// measuring thread and the straw bindings of the training post.
+let postKit;
+async function carvePost(target,peg){
+  const kit=await (postKit??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/measure-post.glb',import.meta.url).href)
+    .then(({scene})=>{
+      const parts=['TwelveWinters','KnotFringe','PracticeBindings'].map(k=>scene.getObjectByName(k)?.geometry);
+      if(parts.some(g=>!g?.attributes.color))throw Error('Incomplete tally');
+      return parts;
+    }).catch(()=>{postKit=null;return null}));
+  if(!kit)return;
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x230a06});
+  const bindings=new T.Mesh(kit[2],material);
+  bindings.name='Willow bindings';
+  target.add(bindings);
+  if(!peg)return;
+  const rule=peg.parent,blocks=rule.getObjectByName('Fallback tally');
+  const board=new T.Mesh(kit[0],material),fringe=new T.Mesh(kit[1],material);
+  board.name='Carved tally';fringe.name='Scarlet tassels';
+  rule.remove(blocks);
+  blocks.geometry.dispose();blocks.material.dispose();blocks.dispose();
+  rule.add(board);peg.add(fringe);
+}
+
 function measuringRule(scene){
   const pieces=[],red=0xab2631,brass=0xd99b47,wood=0x481e20;
   const part=(x,y,z,w,h,d,color,a=0)=>pieces.push({x,y,z,w,h,d,color,a});
@@ -890,11 +983,13 @@ function measuringRule(scene){
   for(let j=0;j<3;j++)part(.078,1.28,.121+j*.016,.065,.058,.014,0xf34242,.27*j);
   part(.1,1.163,.143,.023,.224,.012,red,.18);
   part(.145,1.189,.14,.022,.211,.014,0xed3741,.61);
-  const rule=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({emissive:0x240e08}),pieces.length);
+  const rule=new T.Group();
+  const blocks=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({emissive:0x240e08}),pieces.length);
+  blocks.name='Fallback tally';rule.add(blocks);
   const stamp=new T.Object3D(),ink=new T.Color();
   pieces.forEach(({x,y,z,w,h,d,color,a},i)=>{
     stamp.position.set(x,y,z);stamp.scale.set(w,h,d);stamp.rotation.z=a;
-    stamp.updateMatrix();rule.setMatrixAt(i,stamp.matrix);rule.setColorAt(i,ink.setHex(color));
+    stamp.updateMatrix();blocks.setMatrixAt(i,stamp.matrix);blocks.setColorAt(i,ink.setHex(color));
   });
   rule.name='Twelve winters';
   rule.position.set(-.313,0,.261);
@@ -927,7 +1022,12 @@ function escapeLine(path,terrain){
     const phase=t-(pull??t);
     const slack=tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
     const wave=gentle?0:.045*Math.sin(t*4);
-    palmWorld(wrist,hand);
+    // A peg is already centred on its winding. Applying the glove offset
+    // here left the signal floating a palm above the newest notch.
+    if(measuring){
+      wrist.getWorldPosition(hand);
+      wrist.rotation.z=gentle?0:.032*Math.sin(3*t)+(tug?-.61*Math.exp(-phase*3)*Math.sin(phase*12):0);
+    }else palmWorld(wrist,hand);
     last.copy(hand);
     for(let i=1;i<=thread.count;i++){
       const u=i/thread.count,bend=4*u*(1-u);
@@ -936,11 +1036,16 @@ function escapeLine(path,terrain){
       v.x+=bend*wave;
       // Lead the cord around the west edge of the post, clear of
       // its crosspiece. It goes taut when the player finds the notch.
-      if(measuring)v.x-=.76*(1-u)*(10*u)*Math.exp(1-10*u);
+      if(measuring){
+        const bendAway=(1-u)*(10*u)*Math.exp(1-10*u);
+        v.x-=.76*bendAway;
+        v.y+=.193*bendAway;
+      }
       v.y-=bend*(slack+.095-.09*pulse);
       o.position.lerpVectors(last,v,.5);
       last.subVectors(v,last);
-      o.scale.set(1+pulse,last.length()+.002,1+pulse);
+      const width=(measuring ? .48 : 1)*(1+pulse);
+      o.scale.set(width,last.length()+.002,width);
       o.quaternion.setFromUnitVectors(axis,last.normalize());
       o.updateMatrix();thread.setMatrixAt(i-1,o.matrix);
       color.setHex(tug?0xff6552:0xeb314a);
@@ -1022,11 +1127,15 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       const target=scene.getObjectByName('post');
       const edge=new T.MeshBasicMaterial({vertexColors:true});
       for(const mark of marks)if(mark)mark.material=edge;
-      let previous,impact=0;
+      let previous,impact=0,carving=false;
       scene.userData.drill=(f,dt,calm)=>{
         // The ward reuses f.cuts. Forest practice must not pre-mark the
         // second target while the family is still settling in.
         const count=city?(f.sealed?3:f.step>=15?Math.min(2,f.cuts||0):0):Math.min(3,f.cuts||0);
+        if(!carving&&target&&(city?f.step>=15:f.step>=1&&(f.line==null||f.interlude))){
+          carving=true;
+          carvePost(target,scene.userData.peg);
+        }
         if(previous!=null&&count>previous&&!calm)impact=1;
         previous=count;
         impact=calm?0:Math.max(0,impact-3.5*dt);
@@ -1093,23 +1202,68 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       const rolls=scene.getObjectByName('WarmRolls');
       const glass=scene.userData.lamp;
       const amber=glass?.color.clone(),ember=glass?.emissive.clone();
-      const shell=bell&&blanketBell(bell);
-      let toll,inscription;
-      scene.userData.wayside=(f,t,gentle)=>{
+      let gifts=false,shell,tongue,pending=false,timeout,toll,inscription,turnAt,wasReading=false;
+      scene.userData.wayside=(f,t,gentle,name,hero,repair)=>{
         const winter=f.winter;
         if(bell){
           bell.visible=f.step===0||(f.step===1&&f.line!=null&&!f.interlude);
+          if(!shell&&!pending&&bell.visible&&(f.seen?.snare||f.step===1)){
+            pending=true;timeout=performance.now()+600;
+            bellKit().then(kit=>{
+              if(!kit){timeout=0;return}
+              if(shell)return;
+              shell=mountBell(bell,kit);
+              tongue=shell.getObjectByName('Bell tongue');
+            });
+          }
           const reading=f.step===1&&f.line===1&&f.bell==='read';
-          if(reading&&!inscription)shell.add(inscription=rimLettering());
-          if(inscription)inscription.visible=reading;
-          shell.rotation.x=reading?-1.42:0;
           const ringing=bell.visible&&f.step===1&&f.line===2;
+          if((reading||ringing)&&!shell&&performance.now()>=timeout)shell=blanketBell(bell);
+          if(reading&&shell&&!inscription)shell.add(inscription=rimLettering(name||'Wanderer'));
+          if(reading!==wasReading){turnAt=performance.now();wasReading=reading}
+          if(shell&&bell.visible){
+            const progress=gentle||turnAt==null?1:T.MathUtils.smoothstep(performance.now()-turnAt,0,330);
+            const tilt=reading?progress:1-progress;
+            if(inscription)inscription.visible=reading;
+            shell.rotation.x=-1.42*tilt;
+            // The inspection enlargement ends as the child lifts the real keepsake.
+            const wrist=ringing&&hero?.bones['DEF-handR'];
+            bell.scale.setScalar(wrist ? .44 : 1);
+            if(wrist){
+              palmWorld(wrist,bell.position);
+              bell.parent.worldToLocal(bell.position);
+              bell.rotation.y=hero.root.rotation.y;
+            }else{
+              bell.position.set(0,2.31,.331);
+              bell.rotation.y=0;
+            }
+          }
           if(ringing)toll??=t;else toll=undefined;
           const elapsed=t-(toll??t);
-          bell.rotation.z=gentle?0:ringing?.64*Math.sin(10*elapsed)*Math.exp(-1.35*elapsed):.043*Math.sin(2*t);
+          if(tongue)tongue.rotation.z=gentle||reading?0:ringing?
+            -.35*Math.sin(elapsed*10-.28)*Math.exp(-1.36*elapsed):-.022*Math.sin(t*2-.15);
+          bell.rotation.z=gentle||reading?0:ringing?.64*Math.sin(10*elapsed)*Math.exp(-1.35*elapsed):.043*Math.sin(2*t);
         }
-        if(coat)coat.visible=f.step===5&&winter?.index===7&&!winter.step;
-        if(rolls)rolls.visible=f.step===5&&winter?.index===8;
+        if(coat){
+          coat.visible=f.step===5&&winter?.index===7&&(!winter.step||repair);
+          if(coat.visible&&coat.userData.tailored){
+            coat.children[0].visible=!repair;
+            coat.children[1].visible=!!repair;
+          }
+        }
+        if(rolls){
+          const exchange=f.step===5&&winter?.index===8;
+          if(!gifts&&coat&&(coat.visible||exchange)){
+            gifts=true;
+            dressPeg(coat,rolls);
+          }
+          // One loaf can stay by the road even after the journal's portion is eaten.
+          rolls.visible=exchange&&(!winter.gift||!!coat?.userData.tailored);
+          if(rolls.visible&&coat?.userData.tailored){
+            rolls.children[0].visible=!winter.gift;
+            rolls.children[1].visible=winter.gift!=='both';
+          }
+        }
         if(glass){
           const white=f.seen?.farewell==='wick';
           flame.material.color.setHex(white?0xe0f5ff:0xffa33e);
@@ -1170,7 +1324,8 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       const measuring=f?.edition===1&&f.step===1&&!f.done&&!f.away&&post?.visible;
       const end=measuring?post.userData.peg:wrist;
       if((active||measuring)&&!signal)signal=escapeLine(path,terrain);
-      signal?.(end,t,gentle,active||measuring,measuring?f.seen?.measure:f?.household?.tug,measuring);
+      const taut=f?.seen?.measure||(f?.interlude&&f.line===5);
+      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring);
     };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);

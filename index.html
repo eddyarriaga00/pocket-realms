@@ -58,6 +58,13 @@
       const entry=document.createElement('details'), title=document.createElement('summary');
       title.textContent=r.name+' · v'+r.v;
       entry.append(title);
+      if(r.id==='2026-12-18a'){
+        const art=document.createElement('img');
+        art.src='icons/eclipse/thread-home.svg';
+        art.alt='';art.width=720;art.height=218;
+        art.style.cssText='width:100%;height:auto;max-width:720px;border-radius:12px';
+        entry.append(art);
+      }
       entry.open=r===rows[0];
       for (const [,line] of r.lines) {
         const p=document.createElement('p');

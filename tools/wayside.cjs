@@ -43,10 +43,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     });
     await p.waitForTimeout(600);
     for(let i=1;i<=3;i++){
+      await p.evaluate(()=>{__game.P.angle=Math.PI/2});
       await p.tap('#bAtk');
       await p.waitForFunction(i=>__game.P.stats.lostForest.cuts===i&&
         __r3.scene.getObjectByName('PracticeCut'+i).visible&&
         __r3.scene.getObjectByName('PracticeCut'+i).scale.x===1,i);
+      const forward=await p.evaluate(()=>{
+        const {P}=__game;
+        return P.lvx*(441.9*16-P.x)+P.lvy*(206*16-P.y);
+      });
+      assert.ok(forward>0,'Practice step should carry the blade toward the post');
       await p.waitForTimeout(280);
     }
     await shot('blade');

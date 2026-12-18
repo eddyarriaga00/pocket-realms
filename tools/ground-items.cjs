@@ -11,9 +11,10 @@ const assert=require('node:assert/strict');
    const response=await r.fetch();
    await r.fulfill({response,body:await response.text()+'\nwindow.fixture={toggleBag,setTab,blocked,move,placeItem,leaveLoot,collectGround,groundAction,saveKey:()=>SAVE_KEY,finds:()=>Array.from(streetCells.values()).flat()};'});
  });
+ await require('./legacy-slot.cjs')(p);
  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
  await p.waitForSelector('#start.ready');
- await p.tap('#tapGo');await p.tap('#enter');
+ await p.tap('#tapGo');
  await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
  await p.waitForSelector('body.scene');
  assert.equal(await p.isVisible('body.cut #cutTap'),false,'City cutscene intercepts dialogue');
@@ -34,6 +35,7 @@ const assert=require('node:assert/strict');
  await p.tap('[data-item=berry]');
  await p.tap('[data-placeitem=berry]');
  await p.waitForTimeout(800);
+ await p.waitForFunction(()=>__r3.scene.getObjectByName('Ground items').getObjectByName('berry')?.geometry.name==='trail-berry');
  const placed=await inspect();
  console.log(placed);
  assert.equal(placed.piles,1);
@@ -86,6 +88,27 @@ const assert=require('node:assert/strict');
  const gallery=await inspect();
  console.log('Gallery',gallery.models.length);
  assert.equal(gallery.models.length,24);
+ const timings=await p.evaluate(async()=>{
+   const frames=[];
+   let prev;
+   for(let i=0;i<64;i++){
+     const now=await new Promise(requestAnimationFrame);
+     if(i>=4)frames.push(now-prev);
+     prev=now;
+   }
+   frames.sort((a,b)=>a-b);
+   return {median:frames[30],p95:frames[56],max:frames.at(-1)};
+ });
+ console.log('Visible loot frame times (ms)',timings);
+ const meshes=await p.evaluate(()=>{
+   const goods=__r3.scene.getObjectByName('Ground items');
+   return goods.children.filter(m=>m.count&&/^(street|trail)-/.test(m.geometry.name)).map(m=>{
+     const g=m.geometry;g.computeBoundingBox();
+     return [m.name,g.boundingBox.min.y,g.index.count/3,g.attributes.color.count===g.attributes.position.count];
+   });
+ });
+ assert.equal(meshes.length,24);
+ for(const [id,base,tris,paint] of meshes)assert.ok(Math.abs(base)<.0001&&tris<1100&&paint,id);
  await p.screenshot({path:'/tmp/dropgallery.png'});
  assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).failures),0);
  assert.deepEqual(errors,[]);

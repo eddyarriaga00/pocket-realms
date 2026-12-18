@@ -30,10 +30,10 @@ export function streetFinds(world, tile, size, clear) {
   return cells;
 }
 
-export function dropSpot(player, piles, clear) {
+export function dropSpot(player, piles, clear, side=0) {
   for(const dist of [18,12,7]){
     for(const offset of [0,1,-1,2,-2,3,-3,4]){
-      const a=player.angle+offset*Math.PI/4;
+      const a=player.angle+side+offset*Math.PI/4;
       const dx=Math.cos(a),dy=Math.sin(a);
       const x=player.x+dx*dist, y=player.y+dy*dist;
       if(piles.some(p=>Math.hypot(p.x-x,p.y-y)<10))continue;

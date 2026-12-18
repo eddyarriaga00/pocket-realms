@@ -973,9 +973,10 @@ export function animate(ch, dt, st = {}) {
       glance*=1-ch.listenWeight;
     }
     // The deck runs across the stance. Look along the leading shoulder.
-    const gaze=st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;
+    const studying=st.chore?.work==='firstToll';
+    const gaze=studying ? -.25 : st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;
     head.quaternion.multiply(_q1.setFromAxisAngle(_up,gaze));
-    head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),nod*ch.restWeight));
+    head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),studying ? .32 : nod*ch.restWeight));
   }
   if(st.seated){
     // Preserve the foot orientation from the idle clip as the knees bend.
@@ -999,7 +1000,7 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel');
+    const active=st.chore&&(sp<.25||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
@@ -1019,6 +1020,10 @@ export function animate(ch, dt, st = {}) {
       // The carrying arm stays clear of the hip while the free arm swings.
       // The elbow bends as the forearm reaches out to meet the handle.
       switch(k){
+        case 'firstToll':
+          if(sign>0)continue;
+          x=-.22;y=-.52;z=.85;bend=.98;
+          break;
         case 'rainshade':
           if(sign<0)continue;
           x=.14;y=-1;z=.14;bend=.89;

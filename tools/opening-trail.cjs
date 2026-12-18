@@ -32,6 +32,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.ok(await p.locator('#forestScene').evaluate(d=>d.scrollHeight<=d.clientHeight+2));
       await snap(name);
     };
+    if(process.env.POST_OFFLINE)await p.route('**/measure-post.glb',r=>r.abort());
+    if(process.env.BELL_OFFLINE)await p.route('**/blanket-bell.glb',r=>r.abort());
+    if(process.env.MARK==='offline')await p.route('**/waymark.glb',r=>r.abort());
+    if(process.env.MARK==='calm')await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true})));
     await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     const plates=new Set();
@@ -60,6 +64,44 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.locator('#forestScene button').last().tap();
     await p.evaluate(()=>{__r3.cam.yaw=0});
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Wayside hare').position.z<210.3);
+    if(process.env.MARK){
+      await snap('loose');
+      console.log('At the peg',await p.evaluate(()=>[__game.P.x/16,__game.P.y/16,__game.P.jz,document.querySelector('#bUse').textContent]));
+      await p.waitForFunction(()=>document.querySelector('#bUse').textContent.includes('Study'),null,{timeout:2500});
+      if(process.env.MARK==='tap')await prop(441.135,212.68,5);
+      else await p.tap('#bUse');
+      if(process.env.MARK==='offline'){
+        await p.waitForSelector('#forestScene[open]');
+        assert.equal(await p.locator('#forestScene.inWorld').count(),0);
+        await p.tap('#forestScene button');
+        assert.match(await p.innerText('#forestScene p'),/crooked/);
+        await p.tap('#forestScene button');
+        assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.seen.waymark&&!__game.paused));
+        assert.deepEqual(errors,[]);
+        console.log('Offline marker fallback passed');
+        return;
+      }
+      await view('star');
+      if(process.env.MARK==='calm'){
+        const times=await p.evaluate(async()=>{
+          const frames=[];
+          let prev;
+          for(let i=0;i<62;i++){
+            const t=await new Promise(requestAnimationFrame);
+            if(i>=2)frames.push(t-prev);
+            prev=t;
+          }
+          frames.sort((a,b)=>a-b);
+          return {median:frames[30],p95:frames[56],max:frames.at(-1)};
+        });
+        console.log('Marker closeup pacing',times);
+        assert.ok(await p.evaluate(()=>__game.G3.gentle));
+      }
+      await p.tap('#forestScene button');await p.waitForTimeout(540);await view('reverse');
+      assert.ok(await p.evaluate(()=>Math.abs(__r3.scene.getObjectByName('HearthToken').rotation.y-Math.PI)<.01));
+      await p.tap('#forestScene button');
+      assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.seen.waymark&&!__game.paused));
+    }
     await walk('Light');await snap('tracks');
     assert.ok(await p.evaluate(()=>__r3.scene.getObjectByName('Tracks home').count>0));
     assert.ok(await p.evaluate(()=>{
@@ -87,11 +129,27 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await prop(439.5,210.5,12);await view('bell');
     await p.locator('#forestScene button').last().tap();
     await p.reload();await p.tap('#start.ready #tapGo');await view('rim');
+    if(process.env.MARK)assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.waymark),true);
     assert.match(await p.innerText('#forestScene p'),/mother/);
     const engraving=()=>p.evaluate(()=>__r3.scene.getObjectByName('Elias • warning inside rim')?.visible);
     assert.equal(await engraving(),true);
     await p.tap('#forestScene button');await view('toll');
+    assert.deepEqual(errors,[]);
     assert.equal(await engraving(),false);
+    if(process.env.BELL_RELOAD){
+      await p.reload();await p.tap('#start.ready #tapGo');await view('resumed-toll');
+    }
+    assert.equal(await p.evaluate(()=>!!__r3.scene.getObjectByName('Bell tongue')),!process.env.BELL_OFFLINE);
+    assert.ok(await p.evaluate(async()=>{
+      const hero=__r3.chars.get(__game.P).ch;
+      const wrist=hero.bones['DEF-handR'],bell=__r3.scene.getObjectByName('BlanketBell');
+      for(let i=0;i<8;i++){
+        await new Promise(requestAnimationFrame);
+        const palm=wrist.localToWorld(wrist.position.clone().set(0,.09,.02));
+        if(!hero.root.visible||!bell.visible||hero.task!=='firstToll'||bell.getWorldPosition(bell.position.clone()).distanceTo(palm)>.003)return false;
+      }
+      return true;
+    }),'The bell should hang from the child’s palm');
     await p.tap('#forestScene button');
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Wayside hare').position.z<206.5);
     assert.equal(await bounds(),9);
@@ -152,7 +210,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.waitForSelector('#forestScene[open]:not(.inWorld)');
     assert.match(await p.innerText('#forestScene h2'),/born/);
     assert.ok(await p.evaluate(()=>__r3.scene.getObjectByName('Wayside hare').position.z<206.5));
-    for(let i=0;i<6;i++)await p.tap('#forestScene button');
+    for(let i=0;i<5;i++)await p.tap('#forestScene button');
+    await view('tally');
+    if(process.env.NOTCH_RELOAD){
+      await p.reload();await p.tap('#start.ready #tapGo');await view('tally-again');
+    }
+    if(!process.env.POST_OFFLINE)await p.waitForFunction(()=>__r3.scene.getObjectByName('Carved tally'));
+    assert.ok(await p.evaluate(()=>{
+      const peg=__r3.scene.getObjectByName('Twelfth notch'),line=__r3.scene.getObjectByName('Signal to Elias');
+      const anchor=peg.getWorldPosition(peg.position.clone());
+      const first=line.matrix.clone();line.getMatrixAt(0,first);
+      return line.visible&&peg.parent.parent.visible&&anchor.distanceTo(anchor.clone().set(0,-.5,0).applyMatrix4(first))<.003;
+    }),'Measuring thread must start on the peg');
+    await p.tap('#forestScene button');
     await p.waitForFunction(()=>__game.P.stats.lostForest.seen.measure);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.supperWalk),undefined);
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Binding on the cottage door')?.visible);

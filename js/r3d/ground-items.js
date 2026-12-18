@@ -1,3 +1,5 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {droppable} from '../ground-items.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -160,10 +162,35 @@ export function groundItems(scene,G,tile,gy,inShot,indoorBase,carMesh){
     m.instanceMatrix.addUpdateRange(0,m.count*16);
     m.instanceMatrix.needsUpdate=true;
   }
+  // Defer decoding until a visible resource actually needs it. Keep the
+  // local silhouettes for offline saves and while the kit is in flight.
+  const kit=new Map(),requested=new Set(),retryAfter=new Map();
+  function requestLoot(id){
+    if(requested.has(id)||performance.now()<retryAfter.get(id))return;
+    requested.add(id);
+    new GLTFLoader().loadAsync(new URL('../../models/eclipse/'+id+'-loot.glb',import.meta.url).href)
+      .then(({scene})=>{
+        for(const part of scene.children){
+          if(!part.geometry?.attributes.color)continue;
+          const geo=part.geometry;
+          geo.name=id+'-'+part.name;
+          kit.set(part.name,geo);
+          const batch=batches.get(part.name);
+          if(!batch)continue;
+          batch.geometry.dispose();
+          batch.geometry=geo;
+          batch.boundingSphere=null;
+        }
+      }).catch(()=>{
+        requested.delete(id);
+        retryAfter.set(id,performance.now()+30000);
+      });
+  }
   function batch(kind){
+    if(!kit.has(kind))requestLoot(kind==='coin'||droppable.has(kind)?'trail':'street');
     let m=batches.get(kind);
     if(m)return m;
-    m=new T.InstancedMesh(model(kind),mat,128);
+    m=new T.InstancedMesh(kit.get(kind)||model(kind),mat,128);
     m.name=kind;m.count=0;m.frustumCulled=false;m.receiveShadow=true;
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     group.add(m);batches.set(kind,m);
@@ -187,10 +214,8 @@ export function groundItems(scene,G,tile,gy,inShot,indoorBase,carMesh){
       if(u<1)lift=.38*Math.abs(Math.sin(u*Math.PI*2))*(1-u);
     }
     matrix.makeRotationY((x*.17+y*.29)%6.28);
-    if(u){
-      const scale=1-.8*u*u*u;
-      matrix.scale(shrink.setScalar(scale));
-    }
+    const scale=(kind==='berry'?.72:kind==='pepper'?.8:1)*(1-.8*u*u*u);
+    if(scale!==1)matrix.scale(shrink.setScalar(scale));
     const ground=gy(x,y);
     matrix.setPosition(x/tile,ground+.012+lift,y/tile);
     write(m);
@@ -211,8 +236,8 @@ export function groundItems(scene,G,tile,gy,inShot,indoorBase,carMesh){
       if(!roofs.has(mesh))roofs.set(mesh,bounds.setFromObject(mesh).max.y);
       h=roofs.get(mesh)+(q.item==='cargoTray'?0:.08);
     }
-    if(q.angle)matrix.makeRotationY(q.angle);
-    else matrix.makeScale(q.scale,q.scale,q.scale);
+    matrix.makeRotationY(q.angle||0);
+    if(q.scale!=null)matrix.scale(shrink.setScalar(q.scale));
     matrix.setPosition(q.x/tile,h+.009,q.y/tile);
     write(batch(q.item));
   }
