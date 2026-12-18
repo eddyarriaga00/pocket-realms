@@ -23,6 +23,7 @@ import { coastLights } from './coast.js';
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
+import { reach } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -1453,6 +1454,7 @@ export async function createR3D(G) {
     (clearing.visible?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0),inShot,WL+.04,car=>props.get(car));
   const outfit=accessories(),sport=sports(scene,G,TS,gy,camera);
   api.playBall=sport.launch;
+  const barEnd=new T.Vector3(),barHub=new T.Vector3(),barAxis=new T.Vector3(),barPole=new T.Vector3(),barTurn=new T.Quaternion();
   const tollPose={work:'firstToll'};
   const rainPose={work:'rainshade'};
   function gearDraw(me,gr) {
@@ -2539,7 +2541,7 @@ export async function createR3D(G) {
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.alt || 0), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 0.78 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); r.rotation.set(st.down ? -Math.PI / 2 : c.lean + (st.pitch || 0) + c.tilt, c.yaw, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS;
-    animate(c.ch, dt, { keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, dt, { keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
@@ -2762,11 +2764,23 @@ export async function createR3D(G) {
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
     const firstToll=atBell&&opening.line===2;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard,
+      listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&P.car.bike),
       chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? 0.82 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn || !!P.sit || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? 0.18 : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.97 : 1.42) * PS : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    // On the bike both hands go to the bar ends, wherever the steering and the lean have put them.
+    if(me&&P.car&&P.car.bike&&drv&&drv.bike){
+      const fork=drv.m.userData.fork;
+      drv.m.updateWorldMatrix(true,true);
+      me.ch.root.updateWorldMatrix(true,false);
+      const leftward=barAxis.set(1,0,0).applyQuaternion(me.ch.root.getWorldQuaternion(barTurn));
+      for(const end of [-1,1]){
+        barEnd.set(end*.3,.06,-.06).applyMatrix4(fork.matrixWorld);
+        const side=barHub.setFromMatrixPosition(fork.matrixWorld).sub(barEnd).dot(leftward)<0?'L':'R';
+        reach(me.ch,side,barEnd,1,barPole.set(side==='L'?.5:-.5,-.8,-.3).applyQuaternion(barTurn));
+      }
+    }
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
       roomFx?.g.userData.rindTick?.(carryPeel&&me?.ch.bones['DEF-handL']);

@@ -1125,12 +1125,12 @@ export function animate(ch, dt, st = {}) {
     if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
     // Fingers close on whatever the hand holds and hang loose when it is empty.
     // Story work closes the hand that holds the tool: a lantern ring, a bell line, a ladle, a pen.
-    const held = ch.workBlend > .3 && HOLDS[ch.task], holdR = held && held[0] === 'R' ? held[1] : 0, holdL = held && held[0] === 'L' ? held[1] : 0;
-    fist(ch, 'R', melee ? 1 : sw && ch.wep !== 'fist' ? .8 : ch.punchT > 0 ? .9 : holdR || .24, melee ? 1 : holdR || .5);
+    const held = ch.workBlend > .3 && HOLDS[ch.task], holdR = st.grip ? .9 : held && held[0] === 'R' ? held[1] : 0, holdL = st.grip ? .9 : held && held[0] === 'L' ? held[1] : 0;
+    fist(ch, 'R', melee && !st.grip ? 1 : sw && ch.wep !== 'fist' && !st.grip ? .8 : ch.punchT > 0 ? .9 : holdR || .24, melee ? 1 : holdR || .5);
     fist(ch, 'L', ch.punchT > 0 ? .9 : st.aim ? .6 : holdL || .24, holdL || .5);
     /* a dash folds the body forward before the blade settles */
     ch.dashW = (ch.dashW || 0) + ((st.dash ? 1 : 0) - (ch.dashW || 0)) * Math.min(1, dt * 16); if (ch.dashW > .02) dashPose(ch, ch.dashW);
-    if (melee && ch.dashW < .5) carryPose(ch, dt, sp, st.aim || st.cast || st.dance || st.crouch || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
+    if (melee && ch.dashW < .5) carryPose(ch, dt, sp, st.grip || st.aim || st.cast || st.dance || st.crouch || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
   }
   // a gun held up: the right arm points straight ahead, two-handed guns bring the left hand to the barrel, and a shot kicks both up a touch
   const aimW = ch.aimW = (ch.aimW || 0) + ((st.aim ? 1 : 0) - (ch.aimW || 0)) * Math.min(1, dt * 14);

@@ -1,6 +1,6 @@
 # Animation
 
-How characters move, and where to change it. Current as of v2.37.1.
+How characters move, and where to change it. Current as of v2.37.2.
 
 ## The rig
 
@@ -64,6 +64,8 @@ turns and bows, how far the hips travel, and where the off hand goes. From those
 A cut started while the last is still on screen begins from that pose. The strike lands inside `dur`; follow-through
 and recovery run to `dur × 1.9`.
 
+**Riding.** With `state.grip` set both fists close, and `world3d.js` solves each wrist to a bar end on the bike's fork after the rider is posed, so the hands follow the steering and the lean.
+
 **Story work.** `HOLDS` in `character.js` lists which hand closes for each chore (lantern, bell line, ladle, pen and
 so on). Add a line there when a new chore holds a tool.
 
@@ -86,5 +88,5 @@ after any change to posing.
 
 ## Known gaps
 
-- No hands on the steering wheel or handlebars.
+- Riders hold the motorbike's bar ends, but there are no hands on a car's wheel, the jet ski or the skiff.
 - At twelve, the off hand falls a little short of a long gun's fore-end.

@@ -8,7 +8,7 @@ place at Aetheris, then step into an open city. Nothing is for sale.**
 **▶ Play:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Front page:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Now: v2.37.1 · Eclipse.** Every new character begins with **Eclipse**, a playable 3D opening that follows one child
+> **Now: v2.37.2 · Eclipse.** Every new character begins with **Eclipse**, a playable 3D opening that follows one child
 > from twelve to eighteen: the cottage and Elias, the oath sword, three winters, the Arlen family, and the scholarship
 > exam at the college gates. After admission the city opens, with travel, building, the phone and its apps, vehicles,
 > jobs and the wider questline. Other players are simulated for now.

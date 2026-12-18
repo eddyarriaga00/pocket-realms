@@ -14,7 +14,7 @@
 
 | Version | Name |
 |---|---|
-| 2.37 | Eclipse · Steel in hand, then 2.37.1 · Both hands |
+| 2.37 | Eclipse · Steel in hand, then 2.37.1 · Both hands and 2.37.2 · Hands on the bars |
 | 2.36 | Eclipse · The road home |
 | 2.35 | Eclipse · The measuring thread |
 | 2.34 | Eclipse · Six silhouettes |
@@ -30,7 +30,7 @@ Every release is listed with its notes in [`updates.json`](../updates.json), whi
 
 ### Next for animation
 
-Hands on the steering wheel and handlebars, a use for `Jump_Start` and `Crouch_Fwd_Loop`, and a brace for the off hand when a child shoulders a long gun.
+Hands on a car's wheel and the jet ski, a use for `Jump_Start` and `Crouch_Fwd_Loop`, and a brace for the off hand when a child shoulders a long gun.
 
 ## Early milestones
 
