@@ -24,6 +24,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   for(let i=0;i<4;i++)await p.locator('#forestScene button').first().tap();
   await p.waitForTimeout(1500);await shot('road');await move(442.35,210.8);await shot('iven');
   await speak('Iven');await shot('seals');
+  await p.tap('#keeperBook [aria-expanded=false]');await shot('watchman');
+  assert.ok(await p.evaluate(()=>{
+    const knight=__r3.scene.getObjectByName('Sir Iven');
+    return knight?.visible && knight.getObjectByProperty('isSkinnedMesh',true) &&
+      knight.getObjectByProperty('isSkinnedMesh',true).layers.isEnabled(3) &&
+      !__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(3) &&
+      document.getElementById('keeperBook').dataset.watch==='full';
+  }));
+  await p.tap('#keeperBook [aria-expanded=true]');
   const seal=i=>p.locator('.seals button').nth(i).tap();
   await p.tap('#keeperBook footer button:last-child');
   assert.match(await p.innerText('#keeperBook [role=status]'),/1 of 3/);
@@ -73,7 +82,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   });
   await p.waitForFunction(()=>document.querySelector('#bUse').ariaLabel.includes('Fetch'));
   await p.tap('#bUse');assert.equal(await p.evaluate(()=>__game.P.stats.searched),before+1);
-  for(const name of ['quill.glb','iven.glb','lichen.webp','flags.webp','oak.webp','ashlar.webp','slate.webp','lime.webp'])assert.ok(loaded.has(name),name);
+  for(const name of ['quill.glb','knight.glb','lichen.webp','flags.webp','oak.webp','ashlar.webp','slate.webp','lime.webp'])assert.ok(loaded.has(name),name);
   assert.deepEqual(errors,[]);
   console.log('Keepers passed',loaded.size);
  }finally{await b.close()}

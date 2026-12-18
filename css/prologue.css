@@ -274,3 +274,23 @@ body.r3d #start.eclipse #landing #chapter{padding:0;background:none;color:#edc78
   #start.eclipse #landing .launch{margin-top:10px}
   #start.eclipse #landing .vista{min-height:20px}
 }
+
+/* In-person oaths share the world camera. Journal rubbings stay full page. */
+body:has(#keeperBook[data-watch][open]) :is(#hud,#ui){visibility:hidden}
+#keeperBook[data-watch]{inset:auto 0 max(8px,var(--sb));width:min(96vw,426px);max-height:55dvh;padding:12px;background:#101522f7}
+#keeperBook[data-watch]::backdrop{background:linear-gradient(transparent 33%,#080913a1)}
+#keeperBook[data-watch] header button:not([aria-label]){width:auto;padding-inline:12px}
+#keeperBook[data-watch] h2{margin:0;font-size:23px}
+#keeperBook[data-watch] p{margin:6px 0}
+#keeperBook[data-watch=full]{width:max-content;background:#101522db;padding:4px 10px}
+#keeperBook[data-watch=full]>:not(header),#keeperBook[data-watch=full] header small{display:none}
+#keeperBook[data-watch=full]::backdrop{background:none}
+#keeperBook[data-watch] header button{font-size:14px;flex:none}
+#keeperBook[data-watch] header [aria-label]{font-size:21px}
+@media(max-height:700px){
+  #keeperBook[data-watch=talk]{max-height:65dvh;padding:8px 10px;font-size:14px;line-height:1.22}
+  #keeperBook[data-watch] header small{font-size:10px}
+  #keeperBook[data-watch] h2{font-size:19px}
+  #keeperBook[data-watch] .seals svg{width:23px;height:23px;margin:2px auto}
+  #keeperBook[data-watch] p[role=status]{font-size:13px}
+}

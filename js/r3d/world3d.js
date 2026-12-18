@@ -1,5 +1,6 @@
 import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
+import {keepers as roadside} from '../eclipse/keepers.js';
 import {termCast} from '../eclipse/term.js';
 import {makeRegister,mountMeasure} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
@@ -2704,7 +2705,7 @@ export async function createR3D(G) {
     const heroX=vault?F.x+((room.x+10)*TS-F.x)*over:F.x;
     const heroY=vault?F.y+((room.y+.38)*TS-F.y)*over:F.y;
     const me = person(P, pl, heroX, heroY, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      hide:!!G.inspect,listening:listening||!!speaker, skating:rideBoard,
+      hide:!!G.inspect||!!G.watchman,listening:listening||!!speaker, skating:rideBoard,
       alt:vault?.83*over+.19*Math.sin(vault*Math.PI):0,
       pitch:vault?-.33*Math.sin(vault*Math.PI):0,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -3486,7 +3487,27 @@ export async function createR3D(G) {
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
-  let register,measure;
+  let register,measure,watchBackdrop;
+  // A neutral sweep behind the live rig. Draw it at the far plane on
+  // the portrait layer so grass and navigation marks never cover the face.
+  function watchStudio(){
+    const bg=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+      depthWrite:false,
+      vertexShader:`varying vec2 st;
+        void main(){st=uv;gl_Position=vec4(position.xy,1.,1.);}`,
+      fragmentShader:`varying vec2 st;
+        void main(){
+          float light=1.-smoothstep(.06,.77,length((st-vec2(.59,.44))*vec2(.83,1.)));
+          vec3 tone=mix(vec3(.026,.022,.025),vec3(.108,.091,.084),light);
+          float shadow=length((st-vec2(.5,.128))*vec2(1.,9.));
+          tone*=1.-.43*(1.-smoothstep(.02,.46,shadow));
+          gl_FragColor=vec4(tone,1.);
+        }`
+    }));
+    bg.frustumCulled=false;bg.layers.set(3);scene.add(bg);
+    for(const lamp of [hemi,sun,...lamps])lamp.layers.enable(3);
+    return bg;
+  }
   let framedHero,framedSpeaker;
   function frameRig(previous,next){
     if(previous===next)return next;
@@ -3693,6 +3714,14 @@ export async function createR3D(G) {
     // Frame the actual prop above the decision panel. Do not write to
     // the orbit rig, so closing the view restores the player's heading.
     const inspect=G.inspect;
+    if(G.watchman){
+      const {x,z}=roadside.iven,y=gy(x*TS,z*TS);
+      const full=G.watchman==='full';
+      const depth=full?3.34:2.78;
+      camera.zoom=2.31*Math.min(1,camera.aspect/.43);camera.updateProjectionMatrix();
+      camera.position.set(x,y+(full?.57:.98),z+depth);
+      look=talkAim.set(x,y+(full?.606:.791),z);
+    }
     if(inspect){
       const snare=inspect==='snare';
       const dialogue=document.getElementById('forestScene');
@@ -3942,10 +3971,23 @@ export async function createR3D(G) {
       framedHero=frameRig(framedHero,null);
       framedSpeaker=frameRig(framedSpeaker,null);
     }
+    if(G.watchman){
+      watchBackdrop??=watchStudio();
+      camera.layers.set(3);
+      hemi.color.set(0xfff8ed);hemi.groundColor.set(0xc9bfc5);
+      hemi.intensity=1.58;sun.intensity=.72;
+      for(const light of lamps)light.intensity=0;
+      const {x,z}=roadside.iven,y=gy(x*TS,z*TS);
+      lamps[0].position.set(x+1.25,y+2.48,z+1.36);
+      lamps[0].color.set(0xffede0);lamps[0].intensity=5.3;lamps[0].distance=6;
+      lamps[1].position.set(x-1.14,y+1.7,z-.81);
+      lamps[1].color.set(0xffede2);lamps[1].intensity=3.75;lamps[1].distance=5;
+    }
     try{
       if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
     }finally{
       camera.layers.mask=mask;
+      if(G.watchman){camera.zoom=1;camera.updateProjectionMatrix()}
       if(register)register.visible=false;
     }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls

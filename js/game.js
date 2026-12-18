@@ -723,7 +723,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-let keeperOpen=false;
+let keeperOpen=false,lastWatch=false;
 const overlayOpen = () => keeperOpen || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
@@ -2330,13 +2330,13 @@ function useAction() {
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
   return { k: 'Eat' };
 }
-function openKeeper(id){
+function openKeeper(id,inPerson=false){
   if(keeperOpen)return;
   releaseControls();keeperOpen=true;paused=true;
   meetKeeper(id,P.stats.lostForest,save,sfx,()=>{
     keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
     save(true);useMoreT=0;renderUsePrompt();renderQuest();renderJournal();
-  });
+  },inPerson);
 }
 function use(a0) {
   if (P.dead) return;
@@ -2382,7 +2382,7 @@ function use(a0) {
   }
   if(a.keeper){
     if(keeperOpen||nearKeeper(P)!==a.keeper||G3.indoor)return;
-    openKeeper(a.keeper);
+    openKeeper(a.keeper,true);
     return;
   }
   if(a.forest){
@@ -7607,6 +7607,9 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  get watchman(){
+    return keeperOpen && r3?.scene.userData.watchReady && document.getElementById('keeperBook')?.dataset.watch;
+  },
   get inspect(){
     const f=P.stats.lostForest;
     if(!started||f?.edition!==1||f.line==null||f.step>1)return null;
@@ -7798,6 +7801,10 @@ function runFrame(now) {
     storyWarmAt=storyWarmAt?Infinity:now+600;
   }else storyWarmAt=0;
   const atlas = $('#map').classList.contains('open');
+  // The oath leaves the world visible. Render a new composition only
+  // when the player changes view, then sleep as for the other menus.
+  const watch=G3.watchman;
+  if(lastWatch!==watch){lastWatch=watch;qualityDirty=true}
   const covered = keeperOpen || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
   if (qualityDirty || !started || !paused || !covered) {
     coveredSince = 0;

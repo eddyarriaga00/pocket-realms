@@ -43,7 +43,7 @@ export function nextFlight(path,i){
   if(path.includes(i))return 'The wind has shifted. Undo a step or start again.';
   return '';
 }
-export function meetKeeper(id,f,save,sound,finish){
+export function meetKeeper(id,f,save,sound,finish,inPerson=false){
   const who=keepers[id],knight=id==='iven';
   const state=f[id]??=(knight?{dials:[0,0,0]}:{path:[0]});
   const d=document.createElement('dialog');
@@ -124,6 +124,17 @@ export function meetKeeper(id,f,save,sound,finish){
     button(bar,'Reset',()=>{state.path=[0];back()});
     button(bar,'Hint',()=>{status.textContent='Start with ink. Fly through the mill to the paper, then over the bridge to the seal.'});
     status.textContent='Tap adjacent squares. Collect all three items and reach Home.';
+  }
+  if(knight&&inPerson){
+    d.dataset.watch='talk';
+    const toggle=button(d.querySelector('header'),'View knight',()=>{
+      const full=d.dataset.watch==='talk';
+      d.dataset.watch=full?'full':'talk';
+      toggle.textContent=full?'Back to oath':'View knight';
+      toggle.setAttribute('aria-expanded',String(full));
+    });
+    toggle.setAttribute('aria-expanded','false');
+    d.querySelector('header small').after(toggle);
   }
   document.body.append(d);
   if(state.won)prize();else if(knight)seals();else flight();

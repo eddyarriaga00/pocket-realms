@@ -1,3 +1,5 @@
+import {makeCharacter,animate} from './character.js';
+import {armoryPose} from './knight.js';
 import {breach} from './breach.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -52,6 +54,37 @@ export function cast(scene,ground,glowTex){
   const figures=new Map(),loader=new GLTFLoader();
   let lastX,lastZ;
   function load(id){
+    if(id==='iven'){
+      // Reuse the resident adult rig. Fit the visor to the hand once in
+      // local space, before scaling or rotating the assembled watchman.
+      const ch=makeCharacter({avatar:1,age:18,sword:false,relation:'Iven'},false,true);
+      if(ch.mantle&&ch.helmet){
+        ch.t=0;
+        for(let i=0;i<4;i++)animate(ch,.2,{speed:0});
+        armoryPose(ch);
+        const root=ch.root,head=ch.bones['DEF-head'],spine=ch.bones['DEF-spine003'];
+        // Ground each boot on the portrait sweep. These share one
+        // geometry and use the renderer's existing radial falloff.
+        const sole=new T.PlaneGeometry(.54,.59).rotateX(-Math.PI/2);
+        const ink=new T.MeshBasicMaterial({map:glowTex,color:0x100c10,transparent:true,opacity:.84,depthWrite:false});
+        for(const foot of ['DEF-footL','DEF-footR']){
+          const contact=new T.Mesh(sole,ink);
+          ch.bones[foot].getWorldPosition(contact.position);
+          contact.position.y=.001;contact.position.z+=.046;
+          contact.layers.set(3);root.add(contact);
+        }
+        root.traverse(o=>o.layers.enable(3));
+        root.name='Sir Iven';root.visible=false;
+        root.scale.setScalar(.74);
+        root.rotation.y=-.34;
+        figures.set(id,{root,ch,head,spine,neck:head.quaternion.clone(),rest:spine.quaternion.clone()});
+        ch.mesh.frustumCulled=true;
+        scene.userData.watchReady=true;
+        scene.add(root);
+        return;
+      }
+      ch.dispose();
+    }
     const record={retry:Infinity};
     figures.set(id,record);
     loader.load(new URL('../../models/eclipse/'+id+'.glb',import.meta.url).href,({scene:root})=>{
@@ -76,6 +109,10 @@ export function cast(scene,ground,glowTex){
         geo.setAttribute('position',new T.Float32BufferAttribute(whiskers,3));
         bones.HareHead.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0xf6d2b7,transparent:true,opacity:.42})));
       }
+      if(id==='iven'){
+        root.traverse(o=>o.layers.enable(3));
+        scene.userData.watchReady=true;
+      }
       record.root=root;record.bones=bones;
       scene.add(root);
     },undefined,err=>{
@@ -83,9 +120,13 @@ export function cast(scene,ground,glowTex){
       console.warn('Chapter character unavailable',id,err);
     });
   }
-  function show(id,P,t,dt,gentle,following,flight){
-    const who=keepers[id],r=figures.get(id);
-    if(!r||r.retry<performance.now()){load(id);return}
+  function show(id,P,t,dt,gentle,following,flight,watch){
+    const who=keepers[id];
+    let r=figures.get(id);
+    if(!r||r.retry<performance.now()){
+      load(id);
+      r=figures.get(id);
+    }
     if(!r.root)return;
     const {root,bones:b}=r,px=P.x/16,pz=P.y/16;
     const reach=flight&&!gentle?Math.sin(Math.PI*(t-flight.at)/.85):0;
@@ -94,11 +135,22 @@ export function cast(scene,ground,glowTex){
     const dx=px-x,dz=pz-z,d=Math.hypot(dx,dz);
     if(d>19)return;
     root.visible=true;
-    const target=Math.atan2(dx,dz),toward=1-Math.exp(-6*dt);
+    const target=watch?-.31:Math.atan2(dx,dz),toward=watch?1:1-Math.exp(-6*dt);
     const turn=target-root.rotation.y;
     root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*toward;
     if(id==='iven'){
       root.position.set(x,ground(x*16,z*16),z);
+      if(r.ch){
+        const clock=gentle?0:t;
+        r.ch.mantle.x=clock;
+        r.ch.mantle.z=gentle?0:Math.max(0,1-Math.abs(t%4.9-2.3)*12);
+        r.spine.quaternion.copy(r.rest);
+        r.spine.rotateX(.012*Math.sin(clock*1.84));
+        r.head.quaternion.copy(r.neck);
+        r.head.rotateX((watch?0:.145)+.017*Math.sin(clock*1.84));
+        r.head.rotateY(.032*Math.sin(clock*.93));
+        return;
+      }
       root.scale.setScalar(.82);
       const breath=gentle?0:Math.sin(t*2.2);
       const welcome=1-T.MathUtils.smoothstep(d,1,3.2);
@@ -154,9 +206,9 @@ export function cast(scene,ground,glowTex){
     const id=visitor(f);
     if(id&&G.FLOOR===1){
       const {x,z}=keepers[id];
-      mark.visible=!f[id]?.won;
+      mark.visible=!G.watchman&&!f[id]?.won;
       mark.position.set(x,ground(x*16,z*16)+.087,z);
-      show(id,P,t,dt,gentle,false);
+      show(id,P,t,dt,gentle,false,null,G.watchman);
     }
     if(courier(f))show('quill',P,t,dt,gentle,true,G.quillFlight);
     else lastX=undefined;
