@@ -1,5 +1,7 @@
 # Research (December 2026)
 
+> **Status, December 2026 (v2.37).** Research for the first builds. The game-feel numbers and the online options are still the reference; the playtest audit describes the old 2D prototype.
+
 What the genre gets right and wrong, how to make a phone action game *feel* good, and how to put the "MMO" in it
 without a budget. Each section ends with **→ for us**: what changes in PocketRealms because of it.
 

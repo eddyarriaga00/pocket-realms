@@ -2,57 +2,68 @@
 
 <img src="icons/icon-192.png" alt="" width="96" align="right">
 
-**Survive the Hollow. A pixel survival MMO for your phone: one shared island, nights that bite, storm-blade combat,
-and nothing for sale.**
+**An anime action RPG for your phone, played in portrait. Grow up in the Lost Forest, take the keeper's oath, earn a
+place at Aetheris, then step into an open city. Nothing is for sale.**
 
-**▶ Play the prototype:** https://eddyarriaga00.github.io/pocket-realms/play.html
-**Concept board:** https://eddyarriaga00.github.io/pocket-realms/
+**▶ Play:** https://eddyarriaga00.github.io/pocket-realms/play.html
+**Front page:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Stage: v0.4 “Ashgrove”.** An anime-style virtual world you dive into: make your avatar, land on Floor 1 · Frostmere, and play the whole loop
-> with a guided questline: gather, hunt, cook, keep your fire fed, survive wolves and blizzards, level up into sword arts, and drive back the Hollow.
-> Then climb the Ascent Gate to **Floor 2 · Ashgrove**, a burnt wood over lava, and take on **the Cinder Stag**. Online play is simulated for now (5 sim players, plus every open tab shares the world). Real servers come
-> at milestone M3. See [docs/PLAN.md](docs/PLAN.md).
+> **Now: v2.37.1 · Eclipse.** Every new character begins with **Eclipse**, a playable 3D opening that follows one child
+> from twelve to eighteen: the cottage and Elias, the oath sword, three winters, the Arlen family, and the scholarship
+> exam at the college gates. After admission the city opens, with travel, building, the phone and its apps, vehicles,
+> jobs and the wider questline. Other players are simulated for now.
 
 A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocket-survival),
 [PocketSoccer](https://github.com/eddyarriaga00/pocket-soccer) and [PocketFall](https://github.com/eddyarriaga00/pocketfall).
 
 ## How to play
 
-| | Phone | Keyboard |
-|---|---|---|
-| Move | drag anywhere on the left | WASD / arrows |
-| Swing (hold) | ⚔ | Space / J |
-| Dash | DASH | Shift / K |
-| Sword arts on buttons 1–3 (pick which in MENU) | ➹ ✺ ✦ (Comet Thrust Lv 1, Gale Whirl Lv 3, Sixfold Rush Lv 5) | 1 2 3 (or U I O) |
-| Floor 2 arts: Flare Rise, Cross Ember | put them on a button in MENU → Sword arts | 4 5 |
-| Storm strike | ⚡ (when it glows) | Q / L |
-| Use: eat, cook, feed fire, ring bell, climb the gate | the gold button (its label changes) | E |
-| Bag, crafting, sword arts and feats | ☰ MENU | B / C |
-| Map | tap the minimap | M |
+Start a new character, pick one of six heroes, choose Standard or Hardcore, and follow the objective panel and the
+arrow. Tap the objective for its journal page; tap the minimap for the chart.
 
-Follow the quest panel and the **yellow arrow**. Keep a **campfire** fed with wood through the night; every third night
-the Hollow comes on its own, or ring the **Hollow Bell** next to the shrine. Beat the Hollow and the **Ascent Gate** beside the shrine opens to Floor 2. Add `?boss` to the address to jump straight into the boss fight, `?floor=2` to start in Ashgrove, or `?nodive` to skip the intro.
+| | Phone | Keyboard (rebind in Settings) |
+|---|---|---|
+| Move | drag the stick, bottom left | W A S D |
+| Look | drag anywhere else; pinch to zoom | V puts the camera behind you |
+| Attack | the big button, bottom right. Three taps make a combo: a cut from the shoulder, a backhand, a two-handed finisher. Hold to charge | Space / J |
+| Dash | » | Shift |
+| Jump | ↥ | X |
+| Action, talk, inspect | the labelled button that appears near things | E |
+| Burst | ⚡ when it glows | Q |
+| Red tonic | hotbar | H |
+| Backpack · Map · Phone | phone button, minimap | B · M · P |
+
+During the opening the phone holds settings and the backpack; travel, building and the city apps unlock at Aetheris.
 
 ## Docs
 
 | | |
 |---|---|
-| [PLAN.md](docs/PLAN.md) | Pillars, loop, survival, combat, world, MMO architecture, art, milestones, risks |
-| [RESEARCH.md](docs/RESEARCH.md) | Playtest audit, genre findings, game-feel numbers, sound, online options |
-| [ROADMAP.md](docs/ROADMAP.md) | Status, what's in each build, test steps, rollback |
+| [ECLIPSE.md](docs/ECLIPSE.md) | The Eclipse screenplay: cast, continuity and all sixteen scenes |
+| [LOST-FOREST.md](docs/LOST-FOREST.md) | How Eclipse plays in 3D: chapters, map, saves, difficulty, how to test it |
+| [ANIMATION.md](docs/ANIMATION.md) | The character rig, clips, hand and sword posing, the pose lab and its checks |
+| [RELAY.md](docs/RELAY.md) · [LANTERN-COAST.md](docs/LANTERN-COAST.md) · [WEATHER-AND-WAYFINDING.md](docs/WEATHER-AND-WAYFINDING.md) · [THE-FOURTH-NOTE.md](docs/THE-FOURTH-NOTE.md) · [CITY-SIGNALS.md](docs/CITY-SIGNALS.md) | Release notes for the 2.12–2.16 city updates |
+| [ROADMAP.md](docs/ROADMAP.md) | Where the game is now, release history, how to test and roll back |
+| [STORY.md](docs/STORY.md) · [PLAN.md](docs/PLAN.md) · [RESEARCH.md](docs/RESEARCH.md) · [MISSING.md](docs/MISSING.md) | Earlier design papers. Each opens with a note on what still holds |
 
 ## Run it locally
 
 ```
-python3 tools/serve.py        # http://localhost:48252/
+python3 tools/serve.py        # http://localhost:48252/  (caching off)
 ```
+
+Checks live in `tools/` and run against that server with Playwright, for example
+`node tools/poses.cjs http://127.0.0.1:48252` or `HERO=4 node tools/forest.cjs http://127.0.0.1:48252`.
+Most were written for WebKit; `tools/poses.cjs`, `tools/city.cjs` and `tools/opening-touch.cjs` run on Chromium.
 
 ## How it is built
 
 Plain JavaScript modules with no build step. The world is drawn in 3D with Three.js ([`js/r3d`](js/r3d)); the game
-rules live in [`js/game.js`](js/game.js). Item icons, portraits and the map are drawn in code in
-[`js/art.js`](js/art.js), and every sound and all the music are synthesised in [`js/audio.js`](js/audio.js); `tools/icons.py` makes the app icons. It's a PWA with a network-first service worker and is
-hosted on GitHub Pages from `main`.
+rules live in [`js/game.js`](js/game.js) and the Eclipse story in [`js/eclipse`](js/eclipse). Every character shares
+one skeleton and fourteen animation clips ([`models/eclipse/growth.glb`](models/eclipse)); hands, sword cuts and gun
+stances are posed in code on top of them ([`js/r3d/pose.js`](js/r3d/pose.js)). Story scenery is authored in Blender
+through `tools/realm/studio.py`. It's a PWA with a network-first service worker, hosted on GitHub Pages from `main`.
+Release notes are in [`updates.json`](updates.json) and the version line is in [`js/launch.js`](js/launch.js).
 
 The world, names and art are all its own and fictional.
 

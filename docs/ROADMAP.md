@@ -1,5 +1,41 @@
 # Roadmap
 
+## Where the game is now (v2.37, 18 December 2026)
+
+| Layer | State |
+|---|---|
+| **Eclipse opening** | Playable start to finish in 3D: the Lost Forest at twelve, the oath, ten optional winter quests, the rescue, the Arlen years at fifteen to seventeen, the scholarship at eighteen. Two rescue routes, Standard and Hardcore. See [LOST-FOREST.md](LOST-FOREST.md). |
+| **Aetheris** | The arrival is an illustrated sequence; Ilsa's first assignment hands over to the city. Playable college interiors are future work. |
+| **The city and beyond** | Open world with travel, building, phone apps, vehicles, jobs, weather and wayfinding, Relay roadside life and the Lantern Coast. |
+| **Characters** | Six hero wardrobes on one rig, ages 12 to 18, plus story meshes for the cast. Hands grip, the sword has a three-cut combo, long guns shoulder. See [ANIMATION.md](ANIMATION.md). |
+| **Online** | Simulated players only. Real servers remain the largest gap ([MISSING.md](MISSING.md) §1). |
+
+### Recent releases
+
+| Version | Name |
+|---|---|
+| 2.37 | Eclipse · Steel in hand, then 2.37.1 · Both hands |
+| 2.36 | Eclipse · The road home |
+| 2.35 | Eclipse · The measuring thread |
+| 2.34 | Eclipse · Six silhouettes |
+| 2.33 | Eclipse · First winter |
+| 2.32 | Eclipse · The last watch |
+| 2.31 | Eclipse · The Arlen years |
+| 2.30 | Eclipse · The Lost Forest |
+| 2.24–2.29 | First Light, Sakura Streets, Smoother City, Pocket Kit, Lighter loading, City light |
+| 2.17–2.23 | Safe Streets, Choose Your Hero, Field Notes, At Your Pace, Global Lounge, Behind the Wheel, Street Life |
+| 2.12–2.16 | City Signals, The Fourth Note, Weather & Wayfinding, The Lantern Coast, Relay |
+
+Every release is listed with its notes in [`updates.json`](../updates.json), which the in-game **What's new** reads.
+
+### Next for animation
+
+Hands on the steering wheel and handlebars, a use for `Jump_Start` and `Crouch_Fwd_Loop`, and a brace for the off hand when a child shoulders a long gun.
+
+## Early milestones
+
+The table and notes below are the original roadmap from the 0.x prototype, kept for history.
+
 | Milestone | Status | Version |
 |---|---|---|
 | **M0 · Prototype** | ✅ done | 0.1.0 |

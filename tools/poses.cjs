@@ -38,6 +38,8 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
         if(c.foreOf!==undefined&&c.look.arms){
           c.setWep('rifle');lab.step(i,{aim:2},.6);
           r.fore=at(B['DEF-handL']).distanceTo(at(c.foreOf,c.foreOf.userData.fore.x,c.foreOf.userData.fore.y,c.foreOf.userData.fore.z));
+          c.setWep('pistol');lab.step(i,{aim:1},.6);
+          r.cup=at(B['DEF-handL']).distanceTo(at(c.foreOf,c.foreOf.userData.fore.x,c.foreOf.userData.fore.y,c.foreOf.userData.fore.z));
           c.setWep('blade');lab.step(i,{},.4);
         }
         out.push(r);
@@ -56,6 +58,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
       }
       assert.ok(r.cuts[2].pommel<.12,'the off hand meets the pommel');
       if(r.fore!=null)assert.ok(r.fore<.1,'the off hand finds the fore-end');
+      if(r.cup!=null)assert.ok(r.cup<.1,'the off hand cups the pistol grip');
     }
   }finally{await b.close()}
 })();

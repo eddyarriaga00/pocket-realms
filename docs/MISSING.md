@@ -1,5 +1,7 @@
 # What PocketRealms is missing
 
+> **Status, December 2026 (v2.37).** This checklist was last walked at v0.36. Since then the game gained the Eclipse opening, six hero wardrobes that age from twelve to eighteen, walkable story interiors, weather, wayfinding and posed hands and sword combos. Section 1 is unchanged: there are still no real servers.
+
 A checklist against what players expect from MMORPGs such as World of Warcraft, Final Fantasy XIV, RuneScape and Albion.
 `[x]` is in the game, `[~]` is partly there, `[ ]` is missing. Updated 10 December 2026 (v0.36.0, 3D only, with towns, guild ranks, biomes, journal and save slots).
 

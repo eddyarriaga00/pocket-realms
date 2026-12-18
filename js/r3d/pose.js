@@ -195,7 +195,7 @@ export function carryPose(ch,dt,speed,calm){
 }
 // A long gun comes up to the shoulder: elbow bent and tucked, the stock
 // by the collarbone, the barrel level and the thumb side of the fist up.
-export function shoulderGun(ch,w,kick=0){
+export function shoulderGun(ch,w,kick=0,pistol=false){
   const B=ch.bones,up=B['DEF-upper_armR'],fo=B['DEF-forearmR'],ha=B['DEF-handR'];
   if(!up||!fo||!ha)return;
   ch.root.updateWorldMatrix(true,false);
@@ -203,12 +203,37 @@ export function shoulderGun(ch,w,kick=0){
   up.updateWorldMatrix(true,false);fo.updateWorldMatrix(false,false);ha.updateWorldMatrix(false,false);
   _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
   const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
-  _pw.set(.22,-.15+kick*.25,.36-kick*.3).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+  // A pistol is pushed out on the midline at eye level, both elbows a little bent.
+  if(pistol)_pw.set(.3,.06+kick*.3,.74-kick*.25);
+  else _pw.set(.22,-.15+kick*.25,.36-kick*.3);
+  _pw.multiplyScalar(arm).applyQuaternion(_root).add(_s);
   _ew.set(-.55,-.8,-.2).applyQuaternion(_root);
   reach(ch,'R',_pw,w,_ew);
   _b.set(0,kick,1).normalize();_a.set(-1,0,0);_c.crossVectors(_a,_b);
   _hq.setFromRotationMatrix(_m.makeBasis(_a,_b,_c)).premultiply(_root);
   turnHand(ch,'R',_hq,w);
+}
+// A dash: chest low over the leading knee, both arms swept back.
+export function dashPose(ch,w){
+  const B=ch.bones;
+  for(const n of ['DEF-spine001','DEF-spine002','DEF-spine003']){
+    const s=B[n];
+    if(s)s.quaternion.multiply(_q.setFromAxisAngle(X,.17*w));
+  }
+  const head=B['DEF-head'];
+  if(head)head.quaternion.multiply(_q.setFromAxisAngle(X,-.36*w));
+  ch.root.updateWorldMatrix(true,false);
+  ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  for(const side of ['L','R']){
+    const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+    if(!up||!fo||!ha)continue;
+    _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+    const arm=_s.distanceTo(_e)+_e.distanceTo(_h),out=side==='L'?1:-1;
+    _pw.set(out*.34,-.42,-.78).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    _ew.set(out*.5,.3,-.8).applyQuaternion(_root);
+    reach(ch,side,_pw,w,_ew);
+  }
 }
 // A long gun's fore-end, for the off hand.
 export function support(ch,point,w){

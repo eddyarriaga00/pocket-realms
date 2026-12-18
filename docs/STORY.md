@@ -1,5 +1,7 @@
 # The Long Dive
 
+> **Status, December 2026 (v2.37).** This is the earlier campaign. New characters now begin with **Eclipse** ([ECLIPSE.md](ECLIPSE.md), [LOST-FOREST.md](LOST-FOREST.md)) and reach the city through Aetheris and Ilsa's first assignment. Save slots made before Eclipse keep this campaign, and its quest IDs, counters and rewards are unchanged underneath.
+
 The story of PocketRealms, told in 50 chapters across five acts. Each chapter is a quest. All five acts, chapters 1–50, are in the game as of v0.12.0.
 
 ## The premise

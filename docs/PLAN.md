@@ -1,5 +1,7 @@
 # PocketRealms: the plan
 
+> **Status, December 2026 (v2.37).** Written for the 2D prototype. The pillars, the survival loop and the no-shop rule still hold. The game is now 3D and portrait-first, opens with the Eclipse story, and has a city layer this plan never described. For the present state read [ROADMAP.md](ROADMAP.md) and [LOST-FOREST.md](LOST-FOREST.md).
+
 > **Survive the Hollow.** A pixel survival MMO for your phone. Everyone washes up on the same frozen island. Gather by
 > day, keep a fire lit through the night, and band together when the Hollow comes out of the north.
 

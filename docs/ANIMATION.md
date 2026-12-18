@@ -1,0 +1,90 @@
+# Animation
+
+How characters move, and where to change it. Current as of v2.37.1.
+
+## The rig
+
+Every person in the game is a clone of one skeleton from `models/eclipse/growth.glb`: 53 Rigify deform bones
+(`DEF-hips`, three spine bones, neck, head, shoulder / upper arm / forearm / hand and a full set of fingers per side,
+thigh / shin / foot / toe). In code the dots are dropped, so `DEF-upper_arm.R` is `ch.bones['DEF-upper_armR']`.
+
+- Bones run along their local **+Y**. For both hands **+Z** is the thumb side. The back of the right hand is +X; the back of the left is −X.
+- Fingers curl about their own local **+X** on both hands. Thumbs mirror.
+- The actor's frame: **+Z ahead, +Y up, +X to their left**. The right hand lives at −X.
+- Six hero wardrobes (`avatar` 1–6) and the story meshes are fitted to this rig in `js/r3d/knight.js`. Ages 12, 15, 16, 17 and 18 scale the limbs, head and palms in `makeCharacter`. `knight.glb` carries geometry only.
+
+## Clips
+
+`Idle_Loop`, `Idle_Talking_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Jump_Loop`, `Jump_Start`, `Jump_Land`,
+`Crouch_Idle_Loop`, `Crouch_Fwd_Loop`, `Dance_Loop`, `Punch_Jab`, `Hit_Chest`, `Spell_Simple_Shoot`.
+
+No clip keys the fingers, so a finger pose stays until code changes it. `Jump_Start` and `Crouch_Fwd_Loop` are not used yet.
+
+Clips are bound lazily: a passer-by binds only what it plays. `tools/stride.cjs` holds that, and that walk, jog and
+sprint stay locked to one stride phase.
+
+## One frame, in order
+
+`animate(ch, dt, state)` in `js/r3d/character.js`:
+
+1. Pick and blend the locomotion clips from `state.speed`; sample the jump by its real arc.
+2. One-shot overlays: a jab (`punch`), a landing or a flinch (`react`, `flinch`). A landing plays by itself when `state.air` ends after a real fall.
+3. `mixer.update`.
+4. Layers over the clip, each aimed in the actor's frame: head and gaze, seated legs, story work (`state.chore`), skating arms, then weapons.
+5. Cloth, mouth, eyes and blink.
+
+`person()` in `js/r3d/world3d.js` owns the root: position, facing, and the lean into turns and starts (`c.bank`, `c.tilt`). The rig pivots at the soles.
+
+## Hands and weapons — `js/r3d/pose.js`
+
+| Function | What it does |
+|---|---|
+| `fist(ch, side, k, thumb)` | Curl one hand, 0 open to 1 closed. Only writes when the value changes. |
+| `reach(ch, side, point, w, pole)` | Two-bone solve: put a wrist on a world point, elbow toward `pole`. |
+| `plant(ch, side, point, w, pole)` | The same for an ankle. |
+| `turnHand(ch, side, quat, w)` | Give a hand a world orientation and let the forearm take most of the roll. |
+| `startCut` / `cutPose` | The sword combo. |
+| `carryPose` | Blade low at a walk, trailing on a sprint. |
+| `shoulderGun` / `support` | Long gun to the shoulder, or a pistol pushed out on the midline; off hand to the fore-end or under the grip. |
+| `dashPose` | Chest low and both arms swept back while `state.dash` is set. |
+
+**Grip.** A blade, bat or staff sits at `hiltLocal` with rotation `HILT`: the grip crosses the palm, the blade leaves
+by the thumb and leans toward the knuckles. Guns keep the frame their models were built in (`palmLocal`, in
+`grip.js`), and turn over in the fist when shouldered.
+
+**The combo.** `swing(ch, dur, dir, cut)` starts cut 0, 1 or 2; the game passes `P.combo`. Each cut is a short list of
+keys in `CUTS`: where the wrist is from the right shoulder in arm lengths, where the blade points, how far the chest
+turns and bows, how far the hips travel, and where the off hand goes. From those, each frame:
+
+1. hips sink and shift, and both feet are planted back where they were (standing only; on the run the stride keeps the legs);
+2. the three spine bones share the turn and the bow, and the head counters it;
+3. the right wrist is solved to its point, then the hand is turned so the blade lies on its line, with a roll so the edge leads;
+4. the off hand goes out for balance, or onto the pommel when the cut is marked `two`.
+
+A cut started while the last is still on screen begins from that pose. The strike lands inside `dur`; follow-through
+and recovery run to `dur × 1.9`.
+
+**Story work.** `HOLDS` in `character.js` lists which hand closes for each chore (lantern, bell line, ladle, pen and
+so on). Add a line there when a new chore holds a tool.
+
+## The pose lab
+
+`tools/anim-lab.html` is a still stage. Nothing moves on its own:
+
+```
+tools/anim-lab.html?cast=a1,a3@12,hero      a<avatar>[@age], or hero / girl / plain for the older toon looks
+lab.step(i, state, seconds, hz)             advance character i
+lab.CH.swing(lab.chars[0], .3, 1, 2)        start the finisher
+lab.cam(x, y, z, tx, ty, tz); lab.render()
+lab.bone(i, 'DEF-handR')                    world position
+```
+
+`node tools/poses.cjs <base url>` drives it on Chromium and checks that fingers wrap the grip, an empty hand hangs
+open, each cut sweeps an arc with the feet planted and hands back cleanly, the off hand meets the pommel, and the off
+hand finds a rifle's fore-end. Run it with `tools/stride.cjs`, `tools/sword-clearance.cjs` and `tools/kit-clearance.cjs`
+after any change to posing.
+
+## Known gaps
+
+- No hands on the steering wheel or handlebars.
+- At twelve, the off hand falls a little short of a long gun's fore-end.
