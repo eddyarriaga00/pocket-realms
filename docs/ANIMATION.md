@@ -128,4 +128,6 @@ progress.
 - `st.back` runs the walk, jog and sprint strides in reverse. `person()` sets
   it when someone moves against the way they face, with hysteresis.
 - A melee weapon is sheathed on any ride; guns stay in hand.
-- Still open: the cart has no wheel to hold, and `Crouch_Fwd_Loop` is unused.
+- The cart (2.39.3) has a wheel on a raked column; its driver uses the
+  seated pose on the bench with both hands on the rim.
+- Still open: `Crouch_Fwd_Loop` is unused (there is no sneak).

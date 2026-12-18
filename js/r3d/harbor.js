@@ -18,6 +18,9 @@ export function makeRide(type) {
     box(ink,0,.56,-.34,.9,.15,.43);
     box(ivory,0,.77,-.55,.92,.41,.1);
     box(ink,0,.77,.35,.36,.045,.27,-.48);
+    /* a wheel on a raked column, within the driver's reach */
+    box(steel,0,.83,.2,.035,.035,.3,-.62);
+    part(new T.TorusGeometry(.12,.022,6,16).rotateX(-.62),ink,0,.92,.08);
     for(const s of [-1,1]){
       for(const end of [-1,1]){
         box(ink,s*.45,.99,end*.57,.04,1.01,.04);
@@ -68,6 +71,7 @@ export function makeRide(type) {
   }
   const m=new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true}));
   parts.forEach(g=>g.dispose());
+  if(type==='cart'){m.userData.bar=[m,.12,.92,.08];m.userData.seat=-.2}
   if(type==='skiff'){m.userData.tiller=new T.Vector3(-.24,.6,-.62);m.userData.seat=-.56}
   if(type==='plane'){
     const prop=new T.Mesh(new T.BoxGeometry(.09,1.36,.05),new T.MeshLambertMaterial({color:ink}));
