@@ -253,3 +253,9 @@ Monsters are to be drawn from Japanese yokai as Edo-period artists showed them, 
 - Nue: a hybrid of several animals (monkey face, tiger limbs, snake tail in the usual telling). A candidate boss.
 - Tsuchigumo (earth spider), jorogumo, gashadokuro: still to be looked up before modelling.
 - The Glassback and the Hunter are the story's own breach creatures and stay invented.
+
+## Witcher 3 mechanics: what is in and what is next
+
+In (2.54 to 2.61): stamina and focus; five seals standing for the five signs (Kaen/Igni, Kaze/Aard, Mamori/Quen, Kekkai/Yrden, Shizume/Axii); the Sight (hold the minimap or V) for witcher senses; a bestiary that opens on first kill and names each thing's weak seal and oil; blade oils; meditation; monster contracts with a marked lair and a purse; a horse you whistle for.
+
+Next: a notice board in the world to take contracts from, and a tracking stage (follow prints with the Sight) before the fight; potions with a toxicity bar, refilled by meditating; bombs; fast and strong attack as separate inputs; guard and counter; lock-on; adrenaline that builds as you land hits and powers stronger seals; timed dialogue choices; points of interest marked "?" on the map.

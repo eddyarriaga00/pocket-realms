@@ -1239,6 +1239,7 @@ function greatSpawn(kind, tx, ty, site) {
 function greatDown(e) {
   (P.stats.great ||= {})[e.site] = clock.day; tells = tells.filter(t => t.by !== e);
   banner('GREAT ENEMY FELLED', GREAT[e.kind].name.toUpperCase(), GREAT[e.kind].title, 'level', 3200); shake(0.6); give('coin', 30 + Math.floor(Math.random() * 20), e.x, e.y - 30); P.stam = 100; P.fp = 100;
+  if (P.stats.contract === e.site) { P.stats.contract = null; const pay = CONTRACTS[e.site][2]; give('coin', pay, e.x, e.y - 30); setTimeout(() => banner('CONTRACT FULFILLED', CONTRACTS[e.site][0].toUpperCase(), pay + ' coin paid', 'level', 3000), 3400); if (markOf()?.label?.startsWith('Contract')) setMark(null); }
 }
 function slamFx(x, y, r, col = '#ff3a6a') { shake(0.45); sfx('slam'); buzz(30); rings.push({ x, y, life: 0.5, max: 0.5, r, col }); burst(x, y - 4, '#cdbfae', 16, 80, 0.5, -30); }
 function greatHit(x, y, r, n, fx, fy) { if (Math.hypot(P.x - x, P.y - y) < r + 5 && !P.dead) { hurt(n, fx, fy); return true; } return false; }
@@ -1380,17 +1381,25 @@ const beastOf = e => e.great ? e.kind : e.hunter ? 'hunter' : e.kind;
 function beastLearn(e) { const k = beastOf(e); if (!BEAST[k] || !tires()) return; const b = (P.stats.beasts ||= {}); b[k] = (b[k] || 0) + 1; if (b[k] === 1) { banner('BESTIARY', BEAST[k].name, 'A new page. Open the journal to read it.', 'level', 2600); } }
 function oilK(e) { const o = P.oil; return o && BEAST[beastOf(e)]?.oil === o.kind ? 1.25 : 1; }
 function useOil(kind) { if (!OILS[kind]) return; P.oil = { kind, t: 240 }; sfx('craft'); toast(OILS[kind][0] + ' on the blade: a quarter more against its kind, for a while'); closeBestiary(); }
+/* Contracts, as a hunter takes them off a notice board: a name, a place, a price. Take one and the road is marked;
+   the thing is there when you arrive, and the purse is paid when it falls. */
+const CONTRACTS = [['The ogre in the north woods', 'Woodcutters will not go past the third marker. Something there throws whole trees.', 140], ['Glass on the east bank', 'The fishermen found their nets cut into ribbons and frozen stiff.', 180],
+  ['Something on the southern road', 'Two carts gone between the meadow and the forest edge. One wheel was found in a pine.', 140], ['The thing on the far shore', 'It walks the tideline at night. The sand where it has been rings like a bell.', 180]];
+function takeContract(i) { const [kind, x, y] = GREAT_SITES[i]; P.stats.contract = i; setMark({ x, y, label: 'Contract · ' + GREAT[kind].name }); sfx('book'); toast('Contract taken · ' + CONTRACTS[i][0]); closeBestiary(); save(); }
 function closeBestiary() { document.getElementById('bestiary')?.remove(); paused = false; resetTiming(); }
 function openBestiary() {
   if (document.getElementById('bestiary')) { closeBestiary(); return; }
   const known = P.stats.beasts || {}, d = document.createElement('div'); d.id = 'bestiary'; paused = true;
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   let h = '<header><h2>Bestiary</h2><button class="x" aria-label="Close">×</button></header><p class="lead">' + (P.oil ? esc(OILS[P.oil.kind][0]) + ' is on your blade.' : 'No oil on your blade.') + ' Meditate at the cottage steps to pass the hours and mend.</p><div class="list">';
+  h += '<h4>Notices</h4>'; CONTRACTS.forEach(([title, text, pay], i) => { const kind = GREAT_SITES[i][0], rest = (P.stats.great || {})[i], gone = rest !== undefined && clock.day < rest + 2, on = P.stats.contract === i;
+    h += '<article class="con' + (on ? ' on' : '') + '"><h3>' + esc(title) + ' <small>' + pay + ' coin</small></h3><p>' + esc(text) + '</p><p class="weak">' + (gone ? '<i>Quiet for now. The road is safe a day or two.</i>' : on ? '<i>Taken. The place is marked on your map.</i>' : '<button data-con="' + i + '">Take the contract</button>') + '</p></article>'; });
+  h += '<h4>What is known</h4>';
   for (const k in BEAST) { const b = BEAST[k], n = known[k] || 0, s = SEALS.find(q => q.id === b.seal);
     h += n ? '<article><h3>' + esc(b.name) + ' <small>felled ' + n + '</small></h3><p>' + esc(b.note) + '</p><p class="weak"><span style="--c:' + s.col + '">' + s.glyph + ' ' + s.name + '</span><button data-oil="' + b.oil + '">Apply ' + esc(OILS[b.oil][0].toLowerCase()) + '</button></p></article>'
       : '<article class="unk"><h3>？？？</h3><p>Nothing is written here yet.</p></article>'; }
   d.innerHTML = h + '</div>'; document.body.appendChild(d);
-  d.addEventListener('click', e => { const o = e.target.closest('[data-oil]'); if (o) useOil(o.dataset.oil); else if (e.target.closest('.x') || e.target === d) closeBestiary(); });
+  d.addEventListener('click', e => { const o = e.target.closest('[data-oil]'), c = e.target.closest('[data-con]'); if (o) useOil(o.dataset.oil); else if (c) takeContract(+c.dataset.con); else if (e.target.closest('.x') || e.target === d) closeBestiary(); });
 }
 /* Meditation: sit, let the hours go by, and rise mended with focus and stamina full. Not while anything hunts you. */
 function meditate() {

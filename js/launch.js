@@ -7,7 +7,7 @@ import { openAccount } from './pocket.js';
 import { FLOORS } from './floors.js';
 
 const $ = s => document.querySelector(s);
-const VERSION_LINE = 'PocketRealms v2.60.0';
+const VERSION_LINE = 'PocketRealms v2.61.0';
 const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
 /* a second copy of every save slot in IndexedDB (as Pocket City does). iPhones can clear a site's localStorage after a few
    weeks away; the copy brings the save back on the next launch. A slot you deleted yourself leaves a marker so it stays deleted */

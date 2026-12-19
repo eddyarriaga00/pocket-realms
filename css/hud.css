@@ -1726,6 +1726,8 @@ body.driving #bSeal,body.driving #bBeast,body.driving #bMed,body.chapcard #bSeal
 #bestiary .x{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff30;background:#ffffff10;color:#fff;font-size:22px}
 #bestiary .lead{font:13px/1.5 system-ui;opacity:.75;margin:0 0 12px}
 #bestiary article{border:1px solid #ffffff1c;border-left:3px solid #8b2f3f;background:#12131c;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+#bestiary h4{font:600 11px system-ui;letter-spacing:.2em;text-transform:uppercase;opacity:.55;margin:10px 0 8px}
+#bestiary article.con{border-left-color:#6b6f8a}#bestiary article.con.on{border-left-color:#ff6ad5}#bestiary i{opacity:.7;font-size:12px}
 #bestiary article.unk{opacity:.45;border-left-color:#444}
 #bestiary h3{font:600 16px/1.3 Georgia,serif;margin:0 0 4px}#bestiary h3 small{font:11px system-ui;opacity:.6;margin-left:6px}
 #bestiary p{font:13px/1.5 system-ui;margin:0 0 6px;opacity:.88}
