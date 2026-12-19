@@ -8,15 +8,34 @@ export const CHILD_BOUNDS=[428,132,481,312];
 const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
-  {kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The Lost Forest of Magic',age:7,hour:.655,at:DOOR,elias:[439.4,209.7]},
-  {kind:'walk',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Give',title:'Take Elias his boot',hint:'He is trimming the lamp down the road. Walk south from the cottage.',
-    lines:[['boots','The wayside lamp','You are seven when you first ask Elias why he locks the door every night but leaves a lamp burning by the road.'],
-      ['boots','Elias','“The lock is for the monsters. The lamp is for anyone running from them. Here, give me that boot.”']],
+  {kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The Lost Forest of Magic',age:7,hour:.6,at:DOOR,elias:[442.5,206.6]},
+  /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
+  {kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',title:'The seventh mark',hint:'Elias is waiting at the red post beside the road, just south of the cottage. Go and stand against it.',
+    say:[[1.5,'There you are. Come on, the light is going. Heels against the post.']],
+    lines:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.'],
+      ['measure','Elias','“Heels to the wood. Chin level. No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”'],
+      ['notches','The seventh mark','The knife bites. He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
+    choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
+    reply:{tall:['measure','Elias','“You are exactly as tall as you are. Everything that grows has a mark it will not pass. Trees. Men. Magic. I have not found yours yet.” He folds the knife. “Come. The lamp.”'],
+      why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Come. The lamp.”']}},
+  {kind:'walk',age:7,hour:.63,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',hint:'The sun is almost down. Follow Elias south to the wayside lamp where the path meets the old road.',
+    say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],
+    lines:[['lantern','The wayside lamp','The lamp stands where the cottage path meets the old road. Nobody uses the road. In seven years you have never seen a traveller on it. Elias trims the wick anyway.'],
+      ['boots','Elias','He looks down and sighs. “Your lace. Sit.” He kneels in the dust and ties your boot himself, the way he does everything: once, slowly, so it stays done.'],
+      ['boots','You','From up here you can see the grey crown of his head. “You bolt the door every night,” you say. “Two bolts. Then you leave a light out here where anything can see it.”'],
+      ['boots','Elias','“The lock is for the monsters. The lamp is for anyone running from them.”']],
     choices:[['far','“Nobody ever comes this far.”'],['why','“Then why lock the door at all?”']],key:'lamp',
-    reply:{far:['boots','Elias','“Your mother did.”'],why:['boots','Elias','“Because the ones who knock are not the ones I worry about. And someone did come this far. Your mother.”']}},
-  {kind:'game',game:'flint',age:7,hour:.665,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Stand by the lamp. Strike the flint when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home.'},
-  {kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',title:'Walk home with Elias',hint:'Follow his lantern up the road to the cottage.'},
-  {kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,verb:'Sit down',title:'The kitchen table',hint:'Elias clears a space between the bowls. Sit down with him.'},
+    reply:{far:['lantern','Elias','“Someone did. Once.” He pulls the knot tight and does not look up. “Your mother.”'],
+      why:['lantern','Elias','“A lock only has to be wrong once. A lamp only has to be right once.” He pulls the knot tight. “It was. Your mother saw it.”']}},
+  {kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Elias holds out the flint and steel. Tonight you light it. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
+  {kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',title:'Walk home with Elias',hint:'Follow his lantern back up the path to the cottage.',
+    say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[9,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
+    lines:[['door','The cottage door','Two bolts, top and bottom. Elias lets you slide the lower one home. Above the lintel there is only a bent nail, waiting for something.'],
+      ['kitchen','Supper','Barley and onion soup, and the heel of yesterday’s bread. One candle. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you.']],
+    choices:[['tin','“What’s in the tin?”'],['mother','“You said my mother saw the lamp.”']],key:'tin',
+    reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his spoon. “Clear the table. I will show you why we keep the lamp.”'],
+      mother:['boots','Elias','“I did say that.” He turns his spoon over twice. “I have been deciding for seven years how to say the rest. Clear the table. I need the whole of it.”']}},
+  {kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,verb:'Sit down',title:'The kitchen table',hint:'Elias sweeps the crumbs aside and dusts the table with flour. Sit down with him.'},
   {kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
   {kind:'scene',age:7,hour:.93,asElias:1,at:EDGE,lines:[
     ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
@@ -91,16 +110,17 @@ function map(api,done){
   const svg=s.stage.querySelector('svg'),river=svg.querySelector('.fm-river');
   const marks=[[36,44],[96,95],[150,124],[214,160],[268,184]];let got=0,down=false;
   const at=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width*300,(e.clientY-r.top)/r.height*220]};
-  const trace=e=>{if(step||!down)return;const [x,y]=at(e);const m=marks[got];if(Math.hypot(x-m[0],y-m[1])<34){got++;river.style.strokeDashoffset=100-got/marks.length*100;if(got===marks.length){step=1;api.sfx('ui');svg.classList.add('lay');s.say('Two bridges. Lay a match where each one crossed.')}}};
+  const trace=e=>{if(step||!down)return;const [x,y]=at(e);const m=marks[got];if(Math.hypot(x-m[0],y-m[1])<34){got++;river.style.strokeDashoffset=100-got/marks.length*100;if(got===marks.length){step=1;api.sfx('ui');svg.classList.add('lay');s.say('That is the Aozora. It cuts the whole country in two. In my grandfather’s day there were two bridges over it. Lay a match where each one crossed.')}}};
   svg.addEventListener('pointerdown',e=>{down=true;trace(e)});svg.addEventListener('pointermove',trace);addEventListener('pointerup',()=>down=false,{once:false});
-  s.say('He dusts the table with flour. Draw the river with your finger, top to bottom.','The kitchen table');
+  s.say('“Before your mother, you need the river.” He dusts the table with flour. Draw the river with your finger, from the mountains at the top down to the sea.','The kitchen table');
   let laid=0;
   for(const g of svg.querySelectorAll('.fm-b'))g.addEventListener('click',()=>{
-    if(step===1&&!g.classList.contains('laid')){g.classList.add('laid');api.sfx('equip');if(++laid===2){step=2;svg.classList.add('named');s.say('This one led to a mine. The kings dug so deep they tore a hole between our world and another. We call a hole like that a breach. The miners burned their bridge behind them. Which one?')}}
+    if(step===1&&!g.classList.contains('laid')){g.classList.add('laid');api.sfx('equip');if(++laid===2){step=2;svg.classList.add('named');s.say('The northern bridge led to the kings’ mines. They dug so deep, and so greedily, that they tore a hole between our world and another. We call a hole like that a breach. When the first things climbed out, the miners ran, and burned their bridge behind them. Which one burned?')}}
     else if(step===2){
-      if(g.dataset.b==='mine'){g.classList.add('burnt');step=3;api.sfx('deny');s.say('The first war was against what climbed out. After the fire, everyone had to use the other bridge.');
-        s.btn('“Who owned it?”',()=>{s.clear();s.say('That question cost us the second war. For sixty winters, soldiers turned families away while the monsters caught up. When the fighting stopped, we made a law. Every road must carry a stranger home.');
-          s.btn('“Was my mother a stranger?”',()=>{s.clear();s.say('She was my oldest friend. She came here with your father on the night you were born.');s.btn('Listen',()=>{s.close();done()})})})}
+      if(g.dataset.b==='mine'){g.classList.add('burnt');step=3;api.sfx('deny');s.say('The first war was against what climbed out of the breach. We did not win it. We only stopped losing. And after the fire, every family on the wrong bank had one way left to cross.');
+        s.btn('“Who owned the last bridge?”',()=>{s.clear();s.say('That question was the second war. Sixty winters of it. Kings put soldiers on the last bridge and sold the crossing, and turned back whoever could not pay, while the monsters caught up with the queue. When it finally ended, the people who were left made one law and carved it at both ends. Every road must carry a stranger home.');
+          s.btn('“Were you in the war?”',()=>{s.clear();s.say('I was the king’s archmage. Elias Veyr, keeper of the last bridge. I held it shut for him for eleven of those winters, and I was very good at it.” He rubs the flour from his thumb. “Then one night I opened it. He called that treason. I have lived at the end of this road ever since.');
+            s.btn('“Was my mother a stranger?”',()=>{s.clear();s.say('She was my oldest friend. She stood beside me the night I opened the bridge. And seven years ago tonight she came up this road with your father, and with you. You were not yet a day old.');s.btn('Listen',()=>{s.close();done()})})})})}
       else{api.sfx('deny');s.say('No. That one still stands. It is the one everybody fought over.')}
     }
   });

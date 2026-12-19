@@ -7767,10 +7767,12 @@ function childScene(lines,choices,done,age){
   forestScene(page,()=>{paused=overlayOpen();resetTiming();releaseControls();done(page.result)},()=>{},{id:'child',lines,choices,action:'Continue'},P.look.avatar);
 }
 function childEnter(){
-  const f=P.stats.lostForest,c=f.child,b=CHILD[c.beat];
+  const f=P.stats.lostForest,c=f.child;
+  if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
+  const b=CHILD[c.beat];
   if(!b){childFinish();return}
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
-  c.i=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;dropHunter();
+  c.i=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
   CH.el=b.elias?{x:b.elias[0],y:b.elias[1]}:null;CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null;
   paused=false;resetTiming();save();
@@ -7838,6 +7840,7 @@ function childTick(dt){
   const b=childBeat();if(!b)return;
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
+  if(b.say){CH.t+=dt;const n=b.say[CH.sayI];if(n&&CH.t>=n[0]){chat('Elias',n[1]);CH.sayI++}} /* what Elias says on the way */
   /* Elias walks to a mark, or keeps a pace behind the child */
   if(CH.el){
     const to=b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo;

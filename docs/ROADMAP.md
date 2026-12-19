@@ -202,3 +202,11 @@ Every version is a commit on `main`. To roll back, revert the commit and push; P
 - `tools/studio.cjs` + `tools/studio-shots.cjs` stage each card (hero, cast by name, foes, hour, camera) through `__game.studio` and write `icons/eclipse/<id>.webp`. `OUT=dir` writes proofs only. Re-run one card with `node tools/studio.cjs <id>` while a server is on :48252.
 - Substitutions where the game has no model yet: the glassback is a shade, Mara is Elena with a lantern, Niko is Leo, the bus/letter/form/spoon/pear cards are location shots, interiors are shot outside the building.
 - Next: shoot the table cards inside the cottage rooms, give the hero an empty hand in child shots, a real glassback model.
+
+## 2.48.0: Chapter 1 script
+
+Chapter 1 is one evening, and it is the anniversary of the night the child arrived, which is why Elias tells the story tonight.
+Beats 0–5: card, the seventh mark (red post, white thread tied on the wrist), follow Elias to the lamp (boot lace, lock and lamp), light the lamp, walk home (bolts, bent nail, the tin on the shelf), the kitchen table.
+Seeds planted for later chapters: the marks are yearly (Ch4 "One More Mark"), the white thread on the wrist (Ch4), the bent nail and the bell in the tin (Ch3 bell above the door, Ch5 keepsake), the anatomy book (Ch3, Ch5), "everything that grows has a mark it will not pass" (Ch6 growth limit).
+Invented beyond the story document, to confirm with the author: Elias was the king's archmage who kept the last bridge shut for eleven winters, then opened it, and was exiled for it; the mother stood beside him that night; the river is called the Aozora; marks are cut on the arrival night.
+Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the beat is active. Saves from before 2.48 shift by one beat (`child.v`).
