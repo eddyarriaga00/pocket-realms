@@ -7907,7 +7907,7 @@ const G3 = {
   get streetPaused(){return paused || traveling || !started || P.dead;},
   get footBeat(){return WATCH.officers;},
   get trafficStop(){return !!WATCH.stop;},
-  get gentle(){return SET.calm || SET.reduceMotion;},
+  get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
   get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
   interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
