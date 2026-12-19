@@ -21,9 +21,8 @@ export const CHILD=[
       [440.2,229.5,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
       [441.3,219.2,'The bridge','The planks are grey and one is new. Elias replaced it in spring and would not let you carry the hammer. Under it the stream talks to itself all night; you can hear it from your bed.'],
       [440.4,215.2,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.']],
-    lines:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.'],
-      ['measure','Elias','“Heels to the wood. Chin level. No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”'],
-      ['notches','The seventh mark','The knife bites. He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
+    pre:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.']],mid:'mark',
+    lines:[['notches','The seventh mark','He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
     reply:{tall:['measure','Elias','“You are exactly as tall as you are. Everything that grows has a mark it will not pass. Trees. Men. Magic. I have not found yours yet.” He folds the knife. “Come. The lamp.”'],
       why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Come. The lamp.”']}},
@@ -96,6 +95,31 @@ function sheet(title,who){
   const clear=()=>d.querySelector('.cg-foot').replaceChildren();
   return {d,stage:d.querySelector('.cg-stage'),say,btn,clear,close:()=>d.remove()};
 }
+// The seventh mark: stand against the post and hold still while the knife comes down. You may try your toes. Once.
+function mark(api,done){
+  const s=sheet('The seventh mark','Elias');let k=0,held=false,toes=0,live=true,cut=false,last=performance.now(),slips=0;
+  const ys=[150,139,129,120,112,105],head=96;
+  s.stage.innerHTML='<svg class="mk" viewBox="10 0 230 190"><rect x="118" y="6" width="26" height="180" fill="#5a1d1a"/><rect x="118" y="6" width="5" height="180" fill="#742823"/><rect x="100" y="182" width="62" height="6" fill="#2a2019"/>'+
+    ys.map((y,i)=>'<path d="M118 '+y+'h14" stroke="#e9e3d8" stroke-width="2"/><text x="108" y="'+(y+3.5)+'" class="mk-n">'+(i+1)+'</text>').join('')+
+    '<path class="mk-new" d="M118 '+head+'h16" stroke="#fff" stroke-width="2.6" opacity="0"/><path class="mk-thread" d="M134 '+ys[5]+'V'+head+'" stroke="#fff" stroke-width="1.4" opacity="0"/>'+
+    '<g class="mk-kid"><circle cx="166" cy="'+(head+13)+'" r="12" fill="#cfc8bc"/><path d="M154 '+(head+27)+'q12 -7 24 0v61h-24z" fill="#3a2f45"/><path d="M158 '+(head+88)+'v-4h7v4zm10 0v-4h7v4z" fill="#1a1620"/></g>'+
+    '<g class="mk-knife"><path d="M60 0h58" stroke="#e9e3d8" stroke-width="1.6"/><path d="M60 -3l-16 3 16 3z" fill="#e9e3d8"/><rect x="26" y="-2.5" width="20" height="5" fill="#2a2019"/></g></svg><div class="cg-pips mk-bar"><u></u></div>';
+  const kid=s.stage.querySelector('.mk-kid'),knife=s.stage.querySelector('.mk-knife'),bar=s.stage.querySelector('.mk-bar u');
+  s.say('Heels to the wood. Chin level. Hold still until the knife is level with the top of your head.');
+  const draw=()=>{knife.setAttribute('transform','translate(0 '+(40+(head-(toes?7:0)-40)*Math.min(1,k))+')');kid.setAttribute('transform','translate('+(held||cut?0:Math.sin(performance.now()/170)*1.6)+' '+(toes?-7:0)+')');bar.style.cssText='display:block;width:'+Math.round(Math.min(1,k)*100)+'%;height:3px;background:#e9e3d8'};
+  const finish=()=>{cut=true;live=false;api.sfx('chop');s.stage.querySelector('.mk-new').setAttribute('opacity',1);s.stage.querySelector('.mk-thread').setAttribute('opacity',1);knife.setAttribute('opacity',.25);
+    s.say('The knife bites. “Seven.” He blows the dust out of the cut.');s.clear();s.btn('Continue',()=>{s.close();done()})};
+  (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(held&&!toes){k+=dt/2.1;if(k>=1){k=1;draw();finish();return}}else if(k>0&&!held)k=Math.max(0,k-dt*1.6);
+    draw();requestAnimationFrame(loop)})(last);
+  const hold=s.btn('Hold still',()=>{});hold.className='mk-hold';
+  const down=e=>{e.preventDefault();if(cut)return;if(toes){s.say('Heels. Down. I can wait longer than you can stand like that.');return}held=true;api.sfx('rustle')};
+  const up=()=>{if(!held||cut)return;held=false;if(k>.15&&k<1){slips++;api.sfx('deny');s.say(['You moved. Again. A crooked mark is a lie that lasts a year.','Still. Like a heron. You have watched herons.','Breathe out, then hold. That is all an archer does, too.'][Math.min(2,slips-1)])}};
+  hold.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  const tip=s.btn('Stand on your toes',()=>{if(cut)return;toes=1;k=0;held=false;api.sfx('ui');tip.remove();
+    s.say('“No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”');setTimeout(()=>{toes=0},2600)});
+  tip.className='mk-toes';
+}
 // Strike the flint as the ring closes on the wick. Three sparks.
 function flint(api,done){
   const s=sheet('Light the lamp','Elias');let hits=0,t=0,live=true,last=performance.now();
@@ -166,4 +190,4 @@ function measure(api,done){
     else{api.sfx('deny');s.say('Not yet. Guessing is how barns burn down.')}
   });
 }
-export const GAMES={flint,map,anatomy,measure};
+export const GAMES={flint,map,anatomy,measure,mark};

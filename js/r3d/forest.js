@@ -1164,6 +1164,9 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       if(!mesh.isMesh)return;
       mesh.castShadow=mesh.receiveShadow=true;
       const m=mesh.material;
+      /* lit paper, not yellow glass: windows and lamp panes glow the colour of a paper screen with a flame behind it; brass turns to worn copper */
+      if(m.name&&m.name.startsWith('ffad33')){m.color.setRGB(1,.78,.62);if(m.emissive)m.emissive.setRGB(.92,.5,.34)}
+      else if(m.name&&m.name.startsWith('edb24a'))m.color.setRGB(.5,.24,.15);
       finishSurface(mesh);
       if(!city&&m.map===swatch('slate'))snowcap(m,frost,1);
       if(name==='beacon'&&m.emissive?.getHex())scene.userData.lamp=m;

@@ -8131,7 +8131,11 @@ function childUse(){
     return;
   }
   if(b.snd)sfx(b.snd);
-  if(b.lines)childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,childNext,b.age);else childNext()},b.age);
+  const tell=()=>childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,childNext,b.age);else childNext()},b.age);
+  if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
+    P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
+    childScene(b.pre,null,()=>{releaseControls();paused=true;CHILD_GAMES[b.mid]({sfx},()=>{paused=overlayOpen();resetTiming();releaseControls();tell()})},b.age);
+  }else if(b.lines)tell();
   else childNext();
 }
 function childTick(dt){
