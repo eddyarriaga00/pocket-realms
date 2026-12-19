@@ -1,5 +1,16 @@
 # Roadmap
 
+## Direction (set by the owner, 19 December 2026)
+
+PocketRealms is a **medieval anime magic story game**. The opening (Lost Forest, Arlen years) leads to the main game: **Aetheris College of Magic**, and navigating college life in full: classes, exams, dorm, friends, rivals, money, the breach under the school.
+
+Working rules that follow from this:
+
+- One hero for the whole story. No swapping characters mid-game.
+- Spoken lines are subtitles at the foot of the screen (Witcher 3 / Elden Ring), never a corner log.
+- New work should fit a medieval magic world. Modern-city systems from the old game (cars, phones, guns, konbini) are legacy: do not extend them, and move them off the story path as college content replaces them.
+- Build first. Run the story and bug checks about once an hour, not on every change.
+
 ## Where the game is now (v2.37, 18 December 2026)
 
 | Layer | State |
