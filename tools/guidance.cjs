@@ -4,7 +4,9 @@ const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const engine=require('playwright')[process.env.BROWSER||'webkit'];
 const old=execFileSync('git',['show','167d956:js/r3d/world3d.js'],{encoding:'utf8'});
-const block=old.slice(old.indexOf('  // One instanced mesh for all ground arrows.'),old.indexOf('  const talkOffset'));
+const block=old.slice(old.indexOf('  // One instanced mesh for all ground arrows.'),old.indexOf('  const talkOffset'))
+  // The quest route was recoloured from amber to pink after that commit; geometry is what this compares.
+  .replace('0xffc343','0xff6ad5').replace('0xffe792','0xffb3ea');
 const reference=`import * as T from 'three';
 export function reference(scene,glowTex,gy,TS) {
  const api={}, G={started:true};
