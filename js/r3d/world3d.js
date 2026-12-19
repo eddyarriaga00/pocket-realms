@@ -23,7 +23,7 @@ import { coastLights } from './coast.js';
 import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
-import { reach, fist } from './pose.js';
+import { reach, fist, plant } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -2508,6 +2508,7 @@ export async function createR3D(G) {
     c.snapshot={...look};
     c.fieldCount=fields.length;
   }
+  const _fp={L:new T.Vector3(),R:new T.Vector3()}, _fk=new T.Vector3();
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c=chars.get(e);
     const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
@@ -2569,7 +2570,23 @@ export async function createR3D(G) {
     let gazeAt=st.look||null;
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
+       higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
+    { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch;
+      if(ok||F.off||F.L||F.R){
+        const B=c.ch.bones, base=r.position.y, ease=-Math.expm1(-14*dt), reach=.2*PS*height/.64;
+        let lo=0;
+        for(const s of 'LR'){ let d=0; if(ok){ const b=B['DEF-foot'+s]; b.updateWorldMatrix(true,false); _fp[s].setFromMatrixPosition(b.matrixWorld);
+            d=clamp(gy(_fp[s].x*TS,_fp[s].z*TS)+(sole?clearing.userData.soleHeight(_fp[s].x,_fp[s].z)||0:0)-base,-reach,reach); }
+          F[s]+=(d-F[s])*ease; if(Math.abs(F[s])<.0015&&!d)F[s]=0; }
+        lo=Math.min(F.L,F.R); F.off=lo;
+        if(ok&&(Math.abs(F.L)>.003||Math.abs(F.R)>.003)){
+          r.position.y=base+lo; _fk.set(Math.sin(c.yaw),.35,Math.cos(c.yaw));
+          for(const s of 'LR'){ const up=F[s]-lo; if(up>.004){ _fp[s].y+=lo+up; plant(c.ch,s,_fp[s],1,_fk); } }
+        }
+      } }
+    return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;

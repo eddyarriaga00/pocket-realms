@@ -146,6 +146,9 @@ const CUTS=[
       {u:1,   p:[.24,-.5,.62],  b:[.02,-.52,.85], tw:.1,bow:.46,dz:0.15,dy:0.15}]
   }
 ];
+/* Where the feet go for each cut, in leg lengths from where they stood: left x, left z, right x, right z
+   (x to the fighter's left, z ahead). */
+const STEPS=[[.05,.3,-.07,-.1],[.07,.22,-.09,-.16],[.05,.44,-.1,-.18]];
 const _k={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
 const ease=x=>x*x*(3-2*x);
 function sample(cut,u,out){
@@ -341,6 +344,13 @@ export function cutPose(ch,dt,speed=0,air=false){
     hips.position.copy(hips.parent.worldToLocal(_t));
     hips.quaternion.multiply(_q.setFromAxisAngle(Y,k.tw*stance*.3));
     hips.updateWorldMatrix(false,true);
+    /* Footwork. A cut is thrown off a fighter's base, not off feet side by side: the lead foot steps out toward the
+       target and the rear foot drops back and wide, deepest on the finisher. Each foot eases to its mark and lifts
+       a little while it travels, then both come home as the cut lets go. */
+    { const want=STEPS[ch.swingCut||0],S=(ch.stepAt||=[0,0,0,0]),e=1-Math.exp(-dt*20);let liftL=0,liftR=0;
+      for(let i=0;i<4;i++){const d=want[i]-S[i];S[i]+=d*e;if(i===1)liftL=Math.abs(d);if(i===3)liftR=Math.abs(d)}
+      _t.set(S[0],Math.min(.07,liftL*.45),S[1]).multiplyScalar(leg*stance).applyQuaternion(_root);_fl.add(_t);
+      _t.set(S[2],Math.min(.07,liftR*.45),S[3]).multiplyScalar(leg*stance).applyQuaternion(_root);_fr.add(_t); }
     _ew.set(.25,0,1).applyQuaternion(_root);plant(ch,'L',_fl,1,_ew);
     _ew.set(-.25,0,1).applyQuaternion(_root);plant(ch,'R',_fr,1,_ew);
     footL.parent.getWorldQuaternion(_q).invert().multiply(_ql);footL.quaternion.copy(_q);
@@ -417,7 +427,7 @@ export function startCut(ch,dur,cutIndex){
     const f=ch.swingFrom||={p:new T.Vector3(),b:new T.Vector3(),tw:0,bow:0,dz:0,dy:0};
     f.p.copy(at.p);f.b.copy(at.b);f.tw=at.tw;f.bow=at.bow;f.dz=at.dz;f.dy=at.dy;
     ch.swingLead=at.w;
-  }else{ch.swingFrom=null;ch.swingLead=0;ch.swingRoll=0;ch.swingTip=null}
+  }else{ch.swingFrom=null;ch.swingLead=0;ch.swingRoll=0;ch.swingTip=null;if(ch.stepAt)ch.stepAt.fill(0)}
   ch.swingT=ch.swingD=dur;
   ch.swingCut=((cutIndex%CUTS.length)+CUTS.length)%CUTS.length;
 }

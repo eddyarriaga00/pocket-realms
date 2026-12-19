@@ -872,6 +872,9 @@ function fixation(t,start,hold){
 }
 
 // pick the clips for a state and blend towards them. state: { speed (world units / s), air, crouch, talk, dance }
+/* The ground speed of each stride played at its own pace, in the units of `state.speed` (0.8 of a metre of rig per
+   second). Measured from the clips by tools/footing.cjs: the speed of a foot as it passes under the hips. */
+const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8};
 export function animate(ch, dt, st = {}) {
   // At most two ground clips contribute to a pose. Keep the blend local
   // without allocating a differently shaped target object for every actor.
@@ -909,9 +912,11 @@ export function animate(ch, dt, st = {}) {
   else if (st.crouch) base='Crouch_Idle_Loop';
   else if (st.dance) base='Dance_Loop';
   else if (sp < .25) { if (st.talk) base='Idle_Talking_Loop'; }
-  else if (sp < 2.2) { next='Walk_Loop'; blend=Math.min(1,sp/1.6); }
-  else if (sp < 5.2) { base='Walk_Loop'; next='Jog_Fwd_Loop'; blend=Math.min(1,(sp-2.2)/2); }
-  else { base='Jog_Fwd_Loop'; next='Sprint_Loop'; blend=Math.min(1,(sp-5.2)/2); }
+  /* Each gait covers the ground at its own pace (GAIT, below). Below a full walk the idle pose shortens the step,
+     and between gaits the two strides are mixed, so a planted foot always travels at the speed of the ground. */
+  else if (sp < 1.5) { next='Walk_Loop'; blend=Math.min(1,sp/GAIT.Walk_Loop); }
+  else if (sp < 5.2) { base='Walk_Loop'; next='Jog_Fwd_Loop'; blend=Math.min(1,(sp-1.5)/2.1); }
+  else { base='Jog_Fwd_Loop'; next='Sprint_Loop'; blend=Math.min(1,(sp-5.2)/1.6); }
   // Sample the airborne pose against the actual jump arc. The simulation
   // owns height and landing, including short automatic obstacle hops.
   const jumping=st.air && !st.cast && !st.crouch && !st.dance && action(ch, 'Jump_Loop');
@@ -955,9 +960,10 @@ export function animate(ch, dt, st = {}) {
   if (moving>.001) {
     const wd=TPL.clips.Walk_Loop?.duration || 1, jd=TPL.clips.Jog_Fwd_Loop?.duration || 1,
           sd=TPL.clips.Sprint_Loop?.duration || 1;
-    const rate=(walkW*Math.max(.6,Math.min(1.6,sp/1.5))/wd +
-                jogW*Math.max(.7,Math.min(1.5,sp/3.8))/jd +
-                sprintW*Math.max(.8,Math.min(1.45,sp/7))/sd)/moving;
+    /* how fast this mix of strides covers the ground when played at its own pace; idle in the mix shortens the step */
+    const still=ch.w.Idle_Loop || 0, pace=(walkW*GAIT.Walk_Loop+jogW*GAIT.Jog_Fwd_Loop+sprintW*GAIT.Sprint_Loop)/(moving+still);
+    const quick=Math.max(.72,Math.min(1.5,sp/Math.max(.05,pace)));
+    const rate=quick*(walkW/wd+jogW/jd+sprintW/sd)/moving;
     const phase=ch.stridePhase ?? (ch.t%1);
     /* backing away from what you face runs the same stride in reverse */
     const way=st.back ? -1 : 1;

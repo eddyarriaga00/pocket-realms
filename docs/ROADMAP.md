@@ -216,3 +216,9 @@ Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the
 - Each childhood beat names its cue (`cue:` in `childhood.js`, read by `storyCue`). New cues `lamp` (One Flame) and `wars` (Sixty Winters) are composed in `tools/eclipse-score.py`; `python3 tools/eclipse-score.py lamp wars` renders only those.
 - `f.child.lit` is set when the flint game is won; the wayside lamp glass, flame and light follow it while the childhood is active.
 - The music API account had no credits, so generated music was not used.
+
+## 2.50.0 – 2.51.0: bow, stride, footing
+
+- Hunting bow (`WEP.bow`): hold to draw, release to loose; arrows are real projectiles (`bowTick`) that stick in what they hit. The story allows only fist, sword and bow (`OF_THE_AGE`).
+- Stride matched to ground speed (`GAIT`), per-foot slope footing in `person()`, sword footwork (`STEPS`), a sharpening step in `post.js`. See `docs/ANIMATION.md`.
+- Still open: the story does not yet hand over the bow in a scene (Chapter 3 hunting lesson is the place); feet do not pitch to match a slope; modern legacy systems (cars, phone, shops) remain outside the Lost Forest.

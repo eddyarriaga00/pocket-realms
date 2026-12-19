@@ -12,7 +12,7 @@ export function createPost(R, lean) {
   tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const mat = (fs, u, vertexShader = VS) => new T.ShaderMaterial({ vertexShader, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
-  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, pd: { value: 0 }, tint: { value: new T.Color(1, 1, 1) }, sat: { value: 0 }, sp: { value: new T.Vector3() }, asp: { value: 1 } };
+  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, pd: { value: 0 }, tint: { value: new T.Color(1, 1, 1) }, sat: { value: 0 }, sp: { value: new T.Vector3() }, asp: { value: 1 }, sh: { value: lean ? 0 : 0.55 } };
   const mBright = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
     vec3 pre(vec2 o){ vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)), s = clamp(l - thr + 0.25, 0.0, 0.5); s = s * s / 0.5; return c * max(s, l - thr) / max(l, 1e-4); }
     void main(){ gl_FragColor = vec4((pre(vec2(-1.0)) + pre(vec2(1.0, -1.0)) + pre(vec2(-1.0, 1.0)) + pre(vec2(1.0))) * 0.25, 1.0); }`, U);
@@ -40,7 +40,7 @@ export function createPost(R, lean) {
         }
       }
     }`;
-  const mFinal = mat(`varying vec2 vUv; varying float visibility; uniform sampler2D t, b; uniform float k, vig, asp, sat, pd; uniform vec3 tint, sp;
+  const mFinal = mat(`varying vec2 vUv; varying float visibility; uniform sampler2D t, b; uniform float k, vig, asp, sat, pd, sh; uniform vec2 px; uniform vec3 tint, sp;
     vec3 glare(){ float vis = visibility; if (vis < 0.01) return vec3(0.0);
       vec2 d = (vUv - sp.xy) * vec2(asp, 1.0); float r = length(d); vec3 g = vec3(1.0, 0.95, 0.9) * (exp(-r * 10.0) * 0.32 + exp(-r * 2.6) * 0.07);
       float streak = max(0.0, 1.0 - abs(d.y) * 60.0);
@@ -54,7 +54,13 @@ export function createPost(R, lean) {
       g += vec3(0.55, 0.8, 1.0) * (1.0-smoothstep(0.03, 0.05, length((vUv - p4) * vec2(asp, 1.0)))) * 0.1;
       return g * vis * sp.z; }
     vec3 shoulder(vec3 x){ const float K = 0.72; vec3 e = exp(-2.0 * max(x - K, 0.0) / (1.0 - K)); return mix(x, K + (1.0 - K) * (1.0 - e) / (1.0 + e), step(K, x)); }
-    void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb; c += g * k + glare(); c *= tint;
+    void main(){ vec3 c = texture2D(t, vUv).rgb, g = texture2D(b, vUv).rgb;
+      /* Crispness. Each pixel is pushed away from the average of its four neighbours, less where the contrast is
+         already strong, so leaves, cloth and faces come up sharp without halos on hard edges or sparkle in the sky. */
+      if (sh > 0.0) { vec3 n = texture2D(t, vUv + vec2(0.0, px.y)).rgb, s = texture2D(t, vUv - vec2(0.0, px.y)).rgb, e = texture2D(t, vUv + vec2(px.x, 0.0)).rgb, w = texture2D(t, vUv - vec2(px.x, 0.0)).rgb;
+        vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w))); float range = max(hi.r - lo.r, max(hi.g - lo.g, hi.b - lo.b));
+        c = clamp(c + (c - (n + s + e + w) * 0.25) * sh * (1.0 - smoothstep(0.12, 0.55, range)), lo, hi); }
+      c += g * k + glare(); c *= tint;
       if (sat > 0.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, vec3(sl) * vec3(0.74, 0.86, 1.12), sat * 0.82) * (1.0 - sat * 0.22); } // Elemental Sight: the world greys and cools
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= 1.05; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, 1.2 + 0.28 * (1.0 - clamp((mx - mn) / max(mx, 1e-3), 0.0, 1.0))); // brighter, with the dull colours lifted most
       { vec3 cs = clamp(c, 0.0, 1.0); c += (cs * cs * (3.0 - 2.0 * cs) - cs) * 0.16 * step(0.0, 1.0 - l); } // the curve on clamped values: a bright blue channel over 1.5 must not fold negative (that turned blue glows lime)                                // a gentle S-curve below white
@@ -76,6 +82,6 @@ export function createPost(R, lean) {
       const sa = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
       pass(mBright, main, down[0]); for (let i = 1; i < LV; i++) pass(mDown, down[i - 1], down[i]);
       let src = down[LV - 1]; for (let i = LV - 2; i >= 0; i--) { pass(mUp, src, up[i], down[i]); src = up[i]; }
-      quad.material = mFinal; U.t.value = main.texture; U.b.value = up[0].texture; R.setRenderTarget(null); R.render(quad, cam); R.shadowMap.autoUpdate = sa;
+      quad.material = mFinal; U.t.value = main.texture; U.px.value.set(1 / main.width, 1 / main.height); U.b.value = up[0].texture; R.setRenderTarget(null); R.render(quad, cam); R.shadowMap.autoUpdate = sa;
     } };
 }

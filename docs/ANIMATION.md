@@ -162,6 +162,21 @@ The base clip is held at idle so the legs do not walk on air.
 `G.hitStop` exposes the fight's hit-stop timer. While it runs, `person()`
 feeds `animate` 12% of the frame time, so every pose holds on the blow.
 
+## Bow, stride and footing (2.50.0 – 2.51.0)
+
+- **Bow.** `bowModel()` hangs on the left hand at `BOW_GRIP`. `bowPose(ch, dt, draw, aiming)` turns the body side-on,
+  holds the bow arm straight at the target and brings the string hand to the nock; `userData.setDraw(d)` bends the
+  string and slides the arrow. The game sets `ch.bowDraw` and `ch.bowAim` from `G.bow`; arrows in flight and arrows
+  stuck in wood come from `G.arrows` and `G.stuck`.
+- **Stride.** `GAIT` in `character.js` holds the ground speed of each loop at its own pace. The gait mix and its
+  cadence are chosen so a planted foot travels at ground speed; idle in the mix shortens the step below a full walk.
+  `person()` divides speed by the actor's height, so short legs take short steps. `tools/footing.cjs` prints the
+  ratio of foot speed to ground speed for twelve paces: all should sit near 1.
+- **Slopes.** After `animate`, `person()` samples the ground under each foot, lowers the root to the lower one and
+  lifts the other ankle with `plant()`. Hero and people within nine tiles, outdoors and on their feet only.
+- **Footwork.** `STEPS` in `pose.js` gives each sword cut a place for both feet, in leg lengths. `cutPose` eases the
+  feet there with a small lift and brings them home as the cut releases. Standing cuts only.
+
 ## Checking changes
 
 - `tools/poses.cjs` is the pose regression (grip, cuts, look-at, swim, fall,
