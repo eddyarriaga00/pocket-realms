@@ -19,7 +19,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     assert.ok(await p.evaluate(()=>__game.paused));
   };
   const close=()=>p.tap('#keeperBook header button');
-  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
   for(let i=0;i<4;i++)await p.locator('#forestScene button').first().tap();
   await p.waitForTimeout(1500);await shot('road');await move(442.35,210.8);await shot('iven');

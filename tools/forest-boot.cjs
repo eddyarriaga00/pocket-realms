@@ -66,7 +66,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
       assert.notEqual(body,source,'Missing shader warmup test hook');
       await route.fulfill({response,body});
     });
-    await page.goto((process.argv[2]||'http://127.0.0.1:8176')+'/play.html');
+    await page.goto((process.argv[2]||'http://127.0.0.1:8176')+'/play.html?nochild');
     let home;
     for(const fresh of [true,false]){
       if(!fresh)await page.reload();

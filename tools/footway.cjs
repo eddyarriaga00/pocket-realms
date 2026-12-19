@@ -11,7 +11,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     let release,requests=0;
     const hold=new Promise(resolve=>release=resolve);
     await p.route('**/footway.glb',async route=>{requests++;await hold;await route.continue()});
-    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('EliasBlade')&&

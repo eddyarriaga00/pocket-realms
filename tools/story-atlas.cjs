@@ -8,7 +8,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   p.setDefaultTimeout(10000);
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   p.on('console',m=>{if(/scenery unavailable|frame failed|shader error/i.test(m.text()))errors.push(m.text())});
-  await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
+  await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
   for(let i=0;i<4;i++)await p.locator('#forestScene[open] button').first().tap();
   await p.waitForFunction(()=>window.__r3&& !__game.paused);

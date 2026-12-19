@@ -328,7 +328,7 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
     });
     console.log(stats);
     await p.setViewportSize({width:440,height:956});
-    await p.goto(base+'/play.html');
+    await p.goto(base+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');
     await p.tap('#start [data-hero="1"]');
     await p.tap('#enter');

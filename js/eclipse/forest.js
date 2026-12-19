@@ -1,4 +1,5 @@
 import {heroIcon,ages} from './growth.js';
+import {childGoal} from './childhood.js';
 import {passage,awakening,schoolMark,sealReady} from './passage.js';
 import {stations,available,winterGoal} from './winter.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
@@ -52,6 +53,7 @@ export const inWard=f=>f?.campaign && !f.done && f.step>=9 && !(f.step===9 && f.
 export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
 export function objective(f){
+  if(f?.child&&!f.child.done){const g=childGoal(f);if(g)return g}
   const stop=passage(f);
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
     title:f.household.tug?'Tug once more':'Signal Elias',

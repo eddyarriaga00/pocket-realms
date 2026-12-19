@@ -11,7 +11,7 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       p.on('pageerror',e=>errors.push(e.message));
       p.on('request',r=>{if(r.url().includes('.glb'))models.push(r.url())});
       if(width===320)await p.route('**/age-12-3-face.webp',r=>r.abort());
-      await p.goto(base+'/play.html');
+      await p.goto(base+'/play.html?nochild');
       await p.tap('#start.ready #tapGo');
       await p.waitForFunction(()=>[...document.querySelectorAll('[data-hero] img')].filter(i=>i.naturalWidth).length===6);
       assert.equal(await p.locator('#heroAge').textContent(),'Age 12');

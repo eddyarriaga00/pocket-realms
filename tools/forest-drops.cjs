@@ -10,7 +10,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     p.on('request',r=>{if(r.url().includes('-loot.glb'))kits.push(r.url())});
     if(process.env.FALLBACK)await p.route('**/trail-loot.glb',r=>r.abort());
     p.setDefaultTimeout(15000);
-    await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('Wayside hare')?.visible);

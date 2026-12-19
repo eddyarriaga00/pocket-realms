@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
   try {
     const p=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
     await p.route('**/*',r=>r.request().resourceType()==='script'?r.abort():r.continue());
-    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
     for(const [width,height] of [[320,568],[390,844]]){
       await p.setViewportSize({width,height});
       const samples=await p.evaluate(async()=>{

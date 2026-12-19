@@ -10,7 +10,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(/shader error|frame failed/i.test(m.text()))errors.push(m.text())});
     const snap=name=>p.screenshot({path:'/tmp/larch-'+(compact?'small-':'')+name+'.png'});
-    await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('PitchDrops')&&__r3.chars.get(__game.P));

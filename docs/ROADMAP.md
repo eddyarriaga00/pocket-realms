@@ -25,6 +25,8 @@ The owner wants chapters 1 to 7 of the screenplay ([ECLIPSE.md](ECLIPSE.md)) per
 | 6 Eclipse | Differs: the game awakens against a bound shade at the buried sword, the screenplay against a glassback in the white ravine with a broken bow and an escape down the river. The private system window was added in 2.43.0. |
 | 7 The empty chair | Winter quests are playable. Study choice and the pear added in 2.43.0 (`f.study`: bridge, healing). The pear is told, not played. |
 
+**2.44.0 Childhood.** Chapters 1 to 3 are playable before the age-twelve opening (`js/eclipse/childhood.js`, glue in `js/game.js` under "Childhood", state `f.child = {beat, i, said, done}`). Sixteen beats: title cards, painted scenes, walks, a row of tracking marks, four table games (flint, flour map, anatomy, measuring thread), the bell chase played as Elias, and the drill to the birches. New characters get it unless the page is opened with `?nochild`, which every tool in `tools/` now passes. Still to do there: generated art for the table games, Elias carrying a visible bundle, a real night sky for the chase, the cottage interior instead of the doorstep, and a pass on pacing on a real phone.
+
 Next for the beginning: a playable white ravine awakening, the memorial under the pine, a playable childhood lesson with Elias, and a pear-cut precision exercise.
 
 ### College so far

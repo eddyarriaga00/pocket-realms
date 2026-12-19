@@ -9,7 +9,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   const state=()=>p.evaluate(()=>{const {P}=__game;return [P.x,P.y,P.stats.lostForest,P.name,P.inv.wood]});
   const journal=async()=>{await p.tap('#quest');await p.tap('[data-j=story]');await p.tap('[data-forest]')};
  await require('./legacy-slot.cjs')(p);
-  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
   await p.waitForSelector('#start.ready');await p.tap('#tapGo');
   await p.tap('#opening [data-skip]');await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
   await p.reload();await p.waitForSelector('#start.ready');await p.tap('#tapGo');

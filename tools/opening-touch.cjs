@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     p.on('pageerror',error=>{console.error(error.message);errors.push(error.message)});
     p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,250))});
     p.on('requestfailed',r=>console.log(r.url(),r.failure()));
-    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     await p.waitForSelector('#forestScene[open]',{timeout:80000});
     console.log('Opening ready');

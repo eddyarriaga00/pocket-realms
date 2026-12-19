@@ -6,7 +6,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const p=await browser.newPage({viewport:{width:440,height:956},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     for(let i=0;i<4;i++)await p.locator('#forestScene[open] button').first().tap();
     await p.waitForFunction(()=>window.__r3&&!__game.paused);

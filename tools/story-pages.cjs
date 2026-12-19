@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
    for(const [width,height] of [[320,568],[375,667],[440,956]]){
      const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'});
      page.on('pageerror',e=>errors.push(e.message));
-     await page.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+     await page.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
      await page.waitForSelector('#start.ready');
      const result=await page.evaluate(async()=>{
        const {forestScene,trail}=await import('./js/eclipse/forest.js');

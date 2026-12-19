@@ -2,7 +2,7 @@
 // Pocket Football shared rules loaded under demo-realms-default-rtdb.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const url='http://127.0.0.1:8175/play.html';
+const url='http://127.0.0.1:8175/play.html?nochild';
 (async()=>{
   const browser=await chromium.launch();
   try {

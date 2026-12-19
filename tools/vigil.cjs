@@ -12,7 +12,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       inv:{wood:2,berry:3},lvl:5,floor:1,t:.46,day:4,
       stats:{opening:{done:true},lostForest:{campaign:true,edition:1,step:21,age:18,done:true,college:true,entry:'lamp'}}
     })));
-    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');
     await p.waitForFunction(()=>window.__game&&JSON.parse(render_game_to_text()).started);
     await p.evaluate(()=>{

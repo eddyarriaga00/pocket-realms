@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
       p.on('pageerror',e=>issues.push(e.message));
       p.on('request',r=>{ if (/world3d|\/models\//.test(r.url())) issues.push(r.url()); });
       await p.addInitScript(([k,d])=>localStorage.setItem(k,d),[key,data]);
-      await p.goto((process.argv[2] || 'http://127.0.0.1:8175')+'/play.html');
+      await p.goto((process.argv[2] || 'http://127.0.0.1:8175')+'/play.html?nochild');
       await p.waitForSelector('#start.ready');
       const shot = async id => {
         // Portrait sources are assigned only when the picker opens.

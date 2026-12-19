@@ -28,7 +28,7 @@ async function verify(engine){
         return start.apply(this,args);
       };
     });
-    await p.goto((process.argv[2]||'http://127.0.0.1:8176')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8176')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     await p.waitForSelector('#forestScene[open]');
     assert.deepEqual(loads,[]);

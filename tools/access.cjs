@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
     };
     const tap=s=>p.locator(s+':visible').first().tap();
     const access='[data-options=access]',news='[data-options=news]',close='#options header button';
-    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html'+(real?'':'?nodive'));
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild'+(real?'':'?nodive'));
     await p.waitForSelector('#start.ready');
     assert.ok(await p.isVisible(news+'.unread'));
     await tap(news);await p.waitForSelector('#options details');

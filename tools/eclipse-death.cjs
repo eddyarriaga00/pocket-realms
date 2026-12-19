@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
    const errors=[];
    p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
    p.on('dialog',d=>d.accept());
-   await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+   await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
    await p.tap('#start.ready #tapGo');
    if(hard)await p.tap('#difficulty');
    await p.fill('#name','Elan');await p.locator('#name').blur();

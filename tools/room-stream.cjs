@@ -68,7 +68,7 @@ const assert=require('node:assert/strict');
    await route.fulfill({response,body});
  });
  await require('./legacy-slot.cjs')(p);
- await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+ await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
  await p.waitForSelector('#start.ready');
  await p.tap('#tapGo');await p.tap('#opening [data-skip]');
  await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);

@@ -12,7 +12,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   p.on('request',r=>requests.push(r.url()));
   if(process.env.GIFT_OFFLINE)await p.route('**/forest-craft.glb',r=>r.abort());
   if(process.env.GIFT_OFFLINE)await p.route('**/winter-gifts.glb',r=>r.abort());
-  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+  await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
   for(let i=0;i<4;i++)await p.locator('#forestScene button').first().tap();
   await p.waitForFunction(()=>window.__game&&!__game.paused);

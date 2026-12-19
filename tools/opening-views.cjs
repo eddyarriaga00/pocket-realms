@@ -7,7 +7,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const p=await b.newPage({viewport:{width:440,height:956},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('EliasBlade'));

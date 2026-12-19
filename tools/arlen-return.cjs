@@ -14,7 +14,7 @@ const {webkit}=require('playwright'), assert=require('node:assert/strict');
       stats:{arriving:true,lostForest:{campaign:true,done:true,step:9,age:15,rescue:'bridge',promise:'home'}}
     }));
   });
-  await page.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+  await page.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
   const resume=async()=>{
     await page.tap('#start.ready #tapGo');
     await page.waitForFunction(()=>window.__game && JSON.parse(render_game_to_text()).started);

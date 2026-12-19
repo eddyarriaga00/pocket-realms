@@ -33,7 +33,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
  };
  const next=async(n=1)=>{for(let i=0;i<n;i++)await p.locator('#forestScene button').first().tap()};
  p.setDefaultTimeout(22000);
- await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html');
+ await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
  await p.waitForSelector('#start.ready');await shot('title');
  if(compact){
    await p.tap('#bSaves');await p.locator('#journeys .saveEntry button').nth(1).tap();

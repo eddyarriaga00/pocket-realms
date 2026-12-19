@@ -36,7 +36,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(process.env.BELL_OFFLINE)await p.route('**/blanket-bell.glb',r=>r.abort());
     if(process.env.MARK==='offline')await p.route('**/waymark.glb',r=>r.abort());
     if(process.env.MARK==='calm')await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true})));
-    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     const plates=new Set();
     for(let i=0;i<4;i++){

@@ -23,7 +23,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(offline)await p.route('**/models/eclipse/keeper-*.glb',route=>{
       missing.add(route.request().url());return route.abort();
     });
-    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('WestPennant')&&__r3.chars.get(__game.P));

@@ -2559,7 +2559,7 @@ export async function createR3D(G) {
       const off=v>.4?Math.atan2(dx,dy)-c.yaw:0, along=Math.cos(off); c.back=free&&(c.back?along<-.15:along<-.5);
       let side=off+(c.back?Math.PI:0); side-=Math.round(side/(2*Math.PI))*2*Math.PI; c.twist=free&&v>.4?clamp(side,-1.05,1.05):0; }
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
-    const height=childhood?1-(18-look.age)*.019:(st.height||1);
+    const height=childhood?(1-(18-look.age)*.019)*(G.child?.scale||1):(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
@@ -2691,6 +2691,12 @@ export async function createR3D(G) {
     lampHand=null;
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
+    if(G.child){ /* the childhood chapters place Elias themselves */
+      const c=G.child;
+      if(c.elias&&!c.asElias&&!G.indoor){const x=c.elias.x*TS,y=c.elias.y*TS;
+        person(elias,elias.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,chore:c.lantern?{work:'lantern',beat:t}:null});}
+      return;
+    }
     if(G.indoor){
       const v=G.room,h=v?.L?.house;
       if(h)for(const a of h.people){
@@ -2765,7 +2771,7 @@ export async function createR3D(G) {
     }
   }
   function people(dt, t) {
-    const P = G.P, pl = look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt,t);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle

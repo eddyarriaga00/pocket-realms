@@ -16,7 +16,7 @@ const base=process.argv.slice(2).find(a=>a.startsWith('http'))||'http://127.0.0.
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(/frame failed|shader error/i.test(m.text()))errors.push(m.text())});
-  await page.goto(base+'/play.html');
+  await page.goto(base+'/play.html?nochild');
   await page.tap('#start.ready #tapGo');
   await page.waitForFunction(()=>[...document.querySelectorAll('[data-hero] img')].filter(im=>im.naturalWidth&&im.src.includes('/age-12-')).length===6);
   await page.tap('#enter');

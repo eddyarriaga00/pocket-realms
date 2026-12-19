@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   const browser=await webkit.launch();
   try{
     const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-    await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html?nochild');
     const result=await p.evaluate(async()=>{
       const {kitLoad,kitColor}=await import('./js/r3d/kit.js');
       const {villageLoad}=await import('./js/r3d/village.js');
