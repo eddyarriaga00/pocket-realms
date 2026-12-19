@@ -2796,6 +2796,15 @@ export async function createR3D(G) {
   function people(dt, t) {
     const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: G.child && !G.child.asElias ? 0 : 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt,t);
+    /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
+    { const mc=chars.get(P), carry=!!G.child?.asElias; if(mc&&(carry||mc.ch.gear.baby)){ let b=mc.ch.gear.baby;
+        if(!b&&carry){ b=mc.ch.gear.baby=new T.Group(); const cloth=new T.MeshLambertMaterial({color:'#efe6d8'}), skin=new T.MeshLambertMaterial({color:'#f1cdb0'}), brass=new T.MeshLambertMaterial({color:'#b98a4a'});
+          const wrap=new T.Mesh(new T.SphereGeometry(.1,10,8),cloth); wrap.scale.set(1,1.75,.85); wrap.rotation.z=.5;
+          const head=new T.Mesh(new T.SphereGeometry(.062,10,8),skin); head.position.set(-.085,.14,.02);
+          const hood=new T.Mesh(new T.SphereGeometry(.07,10,8,0,Math.PI*2,0,Math.PI*.55),cloth); hood.position.copy(head.position); hood.rotation.set(-.5,0,.5);
+          const bell=new T.Mesh(new T.SphereGeometry(.022,8,6),brass); bell.position.set(.06,-.06,.085);
+          b.add(wrap,head,hood,bell); b.position.set(.03,.02,.17); const sp=mc.ch.bones['DEF-spine003']||mc.ch.bones['DEF-spine002']; sp&&sp.add(b); }
+        if(b)b.visible=carry; } }
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.

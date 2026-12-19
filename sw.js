@@ -10,7 +10,9 @@ const CAST_REVISION = 'mantle-51';
 const WAYSIDE = /\/models\/eclipse\/(?:beacon|post)\.glb$/;
 const HEARTH = /\/models\/eclipse\/(?:cottage|oath)\.glb$/;
 const WARD = /\/models\/eclipse\/(?:arlen|college|infirmary)\.glb$/;
-const CACHE = 'pocketrealms-v388';
+// Story stills were reshot in the game. Their names did not change, so they carry a revision too.
+const STILLS = /\/icons\/eclipse\/(?!age-|speaker-|regalia-)[a-z-]+\.webp$/, STILLS_REVISION = '389';
+const CACHE = 'pocketrealms-v389';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -71,7 +73,8 @@ async function asset(event) {
     WARD.test(url.pathname) ? '?ward=359' :
     HEARTH.test(url.pathname) ? '?hearth=359' :
     WAYSIDE.test(url.pathname) ? '?wayside=359' :
-    CAST.test(url.pathname) ? '?cast=' + CAST_REVISION : '';
+    CAST.test(url.pathname) ? '?cast=' + CAST_REVISION :
+    STILLS.test(url.pathname) ? '?stills=' + STILLS_REVISION : '';
   if (version) url.search = version;
   const key = version ? url.href : req;
   let cache, previous;

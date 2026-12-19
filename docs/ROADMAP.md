@@ -2,6 +2,8 @@
 
 ## Direction (set by the owner, 19 December 2026)
 
+- **Setting: Japan in the 1800s, with magic.** Horses, not cars. Katana, paired swords and bows. Combat and magic should feel like Elden Ring: weighty, stamina and timing, paired blades, spells that cost focus.
+
 PocketRealms is a **medieval anime magic story game**. The opening (Lost Forest, Arlen years) leads to the main game: **Aetheris College of Magic**, and navigating college life in full: classes, exams, dorm, friends, rivals, money, the breach under the school.
 
 Working rules that follow from this:
@@ -222,3 +224,9 @@ Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the
 - Hunting bow (`WEP.bow`): hold to draw, release to loose; arrows are real projectiles (`bowTick`) that stick in what they hit. The story allows only fist, sword and bow (`OF_THE_AGE`).
 - Stride matched to ground speed (`GAIT`), per-foot slope footing in `person()`, sword footwork (`STEPS`), a sharpening step in `post.js`. See `docs/ANIMATION.md`.
 - Still open: the story does not yet hand over the bow in a scene (Chapter 3 hunting lesson is the place); feet do not pitch to match a slope; modern legacy systems (cars, phone, shops) remain outside the Lost Forest.
+
+## 2.52.0: story fixes
+
+- Story stills carry a cache revision in `sw.js` (`STILLS_REVISION`); bump it whenever `icons/eclipse/*.webp` cards are reshot.
+- The Chapter 2 chase names Elias as the one you play and shows the baby (`gear.baby` in `world3d.js`).
+- Chapter 1 text moved to the Japanese setting. Other chapters still say kings and soldiers in places.
