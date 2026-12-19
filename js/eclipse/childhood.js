@@ -40,9 +40,9 @@ export const CHILD=[
   {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',snd:'door',title:'Walk home with Elias',hint:'Follow his lantern back up the path to the cottage.',
     look:[[438.6,206.4,'The herb bed','Mugwort, shiso, and a row of something bitter he will not name. When you had the fever he sat up four nights and the whole house smelled of this bed.']],
     say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[9,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
-    lines:[['door','The cottage door','Two bolts, top and bottom. Elias lets you slide the lower one home. Above the lintel there is only a bent nail, waiting for something.'],
-      ['kitchen','Supper','Miso soup with daikon, and rice from the iron pot. One paper lantern. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you.'],
-      ['kitchen','Elias','He pours two cups of tea before he sits, the way he does every night, and slides yours across the table. “Hands.” You show him both sides. He nods, and only then picks up his chopsticks.']],
+    pre:[['door','The cottage door','Two bolts, top and bottom. Elias lets you slide the lower one home. Above the lintel there is only a bent nail, waiting for something.'],
+      ['kitchen','Supper','Miso soup with daikon, and rice from the iron pot. One paper lantern. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you. “Hands.” You show him both sides. He nods at the kettle. “You are seven. Tonight you pour.”']],mid:'tea',
+    lines:[['kitchen','Elias','He turns his cup a quarter turn so the chip faces away from him, the way he does every night, and only then picks up his chopsticks. Two cups on the table. There have always been two.']],
     choices:[['tin','“What’s in the tin?”'],['mother','“You said my mother saw the lamp.”']],key:'tin',
     reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his chopsticks. “Bring the flour board out to the step. I will show you why we keep the lamp.”'],
       mother:['boots','Elias','“I did say that.” He turns his cup a quarter turn, then back. “I have been deciding for seven years how to say the rest. Come out to the step. I need the night air for it.”']}},
@@ -121,6 +121,27 @@ function mark(api,done){
   tip.className='mk-toes';
 }
 // Strike the flint as the ring closes on the wick. Three sparks.
+// Two cups: the child pours tonight. Stop at the line. Too little is mean, too much is the table's.
+function tea(api,done){
+  const s=sheet('Two cups','Elias');const lv=[0,0];let i=0,held=false,live=true,last=performance.now(),spills=0,shorts=0;
+  const cup=(x,n)=>'<g transform="translate('+x+' 0)"><clipPath id="tc'+n+'"><path d="M6 62h58l-7 60h-44z"/></clipPath><rect class="tea-fill" data-n="'+n+'" x="0" y="122" width="70" height="0" fill="#7d8f5a" clip-path="url(#tc'+n+')"/><path d="M6 62h58l-7 60h-44z" fill="none" stroke="#e9e3d8" stroke-width="2"/><path d="M11 74h48" stroke="#d98ab8" stroke-width="1.2" stroke-dasharray="3 3"/><text x="35" y="140" class="mk-n">'+(n?'Yours':'His')+'</text></g>';
+  s.stage.innerHTML='<svg class="mk" viewBox="0 0 250 150">'+cup(40,0)+cup(140,1)+'<g class="tea-pot"><path d="M0 0q16 -16 34 -6l14 -10 3 4-12 14q2 14 -8 20h-24q-10 -8 -7 -22z" fill="#2a2630" stroke="#a8a29b" stroke-width="1.2"/><path class="tea-stream" d="M46 -8q8 4 8 18v40" fill="none" stroke="#7d8f5a" stroke-width="2.4" opacity="0"/></g></svg><div class="cg-pips mk-bar"><u></u></div>';
+  const fills=[...s.stage.querySelectorAll('.tea-fill')],pot=s.stage.querySelector('.tea-pot'),stream=s.stage.querySelector('.tea-stream'),bar=s.stage.querySelector('.mk-bar u');
+  s.say('To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
+  const draw=()=>{fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
+    pot.setAttribute('transform','translate('+(i?111:11)+' 22) rotate('+(held?16:0)+' 20 10)');stream.setAttribute('opacity',held?1:0);
+    bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
+  const end=()=>{live=false;draw();s.clear();s.say(spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');s.btn('Continue',()=>{s.close();done()})};
+  const up=()=>{if(!held||!live)return;held=false;const v=lv[i];
+    if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line, Shibu. The tea is not rationed.'][shorts%2])}
+    else{api.sfx('ui');if(i===0){i=1;s.say('Now yours. The same. Nobody at this table gets less.')}else end()}
+    draw()};
+  (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['Over the rim. That cup belongs to the table now. Wipe, and again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
+    draw();requestAnimationFrame(loop)})(last);
+  const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
+  hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live){held=true;api.sfx('rustle')}});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+}
 function flint(api,done){
   const s=sheet('Light the lamp','Elias');let hits=0,t=0,live=true,last=performance.now();
   s.stage.innerHTML='<div class="fl"><i class="fl-wick"></i><i class="fl-ring"></i><i class="fl-glow"></i></div><div class="cg-pips"><u></u><u></u><u></u></div>';
@@ -190,4 +211,4 @@ function measure(api,done){
     else{api.sfx('deny');s.say('Not yet. Guessing is how barns burn down.')}
   });
 }
-export const GAMES={flint,map,anatomy,measure,mark};
+export const GAMES={flint,map,anatomy,measure,mark,tea};
