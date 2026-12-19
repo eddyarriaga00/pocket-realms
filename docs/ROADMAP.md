@@ -196,3 +196,9 @@ Every version is a commit on `main`. To roll back, revert the commit and push; P
 - Childhood beats are spread out: chase from the forest edge (445,296), tracking to the eastern shore (470.5,209.5), measuring in the south meadow (437,250).
 - Off the painted chart the minimap falls back to the world minimap and the map button opens `openRegion()` (crop of the world atlas, named sites).
 - Still to do for an open-world feel: move age-12 objectives out of the clearing, give each area its own look and landmarks, new regions beyond the eastern landmass (the world is 498×498 tiles), remove the yellow road tile colour from the atlas.
+
+## 2.47.0: story cards shot in the game
+
+- `tools/studio.cjs` + `tools/studio-shots.cjs` stage each card (hero, cast by name, foes, hour, camera) through `__game.studio` and write `icons/eclipse/<id>.webp`. `OUT=dir` writes proofs only. Re-run one card with `node tools/studio.cjs <id>` while a server is on :48252.
+- Substitutions where the game has no model yet: the glassback is a shade, Mara is Elena with a lantern, Niko is Leo, the bus/letter/form/spoon/pear cards are location shots, interiors are shot outside the building.
+- Next: shoot the table cards inside the cottage rooms, give the hero an empty hand in child shots, a real glassback model.

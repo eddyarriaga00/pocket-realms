@@ -2691,6 +2691,12 @@ export async function createR3D(G) {
     lampHand=null;
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
+    if(G.studio){ /* staged stills: every actor is placed by name */
+      const who={elias,elena,daniel,amelia,leo,lily,sen,driver,traveler};
+      for(const [name,u,v,o={}] of G.studio.cast||[]){const a=who[name],x=u*TS,y=v*TS,to=o.look||[P.x/TS,P.y/TS];
+        person(a,a.look,x,y,null,dt,{idleYaw:Math.atan2(to[0]*TS-x,to[1]*TS-y),snap:8,height:a.height,always:true,...o});}
+      return;
+    }
     if(G.child){ /* the childhood chapters place Elias themselves */
       const c=G.child;
       if(c.elias&&!c.asElias&&!G.indoor){const x=c.elias.x*TS,y=c.elias.y*TS;
@@ -3848,7 +3854,7 @@ export async function createR3D(G) {
       storyK += ((sc ? 1 : 0) - storyK) * Math.min(1, dt * (sc ? 1.7 : 3)); if (!sc && storyK < 0.002) { storyShot = null; storyId = ''; }
       if (storyShot && storyK > 0.002) { const s = storyShot, e = storyK * storyK * (3 - 2 * storyK) * (s.k ?? 1);
         if (s.at) { tgt.x += (s.at.x - tgt.x) * e; tgt.z += (s.at.y - tgt.z) * e; }
-        if (s.y != null) tgt.y += (gy(P.x, P.y) + s.y * PS - tgt.y) * e;
+        if (s.y != null) tgt.y += ((G.studio && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y)) + s.y * PS - tgt.y) * e;
         if (s.dist != null) dist += (s.dist - dist) * e; if (s.pitch != null) pitch += (s.pitch - pitch) * e;
         if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw; yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
     if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
@@ -4207,7 +4213,7 @@ export async function createR3D(G) {
     if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
-    guidance.draw(t, G.started && !inspect && !G.indoor && G.route ? G.route() : null, G.P, H);
+    guidance.draw(t, G.started && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
     // Use the register only during the first seven field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.
