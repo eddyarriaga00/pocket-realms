@@ -222,3 +222,5 @@ body.forestPath #hotbar{gap:8px}
 #siteBanner.lit b{color:#f1d3e2;letter-spacing:.3em}#siteBanner.lit i{background:linear-gradient(90deg,transparent,rgba(217,138,184,.75),transparent)}
 @keyframes siteIn{0%{opacity:0;letter-spacing:.1em}14%{opacity:1}80%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#siteBanner{animation-duration:5.2s}}
+/* speech sits above the speaker's head, never across the body */
+@media (max-width:719px){body.forestPath #subs{bottom:55vh}}

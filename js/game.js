@@ -881,6 +881,7 @@ function chat(name, msg, cls = '') {
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
   if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
   /* spoken lines are subtitles at the foot of the screen, never a corner log */
+  document.getElementById('siteBanner')?.remove();
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
   if (subs) { const last = subs.lastChild; if (last && last.dataset.k === name + '|' + msg) last.remove();
     row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
@@ -1368,7 +1369,7 @@ function siteBanner(title, sub, cls) {
 }
 function siteTick(dt) {
   siteT -= dt; if (siteT > 0) return; siteT = 0.5;
-  const f = P.stats.lostForest; if (!f || f.line != null || overlayOpen() || document.getElementById('chapCard') || document.getElementById('forestScene') || document.getElementById('childGame') || document.getElementById('siteBanner')) return;
+  const f = P.stats.lostForest; if (!f || f.line != null || overlayOpen() || document.getElementById('chapCard') || document.getElementById('forestScene') || document.getElementById('childGame') || document.getElementById('siteBanner') || document.querySelector('#subs .line')) return;
   const b = childActive() ? childBeat() : null; if (b && (b.asElias || b.kind === 'card' || b.hunter)) return;
   const seen = f.sites ??= {};
   for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
@@ -2601,7 +2602,7 @@ function useAction() {
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.title||''):'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
@@ -8063,7 +8064,7 @@ const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,co
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest.child.beat];
 function childResume(){if(CH.live)return;CH.live=true;childEnter()}
-function dropHunter(){if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}CH.decoy=null}
+function dropHunter(){if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
 function childScene(lines,choices,done,age){
   releaseControls();paused=true;
   const page={step:-1,line:0,age:age||7};
@@ -8090,6 +8091,9 @@ function childEnter(){
     CH.grace=3.5;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
     chat('','It follows the ringing. Keep moving, and send the bell’s voice away from the road.','sys');
   }else if(b.drill)chat('Elias','Go.');
+  if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
+    const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
+  }
   renderQuest();renderUsePrompt();
 }
 // A chapter title card: letterbox bars, the number, the title, a rule.
@@ -8141,7 +8145,7 @@ function childUse(){
     renderUsePrompt();return;
   }
   if(CH.look!=null&&!CH.atGoal&&b.look){ /* something by the road worth a second look */
-    const L=b.look[CH.look];(c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');chat('You',L[3],'me');P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
+    const L=b.look[CH.look];(c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);else chat('You',L[3],'me');P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
   }
   if(b.kind==='seq'){
     const p=b.pts[c.i||0];sfx(b.snd||'ui');chat(b.who||'Elias',p[2],b.who==='You'?'me':'');c.i=(c.i||0)+1;delete c.o;CH.fled=0;
@@ -8213,6 +8217,9 @@ function childTick(dt){
       if(d>stop){const s=Math.min(d,CH.elV*dt);CH.el.x+=dx/d*s;CH.el.y+=dy/d*s}else if(CH.elVia)CH.elVia=null}
     else CH.elV=0;
   }
+  if(CH.watch){const w=CH.watch;w.stun=1;w.hp=w.maxHp;w.x=b.watcher[0]*T;w.y=b.watcher[1]*T;w.face=faceAngle(Math.atan2(P.y-w.y,P.x-w.x));CH.watchT+=dt;
+    if(dist(w,P)<3.6*T){burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);sfx('rustle');enemies=enemies.filter(e=>e!==w);CH.watch=null;CH.barkT=9;
+      chat('Elias','It cannot cross the banners. It can stand at them all night, and it will. Come away, Shibu.')}}
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
     if(CH.grace>0){CH.grace-=dt;return} /* a breath before it comes */
