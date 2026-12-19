@@ -4958,10 +4958,10 @@ function nearestMaterial(k) {
 }
 function fieldRoute(o, label, kind) {
   if (!o) { toast('No source on this floor right now.'); return; }
-  if (markOf() && !confirm('Replace your GPS pin with ' + label + '?')) return;
+  if (markOf() && !confirm('Replace your map mark with ' + label + '?')) return;
   closeJournal(); toggleBag(false); phoneBack = false;
   setMark({x:o.x/T, y:o.y/T, label, field:kind});
-  toast('GPS · ' + label); sfx('ui');
+  toast('Marked · ' + label); sfx('ui');
 }
 function pinnedRecipe() {
   const r = RECIPES.find(r => r.id === P.stats.recipe);
@@ -5170,7 +5170,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
-      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Background score and car radio')}
+      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Background score')}
       ${tg('storyScore',SET.storyScore,'Eclipse orchestra','Follow the story with strings, harp, flute and horn')}
       ${ch('soundtrack','Other music','Plays outside scored scenes',[[1,'Coastline'],[0,'Classic']])}
       <div class="sec">Display</div>${tg('saver', !!SET.saver, 'Battery saver', 'Limit play to 30 FPS and reduce shadows and effects')}${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
@@ -7128,19 +7128,21 @@ const APPS = {
   lobby: ['Public Chat','chat','#48dbe6,#5362e6',null],
   account: ['Account','me','#ffac70,#d5569c',null],
   relay:['Relay','car','#ffa85e,#ff507d',null],
-  map: ['Map', 'map', '#2f8cff,#5fe0c8', () => toggleMap(true)], msg: ['Messages', 'msg', '#5fe0c8,#1f9e8a', () => openJournal('story')],
-  bag: ['Backpack', 'bag', '#ff7aa8,#b05cf0', () => { toggleBag(true); setTab('items'); }], set: ['Settings', 'set', '#7d8aa8,#3d4762', () => { toggleBag(true); setTab('system'); }],
-  quest: ['Quests', 'quest', '#3a7bd5,#5fe0c8', () => openJournal('tasks')], chat: ['Chat', 'chat', '#38d39f,#178a68', () => openChat(), true],
+  beast: ['Bestiary', 'quest', '#8b2f3f,#3a1d2c', () => openBestiary(), true],
+  map: ['Map', 'map', '#3f5f7a,#27384f', () => toggleMap(true)], msg: ['Journal', 'msg', '#4a6a5f,#243a36', () => openJournal('story')],
+  bag: ['Pack', 'bag', '#ff7aa8,#b05cf0', () => { toggleBag(true); setTab('items'); }], set: ['Settings', 'set', '#7d8aa8,#3d4762', () => { toggleBag(true); setTab('system'); }],
+  quest: ['Tasks', 'quest', '#3a7bd5,#5fe0c8', () => openJournal('tasks')], chat: ['Chat', 'chat', '#38d39f,#178a68', () => openChat(), true],
   friends: ['Social', 'friends', '#ff7aa8,#ff4d73', null], build: ['Build', 'build', '#8f7bff,#5546c8', () => toggleBuild(), true],
-  me: ['Profile', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
-  craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Trophies', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
+  me: ['Yourself', 'me', '#6c8cf0,#a77cf0', () => { toggleBag(true); setTab('status'); }], skill: ['Skills', 'skill', '#c99bff,#6f4ad0', () => { toggleBag(true); setTab('arts'); }],
+  craft: ['Craft', 'craft', '#43c6d6,#2a6fa8', () => { toggleBag(true); setTab('craft'); }], cup: ['Deeds', 'cup', '#ff9aa8,#e0507a', () => { toggleBag(true); setTab('feats'); }],
   notes: ['Notes', 'pen', '#9fb4d8,#56688f', () => openJournal('notes')], cam: ['Camera', 'cam', '#4a5676,#1c2338', () => photoMode(true), true],
   ride: ['Garage', 'ride', '#5fe0c8,#3a7bd5', null], motors: ['Motors', 'car', '#ff6ad5,#7a3cf0', null], wish: ['Wishes', 'wish', '#ff7ad9,#6a4ad8', null], relic: ['Relics', 'relic', '#b77bff,#3a5bd5', null], pass: ['Neon Pass', 'pass', '#ff6ad5,#3a2a8c', null], beat: ['Neon Beat', 'beat', '#b57aff,#ff6ad5', null], lap: ['Laptop', 'lap', '#5fe0c8,#2a3f8c', null], cab: ['Cabs', 'cab', '#ff6ad5,#7a3ad8', null], feed: ['Chirp', 'feed', '#ff6ad5,#5a3ad8', null], spire: ['Spire', 'spire', '#7ab8ff,#3a2a8c', null], heist: ['Heists', 'heist', '#ff4f7b,#5a1f6e', null],
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null], texts: ['Texts', 'talk', '#ff6ad5,#b05cf0', null], gliders: ['Gliders', 'glider', '#5fe0c8,#b57aff', null], shop: ['Shop', 'cart', '#ff6ad5,#2f8cff', null],
   echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-const HOME_APPS = ['shop', 'daily', 'pass', 'spire', 'feed', 'texts', 'gliders', 'beat', 'lap', 'cab', 'wish', 'relic', 'quest', 'chat', 'friends', 'guide', 'work', 'biz', 'heist', 'gps', 'race', 'build', 'me', 'skill', 'craft', 'cup', 'notes', 'cam', 'ride', 'motors', 'snd'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
-const PHONE_GROUPS = [['Today', ['lobby','account','relay','echo', 'daily', 'pass', 'quest', 'texts', 'feed', 'friends', 'chat', 'guide']], ['City life', ['kitbag','streets','shop', 'cab', 'gps', 'work', 'biz', 'heist', 'race', 'motors', 'ride', 'lap']], ['Adventure', ['wish', 'relic', 'spire', 'gliders', 'beat']], ['You', ['me', 'skill', 'craft', 'cup', 'notes', 'build', 'cam', 'snd']]];
+/* The menu is a hunter's satchel now: only what belongs to the age is in it. */
+const HOME_APPS = ['quest', 'beast', 'relic', 'me', 'skill', 'craft', 'cup', 'notes'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const PHONE_GROUPS = [['The road', ['quest', 'beast', 'notes']], ['Yourself', ['me', 'skill', 'craft', 'relic', 'cup']]];
 const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]).slice(0, 4); } catch { return []; } };
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');

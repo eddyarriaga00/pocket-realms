@@ -132,6 +132,7 @@ export async function createR3D(G) {
   const cloudCol = new T.Color(), cloudShade = new T.Color();
 
   /* ---------- the land ---------- */
+  const liveCity = () => { const c = world && world.town && world.town.city; return c && !c.gone ? c : null; }; /* the city is gone from the story; nothing is drawn for it */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
   const api = { suspendEffects }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
@@ -231,7 +232,7 @@ export async function createR3D(G) {
       const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
-    const CY = world.town && world.town.city, flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
+    const CY = liveCity(), flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
     for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
     // Include the shop, sign footing and both pump islands in one grade.
@@ -805,7 +806,7 @@ export async function createR3D(G) {
     return highwayPaths.get(rd);
   }
   function makeTraffic() {
-    for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = world.town && world.town.city; if (!C || !CITY.ready) return;
+    for (const c of traffic) scene.remove(c.m); traffic.length = 0; const C = liveCity(); if (!C || !CITY.ready) return;
     const R = rnd(world.seed + 9), n = G.saver ? 9 : G.interrupted ? 13 : 20, V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v);
     for (let k = 0; k < n; k++) { const vert = R() < 0.5, si = (R() * 4) | 0, dir = R() < 0.5 ? 1 : -1, line = vert ? V[si] - dir : Hs[si] + dir, span = vert ? [Hs[0] - 1, Hs[3] + 1] : [V[0] - 1, V[3] + 1];
       const model = k===0?'police':k===1?'taxi':CARM[(R() * CARM.length) | 0], hue = model === 'taxi' ? 4.712 : R() < 0.4 ? 0 : R() * 6.283, m = cityPiece('car/' + model, 0.95, hue); if (!m) continue;
@@ -2055,7 +2056,7 @@ export async function createR3D(G) {
   api.trafficCar = (x, z, r) => { let best = null, bd = r; traffic.forEach((c, i) => { if (c.gone || c.m.visible === false || c.model === 'ambulance') return; const d = Math.hypot(c.m.position.x - x, c.m.position.z - z); if (d < bd) { bd = d; best = { i, model: c.model, hue: c.hue, x: c.m.position.x, z: c.m.position.z, yaw: c.yaw, v: c.v }; } }); return best; };
   api.trafficTake = i => { const c = traffic[i]; if (!c) return; c.gone = 25; c.m.visible = false; };
   function makeWalkers() {
-    walkers.length = 0; const C = world.town && world.town.city; if (!C) return; const R = rnd(world.seed + 13), n = G.saver ? 10 : G.interrupted ? 15 : 22;
+    walkers.length = 0; const C = liveCity(); if (!C) return; const R = rnd(world.seed + 13), n = G.saver ? 10 : G.interrupted ? 15 : 22;
     for (let k = 0; k < n; k++) { const pick = a => a[(R() * a.length) | 0];
       walkers.push({ index:k, bx: ((R() * 3) | 0) - 1, by: ((R() * 3) | 0) - 1, s: R() * 44, dir: R() < 0.5 ? 1 : -1, sp: 0.85 + R() * 0.5, x: 0, z: 0, cross: null, pause: 0,
         look: { style: pick(W_STY), hair: pick(W_HAIR), coat: pick(W_COAT), trim: pick(W_ACC), shirt: pick(W_TEE), legs: pick(W_LEGS), boots: pick(['#f0f0f4', '#f0f0f4', '#2a2a30', '#3a4a6a', '#d0405a']), eye: '#3b5a8a', sword: false, face: k % 5, skirt: false, modern: 1 + ((R() * 4) | 0), gear: (R() * 4) | 0, cap: R() < 0.25 ? pick(['#2c3250', '#f4f5f8', '#3a5f9a', '#9a3a4a']) : null, pin: false, avatar: 1 + ((R() * 6) | 0) } }); }
@@ -2069,7 +2070,7 @@ export async function createR3D(G) {
   }
   const chatter=['That smells incredible.','I love that window display.','Just checking the time.','Did the bus go already?','I could use a coffee.'];
   function tickWalkers(dt) {
-    const C = world.town && world.town.city; if (!C) return;
+    const C = liveCity(); if (!C) return;
     const P = G.P, px = P.x / TS, pz = P.y / TS; if (P.shotT > 0) for (const w of walkers) if (Math.hypot(w.x - px, w.z - pz) < 16) w.panic = 5 + h2(w.s, 7) * 3; // gunfire: everyone near runs
     for (const w of walkers) {
       if (w.ham) { if (Math.abs(w.ham.i - px) > 60 || Math.abs(w.ham.j - pz) > 60) continue; if (w.panic > 0) { w.panic -= dt; w.pause = 0; } else if (w.pause > 0) { w.pause -= dt; continue; }
@@ -2116,7 +2117,7 @@ export async function createR3D(G) {
   }
   let sigPrev = null;
   function tickTraffic(dt) {
-    const C = world.town && world.town.city; if (!C || !traffic.length) return; const V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v), P = G.P, px = P.x / TS, pz = P.y / TS;
+    const C = liveCity(); if (!C || !traffic.length) return; const V = C.streets.map(v => C.si + v), Hs = C.streets.map(v => C.sj + v), P = G.P, px = P.x / TS, pz = P.y / TS;
     // the lanes a car moving along one axis crosses: the other axis' lane lines, each with the way it runs
     const crossV = V.flatMap(x => [[x - 1, 1], [x + 1, -1]]), crossH = Hs.flatMap(z => [[z + 1, 1], [z - 1, -1]]);
     const tNow = cityTime;
@@ -2269,7 +2270,7 @@ export async function createR3D(G) {
         if (rdT < 2 && !(world.lot && world.lot[j * N + i] && rdT !== 1) && !(world.bare && world.bare[j * N + i]) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1) continue;
           D.position.set(x, y, z); D.rotation.set(hs * 0.5, hs * 6.283, 0); D.scale.setScalar((0.05 + hs * hs * 0.13) * (stones.parts ? 2.1 : 1)); D.updateMatrix(); stones.setMatrixAt(ps, D.matrix); stones.setColorAt(ps++, CC.copy(stoneC).multiplyScalar(0.75 + hs * 0.4)); } }
-      if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue; if (world.bare && world.bare[j * N + i]) continue; { const CY = world.town && world.town.city; if (CY && world.lot && world.lot[j * N + i] === 1 && Math.max(Math.abs(i - CY.si), Math.abs(j - CY.sj)) <= CY.EXT) continue; } /* the paved yards between city buildings grow nothing */
+      if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue; if (world.bare && world.bare[j * N + i]) continue; { const CY = liveCity(); if (CY && world.lot && world.lot[j * N + i] === 1 && Math.max(Math.abs(i - CY.si), Math.abs(j - CY.sj)) <= CY.EXT) continue; } /* the paved yards between city buildings grow nothing */
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
@@ -3373,7 +3374,7 @@ export async function createR3D(G) {
   const hTop = (x, z) => { if (!Ht) return hRaw(x, z); x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = Math.round(x), j = Math.round(z); return Math.max(hRaw(x, z), Ht[j * (N + 1) + i]); };
   function stageAt() {
     if(G.openingStage)return G.openingStage;
-    if (stageW === world && stage) return stage; stageW = world; { const C = world.town && world.town.city; if (C) { // in the city: on the plaza, looking back past the hero at the beacon and the towers, with nothing in the way
+    if (stageW === world && stage) return stage; stageW = world; { const C = liveCity(); if (C) { // in the city: on the plaza, looking back past the hero at the beacon and the towers, with nothing in the way
       const cx = C.si + 0.5, cz = C.sj + 0.5, solid = world.objects.filter(o => o.solid || o.type === 'stall' || o.type === 'furn');
       const clear = (x0, z0, x1, z1, r) => { for (let f = 0; f <= 1; f += 0.1) { const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; if (solid.some(o => Math.hypot(o.x / TS - x, o.y / TS - z) < r + Math.min(1.6, (o.r || 4) / TS))) return false; } return true; };
       for (const rr of [3.2, 3.6, 2.8]) for (let k = 0; k < 24; k++) { const a = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = cx + Math.sin(a) * rr, z = cz + Math.cos(a) * rr, x2 = x + Math.sin(a) * 2.6, z2 = z + Math.cos(a) * 2.6;
@@ -3700,7 +3701,7 @@ export async function createR3D(G) {
       default: { const mx = (ax + bx) / 2, mz = (az + bz) / 2, d = L * 0.75 + 1.7; cutPos.set(mx + sx * d, gA + 0.85, mz + sz * d); cutLook.set(mx, (gA + gB) / 2 + 0.72, mz); } // a two-shot from the side
     }
     // never inside a wall: in the city, pull the lens in toward the subject until nothing tall stands between them
-    if (bH && bHw === world && world.town && world.town.city) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
+    if (bH && bHw === world && liveCity()) { const lx = cutLook.x, ly = cutLook.y, lz = cutLook.z; let fk = 1; for (let q = 2; q <= 24; q++) { const f = q / 24, x = lx + (cutPos.x - lx) * f, z = lz + (cutPos.z - lz) * f, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break; const h = bH[j * N + i]; if (h && ly + (cutPos.y - ly) * f < hRaw(x, z) + h) { fk = Math.max(0.15, (q - 1.5) / 24); break; } } if (fk < 1) cutPos.lerpVectors(cutLook, cutPos, fk); }
     cutPos.y = Math.max(cutPos.y, Math.max(hRaw(cutPos.x, cutPos.z), WL) + 0.1); return hideA;
   }
   let keepersDraw,keepersLoading=false;
@@ -3900,7 +3901,7 @@ export async function createR3D(G) {
     if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + 0.55, ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
       need = Math.min(need, dist * 1.4); camLift += (need - camLift) * Math.min(1, dt * (need > camLift ? 9 : 2.5)); camera.position.y += camLift; } else camLift = 0;
     // and in the city, never inside a building: pull in to just short of the first wall between the hero and the lens
-    if (!show && !ind && CITY.ready && world.town && world.town.city) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) {
+    if (!show && !ind && CITY.ready && liveCity()) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) {
         if(o.type==='relay'){
           const [x,y,width,depth]=o.rect;
           for(let j=y;j<y+depth;j++)for(let i=x;i<x+width;i++)bH[j*N+i]=3.6;
@@ -4051,7 +4052,7 @@ export async function createR3D(G) {
     sun.color.lerp(moonLight, 1-daylight);
     sun.intensity = .75 + daylight*(2.25*lum*lum - .15);
     sC(hemi.color, (ar * 0.85 + 0.15) * 0.9, (ag * 0.85 + 0.15) * 0.96, (ab * 0.85 + 0.15) * 1.08); sC(hemi.groundColor, ar * 0.6, ag * 0.58, ab * 0.55); hemi.intensity = (1.3 - .22*daylight) + nightK * 1.5; // a cooler, lower fill by day so the sun's shadows read
-    { const Cc = world.town && world.town.city; cityK = Cc ? clamp((Cc.EXT * 1.5 - Math.hypot(px - Cc.si, pz - Cc.sj)) / (Cc.EXT * 0.5)) : 0; hemi.intensity *= 1 - 0.4 * nightK * cityK; } // the city at night is darker, so its own lights carry it
+    { const Cc = liveCity(); cityK = Cc ? clamp((Cc.EXT * 1.5 - Math.hypot(px - Cc.si, pz - Cc.sj)) / (Cc.EXT * 0.5)) : 0; hemi.intensity *= 1 - 0.4 * nightK * cityK; } // the city at night is darker, so its own lights carry it
     const S = SKY[FL] || SKY[1], nk = nightK * 0.8; cTop.set(S[0]); cHor.set(S[1]); cA.setRGB(ar, ag, ab);
     cTop.multiply(cA).lerp(colOf('#1b095c'), nk * 0.6); cHor.multiply(cA).lerp(colOf('#743492'), nk * 0.35); if (FL === 1) cHor.lerp(colOf('#ff8678'), Math.max(0, 1 - Math.abs(nightK - 0.5) * 2) * 0.72);
     if (G.boss) { cTop.multiplyScalar(0.7); cHor.multiplyScalar(0.8); }

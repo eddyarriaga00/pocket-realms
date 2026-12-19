@@ -163,7 +163,7 @@ export function initRelay(api){
       p.site=o;locals.push(p);
     }
     if(!w.sites.length)return;
-    const c=w.town.city;
+    const c=w.town.city; if(!c)return;
     // Find short, walkable stretches of pavement on the central blocks once per world.
     for(const [id,name] of ['Miki','Renji','Tess','Otto','Ena','Joss'].entries()){
       const x=c.si+[-10,10,-17,17,0,0][id],y=c.sj+[-5,5,10,-10,-10,10][id];

@@ -1738,3 +1738,11 @@ body.driving #bSeal,body.driving #bBeast,body.driving #bMed,body.chapcard #bSeal
 body.canRide #bRide{display:grid;place-items:center}
 #bRide.on{box-shadow:0 0 0 2px #ff6ad5,0 0 14px #ff6ad580}
 body.driving #bRide{visibility:hidden}
+
+/* The satchel: the menu that used to be a phone, as worn leather and paper. */
+#phone .dev{border-radius:14px!important;background:#1a1412!important;box-shadow:0 0 0 2px #3b2a22,0 0 0 5px #120d0b,0 20px 60px #000c!important}
+#phone .dev::before{border-radius:8px!important;background:linear-gradient(170deg,#2a2220,#17131a 60%,#120f14)!important}
+#phone .island,#phone .sbar .sic,#phone .phfind,#phone .homebar::after{display:none!important}
+#phone .sbar{justify-content:center!important}#phone .sbar b{font:600 12px Georgia,serif;letter-spacing:.2em;opacity:.7}
+#phone .app i{border-radius:10px!important;filter:saturate(.55) brightness(.85)}
+#phone .app span{font-family:Georgia,serif}

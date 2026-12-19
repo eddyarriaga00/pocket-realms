@@ -141,7 +141,7 @@ window.addEventListener('error', event => {
     <div id="wanted" hidden aria-label="Wanted level"></div>
     <div class="hudTools">
       <button id="bFocus" aria-label="Focus HUD" aria-pressed="false" title="Focus HUD"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button id="bPhone" aria-label="Phone (P): map, messages, backpack, build, settings"><span class="pic"></span><em class="dot" aria-hidden="true"></em></button>
+      <button id="bPhone" aria-label="Satchel (P): map, journal, pack, settings"><span class="pic"></span><em class="dot" aria-hidden="true"></em></button>
     </div>
     <div id="heroes" hidden aria-label="Party: tap a hero to swap (` key)"></div>
     <button id="who" hidden>● 1 here</button>
@@ -195,8 +195,7 @@ window.addEventListener('error', event => {
 <div id="pmenu" aria-label="Player"><div class="thead"><canvas id="pFace" width="24" height="31"></canvas><div id="pName"></div><button id="pClose" aria-label="Close">✕</button></div><div id="pBody"></div></div>
 <form id="chatbar" autocomplete="off"><div id="chatHist"></div><div id="quickChat" aria-label="Quick chat">
   <button type="button" data-phrase="Anyone want to party up?">Party up</button>
-  <button type="button" data-phrase="I'm lost. Any GPS tips?">Directions</button>
-  <button type="button" data-phrase="Any driving tips?">Driving</button>
+  <button type="button" data-phrase="I'm lost. Which way is the road?">Directions</button>
   <button type="button" data-phrase="Where should we eat?">Food</button>
   <button type="button" data-phrase="GG, nice work!">GG</button>
 </div><div class="crow"><input id="chatIn" maxlength="80" placeholder="Say… or /w name, /p, /wave" enterkeyhint="send" aria-label="Chat message"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></div><div class="cemo"><button type="button" data-emo="wave">👋</button><button type="button" data-emo="cheer">🎉</button><button type="button" data-emo="heart">❤️</button><button type="button" data-emo="laugh">😂</button><button type="button" data-emo="thumbs">👍</button><button type="button" data-emo="dance">💃</button></div></form>
@@ -244,7 +243,7 @@ window.addEventListener('error', event => {
 <div id="map" role="dialog" aria-modal="true" aria-label="Map">
   <div id="survey"></div>
   <canvas id="bigmap"></canvas>
-  <header class="mtop"><div class="mwho"><small id="mapFloor">FLOOR 1</small><b id="mapName">Aozora City</b></div><button id="mapClose" class="mx" aria-label="Close map">✕</button></header>
+  <header class="mtop"><div class="mwho"><small id="mapFloor">FLOOR 1</small><b id="mapName">The Lost Forest</b></div><button id="mapClose" class="mx" aria-label="Close map">✕</button></header>
   <nav id="mcats" class="mcats" aria-label="Show on the map"></nav>
   <div class="atlasBar">
     <button id="mFind">Find</button><button id="mFit">Route</button><button id="mTrail" aria-pressed="true">Trail</button>

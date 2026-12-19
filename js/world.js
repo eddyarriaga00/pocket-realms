@@ -626,6 +626,24 @@ function* worldSteps(seed,floor){
     }
   }
   if(floor===1)for(const h of hamlets)if(h.road?.length>80)h.fuel=fuelSite(h.road,tiles,road,lot);
+  /* The story is set long before any of this. Everything the old game built that belongs to a later age is taken out
+     of the finished world here, after generation, so the land itself comes out exactly as it always has: the city and
+     its streets, cars, signals, street furniture, fuel stops. What is left is country. */
+  if(floor===1 && town.city){
+    const c=town.city, reach=c.EXT+10, LATER=new Set(['car','bldg','block','tlight','vent']), WILD=new Set(['tree','rock','bush']);
+    const inCity=(x,y)=>Math.abs(x/T-c.si)<=reach && Math.abs(y/T-c.sj)<=reach;
+    const drop=o=>o.type!=='relay' && (LATER.has(o.type) || !!o.model || (inCity(o.x,o.y) && !WILD.has(o.type)));
+    for(const o of objects)if(drop(o)){o.gone=true;o.solid=false;o.later=true;}
+    for(let n=objects.length-1;n>=0;n--)if(objects[n].later)objects.splice(n,1);
+    for(let k=0;k<grid.length;k++){const cell=grid[k];if(cell.length && cell.some(o=>o.later))grid[k]=cell.filter(o=>!o.later);}
+    for(let j=Math.max(3,c.sj-reach);j<=Math.min(N-4,c.sj+reach);j++)for(let i=Math.max(3,c.si-reach);i<=Math.min(N-4,c.si+reach);i++){const k=j*N+i;road[k]=0;lot[k]=0;}
+    for(let n=sites.length-1;n>=0;n--)if(sites[n].id>=coast.length)sites.splice(n,1);
+    for(let n=buildings.length-1;n>=0;n--)if(buildings[n].later||buildings[n].gone)buildings.splice(n,1);
+    for(const h of hamlets)h.fuel=null;
+    town.houses=town.houses.filter(h=>!h.later); town.was=c;
+    /* Old systems still ask where the city is. They are answered with a place that has no streets, no blocks and no extent, so they find nothing to do. */
+    town.city=null;
+  }
   const wards=settlements(town,coast,sites,N);
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];
   return {seed,floor,trial,tiles,biome,objects,grid,spawn,add,tidy,town,road,lot,coast,coastRoads,sites,wards,buildings,
