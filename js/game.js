@@ -7829,9 +7829,10 @@ function childUse(){
   }
   if(b.kind==='game'){
     releaseControls();paused=true;sfx('page');
-    CHILD_GAMES[b.game]({sfx},()=>{paused=overlayOpen();resetTiming();releaseControls();if(b.after)chat('Elias',b.after);sfx('quest');childNext()});
+    CHILD_GAMES[b.game]({sfx},()=>{if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell')}paused=overlayOpen();resetTiming();releaseControls();if(b.after)chat('Elias',b.after);sfx('quest');childNext()});
     return;
   }
+  if(b.snd)sfx(b.snd);
   if(b.lines)childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,childNext,b.age);else childNext()},b.age);
   else childNext();
 }

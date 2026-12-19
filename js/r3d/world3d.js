@@ -2777,7 +2777,7 @@ export async function createR3D(G) {
     }
   }
   function people(dt, t) {
-    const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: G.child && !G.child.asElias ? 0 : 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt,t);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
@@ -4159,7 +4159,7 @@ export async function createR3D(G) {
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;
           obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
-          const lit=G.P.stats.lostForest.step>0;
+          const kf=G.P.stats.lostForest,lit=kf.child&&!kf.child.done?!!kf.child.lit:kf.step>0;
           const {flame,pool}=obj.userData;
           if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#e0f5ff':'#ffb663',.35+nightK*2.4,4.4);
           flame.visible=pool.visible=lit;

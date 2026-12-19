@@ -1253,7 +1253,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
       scene.userData.wayside=(f,t,gentle,name,hero,repair)=>{
         const winter=f.winter;
         if(bell){
-          bell.visible=f.step===0||(f.step===1&&f.line!=null&&!f.interlude);
+          bell.visible=!(f.child&&!f.child.done)&&(f.step===0||(f.step===1&&f.line!=null&&!f.interlude)); /* the bell stays in its tin until Elias hangs it */
           if(!shell&&!pending&&bell.visible&&(f.seen?.snare||f.step===1)){
             pending=true;timeout=performance.now()+600;
             bellKit().then(kit=>{
@@ -1318,9 +1318,11 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
           if(white)glass.emissive.setHex(0xdaf6ff);
           else glass.emissive.copy(ember);
           if(white)glass.color.setHex(0xe0f5ff);
-          else if(f.step>0)glass.color.copy(amber);
+          const kid=f.child&&!f.child.done,lit=kid?!!f.child.lit:f.step>0; /* in the childhood the lamp is dark until the child lights it */
+          if(white)glass.color.setHex(0xe0f5ff);
+          else if(lit)glass.color.copy(amber);
           else glass.color.setHex(0x254656);
-          glass.emissiveIntensity=f.step===1&&f.line!=null?.44:f.step>0?1.6:0;
+          glass.emissiveIntensity=!kid&&f.step===1&&f.line!=null?.44:lit?1.6:0;
         }
       };
       // Two little brass suns mark the child's reply in Ash on the sill.

@@ -8,7 +8,9 @@ Original music for Pocket Realms. A rising fourth opens the keeper’s theme. At
 | hearth.mp3 | Orange Peel | Childhood memories and family meals | 36.48 s |
 | breach.mp3 | Beneath the Boards | The seal, escape and first fights | 27.84 s |
 | ashes.mp3 | Two Tugs | The reply, the empty cottage and aftermath | 46.08 s |
+| lamp.mp3 | One Flame | Lighting the wayside lamp, the walk home, hanging the bell | 38.40 s |
+| wars.mp3 | Sixty Winters | The history at the kitchen table | 34.56 s |
 
 The score uses individual instrument recordings from [Versilian Studios Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The independent embers.mp3 ambience uses filtered noise and short impulses. Music and effects follow separate controls.
 
-Run `python3 tools/eclipse-score.py` with NumPy, SciPy, imageio-ffmpeg and curl installed to reproduce the audio. The script downloads the selected takes to the user's cache and writes five MP3s here. When replacing a deployed track, change its filename and runtime reference to prevent a stale heavy-asset cache hit.
+Run `python3 tools/eclipse-score.py` with NumPy, SciPy, imageio-ffmpeg and curl installed to reproduce the audio. The script downloads the selected takes to the user's cache and writes seven MP3s here. Name cues on the command line to render only those. When replacing a deployed track, change its filename and runtime reference to prevent a stale heavy-asset cache hit.

@@ -210,3 +210,9 @@ Beats 0–5: card, the seventh mark (red post, white thread tied on the wrist), 
 Seeds planted for later chapters: the marks are yearly (Ch4 "One More Mark"), the white thread on the wrist (Ch4), the bent nail and the bell in the tin (Ch3 bell above the door, Ch5 keepsake), the anatomy book (Ch3, Ch5), "everything that grows has a mark it will not pass" (Ch6 growth limit).
 Invented beyond the story document, to confirm with the author: Elias was the king's archmage who kept the last bridge shut for eleven winters, then opened it, and was exiled for it; the mother stood beside him that night; the river is called the Aozora; marks are cut on the arrival night.
 Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the beat is active. Saves from before 2.48 shift by one beat (`child.v`).
+
+## 2.49.0: Chapter 1 music and the lamp
+
+- Each childhood beat names its cue (`cue:` in `childhood.js`, read by `storyCue`). New cues `lamp` (One Flame) and `wars` (Sixty Winters) are composed in `tools/eclipse-score.py`; `python3 tools/eclipse-score.py lamp wars` renders only those.
+- `f.child.lit` is set when the flint game is won; the wayside lamp glass, flame and light follow it while the childhood is active.
+- The music API account had no credits, so generated music was not used.

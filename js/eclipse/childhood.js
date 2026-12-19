@@ -8,9 +8,9 @@ export const CHILD_BOUNDS=[428,132,481,312];
 const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
-  {kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The Lost Forest of Magic',age:7,hour:.6,at:DOOR,elias:[442.5,206.6]},
+  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The Lost Forest of Magic',age:7,hour:.6,at:DOOR,elias:[442.5,206.6]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
-  {kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',title:'The seventh mark',hint:'Elias is waiting at the red post beside the road, just south of the cottage. Go and stand against it.',
+  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'The seventh mark',hint:'Elias is waiting at the red post beside the road, just south of the cottage. Go and stand against it.',
     say:[[1.5,'There you are. Come on, the light is going. Heels against the post.']],
     lines:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.'],
       ['measure','Elias','“Heels to the wood. Chin level. No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”'],
@@ -18,7 +18,7 @@ export const CHILD=[
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
     reply:{tall:['measure','Elias','“You are exactly as tall as you are. Everything that grows has a mark it will not pass. Trees. Men. Magic. I have not found yours yet.” He folds the knife. “Come. The lamp.”'],
       why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Come. The lamp.”']}},
-  {kind:'walk',age:7,hour:.63,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',hint:'The sun is almost down. Follow Elias south to the wayside lamp where the path meets the old road.',
+  {cue:'hearth',kind:'walk',age:7,hour:.63,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',hint:'The sun is almost down. Follow Elias south to the wayside lamp where the path meets the old road.',
     say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],
     lines:[['lantern','The wayside lamp','The lamp stands where the cottage path meets the old road. Nobody uses the road. In seven years you have never seen a traveller on it. Elias trims the wick anyway.'],
       ['boots','Elias','He looks down and sighs. “Your lace. Sit.” He kneels in the dust and ties your boot himself, the way he does everything: once, slowly, so it stays done.'],
@@ -27,42 +27,42 @@ export const CHILD=[
     choices:[['far','“Nobody ever comes this far.”'],['why','“Then why lock the door at all?”']],key:'lamp',
     reply:{far:['lantern','Elias','“Someone did. Once.” He pulls the knot tight and does not look up. “Your mother.”'],
       why:['lantern','Elias','“A lock only has to be wrong once. A lamp only has to be right once.” He pulls the knot tight. “It was. Your mother saw it.”']}},
-  {kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Elias holds out the flint and steel. Tonight you light it. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
-  {kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',title:'Walk home with Elias',hint:'Follow his lantern back up the path to the cottage.',
+  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Elias holds out the flint and steel. Tonight you light it. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
+  {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',snd:'door',title:'Walk home with Elias',hint:'Follow his lantern back up the path to the cottage.',
     say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[9,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
     lines:[['door','The cottage door','Two bolts, top and bottom. Elias lets you slide the lower one home. Above the lintel there is only a bent nail, waiting for something.'],
       ['kitchen','Supper','Barley and onion soup, and the heel of yesterday’s bread. One candle. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you.']],
     choices:[['tin','“What’s in the tin?”'],['mother','“You said my mother saw the lamp.”']],key:'tin',
     reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his spoon. “Clear the table. I will show you why we keep the lamp.”'],
       mother:['boots','Elias','“I did say that.” He turns his spoon over twice. “I have been deciding for seven years how to say the rest. Clear the table. I need the whole of it.”']}},
-  {kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,verb:'Sit down',title:'The kitchen table',hint:'Elias sweeps the crumbs aside and dusts the table with flour. Sit down with him.'},
-  {kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
-  {kind:'scene',age:7,hour:.93,asElias:1,at:EDGE,lines:[
+  {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,verb:'Sit down',title:'The kitchen table',hint:'Elias sweeps the crumbs aside and dusts the table with flour. Sit down with him.'},
+  {cue:'forest',kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
+  {cue:'forest',kind:'scene',age:7,hour:.93,asElias:1,at:EDGE,lines:[
     ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','Elias Veyr','Your parents take the east road to draw it away. Elias turns for home with you inside his coat. When the hunter closes in, he throws the bell’s voice into the trees.']]},
-  {kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Carry the child home',hint:'The cottage is a long way north through the forest. Tap Throw voice to send the bell’s voice into the trees. The hunter follows the sound.'},
-  {kind:'scene',age:7,hour:.2,at:DOOR,elias:[439.7,203.4],lines:[
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Carry the child home',hint:'The cottage is a long way north through the forest. Tap Throw voice to send the bell’s voice into the trees. The hunter follows the sound.'},
+  {cue:'ashes',kind:'scene',age:7,hour:.2,at:DOOR,elias:[439.7,203.4],lines:[
     ['river','First light','Neither of them comes back. Elias returns to the crossing at sunrise and buries them side by side.'],
     ['bell','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
     ['home','Elias','“That is the whole of it. She left a light on for me once. So we leave one.”']]},
-  {kind:'card',n:3,title:'The house on stilts',sub:'Ages seven to eleven · The cottage',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
-  {kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',title:'Tracking · Read the hare’s trail',hint:'Elias has found prints in the frost. Walk to each mark and look.',r:1.5,pts:[
+  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'Ages seven to eleven · The cottage',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
+  {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',title:'Tracking · Read the hare’s trail',hint:'Elias has found prints in the frost. Walk to each mark and look.',r:1.5,pts:[
     [447,200.5,'Two long prints, two small. The long ones land ahead. That tells you which way it ran.'],
     [456,197,'It stopped here. See how the grass is pressed flat? It was listening.'],
     [463,203,'If you lose the trail, look where it was listening. East, toward the water.'],
     [468,207,'There. You never had to chase it. You only had to read where it meant to go.']]},
-  {kind:'walk',age:8,hour:.36,elias:[467,206],follow:1,to:SHORE,r:2.2,verb:'Look out',title:'The eastern shore',hint:'The trees thin out ahead. Walk on to the edge of the water.',
+  {cue:'forest',kind:'walk',age:8,hour:.36,elias:[467,206],follow:1,to:SHORE,r:2.2,verb:'Look out',title:'The eastern shore',hint:'The trees thin out ahead. Walk on to the edge of the water.',
     lines:[['river','The eastern shore','The forest ends at the sea. Behind you it runs west for a day’s walk to the river. Far beyond that, a thread of smoke.'],
       ['crossing','Elias','“That is Aozora. Beyond it, the last bridge. Everything between here and there is road, and every road must carry a stranger home.”'],
       ['home','Elias','“Now find the cottage. No, don’t point. Walk me there.”']]},
-  {kind:'walk',age:8,hour:.44,elias:[469.5,208.5],follow:1,to:DOOR,r:2,verb:'Home',title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
-  {kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,verb:'Study',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. A healer gets blood to the fingers. Closing the wound is only half of it.'},
-  {kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Elias is pacing out the south meadow, a long walk down the road. Knot the thread at each span.',after:'Ten winters. We will cut the mark on the post when we get home.'},
-  {kind:'walk',age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
+  {cue:'forest',kind:'walk',age:8,hour:.44,elias:[469.5,208.5],follow:1,to:DOOR,r:2,verb:'Home',title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
+  {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,verb:'Study',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. A healer gets blood to the fingers. Closing the wound is only half of it.'},
+  {cue:'hearth',kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Elias is pacing out the south meadow, a long walk down the road. Knot the thread at each span.',after:'Ten winters. We will cut the mark on the post when we get home.'},
+  {cue:'lamp',kind:'walk',age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
-  {kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
-  {kind:'scene',age:11,hour:.62,elias:[439.7,203.4],lines:[
+  {cue:'breach',kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
+  {cue:'hearth',kind:'scene',age:11,hour:.62,elias:[439.7,203.4],lines:[
     ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. For years the bell above the door stays silent.']]}
 ];
 export function childGoal(f){

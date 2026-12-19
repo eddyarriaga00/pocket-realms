@@ -6,7 +6,8 @@ import numpy as np, scipy.signal as sig, scipy.io.wavfile as wav
 import imageio_ffmpeg as ff, subprocess, warnings
 warnings.filterwarnings('ignore',category=wav.WavFileWarning)
 R=32000
-import urllib.parse
+import urllib.parse, sys
+only=set(sys.argv[1:]) # name the cues to render; none renders everything
 cache=Path.home()/".cache"/"pocket-realms-vsco"
 cache.mkdir(exist_ok=True,parents=True)
 dest=Path(__file__).resolve().parents[1]/'sounds/eclipse'
@@ -42,6 +43,7 @@ bank={}
 for filename,remote in sorted(samples.items()):
     path=cache/filename
     if not path.exists():
+        data=subprocess.run(['curl','-sL','--fail',vsco+urllib.parse.quote(remote)],capture_output=True,check=True).stdout
         if not data.startswith(b'RIFF'):raise ValueError(remote)
         path.write_bytes(data)
     ident=path.stem[:2]
@@ -57,6 +59,7 @@ for filename,remote in sorted(samples.items()):
     bank.setdefault(ident,{})[note]=rate,x
 
 def compose(title,beat,chords,melody):
+    if only and title not in only:return
     rng=np.random.default_rng(745)
     N=round(48*beat*R)
     out=np.zeros((N,2))
@@ -99,6 +102,22 @@ def compose(title,beat,chords,melody):
                 play('hp',top,b+2,4,.25,-.32)
             if j in [0,4,8,10,12,14]:play('hn',mid,b-.2,5.1,.31,.31,.52)
             if j>=7:play('vn',hi,b,3.75,.29*swell,-.4,.53)
+        elif title=='lamp':
+            # one flame: a rocking harp in three, a horn under the turns of the phrase
+            for k,n in enumerate([lo+12,hi,top,hi+12,top,hi]):
+                if j%8==7 and k>3:break
+                play('hp',n,b+k*.5,3.2,[.44,.22,.3,.34,.22,.18][k],-.3 if k%2 else .22)
+            if j in [0,4,8,12]:play('hn',mid,b-.15,5.4,.24,.32,.6)
+            if j>=8:play('vn',hi,b,3.8,.2*swell,-.42,.55)
+        elif title=='wars':
+            # sixty winters: a slow march, the drum on every bar, cellos walking under it
+            for t,k,w in [(0,lo,.7),(1,lo+7,.4),(1.5,lo+12,.34),(2,lo+7,.46)]:
+                if j in [7,15] and t>=1.5:break
+                play('sp',k,b+t,.82,w*swell,.14)
+            play('bd',0,b,5,.82 if j%2==0 else .5)
+            if j>=4:play('bd',0,b+2,3,.3)
+            if j%4==0:play('hn',lo+12,b,6,.5,.3,.3)
+            if j>=8:play('vn',top,b-.1,3.6,.3*swell,-.46,.4)
         else:
             if j in (0,4,8,12):
                 for t in [0,.78]:play('hp',74,b+t,4,.32 if t==0 else .21,-.36)
@@ -114,7 +133,7 @@ def compose(title,beat,chords,melody):
         wet[:len(wet)-N]+=wet[N:]
         out[:,c]+=.52*wet[:N]
     rms=np.mean(out**2)**.5
-    out=.91*np.tanh(out/rms*dict(forest=.138,hearth=.13,breach=.175,ashes=.105)[title])
+    out=.91*np.tanh(out/rms*dict(forest=.138,hearth=.13,breach=.175,ashes=.105,lamp=.128,wars=.16)[title])
     print(title,round(N/R,1),round(20*np.log10(np.mean(out**2)**.5),2),flush=True)
     subprocess.run([ff.get_ffmpeg_exe(),'-loglevel','error','-y','-f','f32le','-ar',str(R),'-ac','2','-i','-','-b:a','112k',str(dest/(title+'.mp3'))],input=out.astype('<f4').tobytes(),check=True)
 
@@ -133,11 +152,24 @@ compose('hearth',.76,[F,C,D,B,F,G,C,C,B,F,G,D,B,G,S,A],
 compose('breach',.58,[D,D,(39,46,55,63),D,B,G,S,A,D,(39,46,55,67),G,D,B,G,A,A],
  line('hn',.63,[(.1,57,2.3),(2.5,62,3.7),(6,63,3),(9,62,2),(12,58,3.5),(15,55,2.7),(18,52,3.5),(21,57,2)])+
  line('vn',.54,[(23.5,69,1),(24.5,74,3.3),(27.5,75,2.7),(30,77,3.2),(33,76,1.6),(34.5,74,1.7),(36,70,2.3),(38,69,1.3),(39,67,3.3),(42,64,3),(45,61,1.6)]))
+# One Flame: the keeper's rising fourth answered a third higher, then handed to the violas.
+compose('lamp',.8,[F,C,D,B,F,C,G,C,B,F,D,G,B,C,F,F],
+ line('fl',.38,[(.5,60,1.3),(1.5,65,3),(4.5,69,1.3),(5.5,67,1),(6.5,65,2.6),(9.5,62,1.3),(10.5,67,2.8),(13.5,65,1),(14.5,64,1),(15.5,64,3.2),(19,67,1.3),(20,72,3.3)])+
+ line('va',.48,[(24,58,2.6),(26.5,60,1.2),(27.5,65,3.2),(31,62,1.4),(32.5,67,2.8),(35.5,65,2.3)])+
+ line('fl',.34,[(36.5,70,1.3),(37.5,69,1.2),(38.5,65,2.4),(41,67,1),(42,69,2.4),(44.5,65,3)])+
+ line('hp',.3,[(45,77,3),(46,72,3),(47,69,2)]))
+# Sixty Winters: the same fourth, turned down and made to march.
+compose('wars',.72,[D,D,B,B,G,G,A,A,D,F,C,S,B,G,A,A],
+ line('hn',.6,[(.1,57,2.6),(3,62,3.8),(7,60,1.6),(8.5,58,3.6),(12.5,55,2.4),(15,58,2.6),(18,57,5)])+
+ line('vc',.44,[(13,43,2.6),(21,45,2.6)])+
+ line('vn',.5,[(24,69,2.6),(27,74,3.6),(31,72,1.6),(32.5,69,2.8),(35.5,65,1),(36.5,67,2.3),(39,65,2.7),(42,64,2.8),(45,61,2.6)])+
+ line('fl',.26,[(30,76,2.6),(36,74,2.6),(42,76,2.6)]))
 compose('ashes',.96,[D,D,B,B,G,G,D,D,F,C,B,G,D,B,S,A],
  line('vc',.43,[(2,45,1.4),(3.5,50,3.2),(7,53,3.4),(10.5,50,2.1),(13,46,2.6),(16,45,1.8),(18,38,4.7)])+
  line('fl',.26,[(26,69,1.5),(27.5,67,3),(30.5,65,2.7),(33,62,3.6),(37,57,3.7)])+
  line('hp',.32,[(41,62,4),(42,57,4),(45,52,3)]))
 
+if only and 'embers' not in only:raise SystemExit
 # A seamless near-field fire bed, with irregular resin pops and little
 # clusters of sparks. Independent from the music and controlled by Effects.
 rng=np.random.default_rng(941)

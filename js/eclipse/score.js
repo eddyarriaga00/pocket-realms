@@ -1,6 +1,8 @@
+import {CHILD} from './childhood.js';
 // The opening motif returns in different instruments as the house changes.
 export function storyCue(f,room){
   if(!f || f.away || f.done || f.edition!==1)return null;
+  if(f.child&&!f.child.done)return CHILD[f.child.beat]?.cue||'forest'; /* each childhood beat names its cue */
   if(f.step===2)return f.household?.escape==='safe'||f.seen?.farewell?'ashes':'breach';
   if(f.step===3||f.step===7)return 'breach';
   if(f.step===1&&f.seen?.measure)return 'breach';
@@ -12,7 +14,7 @@ export function storyCue(f,room){
   return null;
 }
 
-const cues=new Set(['forest','breach','hearth','ashes']);
+const cues=new Set(['forest','breach','hearth','ashes','lamp','wars']);
 export const orchestral=name=>cues.has(name);
 
 // The composition wraps its reverb across the bar line, but MP3 decoding
