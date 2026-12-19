@@ -2836,9 +2836,22 @@ export async function createR3D(G) {
     gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
-      (tackle??=makeTackle(scene)).draw(F.x/TS,me.ch.root.position.y+.74,F.y/TS,f.x/TS,WL+.075,f.y/TS,f);
+      /* both hands on the rod, held low in front and raised toward the float; a bite lifts the tip */
+      const B=me.ch.bones,cast=barAxis.set(f.x/TS-F.x/TS,0,f.y/TS-F.y/TS).normalize();
+      me.ch.root.updateWorldMatrix(true,true);
+      me.ch.root.getWorldQuaternion(barTurn);
+      const chest=barHub.setFromMatrixPosition(B['DEF-spine003'].matrixWorld),lift=f.bite>0?.1:0;
+      barEnd.copy(chest).addScaledVector(cast,.3*PS/.64).add(barPole.set(0,(-.28+lift)*PS/.64,0));
+      reach(me.ch,'R',barEnd,1,barPole.set(-.6,-.7,-.2).applyQuaternion(barTurn));
+      fist(me.ch,'R',.9);
+      reach(me.ch,'L',heroLook.copy(barEnd).addScaledVector(cast,.13).add(barPole.set(0,.06,0)),1,barPole.set(.6,-.7,-.2).applyQuaternion(barTurn));
+      fist(me.ch,'L',.8);
+      B['DEF-handR'].updateWorldMatrix(true,false);
+      const grip=lookPoint.setFromMatrixPosition(B['DEF-handR'].matrixWorld);
+      const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
+      (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead || (P.car && !gun) || (P.pk && P.pk.mode !== 'roof') || P.riding || P.sit ? 'fist' : wep, atBell?0:opening?.step);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead || (P.car && !gun) || (P.pk && P.pk.mode !== 'roof') || P.riding || P.sit || G.fishing ? 'fist' : wep, atBell?0:opening?.step);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit

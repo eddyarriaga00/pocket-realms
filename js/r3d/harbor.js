@@ -88,9 +88,20 @@ export function makeTackle(scene) {
   geo.setAttribute('position',pts);
   const line=new T.Line(geo,new T.LineBasicMaterial({color:0xfff7cc,transparent:true,opacity:.8}));
   line.frustumCulled=false;
-  scene.add(line,bob);
-  return {hide(){line.visible=bob.visible=false;},draw(x,y,z,bx,by,bz,f){
+  /* a rod from the angler's hand to the tip the line hangs from */
+  const rod=new T.Mesh(new T.CylinderGeometry(.006,.02,1,6).translate(0,.5,0),new T.MeshLambertMaterial({color:0x2b2f3d}));
+  const up=new T.Vector3(0,1,0),along=new T.Vector3();
+  rod.visible=false;
+  scene.add(line,bob,rod);
+  return {hide(){line.visible=bob.visible=rod.visible=false;},draw(x,y,z,bx,by,bz,f,hand){
     line.visible=bob.visible=true;
+    rod.visible=!!hand;
+    if(hand){
+      along.set(x,y,z).sub(hand);
+      rod.position.copy(hand);
+      rod.scale.set(1,along.length(),1);
+      rod.quaternion.setFromUnitVectors(up,along.normalize());
+    }
     by+=f.bite>0?.08*Math.sin(f.age*32):.025*Math.sin(f.age*4);
     bob.position.set(bx,by,bz);
     bob.scale.setScalar(f.bite>0?1.55:1);

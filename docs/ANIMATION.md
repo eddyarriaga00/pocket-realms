@@ -147,3 +147,12 @@ backward direction when `st.back` is set, clamped to ±1.05.
 line), `'dive'` (plunge), `'climb'` or `'ride'` (astride the elk or the
 dragon: knees out, shins down, hands low on the reins; added in 2.40.2). The hero maps `P.pk.mode` to these.
 The base clip is held at idle so the legs do not walk on air.
+
+## Seats, saddles and rods (2.40.2 – 2.40.4)
+
+- Benches and the cart use the `seated` pose; the old squat is only for the
+  bike, jet ski and skiff.
+- Fishing: `makeTackle().draw(..., hand)` draws a rod from the right hand to
+  the tip. `world3d.js` solves both hands onto the rod each frame.
+- Weapons are sheathed while swimming, riding, sitting, fishing, climbing,
+  gliding and when down.
