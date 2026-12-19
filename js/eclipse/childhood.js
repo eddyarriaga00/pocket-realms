@@ -8,10 +8,10 @@ export const CHILD_BOUNDS=[428,132,481,312];
 const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
-  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The Lost Forest of Magic',age:7,hour:.6,at:DOOR,elias:[442.5,206.6]},
+  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,248.5],elias:[442.5,206.6]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
-  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'The seventh mark',hint:'Elias is waiting at the red post beside the road, just south of the cottage. Go and stand against it.',
-    say:[[1.5,'There you are. Come on, the light is going. Heels against the post.']],
+  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'You have been chasing crickets in the south meadow since noon and the light is going. Follow the old logging road north, over the bridge and past the red banners. Elias is waiting at the red post.',
+    say:[[1.5,'(calling, far up the road) The light is going! Home, and heels against the post!']],
     lines:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.'],
       ['measure','Elias','“Heels to the wood. Chin level. No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”'],
       ['notches','The seventh mark','The knife bites. He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],

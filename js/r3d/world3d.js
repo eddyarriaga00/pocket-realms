@@ -2691,7 +2691,7 @@ export async function createR3D(G) {
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   const visits={
     1:[[elias,439.8,202.2]],2:[[elias,439.8,202.2]],
-    7:[[elena,439.2,215.6],[daniel,438.7,215.2]],
+    7:[[elena,438.2,245.7],[daniel,437.7,245.3]],
     9:[[amelia,414.5,197.3],[lily,414.5,195.7],[leo,415.1,195.5]],
     10:[[elena,418.5,202.2]],11:[[leo,415.4,205.7]],12:[[elena,418.5,203.2]],
     13:[[daniel,414.5,195.8],[elena,414.5,197.3]],14:[[amelia,416,199]],

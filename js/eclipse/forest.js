@@ -109,18 +109,18 @@ export const trail=[
     ['tea','Two places at the table','You set out two cups before you remember. You pour his tea into a flask and carry it to the road.'],
     ['home','The second cup','A stranger has left a bundle of fever root under the lamp. You set the flask beside it. By morning it will be empty.']
   ]},
-  {...point(440.5,216.5),title:'Follow the cries',hint:'Run south to the red banners above the logging road.',action:'Run to the ridge',lines:[
+  {...point(441,236),title:'Follow the cries',hint:'Run south past the red banners and on down the old logging road.',action:'Run to the ridge',lines:[
     ['study','Three winters later','You are fifteen. In the margins of Elias’s books you’ve recorded every cut you’ve made. The last one stopped exactly where you wanted it to.'],
-    ['ravine','The old logging road','A woman shouts for help below the ridge. You know how far away she is. You’ve walked the distance between the cottage and the banners in the dark a hundred times.']
+    ['ravine','The old logging road','A woman shouts for help far down the logging road, toward the south meadow. You know how far away she is. You’ve paced that road in the dark a hundred times.']
   ]},
-  {...point(440.5,212.9),title:'Protect the Arlens',hint:'Defeat the wolf guarding the path. Dodge its lunge and strike.',action:'Intercept the wolf',lines:[
+  {...point(439.5,243),title:'Protect the Arlens',hint:'They are at the crossing above the south meadow. Defeat the wolf guarding the path. Dodge its lunge and strike.',action:'Intercept the wolf',lines:[
     ['rescue','At the crossing','A couple struggle across the bridge. A glassback is closing on them. On your side of the ravine a wolf has caught the scent of blood.'],
     ['rescue','Elena','“Daniel, let go of the pack. I can carry you or I can carry the roots.”'],
     ['rescue','Daniel','“That’s two months of rent.”'],
     ['rescue','One clean cut','Both travelers have cleared the last plank. Drop the span behind them and the clinic loses its winter road. Cut the pack loose and the beast will follow the medicine over the edge.'],
     ['broken','The crossing','The bridge gives way behind the couple. The glassback falls into the river. The fever root is safe, but it’s a day’s walk to the nearest ford.']
   ]},
-  {...point(440.5,201.9),title:'Bring them to shelter',hint:'Follow the lamp home. Choose Inside to warm the Arlens, or Shelter to continue.',action:'Lead the way home',lines:[
+  {...point(440.5,201.9),title:'Bring them to shelter',hint:'It is a long walk back up the logging road. Follow the lamp home. Choose Inside to warm the Arlens, or Shelter to continue.',action:'Lead the way home',lines:[
     ['splint','After the fight','The wolf falls. You cut a straight branch and lay it alongside Daniel’s leg. He grips your sleeve to steady himself.'],
     ['splint','Elena Arlen','“I’m a healer. Who taught you to splint a leg like that?”'],
     ['home','You','“He used to live up there. If you can get him to the lamp, I can get us the rest of the way.”']

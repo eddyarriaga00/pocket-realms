@@ -7860,7 +7860,7 @@ function onStorySheet(){const [l,t,r,b]=inWard(P.stats.lostForest)?wardBounds:fo
 /* tools/studio.cjs stages stills for the story cards: {hour, cam, cast:[[name,x,y,opts]]}. Never set in play. */
 let STUDIO=null;
 /* The region chart: the whole eastern forest from the painted world map, with the places the story has named. */
-const REGION=[346,127,152,190], REGION_SITES=[['Cottage',440.5,202],['Red banners',440.5,216.5],['South meadow',437,250],['Forest edge',445,296],['Eastern shore',470.5,209.5],['Arlen ward',416.5,200],['Aetheris College',416.5,188],['North woods',452,150],['Crane Orchard',430,167],['Amber Narrows',403,264],['Wayfarers’ road',386,225]];
+const REGION=[346,127,152,190], REGION_SITES=[['Cottage',440.5,202],['Red banners',440.5,216.5],['Logging road',440.5,238],['South meadow',437,250],['Forest edge',445,296],['Eastern shore',470.5,209.5],['Arlen ward',416.5,200],['Aetheris College',416.5,188],['North woods',452,150],['Crane Orchard',430,167],['Amber Narrows',403,264],['Wayfarers’ road',386,225]];
 function openRegion(root){
   const [x0,y0,w,h]=REGION,g=forestGoal(),k=720/w;
   root.innerHTML='<header><div><small>REGION CHART</small><h2>The Eastern Forest</h2></div><button type="button" aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="North is up. The dotted line marks how far the forest lets you walk."></canvas><b aria-hidden="true">N<br>↑</b></div><aside><span>● You</span><span>◆ Goal</span><span>┄ Forest</span></aside><section><small></small><h3></h3><p></p></section><footer><button type="button">Close</button></footer>';
