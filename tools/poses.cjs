@@ -69,6 +69,7 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
             lab.step(i,{speed:1.6,twist:1},1.2);r.sidestep=hip0-yaw('DEF-thighL','DEF-thighR');r.chest=Math.abs(yaw('DEF-upper_armL','DEF-upper_armR'));
             lab.step(i,{},.8);
           }
+          lab.step(i,{aerial:'hang'},.8);r.hang=Math.min(at(B['DEF-handL']).y,at(B['DEF-handR']).y)-at(B['DEF-head']).y;lab.step(i,{},.7);r.landed=c.aerialW;
           lab.step(i,{down:1},.3);r.sprawl=at(B['DEF-handL']).distanceTo(at(B['DEF-handR']));lab.step(i,{},.5);
         }
         out.push(r);
@@ -95,6 +96,8 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
       assert.ok(r.guard<.42,'a guard brings both fists up under the chin');
       assert.ok(r.sidestep>.6&&r.sidestep<1.4,'a sidestep turns the hips toward the step');
       assert.ok(r.chest<.5,'and the chest keeps facing forward');
+      assert.ok(r.hang>.05,'both hands hold the bar above the head');
+      assert.ok(r.landed<.02,'and let go on the ground');
       assert.ok(r.behind<.05,'nobody cranes to look behind');
       if(r.cup!=null)assert.ok(r.cup<.1,'the off hand cups the pistol grip');
     }

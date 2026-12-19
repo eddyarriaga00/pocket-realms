@@ -140,3 +140,9 @@ Neither bone is keyed by every clip, so the function removes its own turn
 from the previous frame before applying the new one. `person()` passes
 `st.twist`: the signed angle between travel and facing, measured from the
 backward direction when `st.back` is set, clamped to ±1.05.
+
+## Off the ground (2.40.1)
+
+`aerialPose(ch, kind, dt, w)` with `st.aerial` = `'hang'` (glider, zip
+line), `'dive'` (plunge) or `'climb'`. The hero maps `P.pk.mode` to these.
+The base clip is held at idle so the legs do not walk on air.

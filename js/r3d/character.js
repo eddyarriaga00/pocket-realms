@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,HILT,hiltLocal} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -881,7 +881,7 @@ export function animate(ch, dt, st = {}) {
   if(ch.gear.splint)ch.gear.splint.visible=!!st.splint;
   const sp = st.splint ? Math.min(2.17,st.speed||0) : st.speed || 0;
   let base='Idle_Loop', next=null, blend=0, jumpWeight=0;
-  if (st.swim || st.down) base='Idle_Loop';
+  if (st.swim || st.down || st.aerial) base='Idle_Loop';
   else if (st.cast) base='Spell_Simple_Shoot';
   else if (st.crouch) base='Crouch_Idle_Loop';
   else if (st.dance) base='Dance_Loop';
@@ -1164,6 +1164,7 @@ export function animate(ch, dt, st = {}) {
   /* in the water and on the ground the whole body has its own shape */
   ch.swimW = (ch.swimW || 0) + ((st.swim ? 1 : 0) - (ch.swimW || 0)) * Math.min(1, dt * 6);
   if (ch.swimW > .02) { ch.swimGo = (ch.swimGo ?? 0) + ((sp > .4 ? 1 : 0) - (ch.swimGo ?? 0)) * Math.min(1, dt * 3.5); swimPose(ch, dt, ch.swimGo, ch.swimW); }
+  if (st.aerial || ch.aerialW > .02) { if (st.aerial) ch.aerialKind = st.aerial; ch.aerialW = (ch.aerialW || 0) + ((st.aerial ? 1 : 0) - (ch.aerialW || 0)) * Math.min(1, dt * 9); aerialPose(ch, ch.aerialKind, dt, ch.aerialW); }
   if (st.down > 0) downPose(ch, Math.min(1, +st.down));
   else if (st.stance || ch.stanceOn) { const k = Math.min(1, dt * 11), busy = ch.swingT > 0 || ch.punchT > 0 || ch.hookT > 0;
     ch.guardW = (ch.guardW || 0) + ((st.stance === 'guard' && !busy ? 1 : 0) - (ch.guardW || 0)) * k;

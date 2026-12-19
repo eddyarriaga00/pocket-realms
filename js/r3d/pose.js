@@ -513,3 +513,48 @@ export function twistHips(ch,angle){
   }
   for(const k of keep){k.now.copy(k.bone.quaternion);k.on=true}
 }
+
+// Off the ground on purpose. `hang`: under a glider or on a zip line, both
+// hands on the bar overhead and the legs trailing. `dive`: a plunge, arms
+// swept back and the body an arrow. `climb`: hand over hand up a wall with
+// the opposite knee rising.
+export function aerialPose(ch,kind,dt,w=1){
+  const B=ch.bones,rot=(n,ax,a)=>{const b=B[n];if(b&&a)b.quaternion.multiply(_q.setFromAxisAngle(ax,a*w))};
+  ch.airClock=(ch.airClock||0)+dt;
+  const t=ch.airClock;
+  let hands=null;
+  if(kind==='hang'){
+    const sway=Math.sin(t*1.7)*.06;
+    rot('DEF-spine002',X,-.08);rot('DEF-spine003',X,-.1);rot('DEF-head',X,-.18);
+    rot('DEF-thighL',X,.2+sway);rot('DEF-thighR',X,.34-sway);
+    rot('DEF-shinL',X,.42);rot('DEF-shinR',X,.62);
+    rot('DEF-footL',X,.5);rot('DEF-footR',X,.5);
+    hands=side=>{const out=side==='L'?1:-1;_sw.set(out*.3,.92,.16);_sp.set(out*.7,.2,-.3)};
+  }else if(kind==='dive'){
+    rot('DEF-spine002',X,-.1);rot('DEF-head',X,-.3);
+    rot('DEF-thighL',X,.06);rot('DEF-thighR',X,.12);rot('DEF-shinL',X,.1);rot('DEF-shinR',X,.16);
+    rot('DEF-footL',X,.7);rot('DEF-footR',X,.7);
+    hands=side=>{const out=side==='L'?1:-1;_sw.set(out*.34,-.84,-.3);_sp.set(out*.8,0,-.6)};
+  }else if(kind==='climb'){
+    const s=Math.sin(t*3.4);
+    rot('DEF-spine002',X,.06);rot('DEF-head',X,-.34);
+    rot('DEF-thighL',X,-.5-.42*s);rot('DEF-shinL',X,.9+.5*s);
+    rot('DEF-thighR',X,-.5+.42*s);rot('DEF-shinR',X,.9-.5*s);
+    hands=side=>{const out=side==='L'?1:-1,up=side==='L'?-s:s;_sw.set(out*.26,.6+.3*up,.46);_sp.set(out*.9,-.5,-.1)};
+  }
+  if(!hands)return;
+  ch.root.updateWorldMatrix(true,false);
+  ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  for(const side of ['L','R']){
+    const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+    if(!up||!fo||!ha)continue;
+    _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+    const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
+    hands(side);
+    _pw.copy(_sw).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    _ew.copy(_sp).applyQuaternion(_root);
+    reach(ch,side,_pw,w,_ew);
+    fist(ch,side,kind==='dive'?.2:.85);
+  }
+}
