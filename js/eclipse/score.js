@@ -14,7 +14,7 @@ export function storyCue(f,room){
   return null;
 }
 
-const cues=new Set(['forest','breach','hearth','ashes','lamp','wars']);
+const cues=new Set(['forest','breach','hearth','ashes','lamp','wars','title']);
 export const orchestral=name=>cues.has(name);
 
 // The composition wraps its reverb across the bar line, but MP3 decoding

@@ -1,7 +1,7 @@
 import {roll,recordedSave,remember} from './eclipse/memorial.js';
 import {heroAge,heroIcon} from './eclipse/growth.js';
 import { HEROES } from './party.js';
-import { unlock, isMuted, setMuted } from './audio.js';
+import { unlock, isMuted, setMuted, music, sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const portrait = (id,save) => heroIcon(id,save?heroAge(save.stats?.lostForest):12);
@@ -160,6 +160,20 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       $('#boot').style.display = '';
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(choice)));
     }
+    /* One list, as on a Witcher or Elden Ring title: the secondary doors move under Continue. */
+    { const list = document.createElement('div'); list.className = 'menuList';
+      $('#bSaves').textContent = 'Journeys';
+      list.append($('#editLook'), $('#bSaves'), ...menu.querySelectorAll('.optionLinks [data-options]'), $('#bHelp'), $('#pocketLogin'));
+      $('#tapGo').after(list); }
+    /* Touch to begin: the first touch wakes the sound, the title theme comes in, and the menu rises. */
+    const q = new URLSearchParams(location.search);
+    const begin = () => { try { unlock(); music('title'); } catch {} menu.classList.remove('gated'); menu.classList.add('risen'); $('#titleGate')?.remove(); removeEventListener('keydown', begin); };
+    if (q.has('gate') || !(navigator.webdriver || q.has('nogate'))) {
+      const gate = document.createElement('button'); gate.id = 'titleGate'; gate.type = 'button';
+      gate.innerHTML = '<span>Every road must carry a stranger home</span><b>Touch to begin</b>';
+      $('#landing').append(gate); menu.classList.add('gated'); gate.onclick = begin; addEventListener('keydown', begin);
+    } else menu.addEventListener('pointerdown', () => { try { unlock(); music('title'); } catch {} }, { once: true });
+    menu.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#titleGate')) try { sfx('ui'); } catch {} });
     $('#tapGo').onclick = () => saved ? launch() : edit();
     $('#editLook').onclick = edit;
     $('#enter').onclick = launch;

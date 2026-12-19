@@ -10,6 +10,7 @@ Original music for Pocket Realms. A rising fourth opens the keeper’s theme. At
 | ashes.mp3 | Two Tugs | The reply, the empty cottage and aftermath | 46.08 s |
 | lamp.mp3 | One Flame | Lighting the wayside lamp, the walk home, hanging the bell | 38.40 s |
 | wars.mp3 | Sixty Winters | The history at the kitchen table | 34.56 s |
+| title.mp3 | Every Road | The title screen | 45.60 s |
 
 The score uses individual instrument recordings from [Versilian Studios Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The independent embers.mp3 ambience uses filtered noise and short impulses. Music and effects follow separate controls.
 

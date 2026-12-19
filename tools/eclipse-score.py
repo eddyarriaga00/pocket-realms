@@ -109,6 +109,16 @@ def compose(title,beat,chords,melody):
                 play('hp',n,b+k*.5,3.2,[.44,.22,.3,.34,.22,.18][k],-.3 if k%2 else .22)
             if j in [0,4,8,12]:play('hn',mid,b-.15,5.4,.24,.32,.6)
             if j>=8:play('vn',hi,b,3.8,.2*swell,-.42,.55)
+        elif title=='title':
+            # every road: a lone horn over a held cello, then the whole road answers
+            if j<8 and j%2==0:play('hp',lo+24,b,4,.3,-.3)
+            if j%2==0:play('hn',lo+12,b-.1,6.4,.34 if j<8 else .5,.3,.5)
+            if j%4==0 or j>=8:play('bd',0,b,5,.5 if j<8 else .86)
+            if j in (10,11):play('bd',0,b+1.5,3,.42)
+            if j>=4:play('vn',top,b-.1,3.7,.2*swell,-.46,.5)
+            if 8<=j<=13:
+                play('vn',hi+12,b-.08,3.6,.27*swell,-.4,.42)
+                for t,k,w in [(0,lo,.5),(1,lo+7,.3),(2,lo+12,.36)]:play('sp',k,b+t,.85,w*swell,.14)
         elif title=='wars':
             # sixty winters: a slow march, the drum on every bar, cellos walking under it
             for t,k,w in [(0,lo,.7),(1,lo+7,.4),(1.5,lo+12,.34),(2,lo+7,.46)]:
@@ -133,7 +143,7 @@ def compose(title,beat,chords,melody):
         wet[:len(wet)-N]+=wet[N:]
         out[:,c]+=.52*wet[:N]
     rms=np.mean(out**2)**.5
-    out=.91*np.tanh(out/rms*dict(forest=.138,hearth=.13,breach=.175,ashes=.105,lamp=.128,wars=.16)[title])
+    out=.91*np.tanh(out/rms*dict(forest=.138,hearth=.13,breach=.175,ashes=.105,lamp=.128,wars=.16,title=.15)[title])
     print(title,round(N/R,1),round(20*np.log10(np.mean(out**2)**.5),2),flush=True)
     subprocess.run([ff.get_ffmpeg_exe(),'-loglevel','error','-y','-f','f32le','-ar',str(R),'-ac','2','-i','-','-b:a','112k',str(dest/(title+'.mp3'))],input=out.astype('<f4').tobytes(),check=True)
 
@@ -164,6 +174,13 @@ compose('wars',.72,[D,D,B,B,G,G,A,A,D,F,C,S,B,G,A,A],
  line('vc',.44,[(13,43,2.6),(21,45,2.6)])+
  line('vn',.5,[(24,69,2.6),(27,74,3.6),(31,72,1.6),(32.5,69,2.8),(35.5,65,1),(36.5,67,2.3),(39,65,2.7),(42,64,2.8),(45,61,2.6)])+
  line('fl',.26,[(30,76,2.6),(36,74,2.6),(42,76,2.6)]))
+# Every Road: the title. The keeper's fourth alone, then with everyone who ever followed the light.
+compose('title',.95,[D,D,B,B,G,G,A,A,D,F,C,G,B,G,S,A],
+ line('hn',.6,[(.1,57,2.6),(3,62,5.2),(9,65,2.6),(12,64,1.4),(13.5,62,4.2)])+
+ line('vc',.46,[(18,45,2.7),(21,49,2.8)])+
+ line('vn',.52,[(24,69,2.6),(27,74,4.6),(33,77,2.7),(36,76,1.4),(37.5,74,3.3),(41,70,1.5),(42.5,69,2.6)])+
+ line('fl',.27,[(30.5,77,2.4),(39.5,74,1.6)])+
+ line('hp',.32,[(45,74,3),(46,69,3),(47,62,2)]))
 compose('ashes',.96,[D,D,B,B,G,G,D,D,F,C,B,G,D,B,S,A],
  line('vc',.43,[(2,45,1.4),(3.5,50,3.2),(7,53,3.4),(10.5,50,2.1),(13,46,2.6),(16,45,1.8),(18,38,4.7)])+
  line('fl',.26,[(26,69,1.5),(27.5,67,3),(30.5,65,2.7),(33,62,3.6),(37,57,3.7)])+
