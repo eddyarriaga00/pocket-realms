@@ -1647,3 +1647,14 @@ body.driving #useMore.skiff.on{bottom:176px;right:138px}
 body.driving.lefty #useMore.skiff.on{right:auto;left:138px}
 body.driving #useMore.skiff small{display:none}
 body.r3d.driving #btns #useMore.skiff button{display:flex;width:max-content;height:44px}
+
+/* subtitles: spoken lines sit centred at the foot of the screen */
+#chat{display:none!important}
+#subs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 334px);z-index:6;width:min(92vw,560px);display:grid;gap:3px;justify-items:center;pointer-events:none;font-family:var(--sans)}
+#subs .line{max-width:100%;padding:5px 16px 6px;text-align:center;font:600 14.5px/1.36 var(--sans);letter-spacing:.01em;color:#f4f1f8;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9);background:linear-gradient(90deg,transparent,rgba(6,8,16,.62) 14%,rgba(6,8,16,.62) 86%,transparent);opacity:0;transform:translateY(5px);transition:opacity .35s,transform .35s;text-wrap:balance}
+#subs .line.in{opacity:1;transform:none}
+#subs .line b{font-weight:800;color:#ffb3ea;margin-right:2px}#subs .line b::after{content:':'}
+#subs .line.me b{color:#9fd8ff}
+#subs .line.sys{font:italic 500 12.5px/1.35 var(--sans);color:#cfd6e6;background:none}
+body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
+@media (min-width:720px){#subs .line{font-size:17px}#subs{bottom:calc(var(--sb) + 132px)}}

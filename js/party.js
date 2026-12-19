@@ -183,7 +183,7 @@ export function initParty(api) {
     const t = e.target; let b;
     if ((b = t.closest('[data-hsel]'))) { sel = +b.dataset.hsel; sfx('ui'); return 'render'; }
     if (t.closest('[data-hback]')) { sel = 0; sfx('ui'); return 'render'; }
-    if ((b = t.closest('[data-hslot]'))) { setSlot(+b.dataset.hslot, sel); if (!list().includes(cur())) { P.look = { ...P.look, avatar: list()[0] }; onSwap(list()[0]); } sfx('ui'); return 'render'; }
+    if ((b = t.closest('[data-hslot]'))) { return 'render'; setSlot(+b.dataset.hslot, sel); if (!list().includes(cur())) { P.look = { ...P.look, avatar: list()[0] }; onSwap(list()[0]); } sfx('ui'); return 'render'; }
     if ((b = t.closest('[data-tal]'))) { const why = talUp(sel, b.dataset.tal); if (why) { toast(why); sfx('deny'); } else { sfx('level'); toast(`${HEROES[sel].name} · ${TAL_INFO[b.dataset.tal][0]} Lv ${tal(sel)[b.dataset.tal]}`); api.save && api.save(); } return 'render'; }
     if (t.closest('[data-hplay]')) { if (!list().includes(sel)) setSlot(list().indexOf(cur()), sel); swap(sel); return 'render'; }
     return null;

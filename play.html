@@ -134,7 +134,7 @@ window.addEventListener('error', event => {
       <div id="banner"><small></small><b></b><span></span></div>
       <div id="toast" role="status"></div>
     </div>
-    <div id="chat" aria-live="polite"></div>
+    <div id="chat" hidden></div>
   </div>
   <div class="tr">
     <div class="miniwrap"><canvas id="mini" width="172" height="172" aria-label="Map"></canvas><i class="ntick" aria-hidden="true">N</i></div>
@@ -186,7 +186,8 @@ window.addEventListener('error', event => {
 <div id="warp" aria-hidden="true"></div>
 <div id="photo" aria-label="Photo mode"><button id="phShot" aria-label="Take a photo"></button><button id="phExit" aria-label="Leave photo mode">✕</button><small>Photo mode · walk and drag to frame your shot</small></div>
 <div id="buildbar" aria-label="Build pieces"></div>
-<div id="talk" aria-label="Conversation"><div class="thead"><canvas id="talkFace" width="24" height="31"></canvas><div id="talkName"></div></div><p id="talkText"></p><div id="talkQuest"></div><div id="talkBtns"></div></div>
+<div id="subs" aria-live="polite"></div>
+  <div id="talk" aria-label="Conversation"><div class="thead"><canvas id="talkFace" width="24" height="31"></canvas><div id="talkName"></div></div><p id="talkText"></p><div id="talkQuest"></div><div id="talkBtns"></div></div>
 <div id="pmenu" aria-label="Player"><div class="thead"><canvas id="pFace" width="24" height="31"></canvas><div id="pName"></div><button id="pClose" aria-label="Close">✕</button></div><div id="pBody"></div></div>
 <form id="chatbar" autocomplete="off"><div id="chatHist"></div><div id="quickChat" aria-label="Quick chat">
   <button type="button" data-phrase="Anyone want to party up?">Party up</button>

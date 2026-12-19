@@ -60,7 +60,6 @@ export function initHome(api) {
     let best = null, bd = 0.85; for (const R of HRECTS) { if (!R[4]) continue; const d = rectD(lx, ly, R); if (d < bd) { bd = d; best = R[4]; } }
     if (best && touring()) return { k: 'Buy home', sub: `${mine() >= 0 ? 'Move here' : 'Buy this house'} · $${PRICES[tourI % PRICES.length].toLocaleString()}`, i: tourI };
     if (best === 'bed') return { k: 'Sleep', sub: 'Your bed · to morning', hb: { x: P.x, y: P.y } };
-    if (best === 'wardrobe') return { k: 'Wardrobe', sub: 'Pick your hero model' };
     if (best === 'desk') return { k: 'Laptop', sub: laptop() ? 'Stocks and news' : 'No laptop yet' };
     if (best === 'couch') return { k: 'Relax', sub: 'Sink into the couch' };
     if (best === 'tv') return { k: 'Watch TV', sub: 'Aozora News Network' };
@@ -74,7 +73,7 @@ export function initHome(api) {
   function use(a) {
     if (!inside || !a) return false; const k = a.k;
     if (k === 'Leave' && a.home) { leave(); return true; } if (touring()) return false;
-    if (k === 'Wardrobe') { open('ward'); return true; }
+    if (k === 'Wardrobe') return true;
     if (k === 'Watch TV') { tvOn = true; open('tv'); const h = H(); if ((h.tvAt || 0) < performance.now() - 60000) { h.tvAt = performance.now(); life().fun(35); float(P.x, P.y - 26, '📺 Fun +35', '#c99aff'); } return true; }
     if (k === 'Laptop') { if (!laptop()) { sfx('deny'); toast('No laptop yet. The Aozora Mart downtown sells them.', 2200); return true; } openLaptop(); return true; }
     if (k === 'Relax') { P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.3)); P.warm = 100; life().fun(15); life().nrg(10); sfx('rest'); float(P.x, P.y - 26, '♨ +30% HP · warm · fun +15', '#8fd3ff'); return true; }
@@ -91,7 +90,7 @@ export function initHome(api) {
     if (el) return el; el = document.createElement('div'); el.id = 'homeSheet'; document.body.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { const k = b.dataset.h, v = b.dataset.v;
       if (k === 'x') close(); else if (k === 'tab') { tab = v; render(); sfx('ui'); }
-      else if (k === 'set') { const look = P.look; if (tab === 'scarf') { look.scarf = COLS.scarf[+v]; P.scarf = look.scarf; } else if (tab === 'avatar') look.avatar = +v; else look[tab] = v; P.look = { ...look }; sfx('equip'); render(); save(); rerender && rerender(); }
+      else if (k === 'set') { const look = P.look; if (tab === 'scarf') { look.scarf = COLS.scarf[+v]; P.scarf = look.scarf; } else if (tab === 'avatar') return; else look[tab] = v; P.look = { ...look }; sfx('equip'); render(); save(); rerender && rerender(); }
       return; } if (e.target === el) close(); });
     return el;
   }
@@ -124,5 +123,5 @@ export function initHome(api) {
   function view3() { return inside ? { x: OX / T, y: OY / T, tv: tvOn || (isOpen() && view === 'tv'), feats: touring() ? 0 : Object.keys(P.feats || {}).length, laptop: touring() ? 0 : laptop(), ...life().view() } : null; }
   const chair = () => { if (!inside || touring()) return null; const [lx, ly] = L(P.x, P.y); const c = CHAIRS.slice().sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly))[0], q = px(c.x, c.y), pl = px(c.px, c.py); return { x: q.x, y: q.y, a: c.a, face: c.face, px: pl.x / T, py: pl.y / T }; };
   const showerAt = () => inside && !touring() ? px(SHOWER.x, SHOWER.y) : null;
-  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, chair, showerAt, get touring() { return touring(); }, wardrobe: () => open('ward'), get inside() { return inside; }, exitPoint: px(HDOOR,HH), get out() { return out; }, get owned() { return mine(); } };
+  return { enter, leave, tick, use, action, blocked, doorAction, buy, close, isOpen, view: view3, chair, showerAt, get touring() { return touring(); }, wardrobe: () => {}, get inside() { return inside; }, exitPoint: px(HDOOR,HH), get out() { return out; }, get owned() { return mine(); } };
 }
