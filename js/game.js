@@ -1322,7 +1322,7 @@ function doAttack() {
   if(awakening(f)){
     const shade=enemies.find(e=>e.forestShade&&!e.dead);
     if(shade&&dist(shade,P)<2.65*T){
-      f.awakened=true;
+      f.awakened=true;systemWindow();
       shade.sw=shade.sd=0;shade.sr=1.6;
       P.iT=Math.max(P.iT,1.6);
       burst(shade.x,shade.y-12,'#ffffff',20,84,.45);
@@ -2668,7 +2668,7 @@ const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
 const USE_ICON = { Hoops: '🏀', Balloon: '🎈', 'Driving range': '⛳', 'Sky Wheel': '🎡', Rampage: '💀', Land: '🛬', Fortune: '🎋', Dive: '🤿', Diving: '🤿', Monorail: '🚝', Riding: '🚝', 'Work a shift': '☕', Home: '🏠', 'Buy home': '🏠', Wardrobe: '👕', Laptop: '💻', Relax: '🛋', 'Watch TV': '📺', Fridge: '🍛', Trophies: '💠', 'Board train': '🚇', 'Tap in': '🚇', Gates: '🚇', 'Vault gate': '🏃', Wait: '⏱', Upstairs: '🚪', Vending: '🥤', 'Tip $1': '🎸', 'Line map': '🗺', 'Get in': '🌸', 'Get out': '🌸', Board: '🚌', 'Bus stop': '🔔', ATM: '🏧', Leave: '🚪', Browse: '🛒', Checkout: '🏪', Rob: '🔫', Robbing: '💰', Drink: '🥤', Sit: '🪑', Stand: '🧍', Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
-  const [food0, hp0, col, warm] = FOOD[k], kk = k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1, food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
+  const [food0, hp0, col, warm] = FOOD[k], kk = (k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1) * (P.stats.lostForest?.keepsake === 'book' ? 1.15 : 1), food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
   P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); if (warm) P.warm = Math.min(100, P.warm + warm);
   float(P.x, P.y - 20, k === 'tonic' ? '+50 HP' : k === 'meat' || k === 'fish' ? `raw... +${food} food` : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat'); if (k === 'tonic') burst(P.x, P.y - 12, '#ff8a8a', 12, 40, 0.6, -30);
   if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
@@ -3376,7 +3376,7 @@ function preparePet(kind) {
   if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
   pet.tint = petColors[P.stats.petColors?.[kind]] || '';
 }
-function petTick(dt) {
+function petTick(dt) { keepsakeTick(dt);
   const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
   preparePet(kind);
   pet.joy = Math.max(0,(pet.joy || 0)-dt);
@@ -5416,7 +5416,7 @@ function update(dt) {
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
     const run = !P.riding && !buildOn && P.atkT <= 0 && !fight && sprintWant(dt, Math.min(1, mag));
     P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
-    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
+    let sp = 64 * (P.riding ? 1.65 : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
     if (SKATE.on) { const o = SKATE.move(dt, ix, iy, mag); if (o) { ix = o[0]; iy = o[1]; sp = o[2]; P.vx = ix; P.vy = iy; P.moving = sp > 4; P.sprintK = 0; } } // on the board: momentum, carving, coasting
@@ -7698,6 +7698,44 @@ function forestGoal(){
   if(f.step===3||f.step===7)return enemies.find(e=>e.forestShade&&!e.dead)||trail[f.step];
   return objective(f);
 }
+// Chapter 5 and 7 choices from the screenplay: one thing of Elias's to
+// keep, and what the empty chair was asked every evening.
+const KEEPSAKE={id:'keepsake',verb:'Choose',title:'One thing to keep',lines:[
+  ['tea','Two places at the table','Winter is coming and the pack is small. Of everything Elias owned, you can carry one thing with you everywhere.'],
+  ['study','On his desk','The brass bell from your blanket. The white measuring thread. His anatomy book, the spine mended twice. Which do you keep on you?']
+],choices:[['bell','The brass bell'],['thread','The measuring thread'],['book','The anatomy book']]};
+const KEEPSAKE_NOTE={bell:'The brass bell · It stirs when something hunts nearby.',thread:'The measuring thread · You always know the shortest way. +6% speed on foot.',book:'The anatomy book · Food and tonics mend 15% more.'};
+const STUDY={id:'study',verb:'Choose',title:'The empty chair',lines:[
+  ['study','Six weeks later','A page falls out of Elias’s anatomy book. On the back is a table of magical limits. Every known ability has a ceiling. Yours has none.'],
+  ['home','At the table','Every evening you set a problem for the empty chair. Every morning you try to prove yesterday’s answer wrong. What do you study?']
+],choices:[['bridge','Loads and bridges'],['healing','Healing and anatomy']]};
+function forestAsk(stop,done){
+  const f=P.stats.lostForest,page={step:-1,line:0,age:f.age};
+  releaseControls();paused=true;
+  forestScene(page,()=>{
+    if(stop.id!=='study'){done(page.result);return}
+    /* the pear: the first cut that stopped where it was told to */
+    const after={id:'pear',action:'Three winters later',lines:[
+      ['study',page.result==='healing'?'Healing and anatomy':'Loads and bridges',page.result==='healing'?'A healer has to get blood to the fingers. Closing the wound is only half the answer.':'The bridge broke because you counted the weight of the snow and forgot the weight of the men coming to clear it.'],
+      ['slash','The first winter','You teach yourself to stop a cut at a chosen depth. Your first success is a pear, sliced through the skin without spilling a drop of juice.']]};
+    forestScene({step:-1,line:0,age:f.age},()=>done(page.result),()=>{},after,P.look.avatar);
+  },()=>{},stop,P.look.avatar);
+}
+// The private window: a law of the world, seen by no one else.
+function systemWindow(){
+  let w=document.getElementById('sysWin');
+  if(!w){w=document.createElement('div');w.id='sysWin';w.setAttribute('role','status');document.body.appendChild(w)}
+  w.innerHTML='<div class="sw-card"><small>PRIVATE SYSTEM WINDOW</small><p class="sw-warn">Vital signs critical.</p><h2>E C L I P S E</h2><p>A single affinity answers.</p><dl><div><dt>Level</dt><dd>1</dd></div><div><dt>Growth limit</dt><dd>∞</dd></div></dl><p class="sw-law">The law of growth has found no upper bound.</p></div>';
+  w.classList.remove('on');void w.offsetWidth;w.classList.add('on');
+  clearTimeout(systemWindow.t);systemWindow.t=setTimeout(()=>w.classList.remove('on'),SET.longMessages?9000:5200);
+}
+let bellCd=0;
+function keepsakeTick(dt){
+  const f=P.stats.lostForest;if(f?.keepsake!=='bell'||P.dead||paused)return;
+  if(bellCd>0){bellCd-=dt;return}
+  if(enemies.some(e=>!e.dead&&!e.forestShade&&dist(e,P)<150&&dist(e,P)>60)){bellCd=45;sfx('bell');chat('','The brass bell stirs at your belt. Something is hunting nearby.','sys')}
+  else bellCd=1.5;
+}
 function forestPlace(x,y){
   Object.assign(P,{x,y,vx:0,vy:0,jz:0,jT:0,pk:null,angle:-Math.PI/2,face:faceAngle(-Math.PI/2),iT:onForestPath()?0:3});
   camRecentre();
@@ -7709,13 +7747,16 @@ function showForest(){
   releaseControls();paused=true;
   save();
   const stop=f.interlude&&passage(f);
+  if(stop?.id==='winterChoice'&&!f.keepsake){
+    forestAsk(KEEPSAKE,r=>{f.keepsake=r||'bell';save();toast(KEEPSAKE_NOTE[f.keepsake],3600);showForest()});return;
+  }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,signalled:f.household?.escape==='safe',practiced:f.household?.practiced};
     forestScene(page,()=>{
       delete f.line;delete f.interlude;
       if(stop.id==='winterChoice'){
-        if(page.result==='grow'){f.age=15;f.step=6;f.line=0;showForest();return}
+        if(page.result==='grow'){forestAsk(STUDY,r=>{f.study=r||'bridge';f.age=15;f.step=6;f.line=0;showForest()});return}
         paused=false;refreshWinter();openJournal('story');return;
       }
       (f.seen??={})[stop.id]=page.result||true;
@@ -8175,4 +8216,4 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   });
   world.sitesCleared = n; }
 clearSites();
-window.__game = { RELAY, chat, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { RELAY, chat, showForest, systemWindow, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };

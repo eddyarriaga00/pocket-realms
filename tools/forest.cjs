@@ -58,7 +58,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
        await p.waitForSelector('[data-winter=toggle]');await p.tap('#jClose');
        assert.equal((await state())[2].age,12);await p.tap('#bUse');
      }
-     await p.locator('#forestScene button').last().tap();
+     /* keepsake, winter choice, study and the pear: keep taking the last option until fifteen */
+     for(let k=0;k<24&&(await state())[2].age===12;k++){await p.locator('#forestScene button').last().tap({timeout:8000}).catch(()=>{});await p.waitForTimeout(350)}
    }
    assert.equal((await state())[2].step,step);
  };

@@ -11,6 +11,22 @@ Working rules that follow from this:
 - New work should fit a medieval magic world. Modern-city systems from the old game (cars, phones, guns, konbini) are legacy: do not extend them, and move them off the story path as college content replaces them.
 - Build first. Run the story and bug checks about once an hour, not on every change.
 
+### The beginning comes first (owner, 19 December 2026)
+
+The owner wants chapters 1 to 7 of the screenplay ([ECLIPSE.md](ECLIPSE.md)) perfected and playing well before anything later. The hero's name in the story is Shibu. State of the 3D opening against the screenplay:
+
+| Screenplay | In the 3D opening |
+|---|---|
+| 1 Why we leave a light (age 7) | Told as the opening plates and memories at the red post. Not playable as a seven-year-old. |
+| 2 The night you arrived | Memories at the red post (the hundred bells). |
+| 3 The house on stilts (7 to 11) | Not playable. Elias's lessons appear only as notes. |
+| 4 One more mark | Playable: the bell, the thread, the north window, the promise. No memorial under the pine with the spare cloak yet. |
+| 5 Two places at the table | Playable: the second cup. Keepsake choice added in 2.43.0 (`f.keepsake`: bell, thread, book). |
+| 6 Eclipse | Differs: the game awakens against a bound shade at the buried sword, the screenplay against a glassback in the white ravine with a broken bow and an escape down the river. The private system window was added in 2.43.0. |
+| 7 The empty chair | Winter quests are playable. Study choice and the pear added in 2.43.0 (`f.study`: bridge, healing). The pear is told, not played. |
+
+Next for the beginning: a playable white ravine awakening, the memorial under the pine, a playable childhood lesson with Elias, and a pear-cut precision exercise.
+
 ### College so far
 
 - 2.42.0: lecture hall (`js/eclipse/college.js`, shown through `js/civic.js` when enrolled). Five courses, three lectures each, two a day, marks and grades, a benefit per course.

@@ -1667,3 +1667,15 @@ body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
 .cl-talk button{border:0;border-radius:14px;padding:11px 14px;font:800 13px system-ui;color:#0e1424;background:linear-gradient(180deg,#fff,#ecd9ff)}
 .cl-talk .cl-opt{text-align:left;font-weight:600;color:#eef3ff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
 .cl-talk.ok small{color:#8ff0c8;opacity:1}.cl-talk.no small{color:#ffb3ea;opacity:1}
+
+/* the private system window */
+#sysWin{position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(circle at 50% 46%,rgba(0,0,0,.55),rgba(0,0,0,.15) 60%,transparent)}
+#sysWin.on{opacity:1}
+#sysWin .sw-card{width:min(84vw,340px);padding:18px 20px 16px;text-align:center;color:#f3f1f8;font-family:var(--sans,system-ui);background:linear-gradient(180deg,rgba(8,9,14,.94),rgba(16,16,24,.9));border:1px solid rgba(255,255,255,.75);box-shadow:0 0 0 4px rgba(0,0,0,.6),0 0 34px rgba(255,255,255,.22),inset 0 0 26px rgba(255,255,255,.05);transform:scaleY(.04);transition:transform .32s cubic-bezier(.2,.9,.2,1)}
+#sysWin.on .sw-card{transform:none}
+#sysWin small{display:block;font:800 10px/1 var(--sans,system-ui);letter-spacing:.34em;opacity:.7;margin-bottom:12px}
+#sysWin p{margin:0;font:500 13.5px/1.5 var(--sans,system-ui)}#sysWin .sw-warn{color:#ff8fb0}
+#sysWin h2{margin:10px 0 6px;font:800 30px/1.1 var(--sans,system-ui);letter-spacing:.12em;color:#fff;text-shadow:0 0 18px rgba(255,255,255,.7),2px 0 0 #000,-2px 0 0 #000}
+#sysWin dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 12px}#sysWin dl div{padding:8px 6px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04)}
+#sysWin dt{font:700 10px/1 var(--sans,system-ui);letter-spacing:.2em;text-transform:uppercase;opacity:.65}#sysWin dd{margin:6px 0 0;font:800 24px/1 var(--sans,system-ui)}
+#sysWin .sw-law{font-style:italic;opacity:.85;font-size:12.5px}
