@@ -15,9 +15,9 @@ body.r3d #bag, body.r3d #journal, body.r3d #dead.on {
 #bag .tabs button {font-weight:600;color:#b4c6e0}
 #bag .tabs button.on {color:#acffee;background:#22435b}
 #bag .tabs button.on i {background:#9af6e4;box-shadow:none}
-#bag #tabbody .sec {margin:17px 0 9px;color:#ffdfad}
+#bag #tabbody .sec {margin:17px 0 9px;color:#f8b4df}
 #bag #tabbody .sec em {letter-spacing:.02em}
-#bag #tabbody .sec:after {background:linear-gradient(90deg,#ffdfab55,transparent)}
+#bag #tabbody .sec:after {background:linear-gradient(90deg,#f7b3de55,transparent)}
 #bag .box,#bag .setting,#bag .acard,#bag .feat {background:#25335888;border:1px solid var(--faint);border-radius:15px}
 #bag .fieldID {display:flex;justify-content:space-between;align-items:center;color:#eafaff;margin:0 0 10px;font-weight:650}
 #bag .fieldID b {color:var(--mint)}
@@ -47,7 +47,7 @@ body.r3d #bag, body.r3d #journal, body.r3d #dead.on {
 #bag .itile.on {opacity:1;outline:2px solid #8dfce5}
 #bag .sets {display:grid;gap:7px;margin-top:12px}
 #bag .sets>div {display:flex;gap:8px;align-items:center;padding:7px 9px;border:1px solid var(--faint);border-radius:15px;background:#0a143666}
-#bag .sets b {white-space:nowrap;font:600 16px Georgia;color:#ffe0ac}
+#bag .sets b {white-space:nowrap;font:600 16px Georgia;color:#f8b3df}
 #bag .sets small {flex:1;color:#c5d5f2;font-size:12px}
 #bag .sets button:disabled {opacity:.65}
 #bag .slotbtns button,#bag .chip {min-height:38px;min-width:39px;border-radius:12px;clip-path:none}
@@ -55,8 +55,8 @@ body.r3d #bag, body.r3d #journal, body.r3d #dead.on {
 #bag .setting .titles {display:flex;gap:4px}
 #bag .setting .titles button {flex:1}
 #bag .setting small,#bag .acard p,#bag .feat small {color:#c0d2ec;font-size:13px}
-#bag .feat.got {background:linear-gradient(105deg,#594735,#252749);border-color:#f7cd7e77}
-#bag .feat.got b,#bag .feat.got i {color:#ffe4a7}
+#bag .feat.got {background:linear-gradient(105deg,#594735,#252749);border-color:#ec89c877}
+#bag .feat.got b,#bag .feat.got i {color:#f7afdd}
 #bag .cdet {background:linear-gradient(135deg,#26415c,#1a2648);border:1px solid #96cbe266;color:white;box-shadow:none}
 #bag .cdet h3 {color:white}
 #bag .cdet p,#bag .cdet .mat em {color:#ccddfa}
@@ -68,7 +68,7 @@ body.r3d #bag, body.r3d #journal, body.r3d #dead.on {
 #bag .cdet [data-plan] {margin-left:auto;min-height:36px}
 #bag .cdet .btn.big {border-radius:14px;box-shadow:none}
 #bag .cdet .btn.big:disabled {background:#384b6e;color:#bacce8}
-#bag .ctile.short i {background:#ffc490}
+#bag .ctile.short i {background:#f59ad4}
 #bag .filters button {min-height:38px}
 #bag .filters button.on {color:#0e2743;background:#98f5df}
 #bag .recipeLink,#journal .recipeLink {
@@ -91,7 +91,7 @@ body.r3d #bag, body.r3d #journal, body.r3d #dead.on {
 #journal #jBody .jtask b,#journal .jentry h3,#journal .jnow h3,#journal .jnow h3 em {color:#f0f6ff}
 #journal #jBody .jtask small,#journal .jby,#journal .jempty,#journal .jentry p,#journal .jq,#journal .jlog span {color:#c6d6f1;font-size:13px}
 #journal .jnow {background:linear-gradient(155deg,#365682,#232a57)}
-#journal .jnow small,#journal .jact,#journal .jsec,#journal .jlog b,#journal .jtask em {color:#ffdda8}
+#journal .jnow small,#journal .jact,#journal .jsec,#journal .jlog b,#journal .jtask em {color:#f7b0dd}
 #journal .jsec em {color:#b4d1fa}
 #journal .jtask i,#journal .jpin,#journal .meet,#journal .jbtn {background:#1a4958;color:#a8f6ea;border-color:#6ab7b4}
 #journal .jpin,#journal .meet {min-width:44px;min-height:42px}
@@ -102,7 +102,7 @@ body.r3d #bag, body.r3d #journal, body.r3d #dead.on {
 #journal ::placeholder {color:#a7bcda}
 body.r3d #dead.on {overflow:auto;touch-action:pan-y;background:linear-gradient(#12183599,#0e1734ed 44%,#091429),url('../icons/lantern-coast.svg') 25% center/cover}
 body.r3d #dead .card {padding:20px 14px;max-height:none;align-self:safe center}
-#dead #fallPlace {color:#ffd6a3}
+#dead #fallPlace {color:#f7abdb}
 body.r3d #dead .card h1 {font:600 40px Georgia;color:#f7faff;text-shadow:none;letter-spacing:-.035em}
 body.r3d #dead .card h1 em {font:italic 40px Georgia;color:#95f4e7}
 #dead #deadInfo>div {background:#142443dd;border-radius:14px;border:1px solid var(--faint);color:#cee1f5;font:13px/1.45 system-ui}
@@ -159,7 +159,7 @@ body.r3d #chestbox,body.r3d #jobbox {
 #chestbox #transferNote {text-align:center;color:#aafbea;font-size:13px;min-height:18px}
 #chestbox .cgrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;overflow:visible}
 #chestbox .cgrid i {grid-column:1/-1;font-size:12px}
-#chestbox small,#jobbox #jobDone {color:#ffdaa0;font:700 10px system-ui;letter-spacing:.09em;margin:6px 0}
+#chestbox small,#jobbox #jobDone {color:#f6a9da;font:700 10px system-ui;letter-spacing:.09em;margin:6px 0}
 #chestbox button.slot {display:flex;gap:5px;align-items:center;width:100%;height:auto;min-height:44px;border-radius:12px;clip-path:none;background:#111f3e;box-shadow:none}
 #chestbox button.slot img {height:24px;width:24px}
 #chestbox button.slot span {font:600 11px system-ui;text-align:left;flex:1}
@@ -264,14 +264,14 @@ body.scene #talkBtns button {padding-inline:14px}
 #bag .fieldKit .fkTabs {display:flex;gap:5px;margin:10px 0}
 #bag .fkTabs button {flex:1}
 #bag .fkWrap {display:flex;flex-wrap:wrap;gap:6px}
-#bag .fieldKit h4 {color:#ffd6a1;font-size:15px;margin:14px 0 6px}
+#bag .fieldKit h4 {color:#f7a9da;font-size:15px;margin:14px 0 6px}
 #bag .fieldKit p {margin:6px 0 10px;color:#c9dbee}
 #bag .fieldKit>button {display:block;width:100%;text-align:left;margin-top:7px}
 #bag .fkRow {display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #aed1ff2b}
 #bag .fkRow img {width:34px;image-rendering:pixelated}
 #bag .fieldKit small {display:block;font:500 12px/1.4 system-ui}
 #bag .fieldKit [role=status] {color:#9ef4df}
-#bag .fieldKit button:focus-visible {outline:2px solid #ffcb76}
+#bag .fieldKit button:focus-visible {outline:2px solid #f382c9}
 
 /* Keep the shelf in view while choosing a stack. */
 #findBox {

@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-19a","v":"2.39.6","date":"2026-12-19","name":"Eclipse · Rose menus","lines":[["world",["world","The title screen, hero picker, story cards and menus trade their gold and cream for rose."]]]},
   {"id":"2026-12-18k","v":"2.39.5","date":"2026-12-18","name":"Eclipse · Rose plaza","lines":[["world",["world","The plaza has lost its gold. The shrine, the bell, the pillars, the paving and the hall signs are rose and teal."]]]},
   {"id":"2026-12-18j","v":"2.39.4","date":"2026-12-18","name":"Eclipse · Pink lead","lines":[["new",["new","Standing still, you glance at whoever is closest and keep your eyes on them until they wander off."]],["world",["world","The quest arrow, the route ribbon on the ground, the map route and the boost pedal are pink now. No more yellow."]]]},
   {"id":"2026-12-18i","v":"2.39.3","date":"2026-12-18","name":"Eclipse · Sit down and drive","lines":[["new",["new","The campus cart has a steering wheel. You sit on the bench with both hands on it instead of squatting on the floor."]],["world",["world","People keep their eyes on their work and on the scene during chores and cutscenes."]]]},

@@ -14,7 +14,7 @@ body.driving #speedo.honkable{pointer-events:auto;cursor:pointer;touch-action:ma
 #speedo.honkable:active{background:#196666}
 #speedo[data-alert] .tr{stroke:#ffa960}
 #speedo[data-alert="3"] .tr{stroke:#ff4a59}
-#speedo[data-alert] .fl{stroke:#ffe2aa}
+#speedo[data-alert] .fl{stroke:#f7b2de}
 #speedo[data-alert] small{color:#fff;opacity:1;letter-spacing:0}
 body:is(.phone-on,.menu-open,.scene,.cut) :is(#speedo,#bRadio,#radioCard),
 body:has(#banner.on) #radioCard{visibility:hidden;pointer-events:none}

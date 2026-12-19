@@ -1,5 +1,5 @@
 #phone .kitbag{font:600 14px/1.35 system-ui;color:#f1faff;padding:0 0 20px}
-.kitbag .kitSky{display:grid;gap:3px;padding:15px;border-radius:18px;background:radial-gradient(circle at 95% 15%,#ffb36960,transparent 50%),linear-gradient(125deg,#1a5263,#643666);border:1px solid #ffffff32}
+.kitbag .kitSky{display:grid;gap:3px;padding:15px;border-radius:18px;background:radial-gradient(circle at 95% 15%,#f276c460,transparent 50%),linear-gradient(125deg,#1a5263,#643666);border:1px solid #ffffff32}
 .kitbag strong{font-size:23px;letter-spacing:-.6px}
 .kitbag .kitSky small{font:800 10px system-ui;letter-spacing:.12em;color:#c2fff4}
 .kitbag nav{display:flex;gap:4px;margin:10px 0}

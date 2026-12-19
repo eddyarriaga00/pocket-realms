@@ -22,7 +22,7 @@
 }
 #phone .pocket .main,#pocketAccount .main,#phone .pocket .login {width:100%;margin:5px 0}
 .pocket button:disabled {opacity:.55}
-.pocket :focus-visible {outline:2px solid #fff7b8;outline-offset:-2px}
+.pocket :focus-visible {outline:2px solid #f9bee3;outline-offset:-2px}
 #phone .pocket section {border:var(--edge);border-radius:20px;background:linear-gradient(147deg,#224266,#101c39);padding:14px}
 #phone .pocket [hidden] {display:none}
 #phApp:has(.joined) {display:flex;flex-direction:column}
@@ -45,7 +45,7 @@
 .pocket time {font-size:11px;color:#c6d8f4;float:right}
 .pocket summary span {display:block;margin-top:2px}
 #phone .pocket details button {margin:6px 6px 0 0}
-.pocket output {font-size:.9em;color:#ffe4ad}
+.pocket output {font-size:.9em;color:#f8b4df}
 body.largeText :is(#pocketAccount,.pocket.lobby) {font-size:17px}
 body.contrast :is(#pocketAccount,.pocket.lobby,.pocket details) {background:#020815;color:white}
 #phone .lobbyJump {background:#87f3dc;color:#062035;font:750 11px system-ui;border:0;border-radius:20px;padding:6px 9px;white-space:nowrap}

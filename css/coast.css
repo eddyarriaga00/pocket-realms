@@ -10,20 +10,20 @@
 #boot .bmid{position:absolute;top:calc(env(safe-area-inset-top) + 32%);transform:none;gap:8px}
 #boot h1,#start .logo h1{font-family:Georgia,'Iowan Old Style',serif;font-size:clamp(37px,10.7vw,78px);font-weight:600;letter-spacing:-.055em;text-shadow:0 3px 5px #0a133d88,0 8px 30px #0c1435}
 #boot h1 em,#start .logo h1 em{font-weight:400;color:#a9f9ed;letter-spacing:-.065em;padding-right:.09em}
-#boot .edition,#start .logo p{font:700 clamp(10px,2.7vw,12px)/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.3em;color:#ffe9c1;text-shadow:0 1px 8px #172446;margin:4px 0}
-#boot h1 em{color:#ffdfaa}
-#boot .orn:after{border-color:#ffebc2;box-shadow:0 0 14px #ffc688}
-#boot .journey{position:absolute;bottom:calc(env(safe-area-inset-bottom) + max(60px,9%));width:min(410px,85%);padding:15px 18px 17px;border:1px solid #c19964;border-radius:6px;background:linear-gradient(105deg,#172833f5,#0b121cf5);box-shadow:0 8px 32px #05070bdd,inset 0 0 0 3px #0d1721;box-sizing:border-box}
+#boot .edition,#start .logo p{font:700 clamp(10px,2.7vw,12px)/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.3em;color:#f9c7e7;text-shadow:0 1px 8px #172446;margin:4px 0}
+#boot h1 em{color:#f7b2de}
+#boot .orn:after{border-color:#fac7e7;box-shadow:0 0 14px #f493d1}
+#boot .journey{position:absolute;bottom:calc(env(safe-area-inset-bottom) + max(60px,9%));width:min(410px,85%);padding:15px 18px 17px;border:1px solid #b96c9d;border-radius:6px;background:linear-gradient(105deg,#172833f5,#0b121cf5);box-shadow:0 8px 32px #05070bdd,inset 0 0 0 3px #0d1721;box-sizing:border-box}
 #boot.failed .bbar,#boot.failed .btip{display:none}
-#boot #slowHero,#boot #bootRetry:not([hidden]){position:static;display:block;margin:14px auto 0;width:100%;min-height:44px;border-radius:5px;background:#f5d8a4;color:#211809;border:1px solid #ffeac7}
+#boot #slowHero,#boot #bootRetry:not([hidden]){position:static;display:block;margin:14px auto 0;width:100%;min-height:44px;border-radius:5px;background:#eeabd5;color:#211809;border:1px solid #facce9}
 #boot #slowHero[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#boot .bbar i{transition:none!important}}
 #boot .journey header{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #boot #bootMsg{font:600 12px system-ui;letter-spacing:.025em;text-transform:none;color:#fff}
-#boot #bootPct{font:700 13px ui-monospace,monospace;color:#ffdc9f}
+#boot #bootPct{font:700 13px ui-monospace,monospace;color:#f6a8d9}
 #boot .bbar{height:4px;width:100%;background:#445058;margin:11px 0 0;border-radius:8px}
-#boot .bbar i{background:linear-gradient(90deg,#ad7042,#edbb72 72%,#fff4cf);box-shadow:0 0 9px #ffa84044;border-radius:8px;transition:width .16s}
-#boot .bbar i:after{background:#ffecbd;box-shadow:0 0 11px #ffd697}
+#boot .bbar i{background:linear-gradient(90deg,#ad7042,#e27dbd 72%,#fbd3ec);box-shadow:0 0 9px #ee51b444;border-radius:8px;transition:width .16s}
+#boot .bbar i:after{background:#f9c3e5;box-shadow:0 0 11px #f6a0d6}
 #boot .btip{bottom:calc(env(safe-area-inset-bottom) + 2.6%);max-width:580px;margin:auto;font:500 12px/1.45 system-ui;color:#edf2ff}
 #boot .bmotes{pointer-events:none}
 body.r3d #start.on{background:linear-gradient(180deg,#07112de0 0%,#0f1e46a8 19%,transparent 44%,transparent 55%,#07132ccc 87%,#060d24f5)}
@@ -52,7 +52,7 @@ body.r3d #start.on{background:linear-gradient(180deg,#07112de0 0%,#0f1e46a8 19%,
 #start .heroes button{border:1px solid #7295bb78;border-radius:18px;background:#122243}
 #start .heroes button.on{border:2px solid #96ffeb;box-shadow:0 3px 13px #50f7cd30;background:#174652}
 #start .heroes canvas{background:radial-gradient(ellipse at bottom,#fec09b 0%,#9575bd 46%,#394d96)}
-#start .heroes button.on canvas{background:radial-gradient(ellipse at bottom,#ffdb92,#4ec8bf 60%,#155477)}
+#start .heroes button.on canvas{background:radial-gradient(ellipse at bottom,#f59cd4,#4ec8bf 60%,#155477)}
 body.r3d #start #name{font-size:16px;background:#0a1431;border-color:#7187af}
 #start .spop .sph{color:#b4ffed}
 #start .spop td:first-child{color:#8fead9}
@@ -98,8 +98,8 @@ body.r3d #start #name{font-size:16px;background:#0a1431;border-color:#7187af}
 #phone .outlook div{padding:5px 1px}
 #phApp header{background:#142544f7}
 #phTitle{font-size:19px}
-#map .mcats button[data-cat="coast"]{color:#ffe2af;background:#392c50ed;border-color:#ffcf8b}
-#map .mcats button[data-cat="coast"].on{color:#251932;background:#ffd6a3}
+#map .mcats button[data-cat="coast"]{color:#f8b6e0;background:#392c50ed;border-color:#f595d2}
+#map .mcats button[data-cat="coast"].on{color:#251932;background:#f7abdb}
 #map .mcard{background:#101c38f5;color:#f5fbff;border:1px solid #9be9ee66}
 #map .mci small{color:#bdd7f1}
 #map .mcb{color:#102c35;background:#8ff7e4}
