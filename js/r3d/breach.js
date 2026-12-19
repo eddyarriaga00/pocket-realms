@@ -1,6 +1,6 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
-import {awakening,passage,sealReady} from '../eclipse/passage.js';
+import {awakening,passage,sealReady,SNARE} from '../eclipse/passage.js';
 
 // The same strip of thread links the post, the house and the counter.
 // Change vertices in place while the player runs. No new curves per frame.
@@ -66,7 +66,7 @@ export function breach(scene,ground){
   // Follow the black ice up the verge. The choice at the snare determines
   // whether the crystals remain visible on the walk to the lamp.
   const trap=new T.Group();trap.name='Copper snare';root.add(trap);
-  trap.position.set(440.5,ground(440.5*16,212.5*16)+.049,212.5);
+  trap.position.set(SNARE[0],ground(SNARE[0]*16,SNARE[1]*16)+.049,SNARE[1]);
   const marker=new T.Group();
   marker.name='Last waymark';marker.position.copy(trap.position);root.add(marker);
   const peg=mesh(new T.CylinderGeometry(.043,.064,.52,7),0x834322,marker);
@@ -164,7 +164,7 @@ export function breach(scene,ground){
   rime.name='Black frost';root.add(rime);
   const tint=new T.Color();
   for(let i=0;i<24;i++){
-    const v=i/23,x=440.87+.23*Math.sin(v*7)-v*.96,z=212.26-2.32*v;
+    const v=i/23,x=SNARE[0]+.2-2.4*v,z=SNARE[1]-.24+.23*Math.sin(v*7)-v*.3; /* the frost creeps west, toward home */
     const y=ground(x*16,z*16)+.029;
     const a=x+.038+.048*Math.sin(i*7),b=y+.052;
     if(last){

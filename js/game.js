@@ -2,7 +2,7 @@ import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {termChapters,termCast} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
-import {passage,awakening,memories,sealReady} from './eclipse/passage.js';
+import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {heroAge,heroIcon} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
@@ -2464,7 +2464,7 @@ function nearWaymark(){
   const f=P.stats.lostForest;
   return inForestChapter()&&f.campaign&&f.edition===1&&f.step<=1&&f.seen?.snare&&!f.seen.measure&&
     f.line==null&&!G3.indoor&&!P.dead&&!P.car&&!P.riding&&!P.pk&&P.jz<=0&&
-    Math.hypot(P.x/T-441.135,P.y/T-212.61)<1.64;
+    Math.hypot(P.x/T-SNARE[0]-.635,P.y/T-SNARE[1]-.11)<1.64;
 }
 function nearLarch(){
   const f=P.stats.lostForest;
@@ -3759,7 +3759,7 @@ function tapPerson(cx, cy) {
     }
   }
   if(r3&&!paused&&nearWaymark()){
-    const [sx,sy,depth]=r3.toS(441.135*T,212.68*T,5);
+    const [sx,sy,depth]=r3.toS((SNARE[0]+.635)*T,(SNARE[1]+.18)*T,5);
     if(depth>0&&Math.hypot(cx*DPR-sx,cy*DPR-sy)<28*DPR){
       use({k:'Study',waymark:true});return true;
     }
@@ -7980,7 +7980,7 @@ function childFinish(){
   banner('FIVE YEARS LATER','AGE TWELVE','The Lost Forest of Magic','level',3000);
   showForest();
 }
-const openingAt=[440.5,214.5];
+const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?b.pts[Math.min(f.child.i||0,b.pts.length-1)]:b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
@@ -8137,7 +8137,7 @@ function showForest(){
       jlog('Eclipse · I kept the road lit for the next stranger. Elias would have liked that.');
       toast(f.college?'Aetheris · Full scholarship earned':'Eclipse · The road home  +50 XP',3500);
     }else{
-      if(f.step===0)forestPlace(440.5*T,214.5*T);
+      if(f.step===0)forestPlace(...(f.seen?.snare?[440.5*T,214.5*T]:[openingAt[0]*T,openingAt[1]*T]));
       if(f.edition===1&&f.step===3){
         P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
       }

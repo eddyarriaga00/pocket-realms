@@ -5,6 +5,7 @@ import {keepers as roadside} from '../eclipse/keepers.js';
 import {termCast} from '../eclipse/term.js';
 import {makeRegister,mountMeasure} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
+import {SNARE} from '../eclipse/passage.js';
 import {inWard,wardClutter,inClearing,clearingClutter,onPractical} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
@@ -4005,7 +4006,7 @@ export async function createR3D(G) {
           clearing.getObjectByName(chapter?.bell==='read'&&chapter.line===1?'Elias • warning inside rim':'BlanketBell');
         if(subject)dialogue.classList.add('inWorld');
       }
-      const x=snare?440.5:439.5,z=snare?212.5:210.5;
+      const x=snare?SNARE[0]:439.5,z=snare?SNARE[1]:210.5;
       const y=gy(x*TS,z*TS),compact=innerHeight<715;
       if(tally){
         tally.localToWorld(camera.position.set(-.16,1.347,1.08));
@@ -4020,9 +4021,9 @@ export async function createR3D(G) {
         camera.position.set(x+.084,y+.885,z+1.085);
         look=talkAim.set(x,y+(compact ? .198 : .285),z+.364);
       }else if(tag){
-        const h=gy(440.5*TS,212.5*TS)+.239;
-        camera.position.set(441.135,h+.093,213.174);
-        look=talkAim.set(441.152,h-(compact?.082:.059),212.71);
+        const h=gy(SNARE[0]*TS,SNARE[1]*TS)+.239;
+        camera.position.set(SNARE[0]+.635,h+.093,SNARE[1]+.674);
+        look=talkAim.set(SNARE[0]+.652,h-(compact?.082:.059),SNARE[1]+.21);
       }else if(snare){
         camera.position.set(x-.88,y+.87,z+1.31);
         look=talkAim.set(x,y+(compact ? -.14 : .02),z);
@@ -4250,7 +4251,7 @@ export async function createR3D(G) {
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if(woodland&&chapter.step===0){
-      lightAt(441.12,gy(440.5*TS,212.5*TS)+1.08,212.28,'#76dfff',1.46,3.7);
+      lightAt(SNARE[0]+.62,gy(SNARE[0]*TS,SNARE[1]*TS)+1.08,SNARE[1]-.22,'#76dfff',1.46,3.7);
     }
     if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));

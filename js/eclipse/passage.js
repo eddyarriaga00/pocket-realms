@@ -5,8 +5,10 @@ const stop=(id,x,y,verb,title,hint,lines,action,choices)=>({
 // Answer with a stroke once the cart clears the ward.
 export const sealReady=f=>f?.edition===1&&f.step===19&&!f.done&&!f.sealed&&
   (f.seen?.cart==='wait'||f.seen?.straggler);
+/* The last snare of the line: out on the east hunting path, well beyond the cottage clearing. */
+export const SNARE=[461,204];
 const stops={
-  0:stop('snare',440.5,212.5,'Inspect','Check the last snare','Walk up the road and tap the hare, or use Inspect.',[
+  0:stop('snare',SNARE[0],SNARE[1],'Inspect','Check the last snare','The last snare is set on the east hunting path, a long way from home. Tap the hare, or use Inspect.',[
     ['bank','A loop of copper','The wire tightens when the hare moves. Black ice crawls up the road. Do you untwist the loop here, or lift it clear and follow the tracks?']
   ],null,[['free','Open the loop'],['track','Lift the wire and follow the frost']]),
   1:stop('measure',441.6,206,'Touch','Find the twelfth notch','Touch the red post halfway between the lamp and the cottage.',[

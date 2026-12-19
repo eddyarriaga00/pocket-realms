@@ -2,6 +2,7 @@ import {breach} from './breach.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {keepers,visitor,courier,guardReady} from '../eclipse/keepers.js';
+import {SNARE} from '../eclipse/passage.js';
 
 // Each Blender part has its origin at its joint. Only one instance of a
 // speaker ever exists, including when Quill leaves the street to follow.
@@ -10,6 +11,7 @@ export function cast(scene,ground,glowTex){
     new T.MeshBasicMaterial({map:glowTex,color:0x170f2a,transparent:true,depthWrite:false}));
   shade.visible=false;scene.add(shade);
   let drawBreach,hopAt,homeAt,prints,lastStep;
+  const RUN_HOPS=Math.max(4,Math.round(Math.hypot(440.9-SNARE[0],209.7-SNARE[1])/1.15));
   // A saved lamp or notch has already been reached. Resume there without
   // replaying the escape or snapping back to the snare during a close-up.
   function hare(f,t,gentle){
@@ -26,17 +28,19 @@ export function cast(scene,ground,glowTex){
     const tracked=choice==='track';
     // Four short hops to the lamp, or straight to cover on the far verge.
     // On the first toll both paths converge at the red post.
-    let x=440.5,z=212.5,lift=0,turn=-1.32,stride=0;
+    let x=SNARE[0],z=SNARE[1],lift=0,turn=-1.32,stride=0;
     if(choice){
       const start=toPost?homeAt:hopAt;
-      const elapsed=gentle?1:Math.min(1,(t-start)/(toPost?1.56:1.25));
-      const hops=toPost?5:4,phase=elapsed*hops,arc=phase%1;
-      const u=(Math.floor(phase)+arc*arc*(3-2*arc))/hops;
       const endX=tracked?440.19:441.65,endZ=tracked?210.23:209.18;
+      /* it bolts for home in long bounds, a little faster than you can run */
+      const hops=toPost?5:RUN_HOPS;
+      const elapsed=gentle?1:Math.min(1,(t-start)/(toPost?1.56:hops*.25));
+      const phase=elapsed*hops,arc=phase%1;
+      const u=(Math.floor(phase)+arc*arc*(3-2*arc))/hops;
       const sx=toPost?endX:x,sz=toPost?endZ:z;
       const dx=(toPost?441.07:endX)-sx,dz=(toPost?206.41:endZ)-sz;
       x=sx+dx*u;z=sz+dz*u;
-      lift=.195*4*arc*(1-arc);
+      lift=(toPost?.195:.27)*4*arc*(1-arc);
       stride=Math.sin(arc*Math.PI*2);
       turn=elapsed<1?Math.atan2(dx,dz):toPost?-.66:tracked?.61:-.79;
       if(tracked){
@@ -245,6 +249,7 @@ function dress(o,id){
 // One impression per landing. A bounding hare brings the long hind feet
 // past the forefeet. The split front pair is the tail of the arrow.
 function snowPrints(scene,ground){
+  const N1=Math.max(4,Math.round(Math.hypot(440.9-SNARE[0],209.7-SNARE[1])/1.15));
   const points=[],colors=[],indices=[];
   const rim=new T.Color(0x7dd5df),bed=new T.Color(0x223758);
   function pad(x,z,w,d){
@@ -268,7 +273,7 @@ function snowPrints(scene,ground){
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   geo.setIndex(indices);
-  const prints=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),9);
+  const prints=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),N1+5);
   prints.name='Hare bounds';prints.visible=false;prints.count=0;
   // The transforms arrive in two batches. Do not cache an incomplete sphere.
   prints.frustumCulled=false;
@@ -289,14 +294,14 @@ function snowPrints(scene,ground){
   }
   return {mesh:prints,show(toPost,phase,endX,endZ){
     if(!first){
-      leg(0,4,440.5,212.5,endX-440.5,endZ-212.5);
+      leg(0,N1,SNARE[0],SNARE[1],endX-SNARE[0],endZ-SNARE[1]);
       first=true;
     }
     if(toPost&&!second){
-      leg(4,5,endX,endZ,441.07-endX,206.41-endZ);
+      leg(N1,5,endX,endZ,441.07-endX,206.41-endZ);
       second=true;
     }
-    prints.count=(toPost?4:0)+Math.ceil(phase);
+    prints.count=Math.min(N1+5,(toPost?N1:0)+Math.ceil(phase));
     prints.visible=prints.count>0;
   }};
 }

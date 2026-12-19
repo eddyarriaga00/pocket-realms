@@ -66,7 +66,7 @@ export function objective(f){
   }
   if(stop)return stop;
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
-    hint:f.seen.snare==='free'?'The hare ran past the dark lamp. Tap the lamp on your left.':'Follow the frozen tracks to the lamp on the left. Tap Light.'};
+    hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
   if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
   if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap the sword or press J to break free. There is no time limit.'};
   if(available(f))return winterGoal(f)||{...trail[5],hint:f.winter?.index===10?'First winter complete. Rest at the cottage to turn 15.':'Tap this objective for winter quests or rest at home to turn 15.'};
