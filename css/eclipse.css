@@ -278,3 +278,60 @@ body.r3d #start.on[data-page=creator],body.r3d #start.on[data-page=saves]{--mint
 #start #creator button.launch:active{background:rgba(233,227,216,.22)}
 /* the objective never grows past four lines of hint, so it cannot reach the subtitles or a place name */
 body.r3d.forestPath #hud #quest #storyHint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+
+/* 2.76.0 iPhone Duo. Safari reports the outer screen as 382x580 (594x368 on its side), the inner as 669x867
+   (951x585), and 385x571 for each half of a split. The page is resized live when the phone opens or closes. */
+#start #landing header h1,#boot h1{font-size:clamp(27px,min(8.2vw,42px),56px)!important}
+@media (min-width:600px){#start section{padding-left:27px;padding-right:27px}}
+/* short portrait (outer screen, split view): subtitles sit under the objective and above the hero */
+@media (max-width:719px) and (max-height:640px){
+  body.r3d.forestPath #hud #quest #storyHint{-webkit-line-clamp:2}
+  body.forestPath #subs{bottom:auto;top:calc(var(--st) + 150px);width:min(94vw,560px)}
+  body.forestPath #subs .line{font-size:15.5px;line-height:1.25;padding:3px 12px 4px}
+  body.forestPath #subs .line:not(:last-child){display:none}
+  #siteBanner{top:calc(var(--st) + 146px);padding:7px 16px 8px}
+  #siteBanner b{font-size:18px;margin:7px 0 3px}#siteBanner span{font-size:13.5px;margin-bottom:7px}
+}
+/* a phone on its side (outer screen in landscape): pages lay the picture beside the words so Continue is always on screen */
+@media (orientation:landscape) and (max-height:480px){
+  #forestScene[open]:not(.inWorld):has(> img:not([hidden])){width:min(96vw,780px);display:grid;grid-template-columns:36% 1fr;align-items:stretch}
+  #forestScene[open]:not(.inWorld) > img:not([hidden]){height:100%;min-height:200px;max-height:calc(100dvh - 30px);mask-image:linear-gradient(90deg,black 78%,transparent)}
+  #forestScene h2{font-size:20px;margin:4px 0}#forestScene p{font-size:16px;line-height:1.32}
+  #forestScene .chronicle{display:none}
+  body.forestPath #subs{bottom:auto;top:calc(var(--st) + 8px);left:50%;width:min(46vw,420px)}
+  body.forestPath #subs .line{font-size:15px;line-height:1.25;padding:3px 10px}
+  body.forestPath #subs .line:not(:last-child){display:none}
+  #siteBanner{top:8px;left:26%;right:26%;padding:5px 10px}#siteBanner b{font-size:16px;margin:5px 0 2px}#siteBanner span{font-size:12.5px;margin-bottom:5px}
+  #start section{max-width:820px}
+  #start #landing .menuList{display:grid;grid-template-columns:repeat(3,1fr)}
+  #creator #optAvatar{grid-template:minmax(120px,1fr)/repeat(6,minmax(0,1fr));min-height:130px;max-height:none}
+  #start #creator h2{font-size:20px;margin:2px 0}
+}
+/* half open like a book (Safari's viewport segments, still behind a flag): keep pages and menus off the hinge */
+@media (horizontal-viewport-segments:2){
+  #forestScene:not(.inWorld){left:auto;right:calc((env(viewport-segment-width 1 0,50vw) - min(92%,456px))/2);margin:auto 0;width:min(calc(env(viewport-segment-width 1 0,50vw) - 24px),456px)}
+  #childGame{left:auto;width:env(viewport-segment-width 1 0,50vw)}
+  #start section{margin:0;max-width:env(viewport-segment-width 0 0,50vw)}
+}
+@media (orientation:landscape) and (max-height:480px){
+  #start section{padding-top:calc(var(--st) + 4px);padding-bottom:calc(var(--sb) + 6px)}
+  #start #landing header h1{font-size:26px!important}
+  #start #landing header{margin:0!important}#start #landing header span{display:none}
+  #start #landing footer h2{font-size:24px!important;margin:0!important}
+  #start #landing footer #contSub{margin:0 0 4px!important;font-size:14px}
+  #start #landing #tapGo{min-height:42px!important;margin:2px 0!important}
+  #start #landing .menuList{margin:2px 0 0}#start #landing .menuList button{padding:7px 0;border-top:0!important;min-height:0!important}
+  #start #landing #kick{display:none}
+  #start #creator h2{display:none}
+  #creator .portraitTools{margin:0 0 4px}
+  #creator #optAvatar{grid-template:minmax(104px,1fr)/repeat(6,minmax(0,1fr));min-height:104px}
+  #start #creator #heroRole{margin:2px 0;font-size:14px}
+  #start #creator .nameRow{display:none}
+  #start #creator button.launch{margin-top:2px;min-height:40px}
+}
+@media (orientation:landscape) and (max-height:480px){body.forestPath #subs{top:auto;bottom:calc(var(--sb) + 6px);width:min(38vw,300px)}}
+@media (orientation:landscape) and (max-height:480px){
+  body.forestPath #subs{left:35%;width:min(29vw,260px)}
+  #forestScene[open]:not(.inWorld) > img:not([hidden]){grid-column:1;grid-row:1 / span 4}
+  #forestScene[open]:not(.inWorld):has(> img:not([hidden])) > :not(img){grid-column:2}
+}
