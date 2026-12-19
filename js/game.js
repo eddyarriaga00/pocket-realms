@@ -7740,6 +7740,7 @@ function childScene(lines,choices,done,age){
 function childEnter(){
   const f=P.stats.lostForest,c=f.child,b=CHILD[c.beat];
   if(!b){childFinish();return}
+  delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   c.i=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
   CH.el=b.elias?{x:b.elias[0],y:b.elias[1]}:null;CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null;
