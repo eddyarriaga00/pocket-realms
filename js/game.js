@@ -828,7 +828,7 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 $('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
-tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
+tap('#bRide', () => ride()); tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
@@ -1168,6 +1168,7 @@ const WEP = {
   bow: { name: 'Hunting bow', bow: 1, dmg: 8, range: 300, speed: 560, draw: .42, note: 'Tap to loose. Hold to draw to the ear for a shot that goes clean through.' },
   fist: { name: 'Fists', melee: 1, dmg: 2, reach: 13, cd: [0.2, 0.22, 0.34], note: 'Hands free. Quick jabs.' },
   blade: { name: 'Blade', melee: 1, note: 'Your sword, and the only thing that can use arts.' },
+  twin: { name: 'Paired swords', melee: 1, twin: 1, reach: 17, cd: [0.2, 0.22, 0.38], note: 'Long sword and short sword together. Every cut lands twice.' },
   bat: { name: 'Bat', melee: 1, dmg: 5, reach: 19, cd: [0.34, 0.38, 0.52], kb: 1.7, cost: 60, note: 'Heavy swings that knock foes flat.' },
   pistol: { name: 'Pistol', gun: 1, dmg: 7, rate: 0.28, mag: 12, range: 210, spread: 0.05, reload: 1.1, cost: 180, box: [24, 20], note: 'Steady and quick to reload.' },
   smg: { name: 'SMG', gun: 1, dmg: 3.5, rate: 0.085, mag: 30, range: 170, spread: 0.13, reload: 1.5, cost: 450, box: [60, 30], note: 'Hold to spray. Burns through ammo.' },
@@ -1177,6 +1178,7 @@ const WEP = {
 const WEP_SVG = {
   luna:'<path d="M3 21 14 10M19 3a6 6 0 1 0 2 8 5 5 0 0 1-2-8Z"/>',
   nova:'<path d="M3 21 13 11M16 2l2 4 4 1-3 3 1 5-4-2-4 2 1-5-3-3 4-1Z"/>',
+  twin: '<path d="M4 20 17 7l3-4-1 5L6 21M20 20 7 7 4 3l1 5 13 13M4 20l2 1M20 20l-2 1"/>',
   bow: '<path d="M6 3c9 2 9 16 0 18"/><path d="M6 3v18M3 12h17M17 9l3 3-3 3"/>',
   fist: '<path d="M7 11V7.5a1.5 1.5 0 0 1 3 0V10M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7.5a1.5 1.5 0 0 1 3 0V11M16 10.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-1.5A2.5 2.5 0 0 1 8.5 10H11"/>',
   bat: '<path class="f" d="M3.6 19 16.2 4.2a2.6 2.6 0 0 1 3.6 3.6L5 20.4z"/><circle class="f" cx="3.9" cy="20.1" r="1.7"/><path d="M6.8 16.2l1.2 1.2" stroke="#121828" stroke-width="1.2"/>',
@@ -1186,10 +1188,10 @@ const WEP_SVG = {
   rifle: '<path class="f" d="M.8 10.2h5L7 8.2h11.4v.9h4.8v2.1h-4.8v1.3h-4l-.9 1v3.6h-2.1l-.5-3.4H9.2l-2.4 5H3.7l1.9-5H.8z"/>',
 };
 const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WEP_SVG[k]}</svg>`;
-const WEP_ORDER = ['fist', 'blade', 'bow', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
+const WEP_ORDER = ['fist', 'blade', 'twin', 'bow', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 /* what a road keeper's ward would carry: in the story the bat and the firearms stay out of the hands and off the bar */
-const OF_THE_AGE = ['fist', 'blade', 'bow', 'luna', 'nova'], fitsStory = id => !(P.stats.lostForest?.campaign && !P.stats.lostForest.done) || OF_THE_AGE.includes(id);
-const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !s.own.includes('bow')) { s.own.push('bow'); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
+const OF_THE_AGE = ['fist', 'blade', 'twin', 'bow', 'luna', 'nova'], fitsStory = id => !(P.stats.lostForest?.campaign && !P.stats.lostForest.done) || OF_THE_AGE.includes(id);
+const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin'))) { for (const k of ['bow', 'twin']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
 const wepName = id => {
   if(id!=='blade')return WEP[id].name;
@@ -1232,6 +1234,17 @@ let tracers = [], arrows = [], stuck = [];
 function drawBow() {
   if (P.bowT > 0 || P.atkCd > 0) return;
   P.bowT = 0.0001; P.buf = 0; P.aimT = 1; sfx('bowDraw');
+}
+let echoes = [];
+function twinTick(dt) {
+  if (!echoes.length) return;
+  for (const o of echoes) { o.t -= dt; if (o.t > 0) continue;
+    slashes.push({ x: P.x, y: P.y - 12, a: o.a + (o.fin ? 0 : 0.5), life: 0.14, max: 0.14, by: P, fin: o.fin, col: PARTY.el() ? EL[PARTY.el()].col : null }); sfx('swing');
+    let hit = false;
+    for (const e of enemies) if (!e.dead && Math.hypot(e.x - o.hx, e.y - 4 - o.hy) < o.reach + (e.rad || 0)) { const crit = Math.random() < o.critP; damage(e, Math.round(o.base * (crit ? 2 + RELIC.cdK() : 1)), o.a, { crit, fin: false }); P.charge = Math.min(100, P.charge + 5); hit = true; }
+    if (boss && boss.phase === 'fight' && Math.hypot(boss.x - o.hx, boss.y - 20 - o.hy) < o.reach + 26) { hitBoss(Math.round(o.base), false, false); hit = true; }
+    if (hit) buzz(6); }
+  echoes = echoes.filter(o => o.t > 0);
 }
 function bowTick(dt) {
   for (const a of arrows) {
@@ -1288,7 +1301,7 @@ function shoot() {
 // it, tap it again to put it away, double-tap a gun to reload), then food and a tonic. The name rises above it when you switch.
 const WRAR = [['Common', '#8f9cba', '#46506e', '#b8c4e0'], ['Uncommon', '#45cf9c', '#17705a', '#7ff5c8'], ['Rare', '#4f9dff', '#2146b0', '#93c4ff'], ['Epic', '#b977ff', '#5a2bb0', '#d9b0ff'], ['Legendary', '#ff7aa4', '#a02c5a', '#ffb3cb']];
 const BLADE_COLS = ['#c9d2de', '#dfe9f5', '#bfe2ff', '#9fd8ff', '#d9b6ff'];
-const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bow:1,luna:2,nova:3,bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
+const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bow:1,twin:2,luna:2,nova:3,bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
 const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)]) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
 let hbKey = '', hbNameT = 0;
 function hotbar(force = false) {
@@ -1329,7 +1342,7 @@ function plungeHit(drop) {
 function doAttack() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
-  if (P.riding) ride(false);
+  if (P.riding && !onHorse()) ride(false); /* a horse is fought from: cut and shoot from the saddle */
   const W = curW(), wid = wepId(); if (W.bow) { drawBow(); return; }
   if (W.gun && !practice(P.stats.lostForest) && !winterGoal(P.stats.lostForest)?.cut) { shoot(); return; }
   P.buf = 0;
@@ -1388,12 +1401,14 @@ function doAttack() {
   }
   if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   let hitSomething = false;
-  const base = ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach + (e.rad || 0)) {
     const crit = Math.random() < critP;
     damage(e, Math.round(base * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
     P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
+  /* paired swords: the short sword follows the long one through the same line a moment later */
+  if (W.twin) echoes.push({ t: fin ? 0.13 : 0.1, hx, hy, reach, base, critP, a: P.angle, fin });
   if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
     const b = duel.bot, crit = Math.random() < critP, n = Math.round(base * (crit ? 2 + RELIC.cdK() : 1)); duel.hp -= n; hitSomething = true; b.iT = 0.2;
     float(b.x, b.y - 30, String(n), crit ? '#48f5d6' : '#ffffff', crit); burst(b.x, b.y - 12, '#e8f3ff', 5, 40, 0.3); sfx('hit'); stop(0.04); shake(0.15, P.angle, 2); move(b, Math.cos(P.angle) * (fin ? 9 : 4), Math.sin(P.angle) * (fin ? 9 : 4));
@@ -3194,9 +3209,14 @@ function drawElk(c, x, y, dir, t, moving) { // side view, feet at (x, y)
   R('#d8403a', -2, -16 - bob, 7, 2); R('#b0302a', -2, -15 - bob, 7, 1); // saddle blanket
 }
 function skyDragon() { if (PK.flying) { PK.fly(false); return; } if (boss || trial || duel || raid || P.dead) { toast('Not now. The dragon will not land near a fight.'); sfx('deny'); return; } P.riding = false; if (PK.fly(true)) { P.stats.flights = (P.stats.flights || 0) + 1; float(P.x, P.y - 40, 'Up!', '#bffff0'); } }
+/* The story is set on the old roads of Japan: once the childhood is over, a horse answers your whistle. */
+const onHorse = () => (P.stats.mounts || []).includes('horse');
+function stable() { const m = (P.stats.mounts ||= []); if (P.stats.lostForest?.campaign && !childActive() && !m.includes('horse')) m.push('horse'); return m; }
 function ride(on = !P.riding) {
-  if (!(P.stats.mounts || []).includes('elk')) return;
-  if (on && (boss || trial || duel || P.dead)) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
+  const m = stable(); if (!(m.includes('elk') || m.includes('horse'))) return;
+  if (on && (G3.indoor || P.swim || P.car || childActive() || P.stats.lostForest?.line != null)) { sfx('deny'); return; }
+  if (on && (boss || trial || duel || P.dead) && !onHorse()) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
+  if (on && onHorse()) sfx('howl');
   P.riding = on; sfx(on ? 'pickup' : 'ui'); burst(P.x, P.y - 4, '#eef5fc', 8, 30, 0.4); if (on) { P.stats.rides = (P.stats.rides || 0) + 1; float(P.x, P.y - 40, 'Mounted', '#cfeaff'); }
 }
 /* ---------- cars: any parked car in the city can be driven. The stick says where you want to go (from the camera, like
@@ -5473,7 +5493,7 @@ function update(dt) {
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
       }
     }
-    reloadTick(dt); bowTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
+    reloadTick(dt); bowTick(dt); twinTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) {
       if(!kitPlan){ // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
@@ -6845,11 +6865,12 @@ function gpsPlaces() {
 }
 // turn-by-turn: from the route, the next corner sharper than ~35°, which way, how far, and onto which street
 let gpsT = 0, gpsKey = '';
-let boardMode='', lineKey='', lineTime=-1;
+let boardMode='', lineKey='', lineTime=-1, rideShown=null;
 function skateHud(){
   const mode=!SKATE.on?'walk':P.jT>0?'flip':'manual';
   if(mode==='walk' && boardMode==='walk')return;
   const box=$('#skateBox');
+  { const can = started && FLOOR === 1 && !G3.indoor && !childActive() && stable().length > 0 && !P.car; if (can !== rideShown) { rideShown = can; document.body.classList.toggle('canRide', can); } $('#bRide').classList.toggle('on', !!P.riding); }
   if(mode!==boardMode){
     boardMode=mode;
     $('#bBoard').classList.toggle('on',SKATE.on);

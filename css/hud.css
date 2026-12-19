@@ -1709,3 +1709,10 @@ body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
 #chapCard hr{width:64%;height:1px;border:0;margin:0 auto 12px;background:linear-gradient(90deg,transparent,#f4f0f7,transparent)}
 #chapCard span{font:500 13px/1.3 var(--sans,system-ui);letter-spacing:.12em;opacity:.85}
 body.chapcard #hud,body.chapcard #ui,body.chapcard #subs,body:has(#childGame) #hud,body:has(#childGame) #ui{opacity:0!important;pointer-events:none!important;transition:opacity .35s}
+
+/* The horse whistle: beside Sprint, only where a horse can come. */
+#bRide{display:none;--x:118px;--y:154px;width:44px;height:44px;border-radius:50%}
+#bRide .ic{width:22px;height:22px}
+body.canRide #bRide{display:grid;place-items:center}
+#bRide.on{box-shadow:0 0 0 2px #ff6ad5,0 0 14px #ff6ad580}
+body.driving #bRide{visibility:hidden}

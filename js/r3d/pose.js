@@ -112,6 +112,11 @@ export const HILT=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeB
   new T.Vector3(0,Math.sin(LEAN),Math.cos(LEAN)),
   new T.Vector3(1,0,0)));
 export function hiltLocal(out){return out.set(-.026,.098,.004)}
+/* The same grip in the left hand: turned half round the blade, so the edge still leads the way the knuckles face. */
+export const HILT_L=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+  new T.Vector3(0,-Math.cos(LEAN),Math.sin(LEAN)),
+  new T.Vector3(0,Math.sin(LEAN),Math.cos(LEAN)),
+  new T.Vector3(-1,0,0)));
 const HILT_INV=HILT.clone().invert();
 
 // The combo. Each cut is a short list of keys in the actor's frame
@@ -150,6 +155,7 @@ const CUTS=[
    (x to the fighter's left, z ahead). */
 const STEPS=[[.05,.3,-.07,-.1],[.07,.22,-.09,-.16],[.05,.44,-.1,-.18]];
 const _k={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
+const _k2={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
 const ease=x=>x*x*(3-2*x);
 function sample(cut,u,out){
   const K=cut.keys;
@@ -389,7 +395,24 @@ export function cutPose(ch,dt,speed=0,air=false){
   (ch.swingTip||=new T.Vector3()).copy(_pw).addScaledVector(_bw,.7);
   turnHand(ch,'R',_hq,env);
   // Off hand: onto the pommel for the finisher, else out for balance.
-  if(cut.two&&sw){
+  if(ch.twin){
+    /* Paired swords. The short sword in the left hand follows the long one through the mirrored cut a beat behind;
+       on the finisher both come down together. */
+    const lu=B['DEF-upper_armL'],lf=B['DEF-forearmL'];
+    if(lu&&lf){
+      const k2=sample(cut,Math.max(0,u-(cut.two?0:.17)),_k2);
+      lu.updateWorldMatrix(true,true);
+      _s.setFromMatrixPosition(lu.matrixWorld);
+      _t.set(-k2.p.x,k2.p.y,k2.p.z).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+      _ew.set(.7,-.65,-.3).applyQuaternion(_root);
+      reach(ch,'L',_t,env,_ew);
+      _a.set(-k2.b.x,k2.b.y,k2.b.z).applyQuaternion(_root);
+      lf.updateWorldMatrix(true,false);
+      bladeLine(lf,_a.clone(),_hq);
+      turnHand(ch,'L',_hq,env);
+    }
+    fist(ch,'L',1);
+  }else if(cut.two&&sw){
     sw.updateWorldMatrix(true,false);
     _t.set(.012,-.105,0).applyMatrix4(sw.matrixWorld);
     _ew.set(.7,-.65,-.2).applyQuaternion(_root);

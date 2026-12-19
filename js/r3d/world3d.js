@@ -26,7 +26,7 @@ import {armoryPose} from "./knight.js";
 import { reach, fist, plant } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
-import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
+import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
@@ -2890,7 +2890,7 @@ export async function createR3D(G) {
       const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
       (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead || (P.car && !gun) || (P.pk && P.pk.mode !== 'roof') || P.riding || P.sit || G.fishing ? 'fist' : wep, atBell?0:opening?.step);
+    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead || (P.car && !gun) || (P.pk && P.pk.mode !== 'roof') || (P.riding && !(P.stats.mounts || []).includes('horse')) || P.sit || G.fishing ? 'fist' : wep, atBell?0:opening?.step);
     if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch, wk.hit | 0); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
@@ -2922,7 +2922,7 @@ export async function createR3D(G) {
     { const gl = P.pk && P.pk.mode === 'glide', gid = G.glider || 'sakura'; if (gl && (!glider || glider.userData.id !== gid)) { if (glider) glider.visible = false; glider = gliderMesh(gid); }
       if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.9 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
-    if (P.riding) { if (!mount) { mount = stag(mountPal); mount.root.scale.setScalar(0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
+    if (P.riding) { const kind = (P.stats.mounts || []).includes('horse') ? 'horse' : 'elk'; if (mount && mount.kind !== kind) { scene.remove(mount.root); mount = null; } if (!mount) { mount = kind === 'horse' ? horse() : stag(mountPal); mount.kind = kind; mount.root.scale.setScalar(kind === 'horse' ? 0.52 : 0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }

@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -662,6 +662,7 @@ export function weaponModel(id, bladeCol = '#dfe9f5') {
     }
     return g;
   }
+  if (id === 'twin') { const g = new T.Group(), a = weaponModel('blade', bladeCol), b = weaponModel('blade', bladeCol); a.rotation.z = .32; b.rotation.z = -.32; b.scale.setScalar(.78); b.position.x = .06; a.position.x = -.06; g.add(a, b); return g; }
   if (id === 'blade') {
     const sword=new T.Mesh(oathBlade(bladeCol),animeMat('#ffffff',{vertexColors:true},2));
     sword.name='EliasBlade';
@@ -809,14 +810,16 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
     ch.wep = 'blade'; ch.setWep = id => {
       if(look.arms && !weps[id] && (id==='luna'||id==='nova')){weps[id]=weaponModel(id);sw.add(weps[id]);}
-      if (id === ch.wep || !weps[id] && id !== 'fist' && id !== 'bow') return; ch.wep = id; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id; if (ch.bow) ch.bow.visible = id === 'bow'; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
+      if (id === ch.wep || !weps[id] && id !== 'fist' && id !== 'bow' && id !== 'twin') return; ch.wep = id; ch.twin = id === 'twin'; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id || (k === 'blade' && id === 'twin'); if (ch.bow) ch.bow.visible = id === 'bow'; if (ch.offBlade) ch.offBlade.visible = id === 'twin'; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
     // Blades, bats and staves sit in the closed fist. Guns keep the frame their models were built for.
     const GUN = { pistol: 1, smg: 1, shotgun: 1, rifle: 1 };
     sw.userData.rest = () => { if (!GUN[ch.wep] && SR.length !== 3) { hiltLocal(sw.position); sw.quaternion.copy(HILT); return; } palmLocal(sw.position); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
     sw.userData.gun = () => !!GUN[ch.wep];
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
-    if (look.arms) { const bow = bowModel(); bow.visible = false; bow.position.set(.026, .098, .004); bow.quaternion.copy(BOW_GRIP); hang('DEF-handL', bow); ch.bow = bow; }
+    if (look.arms) { const bow = bowModel(); bow.visible = false; bow.position.set(.026, .098, .004); bow.quaternion.copy(BOW_GRIP); hang('DEF-handL', bow); ch.bow = bow;
+      /* the short sword of a pair, in the left hand */
+      const off = weaponModel('blade', look.blade); off.visible = false; off.scale.setScalar(.78); off.position.set(.026, .098, .004); off.quaternion.copy(HILT_L); hang('DEF-handL', off); ch.offBlade = off; }
   }
   if(knight){
     ch.stature=stature;
@@ -827,7 +830,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
         const beforeBlade=knight.empty&&step<3;
         equip(beforeBlade?'fist':id);
         mesh.geometry=beforeBlade?(step===0?knight.empty:knight.bell)
-          :ch.wep==='blade'?knight.geometry:knight.sheathed;
+          :ch.wep==='blade'||ch.wep==='twin'?knight.geometry:knight.sheathed;
       };
     }
     ch.face=new T.Group();
@@ -1210,6 +1213,7 @@ export function animate(ch, dt, st = {}) {
     if (sw) { sw.userData.rest(); sw.quaternion.slerp(st.aim && ch.foreOf ? _q2.set(0, 1, 0, 0) : _q2.identity(), aimW); }
     /* long guns: the off hand goes to the fore-end itself, wherever the kick has put it */
     if (st.aim) { const g = ch.foreOf; if (g) { B['DEF-handR'].updateWorldMatrix(true, false); sw.updateWorldMatrix(false, false); g.updateWorldMatrix(false, false); support(ch, _d.copy(g.userData.fore).applyMatrix4(g.matrixWorld), aimW); } else if (st.aim === 2) aimArm('L', AIM[2], AIM[3] + kick, aimW * 0.9); } }
+  if (ch.twin && !st.grip) fist(ch, 'L', 1);
   if (ch.bow && ch.wep === 'bow' && !(ch.swingT > 0)) bowPose(ch, dt, ch.bowDraw || 0, ch.bowAim);
   if(ch.mantle){
     ch.mantle.x=ch.t;

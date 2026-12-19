@@ -640,6 +640,31 @@ export function stag(pal = {}) {
   const root = grp(spine, ...legs);
   return { root, mats: k.mats, spine, neck, head, legs, tick(e, dt, t, sp, o = {}) { const ph = t * (3 + sp * 1.6), a = Math.min(0.75, sp * 0.16) + (o.rear || 0) * 0.3; legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a - (i < 2 ? (o.rear || 0) * 1.1 : 0); }); spine.position.y = Math.abs(Math.sin(ph)) * a * 0.1; spine.rotation.x = -(o.rear || 0) * 0.55; neck.rotation.x = Math.sin(t * 1.4) * 0.05 + (o.low || 0) * 0.9; } };
 }
+/* A horse of the old roads: short, deep-chested and thick-necked like the native mountain breeds, with a standing
+   mane, a full tail, a wooden saddle on a quilted cloth and a rope bridle. Built to the same frame as the elk so a
+   rider sits the same. */
+export function horse(pal = {}) {
+  const k = kit(), d = k.c(pal.coat || '#6b4630'), l = k.c(pal.belly || '#8a6248'), dk = k.c(pal.dark || '#231a18'), sad = k.c(pal.saddle || '#7a2530'), cl = k.c(pal.cloth || '#28304f'), rope = k.c(pal.rope || '#d9cdb8'), spine = new T.Group();
+  spine.add(ink(scl(sph(0.5, d, 0, 1.6, 0), 1.0, 1.0, 1.75)), scl(sph(0.42, l, 0, 1.4, 0.05), 0.85, 0.7, 1.5), ink(scl(sph(0.42, d, 0, 1.68, 0.62), 0.95, 1.02, 0.9)), ink(scl(sph(0.44, d, 0, 1.66, -0.6), 0.98, 1.0, 0.9)));
+  /* tack: quilted cloth, saddle with a raised front and back, girth, stirrups */
+  spine.add(scl(sph(0.5, cl, 0, 1.78, -0.02), 1.08, 0.62, 0.95), ink(scl(sph(0.3, sad, 0, 2.08, -0.02), 1.1, 0.42, 1.25)), ink(box(0.34, 0.12, 0.07, sad, 0, 2.16, 0.36)), ink(box(0.4, 0.14, 0.07, sad, 0, 2.17, -0.42)), box(1.02, 0.07, 0.12, dk, 0, 1.5, 0.12));
+  for (const s of [-1, 1]) spine.add(box(0.03, 0.5, 0.05, dk, s * 0.5, 1.6, 0.05), box(0.05, 0.05, 0.2, rope, s * 0.52, 1.34, 0.08));
+  const neck = grp(ink(rot(cyl(0.2, 0.34, 0.95, d, 0, 0.4, 0.1, 8), 0.5)), ink(rot(box(0.07, 0.9, 0.22, dk, 0, 0.5, -0.1), 0.5))); neck.position.set(0, 1.85, 0.8);
+  const head = grp(ink(scl(sph(0.24, d, 0, 0, 0), 0.9, 1.0, 1.15)), ink(scl(sph(0.17, d, 0, -0.14, 0.3), 0.85, 0.85, 1.7)), scl(sph(0.13, dk, 0, -0.2, 0.5, 7, 5), 0.9, 0.8, 0.9), eye(-0.16, 0.05, 0.14, 0.045, pal.eye || '#141a2a'), eye(0.16, 0.05, 0.14, 0.045, pal.eye || '#141a2a'), ink(scl(sph(0.1, dk, 0, 0.2, 0.1, 6, 5), 0.7, 0.8, 1.5)));
+  for (const s of [-1, 1]) { head.add(rot(ink(cone(0.06, 0.2, d, s * 0.12, 0.28, -0.08, 5), true), -0.15, 0, s * -0.25)); head.add(box(0.02, 0.36, 0.03, rope, s * 0.2, -0.08, 0.3)); }
+  head.add(box(0.36, 0.03, 0.03, rope, 0, -0.14, 0.36));
+  head.position.set(0, 0.86, 0.5); head.rotation.x = 0.35; neck.add(head); spine.add(neck);
+  const tail = grp(ink(scl(sph(0.13, dk, 0, -0.34, -0.04, 7, 6), 0.8, 3.0, 0.8))); tail.position.set(0, 1.86, -0.94); tail.rotation.x = 0.28; spine.add(tail);
+  const legs = [leg(d, 1.3, 0.095, -0.25, 1.32, 0.6), leg(d, 1.3, 0.095, 0.25, 1.32, 0.6), leg(d, 1.3, 0.105, -0.24, 1.32, -0.62), leg(d, 1.3, 0.105, 0.24, 1.32, -0.62)]; for (const g of legs) g.add(sph(0.12, dk, 0, -1.25, 0.03, 7, 5));
+  const root = grp(spine, ...legs);
+  return { root, mats: k.mats, spine, neck, head, legs, tail, tick(e, dt, t, sp, o = {}) {
+    /* walk: four beats, each leg a quarter turn after the last. Gallop: hind pair then fore pair, with a moment in the air. */
+    const run = Math.min(1, Math.max(0, (sp - 3) / 3)), ph = t * (3.4 + sp * 1.7), a = Math.min(0.8, sp * 0.17) + (o.rear || 0) * 0.3;
+    const off = [0, Math.PI * (1 - run * 0.75), Math.PI * (1.5 - run * 0.5), Math.PI * (0.5 + run * 0.6)];
+    legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + off[i]) * a - (i < 2 ? (o.rear || 0) * 1.1 : 0); });
+    spine.position.y = Math.abs(Math.sin(ph)) * a * (0.08 + run * 0.1); spine.rotation.x = -(o.rear || 0) * 0.55 + Math.sin(ph * 2) * 0.03 * run * a;
+    neck.rotation.x = Math.sin(ph * 2 + 0.6) * 0.07 * Math.min(1, sp) + Math.sin(t * 1.4) * 0.04 + (o.low || 0) * 0.9; tail.rotation.x = 0.28 + run * 0.9 + Math.sin(t * 2.3) * 0.08; tail.rotation.z = Math.sin(t * 1.7) * 0.12; } };
+}
 // the Hollow: a giant hooded thing with a crown of antlers and a lantern for a heart
 export function hollow(pal = {}) {
   const k = kit(), o = { transparent: true, opacity: 0.93, side: T.DoubleSide }, cl = k.c(pal.cloak || '#27405e', o), dk = k.c(pal.dark || '#141a2a', o), glow = pal.glow || '#7be08f';

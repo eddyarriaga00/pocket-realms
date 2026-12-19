@@ -177,6 +177,10 @@ feeds `animate` 12% of the frame time, so every pose holds on the blow.
 - **Footwork.** `STEPS` in `pose.js` gives each sword cut a place for both feet, in leg lengths. `cutPose` eases the
   feet there with a small lift and brings them home as the cut releases. Standing cuts only.
 
+- **Paired swords (2.53.0).** `ch.twin` is set by `setWep('twin')`. The short sword hangs in the left hand at `HILT_L`;
+  in `cutPose` the left arm runs the same cut mirrored and 0.17 of the swing late, or together on the finisher.
+- **Horse (2.53.0).** `horse().tick` runs a four-beat walk that closes into a gallop above three tiles a second.
+
 ## Checking changes
 
 - `tools/poses.cjs` is the pose regression (grip, cuts, look-at, swim, fall,

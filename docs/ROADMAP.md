@@ -230,3 +230,9 @@ Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the
 - Story stills carry a cache revision in `sw.js` (`STILLS_REVISION`); bump it whenever `icons/eclipse/*.webp` cards are reshot.
 - The Chapter 2 chase names Elias as the one you play and shows the baby (`gear.baby` in `world3d.js`).
 - Chapter 1 text moved to the Japanese setting. Other chapters still say kings and soldiers in places.
+
+## 2.53.0: horse and paired swords
+
+- `horse()` in `props.js`; `stable()` gives the campaign a horse after the childhood; `#bRide` whistles for it; attacks keep you mounted on a horse (not on the elk).
+- `WEP.twin`: the off-hand blade hangs at `HILT_L`, `cutPose` mirrors the cut for the left arm, and `twinTick` lands the second hit.
+- Still open for the Elden Ring direction: stamina, guard and guard counter, focus points and sorceries, a mounted cut animation of its own, lock-on camera.
