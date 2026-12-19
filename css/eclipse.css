@@ -1,54 +1,168 @@
-*{box-sizing:border-box}
-:root{color-scheme:dark;--mint:#9df5de;--sun:#f59dd5;--bg:#0c1120;font:16px system-ui;background:#060914;color:#f8ebf3}
-body{margin:0;background:radial-gradient(ellipse at top,#283452,transparent 75%)}
-main{max-width:510px;min-height:100dvh;margin:auto;background:var(--bg);box-shadow:0 0 80px #0006;display:flex;flex-direction:column;isolation:isolate}
-header{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#040815c9,transparent);padding:calc(env(safe-area-inset-top) + 8px) 5% 16px;z-index:1}
-a,button{color:inherit;text-decoration:none;cursor:pointer;touch-action:manipulation;min-height:46px;font:600 .92rem system-ui}
-header a,header button{display:grid;place-items:center;font-weight:600;background:none;border:none;padding:0 3px}
-header span,#time,footer{text-transform:uppercase;letter-spacing:.15em;font-size:.67rem;font-weight:700}
-header span{opacity:.82}
-#view{margin-top:calc(-70px - env(safe-area-inset-top));position:relative;flex:1 0 min(50dvh,470px);min-height:235px;z-index:0}
-canvas{position:absolute;inset:0;height:100%;width:100%;object-fit:cover}
-#view:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 68%,var(--bg))}
-section{margin-top:-35px;z-index:1;padding:0 6% max(18px,env(safe-area-inset-bottom))}
-#progress{height:2px;background:linear-gradient(to right,var(--mint) var(--pct,0%),#ffffff25 0%);margin:0 0 21px}
-#time{color:var(--sun);line-height:1.6}
-h1{font:normal clamp(1.85rem,7.6vw,2.6rem)/1.1 Georgia,serif;letter-spacing:-.035em;margin:6px 0 22px}
-main[data-page=cover] h1{font-size:clamp(3.6rem,16vw,5.4rem);font-style:italic;margin-bottom:12px}
-strong{color:var(--mint);font-size:.91rem}
-p{font:normal clamp(1.1rem,4.8vw,1.29rem)/1.44 Georgia,serif;margin:6px 0 20px;text-wrap:pretty}
-#actions{display:grid;gap:8px}
-#actions button{background:#17213a;border:1px solid #394561;border-radius:14px;min-height:50px;padding:11px 16px;text-align:left}
-#actions button.primary{background:linear-gradient(108deg,#b2f9d7,#93e1f5);color:#0a2133;border:0}
-#actions button.primary:after{content:'→';float:right}
-#actions button.danger{border-color:#ed928c;color:#ffc5bc}
-button:active{filter:brightness(.85)}
-:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-footer{color:#a1b1c9;letter-spacing:.07em;text-align:center;margin-top:16px;line-height:1.5}
-@media(max-height:700px){#view{flex-basis:42dvh}section{margin-top:-22px}h1{margin-bottom:12px}p{margin-bottom:12px}#progress{margin-bottom:12px}}
-@media(prefers-reduced-motion:no-preference){article.fresh{animation:rise .26s ease-out}@keyframes rise{from{opacity:.35;transform:translateY(5px)}}}
-@media(max-height:700px){
-  main[data-page=hunt] #view{min-height:156px;flex-basis:28dvh}
-  main[data-page=hunt] h1{font-size:1.45rem;margin:3px 0 7px}
-  main[data-page=hunt] p{font-size:1rem;line-height:1.27}
-  main[data-page=hunt] #actions{gap:5px}
-  main[data-page=hunt] button{min-height:44px;padding-block:8px}
-  footer{font-size:.6rem;letter-spacing:.03em;margin-top:10px}
-}
-/* Keep both sides of group portraits visible when dialogue is short. */
-#view{max-height:min(112vw,570px)}
-header{background:linear-gradient(#040815eb,#04081588 55%,transparent);text-shadow:0 1px 4px #000}
-header button{text-shadow:inherit}
-section{display:flex;flex-direction:column;flex:auto}
-#actions{margin-top:auto}
-#recap{align-self:flex-end;position:relative;border:1px solid #c7d8f842;background:#0a1020de;padding:6px 13px;border-radius:18px;color:var(--mint);min-height:40px;margin:-16px 0 9px;font-size:.78rem}
-#history{width:min(95%,480px);max-height:88dvh;padding:0;border:1px solid #3a4560;border-radius:16px;background:#0b1223;color:inherit}
-#history::backdrop{background:#030811d9}
-#history form{display:flex;align-items:center;justify-content:space-between;padding:10px 18px}
-#history button{background:#223654;border:0;border-radius:12px;padding:0 14px}
-#pages{max-height:66dvh;overflow:auto;padding:0 18px 18px}
-#pages summary{cursor:pointer;padding:14px 0;border-top:1px solid #ffffff24;color:var(--sun)}
-#pages strong{display:block;font:600 .85rem system-ui}
-#pages p{font-size:1.06rem}
-#actions summary{cursor:pointer;min-height:44px;padding:12px 8px;color:var(--sun);font-weight:600}
-#actions details button{width:100%;margin:3px 0}
+/* Eclipse: the story's own look. Ink, bone and blood; thin lines, engraved capitals, a book hand for reading.
+   Fonts: Cinzel and EB Garamond, both SIL Open Font License 1.1 (see fonts/OFL.txt). */
+@font-face{font-family:Cinzel;font-weight:500;font-display:swap;src:url(../fonts/cinzel-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Cinzel;font-weight:700;font-display:swap;src:url(../fonts/cinzel-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'EB Garamond';font-weight:400;font-display:swap;src:url(../fonts/eb-garamond-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'EB Garamond';font-weight:400;font-style:italic;font-display:swap;src:url(../fonts/eb-garamond-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'EB Garamond';font-weight:600;font-display:swap;src:url(../fonts/eb-garamond-latin-600-normal.woff2) format('woff2')}
+body.forestPath{--bone:#e9e3d8;--ash:#a8a29b;--ink:#0b0a0f;--ink2:#15131b;--blood:#b3262f;--blood2:#d8404a;--steel:#5f8fc4;--moss:#5d9f74;--line:rgba(233,227,216,.26);--rose:#d98ab8;
+  --caps:Cinzel,'Trajan Pro',Georgia,serif;--book:'EB Garamond',Georgia,'Times New Roman',serif}
+
+/* ---- vitals: three plain bars, no card ---- */
+body.r3d.forestPath .pframe{display:block;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:min(52vw,220px)}
+body.r3d.forestPath .pframe :is(.plv,.ptop,#hpNum,.xp){display:none!important}
+body.r3d.forestPath .pframe .pmain{display:grid;gap:3px}
+body.r3d.forestPath :is(.hpbar,.ebar){position:relative;height:9px;border-radius:0;background:rgba(8,7,12,.72);box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(233,227,216,.2),0 2px 6px rgba(0,0,0,.5);overflow:hidden;margin:0 2px}
+body.r3d.forestPath .hpbar i,body.r3d.forestPath .pframe:is(.mid,.low) .hpbar i{display:block;height:100%;border-radius:0;background:linear-gradient(180deg,#d8444e,#a51e28 55%,#7c141c);box-shadow:none;transition:width .25s}
+body.r3d.forestPath .pframe.low .hpbar{box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(216,64,74,.8),0 0 10px rgba(216,64,74,.55);animation:ecLow 1s ease-in-out infinite}
+@keyframes ecLow{50%{box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(216,64,74,.35),0 0 3px rgba(216,64,74,.2)}}
+.ebars{display:none}
+body.r3d.forestPath .ebars{display:grid;gap:3px}
+body.r3d.forestPath .ebar{height:6px;width:calc(86% - 4px)}
+body.r3d.forestPath .ebar.st{width:calc(74% - 4px)}
+body.r3d.forestPath .ebar i{display:block;height:100%;width:100%;transition:width .12s linear}
+body.r3d.forestPath .ebar.fp i{background:linear-gradient(180deg,#7fb0e6,#44719f)}
+body.r3d.forestPath .ebar.st i{background:linear-gradient(180deg,#86c79a,#447a58)}
+body.r3d.forestPath .ebar.st.out i{background:linear-gradient(180deg,#d8444e,#7c141c)}
+body.r3d.forestPath .subbars{display:flex;gap:10px;margin:3px 2px 0;opacity:.9}
+body.r3d.forestPath .subbars .bar{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+body.r3d.forestPath .subbars .bar span{font:500 8px/1 var(--caps);letter-spacing:.14em;color:var(--ash);text-shadow:0 1px 2px #000}
+body.r3d.forestPath .subbars .bar>div{width:34px;height:3px;border-radius:0;background:rgba(8,7,12,.7);box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+body.r3d.forestPath .subbars .bar i{border-radius:0;background:var(--ash)!important;box-shadow:none!important}
+
+/* ---- where and when: a line of capitals, no pill ---- */
+body.r3d.forestPath #hud #clock{background:none;border:0;padding:2px 2px 0;border-radius:0;color:var(--bone);font:500 10.5px/1.2 var(--caps);letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 8px #000;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* ---- objective: text on the world, one hairline ---- */
+body.r3d.forestPath #hud #quest{background:linear-gradient(90deg,rgba(8,7,12,.62),rgba(8,7,12,.28) 70%,rgba(8,7,12,0));border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--bone);padding:7px 10px 8px 11px;max-width:min(62vw,250px)}
+body.r3d.forestPath #hud #quest b{font:700 12px/1.25 var(--caps);letter-spacing:.07em;color:var(--bone);text-shadow:0 1px 3px #000}
+body.r3d.forestPath #hud #quest small{font:400 13.5px/1.28 var(--book);color:#d9d2c6;text-shadow:0 1px 2px #000;margin-top:3px}
+body.r3d.forestPath #hud #quest :is(em,.qd,.dist){font-family:var(--caps);font-style:normal}
+
+/* ---- map and tools ---- */
+body.r3d.forestPath .miniwrap{background:rgba(8,7,12,.8);box-shadow:0 0 0 1px rgba(233,227,216,.32),0 0 0 4px rgba(8,7,12,.55),0 4px 14px rgba(0,0,0,.6);backdrop-filter:none;-webkit-backdrop-filter:none;padding:2px}
+body.r3d.forestPath .miniwrap #mini{filter:saturate(.55) brightness(.88) contrast(1.08)}
+body.r3d.forestPath .miniwrap .ntick{background:var(--ink);color:var(--bone);font:700 9px/1 var(--caps);box-shadow:0 0 0 1px var(--line)}
+body.r3d.forestPath .hudTools button{background:rgba(8,7,12,.6);border:1px solid var(--line);border-radius:50%;width:40px;height:40px;color:var(--bone);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.r3d.forestPath #zoomPill{background:none;border:0;padding:0;opacity:1}
+body.r3d.forestPath #zoomPill :is(#bZoomIn,#bZoomOut,#zoomLv){display:none}
+body.r3d.forestPath #zoomPill #bSight{background:rgba(8,7,12,.6);border:1px solid var(--line);border-radius:0;color:var(--bone);font:500 9px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;width:auto;height:auto;padding:8px 9px}
+
+/* ---- the hands: ink discs with a bone rim ---- */
+body.r3d.forestPath:not(.contrast) #btns>button:not(#bUse){background:radial-gradient(circle at 50% 35%,rgba(40,36,48,.82),rgba(8,7,12,.86));border:1px solid rgba(233,227,216,.34);box-shadow:0 3px 10px rgba(0,0,0,.55),inset 0 0 0 3px rgba(8,7,12,.5);color:var(--bone);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.r3d.forestPath:not(.contrast) #btns #bAtk{border-color:rgba(233,227,216,.6);background:radial-gradient(circle at 50% 35%,rgba(88,24,32,.9),rgba(20,8,12,.92));box-shadow:0 4px 14px rgba(0,0,0,.6),inset 0 0 0 4px rgba(8,7,12,.45),0 0 0 3px rgba(8,7,12,.5)}
+body.r3d.forestPath:not(.contrast) #btns>button:not(#bUse):active{filter:brightness(1.35)}
+body.r3d.forestPath:not(.contrast) #btns #bSeal{border-color:var(--sc,#ff6a4a);box-shadow:0 0 0 1px var(--sc,#ff6a4a),0 0 14px -4px var(--sc,#ff6a4a),inset 0 0 0 3px rgba(8,7,12,.5)}
+body.r3d.forestPath #bSeal small{font:500 7.5px/1 var(--caps);letter-spacing:.14em;color:var(--bone)}
+body.r3d.forestPath #pad{background:radial-gradient(circle,rgba(8,7,12,.12),rgba(8,7,12,.4));border:1px solid rgba(233,227,216,.22);box-shadow:none}
+body.r3d.forestPath #pad #knob{background:radial-gradient(circle at 50% 35%,rgba(233,227,216,.5),rgba(120,112,104,.5));border:1px solid rgba(233,227,216,.5);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+
+/* ---- belt: square slots ---- */
+body.forestPath #hotbar .hbs{border-radius:0;border:1px solid rgba(233,227,216,.3);background:linear-gradient(180deg,rgba(26,23,32,.88),rgba(8,7,12,.9));box-shadow:0 3px 8px rgba(0,0,0,.5)}
+body.forestPath #hotbar .hbs::after{display:none}
+body.forestPath #hotbar .hbs.cur{border:1px solid var(--bone);box-shadow:0 0 0 1px rgba(8,7,12,.9),0 0 0 2px rgba(233,227,216,.45),0 6px 14px rgba(0,0,0,.6)}
+body.forestPath #hotbar .hbs.cur::before{background:var(--bone);width:7px;height:7px;box-shadow:none}
+body.forestPath #hotbar .hbi{border-radius:0;transform:rotate(45deg) scale(.82);background:linear-gradient(135deg,rgba(26,23,32,.88),rgba(8,7,12,.9));border:1px solid rgba(233,227,216,.3)}
+body.forestPath #hotbar .hbi>img{transform:rotate(-45deg)}
+body.forestPath #hotbar .hbi em{transform:rotate(-45deg);right:-9px;bottom:-9px;border-radius:0;background:var(--ink);color:var(--bone);font:700 9px/16px var(--caps);box-shadow:0 0 0 1px var(--line)}
+body.forestPath #hotbar #bTonic{border-color:rgba(216,64,74,.6)}
+body.forestPath #hotbar .hbsep{background:var(--line)}
+body.forestPath #hbName b{font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
+
+/* ---- the prompt ---- */
+body.r3d.forestPath:not(.contrast) #btns :is(#bUse.hot,#useMore button){background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(20,17,26,.8));border:1px solid var(--line);border-radius:0;box-shadow:0 4px 14px rgba(0,0,0,.55);color:var(--bone)}
+body.r3d.forestPath #btns #bUse b{font:700 12.5px/1.1 var(--caps);letter-spacing:.08em}
+body.r3d.forestPath:not(.contrast) #btns #bUse small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
+body.r3d.forestPath:not(.contrast) #btns #bUse .ci{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
+
+/* ---- words on screen ---- */
+body.forestPath #toast{background:linear-gradient(90deg,rgba(8,7,12,0),rgba(8,7,12,.8) 18%,rgba(8,7,12,.8) 82%,rgba(8,7,12,0));border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--bone);font:400 15px/1.3 var(--book);padding:7px 34px;text-shadow:0 1px 2px #000}
+body.forestPath #banner{background:linear-gradient(90deg,rgba(8,7,12,0),rgba(8,7,12,.78) 22%,rgba(8,7,12,.78) 78%,rgba(8,7,12,0));border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:12px 40px}
+body.forestPath #banner b{font:500 22px/1.15 var(--caps);letter-spacing:.14em;color:var(--bone);text-transform:uppercase;text-shadow:0 2px 10px #000}
+body.forestPath #banner small{font:500 9.5px/1 var(--caps);letter-spacing:.3em;color:var(--ash);text-transform:uppercase}
+body.forestPath #banner span{font:400 italic 14px/1.3 var(--book);color:#d9d2c6}
+body.forestPath #subs{font-family:var(--book)}
+body.forestPath #storyFade span{font:500 15px/1.4 var(--caps);letter-spacing:.3em;text-transform:uppercase;color:var(--bone)}
+
+/* ---- pause ---- */
+#ecPause{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,rgba(11,10,15,.82),rgba(5,4,8,.96));backdrop-filter:blur(3px) saturate(.5);-webkit-backdrop-filter:blur(3px) saturate(.5);animation:ecIn .22s ease-out;padding:calc(var(--st,0px) + 18px) 22px calc(var(--sb,0px) + 18px)}
+@keyframes ecIn{from{opacity:0}}
+#ecPause .epIn{width:min(100%,330px);display:grid;justify-items:center;text-align:center;color:#e9e3d8}
+#ecPause small{font:500 10px/1 Cinzel,Georgia,serif;letter-spacing:.3em;text-transform:uppercase;color:#a8a29b}
+#ecPause h2{margin:10px 0 0;font:500 34px/1.1 Cinzel,Georgia,serif;letter-spacing:.22em;text-transform:uppercase;padding-left:.22em}
+#ecPause .epRule{display:block;width:100%;height:1px;margin:14px 0 14px;background:linear-gradient(90deg,transparent,rgba(233,227,216,.55),transparent);position:relative}
+#ecPause .epRule::after{content:'';position:absolute;left:50%;top:50%;width:7px;height:7px;background:#0b0a0f;border:1px solid rgba(233,227,216,.7);transform:translate(-50%,-50%) rotate(45deg)}
+#ecPause .epObj{margin:0 0 16px;display:grid;gap:4px}
+#ecPause .epObj b{font:700 12px/1.3 Cinzel,Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#d98ab8}
+#ecPause .epObj span{font:400 italic 15px/1.35 'EB Garamond',Georgia,serif;color:#cfc8bc}
+#ecPause nav{display:grid;gap:2px;width:100%}
+#ecPause nav button{appearance:none;background:none;border:0;border-top:1px solid transparent;border-bottom:1px solid transparent;color:#e9e3d8;font:500 17px/1 Cinzel,Georgia,serif;letter-spacing:.2em;text-transform:uppercase;padding:14px 8px 13px .2em;min-height:46px;cursor:pointer;transition:background .12s,letter-spacing .12s}
+#ecPause nav button:first-child{color:#fff}
+#ecPause nav button:is(:hover,:active,:focus-visible){outline:0;background:linear-gradient(90deg,transparent,rgba(233,227,216,.13),transparent);border-color:rgba(233,227,216,.3);letter-spacing:.26em}
+
+/* ---- the book of menus ---- */
+body.r3d.forestPath #bag{font-family:var(--book)}
+body.forestPath #bag .panel{background:linear-gradient(180deg,#131118,#0b0a0f);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -10px 40px rgba(0,0,0,.7)}
+body.forestPath #bag .mhead{border-bottom:1px solid var(--line)}
+body.forestPath #bag #mTitle{font:500 21px/1.1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
+body.forestPath #bag .mwho b{font:600 15px/1.1 var(--book);color:var(--bone)} body.forestPath #bag .mwho small{font:500 8.5px/1.3 var(--caps);letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+body.forestPath #bag .mxp i{background:var(--ash)}
+body.forestPath #bag .x{background:none;border:1px solid var(--line);border-radius:0;color:var(--bone);box-shadow:none}
+body.forestPath #bag .tabs{background:#0b0a0f;border-top:1px solid var(--line)}
+body.forestPath #bag .tabs button{border-radius:0;font:500 8.5px/1 var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
+body.forestPath #bag .tabs button i{border-radius:0;background:none;border:1px solid transparent;color:var(--ash);transform:none}
+body.forestPath #bag .tabs button.on{color:var(--bone)}
+body.forestPath #bag .tabs button.on i{background:rgba(233,227,216,.08);border-color:var(--line);color:var(--bone);transform:none;box-shadow:none}
+body.forestPath #bag .sec{font:500 10px/1 var(--caps);letter-spacing:.24em;color:var(--rose)}
+body.forestPath #bag :is(.box,.itile,.recipe,.acard,.lslot,.gslot,.set,.row,.opt){border-radius:0;background:rgba(233,227,216,.045);border-color:rgba(233,227,216,.16)}
+body.forestPath #bag .btn{border-radius:0;background:rgba(233,227,216,.08);border:1px solid var(--line);color:var(--bone);box-shadow:none;font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase}
+body.forestPath #bag .btn:hover:not(:disabled){background:rgba(233,227,216,.16)}
+body.forestPath #bag b{font-weight:600}
+body.forestPath #bag #mTitle{font-size:17px;letter-spacing:.1em;white-space:nowrap}
+body.forestPath #bag .setting{border-radius:0;background:none;border:0;border-bottom:1px solid rgba(233,227,216,.14);margin:0;padding:13px 2px}
+body.forestPath #bag .setting b{font:600 16.5px/1.2 var(--book);color:var(--bone)} body.forestPath #bag .setting small{font:400 14px/1.3 var(--book);color:var(--ash)}
+body.forestPath #bag .toggle{border-radius:0;width:50px;height:26px;background:rgba(0,0,0,.5);border:1px solid var(--line)}
+body.forestPath #bag .toggle::after{border-radius:0;width:18px;height:18px;top:3px;left:3px;background:#5c5861;box-shadow:none}
+body.forestPath #bag .toggle.on{background:rgba(233,227,216,.12);border-color:var(--bone)} body.forestPath #bag .toggle.on::after{background:var(--bone);transform:translateX(24px)}
+body.forestPath #bag input[type=range]{height:3px;border-radius:0;background:linear-gradient(90deg,var(--bone) var(--v,100%),rgba(233,227,216,.2) 0)}
+body.forestPath #bag input[type=range]::-webkit-slider-thumb{width:14px;height:14px;border-radius:0;transform:rotate(45deg);background:var(--ink);border:1px solid var(--bone);box-shadow:none}
+body.forestPath #bag input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:0;transform:rotate(45deg);background:var(--ink);border:1px solid var(--bone)}
+body.forestPath #bag :is(.filters button,.chip,.optionLinks button,.segs button,.seg button){border-radius:0;background:none;border:1px solid rgba(233,227,216,.2);color:var(--ash);font:500 10.5px/1 var(--caps);letter-spacing:.12em;text-transform:uppercase;box-shadow:none}
+body.forestPath #bag :is(.filters button,.chip,.segs button,.seg button).on{background:rgba(233,227,216,.12);border-color:var(--bone);color:var(--bone)}
+body.forestPath #bag .optionLinks button{color:var(--bone)}
+body.forestPath #bag .sec{margin-top:16px;display:flex;align-items:center;gap:10px}
+body.forestPath #bag .fieldTabs{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:0;box-shadow:none}
+body.forestPath #bag .fieldTabs button{border-radius:0;background:none;border:0;border-bottom:2px solid transparent;color:var(--ash);font:500 11.5px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;box-shadow:none}
+body.forestPath #bag .fieldTabs button[aria-pressed=true]{background:rgba(233,227,216,.07);color:var(--bone);border-bottom-color:var(--bone)}
+
+/* ---- story pages ---- */
+#forestScene{background:linear-gradient(180deg,#131118,#0b0a0f);color:#e9e3d8;border:1px solid rgba(233,227,216,.28);border-radius:0;font-family:'EB Garamond',Georgia,serif;box-shadow:0 0 0 5px rgba(8,7,12,.6),0 24px 70px #000c}
+#forestScene::backdrop{background:radial-gradient(ellipse at 50% 24%,#221a22,#0b0a10 58%,#050508)}
+#forestScene > img:not([hidden]){filter:saturate(.72) contrast(1.06) brightness(.92)}
+#forestScene header{color:#d98ab8}
+#forestScene header::after{background:linear-gradient(90deg,rgba(233,227,216,.5),rgba(233,227,216,.08))}
+#forestScene small{font:500 10.5px/1.35 Cinzel,Georgia,serif;letter-spacing:.24em}
+#forestScene header span{font:500 11px Cinzel,Georgia,serif;letter-spacing:.1em;color:#a8a29b}
+#forestScene h2{font:500 clamp(21px,6vw,27px)/1.15 Cinzel,Georgia,serif;letter-spacing:.06em;color:#f3eee4}
+#forestScene p{font:400 clamp(17.5px,4.9vw,21px)/1.42 'EB Garamond',Georgia,serif;color:#ded7cb}
+#forestScene aside{font:400 italic 15px/1.4 'EB Garamond',Georgia,serif;color:#d98ab8}
+#forestScene button{border:1px solid rgba(233,227,216,.5);border-radius:0;background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));color:#f3eee4;font:500 14px Cinzel,Georgia,serif;letter-spacing:.2em;text-transform:uppercase}
+#forestScene.choice button{background:rgba(8,7,12,.6);color:#e9e3d8;border-color:rgba(233,227,216,.28);font:400 17px/1.25 'EB Garamond',Georgia,serif;letter-spacing:0;text-transform:none;text-align:left;padding:10px 14px}
+#forestScene.choice button:is(:hover,:active){border-color:#e9e3d8;background:rgba(233,227,216,.1)}
+#forestScene button:focus-visible{outline:1px solid #fff;outline-offset:2px}
+#forestScene.inWorld{background:linear-gradient(180deg,rgba(11,10,15,0),rgba(11,10,15,.86) 28%);border:0;box-shadow:none}
+
+/* ---- subtitles ---- */
+body.forestPath #subs .line{font:400 18px/1.3 var(--book);color:#f3eee4;letter-spacing:0}
+body.forestPath #subs .line b{font:700 11.5px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--rose);margin-right:6px}
+body.forestPath #subs .line.me b{color:#9db9d6}
+body.forestPath #subs .line.sys{font:400 italic 15px/1.3 var(--book);color:var(--ash)}
+
+/* ---- lessons ---- */
+.cg-card{border-radius:0;background:linear-gradient(180deg,#131118,#0b0a0f);border:1px solid rgba(233,227,216,.28);box-shadow:0 0 0 5px rgba(8,7,12,.55),0 18px 50px rgba(0,0,0,.7);color:#e9e3d8;font-family:'EB Garamond',Georgia,serif}
+.cg-card>small{font:500 10.5px/1 Cinzel,Georgia,serif;letter-spacing:.26em;color:#d98ab8}
+.cg-stage svg{border-radius:0}
+.cg-say{font:400 17.5px/1.4 'EB Garamond',Georgia,serif;color:#ded7cb}.cg-say b{font:700 10.5px/1.5 Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:#d98ab8}
+.cg-foot button{border-radius:0;font:400 17px/1.25 'EB Garamond',Georgia,serif;color:#e9e3d8;background:rgba(8,7,12,.6);border:1px solid rgba(233,227,216,.28)}
+.cg-foot button:only-child{color:#f3eee4;background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));border:1px solid rgba(233,227,216,.5);font:500 14px Cinzel,Georgia,serif;letter-spacing:.2em;text-transform:uppercase}
+.cg-pips u{border-radius:0;height:3px}.cg-pips u.on{background:#e9e3d8}

@@ -619,6 +619,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
   if (!started || P.dead) return;
+  if (document.getElementById('ecPause')) { if (e.code === 'Escape' || e.code === 'KeyP') { closePause(); e.preventDefault(); } return; }
   if (photoOn) { if (e.code === 'Escape' || e.code === 'KeyP') photoMode(false); return; }
   if (phoneOpen()) { if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab') { closePhone(); e.preventDefault(); } else if (e.code === 'KeyM') phoneLaunch('map'); else if (e.code === 'KeyB') phoneLaunch('bag'); return; }
   if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
@@ -747,7 +748,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
 let keeperOpen=false,lastWatch=false;
-const overlayOpen = () => keeperOpen || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -6312,6 +6313,7 @@ function resetPedals() {
     $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); go(); clearInterval(rep); rep = setInterval(go, 140); sfx('ui'); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, stop); };
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
 let qBriefKey = '', qBriefAt = 0;
+let hudFp = -1, hudSt = -1;
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const q = QUESTS[P.quest], on = activeQuests();
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
@@ -6378,6 +6380,7 @@ function hud(dt) {
   hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
   $('#pframe').classList.toggle('low', hr < 0.25);
+  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; $('#fpBar').style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = $('#stBar'); e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
   { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
     ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); ba.style.setProperty('--chg', BRAWL.charge.toFixed(3)); ba.classList.toggle('chg', BRAWL.charge > 0);
     skateHud();
@@ -7183,9 +7186,23 @@ function pauseForMenu() {
     menuCheckpointAt = now;
   }
 }
+/* the story's pause screen: a dark page with the objective and a short list, as in the games it looks up to */
+function closePause() { const d = document.getElementById('ecPause'); if (!d) return; d.remove(); paused = overlayOpen(); resetTiming(); document.body.classList.toggle('menu-open', paused); }
+function openPause() {
+  if (document.getElementById('ecPause')) { closePause(); return; }
+  if (overlayOpen()) return;
+  pauseForMenu(); const q = $('#quest'), t = q.querySelector('b')?.textContent || '', h = q.querySelector('small')?.textContent || '';
+  const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
+  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], tires() ? ['beast', 'Bestiary'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}<nav>${rows.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</nav></div>`;
+  d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
+    sfx('ui'); closePause();
+    if (k === 'journal') openJournal(); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
+  document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
+}
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
-  if(onForestPath()){toggleBag(true);setTab('system');return;}
+  if(onForestPath()){openPause();return;}
   closeTalk(); closeJobs(); closeSocial(); closeChat(); closeChest(); toggleBag(false); toggleMap(false); closeJournal(); if (photoOn) photoMode(false);
   pauseForMenu(); phoneView(null); { const f = $('#phFind'); if (f && f.value) { f.value = ''; f.dispatchEvent(new Event('input')); } $('#phHome').scrollTop = 0; } renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
 }
