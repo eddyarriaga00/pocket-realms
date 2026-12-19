@@ -8038,6 +8038,10 @@ function forestAsk(stop,done){
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
 let sysCamT=0;
+const LANTERN_WAIT=['I will wait. The lamp will not light itself, but it can wait too.','Stay where the light reaches, Shibu.','Take your time. I am not going on without you.','Mind the roots. Come up beside me.'];
+const LANTERN_FAR=['Shibu. Back to the path.','That is too far from the lantern. Come back.','I cannot see you. Walk toward the light.'];
+const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
+function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest.child.beat];
@@ -8060,7 +8064,7 @@ function childEnter(){
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
-    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; if(P.sit&&P.sit.step)P.sit=null; }
+    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
   paused=false;resetTiming();save();
   if(b.kind==='card'){
     CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
@@ -8168,12 +8172,26 @@ function childTick(dt){
     }
   }
   if(b.say){CH.t+=dt;const n=b.say[CH.sayI];if(n&&CH.t>=n[0]){chat('Elias',n[1]);CH.sayI++}} /* what Elias says on the way */
+  /* the lantern walk: he will not leave the child in the dark, and says so */
+  let elHold=false;
+  if(b.lantern&&CH.el&&CH.elTo&&!CH.sat){
+    const gap=Math.hypot(P.x/T-CH.el.x,P.y/T-CH.el.y),left=Math.hypot(CH.elTo.x-CH.el.x,CH.elTo.y-CH.el.y);
+    CH.wait=CH.wait?gap>2.4:gap>3.4; elHold=!!CH.wait&&left>.3;
+    CH.barkT=(CH.barkT||0)-dt;
+    const ahead=left>1.5&&Math.hypot(CH.elTo.x-P.x/T,CH.elTo.y-P.y/T)<left-2.4;
+    if(CH.barkT<=0){
+      if(CH.wait){const L=gap>11?LANTERN_FAR:LANTERN_WAIT;chat('Elias',L[(CH.barkI=(CH.barkI||0)+1)%L.length]);CH.barkT=gap>11?8:11}
+      else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length]);CH.barkT=14}
+    }
+    const dark=Math.max(0,Math.min(1,(gap-4)/7));
+    if(Math.abs(dark-(CH.dark||0))>.04||(!dark&&CH.dark)){CH.dark=dark;lanternDark(dark)}
+  }else if(CH.dark){CH.dark=0;lanternDark(0)}
   /* Elias walks to a mark, or keeps a pace behind the child */
   if(CH.el){
     const to=CH.elVia||(b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo);
     if(to){const dx=to.x-CH.el.x,dy=to.y-CH.el.y,d=Math.hypot(dx,dy),stop=CH.elVia?.25:b.follow?.9:.08;
       /* he walks. Only when the child has got well ahead does he lengthen his stride, and he eases in and out of every step */
-      const want=d<=stop?0:Math.min(b.follow?(d>12?3.6:d>5?2.2:1.5):1.5,.35+d*1.6);
+      const want=d<=stop||elHold?0:Math.min(b.follow?(d>12?3.6:d>5?2.2:1.5):1.5,.35+d*1.6);
       CH.elV=(CH.elV||0)+(want-(CH.elV||0))*Math.min(1,dt*(want>(CH.elV||0)?2.2:5));
       if(d>stop){const s=Math.min(d,CH.elV*dt);CH.el.x+=dx/d*s;CH.el.y+=dy/d*s}else if(CH.elVia)CH.elVia=null}
     else CH.elV=0;

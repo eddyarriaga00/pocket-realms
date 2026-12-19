@@ -212,3 +212,5 @@ body.r3d.forestPath #btns #useMore b{font:700 11.5px/1.1 var(--caps);letter-spac
 body.r3d.forestPath:not(.contrast) #btns #useMore small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
 body.r3d.forestPath #btns #bSeal{--y:105px!important;width:44px!important;height:44px!important}
 body.forestPath #hotbar{gap:8px}
+/* the dark closes in when the child strays from Elias's lantern */
+#ecDark{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(ellipse 85% 60% at 50% 55%,rgba(5,4,10,0) 0%,rgba(5,4,10,0) 22%,rgba(5,4,10,.6) 62%,rgba(5,4,10,.95) 100%)}
