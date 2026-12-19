@@ -488,7 +488,82 @@ export function buildStruct(o, G) {
 function kit() { const mats = []; return { mats, c: (color, o) => { const m = new T.MeshToonMaterial({ color, gradientMap: GRAD, ...o }); mats.push(m); return m; } }; }
 const eye = (x, y, z, r = 0.05, col = '#141a2a') => sph(r, gm(col), x, y, z, 8, 6);
 function leg(mat, len, r, x, y, z) { const g = new T.Group(); g.position.set(x, y, z); const m = mesh(geo(`leg${len},${r}`, () => mergeGeometries([new T.CylinderGeometry(r * 1.75, r * 0.95, len * 0.5, 7).translate(0, -len * 0.25, 0), new T.CylinderGeometry(r * 0.95, r * 0.75, len * 0.5, 7).translate(0, -len * 0.75, 0), new T.SphereGeometry(r * 1.15, 7, 5).scale(1, 0.7, 1.25).translate(0, -len + r * 0.5, r * 0.3)])), mat); g.add(ink(m, true)); return g; }
+/* Great monsters. Each is built from jointed parts and poses itself from the fight: `e.state` is idle, wind, act,
+   rec or roar, `e.mv` names the move, and `e.st / e.sd` say how far through it is. `e.stag` is a broken poise. */
+const easeK = x => x * x * (3 - 2 * x), prog = e => e.sd ? clamp01(1 - Math.max(0, e.st) / e.sd) : 0, clamp01 = x => Math.max(0, Math.min(1, x));
+function settle(o, k, x, y = 0, z = 0) { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y += (y - o.rotation.y) * k; o.rotation.z += (z - o.rotation.z) * k; }
 export const CREATURE = {
+  /* The red oni: twice a man's height, horned and tusked, in an indigo wrap, with an iron-studded club. */
+  oni() {
+    const k = kit(), sk = k.c('#b3362e'), lt = k.c('#cf6152'), dk = k.c('#6a1a18'), cloth = k.c('#2c2a4a'), bone = k.c('#ece3d2'), hair = k.c('#1d1620'), iron = k.c('#3a3d48'), wood = k.c('#4a3328');
+    const mkLeg = s => { const g = grp(ink(cyl(0.21, 0.17, 0.6, sk, 0, -0.3, 0, 9)), ink(cyl(0.17, 0.13, 0.55, sk, 0, -0.84, 0, 9)), ink(scl(sph(0.17, dk, 0, -1.1, 0.1, 8, 6), 1.05, 0.6, 1.7)), cyl(0.18, 0.18, 0.08, iron, 0, -0.98, 0, 9)); g.position.set(s * 0.27, 1.2, 0); return g; };
+    const legL = mkLeg(1), legR = mkLeg(-1);
+    const mkArm = s => { const fore = grp(ink(cyl(0.16, 0.2, 0.56, sk, 0, -0.28, 0, 9)), ink(sph(0.21, sk, 0, -0.62, 0, 9, 7)), cyl(0.21, 0.21, 0.1, iron, 0, -0.42, 0, 9)); fore.position.y = -0.62;
+      const g = grp(ink(sph(0.26, sk, 0, 0, 0, 10, 8)), ink(cyl(0.2, 0.16, 0.6, sk, 0, -0.32, 0, 9)), fore); g.position.set(s * 0.78, 0.92, 0); g.userData.fore = fore; return g; };
+    const armL = mkArm(1), armR = mkArm(-1);
+    /* the club: an eight-sided iron-bound bat, studs in rings */
+    const club = grp(ink(cyl(0.17, 0.08, 1.5, wood, 0, 0.62, 0, 8)), cyl(0.05, 0.06, 0.3, iron, 0, -0.2, 0, 8), sph(0.08, iron, 0, -0.36, 0, 8, 6));
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + r * 0.5, y = 0.5 + r * 0.26, w = 0.115 + r * 0.016; club.add(rot(cone(0.035, 0.1, iron, Math.cos(a) * w, y, Math.sin(a) * w, 5), 0, -a, -Math.PI / 2)); }
+    club.position.set(0, -0.62, 0.04); club.rotation.x = Math.PI / 2 - 0.25; armR.userData.fore.add(club);
+    const head = grp(ink(sph(0.37, sk, 0, 0, 0, 14, 10)), ink(scl(sph(0.3, sk, 0, -0.2, 0.1, 12, 8), 1.05, 0.8, 1)), scl(sph(0.42, hair, 0, 0.06, -0.14, 12, 9), 1.1, 1.05, 0.95), scl(sph(0.3, hair, 0, -0.3, -0.3, 10, 8), 1.2, 1.6, 0.7),
+      eye(-0.14, 0.04, 0.33, 0.05, '#ffeef6'), eye(0.14, 0.04, 0.33, 0.05, '#ffeef6'), sph(0.02, gm('#1a0a0a'), -0.14, 0.04, 0.375, 5, 4), sph(0.02, gm('#1a0a0a'), 0.14, 0.04, 0.375, 5, 4),
+      rot(box(0.2, 0.05, 0.06, hair, -0.15, 0.14, 0.33), 0, 0, -0.35), rot(box(0.2, 0.05, 0.06, hair, 0.15, 0.14, 0.33), 0, 0, 0.35), scl(sph(0.09, dk, 0, -0.06, 0.37, 8, 6), 1.2, 0.8, 0.8), box(0.3, 0.05, 0.05, gm('#2a0c0c'), 0, -0.24, 0.36));
+    for (const s of [-1, 1]) { head.add(rot(ink(cone(0.075, 0.42, bone, s * 0.2, 0.46, 0.08, 7), true), 0.15, 0, s * -0.28)); head.add(rot(cone(0.035, 0.16, bone, s * 0.12, -0.2, 0.36, 5), 0.1, 0, s * 0.12)); }
+    head.position.set(0, 1.32, 0.06);
+    const torso = grp(ink(scl(sph(0.62, sk, 0, 0.6, 0, 14, 10), 1.15, 1.0, 0.85)), scl(sph(0.5, lt, 0, 0.22, 0.12, 12, 9), 1.05, 0.9, 0.85), ink(scl(sph(0.3, sk, -0.3, 0.72, 0.3, 9, 7), 1.1, 0.8, 0.6)), ink(scl(sph(0.3, sk, 0.3, 0.72, 0.3, 9, 7), 1.1, 0.8, 0.6)),
+      rot(box(0.1, 1.5, 0.05, cloth, 0, 0.55, 0.0), 0, 0, 0.72), cyl(0.26, 0.26, 0.5, hair, 0.3, 0.75, -0.5, 8), armL, armR, head); torso.position.y = 1.32;
+    const wrap = grp(ink(cyl(0.5, 0.58, 0.5, cloth, 0, 1.2, 0, 10)), cyl(0.52, 0.52, 0.1, bone, 0, 1.42, 0, 10), box(0.34, 0.6, 0.05, cloth, 0, 0.92, 0.5), box(0.34, 0.5, 0.05, cloth, 0, 0.95, -0.5));
+    const body = grp(legL, legR, wrap, torso), root = grp(body);
+    return { root, mats: k.mats, tick(e, dt, t, sp) {
+      const kq = Math.min(1, dt * 16), k = easeK(prog(e)), walk = e.state === 'idle' ? Math.min(1, sp * 0.6) : 0, ph = (e.walk || 0) * 1.3, br = Math.sin(t * 1.6) * 0.03;
+      let tx = 0.1 + br, ty = 0, cy = 0, rx = -0.15 + Math.sin(ph) * 0.35 * walk, rz = -0.18, rf = -0.35, lx = -Math.sin(ph) * 0.35 * walk, lz = 0.18, lf = -0.25, hx = 0, fast = kq;
+      if (e.stag > 0) { tx = 0.8; cy = -0.4; hx = 0.45; rx = 0.5; lx = 0.5; rf = -0.2; }
+      else if (e.state === 'roar') { tx = -0.4; hx = -0.5; rx = lx = -0.7; rz = -1.0; lz = 1.0; rf = lf = -1.2; cy = -0.08 + Math.sin(t * 40) * 0.015; }
+      else if (e.mv === 'smash') { if (e.state === 'wind') { rx = lx = -2.9 * k; tx = -0.3 * k; rf = -0.5; lf = -0.9; lz = -0.35 * k; } else if (e.state === 'act') { rx = lx = 0.55; tx = 0.7; cy = -0.25; rf = -0.1; lz = -0.35; fast = 1; } else { rx = lx = 0.55 * (1 - k); tx = 0.7 * (1 - k) + 0.1; cy = -0.25 * (1 - k); } }
+      else if (e.mv === 'sweep') { if (e.state === 'wind') { ty = -1.25 * k; rx = -1.35 * k; rz = -1.1 * k; rf = -0.3; } else if (e.state === 'act') { ty = -1.25 + 2.7 * prog(e); rx = -1.4; rz = -1.2; rf = -0.15; fast = 1; } else { ty = 1.45 * (1 - k); rx = -1.4 * (1 - k); rz = -1.2 * (1 - k) - 0.18; } }
+      else if (e.mv === 'leap') { if (e.state === 'wind') { cy = -0.5 * k; tx = 0.5 * k; rx = lx = 0.6 * k; } else if (e.state === 'act') { rx = lx = -2.7; tx = -0.2; legL.rotation.x = -0.9; legR.rotation.x = -0.5; } else { cy = -0.45 * (1 - k); tx = 0.6 * (1 - k) + 0.1; rx = lx = 0.5 * (1 - k); } }
+      if (!(e.mv === 'leap' && e.state === 'act')) { settle(legL, kq, Math.sin(ph) * 0.5 * walk - cy * 0.9, 0, 0); settle(legR, kq, -Math.sin(ph) * 0.5 * walk - cy * 0.9, 0, 0); }
+      settle(torso, fast, tx, ty, 0); settle(armR, fast, rx, 0, rz); settle(armL, fast, lx, 0, lz); settle(armR.userData.fore, fast, rf, 0, 0); settle(armL.userData.fore, fast, lf, 0, 0); settle(head, kq, hx - tx * 0.5, -ty * 0.5, 0);
+      body.position.y += (cy * 1.0 + Math.abs(Math.sin(ph)) * 0.05 * walk - body.position.y) * kq; root.rotation.z = e.hit > 0 ? Math.sin(t * 60) * 0.03 : 0; } };
+  },
+  /* The Glassback: a low, heavy thing on four legs, slate-skinned, with the breach grown out of its spine as blades of glass. */
+  glassback() {
+    const k = kit(), sl = k.c('#3a4658'), bl = k.c('#566780'), dk = k.c('#1a212c'), glass = gm('#8ff6ff', 0.85), core = gm('#e8fdff'), spine = grp();
+    spine.add(ink(scl(sph(0.75, sl, 0, 0, 0, 14, 10), 1.0, 0.85, 1.65)), ink(scl(sph(0.7, sl, 0, 0.02, 0.78, 12, 9), 1.0, 0.95, 0.9)), ink(scl(sph(0.66, sl, 0, -0.04, -0.85, 12, 9), 0.95, 0.85, 0.95)), scl(sph(0.6, bl, 0, -0.28, 0.1, 12, 8), 0.9, 0.6, 1.7));
+    const blades = []; for (let i = 0; i < 17; i++) { const z = 1.05 - i * 0.14 + (i % 3) * 0.03, side = ((i * 7) % 5 - 2) * 0.13, h = 0.5 + ((i * 13) % 7) * 0.11, b = grp(cone(0.09 + (i % 3) * 0.02, h, glass, 0, h / 2, 0, 4), cone(0.035, h * 0.7, core, 0, h * 0.4, 0, 4)); b.position.set(side, 0.52 - Math.abs(side) * 0.5, z); b.rotation.set(-0.35 - (i % 4) * 0.08, i * 1.3, side * -1.2); spine.add(b); blades.push(b); }
+    const head = grp(ink(scl(sph(0.42, sl, 0, 0, 0.1, 12, 9), 0.95, 0.8, 1.35)), ink(scl(sph(0.3, dk, 0, -0.2, 0.36, 10, 7), 0.85, 0.5, 1.3)), rot(cone(0.08, 0.5, glass, 0, 0.28, 0.42, 4), 0.9, 0, 0), rot(cone(0.06, 0.34, glass, 0, 0.3, 0.12, 4), 0.5, 0, 0));
+    for (const s of [-1, 1]) { head.add(eye(s * 0.24, 0.08, 0.42, 0.05, '#e8fdff'), eye(s * 0.3, 0.14, 0.24, 0.035, '#8ff6ff')); for (let i = 0; i < 4; i++) head.add(rot(cone(0.03, 0.12, k.c('#e8e2d6'), s * 0.14, -0.26, 0.3 + i * 0.12, 4), Math.PI, 0, 0)); }
+    const neck = grp(ink(rot(cyl(0.34, 0.42, 0.6, sl, 0, 0, 0.25, 9), 1.2)), head); head.position.set(0, -0.1, 0.62); neck.position.set(0, 0.1, 1.25); spine.add(neck);
+    const tail = grp(ink(rot(cyl(0.22, 0.3, 0.7, sl, 0, 0, -0.35, 8), 1.57)), ink(rot(cyl(0.13, 0.22, 0.7, sl, 0, 0, -1.0, 8), 1.57)), rot(cone(0.2, 0.5, glass, 0, 0, -1.55, 4), -1.57), rot(cone(0.2, 0.3, glass, 0, 0, -1.2, 4), 1.57), cone(0.1, 0.4, glass, 0, 0.2, -1.36, 4), rot(cone(0.1, 0.4, glass, 0.2, 0, -1.36, 4), 0, 0, -1.57), rot(cone(0.1, 0.4, glass, -0.2, 0, -1.36, 4), 0, 0, 1.57)); tail.position.set(0, 0.05, -1.3); spine.add(tail);
+    spine.position.y = 1.3;
+    const legs = [leg(sl, 1.3, 0.24, -0.55, 1.32, 0.8), leg(sl, 1.3, 0.24, 0.55, 1.32, 0.8), leg(sl, 1.3, 0.26, -0.52, 1.32, -0.85), leg(sl, 1.3, 0.26, 0.52, 1.32, -0.85)]; for (const g of legs) for (const s of [-1, 0, 1]) g.add(rot(cone(0.04, 0.16, k.c('#e8e2d6'), s * 0.09, -1.26, 0.24, 4), 1.9, 0, 0));
+    const body = grp(spine, ...legs), root = grp(body);
+    return { root, mats: k.mats, tick(e, dt, t, sp) {
+      const kq = Math.min(1, dt * 14), k = easeK(prog(e)), run = e.mv === 'charge' && e.state === 'act', ph = (e.walk || 0) * (run ? 1 : 1.2), amp = run ? 0.8 : e.state === 'idle' ? Math.min(0.5, sp * 0.3) : 0;
+      let sx = 0, sy = Math.sin(t * 1.4) * 0.03, hx = Math.sin(t * 0.9) * 0.06, ty = Math.sin(t * 1.7) * 0.25, bs = 1, spin = 0;
+      if (e.stag > 0) { sy = -0.5; hx = 0.7; ty = 0; bs = 0.7; }
+      else if (e.state === 'roar') { sx = -0.25; hx = -0.6; bs = 1.5 + Math.sin(t * 30) * 0.1; }
+      else if (e.mv === 'charge') { if (e.state === 'wind') { sx = 0.14 * k; hx = 0.5 * k; legs[0].rotation.x = Math.sin(t * 22) * 0.5; } else if (e.state === 'act') { sx = 0.1; hx = 0.55; } }
+      else if (e.mv === 'volley') { if (e.state === 'wind') { sy = 0.16 * k; sx = -0.16 * k; bs = 1 + 0.7 * k; hx = 0.3 * k; } else if (e.state === 'act') bs = 0.45; else bs = 0.45 + 0.55 * k; }
+      else if (e.mv === 'tail') { if (e.state === 'wind') ty = -1.3 * k; else if (e.state === 'act') { spin = prog(e) * Math.PI * 2; ty = 1.0; } }
+      legs.forEach((g, i) => { if (e.stag > 0) settle(g, kq, i < 2 ? -0.5 : 0.5, 0, (i % 2 ? -1 : 1) * 0.35); else if (!(e.mv === 'charge' && e.state === 'wind' && i === 0)) settle(g, run ? 1 : kq, Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * amp, 0, 0); });
+      settle(spine, kq, sx, 0, 0); spine.position.y += (1.3 + sy + Math.abs(Math.sin(ph)) * amp * 0.08 - spine.position.y) * kq; settle(neck, kq, hx, 0, 0); settle(tail, e.state === 'act' ? 1 : kq, 0, ty, 0); body.rotation.y = spin;
+      for (let i = 0; i < blades.length; i++) { const s = bs * (1 + Math.sin(t * 3 + i) * 0.04); blades[i].scale.y += (s - blades[i].scale.y) * Math.min(1, dt * 12); }
+      root.rotation.z = e.hit > 0 ? Math.sin(t * 60) * 0.025 : 0; } };
+  },
+  /* The Hunter of the night you arrived: taller than a doorway, robed in dark, a stag's skull for a face, arms that reach the ground. */
+  hunter() {
+    const k = kit(), o = { transparent: true, opacity: 0.94, side: T.DoubleSide }, cl = k.c('#15131f', o), dk = k.c('#0a0910', o), bone = k.c('#e6dfd0'), glow = '#d8f0ff';
+    const robe = ink(mesh(new T.LatheGeometry([[0.02, 3.1], [0.26, 3.05], [0.42, 2.8], [0.36, 2.5], [0.3, 2.3], [0.5, 2.0], [0.56, 1.3], [0.7, 0.6], [0.95, 0.05]].map(([x, y]) => new T.Vector2(x, y)), 14), cl));
+    { const p = robe.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.2) p.setY(i, 0.02 + ((i * 7) % 5) * 0.12); robe.geometry.computeVertexNormals(); }
+    const skull = grp(ink(scl(sph(0.2, bone, 0, 0, 0, 10, 8), 0.85, 0.95, 1.15)), ink(scl(sph(0.13, bone, 0, -0.12, 0.26, 8, 6), 0.75, 0.7, 1.7)), sph(0.06, gm('#05060a'), -0.09, 0.02, 0.15, 6, 5), sph(0.06, gm('#05060a'), 0.09, 0.02, 0.15, 6, 5), eye(-0.09, 0.02, 0.17, 0.025, glow), eye(0.09, 0.02, 0.17, 0.025, glow));
+    for (const s of [-1, 1]) { const a = grp(cyl(0.025, 0.045, 0.9, bone, 0, 0.45, 0, 5)); for (const [y, l2, r2] of [[0.3, 0.42, 1], [0.55, 0.4, -0.9], [0.8, 0.32, 0.8]]) a.add(rot(cyl(0.012, 0.03, l2, bone, Math.sin(r2) * l2 * 0.45 * s, y + Math.cos(r2) * l2 * 0.45, 0.02, 4), 0.2, 0, -r2 * s)); a.position.set(s * 0.1, 0.16, -0.05); a.rotation.z = s * -0.5; skull.add(a); }
+    skull.position.set(0, 2.82, 0.2); skull.rotation.x = 0.25;
+    const arms = []; for (const s of [-1, 1]) { const hand = grp(sph(0.09, dk, 0, 0, 0, 7, 5)); for (let i = -1; i <= 1; i++) hand.add(rot(cone(0.022, 0.34, bone, i * 0.06, -0.2, 0.03, 4), Math.PI, 0, i * 0.25)); hand.position.y = -2.0; const a = grp(ink(cyl(0.09, 0.06, 1.05, cl, 0, -0.5, 0, 6)), ink(cyl(0.06, 0.045, 1.0, cl, 0, -1.5, 0, 6)), hand); a.position.set(s * 0.44, 2.6, 0.05); a.rotation.set(-0.25, 0, s * 0.12); arms.push(a); }
+    const root = grp(robe, sph(0.3, gm('#020308'), 0, 2.74, 0.12, 10, 8), skull, ...arms);
+    return { root, mats: k.mats, tick(e, dt, t, sp) { const go = Math.min(1, sp * 0.4); root.position.y = 0.06 + Math.sin(t * 1.3) * 0.06; robe.rotation.y = Math.sin(t * 0.6) * 0.2; root.rotation.x = 0.1 + go * 0.2; skull.rotation.y = Math.sin(t * 0.8) * 0.25; skull.rotation.z = Math.sin(t * 0.5) * 0.12;
+      arms.forEach((a, i) => { a.rotation.x = -0.25 - go * 0.9 + Math.sin(t * 1.5 + i * 2.2) * 0.18; a.rotation.z = (i ? -1 : 1) * (0.12 + Math.sin(t * 1.1 + i) * 0.06); }); } };
+  },
   slime(tint = '#5fd6c4') {
     const k = kit(), body = ink(mesh(geo('slime', () => { const g = new T.SphereGeometry(0.5, 18, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.18) p.setY(i, -0.18 - (y + 0.18) * 0.12); else p.setY(i, y * (1 - Math.max(0, y) * 0.25)); } g.translate(0, 0.2, 0); g.computeVertexNormals(); return g; }), k.c(tint, { transparent: true, opacity: 0.9 })));
     const root = grp(body, scl(sph(0.09, gm('#ffffff', 0.75), -0.17, 0.5, 0.22, 8, 6), 1.4, 0.7, 1), scl(eye(-0.15, 0.27, 0.475, 0.06), 0.8, 1.35, 0.4), scl(eye(0.15, 0.27, 0.475, 0.06), 0.8, 1.35, 0.4), sph(0.02, gm('#ffffff'), -0.135, 0.31, 0.5, 5, 4), sph(0.02, gm('#ffffff'), 0.165, 0.31, 0.5, 5, 4), scl(sph(0.05, gm('#ff9aa8', 0.85), -0.29, 0.15, 0.42, 6, 4), 1.3, 0.7, 0.4), scl(sph(0.05, gm('#ff9aa8', 0.85), 0.29, 0.15, 0.42, 6, 4), 1.3, 0.7, 0.4));

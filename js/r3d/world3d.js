@@ -2956,7 +2956,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- creatures ---------- */
-  const beasts = new Map(), CS = { drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1, ember: 1 };
+  const beasts = new Map(), CS = { oni: 0.82, glassback: 0.85, drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1, ember: 1 };
   const TINT = { 3: { slime: '#6a9a5a', shade: '#3f8a80', wolf: '#5a7a6a' }, 4: { slime: '#bfe6ff', shade: '#c4ccec', wolf: '#c8d4f0', boar: '#9aa6c4' }, 5: { slime: '#b890ff', shade: '#7a62c4', wolf: '#8a7aa6', boar: '#5a4a76' } };
   function beast(e, mk, x, y, dt, t, o = {}) {
     if(!G.started)return;
@@ -3042,10 +3042,10 @@ export async function createR3D(G) {
         for(const material of previous.cr.mats)material.dispose();
         beasts.delete(e);
       }
-      const mk=detailed||CREATURE[e.kind]||CREATURE.slime;
+      const mk=detailed||(e.hunter&&CREATURE.hunter)||CREATURE[e.kind]||CREATURE.slime;
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
       const aim=bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
-      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale,fade:e.fade,yaw:aim});
+      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale:e.hunter?1.05:scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
       if(!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
     }
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
@@ -3086,6 +3086,10 @@ export async function createR3D(G) {
   const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, bm('#cfe8ff', true)), b = new T.Mesh(G_ARC2, bm('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
   const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
   const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff4422', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ff7a4a', true))); return g; });
+  const pTell = pool(() => { const g = new T.Group(), mat = () => new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: .2, depthWrite: false, toneMapped: false, fog: false, side: T.DoubleSide }), flat = geo => geo.rotateX(-Math.PI / 2);
+    const shapes = [() => flat(new T.CircleGeometry(1, 40)), () => flat(new T.CircleGeometry(1, 28, -Math.PI / 2 - 1.3, 2.6)), () => flat(new T.PlaneGeometry(1, 1)).translate(0, 0, .5)];
+    for (const mk of shapes) for (let i = 0; i < 2; i++) { const m = new T.Mesh(mk(), mat()); m.position.y = i * .01; m.renderOrder = 4; g.add(m); } return g; });
+  const pSpike = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.OctahedronGeometry(.09).scale(.7, .7, 3.2), new T.MeshBasicMaterial({ color: '#c9fbff', toneMapped: false })), new T.Mesh(new T.OctahedronGeometry(.16).scale(.7, .7, 2.6), new T.MeshBasicMaterial({ color: '#58d8ff', transparent: true, opacity: .35, depthWrite: false, toneMapped: false }))); return g; });
   /* foxfire: a pale blue flame with a soft halo, bright enough to bloom */
   const pFox = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.SphereGeometry(.07, 10, 8), new T.MeshBasicMaterial({ color: '#e6f6ff', toneMapped: false })), new T.Mesh(new T.SphereGeometry(.17, 10, 8), new T.MeshBasicMaterial({ color: '#4fb4ff', transparent: true, opacity: .38, depthWrite: false, toneMapped: false }))); return g; });
   const pArrow = pool(() => { const g = new T.Group(), sh = new T.Mesh(new T.CylinderGeometry(.008, .008, .7, 5).rotateX(Math.PI / 2), bm('#c9a26b')), hd = new T.Mesh(new T.ConeGeometry(.02, .07, 5).rotateX(Math.PI / 2).translate(0, 0, .38), bm('#dfe6f0')), fl = new T.Mesh(new T.BoxGeometry(.05, .05, .1).translate(0, 0, -.3), bm('#efe7da')); g.add(sh, hd, fl); return g; });
@@ -3314,6 +3318,11 @@ export async function createR3D(G) {
     pTracer.begin(); { const pc = chars.get(G.P), mz = pc && pc.ch.muzzle; for (const tr of G.tracers || []) { const m = pTracer.get(), k = tr.life / tr.max;
       if (mz) mz.getWorldPosition(_ta); else _ta.set(tr.x0 / TS, gy(tr.x0, tr.y0) + 1.1 * PS, tr.y0 / TS); _tb.set(tr.x1 / TS, gy(tr.x1, tr.y1) + 0.75 * PS, tr.y1 / TS);
       const L = _ta.distanceTo(_tb), u = 1 - k; m.position.copy(_ta).lerp(_tb, u * 0.6); m.lookAt(_tb); m.scale.set(1, 1, Math.max(0.05, L * (1 - u * 0.6))); m.material.opacity = 0.35 + k * 0.6; } } pTracer.end();
+    /* where a great monster's blow will land: the outline is its reach, and it fills as the wind-up runs out */
+    pTell.begin(); for (const tl of G.tells || []) { const m = pTell.get(), k = Math.min(1, tl.t / tl.max), kind = tl.len ? 2 : tl.arc ? 1 : 0, r = tl.r / TS;
+      m.position.set(tl.x / TS, gy(tl.x, tl.y) + .07, tl.y / TS); m.rotation.y = tl.a !== undefined ? Math.PI / 2 - tl.a : 0;
+      m.children.forEach((c, i) => { c.visible = (i >> 1) === kind; if (!c.visible) return; const fill = i & 1, s = fill ? Math.max(.02, k) : 1; if (kind === 2) c.scale.set(r * 2, 1, tl.len / TS * s); else c.scale.set(r * s, 1, r * s); c.material.opacity = fill ? .3 + .25 * k : .16 + .08 * Math.sin(t * 14); }); } pTell.end();
+    pSpike.begin(); for (const s of G.spikes || []) { const m = pSpike.get(); m.position.set(s.x / TS, gy(s.x, s.y + 8) + .75, (s.y + 8) / TS); m.rotation.set(0, Math.PI / 2 - s.a, 0); } pSpike.end();
     pFox.begin(); for (const a of G.arrows || []) if (a.fire) { const m = pFox.get(), s = 1 + Math.sin(t * 22 + a.x) * .18; m.position.set(a.x / TS, gy(a.x, a.y) + 1.05 * PS, a.y / TS); m.scale.setScalar(s); } pFox.end();
     pArrow.begin(); for (const a of G.arrows || []) { if (a.fire) continue; const m = pArrow.get(); m.position.set(a.x / TS, gy(a.x, a.y) + 1.12 * PS, a.y / TS); _tb.set((a.x + a.vx) / TS, m.position.y - .02, (a.y + a.vy) / TS); m.lookAt(_tb); }
     for (const a of G.stuck || []) { const m = pArrow.get(), ca = Math.cos(a.a), sa = Math.sin(a.a); m.position.set((a.x - ca * 5) / TS, gy(a.x, a.y) + 1.08 * PS, (a.y - sa * 5) / TS); _tb.set(a.x / TS, m.position.y - .06, a.y / TS); m.lookAt(_tb); } pArrow.end();
