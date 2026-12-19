@@ -1357,8 +1357,25 @@ function castSeal() {
 }
 /* the forest after the light goes: insects in the grass all round you, and now and then an owl far off */
 let duskT = 0, owlT = 40;
+/* Places announce themselves once, the first time you walk into them. */
+const SITES = [['The South Meadow', 437, 250, 6, 'Where the crickets are'], ['The Old Logging Road', 440.8, 234, 3.5, 'No cart has used it in your lifetime'], ['The Stream Bridge', 441.3, 219.2, 2.6, 'One new plank among the grey'], ['The Red Banners', 440.5, 215.6, 2.4, 'Nothing crosses that was not asked'], ['The Wayside Lamp', 440.3, 210.2, 2.2, 'For the ones running from them'], ['The House on Stilts', 440.5, 204.6, 2.4, 'Home'], ['The Eastern Shore', 470.5, 209.5, 5, 'The edge of what Elias allows']];
+let siteT = 4;
+function siteBanner(title, sub, cls) {
+  document.getElementById('siteBanner')?.remove();
+  const d = document.createElement('div'); d.id = 'siteBanner'; if (cls) d.className = cls;
+  d.innerHTML = '<i></i><b></b><span></span><i></i>'; d.querySelector('b').textContent = title; d.querySelector('span').textContent = sub || '';
+  const h = document.getElementById('hud'); h.parentNode.insertBefore(d, h); setTimeout(() => d.remove(), 5200);
+}
+function siteTick(dt) {
+  siteT -= dt; if (siteT > 0) return; siteT = 0.5;
+  const f = P.stats.lostForest; if (!f || f.line != null || overlayOpen() || document.getElementById('chapCard') || document.getElementById('forestScene') || document.getElementById('childGame') || document.getElementById('siteBanner')) return;
+  const b = childActive() ? childBeat() : null; if (b && (b.asElias || b.kind === 'card' || b.hunter)) return;
+  const seen = f.sites ??= {};
+  for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
+}
 function duskTick(dt) {
   if (!started || paused || !onForestPath() || G3.indoor || FLOOR !== 1) return;
+  siteTick(dt);
   const h = clock.t, k = h > 0.56 ? Math.min(1, (h - 0.56) / 0.08) : h < 0.22 ? 1 : 0; if (!k || clock.rain) return;
   duskT -= dt; if (duskT <= 0) { duskT = (0.16 + Math.random() * 0.75) / (0.35 + k * 0.65); sfx('cricketFar'); }
   if (h > 0.7 || h < 0.2) { owlT -= dt; if (owlT <= 0) { owlT = 26 + Math.random() * 40; sfx('owl'); } }
@@ -8139,7 +8156,7 @@ function childUse(){
       setTimeout(()=>{if(childBeat()===b)childUse()},1500);renderUsePrompt();return;
     }
     releaseControls();paused=true;sfx('page');
-    CHILD_GAMES[b.game]({sfx},()=>{if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell')}paused=overlayOpen();resetTiming();releaseControls();if(b.after)chat('Elias',b.after);sfx('quest');childNext()});
+    CHILD_GAMES[b.game]({sfx},()=>{if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after)chat('Elias',b.after);sfx('quest');childNext()});
     return;
   }
   if(b.snd)sfx(b.snd);

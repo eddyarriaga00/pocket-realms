@@ -214,3 +214,11 @@ body.r3d.forestPath #btns #bSeal{--y:105px!important;width:44px!important;height
 body.forestPath #hotbar{gap:8px}
 /* the dark closes in when the child strays from Elias's lantern */
 #ecDark{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(ellipse 85% 60% at 50% 55%,rgba(5,4,10,0) 0%,rgba(5,4,10,0) 22%,rgba(5,4,10,.6) 62%,rgba(5,4,10,.95) 100%)}
+/* a place names itself, once */
+#siteBanner{position:fixed;left:0;right:0;top:27%;pointer-events:none;text-align:center;padding:14px 20px 16px;background:linear-gradient(90deg,rgba(5,4,10,0),rgba(5,4,10,.72) 22%,rgba(5,4,10,.72) 78%,rgba(5,4,10,0));animation:siteIn 5.2s ease both}
+#siteBanner i{display:block;height:1px;margin:0 auto;width:62%;background:linear-gradient(90deg,transparent,rgba(233,227,216,.55),transparent)}
+#siteBanner b{display:block;margin:11px 0 5px;font:500 23px/1.15 Cinzel,Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:#e9e3d8;text-shadow:0 2px 14px #000}
+#siteBanner span{display:block;margin:0 0 11px;font:italic 400 15px/1.3 'EB Garamond',Georgia,serif;color:#a8a29b}
+#siteBanner.lit b{color:#f1d3e2;letter-spacing:.3em}#siteBanner.lit i{background:linear-gradient(90deg,transparent,rgba(217,138,184,.75),transparent)}
+@keyframes siteIn{0%{opacity:0;letter-spacing:.1em}14%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#siteBanner{animation-duration:5.2s}}
