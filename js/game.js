@@ -7604,7 +7604,7 @@ journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
 P.look = { ...P.look, avatar: journey.avatar };
 P.scarf = P.look.scarf;
-P.name = journey.name || 'Wanderer-' + net.id.slice(0, 3);
+P.name = 'Shibu'; /* fixed by the story; older saves are renamed on load */
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world
   if (SET.reduceMotion) { mid?.(); done(); return; }
   const c = $('#dive'), x = c.getContext('2d'), W = c.width = Math.max(120, VW), H = c.height = Math.max(200, VH);
@@ -7726,6 +7726,7 @@ function forestAsk(stop,done){
   },()=>{},stop,P.look.avatar);
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
+let sysCamT=0;
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest.child.beat];
@@ -7744,8 +7745,7 @@ function childEnter(){
   CH.el=b.elias?{x:b.elias[0],y:b.elias[1]}:null;CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null;
   paused=false;resetTiming();save();
   if(b.kind==='card'){
-    banner('CHAPTER '+b.n,b.title.toUpperCase(),b.sub,'level',3400);sfx('bell');
-    setTimeout(()=>{if(childActive()&&childBeat()===b)childNext()},2800);
+    CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.kind==='scene')childScene(b.lines,null,childNext,b.age);
   else if(b.hunter){
     const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+2.2)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
@@ -7753,6 +7753,17 @@ function childEnter(){
   }else if(b.drill)chat('Elias','Go.');
   renderQuest();renderUsePrompt();
 }
+// A chapter title card: letterbox bars, the number, the title, a rule.
+function chapterCard(n,title,sub){
+  document.getElementById('chapCard')?.remove();
+  const d=document.createElement('div');d.id='chapCard';
+  d.innerHTML='<i></i><div><small></small><h2></h2><hr><span></span></div><i></i>';
+  d.querySelector('small').textContent='Chapter '+['','One','Two','Three','Four','Five','Six','Seven'][n];
+  d.querySelector('h2').textContent=title;d.querySelector('span').textContent=sub;
+  document.body.appendChild(d);document.body.classList.add('chapcard');
+  requestAnimationFrame(()=>d.classList.add('in'));
+}
+function chapterCardEnd(out){const d=document.getElementById('chapCard');if(!d)return;if(out){d.classList.remove('in');return}d.remove();document.body.classList.remove('chapcard')}
 function childNext(){P.stats.lostForest.child.beat++;childEnter()}
 function childFinish(){
   const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;
@@ -7795,6 +7806,7 @@ function childUse(){
 function childTick(dt){
   if(!childActive()||!CH.live||paused)return;
   const b=childBeat();if(!b)return;
+  if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   /* Elias walks to a mark, or keeps a pace behind the child */
   if(CH.el){
@@ -7826,7 +7838,7 @@ function systemWindow(){
   let w=document.getElementById('sysWin');
   if(!w){w=document.createElement('div');w.id='sysWin';w.setAttribute('role','status');document.body.appendChild(w)}
   w.innerHTML='<div class="sw-card"><small>PRIVATE SYSTEM WINDOW</small><p class="sw-warn">Vital signs critical.</p><h2>E C L I P S E</h2><p>A single affinity answers.</p><dl><div><dt>Level</dt><dd>1</dd></div><div><dt>Growth limit</dt><dd>∞</dd></div></dl><p class="sw-law">The law of growth has found no upper bound.</p></div>';
-  w.classList.remove('on');void w.offsetWidth;w.classList.add('on');
+  w.classList.remove('on');void w.offsetWidth;w.classList.add('on');sysCamT=performance.now()+5200;
   clearTimeout(systemWindow.t);systemWindow.t=setTimeout(()=>w.classList.remove('on'),SET.longMessages?9000:5200);
 }
 let bellCd=0;
@@ -7956,6 +7968,7 @@ function forestTick(){
 }
 
 function beginJourney() {
+  P.name = PARTY.HEROES[P.look.avatar]?.name || 'Shibu'; /* each hero has their own name; it cannot be changed, and older saves are renamed */
   applyForestArrival(P.stats.lostForest);
   renderInv(); renderQuest();
   const go = () => {
@@ -8049,6 +8062,23 @@ const G3 = {
   },
   // Terrain builds during the dive, before a new slot gets its first checkpoint.
   get openingStage(){return started ? null : openingStage},
+  /* the director: a framing for the current story moment, blended in by the renderer */
+  get storyCam(){
+    if(!started)return null;
+    if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};
+    if(!childActive()||!CH.live)return null;
+    const b=childBeat();if(!b)return null;
+    if(b.kind==='card')return {id:'card'+b.n,yaw:0,orbit:.2,dist:7.4,pitch:.5,y:1.3};
+    if(CH.el&&document.getElementById('childGame')){ /* a low two-shot of the child and Elias above the table sheet */
+      const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;let px=-(ey-hy),pz=ex-hx;if(pz<0){px=-px;pz=-pz}
+      return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};
+    }
+    if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
+    if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
+    if(b.kind==='seq')return {id:'seq',dist:3.5,pitch:.46,y:.6,k:.6};
+    if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
+    return null;
+  },
   get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},

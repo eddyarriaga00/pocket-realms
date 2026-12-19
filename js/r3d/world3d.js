@@ -3326,7 +3326,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- camera ---------- */
-  const startEl = document.getElementById("start"); let showK = 0; let cineK = 0, cineN = null, cineYaw = 0;
+  const startEl = document.getElementById("start"); let showK = 0; let cineK = 0, cineN = null, cineYaw = 0; let storyK = 0, storyShot = null, storyYaw = 0, storyId = '';
   // The title shot is not taken where you stand (the plaza is all walls and pillars) but at a vista found on the island:
   // open ground you could stand on, nothing between camera and hero, and a long clear view behind them over lower land or sea.
   let stage = null, stageW = null; const FOCP = { x: 0, y: 0 };
@@ -3843,6 +3843,14 @@ export async function createR3D(G) {
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && innerHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
+    { /* story shots from G.storyCam: wide orbits for title cards, two-shots at the table, a tight low chase */
+      const sc = !show && G.storyCam || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; } storyShot = sc; }
+      storyK += ((sc ? 1 : 0) - storyK) * Math.min(1, dt * (sc ? 1.7 : 3)); if (!sc && storyK < 0.002) { storyShot = null; storyId = ''; }
+      if (storyShot && storyK > 0.002) { const s = storyShot, e = storyK * storyK * (3 - 2 * storyK) * (s.k ?? 1);
+        if (s.at) { tgt.x += (s.at.x - tgt.x) * e; tgt.z += (s.at.y - tgt.z) * e; }
+        if (s.y != null) tgt.y += (gy(P.x, P.y) + s.y * PS - tgt.y) * e;
+        if (s.dist != null) dist += (s.dist - dist) * e; if (s.pitch != null) pitch += (s.pitch - pitch) * e;
+        if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw; yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
     if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;

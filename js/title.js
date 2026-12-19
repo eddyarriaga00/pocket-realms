@@ -79,7 +79,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       } catch {}
       difficulty(saved?.stats?.lostForest?.mode||draft?.mode);
       avatar = draft?.avatar || hero(saved);
-      input.value = saved?.name || draft?.name || '';
+      input.value = 'Shibu'; /* the hero's name belongs to the story */
       $('#coverHero').src = portrait(avatar,saved);
       const scene = chapterFor(saved);
       const eclipse = scene !== 'coast';
@@ -147,7 +147,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       try { unlock(); } catch {}
       try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
-      const choice = { slot, avatar, mode, name: input.value.trim().slice(0,14), interrupted };
+      const choice = { slot, avatar, mode, name: HEROES[avatar]?.name || 'Shibu', interrupted };
       if (!saved) try {
         sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
       } catch {}

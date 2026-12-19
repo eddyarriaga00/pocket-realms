@@ -1698,3 +1698,14 @@ body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
 .ms{position:relative;width:100%;height:64px}.ms-thread{position:absolute;left:0;right:0;top:31px;height:2px;background:#f1ecf6}
 .ms-mark{position:absolute;top:18px;width:3px;height:28px;margin-left:-1.5px;background:rgba(255,255,255,.28)}.ms-mark.on{background:#ff6ad5;box-shadow:0 0 10px #ff6ad5}.ms-mark.tied{background:#8ff0c8}
 .ms-knot{position:absolute;top:24px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+
+/* chapter title card and the table-game framing */
+#chapCard{position:fixed;inset:0;z-index:57;display:grid;grid-template-rows:11vh 1fr 11vh;pointer-events:none;opacity:0;transition:opacity .6s ease}
+#chapCard.in{opacity:1}
+#chapCard>i{background:#000;transform:translateY(-100%);transition:transform .6s ease}#chapCard>i:last-child{transform:translateY(100%)}#chapCard.in>i{transform:none}
+#chapCard>div{align-self:center;justify-self:center;width:min(86vw,460px);text-align:center;color:#f4f0f7;text-shadow:0 2px 18px #000,0 0 3px #000;background:radial-gradient(ellipse at center,rgba(0,0,0,.5),transparent 70%);padding:26px 10px}
+#chapCard small{display:block;font:700 12px/1 var(--sans,system-ui);letter-spacing:.42em;text-transform:uppercase;color:#ffb3ea}
+#chapCard h2{margin:14px 0 12px;font:500 31px/1.15 Georgia,'Times New Roman',serif;letter-spacing:.02em}
+#chapCard hr{width:64%;height:1px;border:0;margin:0 auto 12px;background:linear-gradient(90deg,transparent,#f4f0f7,transparent)}
+#chapCard span{font:500 13px/1.3 var(--sans,system-ui);letter-spacing:.12em;opacity:.85}
+body.chapcard #hud,body.chapcard #ui,body.chapcard #subs,body:has(#childGame) #hud,body:has(#childGame) #ui{opacity:0!important;pointer-events:none!important;transition:opacity .35s}

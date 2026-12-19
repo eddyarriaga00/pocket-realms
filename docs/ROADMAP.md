@@ -27,6 +27,8 @@ The owner wants chapters 1 to 7 of the screenplay ([ECLIPSE.md](ECLIPSE.md)) per
 
 **2.44.0 Childhood.** Chapters 1 to 3 are playable before the age-twelve opening (`js/eclipse/childhood.js`, glue in `js/game.js` under "Childhood", state `f.child = {beat, i, said, done}`). Sixteen beats: title cards, painted scenes, walks, a row of tracking marks, four table games (flint, flour map, anatomy, measuring thread), the bell chase played as Elias, and the drill to the birches. New characters get it unless the page is opened with `?nochild`, which every tool in `tools/` now passes. Still to do there: generated art for the table games, Elias carrying a visible bundle, a real night sky for the chase, the cottage interior instead of the doorstep, and a pass on pacing on a real phone.
 
+**2.45.0 The director.** `G.storyCam` (in `js/game.js`) returns a framing `{id, at, yaw, orbit, dist, pitch, y, k}` for the current story moment and `world3d.js` blends it in ("story shots"). Used for chapter cards, table games, the chase, the drill and the private window. Chapter cards (`chapterCard`) run on game time. Names are fixed: `P.name` is the chosen hero's name from `PARTY.HEROES`.
+
 Next for the beginning: a playable white ravine awakening, the memorial under the pine, a playable childhood lesson with Elias, and a pear-cut precision exercise.
 
 ### College so far

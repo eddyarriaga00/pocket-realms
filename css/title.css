@@ -134,3 +134,7 @@ body.r3d #start.on[data-page=creator] {
   #creator #optAvatar{min-height:218px;grid-template-rows:repeat(2,minmax(105px,1fr))}
   #creator #optAvatar img.closeup{object-position:50% 45%}
 }
+
+/* the hero is named by the story */
+#start #creator #name{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+#creator .nameRow label{font-weight:800;letter-spacing:.04em}
