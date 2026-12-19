@@ -8056,6 +8056,7 @@ function forestAsk(stop,done){
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
 let sysCamT=0;
+const HUSH_LINES=['(low) Hush. Hush, little one. Not yet. Cry when we are home.','(low) I have you. I have you. Quiet as snow, now.','(low) Your mother said you would be loud. She was proud of it.','(low) There. Sleep. Let the old man do the walking.'];
 const LANTERN_WAIT=['I will wait. The lamp will not light itself, but it can wait too.','Stay where the light reaches, Shibu.','Take your time. I am not going on without you.','Mind the roots. Come up beside me.'];
 const LANTERN_FAR=['Shibu. Back to the path.','That is too far from the lantern. Come back.','I cannot see you. Walk toward the light.'];
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
@@ -8088,7 +8089,7 @@ function childEnter(){
     CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.kind==='scene')childScene(b.lines,null,childNext,b.age);
   else if(b.hunter){
-    CH.grace=3.5;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
     chat('','It follows the ringing. Keep moving, and send the bell’s voice away from the road.','sys');
   }else if(b.drill)chat('Elias','Go.');
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
@@ -8130,13 +8131,16 @@ const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
-  if(b.hunter)return CH.cd<=0;
+  if(b.hunter)return CH.cry?!(CH.hush>0):CH.cd<=0;
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
-const childVerb=()=>CH.look!=null&&!CH.atGoal?'Look':childBeat()?.verb||'Look';
+const childVerb=()=>childBeat()?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?'Look':childBeat()?.verb||'Look';
 function childUse(){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
+  if(b.hunter&&CH.cry){ /* one arm is full: stop, and quiet him before the bell brings it */
+    if(CH.hush>0)return;CH.hush=1.5;CH.hx=P.x;CH.hy=P.y;releaseControls();sfx('rustle');renderUsePrompt();return;
+  }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
     const h=CH.hunter,side=(CH.rung++%2?1:-1),ax=clamp(P.x/T+side*(5.5+Math.random()*2),CHILD_BOUNDS[0]+1,CHILD_BOUNDS[2]-1),ay=clamp((h?h.y/T:P.y/T)+3+Math.random()*2,CHILD_BOUNDS[1]+1,CHILD_BOUNDS[3]-1);
     CH.decoy={x:ax*T,y:ay*T,t:4.6};CH.cd=6;sfx('bell');
@@ -8223,8 +8227,13 @@ function childTick(dt){
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
     if(CH.grace>0){CH.grace-=dt;return} /* a breath before it comes */
+    /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
+    if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
+      if(CH.hush<=0){CH.cry=0;CH.cryT=19+Math.random()*9;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
+    else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
+    else if((CH.cryT-=dt)<=0){CH.cry=1;CH.bellT=0;CH.decoy=null;chat('','He is waking, and the bell wakes with him. Stand still and hush him.','sys');renderUsePrompt()}
     if(CH.decoy&&(CH.decoy.t-=dt)<=0)CH.decoy=null;
-    const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=(CH.decoy?5.4:4.9)*T*dt;
+    const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=(CH.decoy?5.4:4.9)*(CH.cry&&!(CH.hush>0)?1.22:1)*T*dt;
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
     if(dist(h,P)<1.25*T){ /* caught: the story starts the walk again, nobody dies here */
       const cp=(b.cps||[b.at]).filter(q=>q[1]*T>=P.y-8).pop()||b.at; /* the last marker you passed on the way north */

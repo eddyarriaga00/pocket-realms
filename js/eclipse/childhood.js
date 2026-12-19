@@ -52,7 +52,7 @@ export const CHILD=[
     ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','Seven years earlier','For this part of the story you walk in Elias’s boots. The bundle against his chest is you, not yet a day old.'],
     ['bell','Elias Veyr','Your parents take the east road to draw it away. Elias turns for home with you inside his coat. When the hunter closes in, he throws the bell’s voice into the trees.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'This is Elias’s memory, so you walk as Elias. The baby inside his coat is you. The cottage is a long way north through the forest. Tap Throw voice to send the bell’s voice into the trees. The hunter follows the sound.'},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias. The baby in the crook of his arm is you. Tap Throw voice to send the bell’s voice into the trees; the hunter follows it. If the baby wakes, stop and tap Hush.'},
   {cue:'ashes',kind:'scene',age:7,hour:.2,at:DOOR,elias:[439.7,203.4],lines:[
     ['river','First light','Neither of them comes back. Elias returns to the crossing at sunrise and buries them side by side.'],
     ['bell','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],

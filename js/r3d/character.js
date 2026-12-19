@@ -862,7 +862,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   return ch;
 }
 
-const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], lantern: ['L', 1], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
+const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], lantern: ['L', 1], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
 const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop',
   'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop'];
 
@@ -1069,7 +1069,7 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel');
+    const active=st.chore&&(sp<.25||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
@@ -1085,7 +1085,7 @@ export function animate(ch, dt, st = {}) {
     for(const sign of [-1,1]){
       const side=sign>0?'L':'R',arm=ch.bones['DEF-upper_arm'+side];
       if(!arm)continue;
-      let x=sign*.1,y=-.72,z=.87,bend;
+      let x=sign*.1,y=-.72,z=.87,bend,fx=sign*.06,fz=1;
       // The carrying arm stays clear of the hip while the free arm swings.
       // The elbow bends as the forearm reaches out to meet the handle.
       switch(k){
@@ -1101,6 +1101,11 @@ export function animate(ch, dt, st = {}) {
           if(sign<0)continue;
           x=.27;y=-.88;z=.62;
           bend=.75+.03*wave;
+          break;
+        case 'cradle':
+          /* the left arm is a cradle: forearm across the body, hand under the bundle */
+          if(sign<0)continue;
+          {const c=globalThis.__cr||[];x=c[0]??.12;y=c[1]??-1;z=c[2]??.2;bend=(c[3]??.12)+.015*wave;fx=c[4]??-.9;fz=c[5]??.5}
           break;
         case 'lantern':
           if(sign<0)continue;
@@ -1148,7 +1153,7 @@ export function animate(ch, dt, st = {}) {
       const fore=ch.bones['DEF-forearm'+side];
       if(fore&&bend!=null){
         arm.updateWorldMatrix(false,false);
-        _d.set(sign*.06,bend,1).normalize().applyQuaternion(facing);
+        _d.set(fx,bend,fz).normalize().applyQuaternion(facing);
         _q2.setFromUnitVectors(_up,_d);
         arm.getWorldQuaternion(_q1).invert().multiply(_q2);
         fore.quaternion.slerp(_q1,ch.workBlend);

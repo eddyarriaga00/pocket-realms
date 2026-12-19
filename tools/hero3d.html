@@ -19,10 +19,17 @@ const LOOKS = [
 ];
 const ST = [{ speed: 0 }, { speed: 1.4 }, { speed: 4 }, { speed: 0, talk: true }, { speed: 7 }];
 LOOKS.splice(0,LOOKS.length,...(q.get('ages')||'12,15,18').split(',').map(a=>({avatar:+(q.get('hero')||1),age:+a})));
-ST.splice(0,ST.length,...LOOKS.map(()=>({speed:0})));
+ST.splice(0,ST.length,...LOOKS.map(()=>({speed:+(q.get('speed')||0),chore:q.get('chore')?{work:q.get('chore'),beat:0}:null})));
+if(q.get('cr'))globalThis.__cr=q.get('cr').split(',').map(Number);
 const chars = [];
 loadCharacters('../models/').then(() => {
   LOOKS.forEach((l, i) => { const c = makeCharacter(l); c.root.position.x = (i - (LOOKS.length-1)/2) * 1.25; c.root.rotation.y = +(q.get('ry') || 0.35); sc.add(c.root); chars.push(c); });
+  if(q.has('baby'))chars.forEach(c=>{const b=new T.Group(),cloth=new T.MeshLambertMaterial({color:'#efe6d8'}),skin=new T.MeshLambertMaterial({color:'#f1cdb0'}),brass=new T.MeshLambertMaterial({color:'#b98a4a'});
+    const wrap=new T.Mesh(new T.SphereGeometry(.1,10,8),cloth);wrap.scale.set(1,1.75,.85);wrap.rotation.z=.5;
+    const head=new T.Mesh(new T.SphereGeometry(.062,10,8),skin);head.position.set(-.085,.14,.02);
+    const hood=new T.Mesh(new T.SphereGeometry(.07,10,8,0,Math.PI*2,0,Math.PI*.55),cloth);hood.position.copy(head.position);hood.rotation.set(-.5,0,.5);
+    const bell=new T.Mesh(new T.SphereGeometry(.022,8,6),brass);bell.position.set(.06,-.06,.085);
+    b.add(wrap,head,hood,bell);const v=(q.get('baby')||'').split(',').map(Number);const sp=c.bones['DEF-spine003']||c.bones['DEF-spine002'];sp.add(b);c.root.updateWorldMatrix(true,true);const ws=sp.getWorldScale(new T.Vector3()).x/c.root.getWorldScale(new T.Vector3()).x;console.log('ws',ws);b.scale.setScalar((v[3]||1.3)/ws);b.position.set(v[0]||.09,v[1]||-.05,v[2]||.2).divideScalar(ws);b.rotation.z=v[4]||0;if(v[5])b.scale.x*=-1});
   window.__chars = chars; window.__swing = () => swing(chars[0], 0.4);
   window.__ready = true;
 }).catch(e => { document.title = 'ERR ' + e.message; console.error(e); });
