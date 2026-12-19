@@ -9,9 +9,18 @@ const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,248.5],elias:[442.5,206.6]},
+  /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
+  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'You have caught two since noon and let both go. There is a loud one somewhere in the long grass. Creep up on it. It will jump if you rush.',r:1.25,pts:[
+    [439.6,247.2,'Got it. It sits in the cup of your hands like a warm seed, and saws once against your thumb. You let it go.'],
+    [435.2,246.3,'This one is missing a leg. It still gets away from you twice. Elias says a thing that is hurt and still running should be left to run.'],
+    [437.2,243.6,'The loud one. You hold it up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you open your hands.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'You have been chasing crickets in the south meadow since noon and the light is going. Follow the old logging road north, over the bridge and past the red banners. Elias is waiting at the red post.',
     say:[[1.5,'(calling, far up the road) The light is going! Home, and heels against the post!']],
+    look:[[440.9,240.6,'The cart ruts','Two ruts, a cart wide, with grass grown over both. Elias says loggers used this road once. You have never seen a cart on it. You have never seen anyone on it.'],
+      [440.2,229.5,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
+      [441.3,219.2,'The bridge','The planks are grey and one is new. Elias replaced it in spring and would not let you carry the hammer. Under it the stream talks to itself all night; you can hear it from your bed.'],
+      [440.4,215.2,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.']],
     lines:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.'],
       ['measure','Elias','“Heels to the wood. Chin level. No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”'],
       ['notches','The seventh mark','The knife bites. He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
@@ -20,6 +29,7 @@ export const CHILD=[
       why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Come. The lamp.”']}},
   {cue:'hearth',kind:'walk',age:7,hour:.63,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',hint:'The sun is almost down. Follow Elias south to the wayside lamp where the path meets the old road.',
     say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],
+    look:[[443.0,207.6,'The woodpile','Split and stacked to the height of his shoulder, bark side up so the rain runs off. He does one row every morning before you wake. You have never once heard the axe.']],
     lines:[['lantern','The wayside lamp','The lamp stands where the cottage path meets the old road. Nobody uses the road. In seven years you have never seen a traveller on it. Elias trims the wick anyway.'],
       ['boots','Elias','He looks down and sighs. “Your lace. Sit.” He kneels in the dust and ties your boot himself, the way he does everything: once, slowly, so it stays done.'],
       ['boots','You','From up here you can see the grey crown of his head. “You bolt the door every night,” you say. “Two bolts. Then you leave a light out here where anything can see it.”'],
@@ -29,6 +39,7 @@ export const CHILD=[
       why:['lantern','Elias','“A lock only has to be wrong once. A lamp only has to be right once.” He pulls the knot tight. “It was. Your mother saw it.”']}},
   {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Elias holds out the flint and steel. Tonight you light it. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
   {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',snd:'door',title:'Walk home with Elias',hint:'Follow his lantern back up the path to the cottage.',
+    look:[[438.6,206.4,'The herb bed','Mugwort, shiso, and a row of something bitter he will not name. When you had the fever he sat up four nights and the whole house smelled of this bed.']],
     say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[9,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
     lines:[['door','The cottage door','Two bolts, top and bottom. Elias lets you slide the lower one home. Above the lintel there is only a bent nail, waiting for something.'],
       ['kitchen','Supper','Miso soup with daikon, and rice from the iron pot. One paper lantern. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you.'],
@@ -70,8 +81,8 @@ export const CHILD=[
 export function childGoal(f){
   const c=f.child,b=CHILD[c.beat];
   if(!b)return null;
-  const p=b.kind==='seq'?b.pts[Math.min(c.i||0,b.pts.length-1)]:b.to||b.at||DOOR;
-  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?'Mark '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.hint||''),verb:b.verb,r:b.r||1.7};
+  const p=b.kind==='seq'?(c.o||b.pts[Math.min(c.i||0,b.pts.length-1)]):b.to||b.at||DOOR;
+  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.hint||''),verb:b.verb,r:b.r||1.7};
 }
 
 /* ---------- table games ---------- */

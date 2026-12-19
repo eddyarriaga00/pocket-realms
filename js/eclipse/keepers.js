@@ -5,7 +5,7 @@ export const keepers={
   quill:{x:414.85,z:200.2,name:'Quill',title:'The undelivered letter',subtitle:'Aetheris · Night post'}
 };
 export function visitor(f){
-  if(!f?.campaign||f.done||f.line!=null)return null;
+  if(!f?.campaign||f.done||f.line!=null||(f.child&&!f.child.done))return null;
   if(f.step<9)return f.step===3||f.step===7?null:'iven';
   return f.quill?.won?null:'quill';
 }

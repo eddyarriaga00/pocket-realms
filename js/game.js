@@ -8043,10 +8043,11 @@ function childScene(lines,choices,done,age){
 function childEnter(){
   const f=P.stats.lostForest,c=f.child;
   if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
+  if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
   const b=CHILD[c.beat];
   if(!b){childFinish();return}
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
-  c.i=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;dropHunter();
+  c.i=0;delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.look=null;CH.bugT=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
@@ -8093,14 +8094,14 @@ function childFinish(){
   showForest();
 }
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
-function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?b.pts[Math.min(f.child.i||0,b.pts.length-1)]:b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
+function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
   if(b.hunter)return CH.cd<=0;
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
-  const g=childGoalPx();return !!g&&dist(P,g)<g.r;
+  const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
-const childVerb=()=>childBeat()?.verb||'Look';
+const childVerb=()=>CH.look!=null&&!CH.atGoal?'Look':childBeat()?.verb||'Look';
 function childUse(){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
@@ -8110,8 +8111,11 @@ function childUse(){
     for(let k=0;k<5;k++){const a=Math.random()*6.283,d=40+Math.random()*120;rings.push({x:ax*T+Math.cos(a)*d,y:ay*T+Math.sin(a)*d,life:.5+Math.random()*.6,max:1.1,r:14,col:'#bcd7ff'})}
     renderUsePrompt();return;
   }
+  if(CH.look!=null&&!CH.atGoal&&b.look){ /* something by the road worth a second look */
+    const L=b.look[CH.look];(c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');chat('You',L[3],'me');P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
+  }
   if(b.kind==='seq'){
-    const p=b.pts[c.i||0];sfx('ui');chat('Elias',p[2]);c.i=(c.i||0)+1;
+    const p=b.pts[c.i||0];sfx(b.snd||'ui');chat(b.who||'Elias',p[2],b.who==='You'?'me':'');c.i=(c.i||0)+1;delete c.o;CH.fled=0;
     if(c.i>=b.pts.length){sfx('quest');childNext()}else{save();renderQuest();renderUsePrompt()}
     return;
   }
@@ -8135,6 +8139,22 @@ function childTick(dt){
   const b=childBeat();if(!b)return;
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
+  if(b.look){ /* points of interest: a slow pulse on the ground, and a prompt when you stand by one */
+    const c=P.stats.lostForest.child;let near=null;CH.bugT=(CH.bugT||0)+dt;const pulse=CH.bugT>1.5;if(pulse)CH.bugT=0;
+    b.look.forEach((L,i)=>{if(c.seen&&c.seen[c.beat+'.'+i])return;const x=L[0]*T,y=L[1]*T,d=Math.hypot(P.x-x,P.y-y);if(d<1.7*T)near=i;if(pulse&&d<16*T)rings.push({x,y,life:1.1,max:1.1,r:17,col:'#e9e3d8'})});
+    if(near!==CH.look){CH.look=near;renderUsePrompt()}
+  }
+  if(b.bugs){ /* a cricket in the grass: it sings, and it jumps if you come at it fast */
+    const c=P.stats.lostForest.child,g=childGoalPx();CH.bugT=(CH.bugT||0)+dt;
+    if(g){const d=dist(P,g);if(CH.bugT>(d<4*T?.7:1.25)){CH.bugT=0;if(d<15*T){sfx('cricket');rings.push({x:g.x,y:g.y,life:.5,max:.5,r:7,col:'#b9e6a0'})}}
+      const fast=P.moving&&(P.dashT>0||(P.sprintK||0)>.3||Math.max(stick.tilt,padTilt)>.8);
+      if(d<2.3*T&&d>g.r&&fast&&(CH.fled||0)<2){ /* it springs away from you, toward open grass */
+        let a=Math.atan2(g.y-P.y,g.x-P.x)+(Math.random()-.5)*1.2,nx=g.x,ny=g.y;
+        for(let k=0;k<8;k++){const tx=g.x+Math.cos(a)*3.1*T,ty=g.y+Math.sin(a)*3.1*T;if(!blocked(tx,ty,6)&&Math.hypot(tx/T-437.5,ty/T-246.5)<7.5){nx=tx;ny=ty;break}a+=.8}
+        if(nx!==g.x||ny!==g.y){burst(g.x,g.y-6,'#b9e6a0',6,60,.4,-40);c.o=[nx/T,ny/T];CH.fled=(CH.fled||0)+1;sfx('rustle');if(CH.fled===1)chat('','It jumps. Walk, do not run.','sys');renderQuest();renderUsePrompt()}
+      }
+    }
+  }
   if(b.say){CH.t+=dt;const n=b.say[CH.sayI];if(n&&CH.t>=n[0]){chat('Elias',n[1]);CH.sayI++}} /* what Elias says on the way */
   /* Elias walks to a mark, or keeps a pace behind the child */
   if(CH.el){

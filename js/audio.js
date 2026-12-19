@@ -236,6 +236,7 @@ const SFX = {
   eat: () => { for (let i = 0; i < 3; i++) noise({ dur: 0.04, vol: 0.12, f: vary(1400), q: 3, at: i * 0.08 }); },
   quest: () => { [659, 784, 988, 1319].forEach((f, i) => bell(f, i * 0.09, 0.07, 0.4)); bell(1976, 0.4, 0.04, 0.7); },
   level: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.08, 0.08, 0.35)); [784, 1047, 1319, 1568].forEach(f => bell(f, 0.38, 0.05, 0.9)); tone({ type: 'triangle', f: 131, dur: 0.6, vol: 0.09, at: 0.38 }); },
+  cricket: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone({ type: 'sine', f: 4300 + Math.random() * 300, dur: 0.045, vol: 0.035, a: 0.004 }), i * 62); },
   bell: () => { for (const [f, v] of [[392, 0.2], [784, 0.08], [1176, 0.05]]) tone({ type: 'sine', f, dur: 2.2, vol: v, a: 0.005 }); },
   slime: () => tone({ type: 'sine', f: vary(300), f2: 180, dur: 0.1, vol: 0.05 }),
   shadeDie: () => tone({ type: 'triangle', f: 700, f2: 120, dur: 0.35, vol: 0.1 }),
