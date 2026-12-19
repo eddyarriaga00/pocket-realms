@@ -12,7 +12,7 @@ export function createPost(R, lean) {
   tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const mat = (fs, u, vertexShader = VS) => new T.ShaderMaterial({ vertexShader, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
-  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, pd: { value: 0 }, tint: { value: new T.Color(1, 1, 1) }, sat: { value: 0 }, sp: { value: new T.Vector3() }, asp: { value: 1 }, sh: { value: lean ? 0 : 0.55 } };
+  const U = { t: { value: null }, px: { value: new T.Vector2() }, b: { value: null }, k: { value: 0.42 }, thr: { value: 0.97 }, vig: { value: 0.3 }, pd: { value: 0 }, tint: { value: new T.Color(1, 1, 1) }, sat: { value: 0 }, grim: { value: 0 }, sp: { value: new T.Vector3() }, asp: { value: 1 }, sh: { value: lean ? 0 : 0.55 } };
   const mBright = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
     vec3 pre(vec2 o){ vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)), s = clamp(l - thr + 0.25, 0.0, 0.5); s = s * s / 0.5; return c * max(s, l - thr) / max(l, 1e-4); }
     void main(){ gl_FragColor = vec4((pre(vec2(-1.0)) + pre(vec2(1.0, -1.0)) + pre(vec2(-1.0, 1.0)) + pre(vec2(1.0))) * 0.25, 1.0); }`, U);
@@ -40,7 +40,7 @@ export function createPost(R, lean) {
         }
       }
     }`;
-  const mFinal = mat(`varying vec2 vUv; varying float visibility; uniform sampler2D t, b; uniform float k, vig, asp, sat, pd, sh; uniform vec2 px; uniform vec3 tint, sp;
+  const mFinal = mat(`varying vec2 vUv; varying float visibility; uniform sampler2D t, b; uniform float k, vig, asp, sat, pd, sh, grim; uniform vec2 px; uniform vec3 tint, sp;
     vec3 glare(){ float vis = visibility; if (vis < 0.01) return vec3(0.0);
       vec2 d = (vUv - sp.xy) * vec2(asp, 1.0); float r = length(d); vec3 g = vec3(1.0, 0.95, 0.9) * (exp(-r * 10.0) * 0.32 + exp(-r * 2.6) * 0.07);
       float streak = max(0.0, 1.0 - abs(d.y) * 60.0);
@@ -63,11 +63,17 @@ export function createPost(R, lean) {
       c += g * k + glare(); c *= tint;
       if (sat > 0.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, vec3(sl) * vec3(0.74, 0.86, 1.12), sat * 0.82) * (1.0 - sat * 0.22); } // Elemental Sight: the world greys and cools
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= 1.05; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, 1.2 + 0.28 * (1.0 - clamp((mx - mn) / max(mx, 1e-3), 0.0, 1.0))); // brighter, with the dull colours lifted most
+      /* The story's own grade: colour drained by a third, the whole picture a stop lower, blacks pulled down hard and
+         the shadows gone cold and a little green, as under heavy cloud. Lamps and fire keep their warmth. */
+      if (grim > 0.0) { float gl2 = dot(c, vec3(0.2126, 0.7152, 0.0722)); float warm = smoothstep(0.02, 0.25, c.r - max(c.g * 0.92, c.b)) * smoothstep(0.35, 0.9, gl2);
+        c = mix(c, vec3(gl2) * vec3(0.97, 1.0, 1.03), 0.48 * grim * (1.0 - warm)); c *= 1.0 - 0.21 * grim;
+        vec3 cg = clamp(c, 0.0, 1.0); c += (cg * cg * (3.0 - 2.0 * cg) - cg) * 0.55 * grim;
+        c = mix(c, c * vec3(0.8, 0.92, 0.98), grim * (1.0 - smoothstep(0.0, 0.5, gl2))); }
       { vec3 cs = clamp(c, 0.0, 1.0); c += (cs * cs * (3.0 - 2.0 * cs) - cs) * 0.16 * step(0.0, 1.0 - l); } // the curve on clamped values: a bright blue channel over 1.5 must not fold negative (that turned blue glows lime)                                // a gentle S-curve below white
       c *= mix(vec3(0.96, 0.98, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
       if (pd > 0.0) { vec2 dq = vUv - 0.5; float ed = smoothstep(0.08, 0.45, dot(dq, dq) * 2.0), gl = dot(c, vec3(0.2126, 0.7152, 0.0722)); // perfect dodge: a cold grey world, violet at the edges
         c = mix(c, vec3(gl) * vec3(0.78, 0.94, 1.1), pd * 0.72) * (1.0 - pd * 0.12); c = mix(c, c * vec3(0.75, 0.6, 1.25) + vec3(0.05, 0.02, 0.09), pd * ed); }
-      c = shoulder(max(c, 0.0)); vec2 q = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.95, dot(q, q) * 2.0);
+      c = shoulder(max(c, 0.0)); vec2 q = vUv - 0.5; c *= 1.0 - (vig + 0.26 * grim) * smoothstep(0.2, 0.95, dot(q, q) * 2.0);
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;   // dither away banding in the sky
       gl_FragColor = vec4(c, 1.0); }`, U, glareVS);

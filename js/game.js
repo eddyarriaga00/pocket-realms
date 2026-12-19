@@ -658,6 +658,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit3' || e.code === 'KeyO') useArt(P.slots[2]);
   if (e.code === 'Digit4') useArt('flare');
   if (e.code === 'Digit5') useArt('cross');
+  if (e.code === 'KeyF' && sealOn()) { castSeal(); return; }
+  if (e.code === 'KeyT' && sealOn()) { sealNext(); return; }
   if (e.code === 'KeyF') toggleBuild();
   if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
@@ -828,7 +830,7 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 $('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
-tap('#bRide', () => ride()); tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
+tap('#bRide', () => ride()); { const b = $('#bSeal'); let tm = 0, long = false; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; tm = setTimeout(() => { long = true; sealNext(); buzz(14); }, 330); }); b.addEventListener('pointerup', () => { clearTimeout(tm); if (!long) castSeal(); }); b.addEventListener('pointercancel', () => clearTimeout(tm)); b.addEventListener('contextmenu', e => e.preventDefault()); } tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
@@ -1317,6 +1319,85 @@ function spend(n) {
   if ((P.stam ?? 100) <= 0) { if (!(P.windT > 0)) { P.windT = 0.7; sfx('deny'); float(P.x, P.y - 40, 'Winded', '#ff9aa8'); } return false; }
   P.stam = Math.max(0, (P.stam ?? 100) - n); P.stamRest = 0.75; return true;
 }
+/* The five seals. A hunter of the breach folds one with the off hand and pays for it in focus, as a witcher casts a sign:
+   fire in a fan, a gale that throws, a ward that eats one blow, a circle that holds whatever steps in it, and a hush
+   that stills one mind. Each has its use against a different kind of thing. */
+const SEALS = [
+  { id: 'kaen', name: 'Kaen', sub: 'Fire', glyph: '火', col: '#ff6a4a', cost: 26, cd: 1.3 },
+  { id: 'kaze', name: 'Kaze', sub: 'Gale', glyph: '風', col: '#9fe8ff', cost: 22, cd: 1.1 },
+  { id: 'mamori', name: 'Mamori', sub: 'Ward', glyph: '守', col: '#ff6ad5', cost: 30, cd: 2 },
+  { id: 'kekkai', name: 'Kekkai', sub: 'Circle', glyph: '結', col: '#b48cff', cost: 30, cd: 2 },
+  { id: 'shizume', name: 'Shizume', sub: 'Hush', glyph: '鎮', col: '#8ff6c8', cost: 28, cd: 1.6 }];
+let sealCircles = [], sealShown = null;
+const sealOn = () => tires() && started && !P.dead && !G3.indoor && !P.car;
+const sealCur = () => SEALS[(P.stats.seal | 0) % SEALS.length];
+function sealNext() { if (!sealOn()) return; P.stats.seal = ((P.stats.seal | 0) + 1) % SEALS.length; const s = sealCur(); sfx('ui'); float(P.x, P.y - 44, s.name + ' · ' + s.sub, s.col); sealShown = null; }
+function castSeal() {
+  if (!sealOn() || P.riding && false) return; const s = sealCur();
+  if ((P.sealCd || 0) > 0 || P.atkT > 0.1) return;
+  if ((P.fp ?? 100) < s.cost) { if (!(P.windT > 0)) { P.windT = 0.7; sfx('deny'); float(P.x, P.y - 40, 'No focus', '#9fd0ff'); } return; }
+  P.fp = (P.fp ?? 100) - s.cost; P.sealCd = s.cd; P.castT = 0.5; P.atkCd = Math.max(P.atkCd, 0.35); P.aimT = 0.6; P.buf = 0;
+  const tgt = gunTarget(130); if (tgt) { P.angle = Math.atan2(tgt.y - 6 - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
+  const a = P.angle, ca = Math.cos(a), sa = Math.sin(a), lvlK = 1 + P.lvl * 0.05, weak = e => (BEAST[e.great ? e.kind : e.hunter ? 'hunter' : e.kind]?.seal === s.id ? 1.5 : 1) * (e.oiled ? 1 : 1);
+  const inFan = (e, reach, half) => { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d > reach + (e.rad || 4)) return false; let da = Math.atan2(e.y - P.y, e.x - P.x) - a; da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2; return d < 14 || Math.abs(da) < half; };
+  buzz(10); float(P.x, P.y - 44, s.glyph, s.col);
+  if (s.id === 'kaen') { sfx('artRelease'); for (let i = 0; i < 5; i++) { const b = a + (i - 2) * 0.22; burst(P.x + Math.cos(b) * (22 + i % 2 * 26), P.y - 10 + Math.sin(b) * (22 + i % 2 * 26), i % 2 ? '#ff6a4a' : '#ffb08a', 9, 70, 0.45, -30); }
+    for (const e of enemies) if (!e.dead && e.kind !== 'hare' && inFan(e, 78, 0.62)) { damage(e, Math.round(12 * lvlK * weak(e)), a, {}); e.burn = 3.2; e.burnT = 0.5; } }
+  else if (s.id === 'kaze') { sfx('dash'); shake(0.25); rings.push({ x: P.x + ca * 30, y: P.y + sa * 30, life: 0.4, max: 0.4, r: 64, col: '#9fe8ff' }); burst(P.x + ca * 24, P.y - 10 + sa * 24, '#dff6ff', 16, 150, 0.4);
+    for (const e of enemies) if (!e.dead && e.kind !== 'hare' && inFan(e, 86, 0.95)) { damage(e, Math.round(4 * lvlK), a, {}); if (e.dead) continue; const w = weak(e);
+      if (e.great) { e.pz = (e.pz || 0) + e.max * 0.13 * w; e.lastHp = e.hp; if (e.pz >= e.max * 0.2 && e.state !== 'act') { e.pz = 0; e.stag = 1.8; e.state = 'idle'; e.st = 0.5; e.mv = null; float(e.x, e.y - 60, 'Staggered', '#ff6ad5'); } }
+      else { e.kx = ca * 300 * w; e.ky = sa * 300 * w; e.stun = Math.max(e.stun || 0, 1.1 * w); } } }
+  else if (s.id === 'mamori') { P.ward = 14; sfx('bell'); rings.push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: 26, col: '#ff6ad5' }); }
+  else if (s.id === 'kekkai') { sfx('artRelease'); const c = { x: P.x + ca * 26, y: P.y + sa * 26, r: 58, t: 0, max: 9, col: '#b48cff', by: {} }; sealCircles = sealCircles.filter(q => q.t < q.max).slice(-1); sealCircles.push(c); tells.push(c); rings.push({ x: c.x, y: c.y, life: 0.5, max: 0.5, r: c.r, col: c.col }); }
+  else if (s.id === 'shizume') { const e = tgt && !tgt.bot && tgt.kind ? tgt : null; if (!e) { float(P.x, P.y - 40, 'No one to still', '#8ff6c8'); P.fp += s.cost; P.sealCd = 0.3; return; }
+    const w = weak(e); e.stun = Math.max(e.stun || 0, (e.great ? 1.5 : 4) * w); e.kx = e.ky = 0; if (e.great) { e.state = 'idle'; e.mv = null; e.st = 0.4; } sfx('bell'); burst(e.x, e.y - 14, '#8ff6c8', 14, 40, 0.7, -20); float(e.x, e.y - 50, 'Stilled', '#8ff6c8'); }
+}
+function sealTick(dt) {
+  if (P.sealCd > 0) P.sealCd -= dt;
+  if (P.ward > 0) { P.ward -= dt; if (((P.wardFx = (P.wardFx || 0) - dt)) <= 0) { P.wardFx = 0.9; rings.push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: 16, col: '#ff6ad5' }); } }
+  if (P.oil && (P.oil.t -= dt) <= 0) { P.oil = null; toast('The blade oil has worn off'); }
+  sealCircles = sealCircles.filter(c => c.t < c.max);
+  for (const e of enemies) { if (e.dead) continue;
+    if (e.burn > 0) { e.burn -= dt; if ((e.burnT -= dt) <= 0) { e.burnT = 0.5; damage(e, 2, 0, { dot: 1 }); burst(e.x, e.y - 8, '#ff6a4a', 4, 30, 0.35, -40); } }
+    /* inside the circle a thing moves in fits: held, let go, held again */
+    for (const c of sealCircles) if (Math.hypot(e.x - c.x, e.y - c.y) < c.r) { e.bindA = ((e.bindA || 0) + dt) % 0.5; if (e.bindA < 0.32) { e.stun = Math.max(e.stun || 0, 0.06); e.kx = e.ky = 0; } break; } }
+  const on = sealOn(), key = on ? sealCur().id + (P.sealCd > 0 ? 'c' : '') + ((P.fp ?? 100) < sealCur().cost ? 'n' : '') : '';
+  if (key !== sealShown) { sealShown = key; document.body.classList.toggle('canSeal', on); const b = $('#bSeal'); if (b && on) { const s = sealCur(); b.querySelector('b').textContent = s.glyph; b.querySelector('small').textContent = s.sub; b.style.setProperty('--sc', s.col); b.classList.toggle('cd', key.length > s.id.length); } }
+}
+/* What is known of each thing: where it keeps, what it does, and what it cannot stand. Entries open when you first
+   fell one. The seal named does half as much again; the oil named adds a quarter to every cut. */
+const BEAST = {
+  slime: { name: 'Mud-wight', kin: 'spirit', seal: 'kaen', oil: 'spirit', note: 'River mud that has learned to follow warmth. Slow, and stupid, and never alone. Fire dries it to nothing.' },
+  wolf: { name: 'Mountain wolf', kin: 'beast', seal: 'kaze', oil: 'beast', note: 'Hunts the road at night in twos and threes. It lunges straight: step aside and cut the flank. A gale throws it down.' },
+  boar: { name: 'Tusked boar', kin: 'beast', seal: 'kekkai', oil: 'beast', note: 'Charges anything that stands in its ground. It cannot turn once it has begun. A circle robs the charge of its legs.' },
+  shade: { name: 'Shade', kin: 'breach', seal: 'kekkai', oil: 'breach', note: 'What leaks from the breach after dark, wearing the shape of the last person it touched. It fades at dawn. A circle makes it solid enough to cut.' },
+  ember: { name: 'Ember-wisp', kin: 'spirit', seal: 'kaze', oil: 'spirit', note: 'A spark that outlived its fire. It circles before it strikes. Wind scatters it; fire only feeds it.' },
+  oni: { name: 'Red Oni', kin: 'ogre', seal: 'shizume', oil: 'ogre', note: 'Ogre of the old road. It leaps from far off, smashes overhead and sweeps wide. Every blow is slow to begin and slower to end: strike while it recovers. The hush seal stills its temper for a breath.' },
+  glassback: { name: 'Glassback', kin: 'breach', seal: 'kaze', oil: 'breach', note: 'It wears the breach on its spine. It charges in a straight line and dazes itself on stone, throws glass in a fan, and spins its tail when crowded. A gale cracks the glass and breaks its footing.' },
+  hunter: { name: 'The Hunter', kin: 'breach', seal: 'mamori', oil: 'breach', note: 'It follows a sound, not a sight. Nothing in these pages has cut it. A ward will turn one blow, once.' } };
+const OILS = { beast: ['Beast oil', 'wolf fat and pine tar'], spirit: ['Spirit oil', 'salt and camphor'], breach: ['Breach oil', 'lamp oil and iron filings'], ogre: ['Ogre oil', 'bitter gourd and ash'] };
+const beastOf = e => e.great ? e.kind : e.hunter ? 'hunter' : e.kind;
+function beastLearn(e) { const k = beastOf(e); if (!BEAST[k] || !tires()) return; const b = (P.stats.beasts ||= {}); b[k] = (b[k] || 0) + 1; if (b[k] === 1) { banner('BESTIARY', BEAST[k].name, 'A new page. Open the journal to read it.', 'level', 2600); } }
+function oilK(e) { const o = P.oil; return o && BEAST[beastOf(e)]?.oil === o.kind ? 1.25 : 1; }
+function useOil(kind) { if (!OILS[kind]) return; P.oil = { kind, t: 240 }; sfx('craft'); toast(OILS[kind][0] + ' on the blade: a quarter more against its kind, for a while'); closeBestiary(); }
+function closeBestiary() { document.getElementById('bestiary')?.remove(); paused = false; resetTiming(); }
+function openBestiary() {
+  if (document.getElementById('bestiary')) { closeBestiary(); return; }
+  const known = P.stats.beasts || {}, d = document.createElement('div'); d.id = 'bestiary'; paused = true;
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  let h = '<header><h2>Bestiary</h2><button class="x" aria-label="Close">×</button></header><p class="lead">' + (P.oil ? esc(OILS[P.oil.kind][0]) + ' is on your blade.' : 'No oil on your blade.') + ' Meditate at the cottage steps to pass the hours and mend.</p><div class="list">';
+  for (const k in BEAST) { const b = BEAST[k], n = known[k] || 0, s = SEALS.find(q => q.id === b.seal);
+    h += n ? '<article><h3>' + esc(b.name) + ' <small>felled ' + n + '</small></h3><p>' + esc(b.note) + '</p><p class="weak"><span style="--c:' + s.col + '">' + s.glyph + ' ' + s.name + '</span><button data-oil="' + b.oil + '">Apply ' + esc(OILS[b.oil][0].toLowerCase()) + '</button></p></article>'
+      : '<article class="unk"><h3>？？？</h3><p>Nothing is written here yet.</p></article>'; }
+  d.innerHTML = h + '</div>'; document.body.appendChild(d);
+  d.addEventListener('click', e => { const o = e.target.closest('[data-oil]'); if (o) useOil(o.dataset.oil); else if (e.target.closest('.x') || e.target === d) closeBestiary(); });
+}
+/* Meditation: sit, let the hours go by, and rise mended with focus and stamina full. Not while anything hunts you. */
+function meditate() {
+  if (!tires() || P.dead || G3.indoor || P.riding) return;
+  if (enemies.some(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 14 * T)) { toast('Not while something is near'); sfx('deny'); return; }
+  storyFade('You sit until the light has changed', () => { clock.t = (clock.t + 0.25) % 1; if (clock.t < 0.25) clock.day++; P.hp = P.maxHp; P.fp = 100; P.stam = 100; P.oil = null; save(); });
+}
 function castCharm() {
   const W = WEP.charm; if (P.atkCd > 0 || P.dead) return;
   if ((P.fp ?? 100) < W.cost) { if (!(P.windT > 0)) { P.windT = 0.7; sfx('deny'); float(P.x, P.y - 40, 'No focus', '#9fd0ff'); } return; }
@@ -1679,6 +1760,7 @@ function shieldHit(e, n, a, o) {
 }
 function damage(e, n, a, o = {}) {
   if(e.hunter)return;
+  if (P.oil && !o.dot) n = Math.round(n * oilK(e));
   if(e.forestShade&&awakening(P.stats.lostForest))return;
   if (e.spire && o.el && o.el === SPIRE.ley()) n = Math.round(n * 1.5); // the Spire's ley line
   if (e.kind === 'drone' && o.el === 'electro') { n *= 2; if (Math.random() < 0.4) float(e.x, e.y - 40, 'Short circuit!', '#b57aff'); } // electro fries their circuits
@@ -1700,7 +1782,7 @@ function damage(e, n, a, o = {}) {
   if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { leaveLoot(e); P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
     if(e.forestShade && inForestChapter())P.stats.lostForest.defeated=true;
-    e.dead = true; P.stats.kills++; petGain(); if (e.great) greatDown(e);
+    e.dead = true; P.stats.kills++; petGain(); beastLearn(e); if (e.great) greatDown(e);
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
       if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
       recordHunt();
@@ -1755,6 +1837,7 @@ function hurt(n, fx, fy, cause = 'Combat') {
   lastHurtMs = performance.now();
   if (P.dashT > 0.04 && P.iT <= 0 && !P.dead) perfectDodge(fx, fy);
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
+  if (P.ward > 0) { P.ward = 0; P.iT = 0.6; sfx('shatter'); shake(0.2); rings.push({ x: P.x, y: P.y, life: 0.45, max: 0.45, r: 34, col: '#ff6ad5' }); burst(P.x, P.y - 12, '#ff6ad5', 16, 90, 0.5); float(P.x, P.y - 40, 'Ward broken', '#ff6ad5'); return; }
   if(cause==='Monster attack'&&guardReady(P.stats.lostForest)){
     P.stats.lostForest.iven.charged=false;
     P.iT=.8;
@@ -5597,7 +5680,7 @@ function update(dt) {
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
       }
     }
-    reloadTick(dt); bowTick(dt); twinTick(dt); greatTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
+    reloadTick(dt); bowTick(dt); twinTick(dt); greatTick(dt); sealTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) {
       if(!kitPlan){ // hold Place and walk: a piece goes down on each tile you step off, so a row follows you

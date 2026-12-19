@@ -1958,7 +1958,7 @@ export async function createR3D(G) {
       if (q.t > 0.7) { scene.remove(q.g); q.mat.dispose(); pdGhosts.splice(i, 1); } }
   }
   function sightDraw(t) {
-    const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
+    const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.grim.value += ((G.P.stats.lostForest?.campaign ? 0.8 : 0) - post.U.grim.value) * 0.05; post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
     const F = foc(), px = F.x / TS, pz = F.y / TS, y0 = gy(F.x, F.y), w = S.wave, rk = Math.max(0, 1 - w / 100) * k; sightFx.veil.material.uniforms.a.value = post && post.on ? 0 : 0.5 * k;
     for (const [r, s2] of [[sightFx.ring, 1], [sightFx.ring2, 0.97]]) { r.position.set(px, y0 + 0.08, pz); r.scale.setScalar(Math.max(0.01, w * s2)); r.material.opacity = (r === sightFx.ring ? 0.9 : 0.3) * rk; }
     let n = 0; for (const q of S.list) { if (n >= sightFx.pool.length) break; const d = Math.hypot(q.x - px, q.y - pz), rev = clamp((w - d) / 5) * clamp((d - 2) / 3) * clamp((Math.hypot(q.x - camera.position.x, q.y - camera.position.z) - 2.5) / 4); if (rev <= 0) continue; // not what you stand on, nor what is at the lens
@@ -3313,7 +3313,7 @@ export async function createR3D(G) {
     /* where a great monster's blow will land: the outline is its reach, and it fills as the wind-up runs out */
     pTell.begin(); for (const tl of G.tells || []) { const m = pTell.get(), k = Math.min(1, tl.t / tl.max), kind = tl.len ? 2 : tl.arc ? 1 : 0, r = tl.r / TS;
       m.position.set(tl.x / TS, gy(tl.x, tl.y) + .07, tl.y / TS); m.rotation.y = tl.a !== undefined ? Math.PI / 2 - tl.a : 0;
-      m.children.forEach((c, i) => { c.visible = (i >> 1) === kind; if (!c.visible) return; const fill = i & 1, s = fill ? Math.max(.02, k) : 1; if (kind === 2) c.scale.set(r * 2, 1, tl.len / TS * s); else c.scale.set(r * s, 1, r * s); c.material.opacity = fill ? .3 + .25 * k : .16 + .08 * Math.sin(t * 14); }); } pTell.end();
+      m.children.forEach((c, i) => { c.visible = (i >> 1) === kind; if (!c.visible) return; const fill = i & 1, s = fill ? Math.max(.02, k) : 1; if (kind === 2) c.scale.set(r * 2, 1, tl.len / TS * s); else c.scale.set(r * s, 1, r * s); c.material.color.set(tl.col || '#ff2f55'); c.material.opacity = tl.col ? (fill ? 0 : .2 + .06 * Math.sin(t * 3)) : fill ? .3 + .25 * k : .16 + .08 * Math.sin(t * 14); }); } pTell.end();
     pSpike.begin(); for (const s of G.spikes || []) { const m = pSpike.get(); m.position.set(s.x / TS, gy(s.x, s.y + 8) + .75, (s.y + 8) / TS); m.rotation.set(0, Math.PI / 2 - s.a, 0); } pSpike.end();
     pFox.begin(); for (const a of G.arrows || []) if (a.fire) { const m = pFox.get(), s = 1 + Math.sin(t * 22 + a.x) * .18; m.position.set(a.x / TS, gy(a.x, a.y) + 1.05 * PS, a.y / TS); m.scale.setScalar(s); } pFox.end();
     pArrow.begin(); for (const a of G.arrows || []) { if (a.fire) continue; const m = pArrow.get(); m.position.set(a.x / TS, gy(a.x, a.y) + 1.12 * PS, a.y / TS); _tb.set((a.x + a.vx) / TS, m.position.y - .02, (a.y + a.vy) / TS); m.lookAt(_tb); }
