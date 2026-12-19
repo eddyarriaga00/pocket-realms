@@ -11,6 +11,11 @@ Working rules that follow from this:
 - New work should fit a medieval magic world. Modern-city systems from the old game (cars, phones, guns, konbini) are legacy: do not extend them, and move them off the story path as college content replaces them.
 - Build first. Run the story and bug checks about once an hour, not on every change.
 
+### College so far
+
+- 2.42.0: lecture hall (`js/eclipse/college.js`, shown through `js/civic.js` when enrolled). Five courses, three lectures each, two a day, marks and grades, a benefit per course.
+- Next: term exams, dorm room 306 with Niko, a daily timetable with set hours, clubs, tuition and the stipend, rivals, and the breach under the college. The lecture hall still sits in the old city Academy building; it needs its own medieval college grounds.
+
 ## Where the game is now (v2.37, 18 December 2026)
 
 | Layer | State |

@@ -57,13 +57,13 @@ const L = {
     ['bike', 9.6, 5.6, 2.4, 0.9, { act: { k: 'Motorbike', sub: 'Half rebuilt', do: 'line:Someone is rebuilding a Kaze 250 here. Nice.' } }], ['crate', 12.6, 8.8, 0.9, 0.9, {}], ['crate', 1.4, 8.8, 0.9, 0.9, {}], ['logo', 7, 0.12, 2.6, 0.2, { wall: 1, text: 'WORKSHOP' }],
     ['fridge', 13.4, 2.05, 0.8, 0.65, { col: '#c9d2e4' }], ['cables', 4.0, 2.7, 0, 0, { walk: 1, to: [2.6, 2.3], more: [[6.2, 1.6]] }], ['bulbs', 7, 4.6, 0, 0, { walk: 1, n: 3, span: 2, shade: '#2a2f3c' }], ['poster', 0.12, 2.9, 0.2, 0.7, { side: 'w', wall: 1, kind: 'band' }], ['shoes', 10.8, 9.3, 0.9, 0.3, { walk: 1 }]],
     people: [['Smith Goro', 5.4, 3.4, 2.4, { hair: 'chestnut', style: 'spiky' }, { shirt: '#3a4152', coat: '#5a4a3a', trim: '#ff8a5a', cap: '#2a2f3c' }, ['Bring me ore, I make you something sharp.', 'Mind the forge. It bites.']]] },
-  school: { name: 'Aozora Academy', sub: 'Classes that stick', floor: 'wood', wall: '#eef2e6', acc: '#7aa8ff', pieces: [
-    ['chalkboard', 7, 0.12, 6, 0.2, { wall: 1, act: { k: 'Classes', sub: 'The timetable', do: 'legacy:Academy' } }],
-    ['desk', 7, 2.0, 2.2, 0.8, { col: '#a87a52', act: { k: 'Enrol', sub: 'Teacher’s desk', do: 'legacy:Academy' } }],
+  school: { name: 'Aetheris College of Magic', sub: 'Lecture hall', floor: 'wood', wall: '#eef2e6', acc: '#7aa8ff', pieces: [
+    ['chalkboard', 7, 0.12, 6, 0.2, { wall: 1, act: { k: 'Lectures', sub: 'The timetable', do: 'legacy:Academy' } }],
+    ['desk', 7, 2.0, 2.2, 0.8, { col: '#a87a52', act: { k: 'Lectures', sub: 'Lecturer’s desk', do: 'legacy:Academy' } }],
     ...[3.6, 7, 10.4].flatMap(x => [4.4, 6.2, 8.0].map(y => ['sdesk', x, y, 1.3, 0.7, { act: { k: 'Sit', sub: 'Student desk', do: 'sit' } }])),
     ['locker', 0.45, 5.4, 0.7, 5, { col: '#7aa8ff' }], ['shelf', 13.5, 4.4, 0.7, 3, { fill: 'books' }], ['plant', 13.4, 9.2, 0.6, 0.6, {}],
     ['poster', 1.6, 0.12, 0.7, 0.2, { wall: 1, kind: 'study' }], ['poster', 12.4, 0.12, 0.7, 0.2, { wall: 1, kind: 'map' }], ['shoes', 12.0, 9.3, 1.6, 0.36, { rack: 1 }], ['tv', 13.88, 7.6, 0.2, 1.3, { side: 'e', wall: 1, show: 'anime' }]],
-    people: [['Ms. Hayase', 7.6, 1.2, 0, { hair: 'azure', style: 'long' }, { shirt: '#ffffff', coat: '#2a3f6e' }, ['Class is in session. Sit, or enrol at my desk.']],
+    people: [['Examiner Sen', 7.6, 1.2, 0, { hair: 'azure', style: 'long' }, { shirt: '#ffffff', coat: '#2a3f6e' }, ['The hall is open. Take a desk, or read the timetable on the board.']],
       ['Student', 3.6, 5.0, Math.PI, { hair: 'ink', style: 'twin' }, { shirt: '#ffffff', coat: '#2a3150' }, ['Is this on the test?']], ['Student', 10.4, 6.8, Math.PI, { hair: 'moss', style: 'spiky' }, { shirt: '#ffffff', coat: '#2a3150' }, ['zzz…']]] },
   library: { name: 'City Library', sub: 'Books, lore, quiet', floor: 'wood', wall: '#efe6da', acc: '#a77bff', clutter: ['book', 'cup', 'laptop', 'phone'], counter: ['book', 'cup', 'phone'], pieces: [
     ...[1.6, 3.6, 5.6].map(y => ['shelf', 3.2, y, 4.6, 0.55, { fill: 'books', act: { k: 'Read', sub: 'Browse the stacks', do: 'read' } }]),

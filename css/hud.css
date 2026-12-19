@@ -1658,3 +1658,12 @@ body.r3d.driving #btns #useMore.skiff button{display:flex;width:max-content;heig
 #subs .line.sys{font:italic 500 12.5px/1.35 var(--sans);color:#cfd6e6;background:none}
 body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
 @media (min-width:720px){#subs .line{font-size:17px}#subs{bottom:calc(var(--sb) + 132px)}}
+
+/* college lectures */
+.cl-term{margin:2px 4px 2px;font-size:13px;line-height:1.45}.cl-term small{opacity:.75}
+.cl-pips{display:flex;gap:4px;margin-top:5px}.cl-pips u{width:18px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}.cl-pips u.on{background:#ff6ad5}
+.cl-talk{display:grid;gap:8px;padding:8px 6px 4px}.cl-talk small{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.cl-talk b{font-size:13px;color:#ffb3ea}.cl-talk p{margin:0;font:500 15.5px/1.5 var(--sans);min-height:4.5em}
+.cl-talk button{border:0;border-radius:14px;padding:11px 14px;font:800 13px system-ui;color:#0e1424;background:linear-gradient(180deg,#fff,#ecd9ff)}
+.cl-talk .cl-opt{text-align:left;font-weight:600;color:#eef3ff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.cl-talk.ok small{color:#8ff0c8;opacity:1}.cl-talk.no small{color:#ffb3ea;opacity:1}
