@@ -136,7 +136,7 @@ export function storyMini(c,w,p,target,mark){
    const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/108);
    dots(c,dx/q,dy/q,16,color);
  }
- if(target)beacon(target.x/16,target.y/16,'#ffca51');
+ if(target)beacon(target.x/16,target.y/16,'#ff6ad5');
  if(chosen)beacon(chosen.x,chosen.z,'#79fff6');
  mark(c,0,0,2.35);c.restore();
 }

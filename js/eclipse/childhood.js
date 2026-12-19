@@ -2,7 +2,10 @@
 // A beat is a title card, a painted scene, a walk to a place, a row of
 // places (seq), a table game or a run. Coordinates are tiles in the clearing.
 // Saves store only f.child = {beat, i, said}.
-const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6], CROSS=[440.5,219.6];
+const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6];
+// The childhood roams the whole eastern forest, not only the clearing.
+export const CHILD_BOUNDS=[428,132,481,312];
+const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The Lost Forest of Magic',age:7,hour:.655,at:DOOR,elias:[439.4,209.7]},
@@ -14,23 +17,28 @@ export const CHILD=[
   {kind:'game',game:'flint',age:7,hour:.665,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Stand by the lamp. Strike the flint when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home.'},
   {kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,to:DOOR,r:1.7,verb:'Go in',title:'Walk home with Elias',hint:'Follow his lantern up the road to the cottage.'},
   {kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,verb:'Sit down',title:'The kitchen table',hint:'Elias clears a space between the bowls. Sit down with him.'},
-  {kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:CROSS},
-  {kind:'scene',age:7,hour:.93,asElias:1,at:CROSS,lines:[
+  {kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
+  {kind:'scene',age:7,hour:.93,asElias:1,at:EDGE,lines:[
     ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','Elias Veyr','Your parents take the east road to draw it away. Elias turns for home with you inside his coat. When the hunter closes in, he throws the bell’s voice into the trees.']]},
-  {kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:CROSS,to:DOOR,r:1.9,verb:'Throw voice',title:'Carry the child home',hint:'Run north to the cottage. Tap Throw voice to send the bell’s voice into the trees. The hunter follows the sound.'},
+  {kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Carry the child home',hint:'The cottage is a long way north through the forest. Tap Throw voice to send the bell’s voice into the trees. The hunter follows the sound.'},
   {kind:'scene',age:7,hour:.2,at:DOOR,elias:[439.7,203.4],lines:[
     ['river','First light','Neither of them comes back. Elias returns to the crossing at sunrise and buries them side by side.'],
     ['bell','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
     ['home','Elias','“That is the whole of it. She left a light on for me once. So we leave one.”']]},
   {kind:'card',n:3,title:'The house on stilts',sub:'Ages seven to eleven · The cottage',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
   {kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',title:'Tracking · Read the hare’s trail',hint:'Elias has found prints in the frost. Walk to each mark and look.',r:1.5,pts:[
-    [442.6,207.4,'Two long prints, two small. The long ones land ahead. That tells you which way it ran.'],
-    [443.3,210.8,'It stopped here. See how the grass is pressed flat? It was listening.'],
-    [441.9,213.4,'If you lose the trail, look where it was listening.'],
-    [438.4,212.3,'There. You never had to chase it. You only had to read where it meant to go.']]},
+    [447,200.5,'Two long prints, two small. The long ones land ahead. That tells you which way it ran.'],
+    [456,197,'It stopped here. See how the grass is pressed flat? It was listening.'],
+    [463,203,'If you lose the trail, look where it was listening. East, toward the water.'],
+    [468,207,'There. You never had to chase it. You only had to read where it meant to go.']]},
+  {kind:'walk',age:8,hour:.36,elias:[467,206],follow:1,to:SHORE,r:2.2,verb:'Look out',title:'The eastern shore',hint:'The trees thin out ahead. Walk on to the edge of the water.',
+    lines:[['river','The eastern shore','The forest ends at the sea. Behind you it runs west for a day’s walk to the river. Far beyond that, a thread of smoke.'],
+      ['crossing','Elias','“That is Aozora. Beyond it, the last bridge. Everything between here and there is road, and every road must carry a stranger home.”'],
+      ['home','Elias','“Now find the cottage. No, don’t point. Walk me there.”']]},
+  {kind:'walk',age:8,hour:.44,elias:[469.5,208.5],follow:1,to:DOOR,r:2,verb:'Home',title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
   {kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,verb:'Study',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. A healer gets blood to the fingers. Closing the wound is only half of it.'},
-  {kind:'game',game:'measure',age:10,hour:.5,elias:[441,206.2],to:POST,r:1.7,verb:'Measure',title:'Measures · One knot, one span',hint:'Meet Elias at the red post. Knot the thread at each span.',after:'Ten winters. Hold still while I cut the mark.'},
+  {kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Elias is pacing out the south meadow, a long walk down the road. Knot the thread at each span.',after:'Ten winters. We will cut the mark on the post when we get home.'},
   {kind:'walk',age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},

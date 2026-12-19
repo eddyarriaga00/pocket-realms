@@ -189,3 +189,10 @@ The anime virtual-world direction (see [PLAN §0](PLAN.md)). Original names, cha
 ## Rollback
 
 Every version is a commit on `main`. To roll back, revert the commit and push; Pages redeploys in about a minute.
+
+## 2.46.0: the Eastern Forest (map, step one)
+
+- Walking bounds for the whole forest story are now `CHILD_BOUNDS` (x 428–481, y 132–312) at every age; the old clearing bounds only size the painted chart.
+- Childhood beats are spread out: chase from the forest edge (445,296), tracking to the eastern shore (470.5,209.5), measuring in the south meadow (437,250).
+- Off the painted chart the minimap falls back to the world minimap and the map button opens `openRegion()` (crop of the world atlas, named sites).
+- Still to do for an open-world feel: move age-12 objectives out of the clearing, give each area its own look and landmarks, new regions beyond the eastern landmass (the world is 498×498 tiles), remove the yellow road tile colour from the atlas.
