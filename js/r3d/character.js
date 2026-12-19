@@ -810,7 +810,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
     ch.wep = 'blade'; ch.setWep = id => {
       if(look.arms && !weps[id] && (id==='luna'||id==='nova')){weps[id]=weaponModel(id);sw.add(weps[id]);}
-      if (id === ch.wep || !weps[id] && id !== 'fist' && id !== 'bow' && id !== 'twin') return; ch.wep = id; ch.twin = id === 'twin'; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id || (k === 'blade' && id === 'twin'); if (ch.bow) ch.bow.visible = id === 'bow'; if (ch.offBlade) ch.offBlade.visible = id === 'twin'; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
+      if (id === ch.wep || !weps[id] && id !== 'fist' && id !== 'bow' && id !== 'twin' && id !== 'charm') return; ch.wep = id; ch.twin = id === 'twin'; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id || (k === 'blade' && id === 'twin'); if (ch.bow) ch.bow.visible = id === 'bow'; if (ch.offBlade) ch.offBlade.visible = id === 'twin'; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
     // Blades, bats and staves sit in the closed fist. Guns keep the frame their models were built for.
     const GUN = { pistol: 1, smg: 1, shotgun: 1, rifle: 1 };

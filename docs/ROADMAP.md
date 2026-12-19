@@ -236,3 +236,9 @@ Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the
 - `horse()` in `props.js`; `stable()` gives the campaign a horse after the childhood; `#bRide` whistles for it; attacks keep you mounted on a horse (not on the elk).
 - `WEP.twin`: the off-hand blade hangs at `HILT_L`, `cutPose` mirrors the cut for the left arm, and `twinTick` lands the second hit.
 - Still open for the Elden Ring direction: stamina, guard and guard counter, focus points and sorceries, a mounted cut animation of its own, lock-on camera.
+
+## 2.54.0: stamina, focus, foxfire
+
+- `spend(n)` and `tires()` in `game.js`: costs are fist 5, cut 9, finisher 14, paired cut 11, bow 10, dodge 16, sprint 5 a second; rest 0.75 s, then 36 a second.
+- `WEP.charm` and `castCharm()`: foxfire rides the `arrows` list with `fire:1` and homes; `P.fp` refills at 2.5 a second.
+- Not yet done from the Elden Ring list: guard and guard counter, heavy charged cut, lock-on camera, flasks, more spells, enemy poise.
