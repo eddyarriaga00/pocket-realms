@@ -294,12 +294,15 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
     if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
     const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'||image==='north-window'?'.svg':'.webp');
-    if(picture.getAttribute('src')!==src){
+    if((picture.dataset.want||picture.getAttribute('src'))!==src){
       picture.alt=image==='north-window'?'Three arrows trace the red cord from the cottage window to a lamp between birches. Two strokes at each end.':
         image==='ward-plan'?'Two boundary posts 30 paces apart. The first 5 paces are marked in gold.':'';
       picture.hidden=false;
       picture.onerror=()=>{picture.hidden=true};
-      picture.src=src;
+      /* the page keeps its last picture until the next one has arrived, so there is never an empty frame */
+      picture.dataset.want=src;
+      if(!picture.getAttribute('src'))picture.src=src;
+      else{const pre=new Image();pre.onload=()=>{if(picture.dataset.want===src)picture.src=src};pre.onerror=()=>{if(picture.dataset.want===src)picture.hidden=true};pre.src=src}
     }
     const birthday=state.step===14&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);

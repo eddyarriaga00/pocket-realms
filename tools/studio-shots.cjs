@@ -5,7 +5,7 @@ const lamp = { chore: { work: 'lantern', beat: 1 } };
 const off = (x, y, age = 12) => ({ x, y, to: [x, y - 3], age }); // hero parked out of frame
 module.exports = [
   // the forest and Elias
-  { id: 'cover', hour: N, hero: { x: 437, y: 251, to: [437, 240], age: 12 }, cam: { at: [437, 250.6], yaw: .15, dist: 3.4, pitch: .02, y: 1.5 } },
+  { id: 'cover', hour: DUSK, hero: { x: 440.55, y: 212.3, to: [440.3, 205], age: 7 }, cast: [['elias', 439.7, 211.7, { look: [440.3, 205], ...lamp }]], cam: { at: [440.3, 211.3], yaw: .12, dist: 3.7, pitch: .04, y: 1.35 } },
   { id: 'war', hour: .34, hero: off(440.5, 206), cam: { at: [440.5, 216.5], yaw: Math.PI + .25, dist: 7.5, pitch: .2, y: 2.4 } },
   { id: 'crossing', hour: N, hero: off(447, 222), cast: [['elias', 440.5, 217.6, { look: [444, 217.6], ...lamp }]], cam: { at: [440.6, 217.3], yaw: .5, dist: 3.4, pitch: .06, y: 1.2 } },
   { id: 'river', hour: N, hero: off(462, 216), cast: [['elias', 470.2, 209.6, { look: [475, 209.6] }]], cam: { at: [470.6, 209.6], yaw: .35, dist: 3.4, pitch: .1, y: 1.1 } },

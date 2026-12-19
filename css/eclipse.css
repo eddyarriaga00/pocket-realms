@@ -254,3 +254,27 @@ body.forestPath #hotbar{gap:8px}
   body.r3d.forestPath #hud #noticeStack > #banner small{font:500 9.5px/1.2 Cinzel,Georgia,serif!important;letter-spacing:.24em!important;color:#d98ab8!important}
   body.r3d.forestPath #hud #noticeStack > #banner span{font:italic 400 14px/1.3 'EB Garamond',Georgia,serif!important;color:#cfc8bc!important}
 }
+
+/* 2.75.0 playthrough pass: the last pages still in the older rounded pink look */
+#forestScene.openingPlate{background:linear-gradient(180deg,#131118,#0b0a0f);border:1px solid rgba(233,227,216,.28);border-radius:0}
+#forestScene.openingPlate > img:not([hidden]){filter:saturate(.5) contrast(1.08) brightness(.72)}
+#forestScene .chronicle{color:#a8a29b;filter:drop-shadow(0 2px 3px #000)}
+#forestScene.openingPlate footer button,#forestScene.inWorld.choice button:first-child{background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));box-shadow:none;color:#f3eee4}
+#forestScene.inWorld.choice button:first-child{background:rgba(8,7,12,.6);color:#e9e3d8;border-color:rgba(233,227,216,.5)}
+body.r3d #start.on[data-page=creator],body.r3d #start.on[data-page=saves]{--mint:#d98ab8;--pearl:#e9e3d8;--edge:rgba(233,227,216,.2);background:radial-gradient(ellipse at 50% 0%,#221a22 0%,transparent 62%),linear-gradient(#0e0d13,#08070c)}
+#start :is(#creator,#saves) h2{font:500 clamp(22px,6.4vw,28px)/1.15 Cinzel,Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#f3eee4}
+#start :is(#creator,#saves) nav button,#start #creator #difficulty{border-radius:0!important;background:rgba(8,7,12,.5)!important;border:1px solid rgba(233,227,216,.28)!important;color:#d9d2c6!important;font:500 11.5px/1 Cinzel,Georgia,serif!important;letter-spacing:.16em!important;text-transform:uppercase;box-shadow:none!important}
+#start :is(#creator,#saves) nav small,#creator .portraitTools small,#creator .nameRow label{font:500 10.5px/1 Cinzel,Georgia,serif;letter-spacing:.24em;color:#a8a29b}
+#start .portraitTools button{font:500 11.5px/1 Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:#8f8a83}
+#start .portraitTools button[aria-pressed=true]{color:#f3eee4;box-shadow:inset 0 -1px #e9e3d8}
+#creator [data-hero]{border-radius:0;border-color:rgba(233,227,216,.18);background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--tone) 16%,#1d1a22),transparent 74%),#0e0d13}
+#creator [data-hero][aria-pressed=true]{border-color:#e9e3d8;box-shadow:0 0 0 1px rgba(233,227,216,.35),0 0 22px rgba(217,138,184,.16)}
+#creator [data-hero][aria-pressed=true]:after{border-radius:0;transform:rotate(45deg);background:#d98ab8;color:transparent;width:9px;height:9px;top:7%;right:9%;box-shadow:none}
+#creator #optAvatar img{filter:saturate(.8) contrast(1.04)}
+#creator #optAvatar b{font:500 15px/1.1 Cinzel,Georgia,serif;letter-spacing:.08em;color:#f3eee4}
+#creator #optAvatar span{font:500 9.5px/1 Cinzel,Georgia,serif;letter-spacing:.22em;filter:saturate(.55)}
+#creator #heroRole{font:400 italic 16px/1.3 'EB Garamond',Georgia,serif;color:#bdb6aa}
+#start #creator button.launch{border-radius:0;background:linear-gradient(180deg,rgba(233,227,216,.16),rgba(233,227,216,.05));border:1px solid rgba(233,227,216,.6);box-shadow:0 0 0 4px rgba(8,7,12,.5);color:#f3eee4;font:500 14px/1 Cinzel,Georgia,serif;letter-spacing:.3em;text-transform:uppercase}
+#start #creator button.launch:active{background:rgba(233,227,216,.22)}
+/* the objective never grows past four lines of hint, so it cannot reach the subtitles or a place name */
+body.r3d.forestPath #hud #quest #storyHint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}

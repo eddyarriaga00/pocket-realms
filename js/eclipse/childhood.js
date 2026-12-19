@@ -10,12 +10,12 @@ export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,248.5],elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
-  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'You have caught two since noon and let both go. There is a loud one somewhere in the long grass. Creep up on it. It will jump if you rush.',r:1.25,pts:[
+  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'There is a loud one somewhere in the long grass. Creep up on it. It will jump if you rush.',r:1.25,pts:[
     [439.6,247.2,'Got it. It sits in the cup of your hands like a warm seed, and saws once against your thumb. You let it go.'],
     [435.2,246.3,'This one is missing a leg. It still gets away from you twice. Elias says a thing that is hurt and still running should be left to run.'],
     [437.2,243.6,'The loud one. You hold it up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you open your hands.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
-  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'You have been chasing crickets in the south meadow since noon and the light is going. Follow the old logging road north, over the bridge and past the red banners. Elias is waiting at the red post.',
+  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'The light is going. Follow the logging road north, over the bridge and past the red banners. Elias waits at the red post.',
     say:[[1.5,'(calling, far up the road) The light is going! Home, and heels against the post!']],
     look:[[440.9,240.6,'The cart ruts','Two ruts, a cart wide, with grass grown over both. Elias says loggers used this road once. You have never seen a cart on it. You have never seen anyone on it.'],
       [440.2,229.5,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
@@ -36,7 +36,7 @@ export const CHILD=[
     choices:[['far','“Nobody ever comes this far.”'],['why','“Then why lock the door at all?”']],key:'lamp',
     reply:{far:['lantern','Elias','“Someone did. Once.” He pulls the knot tight and does not look up. “Your mother.”'],
       why:['lantern','Elias','“A lock only has to be wrong once. A lamp only has to be right once.” He pulls the knot tight. “It was. Your mother saw it.”']}},
-  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Elias holds out the flint and steel. Tonight you light it. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
+  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
   {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,watcher:[440.5,217.6],to:DOOR,r:1.7,verb:'Go in',snd:'door',title:'Walk home with Elias',hint:'Follow his lantern back up the path to the cottage.',
     look:[[440.3,211.6,'Behind you','Past the lamp the road runs down to the red banners, and at the banners the light stops. Something is standing there. It is as tall as Elias, and it has not moved since you lit the wick. It is not looking at the lamp. Then Elias’s hand is on your shoulder, turning you toward home, and he does not take it away until the door.','far'],[438.6,206.4,'The herb bed','Mugwort, shiso, and a row of something bitter he will not name. When you had the fever he sat up four nights and the whole house smelled of this bed.']],
     say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[7,'Do not look behind you. Something has come down to the banners to see the light. Something always does.'],[14,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
@@ -52,7 +52,7 @@ export const CHILD=[
     ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','Seven years earlier','For this part of the story you walk in Elias’s boots. The bundle against his chest is you, not yet a day old.'],
     ['bell','Elias Veyr','Your parents take the east road to draw it away. Elias turns for home with you inside his coat. When the hunter closes in, he throws the bell’s voice into the trees.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias. The baby in the crook of his arm is you. Tap Throw voice to send the bell’s voice into the trees; the hunter follows it. If the baby wakes, stop and tap Hush.'},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias; the baby on his arm is you. Throw voice sends the hunter into the trees. If the baby wakes, tap Hush.'},
   {cue:'ashes',kind:'scene',age:7,hour:.2,at:DOOR,elias:[439.7,203.4],lines:[
     ['river','First light','Neither of them comes back. Elias returns to the crossing at sunrise and buries them side by side.'],
     ['bell','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],

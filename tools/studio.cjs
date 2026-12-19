@@ -9,7 +9,7 @@ const SHOTS = require('./studio-shots.cjs');
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: out ? 1 : 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   p.on('pageerror', e => console.log('ERR', e.message.slice(0, 300)));
-  await p.addInitScript(() => localStorage.setItem('pocketrealms.save.v2', JSON.stringify({ v: 3, wv: 3, name: 'S', x: 440.5 * 16, y: 206 * 16, hp: 100, maxHp: 100, food: 90, warm: 100, inv: {}, lvl: 1, floor: 1, t: .46, day: 1, look: { avatar: 0 }, stats: { opening: { done: true }, lostForest: { campaign: true, edition: 1, step: 3, age: 12, seen: {}, household: {}, home: { x: 7048, y: 3432 } } } })));
+  await p.addInitScript(() => localStorage.setItem('pocketrealms.save.v2', JSON.stringify({ v: 3, wv: 3, name: 'S', x: 440.5 * 16, y: 206 * 16, hp: 100, maxHp: 100, food: 90, warm: 100, inv: {}, lvl: 1, floor: 1, t: .46, day: 1, look: { avatar: 1 }, stats: { opening: { done: true }, lostForest: { campaign: true, edition: 1, step: 3, age: 12, seen: {}, household: {}, home: { x: 7048, y: 3432 } } } })));
   await p.goto('http://127.0.0.1:48252/play.html?nochild'); await p.tap('#start.ready #tapGo', { timeout: 180000 });
   await p.waitForFunction(() => document.body.classList.contains('forestPath'), null, { timeout: 180000 });
   await p.addStyleTag({ content: 'body>*:not(canvas),#ui,#dive{visibility:hidden!important} body>canvas:not(#ui):not(#dive){visibility:visible!important}' });
