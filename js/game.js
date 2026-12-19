@@ -1355,6 +1355,14 @@ function castSeal() {
   else if (s.id === 'shizume') { const e = tgt && !tgt.bot && tgt.kind ? tgt : null; if (!e) { float(P.x, P.y - 40, 'No one to still', '#8ff6c8'); P.fp += s.cost; P.sealCd = 0.3; return; }
     const w = weak(e); e.stun = Math.max(e.stun || 0, (e.great ? 1.5 : 4) * w); e.kx = e.ky = 0; if (e.great) { e.state = 'idle'; e.mv = null; e.st = 0.4; } sfx('bell'); burst(e.x, e.y - 14, '#8ff6c8', 14, 40, 0.7, -20); float(e.x, e.y - 50, 'Stilled', '#8ff6c8'); }
 }
+/* the forest after the light goes: insects in the grass all round you, and now and then an owl far off */
+let duskT = 0, owlT = 40;
+function duskTick(dt) {
+  if (!started || paused || !onForestPath() || G3.indoor || FLOOR !== 1) return;
+  const h = clock.t, k = h > 0.56 ? Math.min(1, (h - 0.56) / 0.08) : h < 0.22 ? 1 : 0; if (!k || clock.rain) return;
+  duskT -= dt; if (duskT <= 0) { duskT = (0.16 + Math.random() * 0.75) / (0.35 + k * 0.65); sfx('cricketFar'); }
+  if (h > 0.7 || h < 0.2) { owlT -= dt; if (owlT <= 0) { owlT = 26 + Math.random() * 40; sfx('owl'); } }
+}
 function sealTick(dt) {
   if (P.sealCd > 0) P.sealCd -= dt;
   if (P.ward > 0) { P.ward -= dt; if (((P.wardFx = (P.wardFx || 0) - dt)) <= 0) { P.wardFx = 0.9; rings.push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: 16, col: '#ff6ad5' }); } }
@@ -5691,7 +5699,7 @@ function update(dt) {
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
       }
     }
-    reloadTick(dt); bowTick(dt); twinTick(dt); greatTick(dt); sealTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
+    reloadTick(dt); bowTick(dt); twinTick(dt); greatTick(dt); duskTick(dt); sealTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) {
       if(!kitPlan){ // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
@@ -7193,11 +7201,11 @@ function openPause() {
   if (overlayOpen()) return;
   pauseForMenu(); const q = $('#quest'), t = q.querySelector('b')?.textContent || '', h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
-  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], tires() ? ['beast', 'Bestiary'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}<nav>${rows.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</nav></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
-    if (k === 'journal') openJournal(); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
+    if (k === 'journal') openJournal(); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
   document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
 }
 function openPhone() {

@@ -167,7 +167,7 @@ export async function loadKnight(base){
 
 // Cloth, hair, metal trim, crystal, complexion, iris.
 const palettes=[null,
-  ['#552025','#292223','#796354','#99d9ed','#fffcfa','#472f22'],
+  ['#5a1a20','#141113','#796354','#99d9ed','#fffcfa','#472f22'],
   ['#174d70','#283250','#b9babe','#61eeff','#eec5ad','#214d6b'],
   ['#922515','#7a351e','#d69851','#ff963b','#fff0dc','#77461c'],
   ['#482969','#b5adbf','#d7b781','#cc98ff','#fff2f0','#674195'],
@@ -1047,7 +1047,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
           wire=min(wire,max(abs(p.x),abs(p.y)-.185));
           float aa=clamp(fwidth(diamond),.003,.028);
           float braid=1.-smoothstep(.004,.007+aa,wire);
-          albedo=mix(albedo,vec3(.89,.51,.155)*(.84+.16*thread*detail),braid*.94);
+          albedo=mix(albedo,vec3(.74,.70,.66)*(.84+.16*thread*detail),braid*.94);
         }
       }else if(panel==7.||panel==12.){
         albedo=trim*(1.+grain*detail*.65);

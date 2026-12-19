@@ -6,7 +6,7 @@ export const keepers={
 };
 export function visitor(f){
   if(!f?.campaign||f.done||f.line!=null||(f.child&&!f.child.done))return null;
-  if(f.step<9)return f.step===3||f.step===7?null:'iven';
+  if(f.step<9)return null; /* the knight of the road is gone: the story has one knight, and it is you */
   return f.quill?.won?null:'quill';
 }
 export function nearKeeper(P){

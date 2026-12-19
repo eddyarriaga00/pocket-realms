@@ -259,3 +259,21 @@ Monsters are to be drawn from Japanese yokai as Edo-period artists showed them, 
 In (2.54 to 2.61): stamina and focus; five seals standing for the five signs (Kaen/Igni, Kaze/Aard, Mamori/Quen, Kekkai/Yrden, Shizume/Axii); the Sight (hold the minimap or V) for witcher senses; a bestiary that opens on first kill and names each thing's weak seal and oil; blade oils; meditation; monster contracts with a marked lair and a purse; a horse you whistle for.
 
 Next: a notice board in the world to take contracts from, and a tracking stage (follow prints with the Sight) before the fight; potions with a toxicity bar, refilled by meditating; bombs; fast and strong attack as separate inputs; guard and counter; lock-on; adrenaline that builds as you land hits and powers stronger seals; timed dialogue choices; points of interest marked "?" on the map.
+
+## Eclipse UI and Chapter 1 pass (2.62 to 2.67)
+
+Done:
+- Modern world removed at world generation (city, cars, signals); modern systems are off, not deleted.
+- Story look in `css/eclipse.css`: ink, bone and blood palette; Cinzel and EB Garamond (OFL, in `fonts/`). Covers HUD, pause screen, menus, story pages, choices, subtitles, lesson cards, title, loading and chapter cards.
+- Pause screen (`openPause` in `js/game.js`) replaces the phone in the story.
+- No Japanese characters in the UI; seals are Fire, Gale, Ward, Circle, Hush with icons.
+- Chapter 1 beats now: card, crickets (new), home from the meadow with the seventh-mark game (new), follow Elias, flint, walk home, supper and the map on the step. Saves migrate with `child.v = 3`.
+- "Look" points on walk beats (`look:[[x,y,name,text]]`), sitting on the step (`sit:STEP`), dusk insects and owl.
+- Windows and lamp panes recoloured to lit paper at load in `js/r3d/forest.js`.
+
+Next for Chapter 1:
+- The cottage and wayside lamp models are still European in shape. They need rebuilding as a raised farmhouse and a stone lantern.
+- Stage the bootlace scene and the supper in the world, not only on pages.
+- Elias should react when you wander off or stand idle.
+- Journal, map and bestiary pages still use the older look.
+- "Rest on the cottage steps" before fifteen should use the sitting pose.

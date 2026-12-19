@@ -44,7 +44,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
         return recordedSave(JSON.parse(localStorage.getItem(k) || (legacy && localStorage.getItem('pocketrealms.save.v1')) || 'null'));
       } catch { return null; }
     }
-    const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 4;
+    const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 1;
     function show(id) {
       for (const section of menu.children) section.hidden = section.id !== id;
       menu.dataset.page = id;

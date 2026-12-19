@@ -197,3 +197,18 @@ body.forestPath #subs .line.sys{font:400 italic 15px/1.3 var(--book);color:var(-
 .cg-foot .mk-hold{text-align:center!important;font:500 15px Cinzel,Georgia,serif!important;letter-spacing:.22em;text-transform:uppercase;padding:18px 14px!important;border-color:rgba(233,227,216,.6)!important;background:linear-gradient(180deg,rgba(233,227,216,.16),rgba(233,227,216,.05))!important;touch-action:none;user-select:none;-webkit-user-select:none}
 .cg-foot .mk-hold:active{background:rgba(233,227,216,.28)!important}
 .cg-foot .mk-toes{text-align:center!important;font:400 italic 15px 'EB Garamond',Georgia,serif!important;color:#a8a29b!important;border-color:transparent!important;background:none!important;padding:6px!important}
+
+/* ---- nothing sits on top of anything else ---- */
+body.forestPath #gps{display:none!important} /* the objective already says how far and which way */
+body.forestPath #btns :is(#bBeast,#bMed){display:none!important} /* Bestiary and Meditate live on the pause page */
+body.r3d.forestPath .subbars{display:flex;gap:12px}
+body.r3d.forestPath .subbars .bar{display:flex;flex:none;gap:5px}
+body.r3d.forestPath .subbars .bar span{flex:none}
+body.r3d.forestPath .subbars .bar>div{flex:none;width:34px}
+body.forestPath #zoomPill{left:auto;right:calc(var(--sr,0px) + 8px);top:calc(var(--st,0px) + 152px);transform:none}
+body.r3d.forestPath #btns #useMore button{border-radius:0;background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(20,17,26,.8));border:1px solid var(--line)}
+body.r3d.forestPath:not(.contrast) #btns #useMore i{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
+body.r3d.forestPath #btns #useMore b{font:700 11.5px/1.1 var(--caps);letter-spacing:.08em;color:var(--bone)}
+body.r3d.forestPath:not(.contrast) #btns #useMore small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
+body.r3d.forestPath #btns #bSeal{--y:105px!important;width:44px!important;height:44px!important}
+body.forestPath #hotbar{gap:8px}
