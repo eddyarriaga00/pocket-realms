@@ -156,3 +156,18 @@ The base clip is held at idle so the legs do not walk on air.
   the tip. `world3d.js` solves both hands onto the rod each frame.
 - Weapons are sheathed while swimming, riding, sitting, fishing, climbing,
   gliding and when down.
+
+## Impact (2.40.5)
+
+`G.hitStop` exposes the fight's hit-stop timer. While it runs, `person()`
+feeds `animate` 12% of the frame time, so every pose holds on the blow.
+
+## Checking changes
+
+- `tools/poses.cjs` is the pose regression (grip, cuts, look-at, swim, fall,
+  guard, sidestep, hang).
+- `tools/guidance.cjs` replays the route arrows against commit `167d956`;
+  it recolours that reference to the current pink before comparing.
+- The other tools launch WebKit. Where only Chromium is installed, set
+  `BROWSER=chromium` for those that read it, and expect software rendering
+  to need much longer timeouts.
