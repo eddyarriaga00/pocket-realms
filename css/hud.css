@@ -1746,3 +1746,6 @@ body.driving #bRide{visibility:hidden}
 #phone .sbar{justify-content:center!important}#phone .sbar b{font:600 12px Georgia,serif;letter-spacing:.2em;opacity:.7}
 #phone .app i{border-radius:10px!important;filter:saturate(.55) brightness(.85)}
 #phone .app span{font-family:Georgia,serif}
+
+#bSeal b .ic{width:24px;height:24px;display:block}#bBeast .ic,#bMed .ic{width:17px;height:17px}
+body:not(.canSeal) #btns #bSeal,body:not(.canSeal) #btns #bBeast,body:not(.canSeal) #btns #bMed{display:none!important}

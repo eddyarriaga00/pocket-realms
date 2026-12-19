@@ -132,6 +132,7 @@ export async function createR3D(G) {
   const cloudCol = new T.Color(), cloudShade = new T.Color();
 
   /* ---------- the land ---------- */
+  const STEP_SIT = -.3; /* hips down onto a low step */
   const liveCity = () => { const c = world && world.town && world.town.city; return c && !c.gone ? c : null; }; /* the city is gone from the story; nothing is drawn for it */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
@@ -2710,7 +2711,7 @@ export async function createR3D(G) {
     if(G.child){ /* the childhood chapters place Elias themselves */
       const c=G.child;
       if(c.elias&&!c.asElias&&!G.indoor){const x=c.elias.x*TS,y=c.elias.y*TS;
-        person(elias,elias.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,chore:c.lantern?{work:'lantern',beat:t}:null});}
+        person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       return;
     }
     if(G.indoor){
@@ -2831,7 +2832,7 @@ export async function createR3D(G) {
       chore:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? 0.82 : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? -.2 : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? 0.82 : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? STEP_SIT : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
       const [fork,reachX,barY,barZ]=drv.m.userData.bar;

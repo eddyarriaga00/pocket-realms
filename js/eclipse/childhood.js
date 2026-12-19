@@ -2,7 +2,7 @@
 // A beat is a title card, a painted scene, a walk to a place, a row of
 // places (seq), a table game or a run. Coordinates are tiles in the clearing.
 // Saves store only f.child = {beat, i, said}.
-const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6];
+const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6]; const STEP=[440.15,203.42];
 // The childhood roams the whole eastern forest, not only the clearing.
 export const CHILD_BOUNDS=[428,132,481,312];
 const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
@@ -34,9 +34,9 @@ export const CHILD=[
       ['kitchen','Supper','Miso soup with daikon, and rice from the iron pot. One paper lantern. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you.'],
       ['kitchen','Elias','He pours two cups of tea before he sits, the way he does every night, and slides yours across the table. “Hands.” You show him both sides. He nods, and only then picks up his chopsticks.']],
     choices:[['tin','“What’s in the tin?”'],['mother','“You said my mother saw the lamp.”']],key:'tin',
-    reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his chopsticks. “Clear the table. I will show you why we keep the lamp.”'],
-      mother:['boots','Elias','“I did say that.” He turns his cup a quarter turn, then back. “I have been deciding for seven years how to say the rest. Clear the table. I need the whole of it.”']}},
-  {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,verb:'Sit down',title:'The kitchen table',hint:'Elias sweeps the crumbs aside and dusts the table with rice flour. Sit down with him.'},
+    reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his chopsticks. “Bring the flour board out to the step. I will show you why we keep the lamp.”'],
+      mother:['boots','Elias','“I did say that.” He turns his cup a quarter turn, then back. “I have been deciding for seven years how to say the rest. Come out to the step. I need the night air for it.”']}},
+  {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',hint:'Elias sits down on the cottage step and dusts a board with rice flour. Sit down beside him.'},
   {cue:'forest',kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
   {cue:'forest',kind:'scene',age:7,hour:.93,asElias:1,at:EDGE,lines:[
     ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
@@ -58,7 +58,7 @@ export const CHILD=[
       ['crossing','Elias','“That is Aozora. Beyond it, the last bridge. Everything between here and there is road, and every road must carry a stranger home.”'],
       ['home','Elias','“Now find the cottage. No, don’t point. Walk me there.”']]},
   {cue:'forest',kind:'walk',age:8,hour:.44,elias:[469.5,208.5],follow:1,to:DOOR,r:2,verb:'Home',title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
-  {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,verb:'Study',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. A healer gets blood to the fingers. Closing the wound is only half of it.'},
+  {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,sit:STEP,verb:'Sit down',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. A healer gets blood to the fingers. Closing the wound is only half of it.'},
   {cue:'hearth',kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Elias is pacing out the south meadow, a long walk down the road. Knot the thread at each span.',after:'Ten winters. We will cut the mark on the post when we get home.'},
   {cue:'lamp',kind:'walk',age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
@@ -102,7 +102,7 @@ function flint(api,done){
 }
 // The flour map: trace the river, lay two matches, burn the mine bridge.
 function map(api,done){
-  const s=sheet('The kitchen table','Elias');let step=0;
+  const s=sheet('The cottage step','Elias');let step=0;
   s.stage.innerHTML='<svg class="fm" viewBox="0 0 300 220"><rect width="300" height="220" rx="10" fill="#2a2019"/><ellipse cx="150" cy="112" rx="132" ry="92" fill="#efe9df" opacity=".9"/>'+
     '<path class="fm-guide" d="M36 44C96 70 96 120 150 124S214 170 268 184" fill="none" stroke="#b9ad9c" stroke-width="3" stroke-dasharray="3 7"/>'+
     '<path class="fm-river" d="M36 44C96 70 96 120 150 124S214 170 268 184" fill="none" stroke="#5f86a8" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
@@ -114,7 +114,7 @@ function map(api,done){
   const at=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width*300,(e.clientY-r.top)/r.height*220]};
   const trace=e=>{if(step||!down)return;const [x,y]=at(e);const m=marks[got];if(Math.hypot(x-m[0],y-m[1])<34){got++;river.style.strokeDashoffset=100-got/marks.length*100;if(got===marks.length){step=1;api.sfx('ui');svg.classList.add('lay');s.say('That is the Aozora. It cuts the whole country in two. In my grandfather’s day there were two bridges over it. Lay a match where each one crossed.')}}};
   svg.addEventListener('pointerdown',e=>{down=true;trace(e)});svg.addEventListener('pointermove',trace);addEventListener('pointerup',()=>down=false,{once:false});
-  s.say('“Before your mother, you need the river.” He dusts the table with rice flour. Draw the river with your finger, from the mountains at the top down to the sea.','The kitchen table');
+  s.say('“Before your mother, you need the river.” He sits on the step, lays a board across his knees and dusts it with rice flour. Draw the river with your finger, from the mountains at the top down to the sea.','The cottage step');
   let laid=0;
   for(const g of svg.querySelectorAll('.fm-b'))g.addEventListener('click',()=>{
     if(step===1&&!g.classList.contains('laid')){g.classList.add('laid');api.sfx('equip');if(++laid===2){step=2;svg.classList.add('named');s.say('The northern bridge led to the shogun’s silver mines. They dug so deep, and so greedily, that they tore a hole between our world and another. We call a hole like that a breach. When the first things climbed out, the miners ran, and burned their bridge behind them. Which one burned?')}}

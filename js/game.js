@@ -126,6 +126,7 @@ const ICO = {
   door: '<path d="M5 21V4.5L14 3v18M14 5h5v16M3 21h18M11 12.5v.01"/>', key: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/>',
   hand: '<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15a1.6 1.6 0 0 1 2.6-1.8L8 15.5"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', hook: '<path d="M12 3v11a4 4 0 0 1-8 0v-2l3 2M12 3h4"/>', moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  pause: '<path d="M8.5 5v14M15.5 5v14" stroke-width="3"/>', wind: '<path d="M3 9h10.5a2.5 2.5 0 1 0-2.4-3.2M3 13.5h15a2.8 2.8 0 1 1-2.7 3.6M3 18h7"/>', shield: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z"/>', ring: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/>', hush: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
   flame: '<path d="M12 21.5a6.5 6.5 0 0 0 6.5-6.5c0-4.5-3.5-6.5-4.5-11-2.5 2-3.5 4.5-3.5 6.5-1-.8-2-2-2.3-3.5C6.5 9.5 5.5 12 5.5 15a6.5 6.5 0 0 0 6.5 6.5z"/>',
   pen: '<path d="M4 20h4L19.5 8.5l-4-4L4 16zM13.5 6.5l4 4"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   gate: '<path d="M5 21V9a7 7 0 0 1 14 0v12M3 21h18M12 17V9M9 12l3-3 3 3"/>', job: '<path d="M9 3.5h6v3H9zM7 5H5v16h14V5h-2M8.5 11.5h7M8.5 15.5h5"/>',
@@ -809,7 +810,7 @@ addEventListener('touchend', endTouch,{passive:false}); addEventListener('touchc
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
-$('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('phone'); $('#phShot').innerHTML = '<i></i>';
+$('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('pause'); $('#bBeast').innerHTML = svgI('book'); $('#bMed').innerHTML = svgI('moon'); $('#phShot').innerHTML = '<i></i>';
 { const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
   let swipe;
   hb.addEventListener('touchstart',e=>{
@@ -1324,11 +1325,11 @@ function spend(n) {
    fire in a fan, a gale that throws, a ward that eats one blow, a circle that holds whatever steps in it, and a hush
    that stills one mind. Each has its use against a different kind of thing. */
 const SEALS = [
-  { id: 'kaen', name: 'Kaen', sub: 'Fire', glyph: '火', col: '#ff6a4a', cost: 26, cd: 1.3 },
-  { id: 'kaze', name: 'Kaze', sub: 'Gale', glyph: '風', col: '#9fe8ff', cost: 22, cd: 1.1 },
-  { id: 'mamori', name: 'Mamori', sub: 'Ward', glyph: '守', col: '#ff6ad5', cost: 30, cd: 2 },
-  { id: 'kekkai', name: 'Kekkai', sub: 'Circle', glyph: '結', col: '#b48cff', cost: 30, cd: 2 },
-  { id: 'shizume', name: 'Shizume', sub: 'Hush', glyph: '鎮', col: '#8ff6c8', cost: 28, cd: 1.6 }];
+  { id: 'kaen', name: 'Fire', sub: 'Fire', glyph: 'flame', col: '#ff6a4a', cost: 26, cd: 1.3 },
+  { id: 'kaze', name: 'Gale', sub: 'Gale', glyph: 'wind', col: '#9fe8ff', cost: 22, cd: 1.1 },
+  { id: 'mamori', name: 'Ward', sub: 'Ward', glyph: 'shield', col: '#ff6ad5', cost: 30, cd: 2 },
+  { id: 'kekkai', name: 'Circle', sub: 'Circle', glyph: 'ring', col: '#b48cff', cost: 30, cd: 2 },
+  { id: 'shizume', name: 'Hush', sub: 'Hush', glyph: 'hush', col: '#8ff6c8', cost: 28, cd: 1.6 }];
 let sealCircles = [], sealShown = null;
 const sealOn = () => tires() && started && !P.dead && !G3.indoor && !P.car;
 const sealCur = () => SEALS[(P.stats.seal | 0) % SEALS.length];
@@ -1363,7 +1364,7 @@ function sealTick(dt) {
     /* inside the circle a thing moves in fits: held, let go, held again */
     for (const c of sealCircles) if (Math.hypot(e.x - c.x, e.y - c.y) < c.r) { e.bindA = ((e.bindA || 0) + dt) % 0.5; if (e.bindA < 0.32) { e.stun = Math.max(e.stun || 0, 0.06); e.kx = e.ky = 0; } break; } }
   const on = sealOn(), key = on ? sealCur().id + (P.sealCd > 0 ? 'c' : '') + ((P.fp ?? 100) < sealCur().cost ? 'n' : '') : '';
-  if (key !== sealShown) { sealShown = key; document.body.classList.toggle('canSeal', on); const b = $('#bSeal'); if (b && on) { const s = sealCur(); b.querySelector('b').textContent = s.glyph; b.querySelector('small').textContent = s.sub; b.style.setProperty('--sc', s.col); b.classList.toggle('cd', key.length > s.id.length); } }
+  if (key !== sealShown) { sealShown = key; document.body.classList.toggle('canSeal', on); const b = $('#bSeal'); if (b && on) { const s = sealCur(); b.querySelector('b').innerHTML = svgI(s.glyph); b.querySelector('small').textContent = s.sub; b.style.setProperty('--sc', s.col); b.classList.toggle('cd', key.length > s.id.length); } }
 }
 /* What is known of each thing: where it keeps, what it does, and what it cannot stand. Entries open when you first
    fell one. The seal named does half as much again; the oil named adds a quarter to every cut. */
@@ -1396,7 +1397,7 @@ function openBestiary() {
     h += '<article class="con' + (on ? ' on' : '') + '"><h3>' + esc(title) + ' <small>' + pay + ' coin</small></h3><p>' + esc(text) + '</p><p class="weak">' + (gone ? '<i>Quiet for now. The road is safe a day or two.</i>' : on ? '<i>Taken. The place is marked on your map.</i>' : '<button data-con="' + i + '">Take the contract</button>') + '</p></article>'; });
   h += '<h4>What is known</h4>';
   for (const k in BEAST) { const b = BEAST[k], n = known[k] || 0, s = SEALS.find(q => q.id === b.seal);
-    h += n ? '<article><h3>' + esc(b.name) + ' <small>felled ' + n + '</small></h3><p>' + esc(b.note) + '</p><p class="weak"><span style="--c:' + s.col + '">' + s.glyph + ' ' + s.name + '</span><button data-oil="' + b.oil + '">Apply ' + esc(OILS[b.oil][0].toLowerCase()) + '</button></p></article>'
+    h += n ? '<article><h3>' + esc(b.name) + ' <small>felled ' + n + '</small></h3><p>' + esc(b.note) + '</p><p class="weak"><span style="--c:' + s.col + '">' + svgI(s.glyph) + ' ' + s.name + '</span><button data-oil="' + b.oil + '">Apply ' + esc(OILS[b.oil][0].toLowerCase()) + '</button></p></article>'
       : '<article class="unk"><h3>？？？</h3><p>Nothing is written here yet.</p></article>'; }
   d.innerHTML = h + '</div>'; document.body.appendChild(d);
   d.addEventListener('click', e => { const o = e.target.closest('[data-oil]'), c = e.target.closest('[data-con]'); if (o) useOil(o.dataset.oil); else if (c) takeContract(+c.dataset.con); else if (e.target.closest('.x') || e.target === d) closeBestiary(); });
@@ -2574,7 +2575,7 @@ function useAction() {
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady())return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
@@ -2646,7 +2647,7 @@ function useAction() {
   { const pad = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && WORK.padNear(); if (pad) { const _a = { k: 'Fly', pad, sub: EMPIRE.owns('air') ? 'Skyline Air · yours' : `Helicopter · $${HELI_FARE}` }; if (useOk(_a)) return _a; } }
   { const atm = !boss && !P.pk && !P.car && MONEY.near(() => METRO.all()); if (atm) { const _a = { k: 'ATM', atm }; if (useOk(_a)) return _a; } }
   { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) { const _a = { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; if (useOk(_a)) return _a; } }
-  if (P.sit) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
+  if (P.sit && !(P.sit.step && CH.sat)) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
   { const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
   { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) { const _a = { k: 'Sit', bn }; if (useOk(_a)) return _a; } }
   { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
@@ -8033,7 +8034,7 @@ function childEnter(){
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
-    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; }
+    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; if(P.sit&&P.sit.step)P.sit=null; }
   paused=false;resetTiming();save();
   if(b.kind==='card'){
     CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
@@ -8098,6 +8099,12 @@ function childUse(){
     return;
   }
   if(b.kind==='game'){
+    if(b.sit&&!CH.sat){ /* sit down on the cottage step beside Elias before the lesson opens */
+      CH.sat=1;releaseControls();sfx('rustle');CH.elVia=null;CH.elTo=null;
+      CH.el={x:b.sit[0]+.8,y:b.sit[1]};CH.elSit=1;
+      P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.angle=Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.sit={x:P.x,y:P.y,t:-1.6,step:1};
+      setTimeout(()=>{if(childBeat()===b)childUse()},1500);renderUsePrompt();return;
+    }
     releaseControls();paused=true;sfx('page');
     CHILD_GAMES[b.game]({sfx},()=>{if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell')}paused=overlayOpen();resetTiming();releaseControls();if(b.after)chat('Elias',b.after);sfx('quest');childNext()});
     return;
@@ -8392,7 +8399,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,
