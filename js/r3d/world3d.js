@@ -826,28 +826,19 @@ export async function createR3D(G) {
     canvas.width=128; canvas.height=256;
     const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(128,256);
     const rgba=pixels.data, random=rnd(0x45ad);
-    // Mirror two soft wheel paths per lane. The coarse aggregate at the
-    // shoulders fades into finer, smoother asphalt under the tyres.
+    /* An old road of packed earth: two cart ruts worn darker, a paler crown between them, and verges going back to grass. */
     for(let x=0;x<128;x++){
       const edge=Math.min(x,127-x);
-      const track=Math.max(0,1-Math.min(Math.abs(edge-19),Math.abs(edge-51))/7);
-      const base=76-12*track-Math.max(0,12-edge)*1.6;
-      const scatter=edge<6?47:27-9*track;
+      const rut=Math.max(0,1-Math.abs(edge-38)/9), verge=Math.max(0,1-edge/14), crown=Math.max(0,1-Math.abs(edge-63)/16);
       for(let y=0;y<256;y++){
-        const i=(y*128+x)*4;
-        const paint=(edge>=6 && edge<10) || (edge>=62 && (y%128)>=20 && (y%128)<116);
-        const grain=random()-.5;
-        const value=paint && grain>-.477 ? 216+grain*33 : base+grain*scatter;
-        rgba[i]=value; rgba[i+1]=value+5; rgba[i+2]=value+16; rgba[i+3]=255;
+        const i=(y*128+x)*4, grain=random()-.5, pebble=random()>.985?26:0, tuft=verge>0&&random()<verge*.75;
+        const v=1-.2*rut+.07*crown+grain*.16;
+        if(tuft){rgba[i]=62+grain*30;rgba[i+1]=104+grain*36;rgba[i+2]=66+grain*24;}
+        else{rgba[i]=(138+pebble)*v;rgba[i+1]=(112+pebble)*v;rgba[i+2]=(92+pebble)*v;}
+        rgba[i+3]=255;
       }
     }
     ctx.putImageData(pixels,0,0);
-    // Recessed amber markers in the gaps between white dashes.
-    for(const y of [4,132]){
-      ctx.fillStyle='#242637';ctx.fillRect(61,y-2,6,6);
-      ctx.fillStyle='#c48c46';ctx.fillRect(62,y-1,4,4);
-      ctx.fillStyle='#ffe4a1';ctx.fillRect(62,y-1,4,2);
-    }
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;
     map.wrapT=T.RepeatWrapping;

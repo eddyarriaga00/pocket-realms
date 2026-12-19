@@ -11,39 +11,47 @@ export function coastLights() {
     group.clear();
     for(const q of [...sites,...shops]) {
       const opaque=[],lit=[], h=3.6+q.id%3*.8;
-      const ink='#182441',brass='#eaa565',wood='#753c48',ivory='#ffedcc', tint=q.tint||q.color;
+      const ink='#182441',brass='#c8423a',wood='#753c48',ivory='#ffedcc', tint=q.tint||q.color;
       const tmp = new T.Object3D();
       function piece(x,y,z,w,d,l,c,rx=0,ry=0,rz=0,glow=false){
         tmp.position.set(x,y,z);tmp.scale.set(w,d,l);tmp.rotation.set(rx,ry,rz);
         tmp.updateMatrix();(glow?lit:opaque).push([tmp.matrix.clone(),new T.Color(c)]);
       }
       if(q.shop){
-        const auto=q.shop==='smith', frame=auto?'#374158':'#7f4652';
-        // Recessed glass, warm transoms, striped canvas and projecting eaves.
-        piece(0,1.44,0,4.96,3,2.98,frame);
-        piece(0,3.02,0,5.34,.24,3.42,ink);
-        piece(0,3.19,0,5.15,.12,3.3,tint);
-        piece(-1.25,3.52,-.5,1.3,.6,.9,'#566076');
-        for(let i=0;i<6;i++)piece(-1.75+.2*i,3.52,-.04,.09,.42,.04,ink);
-        piece(0,1.07,1.52,1.02,2.14,.1,ink);
-        piece(0,1.43,1.58,.76,1.13,.05,tint,0,0,0,true);
-        piece(.32,.8,1.61,.08,.33,.07,brass);
+        /* A roadside house of the period: stone footing, plaster between dark posts, paper screens lit from inside,
+           a deep tiled roof in stepped courses, a short curtain over the door and a swept earth yard. */
+        const auto=q.shop==='smith',dark='#33262b',plaster='#efe4d2',tile=auto?'#2a3144':'#2f2b3d',paper='#ffe2c8',earth='#7d6a58';
+        piece(0,.12,0,5.3,.24,3.3,'#6f6a78');
+        piece(0,1.5,0,4.9,2.6,2.92,plaster);
+        for(const x of [-2.46,-1.02,1.02,2.46])for(const z of [-1.47,1.47])piece(x,1.5,z,.15,2.6,.12,dark);
+        for(const z of [-1.47,1.47])for(const y of [.32,2.74])piece(0,y,z,4.96,.14,.1,dark);
+        for(const x of [-2.47,2.47])for(const y of [.32,1.3,2.74])piece(x,y,0,.1,.13,2.98,dark);
+        piece(0,1.22,1.5,1.9,1.9,.07,dark);
+        piece(-.46,1.22,1.55,.86,1.72,.04,paper,0,0,0,true);piece(.46,1.22,1.55,.86,1.72,.04,'#4a383c');
+        for(let i=-2;i<=2;i++)piece(i*.37,2.02,1.62,.34,.52,.03,i%2?tint:auto?'#2c3a5c':'#7f2f3a');
+        piece(0,2.3,1.62,1.95,.07,.07,dark);
         for(const side of [-1,1]){
-          piece(side*1.52,1.4,1.51,1.53,1.42,.08,ink);
-          for(const v of [-1,1])piece(side*1.52+.36*v,1.43,1.57,.63,1.23,.04,auto?'#9ce3ff':'#ffcd88',0,0,0,true);
-          piece(side*1.52,.65,1.61,1.7,.1,.3,ivory);
-          piece(side*2.25,.33,1.9,.38,.66,.38,brass);
-          piece(side*2.25,.76,1.9,.55,.32,.55,'#52aa89');
+          piece(side*1.74,1.5,1.53,1.2,1.25,.05,paper,0,0,0,true);
+          for(let i=0;i<5;i++)piece(side*1.74-.6+.3*i,1.5,1.57,.04,1.25,.03,dark);
+          for(const y of [1.08,1.5,1.92])piece(side*1.74,y,1.57,1.24,.04,.03,dark);
+          piece(side*2.9,.4,2.0,.34,.5,.34,'#8f8c98');piece(side*2.9,.72,2.0,.46,.12,.46,'#6f6a78');
+          piece(side*2.9,.9,2.0,.26,.24,.26,paper,0,0,0,true);piece(side*2.9,1.08,2.0,.5,.1,.5,'#6f6a78');
         }
-        for(let i=-6;i<=6;i++)piece(i*.4,2.36,1.88,.401,.13,1.04,i%2?tint:auto?ink:ivory,.32);
-        // Flat service apron and painted bay corners.
-        piece(0,.014,4.07,5.4,.09,5.14,'#464a62');
-        for(const side of [-1,1]){
-          piece(1.65*side,.068,4.6,.085,.025,3.42,tint,0,0,0,true);
-          for(const z of [3,6.2])piece(1.4*side,.068,z,.5,.025,.09,tint,0,0,0,true);
-        }
-        if(auto)for(let i=-1;i<=1;i++)piece(.34*i,2.87,1.54,.16,.46,.1,tint,0,0,-.4,true);
-        else piece(0,2.88,1.55,2.4,.1,.12,tint,0,0,0,true);
+        piece(0,.36,1.98,5.2,.1,.86,'#8a5a48');
+        for(let i=-3;i<=3;i++)piece(i*.8,.17,2.3,.12,.34,.12,dark);
+        /* the roof: a wide eave, then four narrowing courses and a ridge with raised ends */
+        piece(0,2.93,.25,6.3,.12,4.7,tile);piece(0,2.86,.25,6.36,.05,4.76,dark);
+        [[5.7,4.0,.2],[4.9,3.2,.24],[4.0,2.3,.24],[3.3,1.3,.2]].forEach(([w,d,t],i)=>piece(0,3.09+i*.23,.1,w,t,d,i%2?'#3a3650':tile));
+        piece(0,4.0,.1,3.6,.14,.34,dark);
+        for(const side of [-1,1]){piece(side*1.8,4.1,.1,.22,.3,.4,dark);
+          for(const z of [-2.0,2.5])piece(side*3.05,3.02,z,.42,.12,.42,tile,0,0,side*.5);}
+        piece(1.45,2.18,2.1,.05,.5,.05,dark);piece(1.45,1.8,2.1,.3,.44,.3,'#ffc9b0',0,0,0,true);
+        piece(1.45,2.04,2.1,.34,.05,.34,dark);piece(1.45,1.56,2.1,.34,.05,.34,dark);
+        if(auto){piece(-1.9,.62,2.55,.7,.56,.5,'#55525e');piece(-1.9,.98,2.55,.5,.16,.34,'#ff7a5a',0,0,0,true);piece(-1.05,.5,2.7,.3,.34,.3,'#2a2a33');piece(-1.05,.72,2.7,.5,.12,.22,'#3b3b46');}
+        else{piece(-1.6,.62,2.1,1.5,.08,.5,'#8a5a48');piece(-2.2,.5,2.1,.08,.26,.4,dark);piece(-1.0,.5,2.1,.08,.26,.4,dark);piece(-1.6,.72,2.1,.4,.1,.4,tint);}
+        /* a swept yard with a line of stepping stones to the road */
+        piece(0,.014,4.3,5.4,.05,4.6,earth);
+        for(let i=0;i<5;i++)piece((i%2?.16:-.16),.05,2.8+i*.82,.66,.05,.56,'#96929e',0,i*.4);
       }else{
       // Stone steps, the planked deck, an open lattice and its copper collar.
       for(let j=0;j<3;j++) piece(0,.09+j*.18,0,3.2-.33*j,.18,3.2-.33*j,j===2?ink:'#64627e');
