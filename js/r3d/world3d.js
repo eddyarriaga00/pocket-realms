@@ -2556,7 +2556,8 @@ export async function createR3D(G) {
       const bank=free?clamp(-turned/step*.03*Math.min(1,c.sp/4.5),-.2,.2):0, tilt=free?clamp((c.sp-spWas)/step*.009,-.07,.11)+(c.sp>5.4?.035:0):0, ease=-Math.expm1(-7*dt);
       c.bank=(c.bank||0)+(bank-(c.bank||0))*ease; c.tilt=(c.tilt||0)+(tilt-(c.tilt||0))*ease; c.spWas=c.sp;
       /* moving against the way they face: hysteresis keeps a sideways step from flickering */
-      const along=v>.4?Math.cos(Math.atan2(dx,dy)-c.yaw):1; c.back=free&&(c.back?along<-.15:along<-.5); }
+      const off=v>.4?Math.atan2(dx,dy)-c.yaw:0, along=Math.cos(off); c.back=free&&(c.back?along<-.15:along<-.5);
+      let side=off+(c.back?Math.PI:0); side-=Math.round(side/(2*Math.PI))*2*Math.PI; c.twist=free&&v>.4?clamp(side,-1.05,1.05):0; }
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     const height=childhood?1-(18-look.age)*.019:(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
@@ -2567,7 +2568,7 @@ export async function createR3D(G) {
     // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
     let gazeAt=st.look||null;
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
-    animate(c.ch, dt, { look:gazeAt, back:c.back, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
+    animate(c.ch, dt, { look:gazeAt, back:c.back, twist:c.twist, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8, crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil }); return c;
   }
 
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;

@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-19b","v":"2.40.0","date":"2026-12-19","name":"Eclipse · Sidestep","lines":[["new",["new","Stepping sideways while facing something turns the legs under you and keeps the chest square, so a strafe steps across instead of sliding."]],["new",["new","Fighters circling you now walk the circle properly."]]]},
   {"id":"2026-12-19a","v":"2.39.6","date":"2026-12-19","name":"Eclipse · Rose menus","lines":[["world",["world","The title screen, hero picker, story cards and menus trade their gold and cream for rose."]]]},
   {"id":"2026-12-18k","v":"2.39.5","date":"2026-12-18","name":"Eclipse · Rose plaza","lines":[["world",["world","The plaza has lost its gold. The shrine, the bell, the pillars, the paving and the hall signs are rose and teal."]]]},
   {"id":"2026-12-18j","v":"2.39.4","date":"2026-12-18","name":"Eclipse · Pink lead","lines":[["new",["new","Standing still, you glance at whoever is closest and keep your eyes on them until they wander off."]],["world",["world","The quest arrow, the route ribbon on the ground, the map route and the boost pedal are pink now. No more yellow."]]]},

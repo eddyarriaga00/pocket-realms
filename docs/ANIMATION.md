@@ -131,3 +131,12 @@ progress.
 - The cart (2.39.3) has a wheel on a raked column; its driver uses the
   seated pose on the bench with both hands on the rim.
 - Still open: `Crouch_Fwd_Loop` is unused (there is no sneak).
+
+## Sidestep (2.40.0)
+
+`twistHips(ch, angle)` turns `DEF-hips` toward the direction of travel and
+turns `DEF-spine001` back by the same amount, about the actor's up axis.
+Neither bone is keyed by every clip, so the function removes its own turn
+from the previous frame before applying the new one. `person()` passes
+`st.twist`: the signed angle between travel and facing, measured from the
+backward direction when `st.back` is set, clamped to ±1.05.

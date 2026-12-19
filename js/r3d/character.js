@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,HILT,hiltLocal} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,HILT,hiltLocal} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -949,6 +949,8 @@ export function animate(ch, dt, st = {}) {
   const spine=ch.bones['DEF-spine002'];
   if(ch.beforeBrace)spine.quaternion.copy(ch.beforeBrace);
   ch.mixer.update(dt); ch.t += dt;
+  /* a sidestep turns the legs under a chest that keeps facing forward */
+  ch.twist = (ch.twist || 0) + ((st.twist || 0) - (ch.twist || 0)) * Math.min(1, dt * 9); if (Math.abs(ch.twist) > .02 || ch.twistKeep) twistHips(ch, Math.abs(ch.twist) > .02 ? ch.twist : 0);
   if(st.splint){
     // Bend from the waist so both soles stay on the walk cycle. Favour
     // the uninjured side on contact and keep the gaze on the path.

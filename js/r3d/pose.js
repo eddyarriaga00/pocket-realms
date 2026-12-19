@@ -485,3 +485,31 @@ export function stancePose(ch,guard,wind,stag,t){
     reach(ch,side,_pw,arms,_ew);
   }
 }
+
+// Sidestepping: turn the hips and legs toward the way the feet travel and
+// turn the chest back, so a strafe steps across the body instead of sliding.
+const _ty=new T.Vector3(),_tp=new T.Quaternion(),_td=new T.Quaternion();
+function yawWorld(bone,angle,up){
+  bone.parent.updateWorldMatrix(true,false);
+  bone.parent.getWorldQuaternion(_tp);
+  _td.setFromAxisAngle(up,angle);
+  /* local' = parent^-1 * delta * parent * local */
+  bone.quaternion.premultiply(_tp).premultiply(_td).premultiply(_tp.invert());
+}
+export function twistHips(ch,angle){
+  const hips=ch.bones['DEF-hips'],spine=ch.bones['DEF-spine001'];
+  if(!hips||!spine)return;
+  /* a clip does not always key these two, so last frame's turn may still be on the bone: take it off first */
+  const keep=ch.twistKeep??=[hips,spine].map(bone=>({bone,was:new T.Quaternion(),now:new T.Quaternion(),on:false}));
+  for(const k of keep){
+    if(k.on&&k.bone.quaternion.equals(k.now))k.bone.quaternion.copy(k.was);
+    k.was.copy(k.bone.quaternion);
+  }
+  if(angle){
+    ch.root.updateWorldMatrix(true,false);
+    _ty.set(0,1,0).applyQuaternion(ch.root.getWorldQuaternion(_root));
+    yawWorld(hips,angle,_ty);
+    yawWorld(spine,-angle,_ty);
+  }
+  for(const k of keep){k.now.copy(k.bone.quaternion);k.on=true}
+}

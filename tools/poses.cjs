@@ -63,6 +63,12 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
           for(let n=0;n<10;n++){lab.step(i,{swim:true,speed:2},.12);far=Math.max(far,gap())}
           r.stroke=far;lab.step(i,{},.9);r.dry=c.swimW;
           lab.step(i,{stance:'guard'},.8);r.guard=Math.max(at(B['DEF-handL']).distanceTo(at(B['DEF-head'])),at(B['DEF-handR']).distanceTo(at(B['DEF-head'])));lab.step(i,{},.6);
+          {
+            const yaw=(l,r)=>{c.root.updateWorldMatrix(true,true);const d=at(B[l]).sub(at(B[r]));return Math.atan2(d.z,d.x)};
+            lab.step(i,{speed:1.6},.8);const hip0=yaw('DEF-thighL','DEF-thighR');
+            lab.step(i,{speed:1.6,twist:1},1.2);r.sidestep=hip0-yaw('DEF-thighL','DEF-thighR');r.chest=Math.abs(yaw('DEF-upper_armL','DEF-upper_armR'));
+            lab.step(i,{},.8);
+          }
           lab.step(i,{down:1},.3);r.sprawl=at(B['DEF-handL']).distanceTo(at(B['DEF-handR']));lab.step(i,{},.5);
         }
         out.push(r);
@@ -87,6 +93,8 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
       assert.ok(r.dry<.02,'the stroke stops on dry land');
       assert.ok(r.sprawl>.6&&Number.isFinite(r.sprawl),'arms fall open when knocked flat');
       assert.ok(r.guard<.42,'a guard brings both fists up under the chin');
+      assert.ok(r.sidestep>.6&&r.sidestep<1.4,'a sidestep turns the hips toward the step');
+      assert.ok(r.chest<.5,'and the chest keeps facing forward');
       assert.ok(r.behind<.05,'nobody cranes to look behind');
       if(r.cup!=null)assert.ok(r.cup<.1,'the off hand cups the pistol grip');
     }
