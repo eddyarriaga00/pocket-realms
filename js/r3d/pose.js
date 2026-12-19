@@ -542,6 +542,26 @@ export function aerialPose(ch,kind,dt,w=1){
     rot('DEF-thighR',X,-.5+.42*s);rot('DEF-shinR',X,.9-.5*s);
     hands=side=>{const out=side==='L'?1:-1,up=side==='L'?-s:s;_sw.set(out*.26,.6+.3*up,.46);_sp.set(out*.9,-.5,-.1)};
   }
+  else if(kind==='ride'){
+    /* astride a mount: knees out and forward, heels down, hands low on the reins, rising a little with the gait */
+    const bob=Math.sin(t*5.2)*.03;
+    rot('DEF-spine002',X,.06+bob);rot('DEF-head',X,-.08);
+    ch.root.updateWorldMatrix(true,false);
+    ch.root.getWorldQuaternion(_root);
+    for(const side of ['L','R']){
+      const out=side==='L'?1:-1,th=B['DEF-thigh'+side],sh=B['DEF-shin'+side];
+      if(!th||!sh)continue;
+      /* point each leg bone along a set line in the rider's own frame */
+      for(const [bone,x,y,z] of [[th,out*.5,-.3,.82],[sh,out*.16,-1,-.12]]){
+        _a.set(x,y,z).normalize().applyQuaternion(_root);
+        _w.setFromUnitVectors(Y,_a);
+        bone.parent.updateWorldMatrix(true,false);
+        bone.parent.getWorldQuaternion(_r).invert().multiply(_w);
+        bone.quaternion.slerp(_r,w);
+      }
+    }
+    hands=side=>{const out=side==='L'?1:-1;_sw.set(-out*.08,-.62,.42);_sp.set(out*.6,-.6,-.5)};
+  }
   if(!hands)return;
   ch.root.updateWorldMatrix(true,false);
   ch.root.getWorldQuaternion(_root);

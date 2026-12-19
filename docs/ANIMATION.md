@@ -144,5 +144,6 @@ backward direction when `st.back` is set, clamped to ±1.05.
 ## Off the ground (2.40.1)
 
 `aerialPose(ch, kind, dt, w)` with `st.aerial` = `'hang'` (glider, zip
-line), `'dive'` (plunge) or `'climb'`. The hero maps `P.pk.mode` to these.
+line), `'dive'` (plunge), `'climb'` or `'ride'` (astride the elk or the
+dragon: knees out, shins down, hands low on the reins; added in 2.40.2). The hero maps `P.pk.mode` to these.
 The base clip is held at idle so the legs do not walk on air.
