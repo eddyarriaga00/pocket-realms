@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal} from './pose.js';
+import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -626,7 +626,29 @@ function gunModels() {
   return out;
 }
 // one weapon on its own, for icons: the same models the hero holds (the sword with a cool steel guard)
+// A hunting bow of yew: two limbs bending back from a wrapped grip, a string that
+// follows the draw, and one nocked arrow. Local +Z is the way the arrow flies.
+export function bowModel(){
+  const g=new T.Group(),wood=animeMat('#7a4a2b'),wrap=animeMat('#2f2a33'),steel=animeMat('#cfd6e2',{},2),feather=animeMat('#e9e1d4');
+  const L=.56,B0=.15,D=.4;
+  const curve=new T.CatmullRomCurve3([new T.Vector3(0,-L,-B0),new T.Vector3(0,-L*.62,-.035),new T.Vector3(0,-.12,.012),new T.Vector3(0,0,.016),new T.Vector3(0,.12,.012),new T.Vector3(0,L*.62,-.035),new T.Vector3(0,L,-B0)]);
+  g.add(new T.Mesh(new T.TubeGeometry(curve,28,.013,6),wood));
+  const grip=new T.Mesh(new T.CylinderGeometry(.019,.019,.15,8),wrap);grip.position.z=.014;g.add(grip);
+  for(const y of [-L,L]){const tip=new T.Mesh(new T.SphereGeometry(.017,6,5),wrap);tip.position.set(0,y,-B0);g.add(tip)}
+  const pts=new Float32Array([0,-L,-B0, 0,0,-B0, 0,L,-B0]),sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(pts,3));
+  const string=new T.Line(sg,new T.LineBasicMaterial({color:0xf2ead8}));string.frustumCulled=false;g.add(string);
+  const arrow=new T.Group(),AL=.7;
+  const shaft=new T.Mesh(new T.CylinderGeometry(.006,.006,AL,5).rotateX(Math.PI/2).translate(0,0,AL/2),animeMat('#c9a26b'));
+  const head=new T.Mesh(new T.ConeGeometry(.016,.06,5).rotateX(Math.PI/2).translate(0,0,AL+.03),steel);
+  arrow.add(shaft,head);
+  for(let i=0;i<3;i++){const f=new T.Mesh(new T.PlaneGeometry(.03,.09).rotateX(Math.PI/2).translate(.017,0,.07),feather);f.material.side=T.DoubleSide;f.rotation.z=i*2.094;arrow.add(f)}
+  arrow.visible=false;g.add(arrow);
+  g.userData.nockZ=d=>-B0-D*Math.max(0,Math.min(1,d));
+  g.userData.setDraw=d=>{const z=g.userData.nockZ(d);if(pts[5]!==z){pts[5]=z;sg.attributes.position.needsUpdate=true}arrow.position.z=z;arrow.visible=d>.04};
+  return g;
+}
 export function weaponModel(id, bladeCol = '#dfe9f5') {
+  if(id==='bow'){const b=bowModel();b.userData.setDraw(.35);return b}
   if(id==='luna'||id==='nova'){
     const g=new T.Group(),moon=id==='luna',h=moon ? .62 : .87;
     const add=(geo,col,y)=>{const o=new T.Mesh(geo,new T.MeshBasicMaterial({color:col}));o.position.y=y;g.add(o);return o;};
@@ -787,13 +809,14 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
     ch.wep = 'blade'; ch.setWep = id => {
       if(look.arms && !weps[id] && (id==='luna'||id==='nova')){weps[id]=weaponModel(id);sw.add(weps[id]);}
-      if (id === ch.wep || !weps[id] && id !== 'fist') return; ch.wep = id; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
+      if (id === ch.wep || !weps[id] && id !== 'fist' && id !== 'bow') return; ch.wep = id; sw.userData.rest(); for (const [k, g] of Object.entries(weps)) g.visible = k === id; if (ch.bow) ch.bow.visible = id === 'bow'; ch.muzzle = weps[id] && weps[id].userData.muzzle || null; ch.foreOf = weps[id] && weps[id].userData.fore ? weps[id] : null; };
     const SR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sr') || '').split(',').map(Number);
     // Blades, bats and staves sit in the closed fist. Guns keep the frame their models were built for.
     const GUN = { pistol: 1, smg: 1, shotgun: 1, rifle: 1 };
     sw.userData.rest = () => { if (!GUN[ch.wep] && SR.length !== 3) { hiltLocal(sw.position); sw.quaternion.copy(HILT); return; } palmLocal(sw.position); sw.rotation.set(SR.length === 3 ? SR[0] : 1.05, SR[1] || 0, SR.length === 3 ? SR[2] : -0.25); };
     sw.userData.gun = () => !!GUN[ch.wep];
     sw.userData.rest(); hang('DEF-handR', sw); ch.gear.sword = sw;
+    if (look.arms) { const bow = bowModel(); bow.visible = false; bow.position.set(.026, .098, .004); bow.quaternion.copy(BOW_GRIP); hang('DEF-handL', bow); ch.bow = bow; }
   }
   if(knight){
     ch.stature=stature;
@@ -1181,7 +1204,7 @@ export function animate(ch, dt, st = {}) {
     if (sw) { sw.userData.rest(); sw.quaternion.slerp(st.aim && ch.foreOf ? _q2.set(0, 1, 0, 0) : _q2.identity(), aimW); }
     /* long guns: the off hand goes to the fore-end itself, wherever the kick has put it */
     if (st.aim) { const g = ch.foreOf; if (g) { B['DEF-handR'].updateWorldMatrix(true, false); sw.updateWorldMatrix(false, false); g.updateWorldMatrix(false, false); support(ch, _d.copy(g.userData.fore).applyMatrix4(g.matrixWorld), aimW); } else if (st.aim === 2) aimArm('L', AIM[2], AIM[3] + kick, aimW * 0.9); } }
-  
+  if (ch.bow && ch.wep === 'bow' && !(ch.swingT > 0)) bowPose(ch, dt, ch.bowDraw || 0, ch.bowAim);
   if(ch.mantle){
     ch.mantle.x=ch.t;
     if(ch.mantleStride)ch.mantleStride.value=(ch.stridePhase??0)*2*Math.PI;

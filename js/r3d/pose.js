@@ -213,6 +213,40 @@ export function shoulderGun(ch,w,kick=0,pistol=false){
   _hq.setFromRotationMatrix(_m.makeBasis(_a,_b,_c)).premultiply(_root);
   turnHand(ch,'R',_hq,w);
 }
+// The bow lives in the left fist: limbs along the thumb, the arrow along the forearm.
+export const BOW_GRIP=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(-1,0,0),new T.Vector3(0,0,1),new T.Vector3(0,1,0)));
+const _nock=new T.Vector3();
+// An archer's stance: the chest turns away so the bow shoulder leads, the bow arm
+// goes out straight at the mark, and the string hand comes back to the jaw.
+export function bowPose(ch,dt,draw,aiming){
+  const bow=ch.bow,B=ch.bones;if(!bow)return;
+  const w=ch.bowW=(ch.bowW||0)+((aiming?1:0)-(ch.bowW||0))*Math.min(1,dt*11);
+  fist(ch,'L',.86,.7);
+  if(w<.01){bow.userData.setDraw(0);return}
+  for(const n of ['DEF-spine001','DEF-spine002','DEF-spine003']){
+    const s=B[n];if(s)s.quaternion.multiply(_q.setFromAxisAngle(Y,-.2*w));
+  }
+  const head=B['DEF-head'],neck=B['DEF-neck'];
+  if(neck)neck.quaternion.multiply(_q.setFromAxisAngle(Y,.22*w));
+  if(head)head.quaternion.multiply(_q.setFromAxisAngle(Y,.3*w));
+  ch.root.updateWorldMatrix(true,false);ch.root.getWorldQuaternion(_root);
+  B['DEF-spine001']?.updateWorldMatrix(true,true);
+  const up=B['DEF-upper_armL'],fo=B['DEF-forearmL'],ha=B['DEF-handL'];if(!up||!fo||!ha)return;
+  _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+  const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
+  _pw.set(-.04,.03,.97).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+  _ew.set(.9,-.4,0).applyQuaternion(_root);
+  reach(ch,'L',_pw,w,_ew);
+  _a.set(-1,0,0);_b.set(0,0,1);_c.set(0,1,0); /* hand: forearm at the mark, thumb up */
+  _hq.setFromRotationMatrix(_m.makeBasis(_a,_b,_c)).premultiply(_root);
+  turnHand(ch,'L',_hq,w);
+  bow.userData.setDraw(draw*w);
+  ha.updateWorldMatrix(true,true);
+  _nock.set(0,0,bow.userData.nockZ(Math.max(draw,.5))).applyMatrix4(bow.matrixWorld);
+  _ew.set(-.7,.35,-.6).applyQuaternion(_root);
+  reach(ch,'R',_nock,w,_ew);
+  fist(ch,'R',.6,.3);
+}
 // A dash: chest low over the leading knee, both arms swept back.
 export function dashPose(ch,w){
   const B=ch.bones;
