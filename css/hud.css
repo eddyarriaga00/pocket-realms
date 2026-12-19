@@ -1702,6 +1702,9 @@ body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
 /* chapter title card and the table-game framing */
 #chapCard{position:fixed;inset:0;z-index:57;display:grid;grid-template-rows:11vh 1fr 11vh;pointer-events:none;opacity:0;transition:opacity .6s ease}
 #chapCard.in{opacity:1}
+#storyFade{position:fixed;inset:0;z-index:56;background:#05060a;opacity:0;transition:opacity .5s ease;display:grid;place-items:center;pointer-events:all}
+#storyFade.in{opacity:1}
+#storyFade span{color:#e9e4f5;font:600 14px/1.4 Georgia,serif;letter-spacing:.32em;text-transform:uppercase;opacity:.9}
 #chapCard>i{background:#000;transform:translateY(-100%);transition:transform .6s ease}#chapCard>i:last-child{transform:translateY(100%)}#chapCard.in>i{transform:none}
 #chapCard>div{align-self:center;justify-self:center;width:min(86vw,460px);text-align:center;color:#f4f0f7;text-shadow:0 2px 18px #000,0 0 3px #000;background:radial-gradient(ellipse at center,rgba(0,0,0,.5),transparent 70%);padding:26px 10px}
 #chapCard small{display:block;font:700 12px/1 var(--sans,system-ui);letter-spacing:.42em;text-transform:uppercase;color:#ffb3ea}

@@ -7936,7 +7936,10 @@ function childEnter(){
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   c.i=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
-  CH.el=b.elias?{x:b.elias[0],y:b.elias[1]}:null;CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null;
+  /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
+  { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
+    CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
+    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; }
   paused=false;resetTiming();save();
   if(b.kind==='card'){
     CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
@@ -7958,7 +7961,18 @@ function chapterCard(n,title,sub){
   requestAnimationFrame(()=>d.classList.add('in'));
 }
 function chapterCardEnd(out){const d=document.getElementById('chapCard');if(!d)return;if(out){d.classList.remove('in');return}d.remove();document.body.classList.remove('chapcard')}
-function childNext(){P.stats.lostForest.child.beat++;childEnter()}
+/* A change of place or of year is a cut: the picture goes dark, the world moves, and it comes back. */
+function storyFade(caption,fn){
+  let d=document.getElementById('storyFade');if(!d){d=document.createElement('div');d.id='storyFade';d.innerHTML='<span></span>';document.body.appendChild(d)}
+  d.querySelector('span').textContent=caption||'';CH.fade=true;
+  requestAnimationFrame(()=>d.classList.add('in'));
+  setTimeout(()=>{CH.fade=false;try{fn()}finally{setTimeout(()=>{d.classList.remove('in');setTimeout(()=>{if(!d.classList.contains('in'))d.remove()},600)},caption?1100:260)}},520);
+}
+function childNext(){
+  const c=P.stats.lostForest.child,a=CHILD[c.beat],b=CHILD[c.beat+1];c.beat++;
+  if(a&&b&&(b.at||b.age!==a.age)){const n=b.age-a.age;storyFade(b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
+  else childEnter();
+}
 function childFinish(){
   const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;
   f.child.done=true;f.age=12;f.line=0;
@@ -7999,15 +8013,20 @@ function childUse(){
   else childNext();
 }
 function childTick(dt){
-  if(!childActive()||!CH.live||paused)return;
+  if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.say){CH.t+=dt;const n=b.say[CH.sayI];if(n&&CH.t>=n[0]){chat('Elias',n[1]);CH.sayI++}} /* what Elias says on the way */
   /* Elias walks to a mark, or keeps a pace behind the child */
   if(CH.el){
-    const to=b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo;
-    if(to){const dx=to.x-CH.el.x,dy=to.y-CH.el.y,d=Math.hypot(dx,dy);if(d>(b.follow?.9:.08)){const s=Math.min(d,(b.follow?4.6:3.1)*dt);CH.el.x+=dx/d*s;CH.el.y+=dy/d*s}}
+    const to=CH.elVia||(b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo);
+    if(to){const dx=to.x-CH.el.x,dy=to.y-CH.el.y,d=Math.hypot(dx,dy),stop=CH.elVia?.25:b.follow?.9:.08;
+      /* he walks. Only when the child has got well ahead does he lengthen his stride, and he eases in and out of every step */
+      const want=d<=stop?0:Math.min(b.follow?(d>12?3.6:d>5?2.2:1.5):1.5,.35+d*1.6);
+      CH.elV=(CH.elV||0)+(want-(CH.elV||0))*Math.min(1,dt*(want>(CH.elV||0)?2.2:5));
+      if(d>stop){const s=Math.min(d,CH.elV*dt);CH.el.x+=dx/d*s;CH.el.y+=dy/d*s}else if(CH.elVia)CH.elVia=null}
+    else CH.elV=0;
   }
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;

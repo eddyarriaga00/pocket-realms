@@ -242,3 +242,14 @@ Beats may carry `say:[[seconds,'line']]`, spoken by Elias as subtitles while the
 - `spend(n)` and `tires()` in `game.js`: costs are fist 5, cut 9, finisher 14, paired cut 11, bow 10, dodge 16, sprint 5 a second; rest 0.75 s, then 36 a second.
 - `WEP.charm` and `castCharm()`: foxfire rides the `arrows` list with `fire:1` and homes; `P.fp` refills at 2.5 a second.
 - Not yet done from the Elden Ring list: guard and guard counter, heavy charged cut, lock-on camera, flasks, more spells, enemy poise.
+
+## Monster references (for the next monster pass)
+
+Monsters are to be drawn from Japanese yokai as Edo-period artists showed them, not from generic fantasy. Primary picture sources: Toriyama Sekien's *Gazu hyakki yagyo* (1776), the *Bakemono no e* scroll, and Yoshitoshi's prints.
+
+- Oni: red or blue skin, two or more horns, tusks, tiger-skin loincloth, iron club (kanabo). The current Red Oni wears indigo cloth; a tiger skin would be closer.
+- Tengu: Sekien draws a large bird of prey, not the later long-nosed mountain priest. Good for a flying enemy.
+- Kappa: in the Edo period a hairy, otter-like river creature, not the modern green cartoon. Good for the river and the eastern shore.
+- Nue: a hybrid of several animals (monkey face, tiger limbs, snake tail in the usual telling). A candidate boss.
+- Tsuchigumo (earth spider), jorogumo, gashadokuro: still to be looked up before modelling.
+- The Glassback and the Hunter are the story's own breach creatures and stay invented.
