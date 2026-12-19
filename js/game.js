@@ -126,7 +126,7 @@ const ICO = {
   door: '<path d="M5 21V4.5L14 3v18M14 5h5v16M3 21h18M11 12.5v.01"/>', key: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/>',
   hand: '<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15a1.6 1.6 0 0 1 2.6-1.8L8 15.5"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', hook: '<path d="M12 3v11a4 4 0 0 1-8 0v-2l3 2M12 3h4"/>', moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
-  pause: '<path d="M8.5 5v14M15.5 5v14" stroke-width="3"/>', wind: '<path d="M3 9h10.5a2.5 2.5 0 1 0-2.4-3.2M3 13.5h15a2.8 2.8 0 1 1-2.7 3.6M3 18h7"/>', shield: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z"/>', ring: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/>', hush: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
+  pause: '<path d="M8.5 5v14M15.5 5v14" stroke-width="3"/>', eye: '<path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>', seat: '<path d="M4 20v-5h7v-4h9v9M4 15h16"/><circle cx="8" cy="7" r="2.2"/>', wind: '<path d="M3 9h10.5a2.5 2.5 0 1 0-2.4-3.2M3 13.5h15a2.8 2.8 0 1 1-2.7 3.6M3 18h7"/>', shield: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z"/>', ring: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/>', hush: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
   flame: '<path d="M12 21.5a6.5 6.5 0 0 0 6.5-6.5c0-4.5-3.5-6.5-4.5-11-2.5 2-3.5 4.5-3.5 6.5-1-.8-2-2-2.3-3.5C6.5 9.5 5.5 12 5.5 15a6.5 6.5 0 0 0 6.5 6.5z"/>',
   pen: '<path d="M4 20h4L19.5 8.5l-4-4L4 16zM13.5 6.5l4 4"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   gate: '<path d="M5 21V9a7 7 0 0 1 14 0v12M3 21h18M12 17V9M9 12l3-3 3 3"/>', job: '<path d="M9 3.5h6v3H9zM7 5H5v16h14V5h-2M8.5 11.5h7M8.5 15.5h5"/>',
@@ -2602,7 +2602,7 @@ function useAction() {
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.title||''):'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':'Into the trees'):childBeat()?.title||''):'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
@@ -6498,7 +6498,9 @@ const chapterIcons={
   Inspect:'loopMark',Touch:'postMark',Light:'flame',Knock:'door',Tug:'spool',
   Practice:'spool','Take cord':'spool',Bind:'spool',Answer:'talk','Thank him':'talk',
   'Keep lit':'flame',Unlatch:'shutter','Climb out':'shutter',Season:'stew','Swap bowls':'stew',
-  'Take peel':'leaf','Share meal':'stew','Set spoon':'stew'
+  'Take peel':'leaf','Share meal':'stew','Set spoon':'stew',
+  Look:'eye','Look out':'eye','Read tracks':'eye',Hush:'hush','Throw voice':'bell','Hang the bell':'bell','Go in':'door',Home:'door',
+  'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
   if(a.supper)return ['Supper','With Elias','stew'];
@@ -6508,7 +6510,7 @@ function useLabel(a) {
     const icon=a.resident?'talk':chapterIcons[a.k];
     if(icon)return [a.k,a.sub||'',icon];
   }
-  if(a.forest&&a.k==='Rest')return ['Rest','Age 15 · Eclipse','hand'];
+  if(a.forest&&a.k==='Rest')return ['Rest','Age 15 · Eclipse','moon'];
   const l = ((a.act || a.room || a.tc || a.rescue) && ROOM_LABEL[a.k]) || USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
 
