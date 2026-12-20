@@ -238,7 +238,7 @@ export function district(terrain,city){
     batch('Road signals',light).userData.signal=true;
   }else{
     // Water and the old crossing continue the south road beyond the seal.
-    const x=440.5,y=ground(x,222),z=224;
+    const x=440.5,y=ground(x,227.6),z=224; /* sampled off the deck: on it, the ground the feet stand on is the planks */
     for(let j=-14;j<14;j++){
       const wave=Math.sin(j*.46)*.55;
       const next=Math.sin((j+1)*.46)*.55;
