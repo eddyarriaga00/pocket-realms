@@ -11,9 +11,9 @@ export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,248.5],elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
   {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'There is a loud one somewhere in the long grass. Creep up on it. It will jump if you rush.',r:1.25,pts:[
-    [439.6,247.2,'Got it. It sits in the cup of your hands like a warm seed, and saws once against your thumb. You let it go.'],
-    [435.2,246.3,'This one is missing a leg. It still gets away from you twice. Elias says a thing that is hurt and still running should be left to run.'],
-    [437.2,243.6,'The loud one. You hold it up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you open your hands.']]},
+    [439.6,247.2,'Got it. It rings once against the glass like a thrown seed, then sits and saws. You hold the jar to your ear.'],
+    [435.2,246.3,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
+    [437.2,243.6,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'The light is going. Follow the logging road north, over the bridge and past the red banners. Elias waits at the red post.',
     say:[[1.5,'(calling, far up the road) The light is going! Home, and heels against the post!']],

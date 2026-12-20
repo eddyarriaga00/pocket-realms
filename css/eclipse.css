@@ -349,3 +349,9 @@ body.r3d #btns{right:calc(min(var(--sr),20px) + 10px)}
 body.r3d.lefty #btns{right:auto;left:calc(min(var(--sl),20px) + 10px)}
 #start.eclipse[data-chapter=ward]{--title-art:url('../icons/eclipse/city.webp')}
 #start.eclipse[data-chapter=academy]{--title-art:url('../icons/eclipse/academy.webp')}
+
+/* 2.80.0 the cricket catch: bars close in, the controls step back, the line stays */
+body.catching #cine .bar.t{height:calc(var(--st,0px) + 7vh)}body.catching #cine .bar.b{height:calc(var(--sb,0px) + 11vh)}
+body.catching #hud,body.catching #ui,body.catching #quest,body.catching #banner,body.catching .float{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
+body.catching #subs{bottom:calc(var(--sb,0px) + 12vh)!important;top:auto!important}
+@media (orientation:landscape) and (max-height:480px){body.catching #subs{left:22%!important;bottom:calc(var(--sb,0px) + 13vh)!important}}
