@@ -72,6 +72,37 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
     uploadStrip(count * 6);
   }
 
+  /* In the story there are no painted arrows on the ground. A thin drift of motes, like fireflies that know the way, flows from your feet toward the place that matters. */
+  const MOTES = 22, motePos = new Float32Array(MOTES*3), moteCol = new Float32Array(MOTES*3), moteGeo = new T.BufferGeometry();
+  moteGeo.setAttribute('position', new T.BufferAttribute(motePos,3).setUsage(T.DynamicDrawUsage));
+  moteGeo.setAttribute('color', new T.BufferAttribute(moteCol,3).setUsage(T.DynamicDrawUsage));
+  const motes = new T.Points(moteGeo, new T.PointsMaterial({map:glowTex, size:.36, sizeAttenuation:true, vertexColors:true, transparent:true,
+    blending:T.AdditiveBlending, depthWrite:false, fog:false, toneMapped:false}));
+  motes.frustumCulled = false; motes.visible = false; motes.renderOrder = 3; scene.add(motes);
+  const moteTint = new T.Color();
+  function drawMotes(t, pts, quest) {
+    const GAP = 1.05, SPAN = MOTES*GAP, flow = t*.85;
+    moteTint.set(quest ? 0xff9fe0 : 0x9fefe6);
+    let seg = 1, base = 0, segLen = Math.hypot(pts[1][0]-pts[0][0], pts[1][1]-pts[0][1]), total = 0;
+    for (let i=1;i<pts.length;i++) total += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
+    const order = [];
+    for (let i=0;i<MOTES;i++) order.push([(i*GAP+flow)%SPAN, i]);
+    order.sort((p,q)=>p[0]-q[0]);
+    for (const [u,i] of order) {
+      const along = 1.1+u, k = i*3;
+      let fade = Math.min(1,u/1.2)*Math.pow(1-u/SPAN,1.3); /* brightest at your feet, thinning out ahead */
+      if (along >= total-.4) fade = 0;
+      else { while (seg < pts.length-1 && along > base+segLen) { base += segLen; seg++; segLen = Math.hypot(pts[seg][0]-pts[seg-1][0], pts[seg][1]-pts[seg-1][1]); }
+        const f = segLen ? Math.min(1,(along-base)/segLen) : 0, a = pts[seg-1], b = pts[seg], dx = b[0]-a[0], dz = b[1]-a[1], n = Math.hypot(dx,dz)||1,
+          side = Math.sin(i*12.9898)*.2+Math.sin(t*.9+i*2.1)*.07, x = a[0]+dx*f-dz/n*side, z = a[1]+dz*f+dx/n*side;
+        motePos[k] = x; motePos[k+1] = gy(x*TS,z*TS)+.2+Math.sin(t*1.7+i*1.9)*.09+Math.sin(i*4.3)*.06; motePos[k+2] = z;
+        fade *= (.7+.3*Math.sin(t*3.1+i*2.7)); }
+      moteCol[k] = moteTint.r*fade; moteCol[k+1] = moteTint.g*fade; moteCol[k+2] = moteTint.b*fade;
+    }
+    moteGeo.attributes.position.needsUpdate = moteGeo.attributes.color.needsUpdate = true;
+    motes.visible = true;
+  }
+
   const arrows = Array.from({length:MAX_ARROWS}, () => ({
     position: new T.Vector3(), rotation: new T.Quaternion(), along: 0
   }));
@@ -102,7 +133,7 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
   }
 
   function draw(t, route, player, terrain) {
-    beacon.visible = strip.visible = false;
+    beacon.visible = strip.visible = motes.visible = false;
     trailM.count = 0;
     if (!route) {
       lastPath = lastTerrain = null;
@@ -130,6 +161,7 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
       lastPath = lastTerrain = null;
       return;
     }
+    if (story && !player.car) { lastPath = lastTerrain = null; drawMotes(t, pts, mark.quest); return; }
     const travel = player.car ? DRIVE : WALK;
     if (lastPath!==pts || lastLength!==pts.length || mode!==travel || lastTerrain!==terrain) {
       mode = travel;
