@@ -362,3 +362,9 @@ body.catching #siteBanner{opacity:0!important}
 #markHold:active{background:#e9e3d8;color:#0c0b10}#markHold[hidden]{display:none}
 body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!important}
 @media (orientation:landscape) and (max-height:480px){#markHold{bottom:calc(var(--sb,0px) + 13vh);padding:11px 22px}body.marking #subs{left:22%!important;bottom:calc(var(--sb,0px) + 30vh)!important}}
+
+/* the flint: a round strike button with a ring that closes on it */
+#flintStrike{position:fixed;left:50%;bottom:calc(var(--sb,0px) + 10vh);width:92px;height:92px;margin-left:-46px;z-index:30;border:1px solid #e9e3d8;border-radius:50%;background:rgba(10,9,14,.72);color:#e9e3d8;font:600 13px/1 Cinzel,serif;letter-spacing:.16em;text-transform:uppercase;touch-action:none;user-select:none;-webkit-user-select:none;padding:0}
+#flintStrike[hidden]{display:none}#flintStrike:active{background:#e9e3d8;color:#0c0b10}
+#flintStrike i{position:absolute;inset:-2px;border:2px solid #ff9a6a;border-radius:50%;transform:scale(calc(1 + var(--r,1)*.65));opacity:calc(1 - var(--r,1)*.6);pointer-events:none}
+@media (orientation:landscape) and (max-height:480px){#flintStrike{width:70px;height:70px;margin-left:-35px;bottom:calc(var(--sb,0px) + 12vh);font-size:11px}}

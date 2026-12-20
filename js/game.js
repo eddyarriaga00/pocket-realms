@@ -5693,7 +5693,7 @@ function update(dt) {
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
-    let [ix, iy] = CH.catch || CH.mark ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
+    let [ix, iy] = CH.catch || CH.mark || CH.flint ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
@@ -8177,7 +8177,7 @@ function childUse(){
       P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.angle=Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.sit={x:P.x,y:P.y,t:-1.6,step:1};
       setTimeout(()=>{if(childBeat()===b)childUse()},1500);renderUsePrompt();return;
     }
-    releaseControls();paused=true;sfx('page');
+    releaseControls();if(b.game==='flint'&&flintStart(b.after))return;paused=true;sfx('page');
     CHILD_GAMES[b.game]({sfx},()=>{if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
     return;
   }
@@ -8202,6 +8202,29 @@ function markStart(done){
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
   chat('Elias','Heels to the wood. Chin level. Hold still until the knife is level with the top of your head.');return true;
 }
+/* The wayside lamp, lit in the world: Elias steps in with his lantern, the child strikes steel on flint until the tinder takes, lifts the lit taper to the glass, and the road has a light. */
+function flintStart(after){
+  const lp=r3&&r3.lampPos&&r3.lampPos();if(!lp||!CH.el)return false;
+  let dx=P.x/T-lp.x,dy=P.y/T-lp.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
+  let sx=dy,sy=-dx;if((CH.el.x-lp.x)*sx+(CH.el.y-lp.y)*sy<0){sx=-sx;sy=-sy}
+  const hx=lp.x+dx*.6,hy=lp.y+dy*.6,a=Math.atan2(-dy,-dx);
+  P.x=hx*T;P.y=hy*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
+  const btn=document.createElement('button');btn.id='flintStrike';btn.type='button';btn.innerHTML='<i></i><span>Strike</span>';btn.hidden=true;document.body.appendChild(btn);
+  const m=CH.flint={ph:0,t:0,hits:0,n:0,st:9,ok:0,rt:0,after,a,px:P.x,py:P.y,fx:-dx,fy:-dy,sx,sy,hx,hy,ex0:CH.el.x,ey0:CH.el.y,ex:hx+sx*.62+dx*.12,ey:hy+sy*.62+dy*.12,btn};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(m.ph!==1||m.st<.4)return;const v=1-(m.rt%1.5)/1.5;m.n++;m.st=0;m.ok=v<.24?1:0;buzz(m.ok?18:6);
+    if(m.ok){m.hits++;sfx('equip');if(m.hits<3)chat('Elias',['A spark. Again.','It caught the edge. Once more.'][m.hits-1]);else{m.ph=2;m.t=0;btn.hidden=true;sfx('rustle');chat('You','The tinder takes. You touch the taper to it and lift the small flame up to the glass.')}}
+    else{sfx('deny');chat('Elias',v>.6?'Too early. Wait for the ring.':'Close. A breath later.')}});
+  paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
+  chat('Elias','Hold the steel low. Strike down across the flint when the ring closes.');return true;
+}
+function flintTick(dt){
+  const m=CH.flint,c=P.stats.lostForest.child;m.t+=dt;m.st+=dt;
+  P.x=m.px;P.y=m.py;P.moving=false;P.angle=m.a;P.face=faceAngle(m.a);
+  if(m.ph===0){const u=Math.min(1,m.t/2),e=u*u*(3-2*u);CH.el.x=m.ex0+(m.ex-m.ex0)*e;CH.el.y=m.ey0+(m.ey-m.ey0)*e;if(m.t>=2.4){m.ph=1;m.t=0;m.btn.hidden=false}}
+  else if(m.ph===1){m.rt+=dt*(1+m.hits*.22);m.btn.style.setProperty('--r',(1-(m.rt%1.5)/1.5).toFixed(3))}
+  else if(m.ph===2){if(m.t>=1.7&&!c.lit){c.lit=true;flash=.25;sfx('bell');buzz(30)}if(m.t>=3.2){m.ph=3;m.t=0;if(m.after)chat('Elias',m.after)}}
+  else if(m.t>=4.4){m.btn.remove();CH.flint=null;document.body.classList.remove('catching','marking');siteBanner('Lamp Lit','Every road must carry a stranger home','lit');paused=overlayOpen();resetTiming();releaseControls();sfx('quest');childNext()}
+}
 function markTick(dt){
   const m=CH.mark,c=P.stats.lostForest.child;m.t+=dt;
   P.x=m.px;P.y=m.py;P.moving=false;P.angle=m.a+(m.ph===1&&!m.held?Math.sin(time*3.3)*.17:0);P.face=faceAngle(m.a);
@@ -8215,6 +8238,7 @@ function childTick(dt){
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
   if(CH.mark){markTick(dt);return}
+  if(CH.flint){flintTick(dt);return}
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.look){ /* points of interest: a slow pulse on the ground, and a prompt when you stand by one */
@@ -8544,6 +8568,11 @@ const G3 = {
     }
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
+    if(CH.flint){const m=CH.flint,fx=m.fx,fy=m.fy,sx=m.sx,sy=m.sy,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.hx,hy=m.hy;
+      if(m.ph===0)return {id:'flintA',at:{x:hx+fx*.3,y:hy+fy*.3},yaw:sh(-.45,-.9),dist:2.7-Math.min(m.t,2.4)*.2,pitch:.12,y:.85};
+      if(m.ph===1)return {id:'flintB',at:{x:hx+fx*.38,y:hy+fy*.38},yaw:sh(.12,-.99),dist:1.95,pitch:.1,y:.8};
+      if(m.ph===2)return {id:'flintC',at:{x:hx+fx*.4,y:hy+fy*.4},yaw:sh(-.8,-.6),dist:3.5-m.t*.08,pitch:-.2,y:1.35,low:1};
+      return {id:'flintD',at:{x:hx+fx*.6,y:hy+fy*.6},yaw:sh(-1,-.3),dist:4.4+m.t*.15,pitch:.16,y:1.7}}
     if(CH.mark){const m=CH.mark,fx=m.mp.fx,fy=m.mp.fy,sx=-fy,sy=fx,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.px/T,hy=m.py/T;
       if(m.ph===0)return {id:'markA',at:{x:hx+sx*.3,y:hy+sy*.3},yaw:sh(.97,-.22),dist:3.0-Math.min(m.t,2.5)*.22,pitch:.13,y:.75};
       if(m.ph===1)return {id:'markB',at:{x:hx+fx*.25+sx*.15,y:hy+fy*.25+sy*.15},yaw:sh(.5,-.9),dist:2.0-m.k*.4,pitch:.09,y:.95};
@@ -8559,7 +8588,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

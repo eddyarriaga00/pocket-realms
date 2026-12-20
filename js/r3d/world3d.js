@@ -2719,6 +2719,7 @@ export async function createR3D(G) {
     const thread=box(.02,(NY(5)+NY(6))/2,.09,.006,NY(6)-NY(5),.006,0xffffff); thread.visible=false;
     const knife=new T.Group(); box(0,0,.075,.022,.004,.15,0xcfd6dc,0,knife); box(0,0,-.04,.026,.02,.09,0x2a2019,0,knife); knife.visible=false; scene.add(knife);
     return markRig={g,rule,notches,thread,knife,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
+  let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
   api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
   function markTick(c){ const on=!!c&&!c.asElias&&!G.indoor, r=on?markSetup():markRig; if(!r)return;
     r.g.visible=on; r.rule.visible=!on; r.knife.visible=false; if(!on)return;
@@ -2980,6 +2981,31 @@ export async function createR3D(G) {
           const out=J.rel?sm(R0+.42,R0+.9,k):0; U.caught.visible=k>=1.05&&out<1;
           if(U.caught.visible){ const fr=k<1.9?1:k<2.6?.5:.22, hopT=Math.abs(Math.sin(k*(k<1.9?17:7)))*.05*fr, wx=k<2.6?Math.sin(k*23)*.022*fr:0;
             U.caught.position.set(.014+wx, floor+dirY*hopT+out*.34, .006+Math.cos(k*19)*.018*fr+out*out*.12); U.caught.rotation.set((fl?Math.PI:0)-out*.8,k<2.6?k*9:.6+Math.sin(k*2)*.4,0); for(const l of U.caught.userData.legs) l.rotation.x=hopT>.012||out>0?-.9:0; } } }
+    }
+    { /* flint and steel at the wayside lamp: the left hand holds the stone over the tinder, the right strikes down across it; then the lit taper goes up to the glass */
+      const Fl=G.child?.flint; let fr=api._flint;
+      if(Fl&&me&&!fr){ const g=new T.Group(), mk=(geo,col,basic)=>{ const m=new T.Mesh(geo,basic?new T.MeshBasicMaterial({color:col}):new T.MeshLambertMaterial({color:col})); g.add(m); return m; };
+        const steel=mk(new T.BoxGeometry(.016,.022,.085),0x8d949c), stone=mk(new T.DodecahedronGeometry(.02,0),0x4a4c52), taper=mk(new T.CylinderGeometry(.006,.008,1,5).translate(0,.5,0),0x6b4a2e), tip=mk(new T.SphereGeometry(.022,8,6),0xff9a4a,1), ember=mk(new T.SphereGeometry(.009,6,5),0xff7a3a,1);
+        const N=22, pos=new Float32Array(N*3), geo=new T.BufferGeometry(); geo.setAttribute('position',new T.BufferAttribute(pos,3)); const pts=new T.Points(geo,new T.PointsMaterial({color:0xffb98a,size:.028,transparent:true,depthWrite:false,blending:T.AdditiveBlending})); pts.frustumCulled=false; g.add(pts);
+        scene.add(g); fr=api._flint={g,steel,stone,taper,tip,ember,pts,pos,N,sp:[],n:0,last:performance.now(),v:[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
+      if(fr){ fr.g.visible=!!(Fl&&me); if(Fl&&me){ const now=performance.now(), fdt=Math.min(.05,(now-fr.last)/1000); fr.last=now;
+        const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, S=1.15*(G.child.scale||1), L=api.lampPos();
+        me.ch.root.updateWorldMatrix(true,true); const q=me.ch.root.getWorldQuaternion(barTurn), base=me.ch.root.getWorldPosition(fr.v[0]), fw=fr.v[1].set(0,0,1).applyQuaternion(q), lf=fr.v[2].set(1,0,0).applyQuaternion(q);
+        const ph=Fl.ph, wIn=ph===0?sm(.7,1.6,Fl.t):1, wL=ph<=1?wIn:ph===2?1-sm(.1,.8,Fl.t):0, up=ph===2?sm(.25,1.4,Fl.t):ph===3?1-sm(.6,1.8,Fl.t):0;
+        const lh=barEnd.copy(base).addScaledVector(fw,.27*S).addScaledVector(lf,.05*S); lh.y+=.56*S;
+        const st=Fl.st, sy=ph===1||ph===0?(st<.14?.8-.34*(st/.14)**2:.46+.34*sm(.3,1,st)):.8, rh=barHub.copy(base).addScaledVector(fw,(.25-(st<.14?.04*st/.14:0))*S).addScaledVector(lf,(-.09+(st<.5?.1*(1-sm(.14,.5,st))*Math.min(1,st/.14):0))*S); rh.y+=(sy+up*.42)*S; rh.addScaledVector(fw,up*.12*S);
+        reach(me.ch,'L',lh,wL,barPole.set(.6,-.5,-.3).applyQuaternion(q)); fist(me.ch,'L',.8);
+        reach(me.ch,'R',rh,ph===3?Math.max(up,.0):wIn,barPole.set(-.6,-.5,-.3).applyQuaternion(q)); fist(me.ch,'R',.9);
+        const hL=me.ch.bones['DEF-handL'], hR=me.ch.bones['DEF-handR']; hL.updateWorldMatrix(true,false); hR.updateWorldMatrix(true,false); const pL=fr.v[3].setFromMatrixPosition(hL.matrixWorld), pR=fr.v[4].setFromMatrixPosition(hR.matrixWorld);
+        fr.steel.visible=fr.stone.visible=ph<=1&&wIn>.5; fr.steel.position.copy(pR); fr.steel.quaternion.copy(q); fr.steel.rotateX(.9); fr.stone.position.copy(pL); fr.stone.position.y+=.02;
+        fr.ember.visible=ph===1&&Fl.hits>0; fr.ember.position.copy(pL); fr.ember.position.y-=.03; fr.ember.scale.setScalar(.6+Fl.hits*.35+Math.sin(now*.02)*.1); if(fr.ember.visible)lightAt(pL.x,pL.y,pL.z,'#ff8a4a',.5*Fl.hits,1.4);
+        fr.taper.visible=fr.tip.visible=ph>=2;
+        if(ph>=2&&L){ const end=barAxis.set(L.x,L.h-.1,L.y), a=barEnd.copy(pR).addScaledVector(fw,.25*S); a.y+=.75*S; a.lerp(end,up); const len=a.distanceTo(pR); a.sub(pR).normalize();
+          fr.taper.position.copy(pR); fr.taper.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,a); fr.taper.scale.set(1,Math.min(len,.5+up*2),1); fr.tip.position.copy(pR).addScaledVector(a,fr.taper.scale.y); fr.tip.scale.setScalar(1+Math.sin(now*.03)*.15);
+          lightAt(fr.tip.position.x,fr.tip.position.y,fr.tip.position.z,'#ffa35a',1.1,2.2); }
+        if(Fl.n!==fr.n){ fr.n=Fl.n; const k=Fl.ok?18:7; for(let i=0;i<k;i++)fr.sp.push({x:pL.x,y:pL.y+.02,z:pL.z,vx:(Math.random()-.5)*.9+fw.x*.3,vy:Math.random()*.9+.1,vz:(Math.random()-.5)*.9+fw.z*.3,l:(Fl.ok?.55:.25)*(.5+Math.random()*.5)}); if(fr.sp.length>fr.N)fr.sp.splice(0,fr.sp.length-fr.N); }
+        let n=0; for(let i=fr.sp.length-1;i>=0;i--){ const p=fr.sp[i]; p.l-=fdt; if(p.l<=0){ fr.sp.splice(i,1); continue; } p.vy-=3.2*fdt; p.x+=p.vx*fdt; p.y+=p.vy*fdt; p.z+=p.vz*fdt; fr.pos[n*3]=p.x; fr.pos[n*3+1]=p.y; fr.pos[n*3+2]=p.z; n++; }
+        fr.pts.geometry.setDrawRange(0,n); fr.pts.geometry.attributes.position.needsUpdate=true; } }
     }
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
@@ -4300,7 +4326,7 @@ export async function createR3D(G) {
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         if(obj.userData.wayside){
-          if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair')obj.visible=true;
+          if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair'||G.child?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }
