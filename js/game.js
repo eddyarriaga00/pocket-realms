@@ -755,10 +755,11 @@ const overlayOpen = () => keeperOpen || !!document.getElementById('ecPause') || 
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
-function stickSize() { R = Math.round(43 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
-function placePad(x, y) { pad.style.left = x + 'px'; pad.style.top = y + 'px'; }
-function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`; }
-const VIEW = { w: 0, h: 0 }; for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => { VIEW.w = 0; });
+let UIZ = 1; /* big screens (the unfolded Duo) draw the whole HUD larger; anything placed from touch coordinates divides by this */
+function stickSize() { UIZ = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; R = Math.round(43 * (SET.stickSz || 100) / 100 * UIZ); pad.style.setProperty('--R', (R / UIZ).toFixed(1) + 'px'); padKey = ''; }
+function placePad(x, y) { pad.style.left = x / UIZ + 'px'; pad.style.top = y / UIZ + 'px'; }
+function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${(dx / UIZ).toFixed(1)}px), calc(-50% + ${(dy / UIZ).toFixed(1)}px))`; }
+const VIEW = { w: 0, h: 0 }; for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => { VIEW.w = 0; stickSize(); });
 function padTick() { // the resting hint, and the sprint glow while you run
   if (stick.id !== null) { pad.classList.toggle('run', (P.sprintK || 0) > 0.5); return; }
   if (!VIEW.w) { VIEW.w = innerWidth; VIEW.h = innerHeight; } /* read once per resize: reading the window size every frame forces a layout */
@@ -891,7 +892,7 @@ function chat(name, msg, cls = '') {
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
   if (subs) { const last = subs.lastChild; if (last && last.dataset.k === name + '|' + msg) last.remove();
     row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
-    subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round(innerHeight - talk.getBoundingClientRect().top + 10) + 'px' : '';
+    subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((innerHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
     setTimeout(() => { row.classList.remove('in'); setTimeout(() => row.remove(), 450); }, hold); }
   chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
@@ -2107,7 +2108,7 @@ function summonBoss(why) {
   banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : FLOOR === 3 ? 'It wears the faces of the drowned' : FLOOR === 4 ? 'You, with a cap' : FLOOR === 5 ? 'It cannot count you' : 'It comes with the third night', 'warn', 2600);
   toast(why || `${name} rises.`, 3200); chat('', `${name} has risen.`, 'sys');
   $('#bossbar b').textContent = name.toUpperCase(); $('#bossbar').classList.toggle('stag', stag);
-  $('#bossbar').style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; $('#bossbar').classList.add('on'); document.body.classList.add('boss');
+  $('#bossbar').style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; $('#bossbar').classList.add('on'); document.body.classList.add('boss');
   setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.boss2 : LINES.boss)), 900);
 }
 function hitBoss(n, bot = false, crit = false) {
@@ -4952,6 +4953,7 @@ const pieceArt = {floor:'plank', wall:'hwall', door:'door', window:'window', sfl
 for(const [key,art] of Object.entries(pieceArt)) deferIcon(PIECE_URL,key,()=>ART[art]);
 for(const key of DECOR) deferIcon(PIECE_URL,key,()=>ART[key]);
 deferIcon(PIECE_URL,'remove',()=>icon('pick'));
+const inTale = () => !!P.stats.lostForest?.campaign, TALE_FEATS = new Set(['first','hunter','wolf','chef','keeper','owl','lumber','angler','rare','matador','level10','skill','arts','stag','bane','maps','cache']), featsNow = () => inTale() ? FEATS.filter(([id]) => TALE_FEATS.has(id)) : FEATS;
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Profile', items: 'Backpack', arts: 'Skills', craft: 'Crafting', feats: 'Trophies', system: 'Settings' };
 let menuTab = 'status';
 try {
@@ -5094,7 +5096,7 @@ function renderBag() {
   $('#craftBadge').textContent = RECIPES.filter(canCraft).length || '';
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
-  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
+  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = menuTab === 'feats' && inTale() ? 'Deeds' : TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
   $('#mAvatar').src = heroIcon(P.look.avatar,heroAge(P.stats.lostForest));
   if (menuTab === 'status' || menuTab === 'system') {
     const profile = menuTab === 'status';
@@ -5125,9 +5127,9 @@ const MENU = {
     const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
-      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · Age '+heroAge(P.stats.lostForest):''}</span><b>$${P.inv.coin || 0}</b></div>
+      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · Age '+heroAge(P.stats.lostForest):''}</span><b>${inTale()?(P.inv.coin||0)+' mon':'$'+(P.inv.coin || 0)}</b></div>
       <div class="stat-top"><div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar,heroAge(P.stats.lostForest))}" alt=""></div>
-        <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%'))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
+        <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + (inTale() ? '' : vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%')))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
       <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
@@ -5140,7 +5142,7 @@ const MENU = {
       <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>Chapter ${q.ch} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>The Arlens brought you to Aozora. Find Ilsa near the register.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: Chapter ${now.ch}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec" data-pane="record">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
-      <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : '⌂ Return to the agency'}</button></div>
+      <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : inTale() ? '⌂ Return to the cottage' : '⌂ Return to the agency'}</button></div>
       <div class="sec" data-pane="growth">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec" data-pane="record">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
@@ -5206,7 +5208,7 @@ const MENU = {
     return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Field')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
   },
   feats() {
-    const got = FEATS.filter(([id]) => P.feats[id]).length;
+    const FEATS = featsNow(), got = FEATS.filter(([id]) => P.feats[id]).length;
     const list = FEATS.filter(([id])=>featView === "all" || !!P.feats[id] === (featView === "won")).sort((a, b) => !!P.feats[b[0]] - !!P.feats[a[0]]).map(([id, name, desc]) => `<div class="feat ${P.feats[id] ? 'got' : ''}"><i>${P.feats[id] ? '★' : '☆'}</i><div><b>${name}</b><small>${desc}</small></div></div>`).join('');
     return `${selectors('feats',featView,[['all','All'],['won','Earned · '+got],['next','Remaining · '+(FEATS.length-got)]])}<div class="fprog"><div><i style="width:${pct(got, FEATS.length)}"></i></div><span>${got} / ${FEATS.length} feats</span></div><div class="fgrid">${list || (got ? 'All trophies collected.' : 'Earn your first trophy to see it here.')}</div>`;
   },
@@ -6887,7 +6889,7 @@ const HEIST = initHeist({ P, T, sfx, toast, banner, burst, float, gainXP, save, 
 const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float, shake, gainXP, save, stop, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), coin: (n, x, y, k = 'coin') => give(k, n, x, y),
   enemies: () => enemies, height: (x, y) => r3 && r3.gy ? r3.gy(x, y) : null, city: () => FLOOR === 1 && world.town && world.town.city || null, walkable: (x, y) => walkable(x, y), blocked: (x, y, r) => blocked(x, y, r),
   hurt: (n, x, y) => wildHit(n, x, y), giveShield: e => giveShield(e), ring: (x, y, r, col) => rings.push({ x, y, life: 0.6, max: 0.6, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),
-  bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom + 6 + 'px'; document.body.classList.add('boss'); },
+  bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
 const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
 const CIVIC = initCivic({ P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => citySpot(lo, hi), clockDay: () => clock.day, feat: () => checkFeats(),

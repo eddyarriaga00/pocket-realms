@@ -414,3 +414,44 @@ body.hunted #bAtk,body.hunted #bSeal,body.hunted #bJump{visibility:hidden}
 /* rally: the part of the last blow that can still be won back shows as a pale ghost on the health bar */
 body.r3d.forestPath .hpbar::before{content:'';position:absolute;left:0;top:0;height:100%;width:var(--rally,0%);background:rgba(255,106,213,.5);transition:width .2s}
 body.r3d.forestPath .hpbar i{position:relative}
+
+/* ---- short landscape screens: a folded Duo on its side (594x368), small phones turned over ---- */
+@media (orientation:landscape) and (max-height:700px){
+  #ecPause{place-items:center;overflow-y:auto;padding:calc(var(--st,0px) + 10px) 20px calc(var(--sb,0px) + 10px)}
+  #ecPause .epIn{width:min(100%,680px);grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px;align-items:center}
+  #ecPause .epIn>*{grid-column:1}
+  #ecPause h2{font-size:27px;margin-top:6px}
+  #ecPause .epRule{margin:10px 0}
+  #ecPause .epObj{margin:0}
+  #ecPause .epObj span{font-size:14px}
+  #ecPause .epIn>nav{grid-column:2;grid-row:1/span 6;grid-template-columns:1fr 1fr;gap:2px 10px;align-self:center}
+  #ecPause nav button{font-size:14px;letter-spacing:.16em;min-height:46px;padding:12px 4px 11px .16em}
+  #map.surveyOpen #survey{min-height:0;max-width:none;height:100%;grid-template-columns:auto minmax(210px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:14px;gap:5px 14px}
+  #survey .surveyField{grid-column:1;grid-row:1/-1;height:100%;max-height:none;width:auto}
+  #survey>:not(.surveyField){grid-column:2}
+  #survey section{overflow:auto;min-height:0;-webkit-overflow-scrolling:touch}
+}
+#bestiary{background:rgba(6,7,12,.975)}
+#bestiary button{min-height:40px}
+#bag .toggle{position:relative}#bag .toggle::after{content:'';position:absolute;inset:-10px -4px}
+
+/* ---- large touch screens: the Duo opened flat (669x867, 951x585), tablets. The menus are drawn a fifth larger so they use the room ---- */
+@media (min-width:600px) and (min-height:540px) and (pointer:coarse){
+  #ecPause .epIn,body.forestPath #bag .panel,#journal>*,#bestiary>*,#map.surveyOpen #survey{zoom:1.22}
+  #map.surveyOpen #survey{min-height:0;height:calc(100% / 1.22)}
+  #survey .surveyField{max-height:min(520px,calc(100vw / 1.22 * 1.25 - 30px))}
+}
+@media (min-width:720px),(orientation:landscape){
+  body.forestPath #bag .tabs{width:84px;padding:10px 4px}
+  body.forestPath #bag .tabs button{grid-template-columns:1fr;gap:4px;padding:7px 0 6px;font-size:8px;letter-spacing:.06em;min-height:50px}
+  body.forestPath #bag .tabs button span{overflow:visible;text-overflow:clip}
+}
+/* the unfolded Duo and tablets: phone-sized controls on a big screen read as tiny, so the HUD, title and story text are drawn larger */
+@media (min-width:600px) and (min-height:540px) and (pointer:coarse){
+  :root{--uiz:1.22}
+  #hud{height:calc(var(--app-h,100vh) / 1.22)!important}
+  body.r3d:not(.scene) #talk.open{max-height:calc(var(--app-h,100vh) / 1.22 - var(--st,0px) - var(--sb,0px) - 60px)}
+  #landing>footer #contName{font-size:.82em;white-space:nowrap}
+  body.forestPath #subs{bottom:45vh}
+  #hud,#subs,#talk,#dead,#landing>header,#landing>footer,#landing>nav,#childGame>*,#chapCard>div,#forestScene.cine article,#forestScene.cine footer,#forestScene.cine header{zoom:1.22}
+}
