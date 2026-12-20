@@ -138,7 +138,8 @@ function tea(api,done){
   s.stage.innerHTML='<svg class="mk" viewBox="0 0 250 150">'+cup(40,0)+cup(140,1)+'<g class="tea-pot"><path d="M0 0q16 -16 34 -6l14 -10 3 4-12 14q2 14 -8 20h-24q-10 -8 -7 -22z" fill="#2a2630" stroke="#a8a29b" stroke-width="1.2"/><path class="tea-stream" d="M46 -8q8 4 8 18v40" fill="none" stroke="#7d8f5a" stroke-width="2.4" opacity="0"/></g></svg><div class="cg-pips mk-bar"><u></u></div>';
   const fills=[...s.stage.querySelectorAll('.tea-fill')],pot=s.stage.querySelector('.tea-pot'),stream=s.stage.querySelector('.tea-stream'),bar=s.stage.querySelector('.mk-bar u');
   s.say('To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
-  const draw=()=>{fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
+  s.d.classList.add('teaLive');
+  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held}:null;fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
     pot.setAttribute('transform','translate('+(i?111:11)+' 22) rotate('+(held?16:0)+' 20 10)');stream.setAttribute('opacity',held?1:0);
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
   const end=()=>{live=false;draw();s.clear();s.say(spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');s.btn('Continue',()=>{s.close();done()})};

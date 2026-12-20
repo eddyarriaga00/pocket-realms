@@ -1388,6 +1388,37 @@ export async function createR3D(G) {
         prop.visible=source?!(L.house.mem[source]>=2):L.house.mem[prop.name]===3;
       }
     }
+    { /* supper at seven: the kettle and the two cups the boy pours, on the bench between them */
+      const tea=G.child&&G.child.tea;
+      if(tea&&!F.teaSet){
+        const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
+        for(const [cx,cz] of [[4.36,4.84],[3.96,5.22]]){
+          const wall=new T.Mesh(new T.CylinderGeometry(.085,.062,.13,16,1,true),new T.MeshLambertMaterial({color:0xe9e3d8,side:T.DoubleSide}));wall.position.set(cx,.895,cz);
+          const foot=new T.Mesh(new T.CylinderGeometry(.062,.062,.012,16),lam(0xcfc8bc));foot.position.set(cx,.836,cz);
+          const liq=new T.Mesh(new T.CylinderGeometry(.08,.08,.004,16),new T.MeshLambertMaterial({color:0x6f8450,emissive:0x1c2412}));liq.position.set(cx,.84,cz);
+          g.add(wall,foot,liq);cups.push({cx,cz,liq});
+        }
+        const pot=new T.Group(),iron=lam(0x2b2832);
+        const body=new T.Mesh(new T.SphereGeometry(.12,14,10),iron);body.scale.y=.78;
+        const lid=new T.Mesh(new T.CylinderGeometry(.05,.07,.03,12),lam(0x3a3642));lid.position.y=.095;
+        const spout=new T.Mesh(new T.CylinderGeometry(.014,.026,.17,8),iron);spout.position.set(.15,.03,0);spout.rotation.z=-1.05;
+        const handle=new T.Mesh(new T.TorusGeometry(.085,.011,6,14,Math.PI),lam(0x5a4632));handle.position.y=.09;
+        pot.add(body,lid,spout,handle);
+        const stream=new T.Mesh(new T.CylinderGeometry(.007,.009,1,6).translate(0,-.5,0),new T.MeshBasicMaterial({color:0x9bb06c,transparent:true,opacity:.85}));
+        g.add(pot,stream);g.position.y=.245; /* the cups stand on the round serving board, which lies a hand above the bench */F.g.add(g);F.teaSet={g,cups,pot,stream,tilt:0,x:4.2,z:4.7};
+      }
+      if(F.teaSet){
+        const S=F.teaSet;S.g.visible=!!tea;
+        if(tea){
+          const c=S.cups[tea.i?1:0],k=Math.min(1,dt*6);lightAt(v.x+4.5,y0+2.05,v.y+5.5,'#ffe2cf',2.6,4.2);
+          S.cups.forEach((q,n)=>{const v=Math.min(1,tea.lv[n]||0);q.liq.visible=v>.01;q.liq.position.y=.842+.112*v;q.liq.scale.setScalar(.8+.2*v)});
+          S.x+=(c.cx-.27-S.x)*k;S.z+=(c.cz-S.z)*k;S.tilt+=((tea.held?.78:.08)-S.tilt)*k;
+          S.pot.position.set(S.x,1.2-S.tilt*.06,S.z);S.pot.rotation.z=-S.tilt;
+          const top=S.pot.position.y-.02-S.tilt*.1,bot=.842+.112*Math.min(1,tea.lv[tea.i?1:0]||0);
+          S.stream.visible=tea.held&&S.tilt>.5;S.stream.position.set(c.cx-.03,top,c.cz);S.stream.scale.set(1+.3*Math.sin(t*23),Math.max(.02,top-bot),1);
+        }
+      }
+    }
     if(L.house)F.g.userData.bowlTick?.(dt,L.house.mem,G.gentle);
     const crack=F.g.userData.crack;
     if(crack){
