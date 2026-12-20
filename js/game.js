@@ -8160,7 +8160,7 @@ function cineShot(k,who){
   else if((k==='measure'||k==='tall'||k==='notches')&&mp)s={at:{x:mp.x,y:mp.y},yaw:Math.atan2(mp.fx,mp.fy)+.6,dist:2.2,pitch:.08,y:1.25,push:.02,orbit:-.012};
   else if(k==='parents'&&CH.par){const a=CH.par[0],b2=CH.par[1]||a,mx=(a.x+b2.x)/2,my=(a.y+b2.y)/2;s={at:{x:mx,y:my-.35},yaw:Math.PI+.22,dist:3.7,pitch:.05,y:1.4,push:.03,orbit:.01}}
   else if((k==='mum'||k==='dad')&&CH.par){const a=CH.par[k==='dad'&&CH.par[1]?1:0],ya=Math.atan2(hx-a.x,hy-a.y);s={at:{x:a.x,y:a.y},yaw:ya+(k==='dad'?-.4:.4),dist:2.1,pitch:.03,y:k==='dad'?.95:.78,push:.02,orbit:k==='dad'?-.008:.008}} /* close on the one who is speaking, from just past Elias's shoulder */
-  else if(k==='handover'&&CH.par){const a=CH.par[0],dx=a.x-hx,dy=a.y-hy,dd=Math.hypot(dx,dy)||1;s={at:{x:hx+dx*.25,y:hy+dy*.25},yaw:Math.atan2(dx,dy)+.42,dist:dd+1.5,pitch:.05,y:1.5,push:.02,orbit:.008}} /* over her shoulder, onto his face */
+  else if(k==='handover'&&CH.par){const a=CH.par[0],dx=a.x-hx,dy=a.y-hy,dd=Math.hypot(dx,dy)||1;s={at:{x:hx+dx*.12,y:hy+dy*.12},yaw:Math.atan2(dx,dy)+.36,dist:dd+.7,pitch:.04,y:.98,push:.025,orbit:.006}} /* over her shoulder, onto his face */
   else if(k==='graves')s={at:{x:450.66,y:293.05},yaw:Math.PI+.75,dist:2.5,pitch:.14,y:.55,push:.03,orbit:.012}
   else if(k==='register')s={at:{x:D[0]+2.5,y:D[1]+7},yaw:.35,dist:3.2,pitch:-.62,y:2.3,push:-.03,orbit:.02} /* nobody in frame: the night sky over the road */
   else if(k==='river'||k==='crossing')s={at:{x:440.5,y:224},yaw:.95,dist:6.8,pitch:.2,y:1,push:.06,orbit:.008};
@@ -8696,7 +8696,7 @@ const G3 = {
   get storyCam(){
     if(!started)return null;
     if(STUDIO)return STUDIO.cam||null;
-    {const k=document.getElementById('forestScene')?.dataset.shot,cs=k&&cineShot(k);
+    {const k=document.getElementById('forestScene')?.dataset.shot,cs=k&&cineShot(k);if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
       if(cs){if(cineKey!==k){cineKey=k;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
         return {id:'cine-'+k,at:cs.at,yaw:cs.yaw+(cs.orbit??.01)*t,dist:cs.dist-(cs.push||.03)*t,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in?1:0}}
       else cineKey=''}
@@ -8737,7 +8737,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby,dawn:!!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone):null,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>10?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),dawn:!!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>10?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

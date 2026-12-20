@@ -12,7 +12,7 @@ const HEARTH = /\/models\/eclipse\/(?:cottage|oath)\.glb$/;
 const WARD = /\/models\/eclipse\/(?:arlen|college|infirmary)\.glb$/;
 // Story stills were reshot in the game. Their names did not change, so they carry a revision too.
 const STILLS = /\/icons\/eclipse\/(?!age-|speaker-|regalia-)[a-z-]+\.webp$/, STILLS_REVISION = '389';
-const CACHE = 'pocketrealms-v444';
+const CACHE = 'pocketrealms-v445';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
