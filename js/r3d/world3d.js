@@ -2512,6 +2512,26 @@ export async function createR3D(G) {
     c.fieldCount=fields.length;
   }
   const _fp={L:new T.Vector3(),R:new T.Vector3()}, _fk=new T.Vector3();
+  function babyOn(mc, carry){ if(mc&&mc.ch&&(carry||mc.ch.gear.baby)){ let b=mc.ch.gear.baby;
+        if(!b&&carry){ b=mc.ch.gear.baby=new T.Group(); const cloth=new T.MeshLambertMaterial({color:'#efe6d8'}), skin=new T.MeshLambertMaterial({color:'#f1cdb0'}), brass=new T.MeshLambertMaterial({color:'#b98a4a'});
+          const wrap=new T.Mesh(new T.SphereGeometry(.1,10,8),cloth); wrap.scale.set(1,1.75,.85); wrap.rotation.z=.5;
+          const head=new T.Mesh(new T.SphereGeometry(.062,10,8),skin); head.position.set(-.085,.14,.02);
+          const hood=new T.Mesh(new T.SphereGeometry(.07,10,8,0,Math.PI*2,0,Math.PI*.55),cloth); hood.position.copy(head.position); hood.rotation.set(-.5,0,.5);
+          const bell=new T.Mesh(new T.SphereGeometry(.022,8,6),brass); bell.position.set(.06,-.06,.085);
+          b.add(wrap,head,hood,bell); b.scale.set(-1,1,1); b.rotation.z=.55; b.position.set(.07,-.13,.15); const sp=mc.ch.bones['DEF-spine003']||mc.ch.bones['DEF-spine002']; sp&&sp.add(b); }
+        if(b)b.visible=carry; } }
+  /* Two cairns by the east road. They are dug and stacked at first light in chapter 2 and stand there for the rest of the story. */
+  let graveRig=null;
+  function gravesTick(n){
+    if(!n){if(graveRig)graveRig.visible=false;return}
+    if(!graveRig){graveRig=new T.Group();const earth=new T.MeshLambertMaterial({color:'#4b3b2d'}),stone=new T.MeshLambertMaterial({color:'#7d7f86'}),stone2=new T.MeshLambertMaterial({color:'#5f6168'});
+      graveRig.userData.m=[];graveRig.userData.c=[];
+      for(const k of [0,1]){const gx=450.35+k*.62,gz=293.35+k*.2,m=new T.Mesh(new T.SphereGeometry(.2,12,8),earth);m.scale.set(1,.3,2);m.rotation.y=.35;m.position.set(gx,gy(gx*TS,gz*TS)+.02,gz);m.receiveShadow=true;graveRig.add(m);graveRig.userData.m.push(m);
+        const c=new T.Group();[[0,.07,0,.15],[.13,.06,.05,.12],[-.12,.06,-.04,.12],[.02,.19,.02,.12],[-.05,.3,0,.095],[.03,.39,.01,.07]].forEach(([x,y,z,r],i)=>{const st=new T.Mesh(new T.DodecahedronGeometry(r,0),i%2?stone:stone2);st.position.set(x,y,z);st.rotation.set(i*.7,i*1.3,i*.4);st.scale.y=.72;st.castShadow=true;c.add(st)});
+        c.scale.setScalar(.6);c.position.set(gx-.02,gy(gx*TS,gz*TS)+.02,gz-.5);graveRig.add(c);graveRig.userData.c.push(c)}
+      scene.add(graveRig)}
+    graveRig.visible=true;for(const m of graveRig.userData.m)m.visible=n>=2;for(const c of graveRig.userData.c)c.visible=n>=3;
+  }
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c=chars.get(e);
     const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
@@ -2691,6 +2711,8 @@ export async function createR3D(G) {
   const elias=relation('Elias',1,1.04),elena=relation('Elena',5),daniel=relation('Daniel',6,1.02),
     amelia=relation('Amelia',2,.97,16),leo=relation('Leo',1,.78,12),
     lily=relation('Lily',4,.72,12),sen=relation('Sen',4,1.02);
+  /* the hero's parents: the father has the hero's own face, grown; the mother is someone else, so the child reads as theirs */
+  const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,cape:'#27303a'})})}
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   const visits={
     1:[[elias,439.8,202.2]],2:[[elias,439.8,202.2]],
@@ -2744,6 +2766,7 @@ export async function createR3D(G) {
   function chapterCast(P,dt,t){
     lampHand=null;
     if(!G.child&&markRig)markTick(null);
+    if(!G.child)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
     if(G.studio){ /* staged stills: every actor is placed by name */
@@ -2756,6 +2779,9 @@ export async function createR3D(G) {
       const c=G.child;
       if(c.elias&&!c.asElias&&!G.indoor){const x=c.elias.x*TS,y=c.elias.y*TS;
         person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+      if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
+        person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
+      gravesTick(c.graves||0);
       markTick(c);
       return;
     }
@@ -2836,14 +2862,7 @@ export async function createR3D(G) {
     const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (G.child && !G.child.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt,t);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
-    { const mc=chars.get(P), carry=!!G.child?.asElias; if(mc&&(carry||mc.ch.gear.baby)){ let b=mc.ch.gear.baby;
-        if(!b&&carry){ b=mc.ch.gear.baby=new T.Group(); const cloth=new T.MeshLambertMaterial({color:'#efe6d8'}), skin=new T.MeshLambertMaterial({color:'#f1cdb0'}), brass=new T.MeshLambertMaterial({color:'#b98a4a'});
-          const wrap=new T.Mesh(new T.SphereGeometry(.1,10,8),cloth); wrap.scale.set(1,1.75,.85); wrap.rotation.z=.5;
-          const head=new T.Mesh(new T.SphereGeometry(.062,10,8),skin); head.position.set(-.085,.14,.02);
-          const hood=new T.Mesh(new T.SphereGeometry(.07,10,8,0,Math.PI*2,0,Math.PI*.55),cloth); hood.position.copy(head.position); hood.rotation.set(-.5,0,.5);
-          const bell=new T.Mesh(new T.SphereGeometry(.022,8,6),brass); bell.position.set(.06,-.06,.085);
-          b.add(wrap,head,hood,bell); b.scale.set(-1,1,1); b.rotation.z=.55; b.position.set(.07,-.13,.15); const sp=mc.ch.bones['DEF-spine003']||mc.ch.bones['DEF-spine002']; sp&&sp.add(b); }
-        if(b)b.visible=carry; } }
+    babyOn(chars.get(P), !!G.child?.asElias && !G.child.noBaby);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
@@ -2875,7 +2894,7 @@ export async function createR3D(G) {
       look:G.child?.jar?.t>=0?(G.child.jar.t>2.7&&G.child.jar.t<(G.child.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:P.riding||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:G.child?.asElias?{work:'cradle',beat:t}:G.child?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:G.child?.asElias&&!G.child.noBaby?{work:'cradle',beat:t}:G.child?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? 0.82 : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: (G.child?.jar?.t > .1 && G.child.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? STEP_SIT : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
@@ -4206,8 +4225,9 @@ export async function createR3D(G) {
       }
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    if (heroFill) { const on = !show && !G.indoor && !P.car; heroFill.intensity += ((on ? 3.2 : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + 0.85; }
-    CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
+    if (heroFill) { const on = !show && !G.indoor && !P.car; heroFill.intensity += ((on ? (String(G.storyCam?.id || '').startsWith('cine-') ? 6.5 : 3.2) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + 0.85; }
+    { const cinePg = !show && !cu && String(G.storyCam?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
+    CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 1.5); } // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;

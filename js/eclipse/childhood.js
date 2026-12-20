@@ -48,15 +48,25 @@ export const CHILD=[
       mother:['boots','Elias','“I did say that.” He turns his cup a quarter turn, then back. “I have been deciding for seven years how to say the rest. Come out to the step. I need the night air for it.”']}},
   {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',hint:'Elias sits down on the cottage step and dusts a board with rice flour. Sit down beside him.'},
   {cue:'forest',kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
-  {cue:'forest',kind:'scene',age:7,hour:.93,asElias:1,at:EDGE,lines:[
-    ['crossing','The forest boundary','Your father presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
-    ['bell','Seven years earlier','For this part of the story you walk in Elias’s boots. The bundle against his chest is you, not yet a day old.'],
-    ['bell','Elias Veyr','Your parents take the east road to draw it away. Elias turns for home with you inside his coat. When the hunter closes in, he throws the bell’s voice into the trees.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias; the baby on his arm is you. It hunts by sound: run and it gains, ease off the stick and it loses you. Throw voice sends it into the trees. If the baby wakes, tap Hush.'},
-  {cue:'ashes',kind:'scene',age:7,hour:.2,at:DOOR,elias:[439.7,203.4],lines:[
-    ['river','First light','Neither of them comes back. Elias returns to the crossing at sunrise and buries them side by side.'],
-    ['bell','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
-    ['home','Elias','“That is the whole of it. She left a light on for me once. So we leave one.”']]},
+  /* The crossing, played. Elias walks out to the edge of the wood and the two of them are waiting without a light. */
+  {cue:'forest',kind:'walk',age:7,hour:.93,asElias:1,noBaby:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. You walk in Elias’s boots. Two people are waiting where the forest ends, and one of them is carrying you.',
+    cast:[['mother',447.55,293.6,1],['father',448.4,293.4]],
+    say:[[1.5,'No lantern at the boundary stone. She always carries a lantern.'],[6.5,'Elias. Here. Bring no light.','Your father']],
+    look:[[446.2,288.8,'The lantern in the leaves','A travelling lantern on its side in the leaf mould, the glass still warm. They put their own light out. Whatever is following them does not need one.']],
+    lines:[['parents','Your mother','She has run a long way and is not out of breath, which frightens him more than if she were. “You kept the lamp lit,” she says. “I told him you would.”'],
+      ['parents','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
+      ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “West, along the river. We will take the east road and be loud about it.”'],
+      ['handover','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,leave:[['mother',446.4,296.6],['father',447.6,296.2]],cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias; the baby on his arm is you. It hunts by sound: run and it gains, ease off the stick and it loses you. Throw voice sends it into the trees. If the baby wakes, tap Hush.'},
+  /* First light, played. He goes back alone and does the one thing left to do for them. */
+  {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'You are asleep behind two bolts. Elias goes back to the crossing alone and follows the east road.',r:1.6,pts:[
+    [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
+    [450.2,292.6,'He finds them a little way off the road, side by side. It took nothing from them that he can see. He digs with his hands and a flat stone, because he did not think to bring a spade.','Dig'],
+    [450.9,292.7,'He carries river stones up from the bank, one at a time, until his hands will not close.','Set stones']],
+    lines:[['graves','First light','Two cairns, the height of his knee. He does not know the right words. He says their names, and yours, and that the lamp is lit.']]},
+  {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',at:DOOR,elias:[439.7,203.4],lines:[
+    ['register','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
+    ['home','Elias','“That is the whole of it. Neither of them came back. She left a light on for me once. So we leave one.”']]},
   {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'Ages seven to eleven · The cottage',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
   {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',title:'Tracking · Read the hare’s trail',hint:'Elias has found prints in the frost. Walk to each mark and look.',r:1.5,pts:[
     [447,200.5,'Two long prints, two small. The long ones land ahead. That tells you which way it ran.'],
