@@ -99,7 +99,7 @@ import { storyCue } from './eclipse/score.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
-ITEM_NAMES.coin = 'Cash'; // shown as $; the save key stays 'coin'
+ITEM_NAMES.coin = 'Coin';
 const cash = n => '$' + n;
 // line icons for the HUD and the phone (24 px grid, drawn in currentColor)
 const ICO = {
@@ -4965,7 +4965,7 @@ for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', '
 const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
 const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp', tonic: 'camp', jerky: 'camp' };
 const ITEM_INFO = {
-  coin: ['Cash for shops, services and travel.', 'Jobs, requests and treasure.'],
+  coin: ['Copper coin for traders and ferrymen.', 'Contracts, requests and treasure.'],
   fish: ['Raw fish costs 3 HP. Grill it first.', 'Cast with a rod at the water’s edge.'],
   cfish: ['Grilled fish restores 40 food and 10 HP.', 'Cook fish by a fire.'],
   rod: ['Fishing rod. Stand still near water to cast.', 'Craft from wood and hide.'],
