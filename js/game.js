@@ -518,6 +518,7 @@ function blocked(x, y, r, hop) {
   if (HOME.inside) { const hb = HOME.blocked(x, y, r); if (hb !== null) return hb; } // at home
   if (ROOM.inside) { const rb = ROOM.blocked(x, y, r); if (rb !== null) return rb; } // inside a building downtown
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
+  if (FLOOR === 1 && P.stats.lostForest?.campaign && !ROOM.inside && !HOME.inside) { const bx = Math.abs(x / T - 440.5), bz = Math.abs(y / T - 224); if (bz < 2.4 && bx > 1.2 && bx < 1.66) return true; } /* the sides of the stream bridge: on at the ends, off at the ends */
   if (FLOOR === 1 && siteWorld === world && siteHit?.(x/T,y/T,r/T)) return true;
   if (FLOOR === 1) for (const [px, py] of cityPoles()) if (Math.abs(px - x) < 8 && Math.abs(py - y) < 8 && Math.hypot(px - x, py - y) < 2.2 + r) return true;
   if (pMove && !P.car && bodyAt(x, y, r)) return true;
@@ -5690,7 +5691,7 @@ function update(dt) {
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
-    let [ix, iy] = moveIn(); const mag = Math.hypot(ix, iy);
+    let [ix, iy] = CH.catch ? [0, 0] : moveIn(); /* the catch is a cutscene: the stick does not turn or move him */ if (CH.catch) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
