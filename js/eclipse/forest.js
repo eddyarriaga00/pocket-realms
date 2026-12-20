@@ -298,14 +298,16 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
        camera goes there; elsewhere the painting itself drifts and cuts. */
     const cine=!closeup&&!d.classList.contains('openingPlate');
     d.classList.toggle('cine',cine);
+    let liveShot=false;
     if(cine){
-      const live=!!globalThis.__cineShot?.(image,title);
+      const live=liveShot=!!globalThis.__cineShot?.(image,title);
       d.dataset.shot=live?image:'';d.dataset.kb=String(state.line%4);
       d.classList.toggle('live',live);
       document.body.classList.add('cinePage');document.body.classList.toggle('cineLive',live);
     }
     const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'||image==='north-window'?'.svg':'.webp');
-    if((picture.dataset.want||picture.getAttribute('src'))!==src){
+    if(liveShot){picture.hidden=true;picture.dataset.want=''} /* a page played live in the world needs no still, so none is fetched */
+    else if((picture.dataset.want||picture.getAttribute('src'))!==src){
       picture.alt=image==='north-window'?'Three arrows trace the red cord from the cottage window to a lamp between birches. Two strokes at each end.':
         image==='ward-plan'?'Two boundary posts 30 paces apart. The first 5 paces are marked in gold.':'';
       picture.hidden=false;
