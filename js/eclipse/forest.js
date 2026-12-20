@@ -317,6 +317,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }
     const birthday=state.step===14&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
+    if(state.when)when=state.when;
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
     if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
     if(state.step===1&&state.line===1&&state.bell!=='read')when='Yesterday · Age 12';

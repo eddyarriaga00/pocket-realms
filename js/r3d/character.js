@@ -40,10 +40,11 @@ export function inkMaterial(w = 0.014, color = 0x161a2a) {
 // anything closer to the lens than uCamFade dithers away (Genshin-style), so poles, signs and passers-by never wall off the shot.
 // The renderer keeps uCamFade short of the hero, so they never fade themselves
 export const CAMFADE = { value: 0 };
+export const CAMHERO = { value: new T.Vector3(0, 0, -3) }; // the hero in view space: the fade follows the line from the lens to them
 export function patchAnime(sh) {
-  sh.uniforms.uCamFade = CAMFADE;
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;\nuniform float uCamFade;')
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uCamFade > 0.0) { float cfD = length(vViewPosition); if (cfD < uCamFade && smoothstep(uCamFade * 0.55, uCamFade, cfD) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }')
+  sh.uniforms.uCamFade = CAMFADE; sh.uniforms.uCamHero = CAMHERO;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;\nuniform float uCamFade; uniform vec3 uCamHero;')
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uCamFade > 0.0) { float cfD = length(vViewPosition); vec3 cfP = -vViewPosition; float cfR = length(cfP - uCamHero * clamp(dot(cfP, uCamHero) / max(dot(uCamHero, uCamHero), 0.0001), 0.0, 1.0)), cfL = mix(uCamFade, min(uCamFade, 1.5), smoothstep(0.42, 0.9, cfR)); /* right up to the hero along the line of sight, only close to the lens off to the sides */ if (cfD < cfL && smoothstep(cfL * 0.55, cfL, cfD) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }')
     .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
     .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', `
   vec3 aBase = diffuseColor.rgb, aV = normalize(vViewPosition), aN = normal;

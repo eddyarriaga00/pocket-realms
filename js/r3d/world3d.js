@@ -25,7 +25,7 @@ import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
 import { reach, fist, plant } from './pose.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, CAMHERO, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -2215,7 +2215,7 @@ export async function createR3D(G) {
           if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
         else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
         else if (o.type === 'bush') key = o.berries ? 'bushB' : 'bush'; else continue;
-        const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? ((o.oak ? 0.8 : 0.7) + hs * 0.4) * (key === 'charred' && !o.charred ? 1.7 : h2(o.y + 11, o.x + 3) > .86 ? 1.42 : 1) : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.7 + hs * 0.7;
+        const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? ((o.oak ? 0.8 : 0.7) + hs * 0.4) * (key === 'charred' && !o.charred ? 1.7 : h2(o.y + 11, o.x + 3) > .86 ? 1.42 : 1) : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.55 + hs * 0.45;
         const ground=hRaw(x,z);
         if(tree && o.kind==='blossom' && !o.charred && FL===1 && cityK<=.3 &&
            (x-pcx)**2+(z-pcz)**2<81 && cherryEnd<cherrySources.length){
@@ -4227,7 +4227,7 @@ export async function createR3D(G) {
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if (heroFill) { const on = !show && !G.indoor && !P.car; heroFill.intensity += ((on ? (String(G.storyCam?.id || '').startsWith('cine-') ? 6.5 : 3.2) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + 0.85; }
     { const cinePg = !show && !cu && String(G.storyCam?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 1.5); } // fade what sits between the lens and the hero
+    (CAMHERO.value || (CAMHERO.value = new T.Vector3())).set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz).applyMatrix4(camera.matrixWorldInverse); CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(CAMHERO.value.length() - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;

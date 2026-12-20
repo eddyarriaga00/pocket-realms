@@ -5,6 +5,8 @@ import {buildSites} from './relay-sites.js';
    498 x 498 tiles of 16 px. Floor 1, Frostmere: the north is frozen; the Hollow comes from there.
    Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
 import { canvas } from './art.js';
+// a boulder is as solid as it looks: the same hash the renderer sizes it with gives its footing here
+const rockR = (x, y) => { const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return Math.round(16 * 0.56 * (0.55 + (h - Math.floor(h)) * 0.45)); };
 
 export const T = 16, N = 498;
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
@@ -319,7 +321,7 @@ function* coreWorld(seed, floor) {
     if (p < TREE[bm]) { const v = (r() * 4) | 0, kind = bm === BIOME.MEADOW ? (p2 < 0.45 ? 'birch' : 'oak') : bm === BIOME.FLOWER ? 'oak' : bm === BIOME.AUTUMN ? 'maple' : bm === BIOME.BLOSSOM ? 'blossom' : bm === BIOME.MARSH ? 'willow' : bm === BIOME.STEPPE ? 'birch' : 'pine';
       add({ type: 'tree', x, y, r: 4, solid: true, hp: 4, max: 4, snowy: snowy || (bm === BIOME.CRAG && floor === 1), v, kind, oak: kind !== 'pine', ember: ash, charred: ash && kind === 'pine' }); }
     else if (p < TREE[bm] + BUSH[bm]) add({ type: 'bush', x, y, r: 4, solid: true, berries: 3, regrow: 0, ember: ash });
-    else if (p < TREE[bm] + BUSH[bm] + ROCK[bm]) { const ore = t === STONE ? p2 < 0.45 : t === SNOW && p2 < 0.12; add({ type: 'rock', x, y, r: 5, solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && floor === 1), ore, basalt: ash }); }
+    else if (p < TREE[bm] + BUSH[bm] + ROCK[bm]) { const ore = t === STONE ? p2 < 0.45 : t === SNOW && p2 < 0.12; add({ type: 'rock', x, y, r: rockR(x, y), solid: true, hp: ore ? 6 : 5, max: ore ? 6 : 5, snowy: snowy || (t === STONE && floor === 1), ore, basalt: ash }); }
     else if (ash && (t === SNOW || t === GRASS) && p2 < 0.015) add({ type: 'vent', x, y, r: 0, solid: false });
   }
   // the trial ground: a ring of standing stones on open land a walk from the shrine. Found by a fixed scan (no random numbers, so the rest of the world stays where it was)
@@ -584,7 +586,7 @@ function* worldSteps(seed,floor){
     const x=(i+.5)*T,y=(j+.5)*T,v=random()*4|0,snowy=t===SNOW;
     if(t===STONE || random()<.13){
       const ore=random()<.32,hp=ore?6:5;
-      add({type:'rock',x,y,r:5,solid:true,ore,hp,max:hp,snowy,basalt:high});
+      add({type:'rock',x,y,r:rockR(x,y),solid:true,ore,hp,max:hp,snowy,basalt:high});
     }else if(random()<(t===FOREST ? .8 : .26)){
       const kind=({[B.BLOSSOM]:'blossom',[B.AUTUMN]:'maple',[B.MARSH]:'willow',[B.FLOWER]:'oak',[B.MEADOW]:'birch'})[b]||'pine';
       add({type:'tree',x,y,r:4,solid:true,hp:4,max:4,v,kind,oak:kind!=='pine',snowy,ember:high,charred:high&&kind==='pine'});

@@ -8111,7 +8111,7 @@ function cineShot(k,who){
 globalThis.__cineShot=(k,who)=>!!cineShot(k,who);
 function childScene(lines,choices,done,age){
   releaseControls();paused=true;
-  const page={step:-1,line:0,age:age||7};
+  const page={step:-1,line:0,age:age||7};if(childBeat()?.asElias)page.when='Seven years earlier';
   forestScene(page,()=>{paused=overlayOpen();resetTiming();releaseControls();done(page.result)},()=>{},{id:'child',lines,choices,action:'Continue'},P.look.avatar);
 }
 function childEnter(){
@@ -8368,7 +8368,7 @@ function childTick(dt){
     const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
     if(!CH.seenIt&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=1.7;CH.glanceH=0;sfx('rustle');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
-    { const n=(b.cps||[]).filter(q=>q[1]*T>=P.y-8).length;if(n>CH.cpI){if(CH.cpI>0)chat('Elias',n===2?'(low) The stream. Half the road is behind us.':'(low) There. The door. No lamp on the post tonight. There will be, after this.');CH.cpI=n} }
+    { const n=(b.cps||[]).filter(q=>q[1]*T>=P.y-8).length;if(n>CH.cpI){if(CH.cpI>0){const line=n===2?'(low) The stream. Half the road is behind us.':'(low) There. The door. No lamp on the post tonight. There will be, after this.';if(n===2){sfx('bell');chat('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');setTimeout(()=>{if(childBeat()===b)chat('Elias',line)},3800)}else chat('Elias',line)}CH.cpI=n} }
     if(dist(h,P)<1.25*T){CH.caught=1.5;CH.glance=0;CH.decoy=null;sfx('hurt');buzz(60);releaseControls();return}
     const g=childGoalPx();if(dist(P,g)<g.r){sfx('quest');chat('','The door shuts behind you. Out in the trees, a hundred bells go quiet.','sys');childNext()}
     return;
