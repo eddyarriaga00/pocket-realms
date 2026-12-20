@@ -3,7 +3,7 @@ import {termChapters,termCast} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
-import {heroAge,heroIcon} from './eclipse/growth.js';
+import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES} from './eclipse/childhood.js';
@@ -5128,7 +5128,7 @@ const MENU = {
     const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
-      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · Age '+heroAge(P.stats.lostForest):''}</span><b>${inTale()?(P.inv.coin||0)+' mon':'$'+(P.inv.coin || 0)}</b></div>
+      <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · '+ageLabel(P.stats.lostForest,heroAge(P.stats.lostForest)):''}</span><b>${inTale()?(P.inv.coin||0)+' mon':'$'+(P.inv.coin || 0)}</b></div>
       <div class="stat-top"><div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar,heroAge(P.stats.lostForest))}" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + (inTale() ? '' : vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%')))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
@@ -7974,11 +7974,11 @@ function forestJournal(){
     f.step===1&&f.supperWalk==='back'?'The post stands on the east bank of the path.':
     f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
     f.step<2&&f.seen?.snare&&!f.seen.measure?'Tap the hare nearby to read its tracks.':
-    f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the pink arrow along the keeper’s road.';
+    f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the drifting lights along the keeper’s road.';
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
-  return '<article class="jnow"><small>Eclipse · Age '+f.age+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p><p>'+direction+'</p></article>'+
+  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()?'':'<p>'+direction+'</p>')+'</article>'+
     power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
@@ -7995,7 +7995,7 @@ function keepToForest(){
   else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
   if(time>wardNotice){
     wardNotice=time+4;
-    toast(city?'Stay inside the ward.':'The outer ward is sealed. Follow the pink arrow.',3200);
+    toast(city?'Stay inside the ward.':'The outer ward is sealed. Follow the drifting lights.',3200);
   }
 }
 function applyForestArrival(f){
@@ -8144,6 +8144,7 @@ function childEnter(){
   if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
   if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
   const b=CHILD[c.beat];
+  if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
   document.body.classList.toggle('quietHud',!!b&&c.beat<12); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */

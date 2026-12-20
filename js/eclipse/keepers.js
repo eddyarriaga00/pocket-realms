@@ -22,7 +22,7 @@ export function keeperNotes(f){
   const notes=[];
   if(f.iven?.won)notes.push('<h3>✧ Iven’s ward · '+(guardReady(f)?'Ready':'Spent')+'</h3><p>Blocks one monster hit. A perfect dodge restores it.</p>');
   else if(f.step>=9)notes.push('<h3>The last watch</h3><p>In the lining of Elias’s coat you find a rubbing of Iven’s seals.</p><button class="jbtn" data-memory="iven">Study the seals</button>');
-  else if(f.step<9)notes.push('<h3>Sir Iven · Optional</h3><p>Look east of the wayside lamp for the knight with a red plume. Read the three seals on his shield.</p>');
+  else if(f.step<9&&!(f.child&&!f.child.done))notes.push('<h3>Sir Iven · Optional</h3><p>Look east of the wayside lamp for the knight with a red plume. Read the three seals on his shield.</p>');
   if(f.quill?.won)notes.push('<h3>Quill · '+(courier(f)?'Flying':'Resting')+'</h3><p>Fetch monster remains within four tiles while on foot. Your dropped items stay where you put them.</p><button class="jbtn" data-courier>'+(courier(f)?'Let Quill rest':'Call Quill')+'</button>');
   else if(f.college)notes.push('<h3>The undelivered letter</h3><p>A small envelope is caught in your door. A tiny map is folded inside.</p><button class="jbtn" data-memory="quill">Follow Quill’s route</button>');
   else if(f.step>=9&&!f.done)notes.push('<h3>Quill · Optional</h3><p>Follow the west side of the street south from the washhouse. Look for an owl carrying a leather satchel.</p>');

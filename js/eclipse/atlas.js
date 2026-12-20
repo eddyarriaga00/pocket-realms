@@ -174,7 +174,7 @@ export function openSurvey(root,p,target,blocked,close,journal){
  const exit=root.querySelector('header button');
  card.querySelector('img').onerror=e=>{e.currentTarget.hidden=true};
  exit.onclick=close;root.querySelector('footer button').onclick=journal;
- root.querySelector('header small').textContent='ECLIPSE   /   AGE '+f.age;
+ root.querySelector('header small').textContent='ECLIPSE   /   '+(f.child&&!f.child.done&&f.child.ageNow?(f.child.el?'SEVEN YEARS EARLIER':'AGE '+f.child.ageNow):'AGE '+f.age);
  root.querySelector('h2').textContent=city?'The Arlen Ward':'The Lost Forest';
  const c=field.querySelector('canvas').getContext('2d');c.scale(2,2);
  const places=s.sites.slice(),id=visitor(f);

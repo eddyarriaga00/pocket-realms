@@ -80,7 +80,7 @@ export function objective(f){
 // explore the road never skips the night of the breach.
 export const chapterHours=[.631,.658,.044,.053,.085,.49,.31,.34,.46,.55,.18,.25,.32,.53,.19,.28,.51,.12,.27,.36,.41,.45];
 export const trail=[
-  {...point(439.5,210.5),title:'Find the wayside lamp',hint:'Follow the pink arrow through the Lost Forest.',action:'Follow the lamplight',lines:[
+  {...point(439.5,210.5),title:'Find the wayside lamp',hint:'Follow the drifting lights through the Lost Forest.',action:'Follow the lamplight',lines:[
     ['war','The road wars','Miners broke through to another world. The first war was against the monsters that climbed out. The second was over who could cross the last bridge to safety.'],
     ['crossing','The oath','After the wars, the road keepers swore to give every stranger shelter. The night you were born, your parents led a monster east. Elias Veyr carried you west.'],
     ['boots','Elias','“I buried your parents at the crossing. Your mother taught me to leave that light on. The lock is for the monsters. The lamp is for anyone running from them.”'],
