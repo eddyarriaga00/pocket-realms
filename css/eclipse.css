@@ -335,3 +335,17 @@ body.r3d.forestPath #hud #quest #storyHint{display:-webkit-box;-webkit-box-orien
   #forestScene[open]:not(.inWorld) > img:not([hidden]){grid-column:1;grid-row:1 / span 4}
   #forestScene[open]:not(.inWorld):has(> img:not([hidden])) > :not(img){grid-column:2}
 }
+
+/* 2.77.0 from screenshots on a real iPhone Duo (installed app reports about 669x951 / 951x669) */
+/* the title picture fills the whole screen instead of the 540px column the menu sits in */
+body.r3d #start.eclipse.on[data-page=landing]{background:linear-gradient(180deg,#07111c 0%,#07121fdd 14%,#07121f00 34%,transparent 52%,#07121dd9 71%,#080f15 86%),var(--title-art,url('../icons/eclipse/home.webp')) center 42% / cover no-repeat #080f15}
+#start.eclipse #landing{background:none}
+#start #titleGate{position:fixed}
+/* iOS can report a stale height after a rotation or unfold; never leave a strip of page showing under the menu or the game */
+body.r3d #start.on,#boot{height:max(var(--app-h,100%),100dvh)}
+html,body{height:max(var(--app-h,100%),100dvh)}
+/* the status column on the trailing edge only occupies the top corner; the action buttons at the bottom keep to the edge */
+body.r3d #btns{right:calc(min(var(--sr),20px) + 10px)}
+body.r3d.lefty #btns{right:auto;left:calc(min(var(--sl),20px) + 10px)}
+#start.eclipse[data-chapter=ward]{--title-art:url('../icons/eclipse/city.webp')}
+#start.eclipse[data-chapter=academy]{--title-art:url('../icons/eclipse/academy.webp')}

@@ -172,6 +172,8 @@ function resize() {
 // Keep the CSS viewport current while Safari animates its chrome. Resize
 // both backing stores together only when the viewport settles.
 let viewportTimer;
+/* iOS reports the old height for a moment after a rotation or an unfold: look again once it has settled */
+for (const ev of ['orientationchange', 'pageshow']) addEventListener(ev, () => { for (const ms of [250, 700, 1500]) setTimeout(() => dispatchEvent(new Event('resize')), ms); });
 addEventListener('resize', () => {
   clearTimeout(viewportTimer);
   if (!innerWidth || !innerHeight) return;
