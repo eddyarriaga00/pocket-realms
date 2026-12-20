@@ -86,13 +86,13 @@ export async function createR3D(G) {
   const scene = new T.Scene(); scene.fog = new T.Fog(0xc4e4f6, 26, 62);
   const camera = new T.PerspectiveCamera(48, 1, 0.3, 600);
   const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 1.4); scene.add(hemi);
-  const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(recovering ? 1024 : 2048);
+  const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; let shadowsLive = true; sun.shadow.mapSize.setScalar(recovering ? 1024 : 2048);
   { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, foliageTime = { value: 0 }, UP = { value: new T.Vector3() };
   let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
   // Never carry a temporary frame-rate dip into a future session.
-  const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.8,3]];
+  const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.7,3]];
   const recoveryTier = G.interrupted ? 4 : 0;
   let saving = G.saver, tier = 0, lvl = recoveryTier;
   // Actor detail is reversible without recreating the renderer or its textures.
@@ -101,8 +101,8 @@ export async function createR3D(G) {
   const lightActors = { range:26, skins:6, outline:5, shadow:9, detail:3.5, bird:12, pet:18, umbrellas:4 };
   let actors = lean ? lightActors : fullActors;
   [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
-  let upNeed = 5, lastUp = -1e9; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
-  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; if (k !== prK) { prK = k; resize(); } };
+  let upNeed = 5, lastUp = -1e9, warmHold = 0; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
+  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; warmHold = now + 1200; if (k !== prK) { prK = k; resize(); } };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, recovering), _sz = new T.Vector2();
   // Transient HDR, depth and bloom attachments are recreated by the next draw.
@@ -2468,7 +2468,7 @@ export async function createR3D(G) {
   }
   function inShot(x,y,height,radius,lift=0) {
     const X=x/TS,Z=y/TS,Y=gy(x,y),top=height+lift;
-    const reach=sun.castShadow ? top/Math.max(.12,sunDir.y) : 0;
+    const reach=shadowsLive ? top/Math.max(.12,sunDir.y) : 0;
     const dx=-sunDir.x*reach,dz=-sunDir.z*reach;
     actorBox.min.set(X-radius+Math.min(0,dx),Y-.5,Z-radius+Math.min(0,dz));
     actorBox.max.set(X+radius+Math.max(0,dx),Y+top+.5,Z+radius+Math.max(0,dz));
@@ -2705,9 +2705,43 @@ export async function createR3D(G) {
   const houseCast={Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
   // back at the red post and never walks through the post or the player.
+  /* The red post in the childhood chapters: a plain post with one notch for every year so far, and the cutting of the seventh. */
+  let markRig=null;
+  function markSetup(){ if(markRig)return markRig; const rule=clearing.getObjectByName('Twelve winters'); if(!rule)return null;
+    const g=new T.Group(); rule.updateWorldMatrix(true,false); rule.matrixWorld.decompose(g.position,g.quaternion,g.scale); scene.add(g);
+    const box=(x,y,z,w,h,d,col,a=0,par=g)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:col})); m.position.set(x,y,z); m.rotation.z=a; par.add(m); return m; };
+    box(0,.81,0,.186,1.46,.11,0x481e20); box(0,.86,.059,.167,1.35,.016,0xab2631);
+    for(const s of [-1,1])box(s*.084,.914,.067,.011,1.19,.017,0x8a6a3a);
+    for(const y of [.27,1.438,1.53])box(0,y,0,.214,.044,.166,0x8a6a3a);
+    box(0,1.59,.017,.107,.107,.107,0x8a6a3a,Math.PI/4);
+    const notches=[], NY=j=>.86-(6-j)*.062+(j>6?(j-6)*.02:0);
+    for(let j=0;j<12;j++){ const n=new T.Group(), w=j%3===2?.114:.077; box(-.073+w*.5,0,.075,w,.026,.008,0x2a1012,0,n); box(-.073+w*.5,.004,.081,w,.011,.008,0xe9e3d8,0,n); n.position.y=NY(j); g.add(n); notches.push(n); }
+    const thread=box(.02,(NY(5)+NY(6))/2,.09,.006,NY(6)-NY(5),.006,0xffffff); thread.visible=false;
+    const knife=new T.Group(); box(0,0,.075,.022,.004,.15,0xcfd6dc,0,knife); box(0,0,-.04,.026,.02,.09,0x2a2019,0,knife); knife.visible=false; scene.add(knife);
+    return markRig={g,rule,notches,thread,knife,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
+  api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
+  function markTick(c){ const on=!!c&&!c.asElias&&!G.indoor, r=on?markSetup():markRig; if(!r)return;
+    r.g.visible=on; r.rule.visible=!on; r.knife.visible=false; if(!on)return;
+    const M=c.mark; r.notches.forEach((n,j)=>{ n.visible=j<c.notches; });
+    /* the seventh sits level with the top of the child's head while it is being cut */
+    if(M){ const h=chars.get(G.P); if(h){ h.ch.bones['DEF-head'].updateWorldMatrix(true,false); const top=r.v[1].setFromMatrixPosition(h.ch.bones['DEF-head'].matrixWorld).y+.115*(c.scale||1); r.y7=(top-r.g.position.y)/r.g.scale.y; } }
+    /* every older notch sits below the newest by a year's growth, so the ladder always ends at the child's own height */
+    { const ti=M?6:Math.max(0,c.notches-1), H=(M||c.notches===7)&&r.y7?r.y7:1.1*(c.scale||1)/r.g.scale.y, sp=H*.07; r.sp=sp;
+      r.notches.forEach((n,j)=>{ n.position.y=H-(ti-j)*sp; }); r.thread.position.y=H-sp/2; r.thread.scale.y=sp/(r.NY(6)-r.NY(5)); }
+    r.thread.visible=!!M&&M.ph===3||(!M&&c.notches>=7&&!!r.y7&&false);
+    if(!M)return; const e=chars.get(elias); if(!e)return;
+    const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+    const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion), n7=r.v[1].set(-.02,r.notches[6].position.y,.1).applyMatrix4(r.g.matrixWorld), tg=r.v[2].copy(n7);
+    const w=M.ph===0?sm(1.6,2.5,M.t):M.ph===1?1:M.ph===2?1-sm(1.5,2.2,M.t):M.ph===3?sm(.2,.8,M.t)*(1-sm(1.9,2.5,M.t)):0;
+    const lift=M.ph<=1?(1-M.k)*.3+(M.ph===1&&!M.held?Math.sin(performance.now()*.0022)*.008:0):0, push=M.ph===2?sm(0,.12,M.t)*.03:0;
+    tg.y+=lift; tg.addScaledVector(f,.13-push); if(M.ph===3){ tg.y-=sm(.2,1.6,M.t)*r.sp*r.g.scale.y; }
+    e.ch.root.updateWorldMatrix(true,true); const q=e.ch.root.getWorldQuaternion(barTurn);
+    reach(e.ch,'R',tg,w,barPole.set(-.6,-.5,-.3).applyQuaternion(q)); fist(e.ch,'R',.9);
+    if(M.ph<3){ const hand=e.ch.bones['DEF-handR']; hand.updateWorldMatrix(true,false); r.knife.position.setFromMatrixPosition(hand.matrixWorld); r.knife.visible=w>.3; r.knife.lookAt(n7.x,r.knife.position.y,n7.z); r.knife.scale.setScalar(1.1); } }
   let keeperZ=202.2,walkingChapter,lampHand;
   function chapterCast(P,dt,t){
     lampHand=null;
+    if(!G.child&&markRig)markTick(null);
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
     if(G.studio){ /* staged stills: every actor is placed by name */
@@ -2720,6 +2754,7 @@ export async function createR3D(G) {
       const c=G.child;
       if(c.elias&&!c.asElias&&!G.indoor){const x=c.elias.x*TS,y=c.elias.y*TS;
         person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+      markTick(c);
       return;
     }
     if(G.indoor){
@@ -3503,6 +3538,23 @@ export async function createR3D(G) {
   // First-use shader status queries can stall mobile WebGL for hundreds
   // of milliseconds. Start linking after the opening lights, camera and
   // actors have their final transforms, while the load screen owns input.
+  /* Background shader warm-up. Every material is linked ahead of its first draw, a few per tick, in each of the three states the
+     quality governor can put the renderer in (effects on, effects off, effects and shadows off). Without this a quality step, or a prop
+     that appears for the first time, links its programs inside a frame and the game freezes for that long. */
+  const warmSeen=new Set(), warmQ=[], warmView=new T.Group(); let warmAt=0, warmScanAt=0;
+  function warmScan(){ scene.traverse(o=>{ if(!(o.isMesh||o.isSprite||o.isLine||o.isPoints)||!o.material||!o.geometry&&!o.isSprite)return; const ms=Array.isArray(o.material)?o.material:[o.material]; let k='';
+      for(const m of ms)if(m)k+=m.uuid+m.version; k+=(o.isSkinnedMesh?'s':'')+(o.isInstancedMesh?'i':'')+(o.receiveShadow?'r':'')+(o.morphTargetInfluences?'m':'')+(o.geometry&&o.geometry.attributes&&o.geometry.attributes.color?'c':'');
+      if(warmSeen.has(k))return; warmSeen.add(k); warmQ.push(o); }); }
+  globalThis.__warmLeft=()=>warmQ.length;
+  /* Props that are built but not yet shown (a jar, a knife, a lantern) get their shaders linked a few at a time in the
+     background, so the frame they first appear in does not hitch. */
+  function warmStep(now){ if(now<warmAt||compiling||!G.started||document.hidden||R.getContext().isContextLost())return; warmAt=now+120;
+    if(!warmQ.length){ if(now>warmScanAt){ warmScanAt=now+5000; warmScan(); } return; }
+    const batch=warmQ.splice(0,globalThis.__warmN||5).filter(o=>{ let a=o; while(a.parent)a=a.parent; return a===scene; }); if(!batch.length)return;
+    const prevT=R.getRenderTarget(); warmView.children=batch;
+    const hid=batch.filter(o=>!o.visible); for(const o of hid)o.visible=true;
+    try{ R.setRenderTarget(post&&post.on?post.main:null); R.compile(warmView,camera,scene); }catch(e){ warmQ.length=0; warmScanAt=1e18; }
+    for(const o of hid)o.visible=false; R.setRenderTarget(prevT); warmView.children=[]; }
   function warmOpening(subject=scene){
     if(!R.compileAsync){preparedForest=true;return}
     const previous=R.getRenderTarget();
@@ -3619,7 +3671,7 @@ export async function createR3D(G) {
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R;
   api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
-  api.perf = () => ({ ...infoLast, lean, actorRange: actors.range, skinBudget: actors.skins, recoveryTier, sun: sun.parent===scene, shadows: sun.castShadow, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
+  api.perf = () => ({ ...infoLast, lean, actorRange: actors.range, skinBudget: actors.skins, recoveryTier, sun: sun.parent===scene, shadows: shadowsLive, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
@@ -3652,7 +3704,7 @@ export async function createR3D(G) {
   const shadowRight = new T.Vector3(), shadowUp = new T.Vector3(), shadowMove = new T.Vector3();
   function followSun() {
     const target = sun.target.position;
-    if (sun.castShadow && (R.shadowMap.autoUpdate || R.shadowMap.needsUpdate)) {
+    if (shadowsLive && (R.shadowMap.autoUpdate || R.shadowMap.needsUpdate)) {
       // Snap travel in the light's image plane. Use the previous center as
       // origin so rotation of the sun doesn't sweep a distant grid over town.
       const sh = sun.shadow, camera = sh.camera;
@@ -3665,7 +3717,7 @@ export async function createR3D(G) {
       target.set(tgt.x,0,tgt.z)
         .addScaledVector(shadowRight,Math.round(x/width)*width-x)
         .addScaledVector(shadowUp,Math.round(y/height)*height-y);
-    } else if (!sun.castShadow) {
+    } else if (!shadowsLive) {
       target.set(tgt.x,0,tgt.z);
     }
     sun.position.copy(target).addScaledVector(sunDir,60);
@@ -3893,26 +3945,21 @@ export async function createR3D(G) {
       resize();
     }
     if (!saving && G.started && !cineRes && !G.streetPaused && now - (startedAt ||= now) > 2500) {
-      if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
+      if (raw > (globalThis.__govCap || 0.25) || now < warmHold) { /* one long frame is a hitch (a shader link, a tab switch), not a slow device: it must not cost a quality step */ }
+      else if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
       else { slowT = Math.max(0, slowT - raw); fastT = raw < 0.02 && G.started && !cineRes ? fastT + raw : 0; }
       if (slowT > 1.5 && lvl < STEPS.length - 1) perfStep(1);
       else if (fastT > upNeed && lvl > recoveryTier) perfStep(-1);
     }
-    if (post && !postForce) {
-      if (post.on && tier >= 1) post.release();
-      post.on = tier < 1;
-    }
+    warmStep(now);
+    if (post) post.setLite(tier >= 1 && !postForce);
+    /* Lowest tier: the shadow pass stops and the shadows fade out through their strength. The light keeps its shadow
+       slot, so no material is rebuilt and the step costs nothing. */
     const castShadows = tier < 3;
-    if (sun.castShadow !== castShadows) {
-      sun.castShadow = castShadows;
-      if (!castShadows && sun.shadow.map) {
-        sun.shadow.map.dispose();
-        sun.shadow.map = null;
-      }
-    }
+    shadowsLive = castShadows; sun.shadow.intensity = castShadows ? 1 : 0;
     const shadowInterval = tier >= 2 ? 3 : 1;
     R.shadowMap.autoUpdate = shadowInterval === 1;
-    if (shadowInterval > 1) R.shadowMap.needsUpdate = castShadows && (!sun.shadow.map || frame % shadowInterval === 0);
+    if (shadowInterval > 1) R.shadowMap.needsUpdate = !sun.shadow.map || (castShadows && frame % shadowInterval === 0);
     // Existing floor changes are atomic to the gameplay loop.
     if (G.world !== world) {
       const work=build();
@@ -4199,8 +4246,8 @@ export async function createR3D(G) {
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     updateShadowHull();
-    cityW?.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
-    sigFx?.body.selectVisible(viewFrustum,sun.castShadow,shadowHull,hullCount);
+    cityW?.selectVisible(viewFrustum,shadowsLive,shadowHull,hullCount);
+    sigFx?.body.selectVisible(viewFrustum,shadowsLive,shadowHull,hullCount);
     // The horizon is scenery. Keep its original angular size and sea level
     // even at the edges of the expanded map, clear of playable streets.
     if (farMesh?.visible) {

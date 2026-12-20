@@ -758,9 +758,11 @@ const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the scr
 function stickSize() { R = Math.round(43 * (SET.stickSz || 100) / 100); pad.style.setProperty('--R', R + 'px'); padKey = ''; }
 function placePad(x, y) { pad.style.left = x + 'px'; pad.style.top = y + 'px'; }
 function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`; }
+const VIEW = { w: 0, h: 0 }; for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => { VIEW.w = 0; });
 function padTick() { // the resting hint, and the sprint glow while you run
   if (stick.id !== null) { pad.classList.toggle('run', (P.sprintK || 0) > 0.5); return; }
-  const show = touchUI && (SET.stickOp ?? 100) > 0 && !buildOn && !P.dead, x = SET.lefty ? innerWidth - R - 44 : R + 44, y = innerHeight - R - Math.min(150, innerHeight * 0.16), key = `${show}|${x}|${y}`;
+  if (!VIEW.w) { VIEW.w = innerWidth; VIEW.h = innerHeight; } /* read once per resize: reading the window size every frame forces a layout */
+  const show = touchUI && (SET.stickOp ?? 100) > 0 && !buildOn && !P.dead, x = SET.lefty ? VIEW.w - R - 44 : R + 44, y = VIEW.h - R - Math.min(150, VIEW.h * 0.16), key = `${show}|${x}|${y}`;
   if (key === padKey) return; padKey = key; pad.classList.toggle('idle', show); if (show) { placePad(x, y); knobAt(0, 0); }
 }
 addEventListener('touchstart', e => {
@@ -5691,7 +5693,7 @@ function update(dt) {
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
-    let [ix, iy] = CH.catch ? [0, 0] : moveIn(); /* the catch is a cutscene: the stick does not turn or move him */ if (CH.catch) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
+    let [ix, iy] = CH.catch || CH.mark ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
@@ -7057,8 +7059,9 @@ const EATS = initEats({ P, sfx, toast, float, burst, save, onOpen: () => { close
 const TAGS = initTags({ P, T, N, world: () => world, floor: () => FLOOR, solid: solidTile, sfx, toast, burst, float, give, glass: n => earnGlass(n), save, feats: () => checkFeats() });
 const STUNT = initStunts({ clear: (r, fx, fy) => { for (let d = -6; d <= 24; d += 2) nearObjects((r.x + fx * d) * T, (r.y + fy * d) * T, 2.4 * T, o => { if (o.type === 'car' && !o.mine && !o.gone) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }); },
   P, T, N, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t) });
+const TTR_READY = {};
 const TTR = initTrials({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, T, N, sfx, toast, banner, burst, float, gainXP, save, world: () => world, floor: () => FLOOR, blocked: (x, y, r) => blocked(x, y, r), solid: t => solidTile(t), now: () => time,
-  ready: () => !!(r3 && r3.bldgH && world.objects.some(o => o.model && o.rect && r3.bldgH(o))), drafts: () => SHARDS.drafts(), busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : WANTED.stars > 0 ? 'Lose the police first.' : null,
+  ready: () => { const now = performance.now(); if (now > (TTR_READY.at || 0) || TTR_READY.w !== world) { TTR_READY.at = now + 2000; TTR_READY.w = world; TTR_READY.v = !!(r3 && r3.bldgH && world.objects.some(o => o.model && o.rect && r3.bldgH(o))); } return TTR_READY.v; }, /* asked every frame; the answer changes only as buildings stream in */ drafts: () => SHARDS.drafts(), busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : WANTED.stars > 0 ? 'Lose the police first.' : null,
   buildings: cityRoofs, heightOf: buildingHeight });
 // the time-trial clock along the top of the screen
 let ttEl = null, ttKey = '';
@@ -8182,13 +8185,36 @@ function childUse(){
   const tell=()=>childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,childNext,b.age);else childNext()},b.age);
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
-    childScene(b.pre,null,()=>{releaseControls();paused=true;CHILD_GAMES[b.mid]({sfx},()=>{paused=overlayOpen();resetTiming();releaseControls();tell()})},b.age);
+    childScene(b.pre,null,()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CHILD_GAMES[b.mid]({sfx},()=>{paused=overlayOpen();resetTiming();releaseControls();tell()})},b.age);
   }else if(b.lines)tell();
   else childNext();
+}
+/* The seventh mark, played in the world: Elias walks over, the child holds still while the knife comes level, the notch is cut in the red post. */
+function markStart(done){
+  const mp=r3&&r3.markPost&&r3.markPost();if(!mp||!CH.el)return false;
+  const sc=CHILD_SCALE[7]||1,a=Math.atan2(mp.fy,mp.fx),sx=-mp.fy,sy=mp.fx;
+  P.x=(mp.x+mp.fx*.17*sc)*T;P.y=(mp.y+mp.fy*.17*sc)*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
+  const btn=document.createElement('button');btn.id='markHold';btn.type='button';btn.textContent='Hold still';btn.hidden=true;document.body.appendChild(btn);
+  const m=CH.mark={ph:0,t:0,k:0,held:0,slips:0,done,a,px:P.x,py:P.y,mp,ex0:CH.el.x,ey0:CH.el.y,ex:mp.x+mp.fx*.3+sx*.42,ey:mp.y+mp.fy*.3+sy*.42,btn};
+  const down=e=>{e.preventDefault();if(m.ph!==1)return;m.held=1;sfx('rustle')};
+  const up=()=>{if(!m.held||m.ph!==1)return;m.held=0;if(m.k>.15&&m.k<1){m.slips++;sfx('deny');chat('Elias',['You moved. Again. A crooked mark is a lie that lasts a year.','Still. Like a heron. You have watched herons.','Breathe out, then hold. That is all an archer does, too.'][Math.min(2,m.slips-1)])}};
+  btn.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);m.off=()=>{removeEventListener('pointerup',up);removeEventListener('pointercancel',up);btn.remove()};
+  paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
+  chat('Elias','Heels to the wood. Chin level. Hold still until the knife is level with the top of your head.');return true;
+}
+function markTick(dt){
+  const m=CH.mark,c=P.stats.lostForest.child;m.t+=dt;
+  P.x=m.px;P.y=m.py;P.moving=false;P.angle=m.a+(m.ph===1&&!m.held?Math.sin(time*3.3)*.17:0);P.face=faceAngle(m.a);
+  if(m.ph===0){const u=Math.min(1,m.t/2.1),e=u*u*(3-2*u);CH.el.x=m.ex0+(m.ex-m.ex0)*e;CH.el.y=m.ey0+(m.ey-m.ey0)*e;if(m.t>=2.5){m.ph=1;m.t=0;m.btn.hidden=false}}
+  else if(m.ph===1){if(m.held)m.k+=dt/2.4;else m.k=Math.max(0,m.k-dt*1.4);
+    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;sfx('chop');buzz(25);shake(.14);hitStop=Math.max(hitStop,.06);burst(m.mp.x*T,m.mp.y*T-14,'#e9d9b8',10,60,.5,-40);chat('Elias','“Seven.” He blows the dust out of the cut.')}}
+  else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','Last year to this year. Look.')}}
+  else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
 function childTick(dt){
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
+  if(CH.mark){markTick(dt);return}
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.look){ /* points of interest: a slow pulse on the ground, and a prompt when you stand by one */
@@ -8518,6 +8544,11 @@ const G3 = {
     }
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
+    if(CH.mark){const m=CH.mark,fx=m.mp.fx,fy=m.mp.fy,sx=-fy,sy=fx,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.px/T,hy=m.py/T;
+      if(m.ph===0)return {id:'markA',at:{x:hx+sx*.3,y:hy+sy*.3},yaw:sh(.97,-.22),dist:3.0-Math.min(m.t,2.5)*.22,pitch:.13,y:.75};
+      if(m.ph===1)return {id:'markB',at:{x:hx+fx*.25+sx*.15,y:hy+fy*.25+sy*.15},yaw:sh(.5,-.9),dist:2.0-m.k*.4,pitch:.09,y:.95};
+      if(m.ph===2)return {id:'markC',at:{x:hx+sx*.1,y:hy+sy*.1},yaw:sh(.8,-.6)+m.t*.05,dist:1.2,pitch:.08,y:1.05};
+      return {id:'markD',at:{x:hx+sx*.15,y:hy+sy*.15},yaw:sh(.9,-.42),dist:1.7+m.t*.12,pitch:.1,y:.95}}
     if(CH.catch){const k=CH.catch,dx=Math.cos(k.a),dy=Math.sin(k.a),sh=(f,p)=>Math.atan2(dx*f-dy*p,dy*f+dx*p);
       /* three cuts: over the shoulder as the lid comes off, low in the grass for the pounce, close on the face and the jar */
       if(k.t<.88)return {id:'catchA',at:{x:(k.tx+dx*5)/T,y:(k.ty+dy*5)/T},yaw:sh(-.55,.85),dist:1.75-k.t*.25,pitch:.2,y:.5,low:1};
@@ -8528,7 +8559,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

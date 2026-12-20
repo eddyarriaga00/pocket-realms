@@ -356,3 +356,9 @@ body.catching #hud,body.catching #ui,body.catching #quest,body.catching #banner,
 body.catching #subs{bottom:calc(var(--sb,0px) + 12vh)!important;top:auto!important}
 @media (orientation:landscape) and (max-height:480px){body.catching #subs{left:22%!important;bottom:calc(var(--sb,0px) + 13vh)!important}}
 body.catching #siteBanner{opacity:0!important}
+
+/* 2.83.0 the seventh mark in the world: one plain button under the picture */
+#markHold{position:fixed;left:50%;bottom:calc(var(--sb,0px) + 15vh);transform:translateX(-50%);z-index:30;min-width:190px;padding:15px 28px;border:1px solid #e9e3d8;border-radius:0;background:rgba(10,9,14,.72);color:#e9e3d8;font:600 15px/1 Cinzel,serif;letter-spacing:.18em;text-transform:uppercase;touch-action:none;user-select:none;-webkit-user-select:none}
+#markHold:active{background:#e9e3d8;color:#0c0b10}#markHold[hidden]{display:none}
+body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!important}
+@media (orientation:landscape) and (max-height:480px){#markHold{bottom:calc(var(--sb,0px) + 13vh);padding:11px 22px}body.marking #subs{left:22%!important;bottom:calc(var(--sb,0px) + 30vh)!important}}

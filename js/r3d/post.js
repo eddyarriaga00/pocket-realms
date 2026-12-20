@@ -80,12 +80,17 @@ export function createPost(R, lean) {
   const quad = new T.Mesh(tri, mBright); quad.frustumCulled = false;
   const pass = (m, src, dst, extra) => { quad.material = m; U.t.value = src.texture; U.px.value.set(1 / src.width, 1 / src.height); if (extra) U.b.value = extra.texture; R.setRenderTarget(dst); R.render(quad, cam); };
   let W = 0, Hh = 0;
-  return { U, main, on: true,
+  return { U, main, on: true, lite: false,
     release() { for (const target of [main, ...down, ...up]) target.dispose(); },
+    /* The light finish for a device that is struggling: the glow chain and the sharpening are skipped, but the scene is
+       still drawn into the same buffer and graded by the same last pass. Nothing about the world's materials changes,
+       so stepping quality down no longer relinks every shader (that was a freeze of seconds). */
+    setLite(v) { if (v === this.lite) return; this.lite = v; if (v) for (const target of [...down, ...up]) target.dispose(); },
     setSize(w, h) { if (w === W && h === Hh) return; W = w; Hh = h; U.asp.value = w / h; main.setSize(w, h); let a = w, b = h; for (let i = 0; i < LV; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); up[i]?.setSize(a, b); } },
     render(scene, camera) {
       R.setRenderTarget(main); R.render(scene, camera);
       const sa = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
+      if (this.lite) { const k0 = U.k.value, s0 = U.sh.value; U.k.value = 0; U.sh.value = 0; quad.material = mFinal; U.t.value = main.texture; U.b.value = main.texture; U.px.value.set(1 / main.width, 1 / main.height); R.setRenderTarget(null); R.render(quad, cam); U.k.value = k0; U.sh.value = s0; R.shadowMap.autoUpdate = sa; return; }
       pass(mBright, main, down[0]); for (let i = 1; i < LV; i++) pass(mDown, down[i - 1], down[i]);
       let src = down[LV - 1]; for (let i = LV - 2; i >= 0; i--) { pass(mUp, src, up[i], down[i]); src = up[i]; }
       quad.material = mFinal; U.t.value = main.texture; U.px.value.set(1 / main.width, 1 / main.height); U.b.value = up[0].texture; R.setRenderTarget(null); R.render(quad, cam); R.shadowMap.autoUpdate = sa;
