@@ -41,7 +41,7 @@ export function forestHit(x,y,r,city=false,chapter){
   if(city&&onPractical(chapter)&&Math.abs(x-lastCart.x)<lastCart.w+r&&
      Math.abs(y-lastCart.z)<lastCart.d+r)return true;
   for(const [name,u,v,w,h] of city?borough:landmarks){
-    if(Math.abs(x-u)<w+r && Math.abs(y-v)<h+r)return true;
+    if(Math.abs(x-(name==='oath'?u+2.75:u))<w+r && Math.abs(y-v)<h+r)return true; /* the sword stone stands beside the road, east of the banner posts; the road between the posts is clear */
     if(name==='oath'&&Math.abs(Math.abs(x-u)-1.3)<.07+r&&Math.abs(y-v)<.07+r)return true;
   }
   return false;
@@ -91,7 +91,7 @@ export const trail=[
     ['measure','Elias','“If the bell rings, take the north window. Run to the birches.” You asked him what to do if you were outside. He laughed. “Stay there.”'],
     ['spoon','The first toll','The bell rings in your hand. It only rings when the ground begins to open. You tie it to your belt. Up the path, every dish in the cottage breaks at once.']
   ]},
-  {...point(440.5,216.5),title:'Find the buried sword',hint:'Go back past the lamp to the red banners.',action:'Search for the sword',lines:[
+  {...point(441.9,216.5),title:'Find the buried sword',hint:'Go back past the lamp to the red banners.',action:'Search for the sword',lines:[
     ['breach','Beneath the cottage','The floor has opened. Elias stands knee-deep in darkness, holding the two edges of the breach together. One strand of it reaches for your shadow.'],
     ['knot','Elias','“It’s come for you. Run for the red banners. My sword is buried there. If anything follows, cut the part that touches the ground.”'],
     ['escape','A promise to Elias','His hands are shaking. You have time to say one thing.'],

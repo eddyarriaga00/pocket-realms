@@ -4,7 +4,7 @@ export const stations={
   still:[437.8,203.3,.81,.4], spring:[443.4,213.2,.96,.96],
   resin:[437.6,215.8,.7,.7], chimes:[443.1,218.6,.88,.22], loom:[437.8,208,.72,.43]
 };
-const sites={...stations, home:[440.5,201.9], lamp:[439.5,210.5], sword:[440.5,216.5], post:[441.9,206]};
+const sites={...stations, home:[440.5,201.9], lamp:[439.5,210.5], sword:[441.9,216.5], post:[441.9,206]};
 const note=['Amber','Ice','Violet'];
 const fibre=['Over','Under'];
 const mix=['Root','Water','Heat'];

@@ -4376,7 +4376,7 @@ export async function createR3D(G) {
         }
         if(obj.userData.blade){
           obj.userData.blade.visible=chapter.step<3;
-          if(obj.visible&&obj.userData.blade.visible)lightAt(obj.position.x,obj.position.y+1.93,obj.position.z+.58,'#9be3ff',1.06*nightK,4);
+          if(obj.visible&&obj.userData.blade.visible)lightAt(obj.position.x+(obj.userData.stoneDx||0),obj.position.y+1.93,obj.position.z+.58,'#9be3ff',1.06*nightK,4);
         }
         if(obj.visible && obj.userData.ripple){
           const phase=G.gentle?.48:(t*.49)%1;

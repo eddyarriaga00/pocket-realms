@@ -1219,6 +1219,17 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     }
     if(name==='oath'){
       scene.userData.blade=scene.getObjectByName('EliasBlade');
+      { /* the stone and the blade were modelled in the middle of the gate. Stand them beside the road instead: only the two banner posts stay where they were */
+        const DX=2.75,DY=terrain((x+DX)*16,z*16)-terrain(x*16,z*16);
+        scene.userData.stoneDx=DX;
+        scene.traverse(m=>{
+          if(!m.isMesh||/Pennant/.test(m.name)||/Pennant/.test(m.parent?.name||''))return;
+          let b=m,blade=false;while(b){if(b.name==='EliasBlade'){blade=true;break}b=b.parent}
+          const g=m.geometry=m.geometry.clone(),p=g.attributes.position;
+          for(let i=0;i<p.count;i++)if(blade||Math.abs(p.getX(i))<.95){p.setX(i,p.getX(i)+DX);p.setY(i,p.getY(i)+DY)}
+          p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
+        });
+      }
       dressPennants(scene);
     }
     if(name==='college'){
