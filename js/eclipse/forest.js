@@ -227,6 +227,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   function advance(){
     if(++state.line<part.lines.length){save();draw();return;}
     delete state.line;
+    document.body.classList.remove('cinePage','cineLive');
     d.close();d.remove();finish();
   }
   function draw(){
@@ -293,6 +294,16 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(state.step===18&&state.line===2)line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
     if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
     if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
+    /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
+       camera goes there; elsewhere the painting itself drifts and cuts. */
+    const cine=!closeup&&!d.classList.contains('openingPlate');
+    d.classList.toggle('cine',cine);
+    if(cine){
+      const live=!!globalThis.__cineShot?.(image,title);
+      d.dataset.shot=live?image:'';d.dataset.kb=String(state.line%4);
+      d.classList.toggle('live',live);
+      document.body.classList.add('cinePage');document.body.classList.toggle('cineLive',live);
+    }
     const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'||image==='north-window'?'.svg':'.webp');
     if((picture.dataset.want||picture.getAttribute('src'))!==src){
       picture.alt=image==='north-window'?'Three arrows trace the red cord from the cottage window to a lamp between birches. Two strokes at each end.':
@@ -367,6 +378,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.scrollTop=0;
     el('button').focus({preventScroll:true});
   }
+  d.addEventListener('click',e=>{if(d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();

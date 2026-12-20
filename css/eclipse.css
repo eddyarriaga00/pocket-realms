@@ -375,3 +375,30 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 @keyframes fmEmber{0%{fill:#ff8a4a;r:6px}35%{fill:#ff6a3a;r:5px}100%{fill:#1c120e;r:3.4px}}
 @keyframes fmSmoke{0%{opacity:0;stroke-dasharray:0 200}25%{opacity:.7}100%{opacity:0;stroke-dasharray:200 0}}
 @media (prefers-reduced-motion:reduce){.fm .fm-b.burnt .hd{animation:none;fill:#1c120e}.fm .fm-b.burnt .smoke{animation:none}}
+
+/* story pages as cutscenes */
+#forestScene.cine[open]{position:fixed;inset:0;left:0!important;right:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:#050508;display:flex!important;flex-direction:column;justify-content:flex-end;overflow:hidden;grid-template-columns:none!important}
+#forestScene.cine.live[open]{background:transparent}
+#forestScene.cine::backdrop{background:transparent}
+#forestScene.cine>img:not(.speaker){position:absolute;inset:0;z-index:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-height:0!important;object-fit:cover;border:0!important;border-radius:0!important;margin:0!important;-webkit-mask-image:none!important;mask-image:none!important;filter:saturate(.7) contrast(1.08) brightness(.82)!important;animation:cineKB0 18s ease-in-out infinite alternate;will-change:transform}
+#forestScene.cine[data-kb="1"]>img:not(.speaker){animation-name:cineKB1}#forestScene.cine[data-kb="2"]>img:not(.speaker){animation-name:cineKB2}#forestScene.cine[data-kb="3"]>img:not(.speaker){animation-name:cineKB3}
+#forestScene.cine.live>img:not(.speaker){display:none!important}
+@keyframes cineKB0{from{transform:scale(1.08) translate(-1.5%,1%)}to{transform:scale(1.22) translate(2%,-2%)}}
+@keyframes cineKB1{from{transform:scale(1.24) translate(2.5%,-1.5%)}to{transform:scale(1.08) translate(-1.5%,1.5%)}}
+@keyframes cineKB2{from{transform:scale(1.1) translate(2%,2%)}to{transform:scale(1.24) translate(-2.5%,-1%)}}
+@keyframes cineKB3{from{transform:scale(1.22) translate(-2%,-2%)}to{transform:scale(1.1) translate(1.5%,2%)}}
+#forestScene.cine::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st,0px) + 7vh);background:#050508;z-index:2}
+#forestScene.cine header{position:fixed;z-index:3;top:calc(var(--st,0px) + 7vh + 12px);left:7vw;right:7vw;margin:0;text-shadow:0 1px 4px #000}
+#forestScene.cine article{position:relative;z-index:3;grid-column:auto!important;margin:0!important;padding:16vh 7vw 14px!important;background:linear-gradient(180deg,rgba(5,5,8,0),rgba(5,5,8,.8) 46%,rgba(5,5,8,.97));text-align:center;animation:cineIn .5s ease-out}
+#forestScene.cine h2{font:600 12px/1.3 Cinzel,Georgia,serif!important;letter-spacing:.24em;text-transform:uppercase;color:#d98ab8;margin:0 0 7px!important}
+#forestScene.cine p{font:400 clamp(17px,4.6vw,21px)/1.42 'EB Garamond',Georgia,serif!important;color:#efe9df;text-shadow:0 1px 3px #000;max-width:34em;margin:0 auto!important}
+#forestScene.cine .speaker,#forestScene.cine .chronicle{display:none!important}
+#forestScene.cine footer{position:relative;z-index:4;grid-column:auto!important;margin:0!important;padding:4px 7vw calc(var(--sb,0px) + 3vh)!important;background:rgba(5,5,8,.97);display:flex;flex-direction:column;gap:8px}
+#forestScene.cine:not(.choice) footer button{align-self:flex-end;width:auto;background:none!important;border:0!important;box-shadow:none!important;font:500 11px Cinzel,Georgia,serif!important;letter-spacing:.26em;color:#a8a29b!important;padding:10px 2px!important;animation:cinePulse 2.4s ease-in-out infinite}
+#forestScene.cine:not(.choice) footer button::after{content:"  \25B8"}
+#forestScene.cine.choice footer button{width:100%}#forestScene.cine:not(.choice) footer button:focus,#forestScene.cine:not(.choice) footer button:focus-visible{outline:none!important}
+@keyframes cineIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes cinePulse{0%,100%{opacity:.55}50%{opacity:1}}
+body.cinePage #hud,body.cinePage #ui,body.cinePage #quest,body.cinePage #banner,body.cinePage .float,body.cinePage #subs,body.cinePage #siteBanner{opacity:0!important;pointer-events:none!important}
+@media (orientation:landscape) and (max-height:480px){#forestScene.cine article{padding:8vh 14vw 8px!important}#forestScene.cine p{font-size:16px!important;line-height:1.3!important}#forestScene.cine footer{padding:2px 14vw calc(var(--sb,0px) + 2vh)!important}#forestScene.cine.choice footer{flex-direction:row;flex-wrap:wrap}#forestScene.cine.choice footer button{width:auto;flex:1 1 40%}}
+@media (prefers-reduced-motion:reduce){#forestScene.cine>img:not(.speaker),#forestScene.cine article,#forestScene.cine footer button{animation:none!important}}

@@ -8,12 +8,12 @@ export const CHILD_BOUNDS=[428,132,481,312];
 const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
-  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,248.5],elias:[442.5,206.6]},
+  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
   {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'There is a loud one somewhere in the long grass. Creep up on it: push the stick only a little. It goes quiet when it hears you, and jumps if you keep coming.',r:1.25,pts:[
-    [439.6,247.2,'Got it. It rings once against the glass like a thrown seed, then sits and saws. You hold the jar to your ear.'],
-    [435.2,246.3,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
-    [437.2,243.6,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
+    [443.6,251.4,'Got it. It rings once against the glass like a thrown seed, then sits and saws. You hold the jar to your ear.'],
+    [431.4,246.2,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
+    [438.4,238.4,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'The light is going. Follow the logging road north, over the bridge and past the red banners. Elias waits at the red post.',
     say:[[1.5,'(calling, far up the road) The light is going! Home, and heels against the post!']],
