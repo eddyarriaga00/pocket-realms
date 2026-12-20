@@ -8102,7 +8102,7 @@ function cineShot(k,who){
     if(k==='bell'||k==='boots'||k==='mother')return {at:{x:X+4.4,y:Y+3.95},yaw:k==='bell'?.3:-.22,dist:k==='bell'?2.5:2.9,pitch:.2,y:1.25,push:.025,orbit:.008};
     return {at:{x:X+4.2,y:Y+4.7},yaw:.2,dist:4.2,pitch:.42,y:.5,push:.04,orbit:-.006};
   }
-  if(!r3||FLOOR!==1||ROOM.inside||HOME.inside||!P.stats.lostForest?.campaign||(childBeat()?.asElias&&!/^(parents|handover|graves)$/.test(k)))return null;
+  if(!r3||FLOOR!==1||ROOM.inside||HOME.inside||!P.stats.lostForest?.campaign||(childBeat()?.asElias&&!/^(parents|handover|graves|mum|dad)$/.test(k)))return null;
   const hx=P.x/T,hy=P.y/T,lp=r3.lampPos&&r3.lampPos(),mp=r3.markPost&&r3.markPost(),D=[440.5,203.3];let s=null;
   if(k==='door'||k==='home')s={at:{x:D[0],y:D[1]+.4},yaw:.28,dist:4.4,pitch:.12,y:1.5,push:.04};
   else if(k==='kitchen'||k==='tin'||k==='supper'||k==='tea'||k==='table')s={at:{x:D[0]-1.25,y:D[1]-.1},yaw:.12,dist:3.1,pitch:.05,y:1.7,push:.035,orbit:.006};
@@ -8111,6 +8111,7 @@ function cineShot(k,who){
   else if(k==='far'&&lp)s={at:{x:lp.x+.8,y:lp.y+4.5},yaw:Math.PI-.12,dist:5.2,pitch:.13,y:1.3,push:.05,orbit:0};
   else if((k==='measure'||k==='tall'||k==='notches')&&mp)s={at:{x:mp.x,y:mp.y},yaw:Math.atan2(mp.fx,mp.fy)+.6,dist:2.2,pitch:.08,y:1.25,push:.02,orbit:-.012};
   else if(k==='parents'&&CH.par){const a=CH.par[0],b2=CH.par[1]||a,mx=(a.x+b2.x)/2,my=(a.y+b2.y)/2;s={at:{x:mx,y:my-.35},yaw:Math.PI+.22,dist:3.7,pitch:.05,y:1.4,push:.03,orbit:.01}}
+  else if((k==='mum'||k==='dad')&&CH.par){const a=CH.par[k==='dad'&&CH.par[1]?1:0],ya=Math.atan2(hx-a.x,hy-a.y);s={at:{x:a.x,y:a.y},yaw:ya+(k==='dad'?-.4:.4),dist:2.1,pitch:.03,y:k==='dad'?.95:.78,push:.02,orbit:k==='dad'?-.008:.008}} /* close on the one who is speaking, from just past Elias's shoulder */
   else if(k==='handover'&&CH.par){const a=CH.par[0],dx=a.x-hx,dy=a.y-hy,dd=Math.hypot(dx,dy)||1;s={at:{x:hx+dx*.25,y:hy+dy*.25},yaw:Math.atan2(dx,dy)+.42,dist:dd+1.5,pitch:.05,y:1.5,push:.02,orbit:.008}} /* over her shoulder, onto his face */
   else if(k==='graves')s={at:{x:450.66,y:293.05},yaw:Math.PI+.75,dist:2.5,pitch:.14,y:.55,push:.03,orbit:.012}
   else if(k==='register')s={at:{x:D[0]+2.5,y:D[1]+7},yaw:.35,dist:3.2,pitch:-.62,y:2.3,push:-.03,orbit:.02} /* nobody in frame: the night sky over the road */
