@@ -559,3 +559,11 @@ body.griefDawn #gl{filter:saturate(.34) brightness(.86) contrast(1.06);transitio
 body.r3d #childGame.teaLive .mk{display:none}
 body.r3d #childGame.teaLive .mk-bar{margin:2px 0 4px}
 body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 52%,rgba(6,6,12,.72))}
+/* short portrait screens (the Duo's outer screen): the nine rows fit with the objective above them */
+@media (orientation:portrait) and (max-height:640px){
+  #ecPause{overflow-y:auto;padding:calc(var(--st,0px) + 8px) 18px calc(var(--sb,0px) + 8px)}
+  #ecPause h2{font-size:28px;margin-top:6px}
+  #ecPause .epRule{margin:9px 0}
+  #ecPause .epObj{margin:0 0 8px}
+  #ecPause nav button{padding-top:11px;padding-bottom:10px;min-height:40px;font-size:15px}
+}
