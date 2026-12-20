@@ -5,7 +5,7 @@
 const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6]; const STEP=[440.15,203.42];
 // The childhood roams the whole eastern forest, not only the clearing.
 export const CHILD_BOUNDS=[428,132,481,312];
-const EDGE=[445,296], MEADOW=[437,250], SHORE=[470.5,209.5];
+const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],elias:[442.5,206.6]},
@@ -57,7 +57,7 @@ export const CHILD=[
       ['parents','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “West, along the river. We will take the east road and be loud about it.”'],
       ['handover','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:EDGE,leave:[['mother',446.4,296.6],['father',447.6,296.2]],cps:[EDGE,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias; the baby on his arm is you. It hunts by sound: run and it gains, ease off the stick and it loses you. Throw voice sends it into the trees. If the baby wakes, tap Hush.'},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'You walk as Elias; the baby on his arm is you. It hunts by sound: run and it gains, ease off the stick and it loses you. Throw voice sends it into the trees. If the baby wakes, tap Hush.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'You are asleep behind two bolts. Elias goes back to the crossing alone and follows the east road.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
