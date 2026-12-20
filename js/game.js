@@ -2275,6 +2275,7 @@ const tkey = (x, y) => Math.floor(x / T) + ',' + Math.floor(y / T);
 const ice = new Map(); let iceT = 0; // key -> { tx, ty, t: seconds left, born }
 function iceTick(dt) {
   for (const [k, o] of ice) { const near = Math.abs((o.tx + 0.5) * T - P.x) < T * 1.2 && Math.abs((o.ty + 0.5) * T - P.y) < T * 1.2; if (near && o.t < 1.2) o.t = 1.2; if ((o.t -= dt) <= 0) ice.delete(k); }
+  if (KON.inside || SUB.inside || HOME.inside || ROOM.inside) { ice.clear(); return; } /* no floes on the sea under a room */
   if (FLOOR === 0 || P.car || P.pk || P.dead || PARTY.el() !== 'cryo') return;
   const a = P.angle; let made = 0;
   for (const [d, s2] of [[0, 0], [10, 0], [20, 0], [20, -11], [20, 11], [30, 0], [30, -12], [30, 12], [8, -14], [8, 14]]) {
@@ -8695,6 +8696,7 @@ const G3 = {
   get studio(){return STUDIO},
   get storyCam(){
     if(!started)return null;
+    if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
     {const k=document.getElementById('forestScene')?.dataset.shot,cs=k&&cineShot(k);if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
       if(cs){if(cineKey!==k){cineKey=k;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);

@@ -61,7 +61,7 @@ export function chapterLayout(key,f){
     }
     if(!clinic)put('orrery',7,5.35,1.98,1.98,'Inspect','Orrery','A thin ring of silver slips across the sun. For an instant its shadow has a white edge.');
   }
-  return {name,pieces,people:[],alone:cottage&&f.step>=4,acc:color,wall:school?'#49506b':clinic?'#a5b8a9':'#b79a74',floor:school?'marble':clinic?'tile':'wood',chapter:key};
+  return {name,pieces,people:[],alone:cottage&&f.step>=4,acc:color,wall:school?'#49506b':clinic?'#a5b8a9':cottage?'#6f5a47':'#b79a74',floor:school?'marble':clinic?'tile':'wood',chapter:key};
 }
 
 // Store only known notebook keys. Never interpolate text from a save.

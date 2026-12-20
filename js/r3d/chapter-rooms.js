@@ -201,9 +201,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     for(let i=0;i<32;i++)for(const x of [22,234])diamond(x,28+23*i,6,'#f6d29b');
     for(let i=0;i<h;i+=3){c.fillStyle='rgba(18,8,30,.19)';c.fillRect(0,i,w,1)}
   });
-  const rug=new T.Mesh(new T.PlaneGeometry(2.68,7.51).rotateX(-Math.PI/2),new T.MeshLambertMaterial({map:carpet}));
-  rug.position.set(7,.018,5.55);rug.receiveShadow=true;g.add(rug);
-  for(let i=0;i<34;i++)box(5.72+i*.078,.021,9.351,.038,.009,.098,ivory);
+  const rw=cottage?2.1:2.68,rl=cottage?6.1:7.51,rz=cottage?5.3:5.55;
+  const rug=new T.Mesh(new T.PlaneGeometry(rw,rl).rotateX(-Math.PI/2),new T.MeshLambertMaterial({map:carpet}));
+  rug.position.set(7,.018,rz);rug.receiveShadow=true;g.add(rug);
+  for(let i=0,n=Math.round(rw/.078);i<n;i++)box(7-rw/2+.04+i*.078,.021,rz+rl/2+.04,.038,.009,.098,cottage?0x9c8a74:ivory);
+  if(cottage)cottageShell(g,canvasTex);
 
   // Tall timber gable behind the conversation camera's horizon.
   box(7,4.21,-.12,14,3.52,.2,0x392329);
@@ -285,7 +287,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     for(const y of [.08,.421])rod(u,y,9.39,.245,.046,brass);
     for(let i=-3;i<=3;i++){
       box(u+i*.088,.634,9.39+.078*Math.cos(i*2),.111,.537,.094,i%2?0x315945:0x68945a,i*.288);
-      if(i%2===0)rod(u+i*.146,.858-Math.abs(i)*.026,9.392,.073,.112,wash?ivory:0xe15838);
+      if(i%2===0)rod(u+i*.146,.858-Math.abs(i)*.026,9.392,.073,.112,wash?ivory:cottage?0x6e2e24:0xe15838);
     }
     shadow(u,9.39,.89,.86);
     for(let i=0;i<6;i++){
@@ -344,9 +346,12 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         box(x,.328,z+.84,1.78,.13,.15,edge,side*.117);
         candle(x+side*1.24,1.75,z+.64);
       }
+      if(cottage){box(x,2.1,z+.6,.34,.34,.07,0x5a3a22,.785);box(x,2.1,z+.64,.2,.2,.05,0x2a1a16,.785);}
+      else{
       box(x,2.108,z+.595,.61,.61,.109,brass,.785);
       box(x,2.108,z+.667,.464,.464,.105,accent,.785);
       glow(x,2.108,z+.731,.075,.526,.03,0xffdf94);
+      }
       glows.push([x,.93,z+1.12,'#ff7a2c']);
       if(cottage){
         // Recessed stone voussoirs around the firebox, with a brass keystone.
@@ -363,12 +368,12 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         for(const s of [-1,1]){
           box(x+s*.71,.41,z+.991,.048,.43,.052,0x231c28);
           rod(x+s*.71,.644,z+.991,.056,.068,bronze);
-          // Sprigs of wintergreen, red rowan berries and brass curtain rings.
-          for(let i=0;i<10;i++){
-            const u=x+s*(.28+i*.128),y=1.76-.071*Math.sin(i*.37);
-            for(const k of [-1,1])
-              box(u,y+k*.055,z+.904,.179,.061,.052,k<0?0x265443:0x679057,k*s*.59);
-            if(i%3===0)rod(u,y,z+.95,.041,.079,0xc43332);
+          // Bundles of dried herbs hung head-down from the mantel to keep: sage, yarrow, bitter root.
+          for(let i=0;i<4;i++){
+            const u=x+s*(.42+i*.3),drop=.2+.05*Math.sin(i*2.3+s);
+            box(u,1.56-drop*.5,z+.9,.012,drop,.012,0x8a7a62);
+            for(let k=0;k<5;k++)box(u+.03*Math.sin(k*1.3),1.5-drop-.04*k,z+.9+.02*Math.cos(k),.07-.008*k,.09,.05,
+              [0x4f5a3e,0x6a6448,0x5b4a36,0x46503a][(i+k)%4],.25*Math.sin(k+i));
           }
           for(let i=0;i<5;i++){
             const u=x+s*(2.28+i*.041);
@@ -626,35 +631,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   }
   if(L.chapter==='keeperHome'&&!L.alone){
     escapeWindow(g,canvasTex);
-    // Taper each fork to a point. The pale and dark ribbons share one
-    // unlit mesh, so the seal can pulse without an extra scene light.
-    const xyz=[],rgb=[];
-    function fork(points){
-      for(const edge of [true,false]){
-        const y=edge?.041:.05;
-        let last;
-        for(let i=0;i<points.length;i++){
-          const [x,z,width]=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
-          const theta=Math.atan2(b[1]-a[1],b[0]-a[0]);
-          const dx=Math.sin(theta)*width*(edge?1.27:1),dz=-Math.cos(theta)*width*(edge?1.27:1);
-          const pair=[[x-dx,y,z-dz],[x+dx,y,z+dz]];
-          if(last){
-            xyz.push(...last[0],...last[1],...pair[1],...last[0],...pair[1],...pair[0]);
-            for(let k=0;k<6;k++)rgb.push(...(edge?[.89,.85,1]:[.005,.002,.019]));
-          }
-          last=pair;
-        }
-      }
-    }
-    fork([[5.72,2.89,0],[6.48,3.7,.04],[6.14,3.89,.048],[6.91,4.08,.13],[7.22,4.03,.084],[6.86,4.55,.144],[7.62,4.81,.082],[7.39,5.14,.045],[8.9,5.94,0]]);
-    fork([[6.86,4.54,.069],[6.41,4.7,.045],[6.51,4.86,.02],[5.24,5.15,0]]);
-    fork([[7.57,4.8,.048],[7.85,4.49,.029],[8.17,4.66,.013],[8.68,4.31,0]]);
-    fork([[6.89,4.12,.043],[6.95,3.76,.017],[6.82,3.78,.018],[7.19,3.11,0]]);
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
-    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-    const crack=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
-    crack.name='Breach beneath the cottage';g.userData.crack=crack;g.add(crack);
+    g.userData.crack=floorBreach(g,canvasTex);
   }
   const grain=canvasTex(128,128,(c,w,h)=>{
     c.fillStyle='#fffaf3';c.fillRect(0,0,w,h);
@@ -676,6 +653,119 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     new T.MeshBasicMaterial({map:falloff,transparent:true,depthWrite:false}));
 }
 
+// The floor of the cottage splits open: a black rift with a slow red
+// ember far down in it, the boards along both lips snapped and lifted,
+// pale splinters standing up, chips thrown across the rug, and dust
+// rising out of the dark. Everything sits in room space above the rug.
+function floorBreach(g,canvasTex){
+  const grp=new T.Group();grp.name='Breach beneath the cottage';grp.visible=false;g.add(grp);
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const MAIN=[[5.72,2.89,.05],[6.48,3.7,.09],[6.14,3.89,.1],[6.91,4.08,.2],[7.22,4.03,.15],[6.86,4.55,.22],[7.62,4.81,.15],[7.39,5.14,.1],[8.9,5.94,.04]];
+  const SIDE=[[[6.86,4.54,.08],[6.41,4.7,.06],[6.51,4.86,.035],[5.24,5.15,.01]],
+    [[7.57,4.8,.06],[7.85,4.49,.04],[8.17,4.66,.02],[8.68,4.31,.008]],
+    [[6.89,4.12,.06],[6.95,3.76,.03],[6.82,3.78,.025],[7.19,3.11,.008]]];
+  /* a jagged strip along a path (the rift doubles back on itself, so
+     a strip of quads, not one outline shape) */
+  function poly(pts,k,jit,y,mat){
+    const L=[],R=[],P=[];
+    for(let i=0;i<pts.length;i++){
+      const [x,z,w]=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+      const th=Math.atan2(b[1]-a[1],b[0]-a[0]),nx=-Math.sin(th),nz=Math.cos(th);
+      const wl=w*k*(1+jit*(rnd()-.5)),wr=w*k*(1+jit*(rnd()-.5));
+      L.push([x+nx*wl,z+nz*wl]);R.push([x-nx*wr,z-nz*wr]);
+      if(i<pts.length-1){
+        const [x2,z2,w2]=pts[i+1],mx=(x+x2)/2,mz=(z+z2)/2,mw=(w+w2)/2*k;
+        L.push([mx+nx*mw*(.55+.7*rnd()),mz+nz*mw*(.55+.7*rnd())]);R.push([mx-nx*mw*(.55+.7*rnd()),mz-nz*mw*(.55+.7*rnd())]);
+      }
+    }
+    for(let i=0;i<L.length-1;i++){
+      const a=L[i],b=L[i+1],c=R[i+1],d=R[i];
+      P.push(a[0],y,a[1],b[0],y,b[1],c[0],y,c[1],a[0],y,a[1],c[0],y,c[1],d[0],y,d[1]);
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));
+    const m=new T.Mesh(geo,mat);grp.add(m);return m;
+  }
+  const voidMat=new T.MeshBasicMaterial({color:0x030204,side:T.DoubleSide});
+  const emberMat=new T.MeshBasicMaterial({color:0x9a2228,transparent:true,opacity:.7,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+  const lipMat=new T.MeshBasicMaterial({color:0x24090c,side:T.DoubleSide}); /* the rug torn and singed along the split */
+  /* scorched, torn edge first, then the hole, then the ember far down */
+  poly(MAIN,2.1,.5,.044,lipMat);
+  for(const sd of SIDE)poly(sd,1.6,.6,.045,lipMat);
+  poly(MAIN,1.45,.45,.05,voidMat);
+  for(const sd of SIDE)poly(sd,1.05,.5,.051,voidMat);
+  poly(MAIN,.4,.9,.053,emberMat);
+  /* a faint red breath on the boards round the rift */
+  const haze=canvasTex(128,128,c=>{
+    const r=c.createRadialGradient(64,64,0,64,64,64);
+    r.addColorStop(0,'rgba(150,40,40,.55)');r.addColorStop(.45,'rgba(90,20,30,.22)');r.addColorStop(1,'rgba(40,0,10,0)');
+    c.fillStyle=r;c.fillRect(0,0,128,128);
+  });
+  const hazeM=new T.Mesh(new T.PlaneGeometry(4.4,3.6).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:haze,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.55}));
+  hazeM.position.set(7.2,.056,4.45);hazeM.rotation.y=-.62;grp.add(hazeM);
+  /* snapped boards along both lips, raised on the rift side */
+  const wood=new T.MeshLambertMaterial({color:0xffffff});
+  const pieces=[];
+  for(let i=0;i<MAIN.length-1;i++){
+    const [x1,z1,w1]=MAIN[i],[x2,z2,w2]=MAIN[i+1],dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),th=Math.atan2(dz,dx);
+    const nx=-Math.sin(th),nz=Math.cos(th),w=(w1+w2)/2*1.5;
+    if(w<.1)continue;
+    for(const sd of [1,-1]){
+      const n=Math.max(1,Math.round(len/.26));
+      for(let k=0;k<n;k++){
+        const u=(k+.5)/n,cx=x1+dx*u,cz=z1+dz*u,bw=.08+.04*rnd(),off=w+bw*.55;
+        const px=cx+nx*off*sd,rug=Math.abs(px-7)<1.12; /* on the rug: torn wool flaps, not boards */
+        if(rug){pieces.push({x:cx+nx*(w+.03)*sd,z:cz+nz*(w+.03)*sd,yaw:-th,len:len/n*(.7+.3*rnd()),bw:.05+.03*rnd(),tilt:-sd*(.3+.4*rnd()),y:.03,c:rnd(),rug});continue;}
+        pieces.push({x:cx+nx*off*sd,z:cz+nz*off*sd,yaw:-th,len:len/n*(.8+.25*rnd()),bw,tilt:-sd*(.16+.26*rnd())*Math.min(1,w/.18),y:.05+.015*rnd(),c:rnd()});
+      }
+    }
+  }
+  const boards=new T.InstancedMesh(new T.BoxGeometry(1,1,1),wood,pieces.length);
+  const o=new T.Object3D(),col=new T.Color();
+  pieces.forEach((p,i)=>{
+    o.position.set(p.x,p.y,p.z);o.rotation.set(0,p.yaw,0);o.rotateX(p.tilt);
+    o.scale.set(p.len,p.rug?.008:.028,p.bw);o.updateMatrix();boards.setMatrixAt(i,o.matrix);
+    boards.setColorAt(i,col.setHex(p.rug?(p.c<.5?0x4a1418:0x2c1416):p.c<.3?0x6a4128:p.c<.7?0x7e5032:0x8c5d3a));
+  });
+  boards.castShadow=true;grp.add(boards);
+  /* splinters: pale fresh wood standing out of the lips */
+  const NS=18,spl=new T.InstancedMesh(new T.BoxGeometry(1,1,1),wood,NS);
+  for(let i=0;i<NS;i++){
+    const a=MAIN[1+Math.floor(rnd()*(MAIN.length-3))],b=MAIN[Math.min(MAIN.length-1,MAIN.indexOf(a)+1)];
+    const u=rnd(),cx=a[0]+(b[0]-a[0])*u,cz=a[1]+(b[1]-a[1])*u,th=Math.atan2(b[1]-a[1],b[0]-a[0]),sd=rnd()<.5?1:-1,w=(a[2]+b[2])/2*1.5;
+    const L=.05+.12*rnd();
+    o.position.set(cx-Math.sin(th)*w*sd,.06+L*.3,cz+Math.cos(th)*w*sd);
+    o.rotation.set(0,-th+(rnd()-.5)*.8,0);o.rotateZ((rnd()-.5)*.9);o.rotateX(sd*(.5+.7*rnd()));
+    o.scale.set(.01+.008*rnd(),L,.008+.006*rnd());o.updateMatrix();spl.setMatrixAt(i,o.matrix);
+    spl.setColorAt(i,col.setHex(rnd()<.6?0xc39a70:0x9c7550));
+  }
+  grp.add(spl);
+  /* chips flung across the floor and rug */
+  const NC=40,chips=new T.InstancedMesh(new T.BoxGeometry(1,1,1),wood,NC);
+  for(let i=0;i<NC;i++){
+    const m=MAIN[1+Math.floor(rnd()*(MAIN.length-2))],r=.25+1.1*Math.pow(rnd(),1.6),a=rnd()*6.283;
+    o.position.set(m[0]+Math.cos(a)*r,.03,m[1]+Math.sin(a)*r);o.rotation.set(rnd()*.4,rnd()*6.3,rnd()*.4);
+    const s=.015+.03*rnd();o.scale.set(s*2.2,.01,s);o.updateMatrix();chips.setMatrixAt(i,o.matrix);
+    chips.setColorAt(i,col.setHex(rnd()<.5?0xa8825c:0x6a4128));
+  }
+  grp.add(chips);
+  /* dust and ash breathing up out of the dark */
+  const ND=70,dp=new Float32Array(ND*3),seedD=[];
+  for(let i=0;i<ND;i++){const m=MAIN[1+Math.floor(rnd()*(MAIN.length-2))];seedD.push([m[0]+(rnd()-.5)*.3,m[1]+(rnd()-.5)*.3,rnd(),.25+.5*rnd(),rnd()*6.3]);}
+  const dg=new T.BufferGeometry();dg.setAttribute('position',new T.BufferAttribute(dp,3));
+  const dot=canvasTex(32,32,c=>{const r=c.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=r;c.fillRect(0,0,32,32);});
+  const dust=new T.Points(dg,new T.PointsMaterial({map:dot,size:.035,color:0x6e625c,transparent:true,opacity:.45,depthWrite:false}));
+  dust.frustumCulled=false;grp.add(dust);
+  grp.userData.tick=(t,gentle)=>{
+    const k=gentle?.8:.62+.3*Math.sin(t*1.7)+.1*Math.sin(t*5.3);
+    emberMat.opacity=.55*k+.15;hazeM.material.opacity=.35+.25*k;
+    for(let i=0;i<ND;i++){const [x,z,ph,sp,w]=seedD[i],u=gentle?ph:(ph+t*sp*.35)%1;
+      dp[i*3]=x+Math.sin(w+u*4)*.12*u;dp[i*3+1]=.06+u*.8;dp[i*3+2]=z+Math.cos(w+u*3)*.12*u;}
+    dg.attributes.position.needsUpdate=true;
+  };
+  return grp;
+}
+
 // Elias holds the two banks of the split apart with separate hands.
 // Keep every effect in room space so leaving the room releases it with
 // the furniture. The old house can be revisited with no spell active.
@@ -684,8 +774,8 @@ function keeperWard(g,canvasTex){
   ward.name='Keeper seal';ward.visible=false;g.add(ward);
   const ink=canvasTex(384,384,c=>{
     c.translate(192,192);
-    c.strokeStyle='#ffdc94';c.fillStyle='#fff4c8';
-    c.shadowColor='#ff893a';c.shadowBlur=6;
+    c.strokeStyle='#d7dbef';c.fillStyle='#eef0ff';
+    c.shadowColor='#8a2a3c';c.shadowBlur=8;
     for(const r of [118,126,161,168]){
       c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.lineWidth=r===161?4:2;c.stroke();
     }
@@ -708,7 +798,7 @@ function keeperWard(g,canvasTex){
   seal.position.set(6.94,.062,4.32);ward.add(seal);
   // Gold strands follow the actual gloved hands even as Elias turns to
   // speak. A bound wrist carries three turns of red measuring thread.
-  const count=14,mat=new T.MeshBasicMaterial({color:0xffdc93});
+  const count=14,mat=new T.MeshBasicMaterial({color:0xd6ddff});
   const strands=new T.InstancedMesh(new T.CylinderGeometry(.008,.008,1,5),mat,count*2);
   const knots=new T.InstancedMesh(new T.TorusGeometry(.055,.008,5,20),new T.MeshBasicMaterial({color:0xd63041}),6);
   knots.name='Wrist bindings';
@@ -754,8 +844,8 @@ function keeperWard(g,canvasTex){
     ward.visible=!!(h?.alarm&&left&&right&&h.people[0]?.name==='Elias');
     if(!ward.visible)return;
     const t=gentle?0:h.time,bound=h.mem.thread===3;
-    seal.rotation.y=gentle?0:.07*Math.sin(t*1.6);
-    seal.material.opacity=(bound?.94:.65)+.055*Math.sin(t*3.2);
+    seal.visible=bound;seal.rotation.y=gentle?0:.07*Math.sin(t*1.6);
+    seal.material.opacity=(bound?.24:.13)+.03*Math.sin(t*3.2);
     knots.visible=bound&&!!hero;
     if(knots.visible){
       bind(left,0);bind(hero,1);knots.instanceMatrix.needsUpdate=true;
@@ -891,7 +981,7 @@ function escapeWindow(g,canvasTex){
 // One woven panel from the bridge to the keeper's sun. Reuse the existing
 // rug texture and its mipmaps, including the narrow stitched selvedges.
 function bridgeRunner(c,w,h,diamond){
-  const wool='#592137',indigo='#212136',gold='#d39750',pale='#ffdfa2';
+  const wool='#3a1d20',indigo='#1b1820',gold='#8a6646',pale='#c4b29a'; /* old wool, darkened by smoke and boots */
   c.fillStyle=wool;c.fillRect(0,0,w,h);
   const stitch=(points,col,width)=>{
     c.beginPath();
@@ -901,7 +991,7 @@ function bridgeRunner(c,w,h,diamond){
   const disc=(x,y,r,color)=>{
     c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
   };
-  for(const [inset,color] of [[4,gold],[9,indigo],[29,gold],[34,'#993f3c']]){
+  for(const [inset,color] of [[4,gold],[9,indigo],[29,gold],[34,'#562827']]){
     c.fillStyle=color;c.fillRect(inset,inset,w-2*inset,h-2*inset);
   }
   for(let i=0;i<3;i++){
@@ -912,14 +1002,14 @@ function bridgeRunner(c,w,h,diamond){
         const a=j*Math.PI/8;
         stitch([27,j%2?36:46].map(r=>[128+r*Math.sin(a),y+r*Math.cos(a)]),gold,5);
       }
-      disc(128,y,23,pale);disc(128,y,18,'#bd532f');diamond(128,y,14,pale);
+      disc(128,y,23,pale);disc(128,y,18,'#6e3326');diamond(128,y,14,pale);
     }else if(i===1){
       // The crossing reflected in three currents.
       stitch([[78,y],[107,y-19],[149,y-19],[178,y]],pale,7);
       for(const x of [100,156])stitch([[x,y+9],[x,y-27]],gold,5);
       for(let j=0;j<3;j++){
         const d=y+12+j*10,l=34-j*8;
-        stitch([[128-l,d],[121,d+3],[138,d-2],[128+l,d]],'#76b3ae',4);
+        stitch([[128-l,d],[121,d+3],[138,d-2],[128+l,d]],'#566f6b',4);
       }
     }else{
       disc(128,y,36,pale);disc(142,y-12,31,indigo);diamond(147,y-9,10,gold);
@@ -930,7 +1020,7 @@ function bridgeRunner(c,w,h,diamond){
         for(let j=0;j<3;j++){
           const t=z+j*10,r=10+j*4;
           stitch([[x-r,t],[x,t-14],[x+r,t]],'#41303c',7);
-          stitch([[x-r,t],[x,t-14],[x+r,t]],'#cd884b',3);
+          stitch([[x-r,t],[x,t-14],[x+r,t]],'#7d5a3e',3);
         }
       }
     }
@@ -946,6 +1036,55 @@ function bridgeRunner(c,w,h,diamond){
   }
   c.fillStyle='#1c141f1f';
   for(let x=0;x<w;x+=4)c.fillRect(x,0,1,h);
+  /* wear: a path trodden pale down the middle, dark at the edges, and a scorch near the hearth end */
+  const tread=c.createLinearGradient(0,0,w,0);tread.addColorStop(0,'#0a050a66');tread.addColorStop(.3,'#00000000');tread.addColorStop(.5,'#d8c4a812');tread.addColorStop(.7,'#00000000');tread.addColorStop(1,'#0a050a66');
+  c.fillStyle=tread;c.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){const x=(Math.sin(i*12.9)*.5+.5)*w,y=(Math.sin(i*78.2)*.5+.5)*h;c.fillStyle=i%3?'#0c06081c':'#cbb59914';c.fillRect(x,y,4+8*(i%4),2)}
+  const burn=c.createRadialGradient(w*.62,18,0,w*.62,18,46);burn.addColorStop(0,'#0b0607aa');burn.addColorStop(1,'#0b060700');c.fillStyle=burn;c.fillRect(0,0,w,90);
+}
+// The cottage is closed in: a plank ceiling under the gable, both gable ends and the wall above the door.
+// Every surface faces into the room and is drawn from that side only, so a camera above or in front of
+// the room still looks straight in, while a camera inside sees a roof over its head and no sky.
+function cottageShell(g,canvasTex){
+  const E=2.6,R=4.35,W=14,H=10;
+  const n=(i,k)=>Math.sin(i*12.9898+k*78.233)*.5+.5;
+  const ceil=canvasTex(512,256,(c,w,h)=>{
+    c.fillStyle='#2a1b16';c.fillRect(0,0,w,h);
+    for(let i=0;i<64;i++){const x=i*8;c.fillStyle=['#2f1f19','#2a1a15','#33221b'][i%3];c.fillRect(x,0,7,h);c.fillStyle='#140b09';c.fillRect(x+7,0,1,h);}
+    for(let i=0;i<120;i++){c.fillStyle='#0d07061f';c.fillRect(n(i,1)*w,n(i,2)*h,1,10+20*n(i,3))}
+    for(let r=0;r<=7;r++){const x=r/7*w;c.fillStyle='#140c0a';c.fillRect(x-9,0,18,h);c.fillStyle='#4a3022';c.fillRect(x-7,0,14,h);c.fillStyle='#5a3a28';c.fillRect(x-7,0,4,h);}
+    const soot=c.createLinearGradient(0,0,0,h);soot.addColorStop(0,'#00000000');soot.addColorStop(1,'#0a0505b0');c.fillStyle=soot;c.fillRect(0,0,w,h);
+    c.fillStyle='#3b261c';c.fillRect(0,h-14,w,14);c.fillStyle='#140c0a';c.fillRect(0,h-15,w,2);
+  });
+  const plaster=canvasTex(128,128,(c,w,h)=>{
+    c.fillStyle='#8a735c';c.fillRect(0,0,w,h);
+    for(let i=0;i<220;i++){c.fillStyle=i%2?'#5c4a3a30':'#8a745e22';c.fillRect(n(i,4)*w,n(i,5)*h,3+5*n(i,6),2+3*n(i,7))}
+  });
+  const door=canvasTex(128,160,(c,w,h)=>{
+    c.fillStyle='#2a1913';c.fillRect(0,0,w,h);
+    for(let i=0;i<6;i++){c.fillStyle=['#3a2418','#34201a','#3e2719'][i%3];c.fillRect(2+i*21,2,19,h-4);c.fillStyle='#160d0a';c.fillRect(i*21,0,2,h)}
+    for(const y of [22,80,138]){c.fillStyle='#17110f';c.fillRect(0,y-6,w,12);c.fillStyle='#3a3433';c.fillRect(0,y-5,w,2);for(let x=8;x<w;x+=24){c.fillStyle='#4d4644';c.fillRect(x,y-2,4,4)}}
+    for(const y of [40,124]){c.fillStyle='#1b1615';c.fillRect(84,y-4,36,8);c.fillStyle='#5b5350';c.fillRect(88,y-2,26,3);c.fillStyle='#2a2423';c.fillRect(110,y-7,6,14)}
+    c.fillStyle='#4b4240';c.beginPath();c.arc(30,82,5,0,7);c.fill();
+  });
+  const add=(pts,uv,tex,col)=>{
+    const geo=new T.BufferGeometry(),p=[],u=[];
+    for(const [a,b,c] of [[0,1,2],[0,2,3]])for(const k of [a,b,c]){p.push(...pts[k]);u.push(...uv[k])}
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(u,2));geo.computeVertexNormals();
+    const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex,color:col||0xffffff}));m.receiveShadow=true;g.add(m);return m;
+  };
+  const sq=[[0,0],[1,0],[1,1],[0,1]];
+  add([[0,E,0],[W,E,0],[W,R,H/2],[0,R,H/2]],sq,ceil);
+  add([[0,R,H/2],[W,R,H/2],[W,E,H],[0,E,H]],[[0,1],[1,1],[1,0],[0,0]],ceil);
+  const tri=(pts,tex)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts.flat(),3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,.5,1,1,0],2));geo.computeVertexNormals();const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex}));g.add(m)};
+  tri([[0,E,0],[0,R,H/2],[0,E,H]],plaster);tri([[W,E,0],[W,E,H],[W,R,H/2]],plaster);
+  /* the wall above the cutaway front, facing in, with the door in it */
+  const front=(x0,x1,y0,y1)=>add([[x0,y0,H],[x0,y1,H],[x1,y1,H],[x1,y0,H]],[[0,0],[0,1],[1,1],[1,0]],plaster);
+  front(0,6.05,1,E);front(7.95,W,1,E);front(6.05,7.95,2.2,E);
+  add([[5.9,0,H-.02],[5.9,2.24,H-.02],[8.1,2.24,H-.02],[8.1,0,H-.02]],[[1,0],[1,1],[0,1],[0,0]],door);
+  /* the low wall below that, from inside, in the same plaster, so nothing pale shows through the cutaway */
+  for(const [x0,x1] of [[0,6.05],[7.95,W]])add([[x0,0,H-.005],[x0,1,H-.005],[x1,1,H-.005],[x1,0,H-.005]],[[0,0],[0,1],[1,1],[1,0]],plaster,0xb8a894);
 }
 
 function cottageAir(g,canvasTex){
@@ -959,7 +1098,7 @@ function cottageAir(g,canvasTex){
   });
   for(const s of [-1,1]){
     const patch=new T.Mesh(new T.PlaneGeometry(2.7,4.8).rotateX(-Math.PI/2),
-      new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.42}));
+      new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.15}));
     patch.position.set(7+s*2.35,.031,2.71);patch.rotation.y=-s*.42;g.add(patch);
   }
   const soft=canvasTex(64,64,c=>{

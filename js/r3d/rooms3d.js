@@ -68,8 +68,8 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const wallM = lam(L.wall), capM = basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
   wall(W + t * 2, WH, t, W / 2, WH / 2, -t / 2); wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);
-  wall(6 + t, SWH, t, 3 - t / 2, SWH / 2, H + t / 2); wall(6 + t, SWH, t, 11 + t / 2, SWH / 2, H + t / 2);
-  for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
+  if (L.chapter !== 'keeperHome') { wall(6 + t, SWH, t, 3 - t / 2, SWH / 2, H + t / 2); wall(6 + t, SWH, t, 11 + t / 2, SWH / 2, H + t / 2); } /* the cottage draws its front wall from inside only, so it never stands ghosted between the camera and the hero */
+  for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, L.chapter ? lam('#24160f') : basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else if (!L.chapter) box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
   box(2.1, 0.012, 1.0, 7, 0.006, H - 0.5, lam('#3a4152'), false);
   const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t, WH + 0.02], [160, 70, W / 2, H + 35 + t, SWH + 0.02], [70, H + t * 2, -35 - t, H / 2, WH + 0.02], [70, H + t * 2, W + 35 + t, H / 2, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
   { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }

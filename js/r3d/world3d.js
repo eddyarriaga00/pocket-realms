@@ -1423,22 +1423,23 @@ export async function createR3D(G) {
     const crack=F.g.userData.crack;
     if(crack){
       crack.visible=!!L.house?.alarm;
-      if(crack.visible)crack.material.color.setScalar(G.gentle?.86:.76+.23*Math.sin(t*3));
+      if(crack.visible)crack.userData.tick?.(t,G.gentle);
     }
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
     if(L.chapter==='keeperHome'){
       F.g.userData.air?.(t,G.gentle);
       const pulse=G.gentle?1:1+.048*Math.sin(t*7.2)+.031*Math.sin(t*4.1);
-      hemi.color.set(0xc5d6ff);hemi.groundColor.set(0xb27b74);
-      hemi.intensity=1.42;sun.intensity=.39;sun.color.set(0xffe3c9);
-      lightAt(v.x+7,y0+1.15,v.y+2.33,'#ff994b',6.2*pulse,6.7);
-      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#83bbff',3.1,6);
+      /* a cottage at night: the fire does the lighting, the windows only a little moon */
+      hemi.color.set(0x77738c);hemi.groundColor.set(0x5e3d31);
+      hemi.intensity=1.18;sun.intensity=.24;sun.color.set(0xffd2b0);
+      lightAt(v.x+7,y0+1.15,v.y+2.33,'#ff8a3c',7.4*pulse,7.6);
+      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#83a8e0',1.5,5);
       if(L.house?.alarm){
         const stable=L.house.mem.thread===3;
         lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',stable?3.6:4.1*pulse,5);
-      }else lightAt(v.x+6.8,y0+2.63,v.y+6.57,'#ffe3bd',5.2,8);
-      lightAt(v.x+4,y0+1.93,v.y+1.33,'#89ccff',2.9,6);
-      lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffc269',1.24*pulse,4);
+      }else lightAt(v.x+6.8,y0+2.3,v.y+6.57,'#ffc898',3.8,8.5);
+      lightAt(v.x+4,y0+1.93,v.y+1.33,'#83a8e0',1.4,5);
+      lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
       return;
     }
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
