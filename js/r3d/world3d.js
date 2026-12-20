@@ -3722,7 +3722,7 @@ export async function createR3D(G) {
   api.pdGhosts = () => pdGhosts.length;
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
-  api.scene = scene; api.camera = camera; api.T = T; api.R = R;
+  api.scene = scene; api.camera = camera; api.T = T; api.R = R; api.hRaw = hRaw;
   api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
   api.perf = () => ({ ...infoLast, lean, actorRange: actors.range, skinBudget: actors.skins, recoveryTier, sun: sun.parent===scene, shadows: shadowsLive, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };

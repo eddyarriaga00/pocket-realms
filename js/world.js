@@ -592,6 +592,21 @@ function* worldSteps(seed,floor){
       add({type:'tree',x,y,r:4,solid:true,hp:4,max:4,v,kind,oak:kind!=='pine',snowy,ember:high,charred:high&&kind==='pine'});
     }else if(random()<.38)add({type:'bush',x,y,r:4,solid:true,berries:3,regrow:0,ember:high});
   }
+  /* The story of the Lost Forest is walked along one line: cottage, lamp, banners, bridge, meadow, and the long run home from the
+     forest edge. Crags that crowd that line wall off the camera on a phone, so the rock is levelled within a few tiles of it.
+     Done after the seeded scatter, so not one tree elsewhere moves. */
+  if(floor===1 && N>=480){
+    const line=[[440,199],[440.3,210.2],[440.5,217.6],[440.2,229.5],[441,236],[440.9,240.6],[437,250],[437.5,258.5],[443,266],[446.5,285.6],[447.9,292.3],[445,297]];
+    const spurs=[[[437,250],[431.4,246.2]],[[447.9,292.3],[450.9,292.7]],[[440,203.4],[447,200.5]]];
+    const segs=[...line.slice(1).map((q,n)=>[line[n],q]),...spurs], R=7.5;
+    const near=(x,y)=>{for(const [[ax,ay],[bx,by]] of segs){const dx=bx-ax,dy=by-ay,f=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(x-ax-dx*f,y-ay-dy*f)<R)return true}return false};
+    for(let j=190;j<306;j++)for(let i=422;i<462;i++){
+      const k=j*N+i;if(tiles[k]!==STONE||!near(i+.5,j+.5))continue;
+      let bm=B.BLOSSOM;
+      find:for(let d=1;d<10;d++)for(const [u,v] of [[d,0],[-d,0],[0,d],[0,-d]]){const q=biome[(j+v)*N+i+u];if(q!==B.CRAG&&q!==B.SEA&&q!==B.SHORE&&q!=null){bm=q;break find}}
+      tiles[k]=FOREST;biome[k]=bm;
+    }
+  }
   yield 19;
   const sites=floor===1?buildSites({town,coast,grid,tiles,road,lot},N,T,add):[];
   // Extend the paved walk behind the curb fixtures up to the shop fronts.
