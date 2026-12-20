@@ -8661,8 +8661,8 @@ const G3 = {
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};
     }
     if(b.hunter&&CH.hunter&&(CH.glance>0||CH.caught>0)){const h=CH.hunter,ya=Math.atan2(P.x-h.x,P.y-h.y);
-      if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:3.3,pitch:.02,y:1.75,low:1,seek:1}; /* over him and up at it, from whichever side is clear */
-      if(CH.glanceH)return {id:'glanceH',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.2,pitch:.03,y:2,low:1};
+      if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.4,pitch:-.16,y:3,low:1,seek:1,gnd:1}; /* over him and up at it, from whichever side is clear */
+      if(CH.glanceH)return {id:'glanceH',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.3,pitch:-.08,y:3,low:1,gnd:1} /* it stands close to three times his height: frame it from its own feet, not his */;
       return {id:'glance',at:{x:(P.x*.6+h.x*.4)/T,y:(P.y*.6+h.y*.4)/T},yaw:ya+.32,dist:4.6,pitch:.05,y:1.6,low:1}}
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};

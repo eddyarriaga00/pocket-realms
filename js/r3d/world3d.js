@@ -4085,7 +4085,7 @@ export async function createR3D(G) {
       storyK += ((sc ? 1 : 0) - storyK) * Math.min(1, dt * (sc ? 1.7 : 3)); if (!sc && storyK < 0.002) { storyShot = null; storyId = ''; }
       if (storyShot && storyK > 0.002) { const s = storyShot, e = storyK * storyK * (3 - 2 * storyK) * (s.k ?? 1);
         if (s.at) { tgt.x += (s.at.x - tgt.x) * e; tgt.z += (s.at.y - tgt.z) * e; }
-        if (s.y != null) tgt.y += ((G.studio && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y)) + s.y * PS - tgt.y) * e;
+        if (s.y != null) tgt.y += (((G.studio || s.gnd) && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y)) + s.y * PS - tgt.y) * e;
         if (s.dist != null) dist += (s.dist - dist) * e; if (s.pitch != null) pitch += (s.pitch - pitch) * e;
         if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw + (s.seek ? storyOff : 0); yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
     if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
