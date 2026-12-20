@@ -3488,6 +3488,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- lights that follow the nearest fires and lamps ---------- */
+  const heroFill = lean ? null : new T.PointLight(0xe6e2ff, 0, 3.6, 1.5); if (heroFill) scene.add(heroFill); /* a soft light that travels with the hero, so a small dark figure still reads against dusk grass */
   const LN = lean ? 3 : 5, lamps = Array.from({ length: LN }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); return l; });
   // Maintain only the nearest lights that can reach the view. Recycle the
   // last slot on insertion and preserve submission order at equal distances.
@@ -4017,6 +4018,7 @@ export async function createR3D(G) {
     const pzT=interior?pz-clamp(pz-(interior.y+(interior.L.chapter?6.38:7)),0,interior.L.chapter?2.82:1):pz;
     if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    if (G.child && !G.child.asElias && !ind && !show) dist *= 0.8; /* a seven-year-old is small: bring the lens in so he fills the same share of the frame */
     if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     // A conversation stays in the room. Walking away releases the shot.
@@ -4204,6 +4206,7 @@ export async function createR3D(G) {
       }
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    if (heroFill) { const on = !show && !G.indoor && !P.car; heroFill.intensity += ((on ? 3.2 : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + 0.85; }
     CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(camera.position.distanceTo(tgt) - 0.85, 0, 1.5); // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
