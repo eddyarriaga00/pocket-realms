@@ -495,7 +495,7 @@ function settle(o, k, x, y = 0, z = 0) { o.rotation.x += (x - o.rotation.x) * k;
 export const CREATURE = {
   /* The red oni: twice a man's height, horned and tusked, in an indigo wrap, with an iron-studded club. */
   oni() {
-    const k = kit(), sk = k.c('#b3362e'), lt = k.c('#cf6152'), dk = k.c('#6a1a18'), cloth = k.c('#2c2a4a'), bone = k.c('#ece3d2'), hair = k.c('#1d1620'), iron = k.c('#3a3d48'), wood = k.c('#4a3328');
+    const k = kit(), sk = k.c('#5a1e1b'), lt = k.c('#74312a'), dk = k.c('#220909'), cloth = k.c('#14131b'), bone = k.c('#b5a995'), rope = k.c('#4a4136'), paper = k.c('#a39a8b', { side: T.DoubleSide }), hair = k.c('#1d1620'), iron = k.c('#3a3d48'), wood = k.c('#4a3328');
     const mkLeg = s => { const g = grp(ink(cyl(0.21, 0.17, 0.6, sk, 0, -0.3, 0, 9)), ink(cyl(0.17, 0.13, 0.55, sk, 0, -0.84, 0, 9)), ink(scl(sph(0.17, dk, 0, -1.1, 0.1, 8, 6), 1.05, 0.6, 1.7)), cyl(0.18, 0.18, 0.08, iron, 0, -0.98, 0, 9)); g.position.set(s * 0.27, 1.2, 0); return g; };
     const legL = mkLeg(1), legR = mkLeg(-1);
     const mkArm = s => { const fore = grp(ink(cyl(0.16, 0.2, 0.56, sk, 0, -0.28, 0, 9)), ink(sph(0.21, sk, 0, -0.62, 0, 9, 7)), cyl(0.21, 0.21, 0.1, iron, 0, -0.42, 0, 9)); fore.position.y = -0.62;
@@ -506,17 +506,25 @@ export const CREATURE = {
     for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + r * 0.5, y = 0.5 + r * 0.26, w = 0.115 + r * 0.016; club.add(rot(cone(0.035, 0.1, iron, Math.cos(a) * w, y, Math.sin(a) * w, 5), 0, -a, -Math.PI / 2)); }
     club.position.set(0, -0.62, 0.04); club.rotation.x = Math.PI / 2 - 0.25; armR.userData.fore.add(club);
     const head = grp(ink(sph(0.37, sk, 0, 0, 0, 14, 10)), ink(scl(sph(0.3, sk, 0, -0.2, 0.1, 12, 8), 1.05, 0.8, 1)), scl(sph(0.42, hair, 0, 0.06, -0.14, 12, 9), 1.1, 1.05, 0.95), scl(sph(0.3, hair, 0, -0.3, -0.3, 10, 8), 1.2, 1.6, 0.7),
-      eye(-0.14, 0.04, 0.33, 0.05, '#ffeef6'), eye(0.14, 0.04, 0.33, 0.05, '#ffeef6'), sph(0.02, gm('#1a0a0a'), -0.14, 0.04, 0.375, 5, 4), sph(0.02, gm('#1a0a0a'), 0.14, 0.04, 0.375, 5, 4),
-      rot(box(0.2, 0.05, 0.06, hair, -0.15, 0.14, 0.33), 0, 0, -0.35), rot(box(0.2, 0.05, 0.06, hair, 0.15, 0.14, 0.33), 0, 0, 0.35), scl(sph(0.09, dk, 0, -0.06, 0.37, 8, 6), 1.2, 0.8, 0.8), box(0.3, 0.05, 0.05, gm('#2a0c0c'), 0, -0.24, 0.36));
-    for (const s of [-1, 1]) { head.add(rot(ink(cone(0.075, 0.42, bone, s * 0.2, 0.46, 0.08, 7), true), 0.15, 0, s * -0.28)); head.add(rot(cone(0.035, 0.16, bone, s * 0.12, -0.2, 0.36, 5), 0.1, 0, s * 0.12)); }
-    head.position.set(0, 1.32, 0.06);
+      sph(0.075, gm('#080203'), -0.14, 0.04, 0.3, 7, 6), sph(0.075, gm('#080203'), 0.14, 0.04, 0.3, 7, 6), eye(-0.14, 0.035, 0.36, 0.02, '#ff5a2a'), eye(0.14, 0.035, 0.36, 0.02, '#ff5a2a'),
+      rot(box(0.26, 0.1, 0.12, sk, -0.15, 0.13, 0.31), 0, 0, -0.4), rot(box(0.26, 0.1, 0.12, sk, 0.15, 0.13, 0.31), 0, 0, 0.4), scl(sph(0.09, dk, 0, -0.06, 0.37, 8, 6), 1.2, 0.8, 0.8), box(0.38, 0.17, 0.08, gm('#070203'), 0, -0.27, 0.34));
+    for (let i = 0; i < 6; i++) head.add(rot(cone(0.022, 0.07, bone, -0.14 + i * 0.056, -0.21, 0.385, 4), Math.PI, 0, 0), cone(0.02, 0.06, bone, -0.125 + i * 0.05, -0.33, 0.385, 4));
+    for (const s of [-1, 1]) { head.add(rot(ink(s > 0 ? cone(0.085, 0.64, bone, s * 0.2, 0.56, 0.08, 7) : cyl(0.05, 0.08, 0.2, bone, s * 0.2, 0.36, 0.08, 7), true), 0.15, 0, s * -0.28)); head.add(rot(cone(0.05, 0.3, bone, s * 0.17, -0.2, 0.37, 5), 0.2, 0, s * 0.2)); }
+    head.position.set(0, 1.2, 0.2);
     const torso = grp(ink(scl(sph(0.62, sk, 0, 0.6, 0, 14, 10), 1.15, 1.0, 0.85)), scl(sph(0.5, lt, 0, 0.22, 0.12, 12, 9), 1.05, 0.9, 0.85), ink(scl(sph(0.3, sk, -0.3, 0.72, 0.3, 9, 7), 1.1, 0.8, 0.6)), ink(scl(sph(0.3, sk, 0.3, 0.72, 0.3, 9, 7), 1.1, 0.8, 0.6)),
       rot(box(0.1, 1.5, 0.05, cloth, 0, 0.55, 0.0), 0, 0, 0.72), cyl(0.26, 0.26, 0.5, hair, 0.3, 0.75, -0.5, 8), armL, armR, head); torso.position.y = 1.32;
     const wrap = grp(ink(cyl(0.5, 0.58, 0.5, cloth, 0, 1.2, 0, 10)), cyl(0.52, 0.52, 0.1, bone, 0, 1.42, 0, 10), box(0.34, 0.6, 0.05, cloth, 0, 0.92, 0.5), box(0.34, 0.5, 0.05, cloth, 0, 0.95, -0.5));
+    /* what it has been through: a sacred rope it has broken out of, a chain still on one wrist, arrows left in its back, old cuts */
+    { const r = new T.Mesh(new T.TorusGeometry(0.57, 0.06, 6, 14), rope); r.rotation.x = Math.PI / 2; r.position.y = 1.5; wrap.add(r); for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.42; wrap.add(rot(box(0.1, 0.3, 0.01, paper, Math.sin(a) * 0.62, 1.3, Math.cos(a) * 0.62), 0, a, (i % 2 ? 0.12 : -0.1))); }
+      for (const [x, y, rz] of [[-0.25, 0.95, 0.5], [0.12, 0.6, -0.3], [0.34, 0.9, 0.25]]) torso.add(rot(box(0.34, 0.025, 0.02, lt, x, y, 0.5 - Math.abs(x) * 0.25), 0, 0, rz));
+      for (const [x, y, rx, rz] of [[-0.25, 0.95, -1.05, 0.2], [0.18, 1.05, -0.8, -0.25], [0.05, 0.65, -1.3, 0.05]]) { const ar = grp(cyl(0.014, 0.014, 0.7, wood, 0, 0.35, 0, 4), box(0.07, 0.14, 0.005, paper, 0, 0.62, 0), box(0.005, 0.14, 0.07, paper, 0, 0.62, 0)); ar.position.set(x, y, -0.45); ar.rotation.set(rx, 0, rz); torso.add(ar); }
+      const chain = grp(); for (let i = 0; i < 6; i++) { const l = new T.Mesh(new T.TorusGeometry(0.05, 0.014, 4, 7), iron); l.position.y = -i * 0.085; l.rotation.y = i % 2 ? Math.PI / 2 : 0; chain.add(l); } chain.position.set(0.12, -0.46, 0); armL.userData.fore.add(chain); armL.userData.chain = chain;
+      for (const s of [-1, 1]) wrap.add(grp(scl(sph(0.1, bone, s * 0.56, 1.22, 0.16, 7, 6), 0.9, 1, 1), sph(0.028, gm('#070203'), s * 0.6, 1.24, 0.24, 5, 4), sph(0.028, gm('#070203'), s * 0.53, 1.24, 0.25, 5, 4))); }
     const body = grp(legL, legR, wrap, torso), root = grp(body);
     return { root, mats: k.mats, tick(e, dt, t, sp) {
+      if (armL.userData.chain) armL.userData.chain.rotation.x = -armL.rotation.x - armL.userData.fore.rotation.x + Math.sin(t * 3) * 0.08;
       const kq = Math.min(1, dt * 16), k = easeK(prog(e)), walk = e.state === 'idle' ? Math.min(1, sp * 0.6) : 0, ph = (e.walk || 0) * 1.3, br = Math.sin(t * 1.6) * 0.03;
-      let tx = 0.1 + br, ty = 0, cy = 0, rx = -0.15 + Math.sin(ph) * 0.35 * walk, rz = -0.18, rf = -0.35, lx = -Math.sin(ph) * 0.35 * walk, lz = 0.18, lf = -0.25, hx = 0, fast = kq;
+      let tx = 0.26 + br, ty = 0, cy = 0, rx = -0.15 + Math.sin(ph) * 0.35 * walk, rz = -0.18, rf = -0.35, lx = -Math.sin(ph) * 0.35 * walk, lz = 0.18, lf = -0.25, hx = 0, fast = kq;
       if (e.stag > 0) { tx = 0.8; cy = -0.4; hx = 0.45; rx = 0.5; lx = 0.5; rf = -0.2; }
       else if (e.state === 'roar') { tx = -0.4; hx = -0.5; rx = lx = -0.7; rz = -1.0; lz = 1.0; rf = lf = -1.2; cy = -0.08 + Math.sin(t * 40) * 0.015; }
       else if (e.mv === 'smash') { if (e.state === 'wind') { rx = lx = -2.9 * k; tx = -0.3 * k; rf = -0.5; lf = -0.9; lz = -0.35 * k; } else if (e.state === 'act') { rx = lx = 0.55; tx = 0.7; cy = -0.25; rf = -0.1; lz = -0.35; fast = 1; } else { rx = lx = 0.55 * (1 - k); tx = 0.7 * (1 - k) + 0.1; cy = -0.25 * (1 - k); } }
@@ -528,11 +536,16 @@ export const CREATURE = {
   },
   /* The Glassback: a low, heavy thing on four legs, slate-skinned, with the breach grown out of its spine as blades of glass. */
   glassback() {
-    const k = kit(), sl = k.c('#3a4658'), bl = k.c('#566780'), dk = k.c('#1a212c'), glass = gm('#8ff6ff', 0.85), core = gm('#e8fdff'), spine = grp();
+    const k = kit(), sl = k.c('#1b212b'), bl = k.c('#28313e'), dk = k.c('#090c11'), glass = gm('#8ff6ff', 0.85), core = gm('#e8fdff'), spine = grp();
     spine.add(ink(scl(sph(0.75, sl, 0, 0, 0, 14, 10), 1.0, 0.85, 1.65)), ink(scl(sph(0.7, sl, 0, 0.02, 0.78, 12, 9), 1.0, 0.95, 0.9)), ink(scl(sph(0.66, sl, 0, -0.04, -0.85, 12, 9), 0.95, 0.85, 0.95)), scl(sph(0.6, bl, 0, -0.28, 0.1, 12, 8), 0.9, 0.6, 1.7));
     const blades = []; for (let i = 0; i < 17; i++) { const z = 1.05 - i * 0.14 + (i % 3) * 0.03, side = ((i * 7) % 5 - 2) * 0.13, h = 0.5 + ((i * 13) % 7) * 0.11, b = grp(cone(0.09 + (i % 3) * 0.02, h, glass, 0, h / 2, 0, 4), cone(0.035, h * 0.7, core, 0, h * 0.4, 0, 4)); b.position.set(side, 0.52 - Math.abs(side) * 0.5, z); b.rotation.set(-0.35 - (i % 4) * 0.08, i * 1.3, side * -1.2); spine.add(b); blades.push(b); }
     const head = grp(ink(scl(sph(0.42, sl, 0, 0, 0.1, 12, 9), 0.95, 0.8, 1.35)), ink(scl(sph(0.3, dk, 0, -0.2, 0.36, 10, 7), 0.85, 0.5, 1.3)), rot(cone(0.08, 0.5, glass, 0, 0.28, 0.42, 4), 0.9, 0, 0), rot(cone(0.06, 0.34, glass, 0, 0.3, 0.12, 4), 0.5, 0, 0));
     for (const s of [-1, 1]) { head.add(eye(s * 0.24, 0.08, 0.42, 0.05, '#e8fdff'), eye(s * 0.3, 0.14, 0.24, 0.035, '#8ff6ff')); for (let i = 0; i < 4; i++) head.add(rot(cone(0.03, 0.12, k.c('#e8e2d6'), s * 0.14, -0.26, 0.3 + i * 0.12, 4), Math.PI, 0, 0)); }
+    /* too many eyes, and a lower jaw that hangs split with glass needles in it */
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) head.add(eye(s * (0.2 + i * 0.05), 0.2 - i * 0.02, 0.3 - i * 0.14, 0.022, '#c8fbff'));
+    const jaw = grp(ink(scl(sph(0.26, dk, 0, 0, 0.3, 9, 6), 0.8, 0.32, 1.35))); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) jaw.add(cone(0.018, 0.2 - (i % 2) * 0.07, glass, s * 0.13, 0.12, 0.18 + i * 0.1, 4)); jaw.position.set(0, -0.3, 0.06); jaw.rotation.x = 0.3; head.add(jaw);
+    /* the breach shows through its hide in cracks along the ribs */
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = 0.9 - i * 0.3, a = 0.5 + (i % 3) * 0.22, c2 = rot(box(0.02, 0.36 + (i % 2) * 0.2, 0.03, core, s * Math.cos(a - 0.4) * 0.73, Math.sin(a - 0.4) * 0.55 - 0.05, z), 0.5 * (i % 2 ? 1 : -1), 0, s * (a - 1.2)); spine.add(c2); }
     const neck = grp(ink(rot(cyl(0.34, 0.42, 0.6, sl, 0, 0, 0.25, 9), 1.2)), head); head.position.set(0, -0.1, 0.62); neck.position.set(0, 0.1, 1.25); spine.add(neck);
     const tail = grp(ink(rot(cyl(0.22, 0.3, 0.7, sl, 0, 0, -0.35, 8), 1.57)), ink(rot(cyl(0.13, 0.22, 0.7, sl, 0, 0, -1.0, 8), 1.57)), rot(cone(0.2, 0.5, glass, 0, 0, -1.55, 4), -1.57), rot(cone(0.2, 0.3, glass, 0, 0, -1.2, 4), 1.57), cone(0.1, 0.4, glass, 0, 0.2, -1.36, 4), rot(cone(0.1, 0.4, glass, 0.2, 0, -1.36, 4), 0, 0, -1.57), rot(cone(0.1, 0.4, glass, -0.2, 0, -1.36, 4), 0, 0, 1.57)); tail.position.set(0, 0.05, -1.3); spine.add(tail);
     spine.position.y = 1.3;
@@ -547,7 +560,7 @@ export const CREATURE = {
       else if (e.mv === 'volley') { if (e.state === 'wind') { sy = 0.16 * k; sx = -0.16 * k; bs = 1 + 0.7 * k; hx = 0.3 * k; } else if (e.state === 'act') bs = 0.45; else bs = 0.45 + 0.55 * k; }
       else if (e.mv === 'tail') { if (e.state === 'wind') ty = -1.3 * k; else if (e.state === 'act') { spin = prog(e) * Math.PI * 2; ty = 1.0; } }
       legs.forEach((g, i) => { if (e.stag > 0) settle(g, kq, i < 2 ? -0.5 : 0.5, 0, (i % 2 ? -1 : 1) * 0.35); else if (!(e.mv === 'charge' && e.state === 'wind' && i === 0)) settle(g, run ? 1 : kq, Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * amp, 0, 0); });
-      settle(spine, kq, sx, 0, 0); spine.position.y += (1.3 + sy + Math.abs(Math.sin(ph)) * amp * 0.08 - spine.position.y) * kq; settle(neck, kq, hx, 0, 0); settle(tail, e.state === 'act' ? 1 : kq, 0, ty, 0); body.rotation.y = spin;
+      settle(jaw, kq, e.state === 'roar' ? 1.0 : e.state === 'wind' ? 0.7 : 0.3 + Math.sin(t * 2.2) * 0.06, 0, 0); settle(spine, kq, sx, 0, 0); spine.position.y += (1.3 + sy + Math.abs(Math.sin(ph)) * amp * 0.08 - spine.position.y) * kq; settle(neck, kq, hx, 0, 0); settle(tail, e.state === 'act' ? 1 : kq, 0, ty, 0); body.rotation.y = spin;
       for (let i = 0; i < blades.length; i++) { const s = bs * (1 + Math.sin(t * 3 + i) * 0.04); blades[i].scale.y += (s - blades[i].scale.y) * Math.min(1, dt * 12); }
       root.rotation.z = e.hit > 0 ? Math.sin(t * 60) * 0.025 : 0; } };
   },

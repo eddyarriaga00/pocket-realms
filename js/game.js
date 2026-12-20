@@ -1279,7 +1279,9 @@ function greatAI(e, dt, tgt, td) {
     else if (m === 'charge') { const ok = move(e, Math.cos(e.la) * 215 * dt, Math.sin(e.la) * 215 * dt, 5); e.walk += dt * 18;
       if (!e.hitP && greatHit(e.x, e.y - 4, 15, 20, e.x, e.y)) e.hitP = 1;
       if (!ok) { e.stag = 1.7; e.state = 'idle'; e.st = 0.4; e.mv = null; slamFx(e.x, e.y, 26, '#48f5d6'); float(e.x, e.y - 50, 'Dazed', '#ff6ad5'); return; } }
-    if (e.st <= 0) { e.state = 'rec'; e.st = e.sd = ({ smash: 0.85, sweep: 0.6, tail: 0.55, leap: 0.9, charge: 0.55, volley: 0.7 })[m] * quick; }
+    if (e.st <= 0 && e.rage && !e.chain && tgt && td < 70 && (m === 'smash' || m === 'charge') && Math.random() < 0.55) { /* enraged: the first blow runs straight into a second */
+      const m2 = m === 'smash' ? 'sweep' : 'tail'; e.chain = 1; e.la = Math.atan2(tgt.y - e.y, tgt.x - e.x); e.mv = e.last = m2; e.state = 'wind'; e.st = e.sd = 0.46; e.tell = m2 === 'sweep' ? { x: e.x, y: e.y, r: 44, a: e.la, arc: 1.3, t: 0, max: 0.46, by: e } : { x: e.x, y: e.y, r: 36, t: 0, max: 0.46, by: e }; tells.push(e.tell); sfx('swing'); return; }
+    if (e.st <= 0) { e.chain = 0; e.state = 'rec'; e.st = e.sd = ({ smash: 0.85, sweep: 0.6, tail: 0.55, leap: 0.9, charge: 0.55, volley: 0.7 })[m] * quick; }
     return;
   }
   /* idle: close the distance, face the player, pick the next move */
@@ -1291,7 +1293,7 @@ function greatAI(e, dt, tgt, td) {
   if (e.kind === 'oni') mv = td > 95 ? 'leap' : td < 50 ? (e.last === 'smash' ? 'sweep' : Math.random() < 0.6 ? 'smash' : 'sweep') : null;
   else mv = td > 105 ? (e.last === 'volley' || Math.random() < 0.45 ? 'charge' : 'volley') : td < 46 ? 'tail' : Math.random() < 0.6 ? 'charge' : 'volley';
   if (!mv) return;
-  const W = WIND[mv] * quick; e.mv = e.last = mv; e.state = 'wind'; e.st = e.sd = W; e.tx = tgt.x; e.ty = tgt.y;
+  const W = WIND[mv] * quick + (e.rage && Math.random() < 0.4 ? rand(0.16, 0.32) : 0); /* enraged, it sometimes holds the blow a beat longer, to catch an early roll */ e.mv = e.last = mv; e.state = 'wind'; e.st = e.sd = W; e.tx = tgt.x; e.ty = tgt.y;
   const t0 = mv === 'smash' ? { x: e.x + Math.cos(a) * 26, y: e.y + Math.sin(a) * 26, r: 28, a } : mv === 'sweep' ? { x: e.x, y: e.y, r: 44, a, arc: 1.3 } : mv === 'leap' ? { x: tgt.x, y: tgt.y, r: 36, more: 0.5 } : mv === 'tail' ? { x: e.x, y: e.y, r: 36 } : mv === 'charge' ? { x: e.x, y: e.y, r: 14, a, len: 215 } : null;
   if (t0) { e.tell = { ...t0, t: 0, max: W + (t0.more || 0), by: e }; tells.push(e.tell); } else e.tell = null;
   sfx(mv === 'charge' || mv === 'leap' ? 'howl' : 'swing');
@@ -1405,7 +1407,7 @@ const BEAST = {
   slime: { name: 'Mud-wight', kin: 'spirit', seal: 'kaen', oil: 'spirit', note: 'River mud that has learned to follow warmth. Slow, and stupid, and never alone. Fire dries it to nothing.' },
   wolf: { name: 'Mountain wolf', kin: 'beast', seal: 'kaze', oil: 'beast', note: 'Hunts the road at night in twos and threes. It lunges straight: step aside and cut the flank. A gale throws it down.' },
   boar: { name: 'Tusked boar', kin: 'beast', seal: 'kekkai', oil: 'beast', note: 'Charges anything that stands in its ground. It cannot turn once it has begun. A circle robs the charge of its legs.' },
-  shade: { name: 'Shade', kin: 'breach', seal: 'kekkai', oil: 'breach', note: 'What leaks from the breach after dark, wearing the shape of the last person it touched. It fades at dawn. A circle makes it solid enough to cut.' },
+  shade: { name: 'Hollow Pilgrim', kin: 'breach', seal: 'kekkai', oil: 'breach', note: 'What is left of someone the road did not carry home. Before it comes for you it rears back and its mask opens down the middle: that is the moment to roll. If it misses it may turn and come again. It fades at dawn. A circle makes it solid enough to cut.' },
   ember: { name: 'Ember-wisp', kin: 'spirit', seal: 'kaze', oil: 'spirit', note: 'A spark that outlived its fire. It circles before it strikes. Wind scatters it; fire only feeds it.' },
   oni: { name: 'Red Oni', kin: 'ogre', seal: 'shizume', oil: 'ogre', note: 'Ogre of the old road. It leaps from far off, smashes overhead and sweeps wide. Every blow is slow to begin and slower to end: strike while it recovers. The hush seal stills its temper for a breath.' },
   glassback: { name: 'Glassback', kin: 'breach', seal: 'kaze', oil: 'breach', note: 'It wears the breach on its spine. It charges in a straight line and dazes itself on stone, throws glass in a fan, and spins its tail when crowded. A gale cracks the glass and breaks its footing.' },
@@ -1679,7 +1681,7 @@ function harvest(o) {
   checkQuest();
 }
 const KIND = {
-  slime: { col: '#5fd6c4', xp: 4, die: 'slime', name: 'Frost Slime', top: 15 }, shade: { col: '#4f88bd', xp: 8, die: 'shadeDie', name: 'Shade', top: 30 },
+  slime: { col: '#5fd6c4', xp: 4, die: 'slime', name: 'Frost Slime', top: 15 }, shade: { col: '#4f88bd', xp: 8, die: 'shadeDie', name: 'Hollow Pilgrim', top: 30 },
   wolf: { col: '#8e9ab0', xp: 10, die: 'hit', name: 'Rime Wolf', top: 19 }, hare: { col: '#eef5fc', xp: 3, die: 'pickup', name: 'Snow Hare', top: 15 },
   ember: { col: '#ff6a2b', xp: 8, die: 'shadeDie', name: 'Ember Sprite', top: 28 }, boar: { col: '#4a3c3c', xp: 13, die: 'hit', name: 'Char Boar', top: 18 },
   oni: { col: '#b3362e', xp: 140, die: 'roar', name: 'Red Oni', top: 66 }, glassback: { col: '#8ff6ff', xp: 180, die: 'shatter', name: 'Glassback', top: 48 },
@@ -1812,6 +1814,8 @@ function damage(e, n, a, o = {}) {
   if (e.wb) { n = WB.absorb(e, n); if (!n) { if (o.by !== 'bot' && Math.random() < 0.3) float(e.x + rand(-8, 8), e.y - 50, 'IMMUNE', '#c9d6ff'); return; } }
   if (!o.noEl) n = ELEM.apply(e, n, o.el || null, a); else if (e.shred > 0) n = Math.round(n * 1.4); // elements and their reactions
   n = Math.max(1, Math.round(n * BRAWL.onHit(e, n, o))); // poise, guard and stagger
+  if (e.great && e.stag > 0) n = Math.round(n * 1.5); /* a staggered great enemy is open: every cut counts half again */
+  if (o.by !== 'bot' && P.rally > 0 && !P.dead && !o.dot) { const h = Math.min(P.rally, Math.max(2, Math.round(n * 0.7))); P.rally -= h; P.hp = Math.min(P.maxHp, P.hp + h); float(P.x, P.y - 46, '+' + h, '#ff6ad5'); }
   e.hp -= n; e.hit = 0.12; const kb = e.kind === 'thug' ? (e.state === 'down' ? 0 : o.fin ? 170 : 70) : e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
   if (e.kind === 'wolf' && e.state === 'crouch') { e.state = 'recover'; e.st = 0.5; } // a hit interrupts the lunge
   if (o.by !== 'bot') {
@@ -1854,7 +1858,7 @@ let chain = { n: 0, t: 0, pop: 0 }, ghosts = [];
 let lastHurtMs = 0;
 // perfect dodge: dash through a hit at the last moment and time folds round you. For a beat foes, their shots and
 // their telegraphs crawl at a quarter speed while you don't, the world greys out, and your counters hit harder
-let pdT = 0, pdCd = 0; const PD_LEN = 1.7; document.body.insertAdjacentHTML('beforeend', '<div id="pdv" aria-hidden="true"></div>');
+let pdT = 0, pdCd = 0; const PD_LEN = 1.7; document.body.insertAdjacentHTML('beforeend', '<div id="pdv" aria-hidden="true"></div><div id="dread" aria-hidden="true"></div>');
 function perfectDodge(fx, fy) {
   if (pdCd > 0 || P.dead || P.car) return;
   const ward=P.stats.lostForest?.iven;
@@ -1880,6 +1884,7 @@ function hurt(n, fx, fy, cause = 'Combat') {
   lastHurtMs = performance.now();
   if (P.dashT > 0.04 && P.iT <= 0 && !P.dead) perfectDodge(fx, fy);
   if (P.iT > 0 || P.dashT > 0.04 || P.dead) return;
+  if (P.rollT > 0) return; /* the tail of a roll still slips a blow */
   if (P.ward > 0) { P.ward = 0; P.iT = 0.6; sfx('shatter'); shake(0.2); rings.push({ x: P.x, y: P.y, life: 0.45, max: 0.45, r: 34, col: '#ff6ad5' }); burst(P.x, P.y - 12, '#ff6ad5', 16, 90, 0.5); float(P.x, P.y - 40, 'Ward broken', '#ff6ad5'); return; }
   if(cause==='Monster attack'&&guardReady(P.stats.lostForest)){
     P.stats.lostForest.iven.charged=false;
@@ -1888,8 +1893,14 @@ function hurt(n, fx, fy, cause = 'Combat') {
     float(P.x,P.y-32,'Iven’s ward','#ffe196');sfx('bell');save();return;
   }
   n = Math.max(1, Math.round(n * ({ warden: 0.75, reaver: 1.2 }[path()] || 1) * PARTY.resoDef()));
+  /* The story's fights: blows land half again as hard, but nothing kills from a standing start. Once in a while a blow that
+     should have finished you leaves a single breath, and half of what any blow takes can be won back by answering it. */
+  const story = tires();
+  if (story) { n = Math.round(n * 1.55);
+    if (n >= P.hp && !(P.breathCd > 0)) { n = Math.max(0, Math.ceil(P.hp) - 1); P.breathCd = 75; P.breathIT = 1; callout = { text: 'LAST BREATH', col: '#ff6ad5', life: 1.3, max: 1.3 }; slow = 0.55; sfx('bell'); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 40, col: '#ff6ad5' }); }
+    P.rally = Math.round(n * 0.5); P.rallyT = 4.5; }
   if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
-  P.hp -= n; P.iT = 0.8; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
+  P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
   if (P.hp <= 0) die(cause);
@@ -1903,7 +1914,7 @@ function dash() {
   P.dashBuf = 0; if (!spend(16)) return;
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
-  P.dashT = 0.16; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
+  P.dashT = 0.16; if (tires()) P.rollT = 0.3; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
 }
 // a hero's burst opens with a cinematic: time stops, the camera swings round to the hero's face as they cast, the
 // burst's name sweeps across in the element's colour, and only then does it go off
@@ -2393,7 +2404,7 @@ function die(cause = 'Defeated') {
     $('#dead').classList.add('on');
     return;
   }
-  burst(P.x, P.y - 14, P.look.scarf[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
+  burst(P.x, P.y - 14, (P.look.scarf || ['#8a1c24'])[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
   if(shelter){f.fallen=true;save(true)}
   const helper = shelter?null:bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
   $('#fallPlace').textContent = cause + ' · ' + FLOORS[FLOOR].name + ' · Day ' + clock.day;
@@ -5541,10 +5552,10 @@ function updateEnemies(dt) {
       } else if (e.sd > 0) {
         e.sd -= dt; const nx = e.x + Math.cos(e.sa) * 150 * dt, ny = e.y + Math.sin(e.sa) * 150 * dt; if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } else e.sd = 0;
         if (Math.random() < 0.7) parts.push({ x: e.x + rand(-3, 3), y: e.y - rand(2, 14), vx: 0, vy: -6, life: 0.3, max: 0.3, col: Math.random() < 0.5 ? '#3f74a8' : '#7be08f', grav: 0, sz: 1 });
-        if (tgt === P && td < 10) { wildHit(11, e.x, e.y); e.sd = 0; } else if (tgt && tgt.bot && td < 10) { botHurt(tgt, 8); e.sd = 0; }
-        if (e.sd <= 0) e.sr = 0.7;
+        let struck = 0; if (tgt === P && td < 10) { wildHit(11, e.x, e.y); e.sd = 0; struck = 1; } else if (tgt && tgt.bot && td < 10) { botHurt(tgt, 8); e.sd = 0; struck = 1; }
+        if (e.sd <= 0) { if (tires() && !struck && !e.twice && tgt === P && Math.random() < 0.35) { e.twice = 1; e.sw = e.swMax = 0.32; e.sa = Math.atan2(P.y - e.y, P.x - e.x); } /* it missed: sometimes it turns and comes straight back */ else { e.twice = 0; e.sr = 0.7; } }
       } else if (e.sr > 0) { e.sr -= dt;
-      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { e.sw = 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { e.sw = e.swMax = tires() ? rand(0.42, 0.72) : 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
       } else if (tgt && td < 170) {
         let a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.sin(e.t * 3) * 0.5;
         const sp = 32 + clock.day;
@@ -5694,7 +5705,7 @@ function update(dt) {
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
-    let [ix, iy] = CH.catch || CH.mark || CH.flint ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
+    let [ix, iy] = CH.catch || CH.mark || CH.flint || CH.glance > 0 || CH.caught > 0 ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
@@ -5724,7 +5735,7 @@ function update(dt) {
       }
     }
     reloadTick(dt); bowTick(dt); twinTick(dt); greatTick(dt); duskTick(dt); sealTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
-    P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
+    P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; if (P.rollT > 0) P.rollT -= dt; if (P.breathCd > 0) P.breathCd -= dt; if (P.rally > 0 && (P.rallyT -= dt) <= 0) P.rally = 0; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) {
       if(!kitPlan){ // hold Place and walk: a piece goes down on each tile you step off, so a row follows you
         const held = holdAtk || keys.Space || keys.KeyJ, tx = Math.floor(P.x / T), ty = Math.floor((P.y - 4) / T); if (held && trailAt && (trailAt.tx !== tx || trailAt.ty !== ty)) trailQ = trailAt; trailAt = held ? { tx, ty } : null;
@@ -6409,7 +6420,7 @@ function renderUsePrompt(){
 function hud(dt) {
   clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
-  hb.style.width = hr * 100 + '%'; $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
+  hb.style.width = hr * 100 + '%'; { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
   $('#pframe').classList.toggle('low', hr < 0.25);
   { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; $('#fpBar').style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = $('#stBar'); e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
@@ -8074,7 +8085,8 @@ const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,co
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest.child.beat];
 function childResume(){if(CH.live)return;CH.live=true;childEnter()}
-function dropHunter(){if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
+function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
+function dropHunter(){dreadSet(null);CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
 /* Where the camera stands for a story page, by the page's picture. Only places that exist in the world near the hero. */
 let cineKey='',cineT0=0;
 function cineShot(k,who){
@@ -8114,8 +8126,8 @@ function childEnter(){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.kind==='scene')childScene(b.lines,null,childNext,b.age);
   else if(b.hunter){
-    CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
-    chat('','It follows the ringing. Keep moving, and send the bell’s voice away from the road.','sys');
+    CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=0;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    chat('','It cannot see. It listens. Run and it gains on you; ease off the stick and it loses you.','sys');
   }else if(b.drill)chat('Elias','Go.');
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
     const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
@@ -8168,7 +8180,7 @@ function childUse(){
   }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
     const h=CH.hunter,side=(CH.rung++%2?1:-1),ax=clamp(P.x/T+side*(5.5+Math.random()*2),CHILD_BOUNDS[0]+1,CHILD_BOUNDS[2]-1),ay=clamp((h?h.y/T:P.y/T)+3+Math.random()*2,CHILD_BOUNDS[1]+1,CHILD_BOUNDS[3]-1);
-    CH.decoy={x:ax*T,y:ay*T,t:4.6};CH.cd=6;sfx('bell');
+    CH.decoy={x:ax*T,y:ay*T,t:4.6};CH.cd=6;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1}
     rings.push({x:ax*T,y:ay*T,life:.9,max:.9,r:46,col:'#e8f6ff'});float(ax*T,ay*T-20,'♪','#e8f6ff',true);
     for(let k=0;k<5;k++){const a=Math.random()*6.283,d=40+Math.random()*120;rings.push({x:ax*T+Math.cos(a)*d,y:ay*T+Math.sin(a)*d,life:.5+Math.random()*.6,max:1.1,r:14,col:'#bcd7ff'})}
     renderUsePrompt();return;
@@ -8320,20 +8332,33 @@ function childTick(dt){
       chat('Elias','It cannot cross the banners. It can stand at them all night, and it will. Come away, Shibu.')}}
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
-    if(CH.grace>0){CH.grace-=dt;return} /* a breath before it comes */
+    const hd=dist(h,P),dread=clamp(1-(hd-1.25*T)/(8*T),0,1);h.near=clamp(1-(hd-1.25*T)/(3.2*T),0,1);dreadSet(dread);
+    if(dread>.12&&(CH.hbT-=dt)<=0){CH.hbT=1.15-dread*.7;sfx('heart');if(dread>.55)buzz(dread>.8?22:10)}
+    if(CH.caught>0){ /* it has him: a breath of it leaning down, then the story takes the walk again from the last marker */
+      h.near=1;h.listen=0;P.vx=P.vy=0;P.moving=false;if((CH.caught-=dt)>0)return;
+      const cp=(b.cps||[b.at]).filter(q=>q[1]*T>=P.y-8).pop()||b.at; /* the last marker you passed on the way north */
+      flash=.35;toast('It found the bell. Again, from the last marker.',2600);
+      forestPlace(cp[0]*T,cp[1]*T);h.x=cp[0]*T;h.y=Math.min(CHILD_BOUNDS[3]-.5,cp[1]+9)*T;CH.grace=3;CH.decoy=null;CH.cd=0;CH.cry=0;CH.hush=0;CH.cryT=14;CH.lx=null;renderUsePrompt();return;
+    }
+    if(CH.glance>0){P.vx=P.vy=0;P.moving=false;if((CH.glance-=dt)<=0)CH.glanceH=0;return} /* a look over the shoulder: nothing moves while he looks */
+    if(CH.grace>0){CH.grace-=dt;h.listen=1;return} /* a breath before it comes */
     /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
     if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
       if(CH.hush<=0){CH.cry=0;CH.cryT=19+Math.random()*9;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
     else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
     else if((CH.cryT-=dt)<=0){CH.cry=1;CH.bellT=0;CH.decoy=null;chat('','He is waking, and the bell wakes with him. Stand still and hush him.','sys');renderUsePrompt()}
     if(CH.decoy&&(CH.decoy.t-=dt)<=0)CH.decoy=null;
-    const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=(CH.decoy?5.4:4.9)*(CH.cry&&!(CH.hush>0)?1.22:1)*T*dt;
+    /* it hunts by ear: a bell or a crying child brings it fast, running feet bring it a little faster than they run,
+       soft steps it can barely follow, and a man standing still it cannot find at all */
+    if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;
+    const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0)):0,crying=CH.cry&&!(CH.hush>0);
+    const hv=CH.decoy?5.4:crying?Math.max(5.5,CH.psp*1.1):nz>.5?Math.max(4.6,CH.psp*1.05):nz>.05?1.7:.7;h.listen=CH.decoy||(!crying&&nz<=.05)?1:0;
+    if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
+    const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(dist(h,P)<1.25*T){ /* caught: the story starts the walk again, nobody dies here */
-      const cp=(b.cps||[b.at]).filter(q=>q[1]*T>=P.y-8).pop()||b.at; /* the last marker you passed on the way north */
-      flash=.35;sfx('hurt');toast('It found the bell. Again, from the last marker.',2600);
-      forestPlace(cp[0]*T,cp[1]*T);h.x=cp[0]*T;h.y=Math.min(CHILD_BOUNDS[3]-.5,cp[1]+9)*T;CH.grace=3;CH.decoy=null;CH.cd=0;return;
-    }
+    if(!CH.seenIt&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=1.7;CH.glanceH=0;sfx('rustle');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
+    { const n=(b.cps||[]).filter(q=>q[1]*T>=P.y-8).length;if(n>CH.cpI){if(CH.cpI>0)chat('Elias',n===2?'(low) The stream. Half the road is behind us.':'(low) There. The door. No lamp on the post tonight. There will be, after this.');CH.cpI=n} }
+    if(dist(h,P)<1.25*T){CH.caught=1.5;CH.glance=0;CH.decoy=null;sfx('hurt');buzz(60);releaseControls();return}
     const g=childGoalPx();if(dist(P,g)<g.r){sfx('quest');chat('','The door shuts behind you. Out in the trees, a hundred bells go quiet.','sys');childNext()}
     return;
   }
@@ -8593,6 +8618,10 @@ const G3 = {
       const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;let px=-(ey-hy),pz=ex-hx;if(pz<0){px=-px;pz=-pz}
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};
     }
+    if(b.hunter&&CH.hunter&&(CH.glance>0||CH.caught>0)){const h=CH.hunter,ya=Math.atan2(P.x-h.x,P.y-h.y);
+      if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.5,dist:2.7,pitch:-.02,y:1.9,low:1};
+      if(CH.glanceH)return {id:'glanceH',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.2,pitch:.03,y:2,low:1};
+      return {id:'glance',at:{x:(P.x*.6+h.x*.4)/T,y:(P.y*.6+h.y*.4)/T},yaw:ya+.32,dist:4.6,pitch:.05,y:1.6,low:1}}
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
     if(CH.flint){const m=CH.flint,fx=m.fx,fy=m.fy,sx=m.sx,sy=m.sy,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.hx,hy=m.hy;

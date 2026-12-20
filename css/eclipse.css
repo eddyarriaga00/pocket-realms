@@ -402,3 +402,15 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 body.cinePage #hud,body.cinePage #ui,body.cinePage #quest,body.cinePage #banner,body.cinePage .float,body.cinePage #subs,body.cinePage #siteBanner{opacity:0!important;pointer-events:none!important}
 @media (orientation:landscape) and (max-height:480px){#forestScene.cine article{padding:8vh 14vw 8px!important}#forestScene.cine p{font-size:16px!important;line-height:1.3!important}#forestScene.cine footer{padding:2px 14vw calc(var(--sb,0px) + 2vh)!important}#forestScene.cine.choice footer{flex-direction:row;flex-wrap:wrap}#forestScene.cine.choice footer button{width:auto;flex:1 1 40%}}
 @media (prefers-reduced-motion:reduce){#forestScene.cine>img:not(.speaker),#forestScene.cine article,#forestScene.cine footer button{animation:none!important}}
+
+/* the run with the baby: the dark closes in as the Hunter nears, from behind and below */
+#dread{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .35s linear;
+  background:radial-gradient(ellipse 80% 62% at 50% 40%,transparent 30%,rgba(2,4,10,.6) 72%,rgba(0,0,0,.95) 100%),linear-gradient(to top,rgba(150,200,240,.2),transparent 26%)}
+body.hunted #dread{opacity:calc(.12 + var(--dread,0) * .88)}
+body.hunted #bAtk,body.hunted #bSeal,body.hunted #bJump{visibility:hidden}
+@media (prefers-reduced-motion:no-preference){body.hunted #dread{animation:dreadBeat 1s ease-in-out infinite}}
+@keyframes dreadBeat{0%,100%{transform:scale(1.06)}18%{transform:scale(1)}36%{transform:scale(1.04)}}
+
+/* rally: the part of the last blow that can still be won back shows as a pale ghost on the health bar */
+body.r3d.forestPath .hpbar::before{content:'';position:absolute;left:0;top:0;height:100%;width:var(--rally,0%);background:rgba(255,106,213,.5);transition:width .2s}
+body.r3d.forestPath .hpbar i{position:relative}

@@ -27,6 +27,7 @@ import {armoryPose} from "./knight.js";
 import { reach, fist, plant } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
+import './horrors.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
@@ -3109,7 +3110,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- creatures ---------- */
-  const beasts = new Map(), CS = { oni: 0.82, glassback: 0.85, drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1, ember: 1 };
+  const beasts = new Map(), CS = { oni: 0.96, glassback: 0.95, drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1.12, ember: 1 };
   const TINT = { 3: { slime: '#6a9a5a', shade: '#3f8a80', wolf: '#5a7a6a' }, 4: { slime: '#bfe6ff', shade: '#c4ccec', wolf: '#c8d4f0', boar: '#9aa6c4' }, 5: { slime: '#b890ff', shade: '#7a62c4', wolf: '#8a7aa6', boar: '#5a4a76' } };
   function beast(e, mk, x, y, dt, t, o = {}) {
     if(!G.started)return;
@@ -3198,7 +3199,7 @@ export async function createR3D(G) {
       const mk=detailed||(e.hunter&&CREATURE.hunter)||CREATURE[e.kind]||CREATURE.slime;
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
       const aim=bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
-      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale:e.hunter?1.05:scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
+      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale:e.hunter?0.84:scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
       if(!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
     }
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;

@@ -211,6 +211,7 @@ const SFX = {
   crit: () => { tone({ type: 'square', f: vary(330), f2: 60, dur: 0.14, vol: 0.22 }); noise({ dur: 0.1, vol: 0.25, f: 2400, f2: 500, q: 1 }); },
   chop: () => { noise({ dur: 0.07, vol: 0.22, f: vary(700), q: 3 }); tone({ type: 'triangle', f: vary(180), f2: 120, dur: 0.06, vol: 0.12 }); },
   mine: () => { tone({ type: 'square', f: vary(1300), f2: 1100, dur: 0.05, vol: 0.08 }); noise({ dur: 0.05, vol: 0.18, f: 3500, q: 4 }); },
+  heart: () => { tone({ type: 'sine', f: 62, f2: 38, dur: 0.16, vol: 0.5, a: 0.006 }); tone({ type: 'sine', f: 54, f2: 34, dur: 0.2, vol: 0.36, a: 0.006, at: 0.2 }); },
   rustle: () => noise({ dur: 0.12, vol: 0.12, f: vary(4000), q: 0.6, a: 0.02 }),
   fell: () => { noise({ dur: 0.35, vol: 0.2, f: 500, f2: 120, q: 1, a: 0.03 }); tone({ type: 'triangle', f: 90, f2: 50, dur: 0.3, vol: 0.18, at: 0.12 }); },
   pickup: () => { bell(vary(1175, 0.03), 0, 0.05, 0.12); bell(vary(1568, 0.03), 0.05, 0.05, 0.16); },

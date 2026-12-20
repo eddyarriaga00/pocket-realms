@@ -1,0 +1,99 @@
+// The things that come out of the breach. Built to be read from behind a small screen at night: a wrong outline first,
+// then one cold light where a face should be. They replace the older, friendlier builders in CREATURE.
+import * as T from 'three';
+import { box, cyl, sph, cone, CREATURE } from './props.js';
+
+function kit() {
+  const mats = [];
+  const c = (color, o = {}) => { const m = new T.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0, ...o }); mats.push(m); return m; };
+  const glow = (color, i = 1.6) => { const m = new T.MeshStandardMaterial({ color: '#000000', emissive: color, emissiveIntensity: i, roughness: 1 }); m.userData.ember = 1; mats.push(m); return m; };
+  return { mats, c, glow };
+}
+const grp = (...kids) => { const g = new T.Group(); for (const k of kids) if (k) g.add(k); return g; };
+const rot = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
+const scl = (o, x, y = x, z = x) => { o.scale.set(x, y, z); return o; };
+const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = true; return o; };
+const VOID = new T.MeshBasicMaterial({ color: '#010103' });
+const lathe = (pts, seg, ragged) => { const g = new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), seg); if (ragged) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < ragged) p.setY(i, 0.02 + ((i * 7) % 5) * ragged * 0.6); g.computeVertexNormals(); } return g; };
+/* a strip of cloth that hangs from its top edge, so turning the group swings it */
+const strip = (w, h, m) => { const g = new T.PlaneGeometry(w, h, 1, 3); g.translate(0, -h / 2, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -h * 0.9) p.setX(i, p.getX(i) * 0.35); const o = new T.Mesh(g, m); o.castShadow = true; return o; };
+let _soft = null; const soft = () => _soft || (_soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })());
+const halo = (col, s) => { const o = new T.Sprite(new T.SpriteMaterial({ map: soft(), color: col, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false, fog: false })); o.scale.setScalar(s); return o; };
+/* the dark a thing carries with it: a pool on the ground that the grass seems to go out in */
+const pool = r => { const o = new T.Mesh(new T.CircleGeometry(r, 20), new T.MeshBasicMaterial({ map: soft(), color: '#000000', transparent: true, opacity: 0.6, depthWrite: false, fog: false })); o.rotation.x = -Math.PI / 2; o.position.y = 0.07; o.renderOrder = 2; return o; };
+
+/* The Hunter of the night you arrived. It follows a sound, not a sight, so it has no eyes: a stag's skull on a neck too
+   long, a chest that stands open round a cold light, and arms that reach the ground. When it hears something its head
+   turns over on its side like an owl's. Close to, the jaw comes unhinged and the hands come up. */
+function hunter() {
+  const k = kit(), cloth = k.c('#0c0b11', { side: T.DoubleSide }), rag = k.c('#17151d', { side: T.DoubleSide }), bone = k.c('#c9c0ae', { roughness: 0.7 }), boneD = k.c('#7d7566'), cold = k.glow('#bfe4ff', 1.8), bell = k.c('#3f4640', { roughness: 0.5, metalness: 0.4 });
+  const robe = mesh(lathe([[0.02, 3.0], [0.2, 2.98], [0.36, 2.8], [0.33, 2.5], [0.2, 2.2], [0.24, 1.9], [0.3, 1.3], [0.42, 0.7], [0.66, 0.1]], 12, 0.2), cloth);
+  /* the open chest: a hollow, ribs across it, the light behind them */
+  const chest = grp(at(scl(sph(0.24, VOID, 0, 0, 0, 10, 8), 1, 1.25, 0.7), 0, 2.44, 0.16), at(sph(0.09, cold, 0, 0, 0, 8, 6), 0, 2.46, 0.2));
+  for (let i = 0; i < 5; i++) { const r = mesh(new T.TorusGeometry(0.27 - Math.abs(i - 2) * 0.02, 0.018, 4, 9, Math.PI), bone); r.rotation.x = Math.PI / 2 - 0.18; r.position.set(0, 2.2 + i * 0.12, 0.08); r.scale.z = 1.1; chest.add(r); }
+  chest.add(cyl(0.025, 0.025, 0.62, bone, 0, 2.44, 0.36, 5));
+  const glowS = halo('#9fd0ff', 0.7); glowS.position.set(0, 2.46, 0.34); chest.add(glowS);
+  const mantle = grp(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.35, s = strip(0.34, 0.75 + (i % 3) * 0.22, rag); const g = grp(s); g.position.set(Math.sin(a) * 0.3, 2.84, Math.cos(a) * 0.24); g.rotation.set(0.28, a, 0); g.userData.ph = i * 1.7; mantle.add(g); }
+  const hem = grp(); for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, s = strip(0.3, 0.9 + (i % 4) * 0.2, i % 2 ? rag : cloth); const g = grp(s); g.position.set(Math.sin(a) * 0.36, 1.25, Math.cos(a) * 0.36); g.rotation.set(0.22, a, 0); g.userData.ph = i * 2.3; hem.add(g); }
+  /* the skull: long in the nose, sockets at the sides with nothing in them */
+  const cran = grp(scl(sph(0.17, bone, 0, 0, 0, 10, 8), 0.82, 0.9, 1.15), rot(cyl(0.045, 0.1, 0.46, bone, 0, -0.05, 0.3, 7), Math.PI / 2 + 0.12), sph(0.035, VOID, 0, -0.07, 0.53, 6, 5));
+  for (const s of [-1, 1]) { cran.add(sph(0.062, VOID, s * 0.115, 0.01, 0.09, 7, 6), rot(cyl(0.012, 0.02, 0.2, boneD, s * 0.09, -0.02, 0.26, 4), Math.PI / 2 + 0.1, 0, 0)); for (let i = 0; i < 4; i++) cran.add(rot(cone(0.012, 0.05, bone, s * 0.035, -0.115, 0.3 + i * 0.05, 4), Math.PI, 0, 0)); }
+  const jaw = grp(rot(cyl(0.03, 0.07, 0.42, bone, 0, 0, 0.2, 6), Math.PI / 2)); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) jaw.add(cone(0.011, 0.045, bone, s * 0.03, 0.045, 0.2 + i * 0.05, 4)); jaw.position.set(0, -0.13, 0.04);
+  /* antlers: one whole, one snapped short. Bells with no tongues hang from the tines on threads */
+  const bells = []; const antler = (s, whole) => { const a = grp(cyl(0.022, 0.045, whole ? 1.05 : 0.42, bone, 0, whole ? 0.52 : 0.21, 0, 5)); const tines = whole ? [[0.3, 0.46, 1], [0.58, 0.44, -0.9], [0.82, 0.36, 0.75], [1.0, 0.24, -0.5]] : [[0.25, 0.3, 0.9]];
+    for (const [y, l2, r2] of tines) { a.add(rot(cyl(0.01, 0.026, l2, bone, Math.sin(r2) * l2 * 0.45 * s, y + Math.cos(r2) * l2 * 0.45, 0.02, 4), 0.2, 0, -r2 * s)); if (whole || y < 0.3) { const b = grp(cyl(0.003, 0.003, 0.26, VOID, 0, -0.13, 0, 3), scl(sph(0.035, bell, 0, -0.28, 0, 6, 5), 1, 1.2, 1)); b.position.set(Math.sin(r2) * l2 * 0.85 * s, y + Math.cos(r2) * l2 * 0.85, 0.02); b.userData.ph = y * 9; a.add(b); bells.push(b); } }
+    a.position.set(s * 0.09, 0.13, -0.05); a.rotation.z = s * -0.55; a.rotation.x = -0.15; return a; };
+  const head = grp(cran, jaw, antler(1, true), antler(-1, false)); head.position.set(0, 0.36, 0.1);
+  const neck = grp(); for (let i = 0; i < 4; i++) neck.add(sph(0.05 - i * 0.004, boneD, 0, 0.05 + i * 0.085, i * 0.022, 6, 5)); neck.add(head); neck.position.set(0, 2.95, 0.06);
+  const arms = []; for (const s of [-1, 1]) { const hand = grp(sph(0.06, boneD, 0, 0, 0, 6, 5)); const fingers = []; for (let i = 0; i < 4; i++) { const f = grp(cyl(0.012, 0.02, 0.3, bone, 0, -0.15, 0, 4), rot(cone(0.014, 0.26, bone, 0, -0.42, 0.03, 4), Math.PI - 0.25, 0, 0)); f.position.set((i - 1.5) * 0.04, -0.03, 0); f.rotation.z = (i - 1.5) * 0.14; hand.add(f); fingers.push(f); }
+    hand.position.y = -1.08; const fore = grp(cyl(0.028, 0.02, 1.08, bone, 0, -0.54, 0, 5), cyl(0.02, 0.014, 1.0, boneD, 0.03, -0.54, 0, 4), hand); fore.position.y = -1.08;
+    const sl = grp(strip(0.3, 1.0, rag)); sl.position.set(0, -0.1, -0.03); const a = grp(sph(0.07, boneD, 0, 0, 0, 6, 5), cyl(0.04, 0.03, 1.08, bone, 0, -0.54, 0, 5), sl, fore); a.position.set(s * 0.4, 2.76, 0.04); a.userData = { fore, hand, fingers, s, sl }; arms.push(a); }
+  const dark = pool(2.3), body = grp(robe, chest, mantle, hem, neck, ...arms), root = grp(dark, body); let tilt = 0, near = 0, lis = 0;
+  return { root, mats: k.mats, tick(e, dt, t, sp) {
+    const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
+    const lurch = Math.max(0, Math.sin(t * 2.3)) * go; body.position.y = 0.05 + Math.sin(t * 1.3) * 0.05 - lurch * 0.06; body.rotation.x = 0.1 + go * 0.14 + near * 0.16 + lurch * 0.07; body.rotation.z = Math.sin(t * 1.15) * 0.05 * (0.3 + go);
+    const twitch = Math.sin(t * 6.1) > 0.992 ? 0.6 : 0; tilt += ((lis > 0.5 ? 1.25 : Math.sin(t * 0.47) * 0.16 + twitch) - tilt) * Math.min(1, dt * (lis > 0.5 ? 16 : 5));
+    head.rotation.z = tilt; head.rotation.y = Math.sin(t * 0.8) * 0.22 * (1 - lis) + lis * 0.55; neck.rotation.x = 0.32 - near * 0.5 + lis * 0.1; jaw.rotation.x = 0.06 + near * 0.95 + lis * 0.25 + Math.abs(Math.sin(t * 11)) * 0.06 * near;
+    for (const a of arms) { const u = a.userData, i = u.s > 0 ? 0 : 2.2; a.rotation.x = -0.14 - go * 0.3 - near * 1.2 + Math.sin(t * 1.5 + i) * 0.14; a.rotation.z = u.s * (0.1 + near * 0.28 + Math.sin(t * 1.1 + i) * 0.05); u.fore.rotation.x = -0.12 - near * 0.55 - Math.max(0, Math.sin(t * 1.5 + i + 1)) * 0.1; u.hand.rotation.x = -near * 0.5;
+      u.fingers.forEach((f, j) => { f.rotation.x = Math.sin(t * 3.2 + j * 1.4 + i) * 0.12 - near * 0.3; f.rotation.z = (j - 1.5) * (0.14 + near * 0.16); }); u.sl.rotation.x = 0.1 + Math.sin(t * 1.4 + i) * 0.12 + go * 0.35; }
+    for (const g of mantle.children) g.rotation.x = 0.28 + Math.sin(t * 1.3 + g.userData.ph) * 0.09 + go * 0.2; for (const g of hem.children) g.rotation.x = 0.22 + Math.sin(t * 1.1 + g.userData.ph) * 0.12 + go * 0.25;
+    for (const b of bells) { b.rotation.z = Math.sin(t * 2.4 + b.userData.ph) * (0.12 + go * 0.3); b.rotation.x = Math.cos(t * 2 + b.userData.ph) * 0.1; }
+    const p = 0.5 + 0.5 * Math.sin(t * (2.2 + near * 5)); cold.emissiveIntensity = 1.2 + p * 0.8 + lis * 1.4 + near * 1.2; glowS.material.opacity = 0.1 + p * 0.06 + lis * 0.14 + near * 0.1; glowS.scale.setScalar(0.5 * (1 + lis * 0.4 + near * 0.3 + p * 0.1));
+    dark.material.opacity = 0.5 + near * 0.3; dark.scale.setScalar(1 + near * 0.35 + Math.sin(t * 0.9) * 0.05); } };
+}
+
+/* The Hollow Pilgrim (the old "shade"): what is left of someone the road did not carry home. A straw hat pulled low, a
+   pale mask, hair to the waist, a robe with nothing under the hem. It stands and tilts its head. Before it comes for you
+   it rears back and the mask opens down the middle, and that is your warning. */
+function pilgrim(tint = '#4f88bd') {
+  const k = kit(), fade = { side: T.DoubleSide, transparent: true, opacity: 0.97 }, robeM = k.c('#131219', fade), rag = k.c('#1f1d26', fade), straw = k.c('#5d5445', { side: T.DoubleSide }), maskM = k.c('#d4ccbd', { roughness: 0.55, side: T.DoubleSide }), hairM = k.c('#040406', { side: T.DoubleSide }), paper = k.c('#aaa192', { side: T.DoubleSide }), red = k.c('#6e1518'), boneM = k.c('#8f8778'), wood = k.c('#231c18');
+  const light = new T.Color(tint).lerp(new T.Color('#ffffff'), 0.45), core = k.glow(light, 0);
+  const robe = mesh(lathe([[0.02, 1.52], [0.17, 1.5], [0.27, 1.38], [0.22, 1.16], [0.19, 0.98], [0.25, 0.7], [0.3, 0.36], [0.22, 0.1]], 11, 0.16), robeM);
+  const hem = grp(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, g = grp(strip(0.2, 0.55 + (i % 3) * 0.16, i % 2 ? rag : robeM)); g.position.set(Math.sin(a) * 0.22, 0.62, Math.cos(a) * 0.22); g.rotation.set(0.16, a, 0); g.userData.ph = i * 1.9; hem.add(g); }
+  const rope = mesh(new T.TorusGeometry(0.215, 0.022, 5, 12), straw); rope.rotation.x = Math.PI / 2; rope.position.y = 1.0;
+  const tags = grp(); for (const [x, y, r] of [[-0.1, 1.3, 0.1], [0.07, 1.24, -0.14], [0.0, 0.95, 0.06], [-0.13, 0.86, -0.1], [0.14, 0.9, 0.2]]) { const g = grp(strip(0.07, 0.24, paper), at(box(0.03, 0.1, 0.004, red, 0, 0, 0), 0, -0.1, 0.004)); g.position.set(x, y, 0.24 - Math.abs(x) * 0.3); g.rotation.set(-0.1, 0, r); g.userData.ph = x * 30; tags.add(g); }
+  /* the mask is two halves hinged at the temples */
+  const halves = [-1, 1].map(s => { const g = new T.SphereGeometry(0.15, 6, 8, s > 0 ? Math.PI / 2 : 0, Math.PI / 2); const m = mesh(g, maskM); m.scale.set(0.82, 1.12, 0.55); const h = grp(m, at(box(0.05, 0.012, 0.01, VOID, 0, 0, 0), s * 0.055, 0.03, 0.075), at(box(0.035, 0.01, 0.01, VOID, 0, 0, 0), s * 0.025, -0.09, 0.08)); if (s > 0) h.add(rot(at(box(0.006, 0.13, 0.008, VOID, 0, 0, 0), 0.035, 0.085, 0.076), 0, 0, 0.35)); const piv = grp(at(h, -s * 0.123, 0, 0)); piv.position.x = s * 0.123; return piv; });
+  const hair = grp(); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 4.4 + Math.PI, g = grp(strip(0.085, 0.62 + (i % 3) * 0.16, hairM)); g.position.set(Math.sin(a) * 0.125, 0.06, Math.cos(a) * 0.11); g.rotation.set(0.07, a, 0); g.userData.ph = i * 1.3; hair.add(g); }
+  for (const s of [-1, 1]) { const g = grp(strip(0.05, 0.5, hairM)); g.position.set(s * 0.1, 0.08, 0.09); g.rotation.set(-0.05, s * 0.5, 0); g.userData.ph = s * 4; hair.add(g); }
+  const hat = mesh(new T.ConeGeometry(0.4, 0.16, 12, 1, true), straw); hat.position.set(0, 0.1, -0.17); hat.rotation.x = -1.0;
+  const head = grp(scl(sph(0.13, VOID, 0, 0, -0.01, 8, 7), 0.85, 1.1, 0.8), at(sph(0.07, core, 0, 0, 0, 7, 6), 0, 0, 0.02), ...halves, hair, hat); const glowS = halo(light, 0.01); glowS.position.z = 0.12; head.add(glowS);
+  const neck = grp(cyl(0.035, 0.045, 0.3, boneM, 0, 0.13, 0, 6), head); head.position.set(0, 0.3, 0.02); neck.position.set(0, 1.46, 0.04);
+  const arms = []; for (const s of [-1, 1]) { const hand = grp(); for (let i = 0; i < 3; i++) hand.add(rot(cone(0.012, 0.2, boneM, (i - 1) * 0.03, -0.1, 0, 4), Math.PI, 0, (i - 1) * 0.2)); hand.position.y = -0.52; const fore = grp(cyl(0.022, 0.016, 0.52, boneM, 0, -0.26, 0, 5), hand); fore.position.y = -0.5;
+    const sl = grp(strip(0.2, 0.62, rag)); sl.position.set(0, -0.05, -0.02); const a = grp(cyl(0.03, 0.024, 0.5, boneM, 0, -0.25, 0, 5), sl, fore); a.position.set(s * 0.23, 1.38, 0.02); a.userData = { fore, s, sl }; arms.push(a); }
+  /* a pilgrim's staff, snapped, the rings still on it */
+  const staff = grp(cyl(0.016, 0.02, 1.25, wood, 0, 0.3, 0, 5)); for (let i = 0; i < 3; i++) { const r = mesh(new T.TorusGeometry(0.045, 0.006, 4, 8), boneM); r.position.set((i - 1) * 0.03, 0.86 - i * 0.02, 0); r.rotation.y = i * 1.1; staff.add(r); } staff.position.y = -0.5; staff.rotation.x = 0.2; arms[1].userData.fore.add(staff);
+  const dark = pool(1.2), torso = grp(robe, hem, rope, tags, neck, ...arms), root = grp(dark, torso); let w = 0, L = 0;
+  return { root, mats: k.mats, tick(e, dt, t) {
+    const wT = e.sw > 0 ? Math.min(1, 1.15 - e.sw / (e.swMax || 0.42)) : 0, lT = e.sd > 0 ? 1 : 0; w += (wT - w) * Math.min(1, dt * 14); L += (lT - L) * Math.min(1, dt * 22); const open = Math.max(w, L), ph = e.t || t;
+    torso.position.y = 0.16 + Math.sin(ph * 2.1) * 0.06 + w * 0.1; torso.position.x = Math.sin(t * 57) * 0.018 * w; torso.rotation.x = 0.3 - w * 0.62 + L * 1.0; torso.rotation.z = Math.sin(ph * 0.9) * 0.05; root.scale.setScalar(1 + w * 0.12);
+    head.rotation.z = Math.sin(ph * 0.55) * 0.42 * (1 - open) + (Math.sin(t * 5.3) > 0.99 ? 0.5 : 0); neck.rotation.x = 0.3 - w * 0.75 - L * 0.5; hat.rotation.x = -1.0 - open * 0.3;
+    halves[0].rotation.y = open * 1.25; halves[1].rotation.y = -open * 1.25; core.emissiveIntensity = open * 4.2; glowS.scale.setScalar(0.01 + open * 0.34); glowS.material.opacity = open * 0.4;
+    for (const a of arms) { const u = a.userData, i = u.s > 0 ? 0 : 2; a.rotation.x = -0.12 + Math.sin(ph * 1.3 + i) * 0.08 + w * 0.55 - L * 1.9; a.rotation.z = u.s * (0.08 + w * 1.15 - L * 0.2); u.fore.rotation.x = -0.2 - w * 0.9 + L * 0.5 + (Math.sin(t * 8.7 + i) > 0.96 ? -0.25 : 0); u.sl.rotation.x = 0.08 + Math.sin(ph * 1.2 + i) * 0.1; }
+    for (const g of hem.children) g.rotation.x = 0.16 + Math.sin(ph * 1.4 + g.userData.ph) * 0.14 - L * 0.6; for (const g of hair.children) g.rotation.x = 0.07 + Math.sin(ph * 1.1 + g.userData.ph) * 0.07 + w * 0.3 - L * 0.5; for (const g of tags.children) g.rotation.x = -0.1 + Math.sin(ph * 2 + g.userData.ph) * 0.1;
+    dark.material.opacity = 0.42 + open * 0.3; } };
+}
+
+CREATURE.hunter = hunter;
+CREATURE.shade = pilgrim;
