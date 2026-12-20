@@ -8157,8 +8157,8 @@ function childUse(){
   }
   if(b.kind==='seq'&&b.bugs){ /* the jar comes down: a short cutscene, and the count moves when the jar is lifted */
     if(CH.catch)return;const g=childGoalPx();if(!g)return;
-    const a=Math.atan2(g.y-P.y,g.x-P.x),gap=.3*T*(CHILD_SCALE[b.age]||1);
-    CH.catch={t:0,dur:3.5,x:g.x,y:g.y,px:P.x,py:P.y,tx:g.x-Math.cos(a)*gap,ty:g.y-Math.sin(a)*gap,a,hit:0,up:0};
+    const a=Math.atan2(g.y-P.y,g.x-P.x),gap=.23*T*(CHILD_SCALE[b.age]||1);
+    const rel=(c.i||0)>=1;CH.catch={t:0,dur:rel?5.1:4.4,rel,keep:(c.i||0)>=1?1:0,x:g.x,y:g.y,px:P.x,py:P.y,tx:g.x-Math.cos(a)*gap-Math.sin(a)*gap*.45,ty:g.y-Math.sin(a)*gap+Math.cos(a)*gap*.45,a,hit:0,up:0,s:0};
     P.angle=a;P.face=faceAngle(a);P.moving=false;document.body.classList.add('catching');sfx('ui');renderUsePrompt();return;
   }
   if(b.kind==='seq'){
@@ -8197,11 +8197,16 @@ function childTick(dt){
   }
   if(b.bugs){ /* a cricket in the grass: it sings, and it jumps if you come at it fast */
     const c=P.stats.lostForest.child,g=childGoalPx();CH.bugT=(CH.bugT||0)+dt;
-    if(CH.catch){const k=CH.catch;k.t+=dt;if(window.__catchHold!=null)k.t=Math.min(k.t,window.__catchHold);const u=Math.min(1,k.t/.4),e=u*u*(3-2*u);
+    if(CH.catch){const k=CH.catch;k.t+=dt;if(window.__catchHold!=null)k.t=Math.min(k.t,window.__catchHold);const u=Math.min(1,k.t/.45),e=u*u*(3-2*u);
       P.x=k.px+(k.tx-k.px)*e;P.y=k.py+(k.ty-k.py)*e;P.angle=k.a;P.face=faceAngle(k.a);P.moving=false;
-      if(!k.hit&&k.t>=.74){k.hit=1;sfx('rustle');sfx('crockery');buzz(20);burst(k.x,k.y-4,'#b9e6a0',10,70,.45,-50);rings.push({x:k.x,y:k.y,life:.45,max:.45,r:9,col:'#dfeee0'})}
-      if(!k.up&&k.t>=1.95){k.up=1;sfx('cricket');const p=b.pts[c.i||0];chat('You',p[2],'me');c.i=(c.i||0)+1;delete c.o;CH.fled=0;save()}
-      if(k.up&&k.t>2.3&&k.t<3&&(k.ch=(k.ch||0)+dt)>.34){k.ch=0;sfx('cricket')}
+      const cue=(n,at,fn)=>{if(k.s<n&&k.t>=at){k.s=n;fn()}};
+      cue(1,.27,()=>sfx('latch'));cue(2,.9,()=>sfx('swing'));
+      if(!k.hit&&k.t>=1.05){k.hit=1;sfx('rustle');sfx('crockery');buzz(22);shake(.16);hitStop=Math.max(hitStop,.07);burst(k.x,k.y-4,'#b9e6a0',12,80,.5,-55);rings.push({x:k.x,y:k.y,life:.5,max:.5,r:10,col:'#dfeee0'})}
+      if(k.hit&&k.t<1.9&&(k.rt=(k.rt||0)+dt)>.16){k.rt=0;sfx('tick')}
+      cue(3,2.15,()=>sfx('latch'));
+      if(!k.up&&k.t>=2.75){k.up=1;sfx('cricket');const p=b.pts[c.i||0];chat('You',p[2],'me');c.i=(c.i||0)+1;delete c.o;CH.fled=0;save()}
+      if(k.up&&k.t>3&&k.t<3.7&&(k.ch=(k.ch||0)+dt)>.34){k.ch=0;sfx('cricket')}
+      if(k.rel){cue(4,3.9,()=>sfx('latch'));cue(5,4.15,()=>{sfx('rustle');const fx=k.x+Math.cos(k.a)*10,fy=k.y+Math.sin(k.a)*10;burst(fx,fy-8,'#b9e6a0',6,50,.4,-30)})}
       if(k.t>=k.dur){CH.catch=null;document.body.classList.remove('catching');if(c.i>=b.pts.length){sfx('quest');childNext()}else{renderQuest();renderUsePrompt()}}
     }else
     if(g){const d=dist(P,g);if(CH.bugT>(d<4*T?.7:1.25)){CH.bugT=0;if(d<15*T){sfx('cricket');rings.push({x:g.x,y:g.y,life:.5,max:.5,r:7,col:'#b9e6a0'})}}
@@ -8512,13 +8517,17 @@ const G3 = {
     }
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
-    if(CH.catch){const k=CH.catch,dx=Math.cos(k.a),dy=Math.sin(k.a),ox=-dy*.85+dx*.62,oy=dx*.85+dy*.62;
-      return {id:'catch',at:{x:(k.tx+dx*4)/T,y:(k.ty+dy*4)/T},yaw:Math.atan2(ox,oy),dist:k.t>1.5?1.7:1.95,pitch:k.t>1.5?.1:.19,y:k.t>1.5?.62:.4}}
+    if(CH.catch){const k=CH.catch,dx=Math.cos(k.a),dy=Math.sin(k.a),sh=(f,p)=>Math.atan2(dx*f-dy*p,dy*f+dx*p);
+      /* three cuts: over the shoulder as the lid comes off, low in the grass for the pounce, close on the face and the jar */
+      if(k.t<.88)return {id:'catchA',at:{x:(k.tx+dx*5)/T,y:(k.ty+dy*5)/T},yaw:sh(-.55,.85),dist:1.75-k.t*.25,pitch:.2,y:.5,low:1};
+      if(k.t<2.38)return {id:'catchB',at:{x:k.x/T,y:k.y/T},yaw:sh(.7,-.72),dist:1.5-(k.t-.88)*.12,pitch:.1,y:.3,low:1};
+      const o=Math.min(1,Math.max(0,(k.t-3.75)/.5))*(k.rel?1:0);
+      return {id:'catchC',at:{x:(k.tx+dx*3)/T,y:(k.ty+dy*3)/T},yaw:sh(.86,.5)+(k.t-2.38)*.07,dist:1.28+o*.35,pitch:.04+o*.05,y:.86-o*.1}}
     if(b.kind==='seq')return {id:'seq',dist:3.5,pitch:.46,y:.6,k:.6};
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,jar:b.bugs?{n:Math.min(1,P.stats.lostForest.child.i||0),bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

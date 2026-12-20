@@ -2571,7 +2571,7 @@ export async function createR3D(G) {
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.chore||(st.rainshade?rainPose:null), seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
-    { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch;
+    { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch;
       if(ok||F.off||F.L||F.R){
         const B=c.ch.bones, base=r.position.y, ease=-Math.expm1(-14*dt), reach=.2*PS*height/.64;
         let lo=0;
@@ -2829,14 +2829,15 @@ export async function createR3D(G) {
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
     const cartOn=!!(P.car&&P.car.cart&&drv), seat=bikeOn&&drv&&(P.car.boat||cartOn)?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
+    if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
+      look:G.child?.jar?.t>=0&&api._jar?heroLook.copy(G.child.jar.t<1.05?api._jar.userData.wild.position:api._jar.position):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:P.riding||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:G.child?.asElias?{work:'cradle',beat:t}:G.child?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? 0.82 : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: (G.child?.jar?.t > .3 && G.child.jar.t < 1.62) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? STEP_SIT : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? 0.82 : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: (G.child?.jar?.t > .1 && G.child.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down), jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? STEP_SIT : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
       const [fork,reachX,barY,barZ]=drv.m.userData.bar;
@@ -2858,49 +2859,88 @@ export async function createR3D(G) {
       reach(me.ch,'R',barEnd,1,barPole.set(-.7,-.3,-.6).applyQuaternion(barTurn));
       fist(me.ch,'R',.9);
     }
-    { /* the cricket jar: carried by its cord in the left hand, brought down over the cricket, then held up to look */
+    { /* the cricket jar. Carried by its cord in the left hand. On a catch both hands work: lid off, jar up, down over the cricket, lid under, up to the eyes. */
       const J=G.child?.jar; let j=api._jar;
-      if(J&&me&&!j){ j=api._jar=new T.Group(); const jar=new T.Group();
-        const glass=new T.MeshPhongMaterial({color:'#cfe6e2',transparent:true,opacity:.3,shininess:120,specular:'#ffffff',depthWrite:false,side:T.DoubleSide});
-        const body=new T.Mesh(new T.CylinderGeometry(.062,.058,.13,14,1,true),glass); body.renderOrder=3;
-        const base=new T.Mesh(new T.CircleGeometry(.058,14),glass); base.rotation.x=Math.PI/2; base.position.y=-.065; base.renderOrder=3;
-        const neck=new T.Mesh(new T.CylinderGeometry(.05,.062,.02,14,1,true),glass); neck.position.y=.075; neck.renderOrder=3;
-        const lid=new T.Mesh(new T.CylinderGeometry(.056,.056,.016,14),new T.MeshLambertMaterial({color:'#d9cfbd'})); lid.position.y=.092;
-        const cord=new T.Mesh(new T.TorusGeometry(.051,.006,6,14),new T.MeshLambertMaterial({color:'#6b4a33'})); cord.rotation.x=Math.PI/2; cord.position.y=.08;
-        const loop=new T.Mesh(new T.TorusGeometry(.03,.005,6,12,Math.PI),new T.MeshLambertMaterial({color:'#6b4a33'})); loop.position.y=.098;
-        const mk=()=>{ const g=new T.Group(), m=new T.MeshLambertMaterial({color:'#2f4a26'}), b=new T.Mesh(new T.SphereGeometry(.012,8,6),m); b.scale.set(1,.8,2.1);
-          const h=new T.Mesh(new T.SphereGeometry(.009,8,6),m); h.position.z=.026;
-          for(const sx of [-1,1]){ const leg=new T.Mesh(new T.BoxGeometry(.004,.004,.034),m); leg.position.set(sx*.014,.008,-.012); leg.rotation.x=-.7; g.add(leg);
-            const ant=new T.Mesh(new T.BoxGeometry(.002,.002,.03),m); ant.position.set(sx*.006,.012,.042); ant.rotation.x=-.5; g.add(ant); }
-          g.add(b,h); return g; };
-        const inside=mk(); inside.position.y=-.052; const wild=mk(); wild.scale.setScalar(1.5);
-        jar.add(body,base,neck,lid,cord,loop,inside); j.add(jar); scene.add(j,wild); j.userData={jar,inside,wild,lid,w:0}; }
-      if(j){ const U=j.userData; j.visible=!!(J&&me&&me.ch.root.visible); U.wild.visible=false;
-        if(j.visible){ const s=G.child.scale||1, B=me.ch.bones, hand=B['DEF-handL'], k=J.t, sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-          me.ch.root.updateWorldMatrix(true,false); const q=me.ch.root.getWorldQuaternion(barTurn), fwd=barAxis.set(0,0,1).applyQuaternion(q);
-          let flip=0;
-          if(k>=0){ /* the hand follows a path: up, down over the cricket, up to the eyes */
-            const sh=B['DEF-upper_armL']; sh.updateWorldMatrix(true,false); const S=barHub.setFromMatrixPosition(sh.matrixWorld);
-            const gx=J.bug[0]/TS, gz=J.bug[1]/TS, gY=gy(J.bug[0],J.bug[1]);
-            const head=B['DEF-head']; head.updateWorldMatrix(true,false); const H=lookPoint.setFromMatrixPosition(head.matrixWorld);
-            const up1=sm(.05,.5,k), dn=Math.pow(sm(.5,.74,k),2), lift=sm(1.5,2.15,k), out=sm(3.05,3.5,k);
-            const ax=S.x+fwd.x*.2*s, ay=S.y+.2*s, az=S.z+fwd.z*.2*s;            /* raised */
-            const bx=gx, by=gY+.165*s, bz=gz;                                    /* on the ground, over it */
-            const cx=H.x+fwd.x*.27*s, cy=H.y+.07*s, cz=H.z+fwd.z*.27*s;          /* at the eyes */
-            let x=ax+(bx-ax)*dn, y=ay+(by-ay)*dn, z=az+(bz-az)*dn;
-            x+=(cx-x)*lift; y+=(cy-y)*lift; z+=(cz-z)*lift;
-            const w=Math.min(up1,1-out); barEnd.set(x,y,z);
-            reach(me.ch,'L',barEnd,w,barPole.set(.6,-.5,-.4).applyQuaternion(q)); fist(me.ch,'L',.85);
-            flip=sm(.3,.62,k)*(1-sm(1.5,1.95,k));
-            if(k<.74){ U.wild.visible=true; const hop=k>.45?0:Math.abs(Math.sin(k*9))*.02; U.wild.position.set(gx,gY+.012+hop,gz); U.wild.rotation.y=me.yaw+2.4; }
-            if(k>=.74&&k<1.5){ const jit=Math.sin(k*46)*.012*(1-sm(.74,1.4,k)); U.jar.position.x=jit; } else U.jar.position.x=0;
+      if(J&&me&&!j){ j=api._jar=new T.Group(); const jar=new T.Group(), cap=new T.Group();
+        const glass=new T.MeshPhongMaterial({color:'#d6ebe6',transparent:true,opacity:.26,shininess:140,specular:'#ffffff',depthWrite:false,side:T.DoubleSide});
+        const rimM=new T.MeshPhongMaterial({color:'#eef6f3',transparent:true,opacity:.55,shininess:160,specular:'#ffffff',depthWrite:false});
+        const brown=new T.MeshLambertMaterial({color:'#6b4a33'}), cloth=new T.MeshLambertMaterial({color:'#d9cfbd'});
+        const body=new T.Mesh(new T.CylinderGeometry(.062,.056,.118,18,1,true),glass); body.position.y=-.006; body.renderOrder=3;
+        const shoulder=new T.Mesh(new T.CylinderGeometry(.048,.062,.022,18,1,true),glass); shoulder.position.y=.064; shoulder.renderOrder=3;
+        const base=new T.Mesh(new T.CircleGeometry(.056,18),glass); base.rotation.x=Math.PI/2; base.position.y=-.065; base.renderOrder=3;
+        const rim=new T.Mesh(new T.TorusGeometry(.048,.005,6,18),rimM); rim.rotation.x=Math.PI/2; rim.position.y=.076; rim.renderOrder=4;
+        const foot=new T.Mesh(new T.TorusGeometry(.055,.004,6,18),rimM); foot.rotation.x=Math.PI/2; foot.position.y=-.064; foot.renderOrder=4;
+        const shine=new T.Mesh(new T.PlaneGeometry(.012,.09),new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide})); shine.position.set(.036,-.004,.05); shine.rotation.y=.62; shine.renderOrder=5;
+        const twig=new T.Mesh(new T.CylinderGeometry(.003,.004,.1,5),brown); twig.position.set(-.012,-.022,.008); twig.rotation.z=.55;
+        const leaf=new T.Mesh(new T.SphereGeometry(.02,6,4),new T.MeshLambertMaterial({color:'#4f7a3a'})); leaf.scale.set(1,.12,.55); leaf.position.set(.014,-.058,-.012);
+        /* the lid is a square of cloth under a tied cord; the carrying loop is part of it */
+        const lid=new T.Mesh(new T.CylinderGeometry(.053,.057,.014,16),cloth); lid.position.y=.008;
+        const skirt=new T.Mesh(new T.CylinderGeometry(.057,.066,.02,16,1,true),new T.MeshLambertMaterial({color:'#d9cfbd',side:T.DoubleSide})); skirt.position.y=-.008;
+        const cord=new T.Mesh(new T.TorusGeometry(.056,.005,6,16),brown); cord.rotation.x=Math.PI/2; cord.position.y=-.002;
+        const loop=new T.Mesh(new T.TorusGeometry(.032,.0045,6,14,Math.PI),brown); loop.position.y=.012;
+        cap.add(lid,skirt,cord,loop);
+        const mk=()=>{ const g=new T.Group(), m=new T.MeshLambertMaterial({color:'#2f4a26'}), d=new T.MeshLambertMaterial({color:'#1f3019'}), b=new T.Mesh(new T.SphereGeometry(.012,8,6),m); b.scale.set(1,.8,2.1);
+          const h=new T.Mesh(new T.SphereGeometry(.009,8,6),d); h.position.z=.026; const legs=[];
+          for(const sx of [-1,1]){ const leg=new T.Group(), th=new T.Mesh(new T.BoxGeometry(.005,.005,.03),d); th.position.set(0,.008,-.012); th.rotation.x=-.8; const sh=new T.Mesh(new T.BoxGeometry(.003,.003,.03),d); sh.position.set(0,.006,-.03); sh.rotation.x=.75; leg.add(th,sh); leg.position.x=sx*.013; legs.push(leg); g.add(leg);
+            const ant=new T.Mesh(new T.BoxGeometry(.0018,.0018,.034),d); ant.position.set(sx*.007,.013,.044); ant.rotation.set(-.5,sx*.3,0); g.add(ant); }
+          g.add(b,h); g.userData.legs=legs; return g; };
+        const kept=mk(), caught=mk(), wild=mk(); wild.scale.setScalar(1.5);
+        jar.add(body,shoulder,base,rim,foot,shine,twig,leaf,kept,caught); j.add(jar); scene.add(j,cap,wild);
+        j.userData={jar,cap,kept,caught,wild,sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
+      if(j){ const U=j.userData, on=!!(J&&me&&me.ch.root.visible); j.visible=U.cap.visible=on; U.wild.visible=false;
+        if(on){ const s=G.child.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
+            sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, add=(o,v,n)=>o.addScaledVector(v,n*s), up=V[2].set(0,1,0);
+          me.ch.root.updateWorldMatrix(true,false); const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
+          let flip=0, tip=0, grip=0, capOff=0, wR=0, hold=0, lookTurn=0;
+          if(k>=0){ /* it hops once as he closes in, and ends where the jar can reach it */
+            me.ch.root.updateWorldMatrix(true,true); const rp=V[6].setFromMatrixPosition(B['DEF-upper_armL'].matrixWorld), hu=sm(.05,.38,k); if(k<.6||!U.L)U.L=[rp.x+fwd.x*.15*s,rp.z+fwd.z*.15*s]; const lx=U.L[0], lz=U.L[1];
+            const gx=J.bug[0]/TS+(lx-J.bug[0]/TS)*hu, gz=J.bug[1]/TS+(lz-J.bug[1]/TS)*hu, gY=gy(gx*TS,gz*TS), hopA=Math.sin(hu*Math.PI)*.07*s;
+            /* the back goes with the arm: a little away on the wind-up, well over the knee on the pounce */
+            const lean=-.16*sm(.5,.85,k)*(1-sm(.9,1,k))+.2*sm(.92,1.05,k)*(1-sm(1.85,2.2,k));
+            U.lb=[]; for(const n of ['DEF-spine002','DEF-spine003']){ const b=B[n]; if(!b)continue; U.lb.push([b,(U.lq??={})[n]??=new T.Quaternion()]); U.lq[n].copy(b.quaternion); b.rotateX(lean*.5); }
+            me.ch.root.updateWorldMatrix(true,true);
+            const S=V[3].setFromMatrixPosition(B['DEF-upper_armL'].matrixWorld), SR=V[4].setFromMatrixPosition(B['DEF-upper_armR'].matrixWorld), H=V[5].setFromMatrixPosition(B['DEF-head'].matrixWorld);
+            const rel=J.rel?sm(R0,R0+.3,k)*(1-sm(D-.5,D-.2,k)):0;
+            const tg=V[6].copy(S); add(tg,fwd,.2); add(tg,up,-.1); add(tg,left,-.06);                        /* held in front while the lid comes off */
+            const p=V[7].copy(S); add(p,fwd,.02); add(p,up,.3); add(p,left,.05); tg.lerp(p,sm(.5,.86,k));  /* wound up beside the head */
+            p.set(gx,gY+.172*s,gz); tg.lerp(p,Math.pow(sm(.9,1.05,k),2));                                    /* down over it */
+            p.copy(H); add(p,fwd,.2); add(p,up,-.3); add(p,left,-.05); tg.lerp(p,sm(1.9,2.5,k));             /* gathered to the chest */
+            p.copy(H); add(p,fwd,.25); add(p,up,-.05); add(p,left,.11); tg.lerp(p,sm(2.65,3.2,k));             /* up to the eyes, against the light */
+            p.copy(H); add(p,fwd,.27); add(p,up,-.2); add(p,left,.0); tg.lerp(p,rel);                        /* out and low to let one go */
+            grip=Math.min(sm(0,.3,k),1-sm(D-.5,D-.05,k)); reach(me.ch,'L',tg,grip,barPole.set(.6,-.5,-.4).applyQuaternion(q)); fist(me.ch,'L',.8);
+            flip=sm(.5,.84,k)*(1-sm(1.95,2.45,k)); hold=sm(1.02,1.1,k)*(1-sm(1.9,2.1,k)); tip=rel*.95; lookTurn=sm(2.9,3.3,k)*(1-rel);
+            /* the right hand: lifts the lid away, slides it under the jar on the ground, caps it, steadies it, lets go */
+            const rt=V[8].copy(U.mouth), side=V[9].copy(SR); add(side,fwd,.1); add(side,up,-.26); add(side,left,-.07);
+            rt.lerp(side,sm(.3,.5,k)*(1-sm(1.45,1.8,k)));
+            p.set(gx,gY+.05*s,gz); add(p,left,-.1); rt.lerp(p,sm(1.45,1.8,k)*(1-sm(1.95,2.2,k)));
+            if(J.rel){ p.copy(U.mouth); add(p,up,.11); add(p,left,-.1); rt.lerp(p,sm(R0+.2,R0+.45,k)*(1-sm(D-.55,D-.3,k))); }
+            wR=Math.max(Math.min(sm(.06,.25,k),1-sm(2.9,3.3,k)), J.rel?Math.min(sm(R0-.05,R0+.2,k),1-sm(D-.25,D,k)):0);
+            reach(me.ch,'R',rt,wR,barPole.set(-.6,-.5,-.4).applyQuaternion(q)); fist(me.ch,'R',.55);
+            capOff=Math.max(sm(.27,.42,k)*(1-sm(2.05,2.3,k)), J.rel?sm(R0+.2,R0+.4,k)*(1-sm(D-.55,D-.3,k)):0);
+            /* the cricket: still, then it jumps as the jar comes, and the jar takes it out of the air */
+            if(k<1.05){ U.wild.visible=true; const tw=k>.55&&k<.9?Math.sin(k*40)*.004:0, jump=k>.94?Math.sin((k-.94)/.11*Math.PI*.6)*.09*s:0;
+              const ju=sm(.93,1.05,k); U.wild.position.set(gx+tw+(j.position.x-gx)*ju,gY+.014+jump+hopA,gz+(j.position.z-gz)*ju); U.wild.rotation.set(-jump*6-hopA*5,me.yaw+2.4,0); for(const l of U.wild.userData.legs) l.rotation.x=jump||hopA>.004?-.9:0; }
           } else if(J.bug){ const d=Math.hypot(J.bug[0]-P.x,J.bug[1]-P.y); if(d<4.5*TS){ U.wild.visible=true; const gx=J.bug[0]/TS, gz=J.bug[1]/TS, ph=(J.sing||0);
-              U.wild.position.set(gx,gy(J.bug[0],J.bug[1])+.012+(ph<.12?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.y=gx*7+gz*3; } }
+              U.wild.position.set(gx,gy(J.bug[0],J.bug[1])+.014+(ph<.12?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.set(0,gx*7+gz*3,0); for(const l of U.wild.userData.legs) l.rotation.x=ph<.3?Math.sin(ph*60)*.25:0; } }
           hand.updateWorldMatrix(true,false); const Hp=barEnd.setFromMatrixPosition(hand.matrixWorld);
-          j.scale.setScalar(s*1.05); j.position.set(Hp.x+fwd.x*.01, Hp.y-(.118-.03*flip)*s, Hp.z+fwd.z*.01);
-          j.rotation.set(0,me.yaw||0,0); U.jar.rotation.x=Math.PI*flip;
-          const inJar=k>=.74?1:J.n; U.inside.visible=inJar>0;
-          if(U.inside.visible){ const hopT=k>=.74&&k<3?Math.abs(Math.sin(k*11))*.03*(k<1.5?1:.5):0; U.inside.position.set(0,(flip>.5?.052:-.052)+(flip>.5?-hopT:hopT),0); U.inside.rotation.set(flip>.5?Math.PI:0,t*1.3,0); } } }
+          /* hanging from the cord it swings with the walk; in the fist it sits in the palm */
+          const sp=Math.min(1,(me.sp||0)*.5); U.sway+=((sp*Math.sin(t*9.5)*.16)-U.sway)*Math.min(1,dt*8);
+          const off=-.122+(.122-(.03+.058*flip))*grip;
+          j.scale.setScalar(s*1.05); j.position.copy(Hp); j.position.y+=off*s; add(j.position,fwd,.012+.03*grip*(1-flip));
+          j.rotation.set(0,(me.yaw||0)+lookTurn*Math.sin(k*1.7)*.5,0);
+          U.jar.rotation.set(Math.PI*flip+tip+(1-grip)*U.sway*.6, 0, (1-grip)*U.sway+hold*Math.sin(k*52)*.03);
+          U.jar.position.set(hold*Math.sin(k*47)*.006,0,0);
+          j.updateMatrixWorld(true); const jq=U.jar.getWorldQuaternion(U.q[0]); U.mouth.set(0,.082,0).applyMatrix4(U.jar.matrixWorld);
+          /* the lid rides the jar, or the right hand */
+          if(capOff>0){ handR.updateWorldMatrix(true,false); const Rp=barHub.setFromMatrixPosition(handR.matrixWorld); Rp.y-=.02*s; U.cap.position.copy(U.mouth).lerp(Rp,capOff); U.cap.quaternion.copy(jq).slerp(U.q[1].setFromAxisAngle(up,me.yaw||0),capOff); }
+          else { U.cap.position.copy(U.mouth); U.cap.quaternion.copy(jq); }
+          U.cap.scale.setScalar(s*1.05);
+          /* inside the glass */
+          const fl=flip>.5, floor=fl?.058:-.056, dirY=fl?-1:1;
+          U.kept.visible=J.n>0; if(U.kept.visible){ const h=Math.max(0,Math.sin(t*2.1+1))>.96?.012:0; U.kept.position.set(-.02,floor+dirY*h,.012); U.kept.rotation.set(fl?Math.PI:0,1.9,0); }
+          const out=J.rel?sm(R0+.42,R0+.9,k):0; U.caught.visible=k>=1.05&&out<1;
+          if(U.caught.visible){ const fr=k<1.9?1:k<2.6?.5:.22, hopT=Math.abs(Math.sin(k*(k<1.9?17:7)))*.05*fr, wx=k<2.6?Math.sin(k*23)*.022*fr:0;
+            U.caught.position.set(.014+wx, floor+dirY*hopT+out*.34, .006+Math.cos(k*19)*.018*fr+out*out*.12); U.caught.rotation.set((fl?Math.PI:0)-out*.8,k<2.6?k*9:.6+Math.sin(k*2)*.4,0); for(const l of U.caught.userData.legs) l.rotation.x=hopT>.012||out>0?-.9:0; } } }
     }
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
@@ -3947,7 +3987,7 @@ export async function createR3D(G) {
       if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }
       if (post) post.U.tint.value.setRGB(1 - caveK * 0.42, 1 - caveK * 0.36, 1 - caveK * 0.2); }
     // keep the hero in sight: if a slope stands between the camera and them, rise over it
-    if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + 0.55, ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
+    if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + (storyShot && storyShot.low && storyK > .5 ? .14 : 0.55), ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
       need = Math.min(need, dist * 1.4); camLift += (need - camLift) * Math.min(1, dt * (need > camLift ? 9 : 2.5)); camera.position.y += camLift; } else camLift = 0;
     // and in the city, never inside a building: pull in to just short of the first wall between the hero and the lens
     if (!show && !ind && CITY.ready && liveCity()) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) {
