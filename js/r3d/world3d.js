@@ -2216,7 +2216,7 @@ export async function createR3D(G) {
           cherrySources[cherryEnd++]=z;
           cherrySources[cherryEnd++]=s;
           cherrySources[cherryEnd++]=hs;
-          cherrySources[cherryEnd++]=ground+3.8*s;
+          cherrySources[cherryEnd++]=ground+7*s;
           cherryEnd++; // fade is refreshed in effects each frame
         }
         D.position.set(x, ground - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
@@ -2224,11 +2224,11 @@ export async function createR3D(G) {
         if (tree && A.g) {
           const ox = x - cx, oz = z - cz;
           // Overhead cameras can be close on the map but well above the crown.
-          const top = D.position.y + 4.8 * s;
-          if (ox * ox + oz * oz < 9 && cy < top + 1) continue;
+          const top = D.position.y + 9 * s, under = D.position.y + 4.4 * s; /* crowns begin at 5 x scale; see kit.js */
+          if (ox * ox + oz * oz < 9 && cy < top + 1 && cy > under) continue;
           const u = (ox * sx + oz * sz) / sl;
           if (u > .03 && u < 1.06) {
-            const dx = ox - sx * u, dz = oz - sz * u, radius = 1.1 * s + .5;
+            const dx = ox - sx * u, dz = oz - sz * u, radius = 2.3 * s + .4;
             const chord2 = radius * radius - dx * dx - dz * dz;
             if (chord2 > 0) {
               // A steep sightline can clear the trunk but intersect the
@@ -2237,6 +2237,8 @@ export async function createR3D(G) {
               const above = cy - descent * u - top;
               ghost = above < 0 || (descent > 0 && above < descent * (1 - u) &&
                 above * above * sl < chord2 * descent * descent);
+              /* a sightline that passes under the crown only meets the trunk: leave the tree solid */
+              if (ghost && cy - descent * Math.min(1, u + Math.sqrt(chord2 / sl)) < under && cy - descent * Math.max(0, u - Math.sqrt(chord2 / sl)) < under) ghost = false;
             }
           }
         }

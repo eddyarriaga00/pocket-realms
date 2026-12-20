@@ -37,6 +37,7 @@ function birchTex() { const c = document.createElement('canvas'); c.width = c.he
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
 let _birch = null;
 
+export const CROWN = 5; /* height where foliage starts, before the tree's own scale */
 export const kitLoad = new Promise(res => {
   // Procedural mode never uses this asset or the late model swap.
   if (/[?&]drawn\b/.test(location.search)) return res(KIT);
@@ -54,6 +55,12 @@ export const kitLoad = new Promise(res => {
         geo.applyMatrix4(m.matrixWorld); geo.computeBoundingSphere();
         const tex = m.material.map; if (tex) tex.anisotropy = 4;
         return { geo, role: m.material.name, tex }; });
+      /* Tall trunks, high crowns. The kit's trees start their foliage at head height, which puts the camera inside
+         the leaves. Lift every crown to CROWN and stretch the trunk under it, like the cedars of an old forest. */
+      if (/^(Pine|CommonTree)_/.test(node.name)) { const ps = KIT.parts[node.name]; let low = 99;
+        for (const q of ps) if (!/^bark/.test(q.role)) { const a = q.geo.attributes.position; for (let i = 0; i < a.count; i++) low = Math.min(low, a.getY(i)); }
+        if (low > .3 && low < CROWN) { const L = CROWN - low, k = CROWN / low;
+          for (const q of ps) { const a = q.geo.attributes.position, bark = /^bark/.test(q.role); for (let i = 0; i < a.count; i++) { const y = a.getY(i); a.setY(i, bark && y < low ? y * k : y + L); } a.needsUpdate = true; q.geo.computeBoundingSphere(); } } }
     }
     KIT.ready = true; res(KIT);
   }, undefined, e => { console.warn('nature kit did not load; keeping the drawn trees', e); res(KIT); });
@@ -65,7 +72,7 @@ function applyWind(s, UT, leaf) {
   s.uniforms.uT = UT;
   s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        vec3 ip = instanceMatrix[3].xyz; float sw = max(0.0, position.y - 0.9);
+        vec3 ip = instanceMatrix[3].xyz; float sw = min(5.0, max(0.0, position.y - 0.9));
         transformed.x += sin(uT * 1.5 + ip.x * 0.5 + ip.z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + ip.x * 0.3) * 0.02 * sw;
         ${leaf ? 'transformed += normal * sin(uT * 2.7 + position.x * 3.1 + position.z * 2.3 + ip.x) * 0.035 * min(sw, 1.5);' : ''}
       #endif`);
