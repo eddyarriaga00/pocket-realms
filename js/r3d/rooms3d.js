@@ -65,7 +65,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     slab.addGroup(12,6,1);
     slab.addGroup(18,18,0);
     const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft,color:L.chapter?0xbba2a4:0xffffff})]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
-  const wallM = lam(L.wall), capM = basic('#14182a'), t = 0.2;
+  const wallM = lam(L.wall), capM = L.chapter ? lam('#1e130d') : basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
   wall(W + t * 2, WH, t, W / 2, WH / 2, -t / 2); wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);
   if (L.chapter !== 'keeperHome') { wall(6 + t, SWH, t, 3 - t / 2, SWH / 2, H + t / 2); wall(6 + t, SWH, t, 11 + t / 2, SWH / 2, H + t / 2); } /* the cottage draws its front wall from inside only, so it never stands ghosted between the camera and the hero */

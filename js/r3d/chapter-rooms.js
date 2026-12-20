@@ -1085,7 +1085,47 @@ function cottageShell(g,canvasTex){
   add([[5.9,0,H-.02],[5.9,2.24,H-.02],[8.1,2.24,H-.02],[8.1,0,H-.02]],[[1,0],[1,1],[0,1],[0,0]],door);
   /* the low wall below that, from inside, in the same plaster, so nothing pale shows through the cutaway */
   for(const [x0,x1] of [[0,6.05],[7.95,W]])add([[x0,0,H-.005],[x0,1,H-.005],[x1,1,H-.005],[x1,0,H-.005]],[[0,0],[0,1],[1,1],[1,0]],plaster,0xb8a894);
+  wallGoods(g);
 }
+
+// What hangs on the side walls of a keeper's cottage: a sedge hat and a
+// straw rain cape by the boy's bed, a coil of rope, a sickle and an unlit
+// paper lantern on Elias's side. Pegs are driven into the posts.
+function wallGoods(g){
+  const lam=(c,e=0x080503)=>new T.MeshLambertMaterial({color:c,emissive:e});
+  const strawTex=(rad)=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const c=cv.getContext('2d');c.fillStyle='#7c6646';c.fillRect(0,0,128,128);
+    for(let i=0;i<260;i++){const a=Math.random(),x=Math.random()*128;c.strokeStyle=a<.4?'#5a4630':a<.8?'#94795a':'#3e3020';c.lineWidth=1+Math.random();c.beginPath();
+      if(rad){const th=Math.random()*6.283;c.moveTo(64,64);c.lineTo(64+Math.cos(th)*64,64+Math.sin(th)*64);}else{c.moveTo(x,0);c.lineTo(x+(Math.random()-.5)*8,128);}c.stroke();}
+    const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t;};
+  const straw=new T.MeshLambertMaterial({map:strawTex(true),emissive:0x080503,side:T.DoubleSide}),strawD=new T.MeshLambertMaterial({map:strawTex(false),emissive:0x080503,side:T.DoubleSide});
+  const peg=lam(0x3e281a),rope=lam(0x8a7460),iron=lam(0x55555e),paper=lam(0xcdbda4,0x24180f),rib=lam(0x2a1c16);
+  const add=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;g.add(o);return o;};
+  const pegAt=(x,y,z,dir)=>add(new T.CylinderGeometry(.018,.022,.14,6),peg,x+dir*.07,y,z,0,0,Math.PI/2);
+  /* west wall, between the bed and the shelf */
+  pegAt(0,1.86,4.3,1);
+  add(new T.ConeGeometry(.34,.13,20,1,true),straw,.1,1.66,4.3,0,0,-Math.PI/2+.12);
+  add(new T.TorusGeometry(.33,.012,4,24),strawD,.075,1.66,4.3,0,Math.PI/2,0);
+  pegAt(0,1.9,5.08,1);
+  for(let r=0;r<3;r++){ /* the cape: three tiers of straw, each flaring out over the next, ragged at the hem */
+    const top=.1+r*.1,bot=.24+r*.1,h=.36;
+    const m=add(new T.CylinderGeometry(top,bot,h,14,1,true,0,Math.PI),strawD,.02+r*.01,1.78-r*.22,5.08,0,0,0);
+    m.scale.set(.32,1,1);
+  }
+  /* east wall */
+  pegAt(W0,1.82,4.6,-1);
+  for(let k=0;k<3;k++)add(new T.TorusGeometry(.17-k*.012,.024,6,22),rope,W0-.08-k*.015,1.6-k*.03,4.6,0,Math.PI/2,0);
+  pegAt(W0,1.78,5.35,-1);
+  add(new T.BoxGeometry(.03,.42,.045),peg,W0-.07,1.55,5.35,0,0,.05);
+  add(new T.TorusGeometry(.13,.014,4,16,Math.PI*1.1),iron,W0-.07,1.34,5.43,0,Math.PI/2,Math.PI*.15);
+  /* the lantern hangs on a cord from a hook, unlit */
+  add(new T.CylinderGeometry(.004,.004,.32,4),rib,W0-.16,2.02,6.6);
+  add(new T.BoxGeometry(.16,.02,.02),peg,W0-.08,2.18,6.6);
+  add(new T.CylinderGeometry(.11,.11,.3,14),paper,W0-.16,1.71,6.6);
+  for(const y of [1.57,1.85])add(new T.CylinderGeometry(.115,.115,.03,14),rib,W0-.16,y,6.6);
+  for(let i=0;i<4;i++)add(new T.TorusGeometry(.112,.004,3,14),rib,W0-.16,1.63+i*.055,6.6,Math.PI/2,0,0);
+}
+const W0=14;
+
 
 function cottageAir(g,canvasTex){
   const pool=canvasTex(256,256,c=>{
