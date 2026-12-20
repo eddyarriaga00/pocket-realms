@@ -774,7 +774,7 @@ addEventListener('touchstart', e => {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && e.touches.length===1 && !moveSide(t.clientX,t.clientY) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3 || kitPlan) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
     if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
-    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0;
+    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0; stick.go = 0;
     placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
 }, { passive: true });
@@ -783,8 +783,9 @@ addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
     let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
+    if (!stick.go) { stick.go = 1; if (m > 5 && m < 30) { stick.ox += dx / m * (m - 4); stick.oy += dy / m * (m - 4); placePad(stick.ox, stick.oy); dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); } } /* the browser swallows the first few pixels of a drag; start the stick from where the drag is first reported, so the slowest speeds are reachable */
     if (m > R * 1.3) { stick.ox += dx / m * (m - R * 1.3); stick.oy += dy / m * (m - R * 1.3); placePad(stick.ox, stick.oy); dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); }
-    const s = shapeStick(dx / R, dy / R, P.car ? 0.055 : 0.09, 0.91, P.car ? 1 : 1.18); input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
+    const s = shapeStick(dx / R, dy / R, P.car ? 0.055 : 0.08, 0.92, P.car ? 1 : 1.65); /* on foot the speed follows how far the stick is pushed: a nudge creeps, half way is a slow walk, the rim is a full walk */ input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
     const k = Math.min(m, R) / (m || 1); knobAt(dx * k, dy * k);
     pad.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad'); pad.classList.toggle('dir', s[2] > 0);
   }
@@ -8086,7 +8087,7 @@ function childEnter(){
   const b=CHILD[c.beat];
   if(!b){childFinish();return}
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
-  c.i=0;delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.look=null;CH.bugT=0;dropHunter();
+  c.i=0;delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
@@ -8166,7 +8167,7 @@ function childUse(){
     P.angle=a;P.face=faceAngle(a);P.moving=false;document.body.classList.add('catching');sfx('ui');renderUsePrompt();return;
   }
   if(b.kind==='seq'){
-    const p=b.pts[c.i||0];sfx(b.snd||'ui');chat(b.who||'Elias',p[2],b.who==='You'?'me':'');c.i=(c.i||0)+1;delete c.o;CH.fled=0;
+    const p=b.pts[c.i||0];sfx(b.snd||'ui');chat(b.who||'Elias',p[2],b.who==='You'?'me':'');c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){sfx('quest');childNext()}else{save();renderQuest();renderUsePrompt()}
     return;
   }
@@ -8177,8 +8178,8 @@ function childUse(){
       P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.angle=Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.sit={x:P.x,y:P.y,t:-1.6,step:1};
       setTimeout(()=>{if(childBeat()===b)childUse()},1500);renderUsePrompt();return;
     }
-    releaseControls();if(b.game==='flint'&&flintStart(b.after))return;paused=true;sfx('page');
-    CHILD_GAMES[b.game]({sfx},()=>{if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
+    releaseControls();if(b.game==='flint'&&flintStart(b.after))return;paused=true;sfx('page');CH.game=b.game;
+    CHILD_GAMES[b.game]({sfx},()=>{CH.game=null;if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
     return;
   }
   if(b.snd)sfx(b.snd);
@@ -8255,14 +8256,18 @@ function childTick(dt){
       if(!k.hit&&k.t>=1.05){k.hit=1;sfx('rustle');sfx('crockery');buzz(22);shake(.16);hitStop=Math.max(hitStop,.07);burst(k.x,k.y-4,'#b9e6a0',12,80,.5,-55);rings.push({x:k.x,y:k.y,life:.5,max:.5,r:10,col:'#dfeee0'})}
       if(k.hit&&k.t<1.9&&(k.rt=(k.rt||0)+dt)>.16){k.rt=0;sfx('tick')}
       cue(3,2.15,()=>sfx('latch'));
-      if(!k.up&&k.t>=2.75){k.up=1;sfx('cricket');const p=b.pts[c.i||0];chat('You',p[2],'me');c.i=(c.i||0)+1;delete c.o;CH.fled=0;save()}
+      if(!k.up&&k.t>=2.75){k.up=1;sfx('cricket');const p=b.pts[c.i||0];chat('You',p[2],'me');c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;save()}
       if(k.up&&k.t>3&&k.t<3.7&&(k.ch=(k.ch||0)+dt)>.34){k.ch=0;sfx('cricket')}
       if(k.rel){cue(4,3.9,()=>sfx('latch'));cue(5,4.15,()=>{sfx('rustle');const fx=k.x+Math.cos(k.a)*10,fy=k.y+Math.sin(k.a)*10;burst(fx,fy-8,'#b9e6a0',6,50,.4,-30)})}
       if(k.t>=k.dur){CH.catch=null;document.body.classList.remove('catching');if(c.i>=b.pts.length){sfx('quest');childNext()}else{renderQuest();renderUsePrompt()}}
     }else
-    if(g){const d=dist(P,g);if(CH.bugT>(d<4*T?.7:1.25)){CH.bugT=0;if(d<15*T){sfx('cricket');rings.push({x:g.x,y:g.y,life:.5,max:.5,r:7,col:'#b9e6a0'})}}
-      const fast=P.moving&&(P.dashT>0||(P.sprintK||0)>.3||Math.max(stick.tilt,padTilt)>.8);
-      if(d<2.3*T&&d>g.r&&fast&&(CH.fled||0)<2){ /* it springs away from you, toward open grass */
+    if(g){const d=dist(P,g);if(CH.bugT>(d<4*T?.7:1.25)){CH.bugT=0;if(d<15*T&&!((CH.alert||0)>.35)){sfx('cricket');rings.push({x:g.x,y:g.y,life:.5,max:.5,r:7,col:'#b9e6a0'})}}
+      /* it listens: the faster you move inside its hearing, the sooner it goes quiet and then jumps. A soft step never alarms it. */
+      const hear=3.4*T,noise=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.dashT>0?3:1)*(keys.ControlLeft||keys.KeyC?.4:1):0,tired=(CH.fled||0)>=3;
+      CH.alert=clamp((CH.alert||0)+dt*(d<hear&&noise>.45&&!tired?(noise-.3)*2.2*(1-.5*d/hear):-.4),0,1);
+      if(CH.alert>.35&&!CH.hush){CH.hush=1;chat('','It has gone quiet. It hears you. Ease off the stick and walk softly.','sys')}
+      const fast=CH.alert>=1;
+      if(fast&&!tired){CH.alert=0; /* it springs away from you, toward open grass */
         let a=Math.atan2(g.y-P.y,g.x-P.x)+(Math.random()-.5)*1.2,nx=g.x,ny=g.y;
         for(let k=0;k<8;k++){const tx=g.x+Math.cos(a)*3.1*T,ty=g.y+Math.sin(a)*3.1*T;if(!blocked(tx,ty,6)&&Math.hypot(tx/T-437.5,ty/T-246.5)<7.5){nx=tx;ny=ty;break}a+=.8}
         if(nx!==g.x||ny!==g.y){burst(g.x,g.y-6,'#b9e6a0',6,60,.4,-40);c.o=[nx/T,ny/T];CH.fled=(CH.fled||0)+1;sfx('rustle');if(CH.fled===1)chat('','It jumps. Walk, do not run.','sys');renderQuest();renderUsePrompt()}
@@ -8562,6 +8567,8 @@ const G3 = {
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
     if(b.kind==='card')return {id:'card'+b.n,yaw:0,orbit:.2,dist:7.4,pitch:.5,y:1.3};
+    if(CH.game&&P.sit&&CH.elSit){const mx=(P.sit.x/T+CH.el.x)/2,my=P.sit.y/T,g=globalThis.__sc||[]; /* the two of them on the step, held in the upper half above the board */
+      return {id:'stepTalk',at:{x:mx+(g[4]??0),y:my+(g[5]??0)},yaw:g[0]??.6,dist:g[1]??2.1,pitch:g[2]??.12,y:g[3]??.25,low:1}}
     if(CH.el&&document.getElementById('childGame')){ /* a low two-shot of the child and Elias above the table sheet */
       const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;let px=-(ey-hy),pz=ex-hx;if(pz<0){px=-px;pz=-pz}
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};
@@ -8588,7 +8595,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

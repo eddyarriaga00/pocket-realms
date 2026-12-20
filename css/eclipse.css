@@ -368,3 +368,10 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 #flintStrike[hidden]{display:none}#flintStrike:active{background:#e9e3d8;color:#0c0b10}
 #flintStrike i{position:absolute;inset:-2px;border:2px solid #ff9a6a;border-radius:50%;transform:scale(calc(1 + var(--r,1)*.65));opacity:calc(1 - var(--r,1)*.6);pointer-events:none}
 @media (orientation:landscape) and (max-height:480px){#flintStrike{width:70px;height:70px;margin-left:-35px;bottom:calc(var(--sb,0px) + 12vh);font-size:11px}}
+
+/* the flour board */
+.fm .fm-b .smoke{opacity:0}.fm .fm-b.burnt .st{fill:#221712!important}.fm .fm-b.burnt .hd{animation:fmEmber 2.6s ease-out forwards}.fm .fm-b.burnt .smoke{animation:fmSmoke 2.6s ease-out forwards}
+.fm .fm-t{fill:#4f4336!important;font:italic 13px 'EB Garamond',Georgia,serif!important}
+@keyframes fmEmber{0%{fill:#ff8a4a;r:6px}35%{fill:#ff6a3a;r:5px}100%{fill:#1c120e;r:3.4px}}
+@keyframes fmSmoke{0%{opacity:0;stroke-dasharray:0 200}25%{opacity:.7}100%{opacity:0;stroke-dasharray:200 0}}
+@media (prefers-reduced-motion:reduce){.fm .fm-b.burnt .hd{animation:none;fill:#1c120e}.fm .fm-b.burnt .smoke{animation:none}}

@@ -10,7 +10,7 @@ export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,248.5],elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
-  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'There is a loud one somewhere in the long grass. Creep up on it. It will jump if you rush.',r:1.25,pts:[
+  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'There is a loud one somewhere in the long grass. Creep up on it: push the stick only a little. It goes quiet when it hears you, and jumps if you keep coming.',r:1.25,pts:[
     [439.6,247.2,'Got it. It rings once against the glass like a thrown seed, then sits and saws. You hold the jar to your ear.'],
     [435.2,246.3,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
     [437.2,243.6,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
@@ -159,13 +159,25 @@ function flint(api,done){
 // The flour map: trace the river, lay two matches, burn the mine bridge.
 function map(api,done){
   const s=sheet('The cottage step','Elias');let step=0;
-  s.stage.innerHTML='<svg class="fm" viewBox="0 0 300 220"><rect width="300" height="220" rx="10" fill="#2a2019"/><ellipse cx="150" cy="112" rx="132" ry="92" fill="#efe9df" opacity=".9"/>'+
-    '<path class="fm-guide" d="M36 44C96 70 96 120 150 124S214 170 268 184" fill="none" stroke="#b9ad9c" stroke-width="3" stroke-dasharray="3 7"/>'+
-    '<path class="fm-river" d="M36 44C96 70 96 120 150 124S214 170 268 184" fill="none" stroke="#5f86a8" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
-    '<g class="fm-b" data-b="mine" transform="translate(92 92) rotate(-58)"><rect x="-26" y="-9" width="52" height="18" rx="9" fill="none" stroke="#8a7a66" stroke-dasharray="3 4"/><rect class="m" x="-22" y="-2.5" width="44" height="5" rx="2" fill="#c9a26b"/><circle class="m" cx="22" cy="0" r="4" fill="#b0413a"/></g>'+
-    '<g class="fm-b" data-b="home" transform="translate(206 152) rotate(-50)"><rect x="-26" y="-9" width="52" height="18" rx="9" fill="none" stroke="#8a7a66" stroke-dasharray="3 4"/><rect class="m" x="-22" y="-2.5" width="44" height="5" rx="2" fill="#c9a26b"/><circle class="m" cx="22" cy="0" r="4" fill="#b0413a"/></g>'+
+  /* a real board: dark cedar with its grain, a ragged spill of rice flour, and the river as a groove a finger leaves in it */
+  const rnd=(n=>()=>(n=(n*16807)%2147483647)/2147483647)(7919);
+  const speck=Array.from({length:54},()=>{const a=rnd()*6.283,r=.72+rnd()*.42;return '<circle cx="'+(150+Math.cos(a)*132*r).toFixed(1)+'" cy="'+(112+Math.sin(a)*92*r).toFixed(1)+'" r="'+(.6+rnd()*1.5).toFixed(1)+'" fill="#efe9df" opacity="'+(.25+rnd()*.5).toFixed(2)+'"/>'}).join('');
+  const grain=Array.from({length:9},(_,k)=>{const y=14+k*24+rnd()*8;return '<path d="M0 '+y.toFixed(0)+'C80 '+(y+rnd()*8-4).toFixed(0)+' 190 '+(y+rnd()*10-5).toFixed(0)+' 300 '+(y+rnd()*6-3).toFixed(0)+'" fill="none" stroke="#1c130d" stroke-width="'+(1+rnd()*1.6).toFixed(1)+'" opacity=".5"/>'}).join('');
+  const D='M36 44C96 70 96 120 150 124S214 170 268 184';
+  const match='<rect x="-26" y="-9" width="52" height="18" rx="9" fill="none" stroke="#8a7a66" stroke-dasharray="3 4"/><rect class="m" x="-21" y="-1" width="44" height="5" rx="2" fill="#000" opacity=".22"/><rect class="m st" x="-22" y="-2.5" width="44" height="5" rx="1.5" fill="#c9a26b"/><circle class="m hd" cx="22" cy="0" r="4.2" fill="#b0413a"/><path class="smoke" d="M22 -4C16 -16 30 -22 22 -36S30 -52 24 -64" fill="none" stroke="#d8d2c8" stroke-width="3" stroke-linecap="round" opacity="0"/>';
+  s.stage.innerHTML='<svg class="fm" viewBox="0 0 300 220"><defs><filter id="fmRag" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="16"/></filter><filter id="fmSoft"><feGaussianBlur stdDeviation="1.2"/></filter>'+
+    '<linearGradient id="fmWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a281c"/><stop offset=".5" stop-color="#2e2017"/><stop offset="1" stop-color="#3b2a1e"/></linearGradient></defs>'+
+    '<rect width="300" height="220" fill="url(#fmWood)"/>'+grain+'<rect x="1.5" y="1.5" width="297" height="217" fill="none" stroke="#150e09" stroke-width="3"/>'+
+    '<ellipse cx="153" cy="116" rx="134" ry="94" fill="#000" opacity=".28" filter="url(#fmSoft)"/><ellipse cx="150" cy="112" rx="130" ry="90" fill="#ece5da" filter="url(#fmRag)"/><ellipse cx="140" cy="100" rx="96" ry="60" fill="#f6f1e8" opacity=".55" filter="url(#fmRag)"/>'+speck+
+    '<g fill="none" stroke="#8f8474" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".8"><path d="M18 40l9-15 8 12 7-11 8 13"/><path d="M236 196q6-5 12 0t12 0 12 0"/><path d="M246 205q6-5 12 0t12 0"/></g>'+
+    '<path class="fm-guide" d="'+D+'" fill="none" stroke="#b9ad9c" stroke-width="3" stroke-dasharray="3 7"/>'+
+    '<path class="fm-river" d="'+D+'" fill="none" stroke="#b3a898" stroke-width="15" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
+    '<path class="fm-river" d="'+D+'" fill="none" stroke="#3a2a1e" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
+    '<path class="fm-river" d="'+D+'" fill="none" stroke="#5f86a8" stroke-width="5.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
+    '<g class="fm-b" data-b="mine" transform="translate(92 92) rotate(-58)">'+match+'</g>'+
+    '<g class="fm-b" data-b="home" transform="translate(206 152) rotate(-50)">'+match+'</g>'+
     '<text x="52" y="128" class="fm-t" data-t="mine">the mine</text><text x="212" y="118" class="fm-t" data-t="home">home</text></svg>';
-  const svg=s.stage.querySelector('svg'),river=svg.querySelector('.fm-river');
+  const svg=s.stage.querySelector('svg'),rivers=svg.querySelectorAll('.fm-river'),river={style:{set strokeDashoffset(v){for(const r of rivers)r.style.strokeDashoffset=v}}};
   const marks=[[36,44],[96,95],[150,124],[214,160],[268,184]];let got=0,down=false;
   const at=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width*300,(e.clientY-r.top)/r.height*220]};
   const trace=e=>{if(step||!down)return;const [x,y]=at(e);const m=marks[got];if(Math.hypot(x-m[0],y-m[1])<34){got++;river.style.strokeDashoffset=100-got/marks.length*100;if(got===marks.length){step=1;api.sfx('ui');svg.classList.add('lay');s.say('That is the Aozora. It cuts the whole country in two. In my grandfather’s day there were two bridges over it. Lay a match where each one crossed.')}}};
