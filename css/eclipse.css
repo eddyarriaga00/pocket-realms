@@ -531,3 +531,23 @@ body.forestPath #journal #jTabs button{border-radius:0;color:#a8a29b;font:600 11
 body.forestPath #journal #jTabs button.on{background:rgba(233,227,216,.08);color:#e9e3d8;box-shadow:inset 0 -2px 0 #d98ab8}
 body.forestPath #journal #jTabs button i{filter:grayscale(1) brightness(1.5)}
 body.forestPath #journal :is(.jwrite,#jLine){font-family:'EB Garamond',Georgia,serif}
+
+/* the pause menu during the childhood chapters: a boy and his pockets, no gear or crafting */
+#bag.kidBag .tabs [data-tab="arts"],#bag.kidBag .tabs [data-tab="craft"],#bag.kidBag .tabs [data-tab="feats"],#bag.kidBag .mxp{display:none!important}
+#bag.kidBag{background:linear-gradient(180deg,#15131b,#0b0a0f)}
+#bag.kidBag #mTitle,#bag.kidBag .tabs span{font-family:Cinzel,serif;letter-spacing:.14em}
+.kidPage{max-width:560px;margin:0 auto;padding:4px 2px 18px;color:#e9e3d8;font-family:'EB Garamond',Georgia,serif}
+.kidTop{display:flex;gap:14px;align-items:flex-start;margin-bottom:16px}
+.kidTop .stage{flex:0 0 96px;height:128px;border:1px solid rgba(217,138,184,.45);border-radius:0;background:#0f0d14;overflow:hidden}
+.kidTop .stage img{width:100%;height:100%;object-fit:cover}
+.kidTop small{font:600 10px Cinzel,serif;letter-spacing:.2em;text-transform:uppercase;color:#d98ab8}
+.kidTop h3{margin:3px 0 6px;font:600 22px Cinzel,serif;letter-spacing:.06em;color:#f3eee6}
+.kidTop p{margin:0;font-size:15px;line-height:1.45;color:#bdb5a8}
+.kidPage .sec{font:600 11px Cinzel,serif;letter-spacing:.22em;text-transform:uppercase;color:#d98ab8;border-bottom:1px solid rgba(217,138,184,.3);padding-bottom:6px;margin:6px 0 4px}
+.kidList{list-style:none;margin:0;padding:0}
+.kidList li{display:flex;gap:12px;align-items:flex-start;padding:11px 2px;border-bottom:1px solid rgba(233,227,216,.09)}
+.kidList li i{font-style:normal;color:#d98ab8;font-size:13px;line-height:1.5;flex:0 0 14px}
+.kidList li b{display:block;font:600 16px 'EB Garamond',Georgia,serif;color:#f3eee6}
+.kidList li p{margin:2px 0 0;font-size:14.5px;line-height:1.4;color:#bdb5a8}
+.kidList li.off{opacity:.42}
+.kidNote{margin:14px 2px 0;font-style:italic;font-size:14px;color:#8d867b}

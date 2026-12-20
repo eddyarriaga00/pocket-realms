@@ -5090,16 +5090,20 @@ document.querySelector('#bag .tabs').addEventListener('click', e => { const b = 
 function renderBag() {
   phoneBadge('bag', gearReady() > 0);
   if (!$('#bag').classList.contains('open')) return;
-  $('#mName').textContent = P.name || 'You';
-  $('#mSub').textContent = `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
+  const kid = childActive(), kb = kid ? childBeat() || {} : {};
+  $('#bag').classList.toggle('kidBag', kid);
+  if (kid && !['status','items','system'].includes(menuTab)) menuTab = 'status';
+  $('#mName').textContent = kid && kb.asElias ? 'Elias Veyr' : P.name || 'You';
+  $('#mSub').textContent = kid ? ageLabel(P.stats.lostForest) + ' · The Lost Forest' : `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
   $('#mXp').style.width = pct(P.xp, needXP(P.lvl));
   for (const b of document.querySelectorAll('#bag .tabs button')) { const on = b.dataset.tab === menuTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
   $('#craftBadge').textContent = RECIPES.filter(canCraft).length || '';
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
-  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = menuTab === 'feats' && inTale() ? 'Deeds' : TAB_NAME[menuTab]; if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
+  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = kid ? (menuTab === 'status' ? (kb.asElias ? 'Elias' : 'The boy') : menuTab === 'items' ? 'Pockets' : 'Settings') : menuTab === 'feats' && inTale() ? 'Deeds' : TAB_NAME[menuTab];
+  { const tb = document.querySelector('#bag .tabs [data-tab="items"] span'), tp = document.querySelector('#bag .tabs [data-tab="status"] span'); if (tb) tb.textContent = kid ? 'Pockets' : 'Backpack'; if (tp) tp.textContent = kid ? (kb.asElias ? 'Elias' : 'The boy') : 'Profile'; } if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
   $('#mAvatar').src = heroIcon(P.look.avatar,heroAge(P.stats.lostForest));
-  if (menuTab === 'status' || menuTab === 'system') {
+  if ((menuTab === 'status' && !kid) || menuTab === 'system') {
     const profile = menuTab === 'status';
     const names = profile ? [['hero','Hero'],['growth','Growth'],['quests','Quests'],['record','Record']]
       : [['play','Play'],['controls','Controls'],['account','Save'],['help','Help']];
@@ -5119,8 +5123,45 @@ function renderBag() {
     }
   }
 }
+const kidCard = (t, d, off) => `<li class="${off ? 'off' : ''}"><i aria-hidden="true">${off ? '◇' : '◆'}</i><div><b>${t}</b><p>${d}</p></div></li>`;
+function kidProfile() {
+  const f = P.stats.lostForest, c = f.child, n = c.beat, b = childBeat() || {}, E = !!b.asElias, said = c.said || {};
+  let who, lead, rows;
+  if (E) {
+    who = 'Elias Veyr'; lead = 'Once an archmage of the court. Now a man who keeps a lamp at the edge of a forest. This is the night he tells you about.';
+    rows = [['The crossing', 'Two travellers came out of the east road with a child and something behind them.', n < 8],
+      ['The child', 'You took him. They asked nothing else of you.', n < 9],
+      ['The river road', 'West along the water, with the bell ringing in a hundred places that were not you.', n < 10],
+      ['First light', 'You went back to the crossing alone.', n < 11]];
+  } else if (n < 12) {
+    who = (P.name || 'Shibu'); lead = 'Seven years old. Lives with Elias in the cottage by the logging road. Not allowed past the red banners after dark.';
+    rows = [['Crickets', n > 1 ? 'Three in the jar. One is missing a leg.' : (c.i || 0) + ' of 3 in the jar.', n < 1],
+      ['The seventh notch', said.mark === 'tall' ? 'Cut into the red post tonight. You stood as tall as you could.' : 'Cut into the red post tonight.', n < 3],
+      ['The wayside lamp', c.lit ? 'You lit it yourself, with his flint.' : 'Elias lights it every night. Tonight he wants you to.', n < 4],
+      ['Supper', 'Soup, and tea in two cups.', n < 6],
+      ['The map on the step', 'Rice flour on a board. Where the roads go, and why the lamp stays lit.', n < 7]];
+  } else {
+    who = (P.name || 'Shibu'); lead = 'The years in the house on stilts. Elias teaches whatever the day puts in front of you.';
+    rows = [['Tracking', 'Reading the hare’s trail.', n < 14], ['The eastern shore', 'As far as the land goes.', n < 15], ['Anatomy', 'What is under the skin, and where it is weakest.', n < 17],
+      ['Measures', 'The south meadow, by cord and by step.', n < 18], ['The bell above the door', 'It rings when something comes through that should not.', n < 19], ['The northern window', 'Where you go when it rings.', n < 20]];
+  }
+  const face = E ? '' : `<div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar, heroAge(f))}" alt=""></div>`;
+  return `<div class="kidPage"><div class="kidTop">${face}<div><small>${ageLabel(f)}</small><h3>${who}</h3><p>${lead}</p></div></div>
+    <div class="sec">${E ? 'That night' : n < 12 ? 'This evening' : 'What you have learned'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[2] ? 'Not yet.' : r[1], r[2])).join('')}</ul></div>`;
+}
+function kidPockets() {
+  const c = P.stats.lostForest.child, n = c.beat, b = childBeat() || {}, said = c.said || {};
+  let rows;
+  if (b.asElias) rows = [['Lantern', 'Shuttered. You did not want to be seen arriving.', 0], ['The child', 'Asleep against your chest, in a blanket that is not yours.', n < 9 || n > 9], ['Brass bell', 'Sewn to the corner of the blanket. It should not be able to ring where it rings.', n < 9]];
+  else if (n < 12) rows = [['Cricket jar', n > 1 ? 'Three crickets. Holes punched in the lid with a nail.' : (c.i || 0) + ' of 3. Holes punched in the lid with a nail.', 0],
+    ['Flint and steel', 'His, not yours. He let you carry it home.', n < 5], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 6]];
+  else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < 17], ['Measuring cord', 'Knotted at every pace.', n < 18], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < 19]];
+  rows = rows.filter(r => !r[2]);
+  return `<div class="kidPage"><div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
+}
 const MENU = {
   status() {
+    if (childActive()) return kidProfile();
     const vb = (n, v, m, col, txt) => `<div class="vbar"><span>${n}</span><div><i style="width:${pct(v, m)};background:${col};box-shadow:0 0 6px ${col}"></i></div><b>${txt}</b></div>`;
     const hr = P.hp / P.maxHp;
     const slot = (label, k, name, sub, have) => `<div class="gslot box ${have ? '' : 'empty'}"><small>${label}</small>${img(k)}<b>${have ? name : 'None'}</b><span>${have ? sub : '—'}</span></div>`;
@@ -5150,6 +5191,7 @@ const MENU = {
     </div></div>`;
   },
   items() {
+    if (childActive()) return kidPockets();
     const kits=kitIds.filter(id=>packed(id)>0);
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length+kits.length;
     const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['kit','Kit'],['food','Food'],['parts','Materials'],['field','Field']]);
