@@ -73,7 +73,7 @@ export function installOptions(settings, version, persist) {
       art.style.cssText='width:100%;height:auto;border-radius:9px;margin:0 0 12px';
       card.append(art);
     }
-    for (const [category,value] of row.lines) {
+    for (const line of row.lines) { const [category,value] = typeof line === 'string' ? ['new', line] : line; /* notes are stored either as plain sentences or as [kind, text] pairs */
       const [kind, text] = Array.isArray(value) ? value : [category,value];
       const item = document.createElement('p'), label = document.createElement('b');
       label.textContent = kind;

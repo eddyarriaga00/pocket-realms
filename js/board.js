@@ -29,7 +29,7 @@ put('cPine', makePine(true, 1), 2);
 // updates
 fetch('updates.json', { cache: 'no-cache' }).then(r => r.json()).then(list => {
   document.getElementById('updates').innerHTML = list.map(u => `<li><div class="uh"><b>${u.name}</b><span>v${u.v} · ${u.date}</span></div>
-    <ul>${u.lines.map(([k, t]) => {
+    <ul>${u.lines.map(l => typeof l === 'string' ? ['new', l] : l).map(([k, t]) => {
       const [kind, text] = Array.isArray(t) ? t : [k,t];
       return `<li><em class="tag ${kind}">${kind}</em>${text}</li>`;
     }).join('')}</ul></li>`).join('');
