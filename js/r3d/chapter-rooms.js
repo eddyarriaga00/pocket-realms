@@ -1085,7 +1085,7 @@ function cottageShell(g,canvasTex){
   add([[5.9,0,H-.02],[5.9,2.24,H-.02],[8.1,2.24,H-.02],[8.1,0,H-.02]],[[1,0],[1,1],[0,1],[0,0]],door);
   /* the low wall below that, from inside, in the same plaster, so nothing pale shows through the cutaway */
   for(const [x0,x1] of [[0,6.05],[7.95,W]])add([[x0,0,H-.005],[x0,1,H-.005],[x1,1,H-.005],[x1,0,H-.005]],[[0,0],[0,1],[1,1],[1,0]],plaster,0xb8a894);
-  wallGoods(g);
+  wallGoods(g);cottageClutter(g,canvasTex);
 }
 
 // What hangs on the side walls of a keeper's cottage: a sedge hat and a
@@ -1125,6 +1125,67 @@ function wallGoods(g){
   for(let i=0;i<4;i++)add(new T.TorusGeometry(.112,.004,3,14),rib,W0-.16,1.63+i*.055,6.6,Math.PI/2,0,0);
 }
 const W0=14;
+
+// The small things that make the cottage lived in: split wood stacked
+// by the hearth, a kindling basket, straw sandals left at the door, a
+// water bucket with its dipper, ash on the boards, and cobwebs where the
+// firelight never reaches.
+function cottageClutter(g,canvasTex){
+  const lam=c=>new T.MeshLambertMaterial({color:c});
+  const o=new T.Object3D(),col=new T.Color();
+  let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  /* split logs, five-four-three, and their pale cut ends */
+  const logs=[];
+  for(let r=0;r<3;r++)for(let i=0;i<5-r;i++)logs.push([9.42+(i-(4-r)/2)*.135,.07+r*.115,1.55+(rnd()-.5)*.05]);
+  const logM=new T.InstancedMesh(new T.CylinderGeometry(.062,.068,.5,7),lam(0xffffff),logs.length);
+  const endM=new T.InstancedMesh(new T.CircleGeometry(.058,7),lam(0xffffff),logs.length*2);
+  logs.forEach(([x,y,z],i)=>{
+    o.position.set(x,y,z);o.rotation.set(Math.PI/2,rnd()*3,0);o.scale.set(1,.9+.2*rnd(),1);o.updateMatrix();logM.setMatrixAt(i,o.matrix);
+    logM.setColorAt(i,col.setHex(rnd()<.5?0x4a3020:0x5c3c26));
+    for(const s2 of [-1,1]){o.position.set(x,y,z+s2*.252);o.rotation.set(0,s2>0?0:Math.PI,rnd()*3);o.scale.set(1,1,1);o.updateMatrix();
+      endM.setMatrixAt(i*2+(s2>0?1:0),o.matrix);endM.setColorAt(i*2+(s2>0?1:0),col.setHex(0x9c7a58));}
+  });
+  logM.castShadow=true;g.add(logM,endM);
+  /* kindling basket on the other side */
+  const bask=new T.Mesh(new T.CylinderGeometry(.2,.16,.24,14,1,true),new T.MeshLambertMaterial({color:0x6e5a3e,side:T.DoubleSide}));
+  bask.position.set(4.62,.12,1.75);bask.castShadow=true;g.add(bask);
+  const rim=new T.Mesh(new T.TorusGeometry(.2,.014,4,18),lam(0x4e3e2a));rim.rotation.x=Math.PI/2;rim.position.set(4.62,.24,1.75);g.add(rim);
+  const NK=14,kind=new T.InstancedMesh(new T.BoxGeometry(1,1,1),lam(0xffffff),NK);
+  for(let i=0;i<NK;i++){const a=rnd()*6.283,r=.1*rnd();o.position.set(4.62+Math.cos(a)*r,.26+.06*rnd(),1.75+Math.sin(a)*r);
+    o.rotation.set((rnd()-.5)*.9,rnd()*3,(rnd()-.5)*.9);o.scale.set(.018,.32+.12*rnd(),.018);o.updateMatrix();kind.setMatrixAt(i,o.matrix);kind.setColorAt(i,col.setHex(rnd()<.5?0x7a6040:0x5a4230));}
+  g.add(kind);
+  /* straw sandals by the door, one pair neat, one kicked aside */
+  const sole=new T.Shape();sole.absellipse(0,0,.055,.12,0,Math.PI*2);
+  const sg=new T.ExtrudeGeometry(sole,{depth:.018,bevelEnabled:false}).rotateX(-Math.PI/2);
+  const straw=lam(0x8a7452),cord=lam(0x3a1e18);
+  for(const [x,z,ry] of [[6.22,9.2,.05],[6.36,9.22,-.04],[8.55,9.05,.7],[8.72,9.3,-.3]]){
+    const m=new T.Mesh(sg,straw);m.position.set(x,.004,z);m.rotation.y=ry;m.castShadow=true;g.add(m);
+    const t=new T.Mesh(new T.TorusGeometry(.04,.006,4,12,Math.PI),cord);t.position.set(x,.022,z-.04);t.rotation.set(0,ry,0);g.add(t);
+  }
+  /* bucket and dipper by the brew table */
+  const stave=new T.Mesh(new T.CylinderGeometry(.19,.16,.32,16,1,true),new T.MeshLambertMaterial({color:0x5e4028,side:T.DoubleSide}));
+  stave.position.set(12.1,.16,5.85);stave.castShadow=true;g.add(stave);
+  for(const y of [.05,.27]){const h=new T.Mesh(new T.TorusGeometry(y<.1?.165:.185,.008,4,20),lam(0x2e2a2a));h.rotation.x=Math.PI/2;h.position.set(12.1,y,5.85);g.add(h);}
+  const water=new T.Mesh(new T.CircleGeometry(.18,16).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x10141c,emissive:0x05070a}));water.position.set(12.1,.27,5.85);g.add(water);
+  const dip=new T.Mesh(new T.CylinderGeometry(.008,.008,.42,5),lam(0x6a4a30));dip.position.set(12.0,.36,5.85);dip.rotation.z=.55;g.add(dip);
+  const cup=new T.Mesh(new T.CylinderGeometry(.045,.04,.06,10),lam(0x5a3e28));cup.position.set(12.18,.27,5.85);g.add(cup);
+  /* ash and spent embers on the boards in front of the hearth */
+  const ash=canvasTex(128,64,(c,w,h)=>{c.clearRect(0,0,w,h);for(let i=0;i<220;i++){const x=w/2+(Math.random()-.5)*w*Math.random(),y=h*Math.random()*Math.random();
+    c.fillStyle=Math.random()<.85?'rgba(40,34,32,.55)':'rgba(150,140,130,.5)';c.fillRect(x,y,1+Math.random()*2,1+Math.random()*2);}});
+  const ashM=new T.Mesh(new T.PlaneGeometry(3,1.2).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:ash,transparent:true,depthWrite:false,opacity:.8}));
+  ashM.position.set(7,.012,2.05);g.add(ashM);
+  /* cobwebs in the dark upper corners */
+  const web=canvasTex(128,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.strokeStyle='rgba(210,205,200,.28)';c.lineWidth=1;
+    for(let i=0;i<9;i++){const a=i/8*Math.PI/2;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*128,Math.sin(a)*128);c.stroke();}
+    for(let r=14;r<128;r+=13+Math.random()*6){c.beginPath();for(let i=0;i<=8;i++){const a=i/8*Math.PI/2,rr=r*(.92+.08*Math.sin(i*2.3));i?c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):c.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.stroke();}});
+  const webM=new T.MeshBasicMaterial({map:web,transparent:true,depthWrite:false,side:T.DoubleSide});
+  for(const [x,rz] of [[.02,0],[13.98,1]]){
+    const m=new T.Mesh(new T.PlaneGeometry(.7,.7),webM);
+    m.geometry.translate(.35,-.35,0);
+    m.position.set(x,2.58,.02);m.rotation.set(-Math.PI/4,rz?-Math.PI/2-Math.PI/4+Math.PI:Math.PI/4,0);
+    if(rz)m.scale.x=-1;g.add(m);
+  }
+}
 
 
 function cottageAir(g,canvasTex){

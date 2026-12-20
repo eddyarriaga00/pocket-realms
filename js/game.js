@@ -7284,6 +7284,23 @@ function pauseForMenu() {
     menuCheckpointAt = now;
   }
 }
+/* After the loss the cottage stays yours: from the pause screen you can walk the old road back
+   to it whenever the story is not mid-scene. Leaving puts you back exactly where you stood. */
+function cottageRevisit(){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||f.done||f.away||f.edition!==1||f.step<4||[7].includes(f.step)||f.line!=null||(f.child&&!f.child.done))return false;
+  if(G3.indoor||ROOM.inside||HOME.inside||P.dead||P.car||P.riding||traveling||run||childActive())return false;
+  return performance.now()-lastHurtMs>6000;
+}
+function visitCottage(){
+  if(!cottageRevisit())return;
+  const f=P.stats.lostForest;
+  ROOM.enter({kind:'keeperHome',o:{type:'chapter',door:{x:P.x,y:P.y}}});
+  if(!ROOM.inside)return;
+  (f.seen||={}).revisit=(f.seen.revisit||0)+1;
+  toast(inWard(f)?'You take the old road home. The cottage is cold, and still yours.':'The door sticks, then gives. It is quiet inside.',3600);
+  renderQuest();
+}
 /* the story's pause screen: a dark page with the objective and a short list, as in the games it looks up to */
 function closePause() { const d = document.getElementById('ecPause'); if (!d) return; d.remove(); paused = overlayOpen(); resetTiming(); document.body.classList.toggle('menu-open', paused); }
 function openPause() {
@@ -7291,11 +7308,11 @@ function openPause() {
   if (overlayOpen()) return;
   pauseForMenu(); const q = $('#quest'), t = q.querySelector('b')?.textContent || '', h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
-  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}<nav>${rows.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</nav></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
-    if (k === 'journal') openJournal(); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
+    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal(); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
   document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
 }
 function openPhone() {
