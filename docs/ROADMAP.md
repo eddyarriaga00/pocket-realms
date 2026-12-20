@@ -277,3 +277,25 @@ Next for Chapter 1:
 - Elias should react when you wander off or stand idle.
 - Journal, map and bestiary pages still use the older look.
 - "Rest on the cottage steps" before fifteen should use the sitting pose.
+
+## Forest research (Witcher 3, Elden Ring) and what it means here
+
+Sources: CD Projekt's world-building write-up on 80.lv, SpeedTree's notes on the Witcher 3 forests, Game Developer's
+"Art tips for building forests", an Unreal forum breakdown of Witcher-style per-tree fading, and reports of
+FromSoftware's CEDEC talks on Elden Ring's environments.
+
+Done in 2.78.0 and 2.79.0
+- Crowns lifted onto tall trunks so the camera sits under the canopy (kit.js `CROWN`).
+- Per-tree see-through uses the crown's real width and leaves a tree solid when the sightline only meets its trunk.
+- Height mix: about one tree in seven is a giant, so young and towering trees stand together (Witcher 3).
+- About one pine in twelve stands dead and bare: more trunks without more roof (Game Developer).
+
+Still to do, in order of value
+1. Cluster and clear: dense stands with real gaps between them instead of an even scatter; clearings, water or a rise
+   to break every long walk (Witcher 3).
+2. Undergrowth at eye level: ferns and shrubs at the base of trunks, fallen logs, stumps, a tree leaning on another.
+3. A painted, slightly unreal palette per region rather than natural greens everywhere; fog and sky carry the mood
+   (Elden Ring moved away from desaturated realism because it was forgettable).
+4. Distance colour: far trees drift toward the sky colour so near trunks read dark against them.
+5. Moving canopy shadows on the ground at low sun; birds crossing in the distance.
+6. One landmark tree per region that can be seen from far off (the Erdtree lesson: a silhouette you steer by).
