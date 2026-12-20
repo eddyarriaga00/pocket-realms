@@ -241,6 +241,7 @@ const SFX = {
   owl: () => { tone({ type: 'sine', f: 392, f2: 370, dur: 0.32, vol: 0.022, a: 0.05 }); setTimeout(() => tone({ type: 'sine', f: 349, f2: 330, dur: 0.5, vol: 0.02, a: 0.06 }), 430); },
   cricket: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone({ type: 'sine', f: 4300 + Math.random() * 300, dur: 0.045, vol: 0.035, a: 0.004 }), i * 62); },
   bell: () => { for (const [f, v] of [[392, 0.2], [784, 0.08], [1176, 0.05]]) tone({ type: 'sine', f, dur: 2.2, vol: v, a: 0.005 }); },
+  bellFar: () => { const f = [294, 330, 392, 440, 523][(Math.random() * 5) | 0] * (0.99 + Math.random() * 0.02), v = 0.012 + Math.random() * 0.03; tone({ type: 'sine', f, dur: 2.8, vol: v, a: 0.02 }); tone({ type: 'sine', f: f * 2.01, dur: 1.8, vol: v * 0.3, a: 0.02 }); }, // one of the hundred: the same bell, somewhere else in the trees
   slime: () => tone({ type: 'sine', f: vary(300), f2: 180, dur: 0.1, vol: 0.05 }),
   shadeDie: () => tone({ type: 'triangle', f: 700, f2: 120, dur: 0.35, vol: 0.1 }),
   jump: () => { tone({ type: 'sine', f: 330, f2: 660, dur: 0.12, vol: 0.07 }); noise({ dur: 0.08, vol: 0.05, f: 1200, f2: 2600, q: 0.8 }); },

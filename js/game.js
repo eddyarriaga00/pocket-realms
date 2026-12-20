@@ -6490,7 +6490,7 @@ function hud(dt) {
     const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  $('#clock').innerHTML = onForestPath()?(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · '+(childActive()?(childBeat()?.asElias?'Seven years earlier':'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
+  $('#clock').innerHTML = onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Seven years earlier':'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
   $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
@@ -8362,6 +8362,7 @@ function childTick(dt){
     else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
     else if((CH.cryT-=dt)<=0){CH.cry=1;CH.cryLag=1.3;CH.bellT=0;CH.decoy=null;chat('','He is waking, and the bell wakes with him. Stand still and hush him.','sys');renderUsePrompt()}
     if(CH.decoy&&(CH.decoy.t-=dt)<=0)CH.decoy=null;
+    if(CH.rung>0&&(CH.fbT=(CH.fbT??1.5)-dt)<=0){CH.fbT=1.4+Math.random()*3.4/Math.min(3,CH.rung);sfx('bellFar');const a=Math.random()*6.283,r=(7+Math.random()*8)*T;rings.push({x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,life:1,max:1,r:13,col:'#bfe6ff'})} /* once he has thrown the bell's voice it keeps ringing, somewhere else, all the way home */
     /* it hunts by ear: a bell or a crying child brings it fast, running feet bring it a little faster than they run,
        soft steps it can barely follow, and a man standing still it cannot find at all */
     if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;

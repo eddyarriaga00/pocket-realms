@@ -25,7 +25,7 @@ import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
 import { reach, fist, plant } from './pose.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, CAMFADE, CAMHERO, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchFade, CAMFADE, CAMFADE_B, CAMHERO, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -3548,7 +3548,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- camera ---------- */
-  const startEl = document.getElementById("start"); let showK = 0; let cineK = 0, cineN = null, cineYaw = 0; let storyK = 0, storyShot = null, storyYaw = 0, storyId = ''; let storyOff = 0;
+  const startEl = document.getElementById("start"); let showK = 0; let cineK = 0, cineN = null, cineYaw = 0; let storyK = 0, storyShot = null, storyYaw = 0, storyId = ''; let storyOff = 0; let cfScanT = 0.5;
   // The title shot is not taken where you stand (the plaza is all walls and pillars) but at a vista found on the island:
   // open ground you could stand on, nothing between camera and hero, and a long clear view behind them over lower land or sea.
   let stage = null, stageW = null; const FOCP = { x: 0, y: 0 };
@@ -4228,8 +4228,9 @@ export async function createR3D(G) {
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if (heroFill) { const on = !show && !G.indoor && !P.car; heroFill.intensity += ((on ? (String(G.storyCam?.id || '').startsWith('cine-') ? 6.5 : 3.2) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + 0.85; }
+    if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(G.storyCam?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    (CAMHERO.value || (CAMHERO.value = new T.Vector3())).set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz).applyMatrix4(camera.matrixWorldInverse); CAMFADE.value = show || api.dbgCam || cu ? 0 : clamp(CAMHERO.value.length() - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;
@@ -4558,7 +4559,7 @@ export async function createR3D(G) {
     }
     if (R.getContext().isContextLost()) return null;
     const ch = makeCharacter({...look,sword:false});
-    const worldFade = CAMFADE.value, worldHairTime = HAIR_T.value;
+    const worldFade = CAMFADE.value, worldFadeB = CAMFADE_B.value, worldHairTime = HAIR_T.value;
     ch.t = 0;
     for (let k = 0; k < 4; k++) animate(ch, .2, { speed: 0 });
     if(ch.mantle)armoryPose(ch);
@@ -4579,7 +4580,7 @@ export async function createR3D(G) {
     try {
       // Cached portraits share shaders with the live scene. Keep camera
       // occlusion and wind out of the studio, including during close-ups.
-      CAMFADE.value = 0;
+      CAMFADE.value = 0; CAMFADE_B.value = 0;
       HAIR_T.value = 0;
       R.setRenderTarget(pRT);
       R.setClearColor(0x000000, 0);
@@ -4588,7 +4589,7 @@ export async function createR3D(G) {
       px = new Uint8Array(W * H * 4);
       R.readRenderTargetPixels(pRT, 0, 0, W, H, px);
     } finally {
-      CAMFADE.value = worldFade;
+      CAMFADE.value = worldFade; CAMFADE_B.value = worldFadeB;
       HAIR_T.value = worldHairTime;
       pScene.remove(model);
       ch.dispose();
