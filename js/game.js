@@ -8143,6 +8143,7 @@ function childEnter(){
   if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
   if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
   const b=CHILD[c.beat];
+  document.body.classList.toggle('quietHud',!!b&&c.beat<12); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   c.i=0;delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
@@ -8190,7 +8191,7 @@ function childNext(){
   else childEnter();
 }
 function childFinish(){
-  const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;
+  const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;document.body.classList.remove('quietHud');
   f.child.done=true;f.age=12;f.line=0;
   forestPlace(openingAt[0]*T,openingAt[1]*T);
   banner('FIVE YEARS LATER','AGE TWELVE','The Lost Forest of Magic','level',3000);

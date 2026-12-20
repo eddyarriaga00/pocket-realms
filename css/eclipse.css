@@ -460,3 +460,9 @@ body.r3d.forestPath .hpbar i{position:relative}
   #start #saves>*{zoom:1.22}
   #hud,#subs,#talk,#dead,#landing>header,#landing>footer,#landing>nav,#childGame>*,#chapCard>div,#forestScene.cine article,#forestScene.cine footer,#forestScene.cine header{zoom:1.22}
 }
+
+/* chapters one and two: nothing can hurt you yet, so the vitals stay out of the corner */
+body.quietHud .pframe{display:none!important}
+/* the action prompt never clips its verb: wide enough for two words in capitals, and it wraps before it cuts */
+body.r3d.forestPath #btns #bUse{max-width:min(250px,66vw)}
+body.r3d.forestPath #btns #bUse .cv b{white-space:normal}
