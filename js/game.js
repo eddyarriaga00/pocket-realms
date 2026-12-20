@@ -6172,6 +6172,11 @@ const J_PAGES = {
   tasks() {
     if(onForestPath()){
       const f=P.stats.lostForest;
+      if(childActive()){ /* the childhood chapters list their own steps, not the errands of the year you turn twelve */
+        const n=f.child.beat,cb=CHILD[n]||{},lo=n<7?0:n<12?7:12,done=CHILD.slice(lo,n).filter(x=>x.title&&x.kind!=='card');
+        const li=(t,d,h)=>'<li '+(d?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(d?'✓':'◇')+'</span><div>'+t+(h?'<small>'+h+'</small>':'')+'</div></li>';
+        return '<article class="jentry"><h3>'+(n<7?'Why we leave a light':n<12?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,cb.hint||''):'')+'</ol></article>';
+      }
       return f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal();
     }
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
