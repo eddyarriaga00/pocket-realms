@@ -5752,12 +5752,13 @@ function update(dt) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
     let [ix, iy] = CH.catch || CH.mark || CH.flint || CH.glance > 0 || CH.caught > 0 ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
+    const grief = childActive() && !!childBeat()?.graves; if (grief) { ix *= .62; iy *= .62; P.dashT = 0; P.dashBuf = 0; } /* nobody runs to a burial */
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
     // sprint (full tilt, or Shift / B held): a quarter faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
-    const run = !P.riding && !buildOn && P.atkT <= 0 && !fight && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
+    const run = !grief && !P.riding && !buildOn && P.atkT <= 0 && !fight && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
     if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
     P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
     let sp = 64 * (P.riding ? 1.65 : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
@@ -8192,7 +8193,7 @@ function childEnter(){
   if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
   const b=CHILD[c.beat];
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
-  document.body.classList.toggle('quietHud',!!b&&c.beat<12); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
+  document.body.classList.toggle('quietHud',!!b&&c.beat<12);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   c.i=0;delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
@@ -8240,7 +8241,7 @@ function childNext(){
   else childEnter();
 }
 function childFinish(){
-  const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;document.body.classList.remove('quietHud');
+  const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;document.body.classList.remove('quietHud','griefDawn');
   f.child.done=true;f.age=12;f.line=0;
   forestPlace(openingAt[0]*T,openingAt[1]*T);
   banner('FIVE YEARS LATER','AGE TWELVE','The Lost Forest of Magic','level',3000);
@@ -8736,7 +8737,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby,cast:CH.par?CH.par.filter(q=>!q.gone):null,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>10?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};return {elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby,dawn:!!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone):null,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>10?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

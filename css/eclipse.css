@@ -551,3 +551,6 @@ body.forestPath #journal :is(.jwrite,#jLine){font-family:'EB Garamond',Georgia,s
 .kidList li p{margin:2px 0 0;font-size:14.5px;line-height:1.4;color:#bdb5a8}
 .kidList li.off{opacity:.42}
 .kidNote{margin:14px 2px 0;font-style:italic;font-size:14px;color:#8d867b}
+
+/* first light at the crossing: the colour has gone out of the morning */
+body.griefDawn #gl{filter:saturate(.34) brightness(.86) contrast(1.06);transition:filter 1.2s}
