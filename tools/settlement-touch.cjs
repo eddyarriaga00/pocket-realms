@@ -43,6 +43,59 @@ const assert=require('node:assert/strict');
     await p.waitForFunction(()=>!__game.P.mount,null,{timeout:6000});
     await wait(260);
   };
+  if(process.argv.includes('--seasons')){
+    await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
+      step:14,age:15,seasons:true,family:'time',cuts:0,awakened:true,
+      seen:{place:true,safeRoad:true,shelter:'raise'},defeated:true
+    }));
+    const at={post:[418.2,196.5],home:[414.5,196.5],well:[415,205.5],lane:[416.6,199.7],clinic:[418.5,202.5]};
+    const play=async(where,label,pages,last=0)=>{
+      await spot(...at[where]);
+      await tap(label);
+      if(['Test','Shave','Rinse','Report','Sit'].includes(label)){
+        await p.evaluate(()=>window.renderShot());
+        if(process.env.SHOTS){
+          await p.evaluate(()=>window.renderShot());
+          await p.screenshot({path:'/tmp/term-'+label+'.jpg'});
+        }
+      }
+      for(let i=1;i<pages;i++)await next();
+      await next(last);
+    };
+    const cut=async target=>{
+      await p.locator('#precisionCut input').fill(String(target),{timeout:5000});
+      await p.tap('#precisionCut button');await p.tap('#precisionCut button');
+    };
+    await play('post','Test',3);
+    await play('home','Brace',2);
+    await play('post','Shave',2);
+    await cut(53);
+    await play('well','Rinse',2);
+    await play('lane','Study',1,1);
+    await play('post','Study',2);
+    await cut(69);
+    for(let i=0;i<2;i++){
+      await wait(1000);
+      await p.tap('#bAtk',{timeout:5000});
+    }
+    await wait(900);
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.cuts),2);
+    await play('lane','Lay out',1,1);
+    await play('well','Pace',1);
+    await play('post','Submit',1);
+    await play('home','Report',3);
+    await play('home','Check',2);
+    await play('clinic','Fetch',1,1);
+    await play('home','Sit',2);
+    await play('well','Fill',2);
+    await play('clinic','Help',2);
+    await play('home','Collect',2);
+    const f=await p.evaluate(()=>__game.P.stats.lostForest);
+    assert.deepEqual([f.age,f.step,f.seen.correction,f.seen.vigil,f.dawn.lessons.shaving],[18,17,'seven',true,1]);
+    assert.deepEqual(errors,[]);
+    console.log('Seasons passed');
+    return;
+  }
   if(process.argv.includes('--years')){
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:13,age:12,seen:{safeRoad:true,shelter:'raise'},defeated:true
@@ -64,8 +117,8 @@ const assert=require('node:assert/strict');
     await next();await next();
     assert.deepEqual(await p.evaluate(()=>{
       const f=__game.P.stats.lostForest;
-      return [f.family,f.age,f.step];
-    }),['time',16,14]);
+      return [f.family,f.age,f.step,f.seasons];
+    }),['time',15,14,true]);
     assert.deepEqual(errors,[]);
     console.log('Foster choice passed');
     return;

@@ -1,4 +1,5 @@
-import {makeShelter,makeBucket} from './shelter.js';
+import {schoolWinter} from '../eclipse/seasons.js';
+import {makeShelter,makeBucket,makeBench} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
@@ -2756,10 +2757,23 @@ export async function createR3D(G) {
     [[amelia,415.5,204.65],[leo,415.6,206.35]],
     [[lily,417.35,199.15],[elena,415.8,199.35]]
   ];
+  const schoolCast={
+    bench:[[daniel,416.55,195.65]],brace:[[lily,414.6,197.35]],
+    thaw:[[amelia,415.6,204.65]],span:[[amelia,417.4,199.3]],
+    results:[[lily,414.6,197.35]],fever:[[lily,414.6,197.35],[leo,414.6,195.6]]
+  };
   function sceneCast(f){
     if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
     const visit=sceneVisit(f);
     if(visit===13&&f.seen?.safeRoad&&!f.seen.place)return householdYears[f.age-12];
+    if(f.seasons){
+      const m=f.seen;
+      if(visit===14&&!m.thaw)return !m.bench||m.brace&&!m.shaving?schoolCast.bench:
+        !m.brace?schoolCast.brace:schoolCast.thaw;
+      if(visit===15&&f.cuts>=2)return !m.span?schoolCast.span:
+        m.span==='32'&&!m.correction?visits[11]:m.marks?schoolCast.results:visits[15];
+      if(visit===16&&!m.vigil)return m.fever&&!m.remedy?visits[10]:schoolCast.fever;
+    }
     return visits[visit];
   }
   api.chapterShot = (f,image,title,index) =>
@@ -2863,6 +2877,7 @@ export async function createR3D(G) {
       scene.add(yard)}
     yard.visible=true;
   }
+  const benches=[];
   let refuge=null, bucket=null;
   let wreck=null;
   function wreckTick(on){
@@ -2975,7 +2990,7 @@ export async function createR3D(G) {
           idleYaw:Math.atan2(P.x-x,P.y-y),crouch:scout,listening:!scout});
       }
     }
-    const group=visit===f.step&&walkingWith[f.step];
+    const group=visit===f.step&&!(f.seasons&&f.step===16&&!f.seen.vigil)&&walkingWith[f.step];
     if(!group)return;
     for(const [i,actor] of group.entries()){
       // Keep the splinted leg supported and give the hero a clear approach
@@ -2995,7 +3010,7 @@ export async function createR3D(G) {
     }
   }
   function people(dt, t) {
-    const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (G.child && !G.child.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (G.child && !G.child.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt,t);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!G.child?.asElias && !G.child.noBaby);
@@ -4101,6 +4116,17 @@ export async function createR3D(G) {
       refuge=makeShelter(gy,chapter.seen.shelter);
       borough.add(refuge);
     }
+    let benchStage=-1;
+    if(city&&chapter?.seasons&&!chapter.away){
+      const m=chapter.seen;
+      const snapped=chapter.step===14&&chapter.interlude&&chapter.line>0;
+      benchStage=m.shaving?2:m.brace?3:(m.bench||snapped)?1:0;
+    }
+    if(benchStage>=0&&!benches[benchStage]){
+      benches[benchStage]=makeBench(gy,benchStage);
+      borough.add(benches[benchStage]);
+    }
+    for(let i=0;i<benches.length;i++)if(benches[i])benches[i].visible=i===benchStage;
     const repairing=chapter?.step===13&&chapter.seen?.cuffs&&!chapter.seen.handle;
     if(city&&chapter.seen?.cuffs&&!bucket){
       bucket=makeBucket();
@@ -4145,7 +4171,7 @@ export async function createR3D(G) {
     // keeps its snow. Leaving the chapter clears it in the very same frame.
     const winter=clearing.visible&&chapter?.campaign&&!chapter.away&&!chapter.done&&
       chapter.age===12&&chapter.step===5&&chapter.cuts>=3;
-    const depth=winter?Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
+    const depth=borough.visible && schoolWinter(chapter) ? .68 : winter ? Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
     frost.value=depth?frost.value+(depth-frost.value)*Math.min(1,dt*3):0;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
@@ -4536,7 +4562,8 @@ export async function createR3D(G) {
           continue;
         }
         if(obj.userData.tracks)obj.userData.tracks(G.P,chapter,t,G.gentle,chars.get(G.P)?.ch);
-        if(obj.userData.path)continue;
+        // Story props already selected their visible state before traversal.
+        if(obj.userData.path||obj.userData.chapterProp)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;

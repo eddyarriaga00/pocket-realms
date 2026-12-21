@@ -57,6 +57,44 @@ function woodwork(parts){
     temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.z=r;temp.updateMatrix();
     mesh.setMatrixAt(i,temp.matrix);mesh.setColorAt(i,color.set(c));
   });
+  mesh.userData.chapterProp=true;
   mesh.receiveShadow=mesh.castShadow=true;
+  return mesh;
+}
+
+// One draw per state, with a split down the middle of the oak top.
+export function makeBench(ground,stage){
+  const parts=[];
+  for(const x of [-.62,.62]){
+    for(const z of [-.22,.22])parts.push([x,.37,z,.1,.74,.1,0x694530,0]);
+    parts.push([x,.24,0,.08,.11,.6,0x805030,0]);
+  }
+  parts.push([0,.51,0,1.35,.15,.1,0x513320,0]);
+  for(const side of [-1,1]){
+    parts.push([side*.405,.8,0,.8,.12,.65,0xa06a40,stage===1?side*.095:0]);
+    if(stage===1)parts.push([side*.13,.89,.03,.026,.24,.06,0xf1bf83,side*.52]);
+    if(stage===2)parts.push([side*.16,.88,.24,.036,.02,.04,0x352622,0]);
+  }
+  if(stage===0){
+    // A bow under load, tied down to the iron jaw.
+    for(let i=-4;i<=4;i++){
+      const x=i*.135;
+      parts.push([x,1.15-.6*x*x,0,.155,.054,.05,0x593621,-Math.atan(1.2*x)]);
+    }
+    parts.push([0,.97,0,1.18,.023,.027,0xc83d35,0],
+      [-.6,.96,0,.12,.2,.21,0x3c4252,0],[.6,.96,0,.12,.2,.21,0x3c4252,0]);
+  }
+  if(stage===3){
+    parts.push([0,.9,0,.69,.08,.64,0xe4b076,0]);
+    for(const side of [-1,1]){
+      const x=side*.21;
+      parts.push([x,.98,0,.055,.063,.79,0x374255,0],
+        [x,.87,.37,.055,.29,.06,0x374255,0],
+        [x,.73,.31,.07,.055,.18,0xc28042,0]);
+    }
+  }
+  if(stage===2)parts.push([0,.865,0,.45,.018,.62,0xe3b075,0]);
+  const mesh=woodwork(parts);
+  mesh.position.set(417.65,ground(417.65*16,195.65*16),195.65);
   return mesh;
 }

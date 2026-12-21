@@ -1,3 +1,4 @@
+import {seasonStop} from './seasons.js';
 import {familyMemory} from './years.js';
 import {settlementStop} from './settlement.js';
 import { rainTrail } from './prologue.js';
@@ -64,7 +65,7 @@ export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.dawn&&f.step===0)return rainStops.find(s=>!f.seen?.[s.id])||null;
   if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
-  const road=settlementStop(f);
+  const road=seasonStop(f)||settlementStop(f);
   if(road)return road;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
   if(f.step===2&&f.household?.escape==='outside'&&!f.seen?.farewell)return signal;
@@ -99,6 +100,10 @@ export function memories(f){
     m.handle&&(m.handle==='pair'?'Leo and I share a bucket handle.':'Daniel taught me to bind split wood.'),
     m.shadowMark&&'Amelia saw my shadow cross the ward ahead of me.',
     f.family&&(familyMemory[f.family]||(f.family==='both'?'I signed the register under Elias Veyr, Daniel Arlen and Elena Arlen.':'Daniel and Elena signed their names beside mine.')),
+    m.bench&&'The branch kicked. Daniel caught the vise. I had to ask for help.',
+    m.shaving&&'With the pine clamped, I trimmed it flush against the oak.',
+    m.span&&(m.correction?'Leo stood in for the first post. Seven gaps, eight posts.':'Eight posts span twenty-eight paces.'),
+    m.vigil&&'Leo threw a crust at me. His fever finally broke.',
     m.homework&&'Six spans. Seven posts. Count both ends.',
     m.shift&&'Amelia worked the night shift with me.',
     m.fee&&'My exam money fits in my boot.',

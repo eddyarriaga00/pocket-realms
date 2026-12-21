@@ -19,13 +19,13 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 - Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
 - Finish physical staging for the reaching limb and Elias’s final moments. The cut uses an interactive close-up. Check grips and crowding on hardware.
 - Check the new household scenes in continuous play. Keep Elias in memories and letters after his death.
-- Gate the seasons of Chapter 2 on player actions and earn admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
+- Connect the public exam, rescue and family disagreement to admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
 
 ## Interactive cuts and camera work
 
 The preview now uses the outdoor 3D world for narrative dialogue, with a camera selected when the page opens. The cast stays at the objective the player reached during settlement and college dialogue. The illustrated Chronicle, indoor stills, portraits, and special object inspections are separate systems. Some shots still frame the protagonist while the text describes an event. These need dedicated blocking, props and action.
 
-Three precision lessons use the same gesture. Drag across the subject or change the depth control, then commit the cut. The first winter uses a pear, Amelia uses a binding at the practice post, and the porter asks for the paper seal at the gate. Each lesson allows retries. The attempt counts in `lostForest.dawn.lessons` affect later dialogue. Preserve these when the chapter transitions move.
+Precision lessons share one gesture. Drag across the subject or change the depth control, then commit the cut. Practice moves from a pear to a pine splint. Amelia uses a binding at the practice post, and the porter asks for the paper seal at the gate. Each lesson allows retries. The attempt counts in `lostForest.dawn.lessons` affect later dialogue. Preserve these when the chapter transitions move.
 
 Run `node tools/precision.cjs` and `node tools/duo-scenes.cjs` in WebKit and again with CHROMIUM pointing to the installed executable. The server should serve the repository root on port 8175. The Chromium-only `tools/shot-check.cjs` captures the two waking shots while limiting redraws for software GPUs.
 
@@ -47,4 +47,10 @@ The route uses dawn saves and records decisions in lostForest.seen. Run node too
 
 After the fever ward, step 13 uses four fragments on the settlement route. Return to Elena for the coat, help Daniel at the post, trace the ward with Amelia at the well and meet Lily in the lane. The last response of each fragment saves progress. Ages thirteen and fourteen scale the younger rig and its stride while reusing the existing portrait. The coat alteration is described in dialogue. The repaired bucket moves to the well.
 
-At fifteen, Talk at the washhouse opens the offer. The family field records accept, time or elias. Asking for time leaves the form unsigned. Existing register saves keep their earlier values. Step 14 still opens school at sixteen. Run node tools/years.mjs, then CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --years for a staged touch run starting just after the fever ward.
+At fifteen, Talk at the washhouse opens the offer. The family field records accept, time or elias. Asking for time leaves the form unsigned. Existing register saves keep their earlier values. New responses start bench practice at fifteen. Existing school saves resume at their previous checkpoint. Run node tools/years.mjs, then CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --years for a staged touch run starting just after the fever ward.
+
+## Years measured in seasons
+
+The new foster response sets lostForest.seasons. A damaged bench, a clamp and a precision cut lead into the first school term. Two post strikes unlock the autumn assessment. A missed span adds a correction with Leo. Submit the paper, go home for results, care for Leo and work the winter shift. The exam fee is still step 17. The branch records the repair attempt count in dawn.lessons.shaving and results in seen. Winter reuses the frost renderer and adds a temporary cape without changing saved gear.
+
+Run node tools/seasons.mjs for both routes, legacy stops and recovery. Run CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --seasons for staged touch controls through fee collection. The test places the player at each interaction and limits rendering. Check continuous walking, cinematography and sustained frame rate on hardware separately.

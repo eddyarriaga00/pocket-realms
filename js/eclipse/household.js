@@ -7,6 +7,8 @@ const routes={
   Elena:[[4.62,6.3,-.64,5,'fold'],[4.56,7.87,-1.57,8,'fold'],[4.55,4.2,0,0],[4.1,2.55,-1.57,6,'smooth'],[4.55,4.2,0,0]],
   Daniel:[[5.85,3.56,0,9,'sort'],[6.61,2.21,3.14,8,'warm']],
   Lily:[[6.1,6.38,3.14,6,'count'],[5.42,6.57,-.96,3,'count'],[5.33,8.15,-1.57,5,'fold']],
+  sick:[[3.6,2.28,-1.57,8,'warm'],[3.6,2.28,-1.57,6,'smooth']],
+  bedside:[[4.26,2.96,-2.3,6,'smooth'],[5.83,2.64,3.14,5,'warm']],
   Leo:[[7.87,3.58,0,4,'stir'],[9.51,3.48,1.57,3,'count'],[9.63,2.18,1.57,6,'smooth']],
   Amelia:[[8.17,6.47,3.14,7,'sort'],[9.63,6.54,0,9,'write'],[10.82,6.54,0,4,'sort']],
   ward:[[7.43,2.56,3.14,7,'sort'],[9.35,3.2,0,0],[9.91,4.33,1.57,8,'smooth'],[9.35,3.2,0,0]],
@@ -36,7 +38,11 @@ export function populate(L,f){
   h.supper=L.chapter==='washHome'&&f.step===9;
   if(L.chapter==='washHome'){
     if(!duty)add('Elena');
-    add('Daniel');add('Lily');add('Leo');add('Amelia');
+    h.ill=!!(f.seasons&&f.step===16&&!f.seen.vigil);
+    add('Daniel');
+    add('Lily',h.ill?'bedside':'Lily');
+    add('Leo',h.ill?'sick':'Leo');
+    add('Amelia');
   }
   if(L.chapter==='herbHall'&&duty)add('Elena','ward');
 }
@@ -142,14 +148,16 @@ export function tickHouse(L,dt,x,z){
       h.reply=null;say(h,person,text,4);return;
     }
     const i=h.exchange||0,a=h.people[i%h.people.length];
-    const lines=h.family&&a.name!=='Elias'?[familyLines[a.name],familyLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
+    const lines=h.ill&&a.name==='Lily'?['I changed the cloth. Is that cooler?','Try another sip. Just a little.']:
+      h.ill&&a.name==='Leo'?['Could you shut the curtains?','What time is it?']:
+      h.family&&a.name!=='Elias'?[familyLines[a.name],familyLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
       L.chapter==='herbHall'?['Two knots for the red bottles.','Another clean sheet, please.']:
       a.name==='Daniel'?['North window shuts properly now.']:['I put the kettle on.'];
     if(a.wait>0){
       say(h,a,lines[Math.floor(i/h.people.length)%lines.length],4);
       h.exchange=i+1;
       if(a.name==='Lily'){
-        h.reply={person:h.people.find(p=>p.name==='Leo'),text:chatter.Leo[Math.floor(i/h.people.length)%2]};
+        h.reply={person:h.people.find(p=>p.name==='Leo'),text:h.ill?'Will you stay a bit?':chatter.Leo[Math.floor(i/h.people.length)%2]};
         h.next=h.until+.45;h.exchange++;
       }
     }
@@ -394,6 +402,10 @@ export function interact(L,f,action){
     if(f.family==='time')text='That drawer sticks. Lift it a little if you ever want the paper. Now, will you taste this for salt?';
     if(f.family==='accept')text='Daniel tried to copy the thumbprints into my recipe book. Mine came out looking like a potato.';
     if(f.family==='elias')text='I put the names inside your collar, in the order you asked. Green thread for Elias.';
+  }
+  if(atHome&&f.seasons&&f.step===16){
+    if(name==='Leo')text=f.seen.vigil?'It was a perfectly good crust. I was saving it for you.':'Can you tell Lily I’m sorry I woke her again?';
+    if(name==='Lily')text=f.seen.vigil?'He asked for breakfast twice. I made it twice.':'I’m keeping the bell times on the doorframe. I keep losing count.';
   }
   h.focus=a;line(name,text);
 }

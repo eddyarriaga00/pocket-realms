@@ -8805,7 +8805,7 @@ function showForest(){
       toast('The Arlens brought your bag.',3000);
     }
     if(f.step===9)forestPlace(416.5*T,206.5*T);
-    if(f.step===14)f.age=16;
+    if(f.step===14&&!f.seasons)f.age=16;
     if(f.step===16)f.age=17;
     if(f.step===17)f.age=18;
     if(f.step===(f.campaign?21:5)){
@@ -8989,7 +8989,7 @@ const G3 = {
     {const dialog=document.getElementById('forestScene'),k=dialog?.dataset.shot,cs=dialog?.storyShot||(k&&cineShot(k));if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
       if(cs){const shot=cs.key||k;if(cineKey!==shot){cineKey=shot;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
         const elapsed=cs.key?(SET.calm?0:Math.min(t,6)):t;
-        return {id:'cine-'+shot,at:cs.at,seek:!!cs.key,gnd:!!cs.key,yaw:cs.yaw+(cs.orbit??.01)*elapsed,dist:cs.dist-(cs.push||.03)*elapsed,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in?1:0}}
+        return {id:'cine-'+shot,at:cs.at,seek:!!cs.key,gnd:!!cs.key,yaw:cs.yaw+(cs.orbit??.01)*elapsed,dist:cs.dist-(cs.push||.03)*elapsed,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in||cs.snap?1:0}}
       else cineKey=''}
     if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};
     if(!childActive()||!CH.live)return null;

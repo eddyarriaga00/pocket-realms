@@ -1,3 +1,4 @@
+import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
 import {aftershock,decisionHint} from './cellar.js';
@@ -79,6 +80,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
   if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
   if(f.dawn&&f.step===1)return {...trail[1],hint:'Choose Inside at the cottage door. Follow the voices to the cellar.'};
@@ -245,7 +247,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   function advance(){
     const lesson = state.response && part.id==='farewell' && state.line===0 ? 'limb' :
       state.dawn && state.line === part.lines.length - 1 &&
-      (part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
+      (part.id === 'shaving' ? 'shaving' : part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
     if (!lesson) return nextPage();
     if (d.querySelector('#precisionCut')) return;
     practiceCut(d, lesson, tries => {
@@ -342,7 +344,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         ? '“One stroke. Where did you learn that?” Across the yard, Amelia is unwinding a blue cord from her wrist.'
         : '“You pulled back before the blade reached the cart. Who taught you to stop?” You remember Amelia patiently tying another knot.';
     }
-    const revision=part===trail[state.step]&&(familyLine(state)||roadLine(state));
+    const revision=part===trail[state.step]&&(seasonLine(state)||familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
     /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
        camera goes there; elsewhere the painting itself drifts and cuts. */
@@ -368,7 +370,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       if(!picture.getAttribute('src'))picture.src=src;
       else{const pre=new Image();pre.onload=()=>{if(picture.dataset.want===src)picture.src=src};pre.onerror=()=>{if(picture.dataset.want===src)picture.hidden=true};pre.src=src}
     }
-    const birthday=state.step===14&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
+    const birthday=state.step===14&&!state.seasons&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
@@ -417,7 +419,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       button('Drop the empty bridge',()=>{state.rescue='bridge';advance();});
       button('Cut the pack straps',()=>{state.rescue='straps';advance();});
     }else if(state.step===14&&state.line===0&&state.seen?.place){
-      for(const [value,label] of replies)button(label,()=>{state.family=value;advance()});
+      for(const [value,label] of replies)button(label,()=>{state.family=value;state.seasons=true;advance()});
     }else if(state.step===14&&state.line===0){
       button('Write Elias and the Arlens',()=>{state.family='both';advance()});
       button('Name the Arlens as foster parents',()=>{state.family='arlen';advance()});
@@ -427,7 +429,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      const prompt=state.dawn&&state.age===12&&state.step===5?'Go to the post':
+      const prompt=state.seasons&&state.step===14?'Meet Daniel':
+        state.seasons&&state.step===16?'Check on Leo':
+        state.dawn&&state.age===12&&state.step===5?'Go to the post':
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
         state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;

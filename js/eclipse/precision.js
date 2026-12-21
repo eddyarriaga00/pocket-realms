@@ -14,6 +14,14 @@ const lessons = {
     clean: 'A single curl falls away. The pear is dry.',
     object: '<path fill="#bca451" d="M102 27Q110 12 131 15Q121 32 102 27"/><path stroke="#815230" stroke-width="6" d="M101 42l-5-25"/><path fill="url(#skin)" d="M81 50C90 23 119 31 123 55C130 88 181 91 159 141C145 177 54 178 39 138C21 92 71 85 81 50Z"/><path class="release" d="M68 89Q33 99 51 134Q27 112 49 98Z" fill="#f4c156"/><path fill="none" stroke="#fff6ac" stroke-width="3" opacity=".58" d="M55 111Q60 95 76 88"/>'
   },
+  shaving: {
+    name:'The repaired bench',title:'A flush join',target:53,tolerance:5,
+    hint:'Trim the pale pine exactly where it meets the dark oak.',
+    shallow:'A ridge catches your sleeve. Take off a little more.',
+    deep:'The oak starts to split. Ease back and try a fresh strip.',
+    clean:'A curl lifts free. You run a finger across the join. Smooth.',
+    object:'<rect x="110" y="24" width="78" height="138" rx="5" fill="url(#wood)"/><path fill="#e6b06d" d="M53 31H110V155H53Z"/><path fill="none" stroke="#ac7039" d="M68 33Q60 88 71 151M94 36Q87 105 99 151"/><path class="release" fill="#ffda9e" d="M10 80H110V100H10Z"/><path stroke="#fff0ca" stroke-width="3" d="M110 35V151"/><path fill="none" stroke="#435367" stroke-width="9" d="M42 53H180M42 136H180"/>'
+  },
   knot: {
     name: 'Practice yard', title: 'Amelia’s knot', target: 69, tolerance: 5,
     hint: 'Cut the loose red binding where it meets the blue knot.',

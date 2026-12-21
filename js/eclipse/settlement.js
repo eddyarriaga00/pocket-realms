@@ -69,6 +69,8 @@ export function settlementStop(f){
 }
 
 const rewards={
+  bench:{rest:'Lily',ask:'Daniel'},fever:{watch:'Leo',cover:'Lily'},
+  span:{28:'Amelia'},correction:{seven:'Leo',rope:'Leo'},remedy:{third:'Elena'},
   cuffs:{green:"Elena",blue:"Lily"},handle:{pair:"Leo",wrap:"Daniel"},shadowMark:{chalk:"Amelia",leo:"Leo"},
   mareCare:{hum:'Lily',palm:'Kasumi'},wreck:{steps:'Amelia',tide:'Daniel'},
   boundary:{promise:'Leo',teach:'Elena'},shelter:{drip:'Daniel',raise:'Lily'}
@@ -76,6 +78,7 @@ const rewards={
 export function settle(f,id,answer){
   if(!f.dawn)return;
   finishYear(f,id);
+  if(f.seasons&&id==='thaw')f.age=16;
   if(id==='railHome'&&!f.seen?.railHome){
     const trust=f.dawn.trust??={};
     trust.Kasumi=(trust.Kasumi||0)+1;

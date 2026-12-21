@@ -9,9 +9,12 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   const key = [f.step, image, index, title].join('/');
   const reverse = index % 2 ? -1 : 1;
   const frame = (u, v, yaw, dist, pitch, y) => ({
-    key, at: {x:u,y:v}, yaw, dist, pitch, y,
+    key, snap:!!(f.seasons&&f.step>=14&&f.step<=17), at: {x:u,y:v}, yaw, dist, pitch, y,
     orbit: .012 * reverse, push: .024
   });
+  // Keep the tabletop below Daniel’s sightline on narrow screens.
+  if(f.seasons&&f.step===14&&f.interlude&&!f.seen.shaving&&x>417)
+    return frame(417.38,195.74,index?-.44:-.22,index?3.45:4.3,.49,1.42);
   const speaking = title.includes('Examiner Sen') ? 'Sen' : title.split(' ')[0];
   const actor = cast?.find(([a]) => a.name === speaking);
   if (actor && !(actor[0].name === 'Elias' && (f.household?.escape || f.seen?.farewell))) {
