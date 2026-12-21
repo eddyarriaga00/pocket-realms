@@ -44,10 +44,37 @@ export const CAMHERO = { value: new T.Vector3(0, 0, -3) }; // the hero in view s
 const CF_GLSL = 'if (uCamFade > 0.0) { float cfD = length(vViewPosition); vec3 cfP = -vViewPosition; float cfR = length(cfP - uCamHero * clamp(dot(cfP, uCamHero) / max(dot(uCamHero, uCamHero), 0.0001), 0.0, 1.0)), cfN = min(uCamFade, 1.5); /* a soft-edged window along the line from the lens to the hero, and a short fade for anything right against the lens */ float cfH = dot(cfP - uCamHero, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); /* what lies at the feet of the hero (paths, planks, low grass) is never in the way */ float cfK = min(max(max(smoothstep(uCamFade * 0.86, uCamFade, cfD), smoothstep(0.34, 0.78, cfR)), 1.0 - smoothstep(-0.36, -0.2, cfH)), smoothstep(cfN * 0.55, cfN, cfD)); if (cfK < 0.999 && cfK < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }';
 // the same window for plain props (set-pieces loaded from files), which have no anime shading of their own
 export function patchFade(sh) { sh.uniforms.uCamFade = CAMFADE; sh.uniforms.uCamHero = CAMHERO; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCamFade; uniform vec3 uCamHero;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n ' + CF_GLSL); }
-export function patchAnime(sh, body) {
-  sh.uniforms.uCamFade = body ? CAMFADE_B : CAMFADE; /* people keep a wider margin than props, so the hero's own cloak never thins */ sh.uniforms.uCamHero = CAMHERO;
+// Test the actual visible trunk or leaf, independent of model height and LOD.
+// View-space depth follows the rider even when the camera is off-centre.
+// Keep the shadow pass intact and feather the edges with screen-space dither.
+export const TREE_FOCUS = { value: new T.Vector3() };
+const TREE_FADE = `
+  float heroDepth = -uCamHero.z;
+  if (heroDepth > 0.0 && vViewPosition.z < heroDepth + 0.3) {
+    float depth = vViewPosition.z;
+    vec2 delta = vViewPosition.xy + uCamHero.xy * (depth / heroDepth);
+    float radius = max(1.45, depth * 0.24);
+    float edge = smoothstep(radius, radius + 0.55, length(delta));
+    float lens = smoothstep(1.3, 2.25, depth);
+    float visibility = max(min(edge, lens), smoothstep(heroDepth, heroDepth + 0.3, depth));
+    if (visibility < 1.0 && visibility <= fract(52.9829189 *
+        fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  }
+`;
+// The valley firs use a snow-covered Lambert material instead of the kit.
+export function patchValleyTrees(sh) {
+  sh.uniforms.uCamHero = TREE_FOCUS;
+  const varying = 'varying vec3 vFirView;\n';
+  sh.vertexShader = varying + sh.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n vFirView = -mvPosition.xyz;');
+  sh.fragmentShader = varying + 'uniform vec3 uCamHero;\n' + sh.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',
+    '#include <clipping_planes_fragment>\n' + TREE_FADE.replaceAll('vViewPosition', 'vFirView'));
+}
+export function patchAnime(sh, body, tree = false) {
+  sh.uniforms.uCamFade = body ? CAMFADE_B : CAMFADE; /* people keep a wider margin than props, so the hero's own cloak never thins */ sh.uniforms.uCamHero = tree ? TREE_FOCUS : CAMHERO;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;\nuniform float uCamFade; uniform vec3 uCamHero;')
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n ' + CF_GLSL)
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n ' + (tree ? TREE_FADE : CF_GLSL))
     .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
     .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', `
   vec3 aBase = diffuseColor.rgb, aV = normalize(vViewPosition), aN = normal;

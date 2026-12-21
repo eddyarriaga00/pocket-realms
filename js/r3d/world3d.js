@@ -25,7 +25,7 @@ import * as T from 'three';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
 import { reach, fist, plant } from './pose.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchFade, CAMFADE, CAMFADE_B, CAMHERO, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -149,9 +149,11 @@ export async function createR3D(G) {
     if (dz < 1.2 && G.P && G.P.stats.lostForest && G.P.stats.lostForest.rescue === 'bridge') return 0; const u = clamp((3.12 - dz) / .95, 0, 1); return u * u * (3 - 2 * u); };
   const gy = (px, py) => { const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
   globalThis.__heightAt = (x, z) => [hRaw(x, z), deckY(x, z), gy(x * TS, z * TS), FL, !!G.eclipseTerrain];
-  const NAT = {}, natMat = ghost => { const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide, transparent: !!ghost, opacity: ghost ? 0.13 : 1, depthWrite: !ghost });
-    m.customProgramCacheKey = () => 'nat' + !!ghost; m.onBeforeCompile = s => { patchAnime(s); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
-  const MAT_N = natMat(false), MAT_G = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
+  const NAT = {}, natMat = tree => {
+    const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide });
+    m.customProgramCacheKey = () => 'nat' + tree;
+    m.onBeforeCompile = s => { patchAnime(s, false, tree); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
+  const MAT_N = natMat(false), MAT_TREE = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
   const GRASSN = lean ? 6000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => {
@@ -166,7 +168,15 @@ export async function createR3D(G) {
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
   let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null, roadMaterial = null;
-  function nat(key, geo, cap, ghost) { const s = new T.InstancedMesh(geo, MAT_N, cap); s.customDepthMaterial = DEPTH_N; s.castShadow = s.receiveShadow = true; s.frustumCulled = false; s.count = 0; land.add(s); const o = { s, g: null, n: 0, gn: 0, cap }; if (ghost) { o.g = new T.InstancedMesh(geo, MAT_G, 24); o.g.frustumCulled = false; o.g.count = 0; o.g.renderOrder = 5; land.add(o.g); } NAT[key] = o; }
+  function nat(key, geo, cap, tree = false) {
+    const s = new T.InstancedMesh(geo, tree ? MAT_TREE : MAT_N, cap);
+    s.customDepthMaterial = DEPTH_N;
+    s.castShadow = s.receiveShadow = true;
+    s.frustumCulled = false;
+    s.count = 0;
+    land.add(s);
+    NAT[key] = { s, n: 0, cap };
+  }
 
   function* build() {
     // The land sweep releases the plane geometry. Its custom sampler
@@ -459,7 +469,7 @@ export async function createR3D(G) {
   // Instance matrices and colours belong to each mesh, even when several
   // levels of detail or floors share the same kit geometry and material.
   function releaseFoliage(){
-    function release(set,sharedGeometry=false){
+    function release(set){
       if(!set)return;
       if(set instanceof KitSet){
         set.removeFrom(land);
@@ -467,7 +477,7 @@ export async function createR3D(G) {
       }else{
         land.remove(set);
         set.dispose();
-        if(!sharedGeometry)set.geometry.dispose();
+        set.geometry.dispose();
         if(set===stones)set.material.dispose();
       }
     }
@@ -475,7 +485,6 @@ export async function createR3D(G) {
       const entry=NAT[key];
       if(entry.kit)for(const level of entry.lod)release(level);
       else release(entry.s);
-      release(entry.g,true); // procedural ghosts share the solid mesh's geometry
       delete NAT[key];
     }
     for(const set of [stones,ferns,reeds,shrooms,blooms,blooms2,plants,clover])release(set);
@@ -489,8 +498,13 @@ export async function createR3D(G) {
       return (role, hs) => role === 'cherry' ? TC.copy(L[1]).lerp(L[2], .38 + hs*.62)
         : role === 'leafN' || role === 'leafT' || role === 'leafP' ? (TC.copy(L[0]).lerp(L[1], 0.55 + hs * 0.45).lerp(L[2], hs * 0.18), o.snow ? TC.lerp(SN, 0.22 + hs * 0.18) : TC)
         : role === 'flowers' ? F : role === 'rocks' ? TC.copy(Rk).multiplyScalar(0.9 + hs * 0.2) : B; };
-    const kitNat = (key, name, cap, ghost, t, o = {}) => { const near = new KitSet(name, cap, foliageTime, { ...o, tint: t }).addTo(land), far = new KitSet(KIT.parts[name + '_far'] ? name + '_far' : name, cap, foliageTime, { ...o, tint: t, shadow: false }).addTo(land); // far ones stay out of the shadow map
-      const A = { kit: true, lod: [near, far], s: near, g: ghost ? new KitSet(name, 24, foliageTime, { ...o, tint: t, ghost: true }).addTo(land) : null, n: [0, 0], gn: 0, cap }; NAT[key] = A; return A; };
+    const kitNat = (key, name, cap, tree, tint, options = {}) => {
+      const config = { ...options, tree, tint };
+      const near = new KitSet(name, cap, foliageTime, config).addTo(land);
+      const farName = KIT.parts[name + '_far'] ? name + '_far' : name;
+      const far = new KitSet(farName, cap, foliageTime, { ...config, shadow: false }).addTo(land);
+      return NAT[key] = { kit: true, lod: [near, far], s: near, n: [0, 0], cap };
+    };
     if (K) {
       const rockT = c => tint(pal.leaf, { rock: c });
       for (const v of [0, 1]) {
@@ -2229,11 +2243,8 @@ export async function createR3D(G) {
   let cherryEnd=0;
   function fillNature() {
     cherryEnd=0;
-    for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; A.gn = 0; }
+    for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-    const sx = tgt.x - cx, sz = tgt.z - cz, sl = sx * sx + sz * sz || 1;
-    const descent = cy - tgt.y;
     const wardStreet=FL===1&&inWard(G.P.stats.lostForest);
     const forestRoad=FL===1&&inClearing(G.P.stats.lostForest);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -2260,30 +2271,7 @@ export async function createR3D(G) {
           cherryEnd++; // fade is refreshed in effects each frame
         }
         D.position.set(x, ground - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
-        let ghost = false;
-        if (tree && A.g) {
-          const ox = x - cx, oz = z - cz;
-          // Overhead cameras can be close on the map but well above the crown.
-          const top = D.position.y + 9 * s, under = D.position.y + 4.4 * s; /* crowns begin at 5 x scale; see kit.js */
-          if (ox * ox + oz * oz < 9 && cy < top + 1 && cy > under) continue;
-          const u = (ox * sx + oz * sz) / sl;
-          if (u > .03 && u < 1.06) {
-            const dx = ox - sx * u, dz = oz - sz * u, radius = 2.3 * s + .4;
-            const chord2 = radius * radius - dx * dx - dz * dz;
-            if (chord2 > 0) {
-              // A steep sightline can clear the trunk but intersect the
-              // player-facing edge of the crown. Compare squared distances
-              // along the ray to avoid a square root for each nearby tree.
-              const above = cy - descent * u - top;
-              ghost = above < 0 || (descent > 0 && above < descent * (1 - u) &&
-                above * above * sl < chord2 * descent * descent);
-              /* a sightline that passes under the crown only meets the trunk: leave the tree solid */
-              if (ghost && cy - descent * Math.min(1, u + Math.sqrt(chord2 / sl)) < under && cy - descent * Math.max(0, u - Math.sqrt(chord2 / sl)) < under) ghost = false;
-            }
-          }
-        }
-        if (ghost) { if (A.gn < 24) { A.g.setMatrixAt(A.gn, D.matrix); if (A.kit) A.g.setColorAt(A.gn, null, hs); A.gn++; } }
-        else if (A.kit) { const L = (x - pcx) ** 2 + (z - pcz) ** 2 > KNEAR2 ? 1 : 0, S = A.lod[L]; if (A.n[L] < A.cap) { S.setMatrixAt(A.n[L], D.matrix); S.setColorAt(A.n[L]++, null, hs); } }
+        if (A.kit) { const L = (x - pcx) ** 2 + (z - pcz) ** 2 > KNEAR2 ? 1 : 0, S = A.lod[L]; if (A.n[L] < A.cap) { S.setMatrixAt(A.n[L], D.matrix); S.setColorAt(A.n[L]++, null, hs); } }
         else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);
       }
     }
@@ -2293,7 +2281,6 @@ export async function createR3D(G) {
         showPlants(A.lod[0], A.n[0]);
         showPlants(A.lod[1], A.n[1]);
       } else showPlants(A.s, A.n);
-      showPlants(A.g, A.gn);
     }
   }
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ba65ff', '#ff3989', '#63eaff', '#ffb51b'];
@@ -4064,7 +4051,7 @@ export async function createR3D(G) {
     }
     if((forestGroup.visible||G.openingStage)&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
       forestGroup.userData.loading=true;
-      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost)).then(items=>{
+      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees)).then(items=>{
         forestGroup.add(...items);
         if(!city){
           const lane=items.find(o=>o.userData.soleHeight)?.userData;
@@ -4343,6 +4330,11 @@ export async function createR3D(G) {
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(G.storyCam?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    // Cutaways can face a speaker or a landmark far from the player.
+    const focus = TREE_FOCUS.value;
+    if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
+    else if (cu || storyShot) focus.copy(look).applyMatrix4(camera.matrixWorldInverse);
+    else focus.copy(CAMHERO.value);
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;

@@ -18,3 +18,9 @@ Serve the repository with `python3 -m http.server 8175 --bind 127.0.0.1`. Instal
 - The settlement test found two obsolete city counters and five boulders obstructing lanes. Check the surviving counters against the grid, object and building lists. Keep boulders in their assigned cells. Coast tests now use the old city coordinates for route planning on the opening floor, where the city road network is intentionally absent. The startup snapshots were regenerated after the terrain changes. Both builders must reproduce the same five worlds.
 
 The tests use browser emulation. Physical folding, real safe areas, iOS suspension, battery drain, all story branches and a full ride using only touch remain unverified.
+
+## Tree visibility
+
+Low pine branches and trunks could cover the rider because the old check assumed a fixed canopy height. Tree materials now clear the sightline to the player or the subject of a camera cutaway each frame. The same rule covers near, distant and procedural trees. The northern firs now draw separately from the mountain ridge so the rocks stay opaque. Placement, collision and shadows stay unchanged.
+
+Run `CHROMIUM=/usr/bin/chromium node tools/tree-camera.cjs` against the local server. The WebGL test measures a 24 × 36 pixel region at player depth for pine, broadleaf, twisted and dead trees, plus the eastern, western and northern firs at Keeper valley. It checks portrait and offset landscape views, verifies obstruction with clearance disabled at both lower heights, checks foreground and lens clearance, and compares background coverage before and after moving the tree.

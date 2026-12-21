@@ -83,36 +83,14 @@ const MATS = new Map();
 // Both LODs use the same seasonal tint. Never rebuild tree instances
 // while the snow settles or a player resumes a winter task.
 export const canopyFrost={value:0};
-export function kitMat(role, tex, ghost, UT) {
-  const k = role + '|' + ghost; let m = MATS.get(k); if (m) return m;
+export function kitMat(role, tex, tree, UT) {
+  const k = role + '|' + tree;
+  if (MATS.has(k)) return MATS.get(k);
   const cut = CUT.has(role), leaf = LEAF.has(role);
-  // Alpha testing runs after texture alpha is multiplied by opacity.
-  // Keep the same cutout shape as the solid canopy. Many leaf cards overlap
-  // along the sightline, so each needs much less opacity than the trunk.
-  if (ghost && leaf) {
-    // Only the translucent silhouette is needed here. Avoid lighting every
-    // overlapping card and keep a clear window over the player at screen center.
-    const opacity = .012;
-    m = new T.MeshBasicMaterial({ vertexColors: true, map: tex, side: T.DoubleSide,
-      transparent: true, depthWrite: false, forceSinglePass: true, opacity, alphaTest: opacity * .5 });
-    m.onBeforeCompile = s => {
-      applyWind(s, UT, true);
-      s.vertexShader = 'varying float vClearance;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-        vec2 screen = gl_Position.xy / max(gl_Position.w, 0.001);
-        vClearance = smoothstep(.06, .52, dot(screen, screen));`);
-      s.fragmentShader = 'varying float vClearance;\n' + s.fragmentShader.replace('#include <alphatest_fragment>',
-        '#include <alphatest_fragment>\n diffuseColor.a *= vClearance;');
-    };
-    m.customProgramCacheKey = () => 'kitCanopySilhouette';
-    MATS.set(k, m);
-    return m;
-  }
-  const opacity = ghost ? .13 : 1;
-  m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: tex,
-    alphaTest: cut ? opacity * .5 : 0, side: T.DoubleSide, transparent: ghost,
-    opacity, depthWrite: !ghost, forceSinglePass: ghost });
-  m.customProgramCacheKey = () => 'kit' + cut + leaf + ghost;
-  m.onBeforeCompile = s => { patchAnime(s); applyWind(s, UT, leaf);
+  const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: tex,
+    alphaTest: cut ? .5 : 0, side: T.DoubleSide });
+  m.customProgramCacheKey = () => 'kit' + cut + leaf + tree;
+  m.onBeforeCompile = s => { patchAnime(s, false, tree); applyWind(s, UT, leaf);
     if(leaf){
       s.uniforms.uFrost=canopyFrost;
       s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',
@@ -148,9 +126,9 @@ export class KitSet {
     let parts = KIT.parts[name] || []; if (o.birch) parts = parts.map(p => p.role === 'bark' ? { ...p, role: 'barkB', tex: _birch || (_birch = birchTex()) } : p);
     if (o.cherry) parts = parts.map(p => LEAF.has(p.role) ? { ...p, role:'cherry', tex:cherryFlowers() } : p);
     this.cap = cap; this.tint = o.tint || null;
-    this.parts = parts.map(p => { const s = new T.InstancedMesh(p.geo, kitMat(p.role, p.tex, !!o.ghost, UT), cap);
+    this.parts = parts.map(p => { const s = new T.InstancedMesh(p.geo, kitMat(p.role, p.tex, !!o.tree, UT), cap);
       s.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); s.frustumCulled = false; s.count = 0;
-      if (o.ghost) s.renderOrder = 5; else { s.castShadow = o.shadow !== false; s.receiveShadow = true; s.customDepthMaterial = kitDepth(p.role, p.tex, UT); }
+      s.castShadow = o.shadow !== false; s.receiveShadow = true; s.customDepthMaterial = kitDepth(p.role, p.tex, UT);
       s.userData.role = p.role; return s; });
     const self = this;
     this.instanceMatrix = { set needsUpdate(v) { for (const p of self.parts) p.instanceMatrix.needsUpdate = v; } };

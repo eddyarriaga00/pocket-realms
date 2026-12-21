@@ -373,11 +373,12 @@ export function district(terrain,city){
     }
     ridge(162,[11,16,13,21,16,23,17,15,20,26,17,20,13,17,10],true);
     ridge(177,[7,9,14,10,16,12,11,7,8,12,16,11,8,10,6],false);
+    batch('War pass');
     for(let i=0;i<39;i++){
       const x=420+i+rand(),z=185+rand()*3;
       spruce(x,ground(x,z),z,3.8+rand()*5.6);
     }
-    batch('War pass');
+    batch('Northern firs');
   }
   return group;
 }

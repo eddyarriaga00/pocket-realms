@@ -41,8 +41,10 @@ function footway(){
 }
 
 // Dust upward-facing pitches. Keep mortar darker than exposed stone.
-function snowcap(material,frost,strength){
+function snowcap(material,frost,strength,patch){
+  material.customProgramCacheKey=()=>patch ? "snow-firs" : "snow-stone";
   material.onBeforeCompile=s=>{
+    patch?.(s);
     s.uniforms.uFrost=frost;
     s.uniforms.uCatch={value:strength};
     s.fragmentShader='uniform float uFrost,uCatch;\n'+s.fragmentShader.replace(
@@ -52,6 +54,12 @@ function snowcap(material,frost,strength){
         vec3 dust=vec3(.54,.69,.86)+diffuseColor.rgb*.33;
         diffuseColor.rgb=mix(diffuseColor.rgb,dust,amount);`);
   };
+}
+
+export function dressFirs(valley,frost,patchTrees){
+  const firs=valley.getObjectByName('Western firs').material.clone();
+  snowcap(firs,frost,.85,patchTrees);
+  for(const side of ['Western firs','Eastern firs','Northern firs'])valley.getObjectByName(side).material=firs;
 }
 
 // Sample the worn surface, ignoring loose chips. Smooth transitions
@@ -1147,7 +1155,7 @@ async function forestCraft(sites){
   };
 }
 
-export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
+export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
@@ -1394,9 +1402,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0}){
     path.add(tracks);
     const [joints,petals]=border.children;
     snowcap(joints.material,frost,.54);
-    const firs=valley.getObjectByName('Western firs').material.clone();
-    snowcap(firs,frost,.85);
-    for(const side of ['Western firs','Eastern firs'])valley.getObjectByName(side).material=firs;
+    dressFirs(valley,frost,patchTrees);
     const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
     const bank=lanternBank(terrain);
     const beams=canopyLight(terrain);border.add(bank,beams);
