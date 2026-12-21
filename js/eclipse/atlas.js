@@ -3,7 +3,7 @@
 import {landmarks,borough,inWard,objective,lastCart,onPractical} from './forest.js';
 import {keepers,visitor} from './keepers.js';
 
-export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,208];
+export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,215];
 const names={
  cottage:['Elias’s cottage','The keeper leaves a lamp in the window for anyone fleeing the forest. The steps face south.'],
  still:['Copper still','The copper bowl holds heat long after the coals go dark. Here you can soften pitch and brew fever tea in winter.'],
@@ -30,6 +30,8 @@ function note(id,f){
  if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];
+ if(id==='college'&&f.seen?.award)return ['Aetheris','Your scholarship covers tuition, lodging and books. Bring the letter to the porter.'];
+ if(id==='font'&&f.seen?.escort)return ['Ward well','Two lights made it back through the arch.'];
  if(id==='arlen'&&f.seen?.fee)return ['Washhouse','Daniel stitched a pocket under the tongue of your left boot. Your exam coins fit where a stone used to catch.'];
  if(id==='font'&&f.step>=19)return ['Ward well','One light hangs above the well. The last cart must answer before the post can be sealed.'];
  if(id==='college'&&f.step===21)return ['Aetheris','The scholarship results are ready. Collect the sealed letter at the north doors.'];
@@ -43,7 +45,7 @@ let sheet,area,owner,pin,chapter;
 function survey(city,broken,practical){
  if(sheet&&city===area&&sheet.broken===broken&&sheet.practical===practical)return sheet;
  area=city;
- const mid=city?416.5:440.5,top=city?186.5:193.5,scale=city?18:15;
+ const mid=city?416.5:440.5,top=city?186.5:193.5,scale=15;
  const X=x=>180+(x-mid)*scale,Y=z=>(z-top)*scale;
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=900;
  const c=canvas.getContext('2d');c.scale(2,2);
@@ -73,9 +75,9 @@ function survey(city,broken,practical){
    }
  }
  if(city){
-   box(113,93,134,305,'#736253');
-   for(let j=0;j<34;j++)for(let i=0;i<9;i++)box(116+i*14+(j%2)*4,94+j*9,13,8,rand()>.5?'#8a7661':'#806c59');
-   for(const x of [84,276])for(let j=0;j<10;j++)roof(x,104+j*31,42,27,j%2?'#8c5147':'#415775');
+   box(113,85,134,266,'#736253');
+   for(let j=0;j<29;j++)for(let i=0;i<9;i++)box(116+i*14+(j%2)*4,94+j*9,13,8,rand()>.5?'#8a7661':'#806c59');
+   for(const x of [84,276])for(let j=0;j<9;j++)roof(x,104+j*31,42,27,j%2?'#8c5147':'#415775');
  }else{
    const road=[180,80,180,144,176,205,184,252,180,310,179,405];
    for(const [w,col] of [[24,'#79674d'],[20,'#ae9367'],[15,'#9e855c']])path(col,w,...road);
@@ -84,9 +86,14 @@ function survey(city,broken,practical){
    for(let i=0;i<7;i++)if(!broken||i<2||i>4)box(163,418+5*i,32,4,'#b48958');
  }
  if(city){
-   for(const u of [119,241])roof(u,425,51,37,'#5e4662');
-   box(143,416,74,12,'#997b68');
-   for(let i=0;i<5;i++)box(146+i*15,412,8,6,'#c29b74');
+   path('#917455',21,180,348,180,450);
+   for(const x of [143,217])for(let j=0;j<4;j++){
+     const y=393+16*j;
+     path('#346356',0,x-11,y,x,y-24,x+11,y);
+   }
+   for(const u of [119,241])roof(u,357,51,37,'#5e4662');
+   box(143,352,74,12,'#997b68');
+   for(let i=0;i<5;i++)box(146+i*15,348,8,6,'#c29b74');
  }
  const sites=city?borough:landmarks;
  for(const [id,x,z,w,d] of sites){

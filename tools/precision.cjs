@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
         forestScene(f,()=>window.finished=true,()=>{},step===-2?{
           id:'farewell',lines:[['escape','Birches',''],['breach','Elias',''],['cairn','Dawn','']],action:'Run'
         }:step<0?{
-          id:step===-3?'shaving':'pear',action:'Try the cut',lines:[[],['slash','The first winter','Try the pear.']]
+          id:step===-4?'snag':step===-3?'shaving':'pear',action:'Try the cut',lines:[[],['slash','The first winter','Try the pear.']]
         }:undefined,1);
         window.finished=false;
       };
@@ -33,7 +33,7 @@ const assert = require('node:assert/strict');
     });
     for (const [width,height] of [[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]) {
       await p.setViewportSize({width,height});
-      for (const [step,name,target] of [[-3,'shaving',53],[-2,'limb',57],[-1,'pear',36],[15,'knot',69],[21,'seal',48]]) {
+      for (const [step,name,target] of [[-4,'snag',61],[-3,'shaving',53],[-2,'limb',57],[-1,'pear',36],[15,'knot',69],[21,'seal',48]]) {
         await p.evaluate(n => startLesson(n),step);
         await p.locator('#forestScene.live footer button').tap({timeout:4000});
         const panel=p.locator('#precisionCut');

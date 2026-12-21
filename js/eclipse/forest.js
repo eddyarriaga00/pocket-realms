@@ -1,3 +1,4 @@
+import {examLine} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
@@ -26,7 +27,7 @@ export const borough=[
 // Seeded scenery is still part of the free-roam save. Skip it in both
 // the interaction query and the nature renderer while inside this street.
 export function wardClutter(o){
-  return o.x>=409*16 && o.x<=424*16 && o.y>=187*16 && o.y<=211*16 &&
+  return o.x>=409*16 && o.x<=424*16 && o.y>=187*16 && (o.y<=211*16||o.y<=217*16&&Math.abs(o.x/16-416.5)<2.1) &&
     (o.type==='rock'||o.type==='tree'||o.type==='bush');
 }
 // Seeded orchard trees sometimes grow directly through the split larch
@@ -80,6 +81,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.publicExam&&f.step===20)return {...trail[20],hint:'Walk north with Amelia. Show the porter your letter at the arch.'};
   if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
   if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
@@ -247,7 +249,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   function advance(){
     const lesson = state.response && part.id==='farewell' && state.line===0 ? 'limb' :
       state.dawn && state.line === part.lines.length - 1 &&
-      (part.id === 'shaving' ? 'shaving' : part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
+      (part.id === 'snag' ? 'snag' : part.id === 'shaving' ? 'shaving' : part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
     if (!lesson) return nextPage();
     if (d.querySelector('#precisionCut')) return;
     practiceCut(d, lesson, tries => {
@@ -344,7 +346,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         ? '“One stroke. Where did you learn that?” Across the yard, Amelia is unwinding a blue cord from her wrist.'
         : '“You pulled back before the blade reached the cart. Who taught you to stop?” You remember Amelia patiently tying another knot.';
     }
-    const revision=part===trail[state.step]&&(seasonLine(state)||familyLine(state)||roadLine(state));
+    const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
     /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
        camera goes there; elsewhere the painting itself drifts and cuts. */
@@ -425,11 +427,13 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       button('Name the Arlens as foster parents',()=>{state.family='arlen';advance()});
     }else if(state.step===18&&state.line===1){
       for(const [answer,label,score] of [['count','One hundred',95],['inside','Who is already inside?',98],['roster','May I see the duty roster?',100]]){
-        button(label,()=>{state.answer=answer;state.score=score;advance()});
+        button(label,()=>{state.answer=answer;state.score=score;if(state.seasons)state.publicExam=true;advance()});
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      const prompt=state.seasons&&state.step===14?'Meet Daniel':
+      const prompt=state.publicExam&&state.step===18?'Assign the guard':
+        state.publicExam&&state.step===20?'Go home':
+        state.seasons&&state.step===14?'Meet Daniel':
         state.seasons&&state.step===16?'Check on Leo':
         state.dawn&&state.age===12&&state.step===5?'Go to the post':
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':

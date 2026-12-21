@@ -1,3 +1,4 @@
+import {examStop,schoolGrade} from './exam.js';
 import {seasonStop} from './seasons.js';
 import {familyMemory} from './years.js';
 import {settlementStop} from './settlement.js';
@@ -8,7 +9,7 @@ const stop=(id,x,y,verb,title,hint,lines,action,choices)=>({
 });
 // Answer with a stroke once the cart clears the ward.
 export const sealReady=f=>f?.edition===1&&f.step===19&&!f.done&&!f.sealed&&
-  (f.seen?.cart==='wait'||f.seen?.straggler);
+  (f.publicExam?!!f.seen?.escort:f.seen?.cart==='wait'||f.seen?.straggler);
 /* The last snare of the line: out on the east hunting path, well beyond the cottage clearing. */
 export const SNARE=[461,204];
 const rainStops=rainTrail(stop);
@@ -65,6 +66,7 @@ export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.dawn&&f.step===0)return rainStops.find(s=>!f.seen?.[s.id])||null;
   if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
+  if(f.publicExam&&(f.step===18||f.step===20||f.step===19&&f.seen.cart))return examStop(f)||null;
   const road=seasonStop(f)||settlementStop(f);
   if(road)return road;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
@@ -73,7 +75,7 @@ export function passage(f){
   return s&&!f.seen?.[s.id]?s:null;
 }
 export const awakening=f=>f?.edition===1&&f.step===3&&!f.awakened&&!f.defeated&&!f.done;
-export function schoolMark(f){return f.seen?.homework==='six'?98:99}
+export function schoolMark(f){return schoolGrade(f)}
 export function memories(f){
   const m=f.seen;
   if(!m)return '';
@@ -107,7 +109,10 @@ export function memories(f){
     m.homework&&'Six spans. Seven posts. Count both ends.',
     m.shift&&'Amelia worked the night shift with me.',
     m.fee&&'My exam money fits in my boot.',
-    (m.straggler||m.cart==='wait')&&'We left a light for the last child.',
+    m.escort&&'We brought the child through the south arch. The sleeve was whole.',
+    m.promiseHome&&(m.promiseHome==='letters'?'I owe Daniel a letter every market day.':'I promised Daniel I’d come home with the first snow.'),
+    m.award&&('First overall. Entrance exam '+f.score+'/100. Books included.'),
+    !f.publicExam&&(m.straggler||m.cart==='wait')&&'We left a light for the last child.',
     f.entry==='lamp'&&'My first field entry is about the lamp Elias left by the road.',
     f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'

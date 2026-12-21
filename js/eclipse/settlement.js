@@ -69,6 +69,7 @@ export function settlementStop(f){
 }
 
 const rewards={
+  watch:{rope:'Daniel',lamp:'Lily'},debate:{limits:'Amelia',stay:'Elena',fear:'Daniel'},
   bench:{rest:'Lily',ask:'Daniel'},fever:{watch:'Leo',cover:'Lily'},
   span:{28:'Amelia'},correction:{seven:'Leo',rope:'Leo'},remedy:{third:'Elena'},
   cuffs:{green:"Elena",blue:"Lily"},handle:{pair:"Leo",wrap:"Daniel"},shadowMark:{chalk:"Amelia",leo:"Leo"},

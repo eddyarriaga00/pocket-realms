@@ -50,8 +50,8 @@ export function makeBucket(){
   return woodwork(parts);
 }
 
-function woodwork(parts){
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),parts.length);
+function woodwork(parts,geometry=new T.BoxGeometry()){
+  const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
   const temp=new T.Object3D(),color=new T.Color();
   parts.forEach(([x,y,z,w,h,d,c,r],i)=>{
     temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.z=r;temp.updateMatrix();
@@ -97,4 +97,49 @@ export function makeBench(ground,stage){
   const mesh=woodwork(parts);
   mesh.position.set(417.65,ground(417.65*16,195.65*16),195.65);
   return mesh;
+}
+
+// A narrow lane south of the arch. Keep the central four tiles clear for
+// the escort and for the reverse camera looking back toward the banners.
+export function makePineRoad(ground){
+  const parts=[];
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=416.5+side*(2.7+(i%2)*.7),z=211.5+i*1.65;
+      const y=ground(x*16,z*16),h=3.8+.48*((i+side+2)%3);
+      parts.push([x,y+h*.42,z,.24,h*.84,.24,0x543528,.04*side]);
+      for(let j=0;j<4;j++){
+        const w=1.88-.36*j;
+        parts.push([x,y+h*(.52+j*.14),z,w,.82,w,j%2?0x265246:0x193e3a,.08*side]);
+      }
+    }
+  }
+  const y=ground(417.54*16,214.95*16);
+  parts.push([418.1,y+.38,214.95,1.95,.24,.24,0x674030,.23],
+    [417.45,y+.51,214.95,.07,.7,.07,0x885938,-.65],
+    [417.24,y+.33,214.95,.12,.17,.15,0x925b37,0]);
+  return woodwork(parts);
+}
+
+// Six settings and a letter on the washhouse trestle.
+export function makeSupper(ground){
+  const bowls=[];
+  const parts=[[0,.62,0,1.15,.085,2.3,0x915836,0],[0,.673,0,.39,.014,2.32,0x88384a,0],
+    [0,.688,.21,.27,.015,.34,0xffe5ac,0],[0,.7,.25,.065,.02,.065,0x9c2024,0]];
+  for(const side of [-1,1]){
+    for(const z of [-.91,.91])parts.push([side*.43,.3,z,.1,.6,.1,0x593524,0]);
+    for(const z of [-.74,0,.74]){
+      bowls.push([side*.384,.716,z,.266,.102,.266,0xa6714c,0],
+        [side*.384,.769,z,.23,.012,.23,0xe4bd89,0],
+        [side*.384,.777,z,.204,.008,.204,0x984227,0],
+        [side*.45,.689,z+.19,.077,.02,.06,0xaba59b,0]);
+      parts.push([side*.35,.688,z+.19,.16,.014,.017,0x706151,0]);
+    }
+    parts.push([0,.8,side*.73,.072,.25,.072,0xffdfb0,0],
+      [0,.958,side*.73,.044,.084,.044,0xffaf47,.13]);
+  }
+  const table=woodwork(parts);
+  table.add(woodwork(bowls,new T.CylinderGeometry(.5,.29,1,12)));
+  table.position.set(415.55,ground(415.55*16,196.5*16),196.5);
+  return table;
 }

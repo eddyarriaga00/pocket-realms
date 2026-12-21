@@ -29,6 +29,14 @@ const lessons = {
     clean: 'The ribbon slips free. Amelia tests the knot with her weight. It holds.',
     object: '<rect x="54" y="15" width="92" height="156" rx="9" fill="url(#wood)"/><path stroke="#281714" opacity=".6" fill="none" d="M71 16q12 63 1 152M120 20q-13 46 1 150M129 20l6 149"/><path fill="none" stroke="#bd493e" stroke-width="11" d="M48 71L152 96M48 92L152 68M49 84L150 80"/><path class="release" stroke="#bd493e" stroke-width="11" d="M132 83L156 147"/><path fill="none" stroke="#64b8d2" stroke-width="8" d="M152 84C142 39 196 71 152 84C137 114 179 132 152 84L175 127"/>'
   },
+  snag: {
+    name:'South road',title:'Spare the sleeve',target:61,tolerance:4,
+    hint:'Cut the thorn at the gold mark. Stop before the blue cloth.',
+    shallow:'A strand of bark holds. Go a little farther.',
+    deep:'The guard catches the edge. Wait for the sleeve to fall back.',
+    clean:'The branch lifts free. Every blue stitch is still in place.',
+    object:'<path fill="#417eae" stroke="#b0deee" stroke-width="3" d="M146 19L199 34L176 161L143 147Z"/><path stroke="#f7c477" stroke-width="3" stroke-dasharray="4 4" d="M153 25L151 145"/><path fill="#754332" stroke="#d09760" stroke-width="3" d="M9 65L77 80L57 39L96 78L135 81V99L84 105L51 141L60 102L8 95Z"/><path class="release" fill="#9c6138" d="M134 80L146 66L144 103L134 99Z"/>'
+  },
   seal: {
     name: 'Aetheris · The gate', title: 'The brass key', target: 48, tolerance: 3,
     hint: 'Release the paper seal. Stop before the teeth of the key.',

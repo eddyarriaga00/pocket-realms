@@ -1,0 +1,114 @@
+// Keep the campaign cursor stable for saves made before the public exam.
+const stop=(id,x,z,verb,title,hint,lines,choices,action)=>({
+  id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
+});
+const board=stop('board',416.6,199.7,'Assign','The open examination',
+  'Meet Sen in the lane. Work out how many wardens can hold the wall.',[
+    ['model','Examiner Sen','“Seven trained wardens. Two sick. Three needed on the road. Tell the families how many you can spare for the wall.”']
+  ],[['two','Two on the wall'],['five','Five on the wall']]);
+const revise=stop('revise',418.2,196.5,'Recount','The empty road',
+  'Walk east to the post with Amelia. Put the road patrol back on the map.',[
+    ['model','Amelia','“You put me on the wall.” She tips three counters onto the road. “Who walks the sick home?”'],
+    ['model','You','Five counters left after the sick go home. Three on the road. You move the last two to the wall and face the crowd again.']
+  ],null,'Correct the count');
+const watch=stop('watch',416.5,208.6,'Listen','Beyond the south gate',
+  'Follow the road south past the well. Listen beneath the red banners.',[
+    ['lantern','The gate bell','The driver gives the answering ring. Farther off, two knocks on hollow wood. A long pause. Two more.'],
+    ['river','You','Someone is answering from the pines. The examiner closes her watch. “The test stops here.”']
+  ],[['rope','Take the driver’s rope'],['lamp','Carry the signal lamp']]);
+const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
+  'Go straight south through the arch into the pines. Find the child by the fallen limb.',[
+    ['bank','A voice under the pine','“Don’t cut my coat. My sister made it.” The child has twisted a sleeve around a thorn branch trying to pull free.'],
+    ['slash','One finger of space','You slide a leather guard under the branch. The wood is wet. The sleeve moves with every breath.']
+  ],null,'Cut the thorn');
+const returnTrip=stop('escort',416.5,208.6,'Count','Two sets of tracks',
+  'Lead the child north to the banners. Look back before you cross the ward.',[
+    ['boots','At the arch','The child reaches the threshold and stops. “I was meant to bring the lamp back.”'],
+    ['lantern','The driver','“You did.” He holds the light low. Together you count the feet coming through the arch.']
+  ],null,'Bring the cart in');
+const debate=stop('debate',414.5,196.5,'Talk','What leaving costs',
+  'Meet Daniel and Elena by the washhouse. The examiner has asked you to return at dawn.',[
+    ['table','Daniel','“She stopped the clock and you went into the trees anyway. What happens when a professor asks you to do that every day?”'],
+    ['table','Elena','“What happens if we keep them here with a blade we can’t teach them to use?”'],
+    ['table','Daniel','“I heard that bench split from the other end of the yard. I still hear it.”']
+  ],[['limits','I’ll ask for a spotter.'],['stay','What if I stay?'],['fear','I was scared too.']]);
+const answer=stop('promiseHome',415.4,205.5,'Promise','Down by the well',
+  'Follow Daniel south to the well. Decide how you’ll stay in touch.',[
+    ['river','Daniel','“I can’t ask you to stay because I’m afraid.”'],
+    ['river','You','There’s a new groove in the bucket handle. Daniel runs his finger along it. “How will we know you’re all right?”']
+  ],[['letters','Write every market day'],['visits','Come home at first snow']]);
+const review=stop('review',418.2,196.5,'Defend','One more question',
+  'Meet Sen at the post. Explain why you kept the ward open.',[
+    ['exam','Examiner Sen','“You could have closed the ward sooner. What would you ask the next watch to do when the bell sounds?”']
+  ],[['pairs','Send a pair to check the road'],['names','Check names against the roster']]);
+const result=stop('award',416.5,193,'Read','The public register',
+  'Go north to Sen at the college arch. Read your results together.',[
+    ['letter','Examiner Sen','The register opens.'],
+    ['letter','The scholarship','“First overall. Tuition, lodging and books.” Sen leaves the letter in your hands. “Take it home. They’ve been waiting since dawn.”']
+  ],null,'Take the letter home');
+const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
+  'Return to the washhouse. Bring the letter to all six places.',[
+    ['table','Lily','“Read past the bit about books.” You start again. Lily turns the letter over. Five names in five different hands.'],
+    ['table','Leo','“I left room for yours.” There’s a spot of gravy exactly where you’re meant to sign.'],
+    ['table','You','The dishes can wait a minute. You take the pen.']
+  ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
+const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
+  'Meet Amelia in the lane with your satchel. Walk north together.',[
+    ['desk','Amelia','“I got the whole desk back.” She slides her ruler into your bag. “It’s too big.”'],
+    ['boots','The north road','You start up the road. For the first time in six years you don’t turn at the practice post. Amelia keeps pace beside you.']
+  ],null,'Walk to the gate');
+
+export function examStop(f){
+  if(!f.publicExam)return;
+  const m=f.seen;
+  if(f.step===18)return !m.board?board:m.board==='five'&&!m.revise?revise:null;
+  if(f.step===19&&m.cart){
+    if(!m.watch)return {...watch,lines:[
+      ['lantern','The gate bell',m.cart==='wait'?'You ring again. The driver answers. Out in the pines someone knocks twice on hollow wood. A pause. Twice more.':'You follow the driver’s tracks past the well. A small set of footprints leaves the road. Two knocks sound in the pines.'],
+      watch.lines[1]
+    ]};
+    if(!m.snag)return {...snag,lines:[snag.lines[0],['slash','One finger of space',
+      (m.watch==='rope'?'The driver takes the strain on the rope. ':'The lamp shows a gap beneath the bark. ')+
+      'You slide a guard over the sleeve. Wait for the child to breathe out.']]};
+    if(!m.escort)return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
+      m.watch==='lamp'?'“Take it the last few steps.” The child carries the light through the arch. You count everyone past the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
+  }
+  if(f.step===20){
+    if(!m.debate)return debate;
+    if(!m.promiseHome)return {...answer,lines:[['river','Daniel',{
+      limits:'“A spotter saved my hand once. Make them stand close enough to stop you.”',
+      stay:'“You could stay. We’d find you work. But I want you to see that library before you decide.”',
+      fear:'“I thought you’d stopped being scared.” He sits on the rim. “That frightened me most.”'
+    }[m.debate]],answer.lines[1]]};
+    if(needsReview(f)&&!m.review)return review;
+    if(!m.award)return {...result,lines:[['letter','Examiner Sen',
+      'School '+schoolGrade(f)+'/100. Entrance '+f.score+'/100. '+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':'“Two on the wall. Three on the road. Everyone accounted for.”')],result.lines[1]]};
+    if(!m.lastMeal)return meal;
+    if(!m.walk)return walk;
+  }
+}
+
+export const schoolGrade=f=>f.seen?.homework==='six'?98:99;
+export const needsReview=f=>schoolGrade(f)+f.score<197;
+export function entranceGrade(f){
+  const m=f.seen;
+  const control=f.dawn.lessons?.snag===1?2:1;
+  // Retrying and correcting the public count still earns partial credit.
+  return 90+({roster:3,inside:2,count:1}[f.answer]||0)+(m.revise?1:2)+
+    (m.escort?2:0)+(f.sealed?1:0)+control;
+}
+export function examLine(f){
+  if(f.seasons&&f.step===18&&f.line===0)return ['academy','Examiner Sen','The families gather under the arch. Sen turns the model so the smallest children can see. “Your answers are public. Anyone may challenge the count.”'];
+  if(!f.publicExam)return;
+  const m=f.seen;
+  if(f.step===18&&f.line===3)return ['model','Examiner Sen','“Take the counters to the lane. Assign the wall guard in front of the families. Then light the well for the last cart.”'];
+  if(f.step===20)return [
+    ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up an intact sleeve.'],
+    ['exam','Examiner Sen',f.dawn.lessons?.snag===1?'“One cut. You checked the sleeve before you looked at me.” Sen folds the marks away. “Come back at dawn.”':'“You stopped when the sleeve moved. I saw that.” Sen folds the marks away. “Come back at dawn.”']
+  ][f.line];
+  if(f.step===21)return [
+    ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':'Six signatures on the back of the letter. You can still smell the gravy.'],
+    ['siblings','Daniel',m.promiseHome==='letters'?'“Market day. Even if all you write is that the food’s bad.”':'“First snow. I’ll keep the road clear from our end.”'],
+    ['door','You',m.farewell==='wrist'?'Two tugs on the thread. “I made it, Elias.”':'You touch the worn edge of the letter. “I made it, Elias.”']
+  ][f.line];
+}

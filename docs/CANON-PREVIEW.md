@@ -19,7 +19,7 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 - Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
 - Finish physical staging for the reaching limb and Elias’s final moments. The cut uses an interactive close-up. Check grips and crowding on hardware.
 - Check the new household scenes in continuous play. Keep Elias in memories and letters after his death.
-- Connect the public exam, rescue and family disagreement to admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
+- Continue from the brass key into playable college life at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
 
 ## Interactive cuts and camera work
 
@@ -54,3 +54,11 @@ At fifteen, Talk at the washhouse opens the offer. The family field records acce
 The new foster response sets lostForest.seasons. A damaged bench, a clamp and a precision cut lead into the first school term. Two post strikes unlock the autumn assessment. A missed span adds a correction with Leo. Submit the paper, go home for results, care for Leo and work the winter shift. The exam fee is still step 17. The branch records the repair attempt count in dawn.lessons.shaving and results in seen. Winter reuses the frost renderer and adds a temporary cape without changing saved gear.
 
 Run node tools/seasons.mjs for both routes, legacy stops and recovery. Run CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --seasons for staged touch controls through fee collection. The test places the player at each interaction and limits rendering. Check continuous walking, cinematography and sustained frame rate on hardware separately.
+
+## Public exam and departure
+
+Answering Sen in a seasons save sets publicExam. Existing saves past that answer retain the original cart and register. At eighteen, assign the wardens in the lane and correct the count at the post if needed. After checking the cart, follow the bells through the south arch. The road opens only during this rescue. Use Eclipse to free the sleeve and escort the child to the arch before sealing the ward.
+
+The seal commits the entrance grade. The written answer, corrected guard assignment, rescue, seal and precision attempts contribute up to ten points over a base of ninety. Combined school and entrance scores below 197 require an oral defense. Both routes lead to the scholarship. The discussion with Daniel, promise at the well, letter, final supper and walk with Amelia use step 20. Step 21 still ends with the brass key and the existing free-roam handoff.
+
+Run node tools/exam.mjs for branch and restored-state tests. With the root served on port 8175, run CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --exam and repeat with --review. These tests stage positions, check collision samples through the south arch and stop at the brass key. They do not measure sustained device performance.

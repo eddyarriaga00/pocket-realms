@@ -49,6 +49,18 @@ const assert = require('node:assert/strict');
         }
         show([['table','Elena','“Would you like us to make it official?” Daniel has set six bowls out already.']],replies);
         for(const answer of Object.values(answers))show([['table',...answer]]);
+        for(const index of [0,1]){
+          const exam={edition:1,publicExam:true,score:index?96:100,seen:{},dawn:{}};
+          for(const step of [18,19,20]){
+            exam.step=step;
+            for(let n=0;n<8;n++){
+              const scene=passage(exam);
+              if(!scene)break;
+              show(scene.lines,scene.choices);
+              exam.seen[scene.id]=scene.choices?.[index][0]||true;
+            }
+          }
+        }
         for(const step of [14,15,16]){
           const term={step,edition:1,seasons:true,dawn:{},seen:{},cuts:2};
           for(let i=0;i<6;i++){

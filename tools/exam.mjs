@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {passage,sealReady,memories} from '../js/eclipse/passage.js';
+import {entranceGrade,examLine,needsReview} from '../js/eclipse/exam.js';
+import {settle} from '../js/eclipse/settlement.js';
+import {wardBounds} from '../js/eclipse/atlas.js';
+
+const copy=f=>JSON.parse(JSON.stringify(f));
+assert.ok(wardBounds[3]>214.4);
+const old={step:19,edition:1,seen:{cart:'scout'}};
+assert.equal(passage(old).id,'straggler');
+old.seen.cart='wait';
+assert.ok(sealReady(old));
+assert.equal(passage({...old,step:20}),null);
+const grades=new Set();
+for(const choice of [0,1])for(const answer of ['count','inside','roster'])for(const debate of [0,1,2]){
+  const f={publicExam:true,seasons:true,answer,step:18,age:18,edition:1,
+    dawn:{lessons:{snag:choice+1}},seen:{homework:choice?'six':'seven'}};
+  function play(id,index=choice){
+    const stop=passage(f);
+    assert.equal(stop?.id,id);
+    for(const line of stop.lines.keys()){
+      const restored=copy({...f,line,interlude:true});
+      assert.deepEqual(passage(restored).lines[line],stop.lines[line]);
+    }
+    const value=stop.choices?.[index][0];
+    settle(f,id,value);
+    f.seen[id]=value||true;
+    const saved=copy(f);
+    settle(f,id,value);
+    assert.deepEqual(f,saved);
+  }
+  play('board');
+  if(choice)play('revise');
+  assert.equal(passage(f),null);
+  f.step=19;
+  for(const id of ['cart','watch','snag','escort']){
+    assert.ok(!sealReady(f));
+    play(id);
+  }
+  assert.ok(sealReady(f));
+  f.sealed=true;
+  assert.ok(!sealReady(f));
+  f.score=entranceGrade(f);
+  grades.add(f.score);
+  f.step=20;
+  play('debate',debate);play('promiseHome');
+  if(needsReview(f))play('review');
+  play('award');play('lastMeal');play('walk');
+  assert.equal(passage(f),null);
+  assert.ok(memories(f).includes('First overall'));
+  assert.match(examLine({...f,step:21,line:1})[2],choice?/snow/:/Market/);
+}
+assert.deepEqual([...grades].sort((a,b)=>a-b),[96,97,98,99,100]);
+console.log('18 public exam routes, escort gating, saved responses, reviews and old carts passed');

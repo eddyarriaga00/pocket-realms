@@ -1,5 +1,6 @@
+import {needsReview} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
-import {makeShelter,makeBucket,makeBench} from './shelter.js';
+import {makeShelter,makeBucket,makeBench,makePineRoad,makeSupper} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
@@ -2762,10 +2763,31 @@ export async function createR3D(G) {
     thaw:[[amelia,415.6,204.65]],span:[[amelia,417.4,199.3]],
     results:[[lily,414.6,197.35]],fever:[[lily,414.6,197.35],[leo,414.6,195.6]]
   };
+  const examCast={
+    board:[[sen,417.4,199.2],[amelia,415.7,199.4],[leo,415.3,200.15],[lily,417.9,200.1]],
+    arch:[[sen,415.65,193],[amelia,417.35,193.25],[leo,417.78,194],[lily,415.25,194]],
+    debate:[[daniel,414.6,195.6],[elena,414.7,197.35]],
+    promise:[[daniel,415.9,205.65]],
+    meal:[[daniel,414.6,195.58],[elena,414.6,197.42],[lily,416.46,197.35],[leo,416.46,196.5],[amelia,416.46,195.65]]
+  };
+  const sisterWalk=[amelia],escortWalk=[traveler];
   function sceneCast(f){
     if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
     const visit=sceneVisit(f);
     if(visit===13&&f.seen?.safeRoad&&!f.seen.place)return householdYears[f.age-12];
+    if(f.publicExam||f.seasons&&f.step===18){
+      const m=f.seen;
+      if(visit===17)return examCast.arch;
+      if(visit===18)return !m.board?examCast.board:m.board==='five'&&!m.revise?visits[15]:visits[18];
+      if(visit===20){
+        if(!m.debate)return examCast.debate;
+        if(!m.promiseHome)return examCast.promise;
+        if(needsReview(f)&&!m.review)return visits[19];
+        if(!m.award)return examCast.arch;
+        if(!m.lastMeal)return examCast.meal;
+        return m.walk?(f.step===21?visits[20]:null):visits[14];
+      }
+    }
     if(f.seasons){
       const m=f.seen;
       if(visit===14&&!m.thaw)return !m.bench||m.brace&&!m.shaving?schoolCast.bench:
@@ -2877,6 +2899,7 @@ export async function createR3D(G) {
       scene.add(yard)}
     yard.visible=true;
   }
+  let pineRoad,supperTable,roadLamp;
   const benches=[];
   let refuge=null, bucket=null;
   let wreck=null;
@@ -2978,7 +3001,16 @@ export async function createR3D(G) {
         listening:!!speaker&&actor!==speaker&&Math.hypot(P.x-x,P.y-y)<3.5*TS});
       if(ready&&rig?.ch.root.visible)lampHand=rig.ch.bones['DEF-handL'];
     }
-    if(onPractical(f)){
+    if(onPractical(f)&&f.publicExam){
+      const m=f.seen, outside=m.cart&&!m.escort;
+      const x=(outside?415.6:415.65)*TS,y=(outside?208.5:199.75)*TS;
+      person(driver,driver.look,x,y,null,dt,{height:driver.height,idleYaw:Math.atan2(P.x-x,P.y-y)});
+      if(!m.snag||m.escort){
+        const u=(m.escort?415.7:417.15)*TS,v=(m.escort?200.46:214.7)*TS;
+        person(traveler,traveler.look,u,v,null,dt,{height:traveler.height,
+          idleYaw:Math.atan2(P.x-u,P.y-v),crouch:!m.escort});
+      }
+    }else if(onPractical(f)){
       const scout=f.seen?.cart==='scout'&&!f.seen.straggler;
       const guide=f.seen?.straggler;
       const dx=(scout?415.9:415.65)*TS,dy=(scout?204.6:199.75)*TS;
@@ -2990,7 +3022,9 @@ export async function createR3D(G) {
           idleYaw:Math.atan2(P.x-x,P.y-y),crouch:scout,listening:!scout});
       }
     }
-    const group=visit===f.step&&!(f.seasons&&f.step===16&&!f.seen.vigil)&&walkingWith[f.step];
+    const escorting=f.publicExam&&f.step===19&&f.seen.snag&&!f.seen.escort;
+    const departing=f.publicExam&&f.step===20&&f.seen.walk;
+    const group=escorting?escortWalk:departing?sisterWalk:visit===f.step&&!(f.seasons&&f.step===16&&!f.seen.vigil)&&walkingWith[f.step];
     if(!group)return;
     for(const [i,actor] of group.entries()){
       // Keep the splinted leg supported and give the hero a clear approach
@@ -4116,8 +4150,41 @@ export async function createR3D(G) {
       refuge=makeShelter(gy,chapter.seen.shelter);
       borough.add(refuge);
     }
+    const supper=city&&chapter.publicExam&&chapter.step===20&&chapter.interlude&&chapter.seen.award&&!chapter.seen.lastMeal;
+    if(supper&&!supperTable){
+      supperTable=makeSupper(gy);
+      borough.add(supperTable);
+    }
+    if(supperTable)supperTable.visible=!!supper;
+    if(city&&chapter.publicExam&&!pineRoad){
+      pineRoad=makePineRoad(gy);
+      borough.add(pineRoad);
+    }
+    if(pineRoad)pineRoad.visible=!!chapter?.publicExam&&!chapter.away&&!chapter.done;
+    if(pineRoad?.visible&&!roadLamp){
+      roadLamp=new T.Group();
+      const glow=new T.Mesh(new T.CylinderGeometry(.08,.105,.22,6),new T.MeshBasicMaterial({color:0xffd072}));
+      const iron=new T.MeshLambertMaterial({color:0x442a26});
+      roadLamp.add(glow);
+      for(const sign of [-1,1]){
+        const cap=new T.Mesh(new T.CylinderGeometry(.07,.135,.073,6),iron);
+        cap.position.y=.13*sign;
+        roadLamp.add(cap);
+      }
+      roadLamp.userData.chapterProp=true;
+      borough.add(roadLamp);
+    }
+    if(roadLamp){
+      roadLamp.visible=!!(pineRoad.visible&&!G.indoor&&chapter.step===19);
+      if(roadLamp.visible){
+        const m=chapter.seen;
+        const x=m.escort?415.9:m.snag?G.P.x/TS-.62:417.58;
+        const z=m.escort?200.6:m.snag?G.P.y/TS+.52:214.5;
+        roadLamp.position.set(x,gy(x*TS,z*TS)+(m.snag ? .47 : .18),z);
+      }
+    }
     let benchStage=-1;
-    if(city&&chapter?.seasons&&!chapter.away){
+    if(city&&chapter?.seasons&&!chapter.away&&!supper){
       const m=chapter.seen;
       const snapped=chapter.step===14&&chapter.interlude&&chapter.line>0;
       benchStage=m.shaving?2:m.brace?3:(m.bench||snapped)?1:0;
@@ -4556,7 +4623,7 @@ export async function createR3D(G) {
             if(edge)piece.visible=edge==='west'?lensX>413.35:edge==='east'?lensX<419.65:
                                   edge==='south'?lensZ<209: lensZ>188.25;
             if(piece.userData.practical)piece.visible=onPractical(chapter);
-            if(piece.userData.signal)piece.visible=onPractical(chapter)&&!chapter.seen?.straggler&&chapter.seen?.cart!=='wait';
+            if(piece.userData.signal)piece.visible=onPractical(chapter)&&!chapter.publicExam&&!chapter.seen?.straggler&&chapter.seen?.cart!=='wait';
             if(piece.userData.crossing)piece.visible=chapter.rescue!=='bridge';
           }
           continue;

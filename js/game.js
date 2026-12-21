@@ -1,3 +1,4 @@
+import {entranceGrade} from './eclipse/exam.js';
 import {settle} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {termChapters,termCast} from './eclipse/term.js';
@@ -1664,6 +1665,7 @@ function doAttack() {
   }
   if(sealReady(f)&&dist(P,trail[19])<2.25*T){
     f.sealed=true;
+    if(f.publicExam)f.score=entranceGrade(f);
     burst(trail[19].x,trail[19].y-12,'#fff6d3',28,72,.6);
     sfx('bell');
     refreshWinter();
@@ -2885,6 +2887,7 @@ function use(a0) {
       }
       const destination=passage(f);
       if(destination){
+        if(destination.id==='lastMeal')forestPlace(414.55*T,196.5*T);
         if(f.dawn && ['railHome','mareCare'].includes(destination.id)) delete f.dawn.mareAt;
         if(f.step===1)delete f.supperWalk;
         f.interlude=true;f.line=0;showForest();return;
@@ -8155,7 +8158,10 @@ function keepToForest(){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
   const city=inWard(P.stats.lostForest);
   const [l,t,r,b]=city?wardBounds:CHILD_BOUNDS; /* the whole eastern forest, shore to shore, is open at every age */
-  const x=clamp(P.x,l*T,r*T), y=clamp(P.y,t*T,b*T);
+  const f=P.stats.lostForest;
+  const gateOpen=city&&f.publicExam&&f.step===19&&f.seen.cart&&!f.seen.escort;
+  const y=clamp(P.y,t*T,(city&&!gateOpen?208:b)*T);
+  const x=gateOpen&&y>209*T?clamp(P.x,415.45*T,417.55*T):clamp(P.x,l*T,r*T);
   if(P.x===x&&P.y===y)return;
   let nx=x,ny=y;
   if(blocked(nx,ny,4)){ /* step back in toward home rather than whisking him off to the door */

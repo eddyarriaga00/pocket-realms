@@ -9,12 +9,18 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   const key = [f.step, image, index, title].join('/');
   const reverse = index % 2 ? -1 : 1;
   const frame = (u, v, yaw, dist, pitch, y) => ({
-    key, snap:!!(f.seasons&&f.step>=14&&f.step<=17), at: {x:u,y:v}, yaw, dist, pitch, y,
+    key, snap:!!(f.seasons&&f.step>=14&&f.step<=17||f.publicExam), at: {x:u,y:v}, yaw, dist, pitch, y,
     orbit: .012 * reverse, push: .024
   });
   // Keep the tabletop below Daniel’s sightline on narrow screens.
   if(f.seasons&&f.step===14&&f.interlude&&!f.seen.shaving&&x>417)
     return frame(417.38,195.74,index?-.44:-.22,index?3.45:4.3,.49,1.42);
+  if(f.publicExam&&f.step===19&&f.interlude&&f.seen.watch&&!f.seen.snag)
+    return frame(416.94,214.67,index?-.84:-.34,index?2.8:4.1,.37,.89);
+  if(f.publicExam&&f.step===20&&f.interlude&&z<194&&f.seen.promiseHome&&!f.seen.award)
+    return frame(416.26,193.1,.08,4.15,.24,1.06);
+  if(f.publicExam&&f.step===20&&f.seen.award&&!f.seen.lastMeal)
+    return frame(415.52,196.5,.32,5.35,.64,.92);
   const speaking = title.includes('Examiner Sen') ? 'Sen' : title.split(' ')[0];
   const actor = cast?.find(([a]) => a.name === speaking);
   if (actor && !(actor[0].name === 'Elias' && (f.household?.escape || f.seen?.farewell))) {

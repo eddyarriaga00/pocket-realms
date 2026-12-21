@@ -43,6 +43,56 @@ const assert=require('node:assert/strict');
     await p.waitForFunction(()=>!__game.P.mount,null,{timeout:6000});
     await wait(260);
   };
+  if(process.argv.includes('--exam')){
+    const review=process.argv.includes('--review');
+    await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
+      step:17,age:18,seasons:true,family:'time',awakened:true,
+      seen:{fee:true,place:true,homework:'seven',safeRoad:true,shelter:'raise'},defeated:true
+    }));
+    const play=async(x,z,label,pages,last=0)=>{
+      await spot(x,z);await tap(label);
+      if(['Assign','Free','Share','Promise','Read'].includes(label)){
+        await p.evaluate(()=>window.renderShot());
+        if(process.env.SHOTS){
+          await p.evaluate(()=>window.renderShot());
+          await p.screenshot({path:'/tmp/exam-'+label+'.jpg'});
+        }
+      }
+      for(let i=1;i<pages;i++)await next();
+      await next(last);
+    };
+    await spot(416.5,193);await tap('Exam');await next();await next(review?0:2);await next();await next();
+    await play(416.6,199.7,'Assign',1,1);
+    await play(418.2,196.5,'Recount',2);
+    await play(415,205.5,'Signal',1);
+    await play(416.6,199.7,'Check',1,1);
+    await play(416.5,208.6,'Listen',2);
+    const blocked=await p.evaluate(()=>{
+      const hits=[];
+      for(let z=207;z<214.5;z+=.25)if(__game.blk(416.5,z))hits.push(z);
+      return hits;
+    });
+    assert.deepEqual(blocked,[]);
+    await play(416.5,214.4,'Free',2);
+    await p.locator('#precisionCut input').fill('61',{timeout:6000});
+    await p.tap('#precisionCut button');await p.tap('#precisionCut button');
+    await play(416.5,208.6,'Count',2);
+    await spot(418.2,196.5);await p.tap('#bAtk');await wait(1100);
+    await tap('Seal');await next();await next();
+    await play(414.5,196.5,'Talk',3,2);
+    await play(415.4,205.5,'Promise',2);
+    if(review)await play(418.2,196.5,'Defend',1,1);
+    await play(416.5,193,'Read',2);
+    await play(414.5,196.5,'Share',3,1);
+    await play(416.6,199.7,'Pack',2);
+    const f=await p.evaluate(()=>__game.P.stats.lostForest);
+    assert.deepEqual([f.score,f.seen.lastMeal,f.seen.walk,f.seen.escort],[review?97:99,'draw',true,true]);
+    await play(416.5,193,'Enter',4);
+    assert.equal(await p.locator('#precisionCut').count(),1);
+    assert.deepEqual(errors,[]);
+    console.log('Exam to brass key passed');
+    return;
+  }
   if(process.argv.includes('--seasons')){
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:14,age:15,seasons:true,family:'time',cuts:0,awakened:true,
