@@ -824,3 +824,9 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
   .fm.showPair .latePair{transition:opacity .4s 1.3s}
   .fm.showSteps .latePair,.fm.showSteps .tideSteps{transition:opacity .3s}
 }
+
+body.forestPath.meadowHunt #subs .line.sys{
+  color:#f1ffe2;background:rgba(8,18,15,.88);border-radius:6px;
+  font-style:normal;padding:5px 10px;text-shadow:0 1px 2px #000;
+}
+body.meadowHunt #subs .line:not(:last-child){display:none}

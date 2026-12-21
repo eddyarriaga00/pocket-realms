@@ -3142,11 +3142,17 @@ export async function createR3D(G) {
         const kept=mk(), caught=mk(), wild=mk(); wild.scale.setScalar(2.2);
         { /* so it can be found: it sits up on a bent grass stem, with three small pips over it that fill as it grows alarmed */
           const stem=new T.Mesh(new T.CylinderGeometry(.0016,.0026,.06,4).translate(0,-.03,0),new T.MeshLambertMaterial({color:0x6f9a58})); wild.add(stem); wild.userData.stem=stem; { const cv=document.createElement('canvas'); cv.width=cv.height=64; const x=cv.getContext('2d'), gr=x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.25,'rgba(220,255,200,.55)'); gr.addColorStop(1,'rgba(200,255,180,0)'); x.fillStyle=gr; x.fillRect(0,0,64,64);
-            const halo=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,opacity:.6})); halo.renderOrder=5; halo.visible=false; scene.add(halo); wild.userData.halo=halo; }
+            const halo=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,opacity:.6})); halo.renderOrder=5; halo.visible=false; scene.add(halo); wild.userData.halo=halo;
+            // Borrow the halo texture. Each light has its own fade, even with sound off.
+            wild.userData.echoes=Array.from({length:6},()=>{
+              const mote=new T.Sprite(halo.material.clone());
+              mote.visible=false;mote.renderOrder=4;scene.add(mote);return mote;
+            });
+          }
           const pips=[-1,0,1].map(i=>{ const p=new T.Mesh(new T.SphereGeometry(.0034,6,5),new T.MeshBasicMaterial({color:0xd8f0c8,transparent:true,depthTest:false})); p.position.set(i*.012,.034,0); p.renderOrder=6; wild.add(p); return p; }); wild.userData.pips=pips; }
         jar.add(body,shoulder,base,rim,foot,shine,twig,leaf,kept,caught); j.add(jar); scene.add(j,cap,wild);
         j.userData={jar,cap,kept,caught,wild,sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
-      if(j){ const U=j.userData, on=!!(J&&me&&me.ch.root.visible); j.visible=U.cap.visible=on; U.wild.visible=false; U.wild.scale.setScalar(1.5); U.wild.userData.halo.visible=false; U.wild.userData.stem.visible=false; for(const p of U.wild.userData.pips)p.visible=false;
+      if(j){ const U=j.userData, on=!!(J&&me&&me.ch.root.visible); j.visible=U.cap.visible=on; U.wild.visible=false; U.wild.scale.setScalar(1.5); U.wild.userData.halo.visible=false;for(const mote of U.wild.userData.echoes)mote.visible=false; U.wild.userData.stem.visible=false; for(const p of U.wild.userData.pips)p.visible=false;
         if(on){ const s=G.child.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
             sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, add=(o,v,n)=>o.addScaledVector(v,n*s), up=V[2].set(0,1,0);
           me.ch.root.updateWorldMatrix(true,false); const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
@@ -3179,7 +3185,21 @@ export async function createR3D(G) {
             /* the cricket: still, then it jumps as the jar comes, and the jar takes it out of the air */
             if(k<1.05){ U.wild.visible=true; const tw=k>.55&&k<.9?Math.sin(k*40)*.004:0, jump=k>.94?Math.sin((k-.94)/.11*Math.PI*.6)*.09*s:0;
               const ju=sm(.93,1.05,k); U.wild.position.set(gx+tw+(j.position.x-gx)*ju,gY+.014+jump+hopA,gz+(j.position.z-gz)*ju); U.wild.rotation.set(-jump*6-hopA*5,me.yaw+2.4,0); for(const l of U.wild.userData.legs) l.rotation.x=jump||hopA>.004?-.9:0; }
-          } else if(J.bug){ const d=Math.hypot(J.bug[0]-P.x,J.bug[1]-P.y); if(d<11*TS){ U.wild.visible=true; U.wild.userData.stem.visible=true; const gx=J.bug[0]/TS, gz=J.bug[1]/TS, ph=(J.sing||0), al=J.alert||0;
+          } else if(J.bug){
+            const dx=J.bug[0]-P.x,dz=J.bug[1]-P.y,d=Math.hypot(dx,dz);
+            if(J.listen>0&&d>1.4*TS){
+              const span=Math.min(d,9*TS)/d,fade=Math.min(1,J.listen*2);
+              for(let i=0;i<6;i++){
+                const mote=U.wild.userData.echoes[i],u=span*(i+1)/7;
+                const x=P.x+dx*u,z=P.y+dz*u;
+                const wave=G.gentle ? .6 : .5+.5*Math.cos(J.listen*6+i);
+                mote.visible=true;mote.position.set(x/TS,gy(x,z)+.32,z/TS);
+                mote.scale.setScalar(.18+.14*wave);
+                mote.material.opacity=fade*(.52+.43*wave);
+                mote.material.color.setHex(J.alert>.35?0xff8db3:0xc1ff85);
+              }
+            }
+            if(d<11*TS){ U.wild.visible=true; U.wild.userData.stem.visible=true; const gx=J.bug[0]/TS, gz=J.bug[1]/TS, ph=(J.sing||0), al=J.alert||0;
               U.wild.position.set(gx,gy(J.bug[0],J.bug[1])+.15+(ph<.12&&al<.35?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.set(0,al>.35?Math.atan2(P.x/TS-gx,P.y/TS-gz):gx*7+gz*3,0);
               { const far=Math.min(1,Math.max(0,(d/TS-1.6)/3)); U.wild.scale.setScalar(3+3.6*far); U.wild.position.y+=.12*far; { const h=U.wild.userData.halo, pu=ph<.25&&al<.35?1:0; h.visible=true; h.position.copy(U.wild.position); h.position.y+=.02; h.scale.setScalar((.16+.22*far)*(1+.5*pu)); h.material.opacity=al>.35?.25:.45+.4*pu; h.material.color.setHex(al>.35?0xffb0e0:0xffffff); } /* bigger from a distance so it can be spotted, true size as the jar comes near */ if(al<.35)lightAt(gx,U.wild.position.y+.05,gz,'#c8f0b0',.35+(ph<.2?.9:0),1.3); }
               U.wild.userData.pips.forEach((p,i)=>{ const on=al>(i+.5)/3.4; p.visible=d<5*TS; p.material.color.setHex(on?0xff6ad5:0xd8f0c8); p.material.opacity=on?1:.45; p.scale.setScalar(on?1.5+Math.sin(performance.now()*.02)*.25:1); }); for(const l of U.wild.userData.legs) l.rotation.x=ph<.3?Math.sin(ph*60)*.25:0; } }

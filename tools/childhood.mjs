@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
+import {cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -129,3 +129,17 @@ for(const [firstBridge,detail] of [['mine',/black on your thumb/],['home',/two f
   const pages=homecoming(ending,saved);
   assert.ok(pages.some(page=>detail.test(page[2])));
 }
+const meadow=CHILD.findIndex(b=>b.bugs);
+for(const [i,call,dir] of [[0,'One chirp','northeast'],[1,'Two chirps','west'],[2,'Three chirps','northeast']]){
+  const [x,y]=CHILD[meadow].pts[i];
+  const [px,py]=i?CHILD[meadow].pts[i-1]:CHILD[0].at;
+  const clue=cricketCall(i,x-px,y-py);
+  assert.ok(clue.includes(call)&&clue.includes(dir),clue);
+  assert.ok(childGoal({child:{beat:meadow,i}}).title.includes((i+1)+' of 3'));
+}
+const moved=childGoal({child:{beat:meadow,i:1,o:[435,248]}});
+assert.deepEqual([moved.x,moved.y],[435*16,248*16]);
+assert.match(moved.hint,/jumped/);
+assert.equal(cricketGreeting({}),null);
+for(const cricket of ['Pip','Thimble'])assert.ok(cricketGreeting({said:{cricket}})[2].includes(cricket));
+console.log('Meadow directions, moved targets and both cricket names passed.');

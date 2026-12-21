@@ -33,10 +33,15 @@ export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
-  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'A loud one is singing in the long grass. Crouch, or push the stick only a little, and creep up. Rush it and it goes quiet, then jumps.',r:1.25,pts:[
-    [443.6,251.4,'Got it. It rings once against the glass like a thrown seed, then sits and saws. You hold the jar to your ear.'],
-    [431.4,246.2,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
-    [438.4,238.4,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
+  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'The meadow singers',r:1.4,
+    steps:[
+      'Listen, follow the glow, then crouch to catch.',
+      'Two chirps. Stop if the dots turn pink.',
+      'Three chirps. Crouch by the old road.'
+    ],pts:[
+      [443.6,251.4,'One little tap against the glass. I tap back. He does it again.'],
+      [431.4,246.2,'One back leg is missing. I tip the jar against a stem so she can climb out.'],
+      [438.4,238.4,'Three notes. I lift the lid and he springs over my thumb. A single chirp answers from the jar.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
     say:[[7,'(calling, far up the road) The light is going! Home, and heels against the post!']],
@@ -178,10 +183,28 @@ export function chaseMarker(beat, saved) {
   return Number.isInteger(saved) && saved >= 0 && saved < beat.cps.length ? saved : 0;
 }
 
+export function cricketCall(i,dx,dy){
+  const direction=['east','southeast','south','southwest','west','northwest','north','northeast'];
+  const bearing=direction[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+  return ['One chirp','Two chirps','Three chirps'][i]+' · '+bearing+'. '+(Math.hypot(dx,dy)<3.4?'Crouch now. Wait for green.':'Follow the lights through the grass.');
+}
+
+export function cricketGreeting(c){
+  if(!c.said?.cricket)return null;
+  return ['measure','Elias',c.said.cricket==='Pip'?
+    '“Pip?” Elias taps the glass once. A chirp. “Good. Someone in this house answers when I call.”':
+    '“Thimble?” He holds his thumb beside the jar. “About right. Leave the lid loose tonight. He’ll want to go home too.”'];
+}
+
 export function childGoal(f){
   const c=f.child,b=CHILD[c.beat];
   if(!b)return null;
   const p=b.kind==='seq'?(c.o||b.pts[Math.min(c.i||0,b.pts.length-1)]):b.to||b.at||DOOR;
+  if(b.bugs){
+    const i=Math.min(c.i||0,b.pts.length-1);
+    const hint=c.o?'It jumped! Listen, then creep closer.':b.steps[i];
+    return {x:p[0]*16,y:p[1]*16,title:'Cricket '+(i+1)+' of 3',hint,verb:b.verb,r:b.r};
+  }
   return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.steps?.[c.i||0]||b.hint||''),verb:b.verb,r:b.r||1.7};
 }
 
