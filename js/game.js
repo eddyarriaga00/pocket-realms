@@ -7,7 +7,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -5182,33 +5182,35 @@ function kidProfile() {
   let who, lead, rows;
   if (E) {
     who = 'Elias Veyr'; lead = 'Once an archmage of the court. Now a man who keeps a lamp at the edge of a forest. This is the night he tells you about.';
-    rows = [['The crossing', 'Two travellers came out of the east road with a child and something behind them.', n < 8],
-      ['The child', 'You took him. They asked nothing else of you.', n < 9],
-      ['The river road', 'West along the water, with the bell ringing in a hundred places that were not you.', n < 10],
-      ['First light', 'You went back to the crossing alone.', n < 11]];
-  } else if (n < 12) {
+    rows = [['The crossing', 'Two travellers came out of the east road with a child and something behind them.', n < CH2_AT + 1],
+      ['The child', 'You took him. They asked you to take the west road.', n < GRAVES_AT - 1],
+      ['The river road', 'West along the water, with the bell ringing in a hundred places that were not you.', n < GRAVES_AT],
+      ['First light', 'You went back to the crossing alone.', !b.graves]];
+  } else if (n < CH3_AT) {
     who = (P.name || 'Shibu'); lead = 'Seven years old. Lives with Elias in the cottage by the logging road. Not allowed past the red banners after dark.';
     rows = [['Crickets', n > 1 ? 'Three in the jar. One is missing a leg.' : (c.i || 0) + ' of 3 in the jar.', n < 1],
       ['The seventh notch', said.mark === 'tall' ? 'Cut into the red post tonight. You stood as tall as you could.' : 'Cut into the red post tonight.', n < 3],
-      ['The wayside lamp', c.lit ? 'You lit it yourself, with his flint.' : 'Elias lights it every night. Tonight he wants you to.', n < 4],
-      ['Supper', 'Soup, and tea in two cups.', n < 6],
-      ['The map on the step', 'Rice flour on a board. Where the roads go, and why the lamp stays lit.', n < 7]];
+      ['Kasumi', c.lit || n > 4 ? 'She took you to the wreck and knew the way home.' : 'A warm nose in your palm. Her ears turn at every sound.', n < 4],
+      ['The wayside lamp', c.lit ? 'You lit it yourself, with his flint.' : 'Elias lights it every night. Tonight he wants you to.', n < 5],
+      ['Supper', 'Soup, and tea in two cups.', n < 8],
+      ['The map on the step', 'Rice flour on a board. Where the roads go, and why the lamp stays lit.', n < 8]];
   } else {
     who = (P.name || 'Shibu'); lead = 'The years in the house on stilts. Elias teaches whatever the day puts in front of you.';
-    rows = [['Tracking', 'Reading the hare’s trail.', n < 14], ['The eastern shore', 'As far as the land goes.', n < 15], ['Anatomy', 'What is under the skin, and where it is weakest.', n < 17],
-      ['Measures', 'The south meadow, by cord and by step.', n < 18], ['The bell above the door', 'It rings when something comes through that should not.', n < 19], ['The northern window', 'Where you go when it rings.', n < 20]];
+    rows = [['Tracking', 'Reading the hare’s trail.', n < CH3_AT + 1], ['The eastern shore', 'As far as the land goes.', n < CH3_AT + 2], ['Anatomy', 'What is under the skin, and where it is weakest.', n < CH3_AT + 4],
+      ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', 'It rings when something comes through that should not.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
   }
   const face = E ? '' : `<div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar, heroAge(f))}" alt=""></div>`;
   return `<div class="kidPage"><div class="kidTop">${face}<div><small>${ageLabel(f)}</small><h3>${who}</h3><p>${lead}</p></div></div>
-    <div class="sec">${E ? 'That night' : n < 12 ? 'This evening' : 'What you have learned'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[2] ? 'Not yet.' : r[1], r[2])).join('')}</ul></div>`;
+    <div class="sec">${E ? 'That night' : n < CH3_AT ? 'This evening' : 'What you have learned'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[2] ? 'Not yet.' : r[1], r[2])).join('')}</ul></div>`;
 }
 function kidPockets() {
   const c = P.stats.lostForest.child, n = c.beat, b = childBeat() || {}, said = c.said || {};
   let rows;
-  if (b.asElias) rows = [['Lantern', 'Shuttered. You did not want to be seen arriving.', 0], ['The child', 'Asleep against your chest, in a blanket that is not yours.', n < 9 || n > 9], ['Brass bell', 'Sewn to the corner of the blanket. It should not be able to ring where it rings.', n < 9]];
-  else if (n < 12) rows = [['Cricket jar', n > 1 ? 'Three crickets. Holes punched in the lid with a nail.' : (c.i || 0) + ' of 3. Holes punched in the lid with a nail.', 0],
-    ['Flint and steel', 'His, not yours. He let you carry it home.', n < 5], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 6]];
-  else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < 17], ['Measuring cord', 'Knotted at every pace.', n < 18], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < 19]];
+  if (b.graves) rows = [['A flat stone', 'The only thing to dig with. You left the spade at home.', 0]];
+  else if (b.asElias) rows = [['Lantern', 'Shuttered. You did not want to be seen arriving.', 0], ['The child', 'Asleep against your chest, in a blanket that is not yours.', !b.hunter], ['Brass bell', 'Sewn to the corner of the blanket. It should not be able to ring where it rings.', !b.hunter]];
+  else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? 'Three crickets. Holes punched in the lid with a nail.' : (c.i || 0) + ' of 3. Holes punched in the lid with a nail.', 0],
+    ['Flint and steel', 'His, not yours. He let you carry it home.', !c.lit], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 8]];
+  else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
   rows = rows.filter(r => !r[2]);
   return `<div class="kidPage"><div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
 }
@@ -6281,7 +6283,7 @@ const J_PAGES = {
       if(childActive()){ /* the childhood chapters list their own steps, not the errands of the year you turn twelve */
         const n=f.child.beat,cb=CHILD[n]||{},lo=n<CH2_AT?0:n<CH3_AT?CH2_AT:CH3_AT,done=CHILD.slice(lo,n).filter(x=>x.title&&x.kind!=='card');
         const li=(t,d,h)=>'<li '+(d?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(d?'✓':'◇')+'</span><div>'+t+(h?'<small>'+h+'</small>':'')+'</div></li>';
-        return '<article class="jentry"><h3>'+(n<CH2_AT?'Why we leave a light':n<CH3_AT?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,cb.hint||''):'')+'</ol>'+(f.child.intro?'<button class="jbtn small" data-chronicle>Read the chronicle again</button>':'')+'</article>';
+        return '<article class="jentry"><h3>'+(n<CH2_AT?'Why we leave a light':n<CH3_AT?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,childGoal(f)?.hint||''):'')+'</ol>'+(f.child.intro?'<button class="jbtn small" data-chronicle>Read the chronicle again</button>':'')+'</article>';
       }
       return f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal();
     }
@@ -8304,7 +8306,7 @@ function childEnter(resuming = false){
   else if(P.riding&&!childRideOk())P.riding=false;
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   if (!resumeRide) c.i = 0;
-  delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.leg=null;CH.soft=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
@@ -8314,7 +8316,7 @@ function childEnter(resuming = false){
   paused=false;resetTiming();save();
   if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
-  }else if(b.kind==='scene')childScene(b.lines,null,childNext,b.age);
+  }else if(b.kind==='scene')childScene(homecoming(b,c),null,childNext,b.age);
   else if(b.hunter){
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
     CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=0;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
@@ -8503,6 +8505,19 @@ function childTick(dt){
       }
     }
   }
+  if(b.legs && P.riding && !CH.sat){
+    const c=P.stats.lostForest.child, i=c.i||0, goal=childGoalPx();
+    if(CH.leg!==i){CH.leg=i;CH.legTime=0}
+    CH.legTime+=dt;
+    // Leave space for the previous stop’s dialogue. Skip a missed cue.
+    if(b.legs[i] && CH.legTime>4 && !c.coached?.[i] && goal){
+      const gap=dist(P,goal)/T;
+      if(gap>2.4 && gap<(i===3?22:7)){
+        (c.coached??={})[i]=true;
+        chat('Elias',b.legs[i][1]);
+      }
+    }
+  }
   if(b.say){CH.t+=dt;const n=b.say[CH.sayI];if(n&&CH.t>=n[0]){chat(n[2]||'Elias',n[1]);CH.sayI++}}
   if(CH.par)for(const q of CH.par)if(q.go){q.x+=dt*(q.who==='father'?3.1:2.9);q.y+=dt*.12;if(q.x>q.x0+24)q.gone=1} /* they take the east road, and they are loud about it */ /* what Elias says on the way */
   /* the lantern walk: he will not leave the child in the dark, and says so */
@@ -8556,7 +8571,9 @@ function childTick(dt){
        soft steps it can barely follow, and a man standing still it cannot find at all */
     if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;
     const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.stance?.45:1):0,crying=CH.cry&&!(CH.hush>0);
-    const hv=CH.decoy?5.4:crying?((CH.cryLag-=dt)>0?0:Math.max(2,CH.psp*1.45)):nz>.5?Math.max(1.1,CH.psp*(.97+.2*clamp((hd/T-2.6)/4,0,1))):nz>.05?.55:.25; /* a man carrying a child is slow, so it is measured against his own pace: it surges when far behind and only just fails to close on his heels (a trunk in the way, or a crying child, is what gets him caught); soft steps it nearly loses */h.listen=CH.decoy||(crying&&CH.cryLag>0)||(!crying&&nz<=.05)?1:0; /* the first ring stops it dead: it turns its head, and then it comes */
+    if(crying)CH.cryLag-=dt;
+    const hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag);
+    h.listen=CH.decoy||hv===0?1:0;
     if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
     CH.hv=hv;const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}

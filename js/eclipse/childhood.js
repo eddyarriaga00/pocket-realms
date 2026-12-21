@@ -39,7 +39,12 @@ export const CHILD=[
       mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
   /* The ride out. The first time the boy leaves the clearing: east through the pines to the sea, then home against the dark. */
   {cue:'hearth',kind:'seq',ride:1,follow:1,who:'Elias',unit:'Ride',age:7,hour:.615,elias:[445.6,206.1],verb:'Rein in',snd:'rustle',title:'Kasumi · Water at the sea',faceAt:{2:[475.6,218.6]},hint:'Push the stick gently to walk Kasumi east along the deer path to the sea. The horse button gets you on and off. Coming home, hold sprint to let her gallop.',r:1.7,
-    say:[[3,'Gently. She is not a cart. She knows the way better than you.'],[11,'Sit tall. If you look at the ground, that is where she thinks you want to go.'],[22,'Hear that? The sea. She smells it long before you do.']],
+    legs:[
+      ['Walk east to the first bend. Ease the stick forward.', 'Gently. Feel her ears turn when you breathe? She’s listening.'],
+      ['Follow the deer path east through the pines.', 'Sit tall. Look between her ears, all the way to the gap in the trees.'],
+      ['Turn southeast to the water. Rein in by the wreck.', 'Hear that? The sea. She smelled it long before we did.'],
+      ['Ride west to the rail. Hold sprint to gallop.', 'Which way is home? Look at her ears. She can hear the gate knocking in the wind.']
+    ],
     pts:[[451.6,208.6,'Good. Now feel her walk roll under you, left, right. Breathe with it. That is all riding is.'],
       [461.6,210.2,'The pines thin out from here. Past them, nothing grows taller than you, and the wind comes straight off the water.'],
       [472.2,217.2,'Let her drink. See the black ribs out in the shallows? A ferry, once. In the wars they burned everything that could carry a man across. I will tell you why tonight.'],
@@ -77,14 +82,14 @@ export const CHILD=[
       ['dad','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “West, along the river. We will take the east road and be loud about it.”'],
       ['mum','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'It hunts by sound. Run and it gains; crouch or walk softly to lose it. Throw voice sends it into the trees. Hush the baby if he wakes.'},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Go north. Stand still to lose it. Throw voice to draw it away. Hush the baby when he wakes.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'You are asleep behind two bolts. Elias goes back to the crossing alone and follows the east road.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
     [450.2,292.6,'He finds them a little way off the road, side by side. It took nothing from them that he can see. He digs with his hands and a flat stone, because he did not think to bring a spade.','Dig'],
     [450.9,292.7,'He carries river stones up from the bank, one at a time, until his hands will not close.','Set stones']],
     lines:[['graves','First light','Two cairns, the height of his knee. He does not know the right words. He says their names, and yours, and that the lamp is lit.']]},
-  {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',at:DOOR,elias:[439.7,203.4],lines:[
+  {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,at:DOOR,elias:[439.7,203.4],lines:[
     ['register','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
     ['home','Elias','“That is the whole of it. Neither of them came back. She left a light on for me once. So we leave one.”']]},
   {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'Ages seven to eleven · The cottage',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
@@ -107,11 +112,30 @@ export const CHILD=[
   {cue:'hearth',kind:'scene',age:11,hour:.62,elias:[439.7,203.4],lines:[
     ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. For years the bell above the door stays silent.']]}
 ];
+// Resolve the supper choice on the same step seven years after the flight.
+// Older saves without a choice keep the original ending.
+export function homecoming(beat, child) {
+  const question = child.said?.tin;
+  if (!beat.returnHome || !['tin','mother'].includes(question)) return beat.lines;
+  const answer = question === 'tin'
+    ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
+    : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
+  return [beat.lines[0], answer, ...beat.lines.slice(1)];
+}
+
+export function hunterPace(noise, pace, gap, decoy, crying, lag) {
+  if (decoy) return 5.4;
+  if (crying) return lag > 0 ? 0 : Math.max(2, pace * 1.45);
+  if (noise <= .05) return 0;
+  if (noise <= .5) return .55;
+  return Math.max(1.1, pace * (.97 + .2 * Math.min(1, Math.max(0, (gap - 2.6) / 4))));
+}
+
 export function childGoal(f){
   const c=f.child,b=CHILD[c.beat];
   if(!b)return null;
   const p=b.kind==='seq'?(c.o||b.pts[Math.min(c.i||0,b.pts.length-1)]):b.to||b.at||DOOR;
-  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.hint||''),verb:b.verb,r:b.r||1.7};
+  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.hint||''),verb:b.verb,r:b.r||1.7};
 }
 
 /* ---------- table games ---------- */
