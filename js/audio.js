@@ -246,6 +246,7 @@ const SFX = {
   shadeDie: () => tone({ type: 'triangle', f: 700, f2: 120, dur: 0.35, vol: 0.1 }),
   jump: () => { tone({ type: 'sine', f: 330, f2: 660, dur: 0.12, vol: 0.07 }); noise({ dur: 0.08, vol: 0.05, f: 1200, f2: 2600, q: 0.8 }); },
   step: () => noise({ dur: 0.03, vol: 0.035, f: vary(900, 0.2), q: 2 }),
+  hoof: () => { tone({ type: 'sine', f: vary(120, 0.12), f2: 60, dur: 0.07, vol: 0.09, a: 0.002 }); noise({ dur: 0.045, vol: 0.05, f: vary(520, 0.2), q: 1.4, type: 'lowpass' }); }, /* a hoof on packed earth: a low thump and a little grit */
   ui: () => { tone({ type: 'sine', f: 880, f2: 1100, dur: 0.05, vol: 0.06 }); tone({ type: 'triangle', f: 1760, dur: 0.03, vol: 0.02 }); },
   deny: () => tone({ type: 'square', f: 180, dur: 0.1, vol: 0.07 }),
   artCharge: () => { tone({ type: 'sine', f: 300, f2: 1400, dur: 0.32, vol: 0.07, a: 0.02 }); noise({ dur: 0.3, vol: 0.06, f: 3000, f2: 7000, q: 4, a: 0.05 }); },

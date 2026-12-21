@@ -609,6 +609,13 @@ export function aerialPose(ch,kind,dt,w=1){
     rot('DEF-thighR',X,-.5+.42*s);rot('DEF-shinR',X,.9-.5*s);
     hands=side=>{const out=side==='L'?1:-1,up=side==='L'?-s:s;_sw.set(out*.26,.6+.3*up,.46);_sp.set(out*.9,-.5,-.1)};
   }
+  else if(kind==='mount'){
+    /* facing the horse's flank: hands on the saddle, near foot in the stirrup, far leg pushing off the ground */
+    rot('DEF-spine002',X,.22);rot('DEF-spine003',X,.1);rot('DEF-head',X,-.16);
+    rot('DEF-thighL',X,-1.05);rot('DEF-shinL',X,1.45);rot('DEF-footL',X,.3);
+    rot('DEF-thighR',X,.12);rot('DEF-shinR',X,.22);rot('DEF-footR',X,.42);
+    hands=side=>{const out=side==='L'?1:-1;_sw.set(out*.2,.42,.5);_sp.set(out*.8,-.4,-.2)};
+  }
   else if(kind==='ride'){
     /* astride a mount: knees out and forward, heels down, hands low on the reins, rising a little with the gait */
     const bob=Math.sin(t*5.2)*.03;

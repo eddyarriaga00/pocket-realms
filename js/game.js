@@ -5804,6 +5804,7 @@ function update(dt) {
       const gal = P.riding && onHorse() && !P.mount && mag > 0.5 && !grief && P.atkT <= 0 && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt * 1.4 : -dt * 1.8), 0, 1);
+      if (P.riding && onHorse() && !P.mount && mag > 0.15) { /* hoofbeats: walk is four slow beats, a gallop a fast rolling three */ const gk = P.gallopK || 0; P.hoofT = (P.hoofT || 0) - dt; if (P.hoofT <= 0) { sfx('hoof'); P.hoofN = ((P.hoofN || 0) + 1) % 4; P.hoofT = gk > .5 ? (P.hoofN === 3 ? .17 : .075) : (P.hoofN % 2 ? .19 : .29) - gk * .1; } }
       if (gal && P.gallopK > 0.6 && Math.random() < dt * 14) parts.push({ x: P.x + rand(-6, 6), y: P.y + rand(-2, 4), vx: -Math.cos(P.angle) * rand(10, 30), vy: -rand(8, 20), life: 0.5, max: 0.5, col: '#5a4a3c', grav: 30, sz: 1.4 });
     }
     let sp = 64 * (P.riding ? (onHorse() ? 1.3 + 1.35 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
@@ -8103,11 +8104,15 @@ function keepToForest(){
   const [l,t,r,b]=city?wardBounds:CHILD_BOUNDS; /* the whole eastern forest, shore to shore, is open at every age */
   const x=clamp(P.x,l*T,r*T), y=clamp(P.y,t*T,b*T);
   if(P.x===x&&P.y===y)return;
-  if(blocked(x,y,4))forestPlace(...chapterShelter());
-  else Object.assign(P,{x,y,dashT:0,pk:null,jT:0,jz:0});
+  let nx=x,ny=y;
+  if(blocked(nx,ny,4)){ /* step back in toward home rather than whisking him off to the door */
+    const [hx,hy]=chapterShelter(),d=Math.hypot(hx-nx,hy-ny)||1;
+    for(let k=1;k<=24&&blocked(nx,ny,4);k++){nx=x+(hx-x)/d*k*T*.25;ny=y+(hy-y)/d*k*T*.25}}
+  if(blocked(nx,ny,4))forestPlace(...chapterShelter());
+  else Object.assign(P,{x:nx,y:ny,dashT:0,pk:null,jT:0,jz:0});
   if(time>wardNotice){
     wardNotice=time+4;
-    toast(city?'Stay inside the ward.':'The outer ward is sealed. Follow the drifting lights.',3200);
+    toast(city?'Stay inside the ward.':childActive()?'Not that far. Elias said the forest is far enough for anyone.':'The outer ward is sealed. Follow the drifting lights.',3200);
   }
 }
 function applyForestArrival(f){
