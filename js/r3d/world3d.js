@@ -2765,6 +2765,30 @@ export async function createR3D(G) {
   let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
   api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
   /* Kasumi, the bay mare of the childhood: grazing by the rail, or where the boy last got down. She lifts her head when he comes near. */
+  let kumo=null;
+  function kumoTick(c,dt,t){
+    if(kumo)kumo.root.visible=false;
+    if(!c.kumo || G.indoor)return;
+    const {x,y}=c.kumo;
+    if(!kumo){
+      kumo=horse({coat:'#999590',belly:'#c5beb2',dark:'#34323b',cord:'#b88f50',cloth:'#1c4246'});
+      kumo.root.name='Kumo';
+      kumo.root.scale.setScalar(.56);
+      kumo.yaw=c.eliasMounted ? Math.PI/2-G.P.angle : 1.25;
+      kumo.speed=0;
+      scene.add(kumo.root);
+    }
+    const dx=x-(kumo.x??x),dy=y-(kumo.y??y),step=Math.hypot(dx,dy);
+    const speed=c.eliasMounted && dt>0 && step<2?step/dt:0;
+    kumo.speed+=(speed-kumo.speed)*Math.min(1,dt*8);
+    if(speed>.15)kumo.yaw=lerpAng(kumo.yaw,Math.atan2(dx,dy),Math.min(1,dt*8));
+    else if(!c.eliasMounted)kumo.yaw=lerpAng(kumo.yaw,1.25,Math.min(1,dt*3));
+    kumo.x=x;kumo.y=y;
+    kumo.root.visible=true;
+    kumo.root.position.set(x,gy(x*TS,y*TS),y);
+    kumo.root.rotation.y=kumo.yaw;
+    kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
+  }
   let mare=null,mareHead=0;
   function mareTick(m,dt,t){
     if(!m||G.indoor||G.P.riding){if(mare)mare.root.visible=false;return}
@@ -2841,6 +2865,7 @@ export async function createR3D(G) {
   function chapterCast(P,dt,t){
     lampHand=null;
     if(!G.child&&markRig)markTick(null);
+    if(kumo)kumo.root.visible=false;
     if(!G.child&&mare)mareTick(null);
     if(!G.child)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
     wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
@@ -2855,8 +2880,14 @@ export async function createR3D(G) {
     }
     if(G.child){ /* the childhood chapters place Elias themselves */
       const c=G.child;
+      kumoTick(c,dt,t);
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
-        person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+        if(c.eliasMounted && kumo?.root.visible){
+          person(elias,elias.look,x,y,kumo.yaw,dt,{
+            ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
+            snap:40,height:elias.height,still:true,always:true
+          });
+        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
       gravesTick(c.graves||0);

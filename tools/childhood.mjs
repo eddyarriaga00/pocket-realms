@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
+import {followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -64,9 +64,9 @@ console.log('Bridge cover, memory and chase marker checks passed.');
 
 // Compare base movement without perks, weather or road boosts.
 const speed = game.match(/let sp = 64 \* \(P\.riding[^;]+;/)[0];
-function baseSpeed(riding, horse, gallopK) {
+function baseSpeed(riding, horse, gallopK, sprintK=0) {
   return runInNewContext(speed+' sp', {
-    P:{riding,gallopK,stats:{},sprintK:0}, onHorse:()=>horse,
+    P:{riding,gallopK,stats:{},sprintK}, onHorse:()=>horse,
     bonus:()=>0, RELIC:{spd:()=>0}, perk:()=>false, road:false, clock:{}
   });
 }
@@ -74,6 +74,7 @@ assert.equal(baseSpeed(true,true,0),64);
 assert.equal(baseSpeed(true,true,1),64*1.9);
 assert.equal(baseSpeed(true,false,1),64*1.65);
 assert.equal(baseSpeed(false,false,0),64);
+assert.equal(baseSpeed(false,false,0,1),64*1.1);
 console.log('Horse walk, gallop, elk and on-foot speeds passed.');
 
 const shore=CHILD[ride].shore;
@@ -91,3 +92,23 @@ for(const [i,step] of CHILD[burial].steps.entries()){
   assert.ok(childGoal({child:{beat:burial,i}}).hint.endsWith(step));
 }
 console.log('Shore and supper branches, first-light directions passed.');
+
+for (const fps of [20,30,60,120]){
+  const elias={x:KUMO_RAIL[0],y:KUMO_RAIL[1]}, trail=[];
+  let [x,y]=MARE;
+  for(const [tx,ty] of CHILD[ride].pts){
+    const dx=tx-x,dy=ty-y;
+    const frames=Math.ceil(Math.hypot(dx,dy)*fps/7.6);
+    for(let frame=0;frame<frames+fps*2;frame++){
+      if(frame<frames){x+=dx/frames;y+=dy/frames}
+      followRide(elias,trail,x,y,1/fps);
+      const gap=Math.hypot(elias.x-x,elias.y-y);
+      assert.ok(gap>=1.17 && gap<6,'Kumo spacing '+gap);
+    }
+    assert.ok(Math.hypot(elias.x-x,elias.y-y)<3);
+    const parked={...elias};
+    followRide(elias,trail,x,y,1/fps);
+    assert.deepEqual(elias,parked);
+  }
+}
+console.log('Elias followed all four legs, stopped and returned at 20–120 fps.');

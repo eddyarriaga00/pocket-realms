@@ -6,6 +6,27 @@ const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6]; const STEP=[44
 // The childhood roams the whole eastern forest, not only the clearing.
 export const CHILD_BOUNDS=[428,132,481,312];
 export const MARE=[444.7,205.1]; /* the hitching rail east of the cottage, where Kasumi grazes */
+// Kumo follows Kasumi's track with room to pass on the return trip.
+export const KUMO_RAIL = [445.6, 206.8];
+export function followRide(elias, trail, x, y, dt) {
+  const last=trail.at(-1);
+  if(!last || Math.hypot(x-last.x,y-last.y)>.25)trail.push({x,y});
+  while(trail.length>6)trail.shift();
+  const aim=trail[0];
+  const dx=aim.x-elias.x, dy=aim.y+1.35-elias.y;
+  const gap=Math.hypot(dx,dy);
+  const step=Math.min(gap, dt*Math.min(10, gap*5));
+  if(gap>.06){
+    elias.x+=dx*step/gap;
+    elias.y+=dy*step/gap;
+  }
+  // Leave space for Kasumi if the player doubles back across the trail.
+  const sx=elias.x-x, sy=elias.y-y, separation=Math.hypot(sx,sy);
+  if(separation<1.18){
+    elias.x=x+1.18*sx/(separation||1);
+    elias.y=y+1.18*(separation?sy/separation:1);
+  }
+}
 export const BRIDGE=[441.3,219.2];
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
@@ -34,7 +55,7 @@ export const CHILD=[
     look:[[445.2,203.6,'The hitching rail','A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point.']],
     lines:[['mare','Kasumi','The bay mare lifts her head out of the grass. She is older than you and has a white sock on one foot. She came from a carter who could not feed her through a winter. Elias could, just.'],
       ['mare','Elias','“Flat hand. Let her breathe on you first. That is how a horse learns your name.” Her breath is warm and smells of hay. She decides you are allowed.'],
-      ['mare','Elias','“The trough is dry, so she drinks where the stream meets the sea. East, straight down the deer path. You ride. I walk.” He lifts you onto her back as if you weigh nothing. “Heels down. Hold the mane.”']],
+      ['mare','Elias','“The trough is dry, so she drinks where the stream meets the sea. East, straight down the deer path. You lead. Kumo and I will follow.” He lifts you onto her back as if you weigh nothing. “Heels down. Hold the mane.”']],
     choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',
     reply:{fast:['mare','Elias','“Faster than anything on this road. Which is exactly why you will walk her down to the sea. Coming home, we will see.”'],
       mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
@@ -59,7 +80,7 @@ export const CHILD=[
       [461.6,210.2,'The pines thin out from here. Past them, nothing grows taller than you, and the wind comes straight off the water.'],
       [472.2,217.2,'The ferry lies just offshore.'],
       [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
-    lines:[['mare','Elias','Elias comes up the deer path behind you, not hurrying, and not out of breath either. “Down you get.” You slide into his hands. He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],
+    lines:[['mare','Elias','Kumo comes up beside Kasumi. Elias leans down from the gray’s saddle. “Down you get. Now try this.” He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],
       ['mare','Elias','“Whenever you need her, call. Not indoors, and not when it is dark under the trees. She is braver than me, but she is not stupid.” He looks west, where the sun has gone. “Now. The lamp is late.”']]},
   {cue:'hearth',kind:'walk',age:7,hour:.64,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',hint:'The sun is down and the lamp is late. Follow Elias south to the wayside lamp where the path meets the old road.',
     say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],

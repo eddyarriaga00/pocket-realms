@@ -7,7 +7,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -562,7 +562,7 @@ function walk(dx, dy, dt) {
   if (P.pk && PK.walk(dx, dy, dt, 64)) return;
   swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { const sk = P.swim ? 0.6 : SIGHT.on ? 0.55 : 1; walkIn(dx * sk, dy * sk, dt); } finally { swimPass = false; }
 }
-function stepInterval() { return 0.28 / (1 + 0.35 * (P.sprintK || 0)) * (P.stance === 'crawl' ? 1.9 : P.stance ? 1.5 : 1); }
+function stepInterval() { return 0.28 / (1 + 0.1 * (P.sprintK || 0)) * (P.stance === 'crawl' ? 1.9 : P.stance ? 1.5 : 1); }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
@@ -5812,18 +5812,18 @@ function update(dt) {
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
-    // sprint (full tilt, or Shift / B held): a quarter faster, only out of a fight and never mid-swing or in the saddle
+    // sprint (full tilt, or Shift / B held): a tenth faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
     if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
     const run = !grief && !P.riding && !buildOn && P.atkT <= 0 && !fight && !P.stance && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
     if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
-    P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
+    P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 2.5 : -dt * 6), 0, 1);
     { /* in the saddle, sprint is the gallop: it builds over a second, costs stamina, and eases off when you let go */
       const gal = P.riding && onHorse() && !P.mount && mag > 0.5 && !grief && P.atkT <= 0 && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
     }
-    let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
+    let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.1 * P.sprintK);
     if (P.stance) sp *= P.stance === 'crawl' ? 0.07 : 0.13; /* a crouch-walk about a walk's pace, a crawl a slow creep (Crouch_Fwd_Loop and crawlPose keep the feet and hands planted at these) */
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
@@ -5849,7 +5849,7 @@ function update(dt) {
     } else P.hoofLeft = 0;
     // Landing owns its contact sound and dust. Resume the gait on the next step.
     if (P.moving && !P.jT && (!P.pk || P.pk.mode==='roof')) {
-      P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK);
+      P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.1 * P.sprintK);
       stepT -= dt;
       if (stepT <= 0 && !P.swim && !P.board && !P.riding) {
         stepT = stepInterval();
@@ -8337,6 +8337,11 @@ function childEnter(resuming = false){
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
     CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
+  CH.rideTrail=[];
+  if(b.ride){
+    CH.elVia=null;
+    CH.el=resumeRide?{x:P.x/T,y:P.y/T+1.35}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
+  }
   paused=false;resetTiming();save();
   if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
@@ -8602,7 +8607,9 @@ function childTick(dt){
     if(Math.abs(dark-(CH.dark||0))>.04||(!dark&&CH.dark)){CH.dark=dark;lanternDark(dark)}
   }else if(CH.dark){CH.dark=0;lanternDark(0)}
   /* Elias walks to a mark, or keeps a pace behind the child */
-  if(CH.el){
+  if(CH.el && b.ride){
+    followRide(CH.el,CH.rideTrail,P.x/T,P.y/T,dt);
+  }else if(CH.el){
     const to=CH.elVia||(b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo);
     if(to){const dx=to.x-CH.el.x,dy=to.y-CH.el.y,d=Math.hypot(dx,dy),stop=CH.elVia?.25:b.follow?.9:.08;
       /* he walks. Only when the child has got well ahead does he lengthen his stride, and he eases in and out of every step */
@@ -8949,7 +8956,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!b.ride&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:b.graves&&CH.atStones,shoreListen:CH.shoreListen,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:b.graves&&CH.atStones,shoreListen:CH.shoreListen,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

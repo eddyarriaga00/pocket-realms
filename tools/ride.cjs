@@ -124,6 +124,18 @@ const assert = require('node:assert/strict');
     const after = await page.evaluate(()=>testRide.state());
     console.log('After',after);
     assert.deepEqual(after,before);
+    await page.waitForFunction(()=>window.__r3?.scene.getObjectByName('Kumo')?.visible);
+    const distance=await page.evaluate(()=>{
+      const horse=__r3.scene.getObjectByName('Kumo');
+      const {x,z}=horse.position;
+      return Math.hypot(x-__game.P.x/16,z-__game.P.y/16);
+    });
+    assert.ok(distance>1 && distance<4,'Elias must resume alongside Kasumi');
+    if(process.env.SHOTS){
+      await page.evaluate(()=>{__r3.dbgCam={yaw:3.42,pitch:.32,dist:5.3,fade:true}});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await page.screenshot({path:'/tmp/kumo.jpg'});
+    }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
