@@ -19,9 +19,12 @@ const assert = require('node:assert/strict');
       document.querySelector('#start').style.display='none';
       window.startLesson = step => {
         const f = window.story = {dawn:{},edition:1,step,line:step===21?3:1,age:step===21?18:step===15?16:12};
+        if(step===-2){f.line=0;f.response='search';f.signalled=true}
         if (step===21 && sceneVisit(f)!==20) throw Error('Missing family at gate');
         window.__chapterShot = (image,title,index) => chapterShot(f,image,title,index,416,193);
-        forestScene(f,()=>window.finished=true,()=>{},step<0?{
+        forestScene(f,()=>window.finished=true,()=>{},step===-2?{
+          id:'farewell',lines:[['escape','Birches',''],['breach','Elias',''],['cairn','Dawn','']],action:'Run'
+        }:step<0?{
           id:'pear',action:'Try the cut',lines:[[],['slash','The first winter','Try the pear.']]
         }:undefined,1);
         window.finished=false;
@@ -30,7 +33,7 @@ const assert = require('node:assert/strict');
     });
     for (const [width,height] of [[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]) {
       await p.setViewportSize({width,height});
-      for (const [step,name,target] of [[-1,'pear',36],[15,'knot',69],[21,'seal',48]]) {
+      for (const [step,name,target] of [[-2,'limb',57],[-1,'pear',36],[15,'knot',69],[21,'seal',48]]) {
         await p.evaluate(n => startLesson(n),step);
         await p.locator('#forestScene.live footer button').tap({timeout:4000});
         const panel=p.locator('#precisionCut');
@@ -50,6 +53,11 @@ const assert = require('node:assert/strict');
           d.querySelector('button').getBoundingClientRect().height>=44),name+' overflow '+width);
         if (process.env.SHOTS && width===382) await p.screenshot({path:'/tmp/'+name+'.png'});
         await button.tap();
+        if(step===-2){
+          await p.locator('#forestScene footer button').tap();
+          assert.match(await p.locator('#forestScene p').innerText(),/Amelia/);
+          await p.locator('#forestScene footer button').tap();
+        }
         assert.equal(await p.evaluate(id=>finished && story.dawn.lessons[id],name),2);
       }
       console.log('passed',width,height);

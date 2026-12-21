@@ -1,0 +1,71 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+ try{
+  const p=await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  p.setDefaultTimeout(120000);
+  const errors=[];
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+  p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
+  await p.route('https://**',r=>r.abort());
+  await p.goto('http://127.0.0.1:8175/play.html?canon');
+  await p.tap('#start.ready #tapGo');
+  await p.tap('#enter');
+  await p.waitForSelector('#chronicle.in');
+  // Limit redraws on software GPUs. Exercise the real renderer for every new camera setup.
+  await p.evaluate(()=>{
+    const render=__r3.render;
+    window.renderShot=render;
+    __r3.render=()=>{};
+  });
+  await p.tap('.ch-skip');
+  await p.waitForSelector('#chronicle',{state:'detached'});
+  // Place the player at each station. Exercise real prompts and touch handlers.
+  const wait=ms=>p.waitForTimeout(ms);
+  const tap=async text=>{
+    const el=p.locator('#bUse,#useMore button').filter({hasText:text}).first();
+    try {await el.tap({timeout:6000});await wait(360);}
+    catch(e){console.error(await p.locator('#quest,#bUse,#useMore').allTextContents());throw e}
+    console.log(text);
+  };
+  async function spot(x,z){
+    await p.evaluate(([x,z])=>{
+      const r=__game.room.view();
+      Object.assign(__game.P,{x:((r?.x||0)+x)*16,y:((r?.y||0)+z)*16,vx:0,vy:0});
+    },[x,z]);
+    await wait(500);
+  }
+  await p.evaluate(()=>{
+    Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:true,waking:true,reach:true}});
+    Object.assign(__game.P,{x:440.5*16,y:201.9*16});
+  });
+  await wait(600);
+  await tap('Inside');
+  assert.equal(await p.evaluate(()=>__game.room.view().L.house.people.length),6);
+  if(!process.env.LOGIC_ONLY){
+    for(let i=0;i<3;i++)await p.evaluate(()=>window.renderShot());
+    await p.screenshot({path:'/tmp/cellar.jpg'});
+  }
+  await spot(10,6.7);await tap('Search');
+  await spot(7,4);await tap('Talk');
+  await spot(10,6.7);await tap('Take cord');
+  await spot(7,4);await tap('Bind');await tap('Hold');await tap('Answer');await tap('Thank him');
+  await spot(10,1.3);await tap('Unlatch');await tap('Climb out');
+  await p.waitForFunction(()=>__game.P.stats.lostForest.step===2,null,{timeout:10000});
+  await spot(440.4,210.5);await tap('Tug');await tap('Tug');
+  await p.tap('#forestScene footer button',{timeout:5000});
+  await p.locator('#precisionCut input').fill('57',{timeout:5000});
+  await p.tap('#precisionCut button');await p.tap('#precisionCut button');
+  await p.tap('#forestScene footer button');
+  assert.match(await p.locator('#forestScene p').innerText(),/Amelia/);
+  await p.locator('#forestScene footer button').first().tap();
+  const f=await p.evaluate(()=>__game.P.stats.lostForest);
+  assert.equal(f.dawn.lessons.limb,1);
+  assert.equal(f.dawn.trust.Amelia,1);
+  assert.equal(f.seen.farewell,'wrist');
+  if(!process.env.LOGIC_ONLY) await p.evaluate(()=>window.renderShot());
+  assert.deepEqual(errors,[]);
+  console.log('Breach and escape passed');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

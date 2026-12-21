@@ -1,3 +1,4 @@
+import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
 const routes={
@@ -15,12 +16,16 @@ const routes={
 export function populate(L,f){
   const h=L.house={people:[],close:0,time:0,until:0,next:3,mem:f.household||{}};
   function add(name,key=name){
-    const route=routes[key], [x,z,yaw,wait,work]=route[0];
+    const route=key==='guest'?stations[name]:routes[key], [x,z,yaw,wait,work]=route[0];
     h.people.push({name,route,x,z,yaw,wait,work,index:0,beat:h.people.length*1.79,lines:0});
   }
   if(L.chapter==='keeperHome'){
     h.alarm=f.step===1&&f.edition===1&&!!f.seen?.measure;
     if(f.step<2&&!f.seen?.farewell)add('Elias',h.alarm?'breach':'Elias');
+    h.family=!!(f.dawn&&f.step<2&&h.people.length);
+    if(h.family&&!h.mem.response&&!h.mem.thread){
+      for(const name of Object.keys(stations))add(name,'guest');
+    }
     if(h.alarm&&h.mem.escape)h.escape=h.mem.escape;
     if(f.step===8){
       h.recovery=true;h.rested=!!f.seen?.rest||f.edition!==1;add('Daniel','latch');h.people[0].seated=true;
@@ -66,14 +71,36 @@ export function tickHouse(L,dt,x,z){
   h.close+=(Number(!!h.focus)-h.close)*(1-Math.exp(-dt*5));
   if(h.focus){h.cx=h.focus.x;h.cz=h.focus.z}
   if(h.time>=h.until)h.text=null;
+  if(h.departure){
+    // Everyone moves to a clear aisle first, then through the south door.
+    for(let i=h.people.length-1;i>0;i--){
+      const a=h.people[i];
+      if(h.time<a.goAt)continue;
+      a.work=null;a.facing=false;a.talking=false;
+      // Avoid the supper table, the desk and the person bracing the seal.
+      const right=a.name==='Leo'||a.name==='Amelia';
+      const across=right?8.33:6.26;
+      const lane=right?7.48:6.56;
+      const turning=!a.inAisle&&Math.abs(across-a.x)>.08;
+      if(!turning)a.inAisle=true;
+      const vx=turning||a.z<6.2?across-a.x:lane-a.x;
+      const vz=turning?0:9.95-a.z;
+      const dist=Math.hypot(vx,vz);
+      if(dist<.08){h.people.splice(i,1);continue}
+      const speed=Math.min(1,dt*2.5/dist);
+      a.x+=vx*speed;a.z+=vz*speed;a.yaw=Math.atan2(vx,vz);
+    }
+    if(h.people.length===1)h.departure=false;
+  }
   for(const a of h.people){
+    if(a.goAt!=null)continue;
     a.talking=!!h.text&&a.name===h.speaker;
     a.facing=a.talking&&Math.hypot(x-a.x,z-a.z)<2.6;
     if(h.drill){
       a.facing=true;a.beat+=dt;continue;
     }
     if(a.seated){a.beat+=dt;continue}
-    if(a.talking){
+    if(a.talking&&!(h.departure&&a.name==='Elias')){
       if(h.alarm)a.beat+=dt;
       continue;
     }
@@ -93,13 +120,17 @@ export function tickHouse(L,dt,x,z){
     const step=Math.min(d,dt*(a.name==='Daniel'?.68:a.name==='Leo'?1.39:1.08));
     const nx=a.x+dx*step/(d||1),nz=a.z+dz*step/(d||1);
     const near=Math.hypot(nx-x,nz-z);
-    if(near<.65&&near<Math.hypot(a.x-x,a.z-z)){a.facing=true;continue}
+    if(!h.departure&&near<.65&&near<Math.hypot(a.x-x,a.z-z)){a.facing=true;continue}
     a.x=nx;a.z=nz;
     if(d>step){a.yaw=Math.atan2(dx,dz);continue}
     a.yaw=yaw;a.wait=wait;a.work=work;
     if(!wait)a.index=(a.index+1)%a.route.length;
   }
   if(h.alarm){
+    if(h.family&&!h.mem.response&&!h.mem.thread){
+      if(h.time>=h.next)say(h,h.people[0],'Listen. We stopped walking. Those feet below us didn’t.',4);
+      return;
+    }
     if(h.time>=h.next&&!h.mem.thread)say(h,h.people[0],'Stay off the split boards! Come here, quickly.');
     return;
   }
@@ -111,7 +142,7 @@ export function tickHouse(L,dt,x,z){
       h.reply=null;say(h,person,text,4);return;
     }
     const i=h.exchange||0,a=h.people[i%h.people.length];
-    const lines=L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
+    const lines=h.family&&a.name!=='Elias'?[familyLines[a.name],familyLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
       L.chapter==='herbHall'?['Two knots for the red bottles.','Another clean sheet, please.']:
       a.name==='Daniel'?['North window shuts properly now.']:['I put the kettle on.'];
     if(a.wait>0){
@@ -160,6 +191,8 @@ export function houseHint(L){
   const h=L.house;
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(h.text)return [h.speaker,h.text];
+  if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread)return ['Footsteps below',decisionHint];
+  if(h.mem.response&&h.mem.thread===3&&!h.mem.held&&!h.escape)return ['Hold the cellar door','Go to the split boards beside Elias. Choose Hold.'];
   if(h.drill&&!h.mem.practiced)return ['Window practice',h.drill===1?'Give the cord a tug. Walk away to let go.':'Tug again to signal you’re safe.'];
   if(h.escape)return h.escape==='open'?['Beyond the sill','Climb through the open window. Run to the birches by the lamp.']:
     ['The north window','Lift the latch on the window to the right of the fire.'];
@@ -179,6 +212,12 @@ export function houseActions(L,x,z,act){
       {k:'Climb out',sub:'Birches',story:1}:{k:'Unlatch',sub:'Window',job:'latch'}];
     return [];
   }
+  if(h.family&&h.alarm&&!h.mem.thread&&!h.mem.response){
+    if(act?.find==='keeperHome:study')return [{k:'Search',sub:'Desk',job:'respond',choice:'search'}];
+    if(z>=8&&Math.abs(x-7)<1.45)return [{k:'Freeze',sub:'By the door',job:'respond',choice:'freeze'}];
+    const near=h.people.filter(a=>Math.hypot(x-a.x,z-a.z)<1.85);
+    return near.map(a=>({k:a.name==='Elias'?'Help':'Warn',sub:a.name,job:'respond',choice:a.name==='Elias'?'help':'warn'}));
+  }
   if(!h.alarm&&h.people[0]?.name==='Elias'&&!h.mem.practiced&&byLatch(x,z))
     out.push(h.drill?{k:'Tug',sub:h.drill===1?'First pull':'Once more',job:h.drill===1?'firstPull':'replyPull'}:
       {k:'Practice',sub:'Red cord',job:'practice'});
@@ -189,11 +228,12 @@ export function houseActions(L,x,z,act){
   if(job?.[1]&&act?.find===L.chapter+':'+job[1])out.push({k:job[2],sub:job[3],job:job[0]});
   for(const a of L.house.people){
     const distance=Math.hypot(x-a.x,z-a.z);
-    if(distance>=1.85)continue;
+    if(distance>=1.85||a.goAt!=null)continue;
     if(h.recovery&&h.rested&&a.name==='Daniel'&&h.mem.tea===3&&a.lines)
       out.push({k:'Stay',sub:'Third day',story:8});
     if(h.alarm&&h.mem.thread===2)out.push({k:'Bind',sub:'Elias',job:'thread'});
     if(h.alarm&&h.mem.thread===3){
+      if(h.mem.response&&!h.mem.held)return [{k:'Hold',sub:'Cellar door',job:'hold'}];
       if(h.choosing)return [{k:'Keep lit',sub:'The lamp',job:'light'},{k:'Thank him',sub:'For home',job:'home'}];
       out.push({k:'Answer',sub:'Elias',job:'answer'});
     }
@@ -210,6 +250,26 @@ export function interact(L,f,action){
     a.facing=true;
   }
   h.focus=null;
+  if(action.job==='respond'){
+    const reply=chooseResponse(h,f,action.choice);
+    if(!reply)return;
+    line(...reply);
+    h.departure=true;
+    // Move Elias back to the east edge of the split before Daniel crosses.
+    const keeper=h.people[0];
+    keeper.index=0;keeper.wait=0;keeper.work=null;
+    for(let i=1;i<h.people.length;i++){
+      const a=h.people[i];
+      a.goAt=h.time+({Elena:.1,Daniel:1.1,Lily:.65,Leo:1.4,Amelia:.3})[a.name];
+    }
+    return;
+  }
+  if(action.job==='hold'){
+    m.held=true;
+    line('Elias',escapeLine[m.escapeItem]);
+    h.speaker='At the cellar';
+    return;
+  }
   if(action.job==='practice'){
     h.drill=1;h.pullAt=null;
     line('Elias','Pretend the river’s up and I can’t hear you. Take your end. Give it a tug.');return;
@@ -269,6 +329,9 @@ export function interact(L,f,action){
   }
   const name=action.resident,a=h.people.find(p=>p.name===name);
   const again=a.lines++%2,atHome=L.chapter==='washHome';
+  if(h.family&&name!=='Elias'){
+    h.focus=a;line(name,familyLines[name]);return;
+  }
   let text;
   switch(name){
     case 'Elias':

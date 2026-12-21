@@ -257,7 +257,13 @@ export function initRooms(api) {
   const isOpen = () => !!(el && el.classList.contains('open'));
   function tick(dt) {
     if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
-    if(cur.house)tickHouse(cur,dt,lx,ly);
+    if(cur.house){
+      const h=cur.house;
+      tickHouse(cur,dt,lx,ly);
+      if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread&&h.time>=(h.nextEcho??2)){
+        sfx('underfloor');h.nextEcho=h.time+15;
+      }
+    }
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
     if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
@@ -269,12 +275,14 @@ export function initRooms(api) {
   function household(){
     if(!inside||!cur.house)return [];
     const primary=action();
+    if(primary?.room&&cur.house.family&&cur.house.alarm&&!cur.house.mem.thread&&!cur.house.mem.response)
+      return houseActions(cur,...Lc(P.x,P.y));
     return primary?.room?[]:houseActions(cur,...Lc(P.x,P.y),primary?.act);
   }
   function speak(a){
     if(!household().some(b=>b.k===a.k&&b.sub===a.sub))return;
     interact(cur,P.stats.lostForest,a);
-    const sound={peel:cur.house.mem.peel===2?'rind':'season',goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',replyPull:'answerCord'};
+    const sound={respond:'bellFar',hold:'cord',peel:cur.house.mem.peel===2?'rind':'season',goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',replyPull:'answerCord'};
     sfx(sound[a.job]||(a.job?'page':'ui'));save(true);
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);

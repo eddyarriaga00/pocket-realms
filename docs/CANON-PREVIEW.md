@@ -2,7 +2,7 @@
 
 [The story bible](STORY_BIBLE_HANDOFF.md) governs the rewrite. The existing campaign remains the default during the transition. Start `play.html?canon` in a fresh browser profile or an empty slot. Never clear a save for this preview. The launch flag only applies on creation. The save’s `lostForest.dawn` marker selects the new route on subsequent loads.
 
-The preview covers the Chronicle, waking beneath the cedars, the first instinctive cut, the wayside lamp and the shortened measuring-post memory. The wooden fish is an unexplained story detail. The reaching hand is a scripted interaction. Free movement connects these scenes. The existing supper and cottage routes resume at the post, with a revised farewell on both routes. Later chapters still use the earlier chronology.
+The preview covers the Chronicle, waking beneath the cedars, the first instinctive cut, the wayside lamp and the shortened measuring-post memory. The wooden fish is an unexplained story detail. The reaching hand is a scripted interaction. Free movement connects these scenes. The optional supper detour starts at the post. After touching the thread, enter the cottage to play the breach. Later chapters still use the earlier chronology.
 
 ## Carryover decisions
 
@@ -17,8 +17,8 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 ## Before switching the default
 
 - Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
-- Stage the whole household at the cottage. Test grips, routines and safe entry before adding the four breach responses, trust consequences, the anchor and the scar.
-- Count survivors and relocate. Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
+- Finish physical staging for the reaching limb and Elias’s final moments. The cut uses an interactive close-up. Check grips and crowding on hardware.
+- Replace the old Arlen first meeting and return to the cottage with relocation after the survivor count. Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
 - Gate the seasons of Chapter 2 on player actions and earn admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
 
 ## Interactive cuts and camera work
@@ -28,3 +28,11 @@ The preview now uses the outdoor 3D world for narrative dialogue, with a camera 
 Three precision lessons use the same gesture. Drag across the subject or change the depth control, then commit the cut. The first winter uses a pear, Amelia uses a binding at the practice post, and the porter asks for the paper seal at the gate. Each lesson allows retries. The attempt counts in `lostForest.dawn.lessons` affect later dialogue. Preserve these when the chapter transitions move.
 
 Run `node tools/precision.cjs` and `node tools/duo-scenes.cjs` in WebKit and again with CHROMIUM pointing to the installed executable. The server should serve the repository root on port 8175. The Chromium-only `tools/shot-check.cjs` captures the two waking shots while limiting redraws for software GPUs.
+
+## The cottage breach
+
+During supper, talk to the family before checking the post. During the alarm, move to Elias to help, a family member to warn, the writing desk to search, or the south mat to freeze. Each choice grants one trust point in `dawn.trust` and a keepsake in `household.escapeItem`. The response is stored once in `household.response`. Helping starts the cord task directly. Otherwise, return to Elias for instructions. The family evacuates while the player fetches the cord.
+
+Bind the thread, hold the cellar door, answer Elias and leave by the north window. Pull twice at the lamp, cut the limb without severing the measuring thread, and choose where to keep the thread. The white-edged fracture persists at the cottage. Earlier campaigns retain the Knock shortcut.
+
+Run `node tools/cellar.mjs` for collision, branch and restored state tests. With Chromium and port 8175 configured, `node tools/cellar-touch.cjs` stages the player at interaction points for a touch playthrough of the search branch. It limits renders on software GPUs. `tools/precision.cjs` also tests the escape cut and survivor dialogue.

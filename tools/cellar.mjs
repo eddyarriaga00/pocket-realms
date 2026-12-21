@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {populate,tickHouse,houseActions,interact,houseHint} from '../js/eclipse/household.js';
+import {chapterLayout,chapterDoor} from '../js/eclipse/interiors.js';
+
+function room(f){
+  const L=chapterLayout('keeperHome',f);
+  populate(L,f);
+  return L;
+}
+function patrol(L){
+  const errors=new Set();
+  for(let i=0;i<3600;i++){
+    tickHouse(L,.05,7,9.2);
+    for(const a of L.house.people){
+      for(const [id,x,z,w,d] of L.pieces){
+        if(Math.hypot(Math.max(0,Math.abs(x-a.x)-w/2),Math.max(0,Math.abs(z-a.z)-d/2))<.3)
+          errors.add(a.name+' clips '+id);
+      }
+      for(const b of L.house.people)if(a!==b&&Math.hypot(a.x-b.x,a.z-b.z)<.65)
+        errors.add(a.name+' walks through '+b.name);
+    }
+  }
+  assert.deepEqual([...errors],[]);
+}
+const create=()=>({campaign:true,dawn:{},step:1,edition:1,seen:{measure:true}});
+for(const measure of [false,true]){
+  const f=create();f.seen.measure=measure;
+  const L=room(f);
+  assert.equal(L.house.people.length,6);
+  patrol(L);
+}
+// Vary the start relative to the side-to-side ward repair.
+for(const delay of [4,6,7,9,12,14,17,21,30]){
+  const f=create(),L=room(f);
+  for(let i=0;i<delay*20;i++)tickHouse(L,.05,7,9.2);
+  interact(L,f,{job:'respond',choice:'help'});
+  patrol(L);
+}
+const place={x:440.5*16,y:201.9*16,stats:{lostForest:{...create(),step:0}}};
+assert.equal(chapterDoor(place,16,false),undefined);
+delete place.stats.lostForest.dawn;
+assert.equal(chapterDoor(place,16,false).k,'Inside');
+const legacy=create();delete legacy.dawn;
+assert.equal(room(legacy).house.people.length,1);
+for(const [choice,x,z,person] of [['help',7.4,3.6,'Daniel'],['warn',2.42,6.7,'Elena'],['search',10,7,'Amelia'],['freeze',7,8.6,'Lily']]){
+  let f=create(),L=room(f);
+  const study={find:'keeperHome:study'};
+  const doAction=(x,z,key,prop)=>{
+    const options=houseActions(L,x,z,prop);
+    const a=options.find(a=>a.k===key);
+    assert.ok(a,JSON.stringify({key,options}));
+    interact(L,f,a);
+  };
+  doAction(x,z,choice[0].toUpperCase()+choice.slice(1),choice==='search'?study:null);
+  assert.equal(f.dawn.trust[person],1);
+  assert.equal(f.household.response,choice);
+  patrol(L);
+  assert.equal(L.house.people.length,1);
+  f=JSON.parse(JSON.stringify(f));L=room(f);
+  if(choice!=='help')doAction(7,3,'Talk');
+  doAction(10,7,'Take cord',study);
+  doAction(7,3,'Bind');
+  doAction(7,3,'Hold');
+  assert.match(houseHint(L)[1],/./);
+  doAction(7,3,'Answer');
+  doAction(7,3,'Thank him');
+  L=room(f);
+  doAction(10,1,'Unlatch');
+  assert.equal(houseActions(L,10,1)[0].story,1);
+  assert.deepEqual(Object.values(f.dawn.trust),[1]);
+}
+console.log('Cottage routines, legacy access, four responses, saved escapes passed');

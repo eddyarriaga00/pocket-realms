@@ -2653,7 +2653,13 @@ function nearLarch(){
   return Math.hypot(P.x/T-x,P.y/T-z)<1.78;
 }
 function useAction() {
-  if(ROOM.chapter)return ROOM.action()||ROOM.household()[0]||{k:'Eat'};
+  if(ROOM.chapter){
+    const nearby=ROOM.household();
+    const urgent=nearby.find(a=>a.job==='respond'||a.job==='hold');
+    const primary=ROOM.action();
+    if(primary?.room)return primary;
+    return urgent||primary||nearby[0]||{k:'Eat'};
+  }
   if(!useSkip && P.stats.lostForest?.winter?.active){
     const action=winterActions()[0];
     if(action)return action;
@@ -8750,7 +8756,7 @@ function showForest(){
   }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age,signalled:f.household?.escape==='safe',practiced:f.household?.practiced};
+    const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced};
     forestScene(page,()=>{
       delete f.line;delete f.interlude;
       if(stop.id==='winterChoice'){
@@ -8828,6 +8834,7 @@ function forestActionReady(){
   if(f.line!=null||f.step===3||f.step===7||sealReady(f)||practice(f)||winterGoal(f))return false;
   const stop=passage(f);
   if(stop)return dist(P,stop)<1.52*T;
+  if(f.dawn&&f.step===1)return false; // The window escape requires the indoor ward.
   if(inWard(f))return dist(P,trail[f.step])<2.15*T;
   const goal=trail[f.step];
   if(f.step===1||f.step===5||f.step===8){

@@ -162,7 +162,9 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       spoon.userData.held=mix===1;
     };
   }
+  const candleStarts=[];
   function candle(x,y,z){
+    candleStarts.push(lit.length);
     rod(x,y+.024,z,.105,.048,brass);rod(x,y+.149,z,.056,.226,ivory);
     glow(x,y+.313,z,.064,.101,.054,0xffb63b,.16);
     glow(x,y+.294,z+.024,.039,.065,.043,0xfffbd7);
@@ -643,7 +645,34 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   });
   batch(wood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain}));
   batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
-  batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
+  const lamps=batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
+  if(L.house?.family&&L.house.alarm){
+    const spoon=batch([
+      [0,0,0,.31,.025,.034,honey],[.17,0,0,.09,.04,.082,brass]
+    ],shapes.box(1,1,1),new T.MeshLambertMaterial());
+    spoon.name='Uphill spoon';
+    const tint=new T.Color();
+    let dimmed=0;
+    g.userData.omenTick=(time,gentle)=>{
+      while(dimmed<candleStarts.length&&time>1.1+dimmed*.64){
+        const start=candleStarts[dimmed++];
+        for(let j=start;j<start+2;j++)lamps.setColorAt(j,tint.set(lit[j][6]).multiplyScalar(.085));
+        lamps.instanceColor.needsUpdate=true;
+      }
+      const water=g.userData.pail;
+      if(water){
+        const tremor=gentle||time<2?0:Math.sin(22*time)*Math.sin(time*4);
+        water.position.y=.27+.012*tremor;
+        water.rotation.z=.1*tremor;
+        water.material.emissive.setScalar(.09+.06*tremor);
+      }
+      const lift=gentle?1:T.MathUtils.smoothstep(time,3,5.4);
+      spoon.position.set(3.15+.45*lift,.856+.28*lift,5.42);
+      spoon.rotation.z=.36*lift;
+      spoon.rotation.x=lift*Math.PI*2;
+    };
+    g.userData.omenTick(0,false);
+  }
   const falloff=canvasTex(64,64,c=>{
     const grad=c.createRadialGradient(32,32,0,32,32,32);
     grad.addColorStop(0,'#17091ac9');grad.addColorStop(.7,'#180d1e69');grad.addColorStop(1,'#180d1e00');
@@ -928,6 +957,7 @@ function escapeWindow(g,canvasTex){
   const red=new T.Color(0xff4550),amber=new T.Color(0xffec95),tint=new T.Color();
   let ward;
   g.userData.escapeTick=(dt,h,hero,keeper,right,gentle)=>{
+    if(h)g.userData.omenTick?.(h.time,gentle);
     if(h?.alarm&&!ward)ward=keeperWard(g,canvasTex);
     ward?.(h,hero,keeper,right,gentle);
     pane.visible=view.visible=!!(h?.alarm||h?.drill);
@@ -1166,7 +1196,7 @@ function cottageClutter(g,canvasTex){
   const stave=new T.Mesh(new T.CylinderGeometry(.19,.16,.32,16,1,true),new T.MeshLambertMaterial({color:0x5e4028,side:T.DoubleSide}));
   stave.position.set(12.1,.16,5.85);stave.castShadow=true;g.add(stave);
   for(const y of [.05,.27]){const h=new T.Mesh(new T.TorusGeometry(y<.1?.165:.185,.008,4,20),lam(0x2e2a2a));h.rotation.x=Math.PI/2;h.position.set(12.1,y,5.85);g.add(h);}
-  const water=new T.Mesh(new T.CircleGeometry(.18,16).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x10141c,emissive:0x05070a}));water.position.set(12.1,.27,5.85);g.add(water);
+  const water=new T.Mesh(new T.CircleGeometry(.18,16).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x10141c,emissive:0x05070a}));water.position.set(12.1,.27,5.85);g.add(water);g.userData.pail=water;
   const dip=new T.Mesh(new T.CylinderGeometry(.008,.008,.42,5),lam(0x6a4a30));dip.position.set(12.0,.36,5.85);dip.rotation.z=.55;g.add(dip);
   const cup=new T.Mesh(new T.CylinderGeometry(.045,.04,.06,10),lam(0x5a3e28));cup.position.set(12.18,.27,5.85);g.add(cup);
   /* ash and spent embers on the boards in front of the hearth */

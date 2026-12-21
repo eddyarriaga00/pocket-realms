@@ -51,6 +51,16 @@ export function breach(scene,ground){
   lip.rotation.x=voidMesh.rotation.x=-Math.PI/2;
   voidMesh.position.y=.008;
   lip.scale.set(1.035,1.16,1);
+  // Reuse the fissure geometry for the thin scar left after the anchor closes.
+  const scar=new T.Group();
+  scar.name='Eclipse scar';
+  scar.position.copy(crack.position);
+  scar.scale.z=.32;
+  const rim=mesh(fracture,0xf7faff,scar),cut=mesh(fracture,0x030307,scar);
+  rim.rotation.x=cut.rotation.x=-Math.PI/2;
+  rim.scale.set(1.025,1.28,1);
+  cut.position.y=.009;
+  root.add(scar);
   const shard=new T.OctahedronGeometry(1);
   const ash=new T.InstancedMesh(shard,new T.MeshBasicMaterial({color:0x1a1021}),46);
   const mote=new T.Object3D();
@@ -225,6 +235,7 @@ export function breach(scene,ground){
     }
     for(const obj of threadStart)obj.visible=false;
     counter.visible=black.visible=false;
+    scar.visible=!!(f.dawn&&f.seen?.farewell&&Math.abs(x-440.5)<30&&Math.abs(z-202)<30);
     crack.visible=f.step===2&&!f.seen?.farewell||f.step===1&&!!f.seen?.measure;
     if(crack.visible){
       for(let i=0;i<ash.count;i++){

@@ -1389,7 +1389,7 @@ export async function createR3D(G) {
   let roomFx = null, roomKey = ''; const roomMen = new Map();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+'|'+(v.title||'')+(v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+'|'+(v.title||'')+(v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);

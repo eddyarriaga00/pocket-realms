@@ -9,6 +9,7 @@ const doors=[
 export function chapterDoor(p,t,ward){
   const f=p.stats.lostForest;
   if(!f?.campaign||f.done||f.away||(f.child&&!f.child.done)||f.line!=null||[2,3,7].includes(f.step)||p.dead||p.car||p.riding||p.pk||p.jz>0)return;
+  if(f.dawn&&f.step===0)return;
   for(const [kind,sub,x,z] of doors){
     if(ward ? kind==='keeperHome' : kind!=='keeperHome')continue;
     if(Math.hypot(p.x/t-x,p.y/t-z)<1.95)return {k:'Inside',sub,chapterRoom:kind};

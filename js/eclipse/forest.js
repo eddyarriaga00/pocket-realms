@@ -1,3 +1,4 @@
+import {aftershock,decisionHint} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
 import {heroIcon,ages} from './growth.js';
@@ -76,6 +77,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.dawn&&f.step===1)return {...trail[1],hint:'Choose Inside at the cottage door. Follow the voices to the cellar.'};
   if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
@@ -237,7 +239,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     b.textContent=label;b.onclick=fn;el('footer').append(b);
   }
   function advance(){
-    const lesson = state.dawn && state.line === part.lines.length - 1 &&
+    const lesson = state.response && part.id==='farewell' && state.line===0 ? 'limb' :
+      state.dawn && state.line === part.lines.length - 1 &&
       (part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
     if (!lesson) return nextPage();
     if (d.querySelector('#precisionCut')) return;
@@ -268,6 +271,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         'You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
     if(part.id==='farewell'&&state.signalled&&state.line===1)
       line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
+    if(part.id==='farewell'&&state.response){
+      if(state.line===0)line+=' A claw closes over your sleeve. A white joint shines through the rain.';
+      if(state.line===1)line='Elias sinks to his knees. The gold seal steadies with every breath he gives it. When he stops breathing, the boards close over him. A black scar with a white edge runs beneath the house.';
+      if(state.line===2)line=aftershock[state.response]+' You tug twice. Nothing comes back.';
+    }
     if(part===trail[state.step]&&state.household){
       const m=state.household;
       if(state.step===9&&state.line===0&&m.tea===3)line='For the third morning in a row you set three cups on the table. Daniel has fixed the window latch from his seat by the fire.';
@@ -444,10 +452,12 @@ export function firstNight(f,room){
   else if(lit)add('Find the twelfth mark on the red post',cleared);
   if(cleared)add('Reach the cottage',f.step>1||inside||h.thread);
   if((f.step===1&&m.measure&&(inside||h.thread))||h.escape){
-    add('Speak to Elias at the split boards',h.thread);
+    if(f.dawn&&(!h.thread||h.response))add('Respond to the footsteps',h.response);
+    if(h.response!=='help')add('Speak to Elias at the split boards',h.thread);
     if(h.thread)add('Take the measuring cord from the desk',h.thread>=2);
     if(h.thread>=2)add('Bind the cord to Elias’s wrist',h.thread===3);
-    if(h.thread===3)add('Give Elias your answer',f.promise);
+    if(h.thread===3&&h.response)add('Hold the cellar door',h.held);
+    if(h.thread===3&&(!h.response||h.held))add('Give Elias your answer',f.promise);
     if(h.escape)add('Lift the north window latch',h.escape!=='latched');
     if(h.escape&&h.escape!=='latched')add('Climb out beside the fire',f.step>1);
     if(f.step===2&&h.escape){
@@ -461,8 +471,9 @@ export function firstNight(f,room){
   if(inside){
     if(!f.step||!m.measure)instructions='Leave by the south mat to return to the road.';
     else if(h.escape)instructions=h.escape==='open'?'Stand beside the open window and choose Climb out.':'The latch is on the right side of the fireplace.';
+    else if(f.dawn&&!h.response&&!h.thread)instructions=decisionHint;
     else if(h.thread===1)instructions='Find the writing desk against the right wall and choose Take cord.';
-    else instructions='Stand beside Elias at the split in the rug. Choose '+(!h.thread?'Talk.':h.thread===2?'Bind.':'Answer.');
+    else instructions='Stand beside Elias at the split in the rug. Choose '+(!h.thread?'Talk.':h.thread===2?'Bind.':h.response&&!h.held?'Hold.':'Answer.');
   }
   if(!inside&&f.step===1&&m.measure&&h.thread)instructions='Go back through the cottage door to finish helping Elias.';
   const tasks=rows.map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
