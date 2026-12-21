@@ -124,3 +124,8 @@ for(const tin of ['tin','mother']){
   }
 }
 console.log('Both supper questions and both last-evening callbacks passed.');
+for(const [firstBridge,detail] of [['mine',/black on your thumb/],['home',/two fingers/]]){
+  const saved=JSON.parse(JSON.stringify({boardDone:true,said:{tin:'tin',firstBridge}}));
+  const pages=homecoming(ending,saved);
+  assert.ok(pages.some(page=>detail.test(page[2])));
+}

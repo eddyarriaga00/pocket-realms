@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
       const {lampLines}=await import('./js/eclipse/prologue.js');
       const {CHILD,GAMES,homecoming,lastEvening}=await import('./js/eclipse/childhood.js');
       window.board=()=>{
-        GAMES.map({sfx:()=>{}},()=>{});
+        GAMES.map({sfx:()=>{}},key=>{window.firstBridge=key});
       };
       document.querySelector('#boot').style.display='none';
       document.querySelector('#start').style.display='none';
@@ -160,19 +160,29 @@ const assert = require('node:assert/strict');
           const r=await page.locator('.fm-b[data-b='+key+'] rect').first().boundingBox();
           await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
         };
-        await bridge('home');
-        await bridge('mine');
-        await bridge('home');
-        await bridge('mine');
+        const first=width===382?'home':'mine';
+        await bridge(first);
+        await bridge(first==='home'?'mine':'home');
         const turn=page.locator('.flourBoard button');
-        for(let i=0;i<5;i++){
+        await turn.tap({timeout:4000});
+        await bridge('home');
+        assert.equal(await page.locator('.fm-b.burnt').count(),0);
+        await bridge('mine');
+        for(let i=0;i<8;i++){
           const bounds=await page.locator('.flourBoard .cg-card').evaluate(el=>[el.scrollHeight,el.clientHeight]);
           assert.ok(bounds[0]<=bounds[1]+1,'Flour board overflow '+width+' '+bounds);
-          if(i===3 && process.env.SHOTS)await page.waitForTimeout(600);
-          if(i===3 && process.env.SHOTS)await page.screenshot({path:'/tmp/map-'+width+'.png'});
-          await turn.tap({timeout:4000});
-          if(i===3)assert.equal(await page.locator('.fm.opened').count(),1);
+          if(process.env.SHOTS&&[4,6].includes(i)){
+            await page.waitForTimeout(i===6?2300:600);
+            await page.screenshot({path:'/tmp/map-'+width+'-'+i+'.png'});
+          }
+          if(width===382&&i===0)await page.tap('.ferryTarget',{timeout:4000});
+          else if(width===382&&i===4)await bridge('home');
+          else if(width===382&&i===5)await page.tap('.lampTarget',{timeout:4000});
+          else await turn.tap({timeout:4000});
+          if(i===4)assert.equal(await page.locator('.fm.opened').count(),1);
+          if(i===5)assert.equal(await page.locator('.fm.lit').count(),1);
         }
+        assert.equal(await page.evaluate(()=>window.firstBridge),first);
         assert.equal(await page.locator('#childGame').count(),0);
       }
       if(failures.length)errors.push([width,height,failures.length]);

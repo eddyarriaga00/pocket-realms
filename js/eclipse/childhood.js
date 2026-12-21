@@ -152,6 +152,8 @@ export function homecoming(beat, child) {
     ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
     : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
   const pages = [beat.lines[0], answer];
+  if(child.said.firstBridge==='mine')pages.push(['home','You','The burnt match comes away black on your thumb. You draw a little door on the mountain. “So they can get out,” you tell him. Elias draws a road from it.']);
+  if(child.said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
   if(child.said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
   if(child.said.shore==='ears')pages.push(['home','Elias','“What did you hear on the beach?” “The chain.” “I heard you laugh. For a second I thought it was her.”']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
@@ -261,7 +263,7 @@ export function lastEvening(child) {
   const tin=child.said?.tin==='tin';
   return {
     lines:[
-      ['step','You','“Is that why you live out here?” He nods. “Was my mother a stranger?”'],
+      ['step','You','“Did you know the woman with the children?” He shakes his head. “What about my mother? Was she a stranger too?”'],
       ['step','Elias','“My oldest friend. She stood beside me when I opened the bridge.” He turns your hand palm up. “Flour on her hands, just like yours. She’d made dumplings for the queue.”'],
       tin
         ? ['step','Elias','“You asked about the tin.” He folds your fingers over a pinch of flour. “Seven years ago tonight, I heard that little bell through the trees.”']
@@ -277,7 +279,10 @@ export function lastEvening(child) {
 }
 
 function map(api,done){
-  const s=sheet('The cottage step','Elias');let step=0;
+  const s=sheet('The cottage step','Elias');
+  let step='river',firstBridge;
+  const heading=t=>{s.d.querySelector('small').textContent=t};
+  heading('The cottage step · Aozora');
   s.d.classList.add('flourBoard');
   s.d.querySelector('.cg-say').setAttribute('aria-live','polite');
   /* a real board: dark cedar with its grain, a ragged spill of rice flour, and the river as a groove a finger leaves in it */
@@ -300,78 +305,139 @@ function map(api,done){
     '<text x="52" y="128" class="fm-t" data-t="mine">the mine</text><text x="197" y="106" class="fm-t" data-t="home">home</text></svg>';
   const board=s.stage.querySelector('svg');
   board.insertAdjacentHTML('beforeend',`
+    <g pointer-events="none">
+      <g class="valley" stroke="#624631" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M99 80Q125 54 142 53M220 135L235 114M181 180Q145 172 115 116" stroke-dasharray="2 3" fill="none"/>
+        <path d="M112 59l18-27 11 14 9-11 17 24Z" fill="#918576"/>
+        <path d="M123 43l7-11 8 10-7-2-3 5Z" fill="#fff6da" stroke="none"/>
+        <path d="M130 59v-6a7 7 0 0 1 14 0v6Z" fill="#38292a"/>
+        <path d="M209 84v-14h22v14Z" fill="#c29761"/>
+        <path d="M202 71l17-13 19 13Z" fill="#783f34"/>
+        <path d="M215 84v-9h6v9" fill="#35242b"/>
+        <path d="M187 82l8-20 8 20ZM235 86l6-16 7 16Z" fill="#546353"/>
+        <g class="window">
+          <circle cx="218" cy="78" r="20" fill="#ffbd49" opacity=".35" stroke="none"/>
+          <path d="M215 84v-9h6v9" fill="#ffef95"/>
+        </g>
+        <path class="rift" d="M137 55l-4 9 9 4-8 9 12 12" fill="none" stroke="#67213a" stroke-width="3"/>
+      </g>
+      <g class="boat" transform="translate(251 171)">
+        <path d="M-14 -5h28L7 3H-8Z" fill="#935433" stroke="#3c2420"/>
+        <path d="M-2 -5v-19l13 16H-2" fill="#fff0be" stroke="#563428" stroke-width="2"/>
+        <path class="flame" d="M-10 -4q-5-5 1-15l3 6 4-14 5 16 7-6-2 13Z" fill="#ec8422" stroke="#bf3921"/>
+      </g>
+      <circle class="finger" cx="36" cy="44" r="8" fill="#e8b95e" stroke="#6a3d25" stroke-width="2"/>
+    </g>
     <g class="crossing" transform="translate(206 152) rotate(-50)" pointer-events="none">
       <g class="travellers" fill="#241a21" stroke="#fff2cd" stroke-width="1.3">
-        <circle cx="-56" r="4"/><circle cx="-44" r="3"/><circle cx="-33" r="4"/>
+        <circle cx="-53" r="3"/><circle cx="-42" r="5"/><circle cx="-31" r="3"/>
       </g>
       <path class="barrier" d="M-13 -12v24" stroke="#a62824" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="40" r="10" fill="#e59235" opacity=".48"/>
-      <path d="M36 -5h8v10h-8z" fill="#ffebac" stroke="#5a3420" stroke-width="2"/>
-    </g>`);
+    </g>
+    <circle class="target ferryTarget" cx="251" cy="161" r="25"/>
+    <circle class="target lampTarget" cx="219" cy="74" r="26"/>`);
   for(const bridge of board.querySelectorAll('.fm-b')){
     bridge.insertAdjacentHTML('afterbegin','<rect x="-29" y="-27" width="58" height="54" fill="transparent"/>');
   }
   function turn(text,label,next){
     s.clear();s.say(text);s.btn(label,next);
   }
-  function openGate(){
-    if(step!==4)return;
-    step=5;
-    board.classList.add('opened');
-    api.sfx('latch');
-    turn('Three people cross. “The shogun called it treason. After the war we carved a law into both ends of that bridge. Every road must carry a stranger home.”','Look up at Elias',()=>{s.close();done()});
+  const svg=board,river=svg.querySelectorAll('.fm-river'),finger=svg.querySelector('.finger');
+  const path=river[0],length=path.getTotalLength();
+  const trail=Array.from({length:101},(_,i)=>path.getPointAtLength(i*length/100));
+  let progress=0,down=null;
+  function lay(){
+    step='bridges';s.clear();api.sfx('ui');
+    svg.classList.add('lay','named');
+    heading('Two bridges · Aozora');
+    s.say('“Up here, the silver mine. Down here, the house where I kept watch. Which shall we visit first?” Tap either dotted crossing to lay a match.');
   }
-  const svg=board,rivers=svg.querySelectorAll('.fm-river'),river={style:{set strokeDashoffset(v){for(const r of rivers)r.style.strokeDashoffset=v}}};
-  const marks=[[36,44],[96,95],[150,124],[214,160],[268,184]];let got=0,down=null;
-  // Map touch points through the actual SVG viewport, including letterboxing.
-  const trace=e=>{
-    if(step || e.pointerId!==down)return;
-    const point=svg.createSVGPoint();
-    point.x=e.clientX;point.y=e.clientY;
-    const {x,y}=point.matrixTransform(svg.getScreenCTM().inverse());
-    const m=marks[got];
-    if(Math.hypot(x-m[0],y-m[1])>=34)return;
-    got++;
-    river.style.strokeDashoffset=100-got/marks.length*100;
-    if(got===marks.length){
-      step=1;api.sfx('ui');svg.classList.add('lay');
-      s.say('That is the Aozora. It cuts the whole country in two. In my grandfather’s day there were two bridges over it. Lay a match where each one crossed.');
+  function trace(e){
+    if(step!=='river'||e.pointerId!==down)return;
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    let best=29;
+    // Search only ahead of the fingertip. Lifting a finger preserves the furrow.
+    const end=Math.min(100,progress+30);
+    for(let i=progress;i<=end;i++){
+      const d=Math.hypot(p.x-trail[i].x,p.y-trail[i].y);
+      if(d<best){best=d;progress=i}
     }
-  };
+    if(progress>=95)progress=100;
+    for(const r of river)r.style.strokeDashoffset=100-progress;
+    finger.setAttribute('cx',trail[progress].x);
+    finger.setAttribute('cy',trail[progress].y);
+    if(progress===100)lay();
+  }
   svg.addEventListener('pointerdown',e=>{
-    if(step || down!==null)return;
-    down=e.pointerId;
-    svg.setPointerCapture(down);
-    trace(e);
+    if(step!=='river'||down!==null)return;
+    down=e.pointerId;svg.setPointerCapture(down);trace(e);
   });
   svg.addEventListener('pointermove',trace);
   const lift=e=>{if(e.pointerId===down)down=null};
   for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,lift);
-  s.say('“Before your mother, you need the river.” He sits on the step, lays a board across his knees and dusts it with rice flour. Draw the river with your finger, from the mountains at the top down to the sea.','The cottage step');
-  let laid=0;
-  for(const g of svg.querySelectorAll('.fm-b'))g.addEventListener('click',()=>{
-    if(step===4 && g.dataset.b==='home')return openGate();
-    if(step===1&&!g.classList.contains('laid')){
-      g.classList.add('laid');api.sfx('equip');
-      if(++laid===2){
-        step=2;svg.classList.add('named');
-        s.say('The shogun’s miners dug through to another world. When the shades came up, the miners ran and burned the bridge behind them. Which bridge was it?');
-      }
-      return;
-    }
-    if(step!==2)return;
-    if(g.dataset.b!=='mine'){
-      api.sfx('deny');s.say('That one still stands. Follow the river up to the silver mine.');return;
-    }
-    step=3;g.classList.add('burnt');api.sfx('rustle');
-    turn('“We fought the shades first. We burned the boats to keep them from crossing. Even the ferry you saw today. That left one bridge.”','“Who owned the last bridge?”',()=>{
-      turn('“That question cost us sixty winters. The lords charged a toll. If you couldn’t pay, the guards turned you back. The shades knew where to wait.”','“Were you in the war?”',()=>{
-        turn('“I came here on a trading ship. I became the shogun’s archmage.” He lays a finger across the match. “For eleven winters I was the man who turned them back.”','“What made you stop?”',()=>{
-          step=4;board.classList.add('waiting');
-          turn('“A woman in the queue asked me which of her two children she could afford to take across.” His hand goes still. “Help me lift the bar.”','Open the crossing',openGate);
+  s.say('Elias sets the flour board across your knees. “Your mother always started with the water.” Trace the gold bead from the mountains to the sea.','On the step');
+  s.btn('Draw with Elias',()=>{
+    for(const r of river)r.style.strokeDashoffset=0;
+    lay();
+  });
+  function openGate(){
+    if(step!=='gate')return;
+    step='cross';board.classList.add('opened','chooseLamp');api.sfx('latch');
+    heading('The last crossing');
+    turn('The bar lifts. The little one hangs back. “It was dark on our bank,” Elias says. “Show them where to come.” Tap the house.','Light the window',light);
+  }
+  function light(){
+    if(step!=='cross')return;
+    step='safe';board.classList.remove('chooseLamp');
+    board.classList.add('lit');api.sfx('bell');
+    turn('Three grains of rice cross the match. He counts them twice. “Your mother stood in the window with my lamp. I could see her laughing.”','“Did they punish you?”',()=>{
+      turn('“The shogun called it treason. After the war we carved a law into both ends of that bridge.” You know the words. “Every road must carry a stranger home.”','Look up at Elias',()=>{
+        s.close();done(firstBridge);
+      });
+    });
+  }
+  function ferry(){
+    if(step!=='ferry')return;
+    board.classList.remove('chooseBoat');
+    step='toll';board.classList.add('scorched');api.sfx('rustle');
+    const detail=api.said?.shore==='ears'?'“That chain you heard today? I held it while they tied her up.”':
+      api.said?.shore==='boat'?'“You asked who burned her. Our own men. I was there.”':'“That black hull we saw today was the last ferry. Our own men burned her.”';
+    turn(detail+' “We thought the shades couldn’t follow us across water.”','“What about the people?”',()=>{
+      board.classList.add('waiting');heading('The toll · Eleven winters');
+      turn('“The lords fought sixty winters over this bridge. A coin a head to cross.” He sets down three grains of rice. “A mother. Two children. One coin.”','“Which side were you on?”',()=>{
+        turn('He lays a finger across the match. “I came here on a trading ship. I became the shogun’s archmage. For eleven winters I stood right here, taking the money.”','“Did she pay?”',()=>{
+          step='gate';
+          turn('“She put the coin in my hand and asked which child it would buy.” His finger trembles. “Here. Help me lift it.”','Open the crossing',openGate);
         });
       });
     });
+  }
+  svg.querySelector('.ferryTarget').addEventListener('click',ferry);
+  svg.querySelector('.lampTarget').addEventListener('click',light);
+  for(const g of svg.querySelectorAll('.fm-b'))g.addEventListener('click',()=>{
+    const key=g.dataset.b,mine=key==='mine';
+    if(step==='gate'&&!mine)return openGate();
+    if(step==='bridges'&&!g.classList.contains('laid')){
+      g.classList.add('laid');api.sfx('equip');
+      const memory=mine?'“At dawn the miners knocked on the planks with their boots. That was how we knew the night shift was out.”':
+        '“At dusk I put a lamp in that window. A girl sold dumplings on the bridge. She always saved me the crooked ones.”';
+      if(!firstBridge){
+        firstBridge=key;
+        s.say(memory+(mine?' Lay the lower bridge by the house.':' Lay the upper bridge by the mine.'));
+      }else{
+        step='story';
+        turn(memory,'“What changed?”',()=>{
+          step='mine';s.clear();board.classList.add('broken');api.sfx('rustle');
+          heading('The first war');
+          s.say('“One morning the knocking came from under the bridge. The miners had dug into another world. Shades came up behind them.” Tap the bridge the miners burned as they fled.');
+        });
+      }
+      return;
+    }
+    if(step!=='mine')return;
+    if(!mine){api.sfx('deny');s.say('“That one still stands. Follow the river uphill to the silver mine.”');return}
+    step='ferry';board.classList.add('chooseBoat');g.classList.add('burnt');api.sfx('rustle');
+    turn('The upper match curls black. You draw a boat where the river meets the sea. “They could still take the ferry. We saw it today.” Tap the boat.','Follow the ferry',ferry);
   });
 }
 // Three questions on a drawn forearm. Tap the place.

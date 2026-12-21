@@ -8544,9 +8544,10 @@ function childUse(){
     }
     releaseControls();if(b.game==='flint'&&flintStart(b.after))return;paused=true;sfx('page');CH.game=b.game;
     if(b.game==='map' && c.boardDone){CH.game=null;eveningScene(c);return}
-    CHILD_GAMES[b.game]({sfx},()=>{
+    CHILD_GAMES[b.game]({sfx,said:c.said},firstBridge=>{
       CH.game=null;
       if(b.game==='map'){
+        (c.said??={}).firstBridge=firstBridge;
         c.boardDone=true;
         save();
         eveningScene(c);
