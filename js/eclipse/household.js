@@ -390,5 +390,10 @@ export function interact(L,f,action){
     if(name==='Amelia'&&f.seen?.wreck==='steps')text='I tried your steps on paper. If I make each one a little wider, Dad could use them with his bad leg.';
     if(name==='Leo'&&m.spoon!==2)text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
   }
+  if(atHome&&again&&name==='Elena'&&f.seen?.place){
+    if(f.family==='time')text='That drawer sticks. Lift it a little if you ever want the paper. Now, will you taste this for salt?';
+    if(f.family==='accept')text='Daniel tried to copy the thumbprints into my recipe book. Mine came out looking like a potato.';
+    if(f.family==='elias')text='I put the names inside your collar, in the order you asked. Green thread for Elias.';
+  }
   h.focus=a;line(name,text);
 }

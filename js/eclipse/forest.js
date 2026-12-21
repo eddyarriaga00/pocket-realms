@@ -1,3 +1,4 @@
+import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
 import {aftershock,decisionHint} from './cellar.js';
 import {practiceCut} from './precision.js';
@@ -78,6 +79,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
   if(f.dawn&&f.step===1)return {...trail[1],hint:'Choose Inside at the cottage door. Follow the voices to the cellar.'};
   if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
@@ -340,7 +342,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         ? '“One stroke. Where did you learn that?” Across the yard, Amelia is unwinding a blue cord from her wrist.'
         : '“You pulled back before the blade reached the cart. Who taught you to stop?” You remember Amelia patiently tying another knot.';
     }
-    const revision=part===trail[state.step]&&roadLine(state);
+    const revision=part===trail[state.step]&&(familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
     /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
        camera goes there; elsewhere the painting itself drifts and cuts. */
@@ -414,6 +416,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }else if(state.step===7&&state.line===3){
       button('Drop the empty bridge',()=>{state.rescue='bridge';advance();});
       button('Cut the pack straps',()=>{state.rescue='straps';advance();});
+    }else if(state.step===14&&state.line===0&&state.seen?.place){
+      for(const [value,label] of replies)button(label,()=>{state.family=value;advance()});
     }else if(state.step===14&&state.line===0){
       button('Write Elias and the Arlens',()=>{state.family='both';advance()});
       button('Name the Arlens as foster parents',()=>{state.family='arlen';advance()});

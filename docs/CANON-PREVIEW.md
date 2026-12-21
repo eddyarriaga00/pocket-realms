@@ -18,7 +18,7 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 
 - Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
 - Finish physical staging for the reaching limb and Elias’s final moments. The cut uses an interactive close-up. Check grips and crowding on hardware.
-- Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
+- Check the new household scenes in continuous play. Keep Elias in memories and letters after his death.
 - Gate the seasons of Chapter 2 on player actions and earn admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
 
 ## Interactive cuts and camera work
@@ -41,4 +41,10 @@ Run `node tools/cellar.mjs` for collision, branch and restored state tests. With
 
 After the third practice cut, bring water to Kasumi, tend her, follow the deer path to the burned ferry and groom her at the rail. Winter errands can still be paused before packing. At twelve, rescue the Arlens at the bridge and take the road into the ward. Listen at the well and build shelter before entering the washhouse. Daniel can supply rope if you warned him or recorded the tide.
 
-The route uses dawn saves and records decisions in lostForest.seen. The age jump at the register still needs playable intervening years and the foster decision. Run node tools/settlement.mjs for save and choice checks. With the local server on 8175, run CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs for staged mobile interactions. It moves between objectives and skips combat, so continuous navigation and device performance need separate testing.
+The route uses dawn saves and records decisions in lostForest.seen. Run node tools/settlement.mjs for save and choice checks. With the local server on 8175, run CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs for staged mobile interactions. It moves between objectives and skips combat, so continuous navigation and device performance need separate testing.
+
+## A place at the table
+
+After the fever ward, step 13 uses four fragments on the settlement route. Return to Elena for the coat, help Daniel at the post, trace the ward with Amelia at the well and meet Lily in the lane. The last response of each fragment saves progress. Ages thirteen and fourteen scale the younger rig and its stride while reusing the existing portrait. The coat alteration is described in dialogue. The repaired bucket moves to the well.
+
+At fifteen, Talk at the washhouse opens the offer. The family field records accept, time or elias. Asking for time leaves the form unsigned. Existing register saves keep their earlier values. Step 14 still opens school at sixteen. Run node tools/years.mjs, then CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --years for a staged touch run starting just after the fever ward.

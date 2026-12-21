@@ -1,3 +1,4 @@
+import {familyMemory} from './years.js';
 import {settlementStop} from './settlement.js';
 import { rainTrail } from './prologue.js';
 // Extra stops live between existing checkpoints. Never renumber a saved page.
@@ -84,7 +85,8 @@ export function memories(f){
     m.farewell&&(m.farewell==='wrist'?'I wear the length of thread that held us together.':'The last thread between us burns in the lamp.'),
     f.awakened&&'I cut through the shade’s attack. Eclipse has no ceiling.',
     f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
-    f.study&&(f.study==='healing'?'Three winters of anatomy. Get blood to the fingers first.':'Three winters of loads and bridges. Count the men as well as the snow.'),
+    f.dawn&&f.study&&(f.study==='healing'?'I took the anatomy notes.':'I packed the bridge drawings.'),
+    !f.dawn&&f.study&&(f.study==='healing'?'Three winters of anatomy. Get blood to the fingers first.':'Three winters of loads and bridges. Count the men as well as the snow.'),
     f.study&&'A pear, cut through the skin without spilling a drop.',
     f.promise&&(f.promise==='light'?'I promised Elias I would keep the lamp lit.':'I told Elias he gave me a home.'),
     m.mareCare&&(m.mareCare==='hum'?'Kasumi settled when I hummed Lily’s song.':'Kasumi leaned her whole weight into my palm.'),
@@ -93,7 +95,10 @@ export function memories(f){
     m.shelter&&(m.shelter==='drip'?'A loop in the rope keeps the blankets dry.':'The spare crates are beds now.'),
     !m.safeRoad&&m.rest&&(m.rest==='song'?'It took us eighty-six steps to reach the cottage.':'Daniel leaned on me all the way to the door.'),
     m.linen&&(m.linen==='bridge'?'Amelia wants to build bridges.':'I mend sheets. Amelia checks my sums.'),
-    f.family&&(f.family==='both'?'I signed the register under Elias Veyr, Daniel Arlen and Elena Arlen.':'Daniel and Elena signed their names beside mine.'),
+    m.cuffs&&(m.cuffs==='green'?'We kept the green stitches Elias made.':'Lily edged my cuffs in blue.'),
+    m.handle&&(m.handle==='pair'?'Leo and I share a bucket handle.':'Daniel taught me to bind split wood.'),
+    m.shadowMark&&'Amelia saw my shadow cross the ward ahead of me.',
+    f.family&&(familyMemory[f.family]||(f.family==='both'?'I signed the register under Elias Veyr, Daniel Arlen and Elena Arlen.':'Daniel and Elena signed their names beside mine.')),
     m.homework&&'Six spans. Seven posts. Count both ends.',
     m.shift&&'Amelia worked the night shift with me.',
     m.fee&&'My exam money fits in my boot.',

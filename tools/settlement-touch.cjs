@@ -43,6 +43,33 @@ const assert=require('node:assert/strict');
     await p.waitForFunction(()=>!__game.P.mount,null,{timeout:6000});
     await wait(260);
   };
+  if(process.argv.includes('--years')){
+    await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
+      step:13,age:12,seen:{safeRoad:true,shelter:'raise'},defeated:true
+    }));
+    for(const [x,z,label,age] of [[414.5,196.5,'Fit',13],[418.2,196.5,'Mend',14],
+      [415,205.5,'Trace',15],[416.6,199.7,'Unfold',15]]){
+      await spot(x,z);
+      await tap(label);
+      await p.evaluate(()=>window.renderShot());
+      await next();await next();
+      if(label==='Unfold')await next();
+      assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.age),age);
+    }
+    await spot(414.5,196.5);
+    await tap('Talk');
+    assert.equal(await p.locator('#forestScene footer button').count(),3);
+    await next(1);
+    assert.match(await p.locator('#forestScene p').textContent(),/form away/);
+    await next();await next();
+    assert.deepEqual(await p.evaluate(()=>{
+      const f=__game.P.stats.lostForest;
+      return [f.family,f.age,f.step];
+    }),['time',16,14]);
+    assert.deepEqual(errors,[]);
+    console.log('Foster choice passed');
+    return;
+  }
   await spot(443.4,212,5);
   await tap('Fill');await next();await next();
   await spot(444,205.6);

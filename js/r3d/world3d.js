@@ -1,4 +1,4 @@
-import {makeShelter} from './shelter.js';
+import {makeShelter,makeBucket} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
@@ -2606,7 +2606,9 @@ export async function createR3D(G) {
       const off=v>.4?Math.atan2(dx,dy)-c.yaw:0, along=Math.cos(off); c.back=free&&(c.back?along<-.15:along<-.5);
       let side=off+(c.back?Math.PI:0); side-=Math.round(side/(2*Math.PI))*2*Math.PI; c.twist=free&&v>.4?clamp(side,-1.05,1.05):0; }
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
-    const height=childhood?(1-(18-look.age)*.019)*(G.child?.scale||1):(st.height||1);
+    // Interpolate growth between the two available coat meshes.
+    const age=childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age;
+    const height=childhood?(1-(18-age)*.019)*(G.child?.scale||1):(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
@@ -2748,7 +2750,18 @@ export async function createR3D(G) {
     20:[[sen,416.5,192.6],[amelia,415,193.2],[daniel,418,193.2],[elena,419,193.2]]
   };
   const builders=[[daniel,413.6,200.1],[leo,415.5,205.8],[elena,415.7,204.6]];
-  const sceneCast=f=>f.step===9&&f.seen?.safeRoad&&!f.seen.shelter?builders:visits[sceneVisit(f)];
+  const householdYears=[
+    [[lily,414.65,195.65],[elena,414.5,197.35]],
+    [[daniel,418.15,195.6],[leo,417.6,197.25]],
+    [[amelia,415.5,204.65],[leo,415.6,206.35]],
+    [[lily,417.35,199.15],[elena,415.8,199.35]]
+  ];
+  function sceneCast(f){
+    if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
+    const visit=sceneVisit(f);
+    if(visit===13&&f.seen?.safeRoad&&!f.seen.place)return householdYears[f.age-12];
+    return visits[visit];
+  }
   api.chapterShot = (f,image,title,index) =>
     chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,sceneCast(f));
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
@@ -2850,7 +2863,7 @@ export async function createR3D(G) {
       scene.add(yard)}
     yard.visible=true;
   }
-  let refuge=null;
+  let refuge=null, bucket=null;
   let wreck=null;
   function wreckTick(on){
     if(!on){if(wreck)wreck.visible=false;return}
@@ -4087,6 +4100,19 @@ export async function createR3D(G) {
     if(city&&chapter.seen?.shelter&&!refuge){
       refuge=makeShelter(gy,chapter.seen.shelter);
       borough.add(refuge);
+    }
+    const repairing=chapter?.step===13&&chapter.seen?.cuffs&&!chapter.seen.handle;
+    if(city&&chapter.seen?.cuffs&&!bucket){
+      bucket=makeBucket();
+      borough.add(bucket);
+    }
+    if(bucket){
+      bucket.visible=!!chapter?.seen?.cuffs;
+      if(bucket.visible&&bucket.userData.repairing!==repairing){
+        const x=repairing?418.55:415.25,z=repairing?196.98:205.02;
+        bucket.position.set(x,gy(x*TS,z*TS),z);
+        bucket.userData.repairing=repairing;
+      }
     }
     if(refuge)refuge.visible=!!chapter?.seen?.shelter;
     const woodland=G.started&&clearing.visible&&chapter?.edition===1&&!chapter.done&&!chapter.away&&chapter.step<=2;

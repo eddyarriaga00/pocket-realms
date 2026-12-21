@@ -22,6 +22,10 @@ export function chapterShot(f, image, title, index, x, z, cast) {
       return shot;
     }
   }
+  if(f.step===13&&f.seen?.cuffs&&f.interlude&&!index){
+    if(!f.seen.handle)return frame(418.43,196.85,-.77,2.6,.32,.58);
+    if(!f.seen.shadowMark)return frame(415,205.2,1.35,3.6,.48,.62);
+  }
   if (f.step===5 && image==='mare') {
     const mare=f.dawn?.mareAt||{x:444.7,y:205.1};
     return frame((mare.x+x)/2,(mare.y+z)/2,.88,4.25,.15,1.08);

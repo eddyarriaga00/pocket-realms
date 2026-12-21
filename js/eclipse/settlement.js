@@ -1,3 +1,4 @@
+import {yearStop,finishYear} from './years.js';
 // The forest and the settlement share the existing save cursor. Only the
 // age-twelve preview takes this route. Older rescues keep their original order.
 const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
@@ -53,6 +54,7 @@ const assisted={...yard,hint:'Daniel has a spare line. Meet him at the west edge
 const ride=[spring,rail,path,ferry,returnRoad,leave];
 export function settlementStop(f){
   if(!f.dawn)return null;
+  if(f.step===13)return yearStop(f);
   if(f.step===5&&f.cuts>=3&&!f.winter?.active)
     for(const stage of ride)if(!f.seen?.[stage.id])return stage;
   if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad)return escort;
@@ -67,11 +69,13 @@ export function settlementStop(f){
 }
 
 const rewards={
+  cuffs:{green:"Elena",blue:"Lily"},handle:{pair:"Leo",wrap:"Daniel"},shadowMark:{chalk:"Amelia",leo:"Leo"},
   mareCare:{hum:'Lily',palm:'Kasumi'},wreck:{steps:'Amelia',tide:'Daniel'},
   boundary:{promise:'Leo',teach:'Elena'},shelter:{drip:'Daniel',raise:'Lily'}
 };
 export function settle(f,id,answer){
   if(!f.dawn)return;
+  finishYear(f,id);
   if(id==='railHome'&&!f.seen?.railHome){
     const trust=f.dawn.trust??={};
     trust.Kasumi=(trust.Kasumi||0)+1;

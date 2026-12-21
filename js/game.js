@@ -2668,7 +2668,7 @@ function useAction() {
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||trail[P.stats.lostForest.step].verb||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
@@ -8237,6 +8237,10 @@ const STUDY={id:'study',verb:'Choose',title:'The empty chair',lines:[
 ],choices:[['bridge','Loads and bridges'],['healing','Healing and anatomy']]};
 function forestAsk(stop,done){
   const f=P.stats.lostForest,page={step:-1,line:0,age:f.age};
+  if(f.dawn&&stop.id==='study')stop={...stop,lines:[
+    ['study','Between the pages','You shake the ash from Elias’s anatomy book. A chart slips out. Every power on it has a limit. Beside Eclipse he drew an open circle.'],
+    ['home','One dry pocket','The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
+  ]};
   releaseControls();paused=true;
   forestScene(page,()=>{
     if(stop.id!=='study'){done(page.result);return}
@@ -8246,6 +8250,7 @@ function forestAsk(stop,done){
       ['slash','The first winter','You teach yourself to stop a cut at a chosen depth. Your first success is a pear, sliced through the skin without spilling a drop of juice.']]};
     if(f.dawn){
       after.action='Try the cut';
+      after.lines[1][1]='Before you leave';
       after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. Tomorrow you’ll have to tell Daniel. Tonight there’s one pear left.';
     }
     forestScene({step:-1,line:0,age:f.age,dawn:f.dawn},()=>done(page.result),()=>{},after,P.look.avatar);

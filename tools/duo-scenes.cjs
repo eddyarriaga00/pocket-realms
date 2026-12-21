@@ -24,6 +24,7 @@ const assert = require('node:assert/strict');
       document.querySelector('#start').style.display='none';
       document.body.classList.add('r3d');
       window.__cineShot=()=>true;
+      window.years=await import('./js/eclipse/years.js');
       window.checkPages=()=>{
         const failures=[];
         const show=(lines,choices)=>{
@@ -40,6 +41,14 @@ const assert = require('node:assert/strict');
             buttons[0].click();
           }
         };
+        const {yearStop,replies,answers}=window.years;
+        const years={edition:1,step:13,dawn:{},seen:{safeRoad:true}};
+        for(let stop; (stop=yearStop(years));){
+          show(stop.lines,stop.choices);
+          years.seen[stop.id]=true;
+        }
+        show([['table','Elena','“Would you like us to make it official?” Daniel has set six bowls out already.']],replies);
+        for(const answer of Object.values(answers))show([['table',...answer]]);
         const f={step:0,dawn:{},edition:1,seen:{}};
         for(const id of ['waking','reach']){
           const stop=passage(f);

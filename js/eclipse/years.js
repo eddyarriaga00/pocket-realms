@@ -1,0 +1,89 @@
+// A saved fragment keeps its original age until the last answer is committed.
+const years = [
+  {
+    id:'cuffs', age:12, x:414.5, z:196.5, verb:'Fit', title:'Room to grow',
+    hint:'Meet Elena outside the washhouse. Bring the coat you wore out of the forest.',
+    lines:[
+      ['stairs','Elena','“Hold your arms out.” She turns back the cuff. Three rows of stitches lie inside, each a different shade of green.'],
+      ['knot','Lily','“Elias left you three inches.” She smiles. “I could let one out now. Want me to hide the old holes?”']
+    ],
+    choices:[['green','Keep the green stitches'],['blue','Sew a blue border']]
+  },
+  {
+    id:'handle', age:13, x:418.2, z:196.5, verb:'Mend', title:'A handle for two',
+    hint:'Find Daniel at the red practice post east of home. Bring the well bucket.',
+    lines:[
+      ['desk','One winter later','The bucket handle snaps. You try to fit your fingers into the grooves you wore last year. Your knuckles spill over the edges.'],
+      ['desk','Daniel','“Here. Try my rasp.” Leo reaches for the handle too. His hand fits the old grip exactly.']
+    ],
+    choices:[['pair','Carve a second grip for Leo'],['wrap','Wrap the split wood with Daniel']]
+  },
+  {
+    id:'shadowMark', age:14, x:415, z:205.5, verb:'Trace', title:'A line in the stone',
+    hint:'Take the bucket south to the well. Amelia is copying the ward marks.',
+    lines:[
+      ['river','The following summer','You cross the paving in eight strides. It used to take ten. Your scar prickles as the bucket passes the last stone.'],
+      ['model','Amelia','“Wait. Your shadow crossed the circle before you did.” She rubs out her sums with her sleeve. “Can you show me where it stopped?”']
+    ],
+    choices:[['chalk','Chalk the edge with Amelia'],['leo','Call Leo back from the edge']]
+  },
+  {
+    id:'place', age:15, x:416.6, z:199.7, verb:'Unfold', title:'Six places',
+    hint:'Meet Lily in the lane north of the well. She has a parcel for your fifteenth birthday.',
+    lines:[
+      ['knot','Lily','“Last inch.” She lets out the cuff. “We’ll have to make you a new coat next year.”'],
+      ['table','Elena','“We’d like to be your foster parents. Daniel rehearsed that all morning and now he’s gone to put the kettle on.”'],
+      ['table','Elena','“The registrar’s by the door. Come talk when you’re ready. Whatever you say, I need you home for supper.”']
+    ],
+    action:'Walk home'
+  }
+];
+
+export function yearStop(f){
+  if(f.step!==13 || !f.dawn || !f.seen?.safeRoad)return;
+  const s=years.find(item=>!f.seen[item.id]);
+  if(!s)return;
+  const lines=s.lines.slice();
+  if(s.id==='shadowMark')lines[0]=['river','The following summer',
+    (f.seen.handle==='pair'?'Leo takes his grip. ':'The wrapping holds. ')+
+    'Eight strides to the well. It used to take ten. Your scar prickles as the bucket passes the last stone.'];
+  if(s.id==='place')lines[0]=['knot','Lily',
+    (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':'Three green seams, worn almost white. ')+
+    '“Last inch.” Lily lets out the cuff. “Next year you get a new coat.”'];
+  return {...s,lines,x:s.x*16,y:s.z*16};
+}
+
+export function finishYear(f,id){
+  const s=yearStop(f);
+  if(s?.id===id)f.age=Math.min(15,s.age+1);
+}
+
+export const replies=[
+  ['accept','Yes. I want to stay.'],
+  ['time','Can I have time?'],
+  ['elias','What would Elias want?']
+];
+export const answers={
+  accept:['Daniel','“Good.” He signs so fast the ink spatters. “Oh, damn.” You press your thumb into the blot. He presses his beside it.'],
+  time:['Elena','“Of course.” She puts the form away. “I’ll let you bring it up next.” Daniel pulls out your chair. “Soup’s getting cold.”'],
+  elias:['Daniel','“I wish I could ask him.” He touches your cuff. “I know he left enough cloth for you to grow up in.” You ask him to write Elias’s name beside theirs.']
+};
+export const familyMemory={
+  accept:'Two thumbprints in the ink. Daniel’s and mine.',
+  time:'Elena put the form away. My chair stayed at the table.',
+  elias:'I asked about Elias. We wrote all three names together.'
+};
+export function familyLine(f){
+  if(!f.seen?.place)return;
+  if(f.step===14){
+    if(f.line===0)return ['table','Elena','“Would you like us to make it official?” Daniel has set six bowls out already.'];
+    if(f.line===1&&answers[f.family])return ['table',...answers[f.family]];
+    if(f.line===2)return ['study','Your sixteenth birthday',
+      (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':'Daniel still has ink on his thumb most mornings. ')+
+      'Amelia slides a ward diagram across the desk. “Show me where the spell ends.”'];
+  }
+  if(f.step===15&&f.line===0)return ['model','Amelia',f.seen.shadowMark==='chalk'?
+    '“Remember the chalk at the well? Your shadow stopped right here.” She ties a blue knot between two red ribbons.':
+    '“You pulled Leo back just in time at the well. Let’s see if we can stop the blade that close.” She ties two ribbons to the post.'];
+  if(f.step===18&&f.line===1)return ['model','The logging bridge','You recognize the crossing where Daniel fell. “Five hundred residents. One in five awakens. How many mages can you put on the wall?”'];
+}
