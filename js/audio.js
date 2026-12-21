@@ -177,6 +177,10 @@ const SFX = {
   sight: () => { noise({ dur: 1.2, vol: 0.05, f: 2600, f2: 900, q: 0.6, a: 0.25 }); [2093, 1568, 1319, 1047].forEach((f, i) => bell(f, i * 0.09, 0.035, 0.9)); tone({ type: 'sine', f: 196, f2: 131, dur: 1.1, vol: 0.06, a: 0.2 }); },
   spray: () => { noise({ dur: 0.55, vol: 0.09, f: 6500, f2: 5200, q: 0.7, a: 0.03 }); noise({ dur: 0.08, vol: 0.05, f: 1800, f2: 1200, q: 2 }); },
   rev: () => { tone({ type: 'sawtooth', f: 55, f2: 150, dur: 0.45, vol: 0.06 }); tone({ type: 'sawtooth', f: 150, f2: 70, dur: 0.5, vol: 0.05, at: 0.42 }); noise({ dur: 0.9, vol: 0.05, f: 300, f2: 600, q: 0.8, type: 'lowpass' }); },
+  brook: () => {
+    noise({dur:2.4,vol:.065,f:950,f2:680,q:.45,a:.3});
+    noise({dur:1.6,vol:.03,f:2600,f2:3400,q:.7,a:.4,at:.25});
+  },
   splash: () => { noise({ dur: 0.45, vol: 0.16, f: 1400, f2: 500, q: 0.6, a: 0.005 }); noise({ dur: 0.3, vol: 0.08, f: 4000, f2: 2000, q: 0.7, at: 0.04 }); },
   stroke: () => { noise({ dur: 0.28, vol: 0.07, f: vary(900, 0.15), f2: 1800, q: 0.9, a: 0.04 }); },
   steam: () => { noise({ dur: 0.7, vol: 0.12, f: 5000, f2: 1800, q: 0.5, a: 0.01 }); noise({ dur: 0.4, vol: 0.06, f: 900, f2: 400, q: 0.8, at: 0.05 }); },

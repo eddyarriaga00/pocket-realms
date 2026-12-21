@@ -6,6 +6,7 @@ const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6]; const STEP=[44
 // The childhood roams the whole eastern forest, not only the clearing.
 export const CHILD_BOUNDS=[428,132,481,312];
 export const MARE=[444.7,205.1]; /* the hitching rail east of the cottage, where Kasumi grazes */
+export const BRIDGE=[441.3,219.2];
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
@@ -16,11 +17,11 @@ export const CHILD=[
     [431.4,246.2,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
     [438.4,238.4,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
-  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'The light is going. Follow the logging road north, over the bridge and past the red banners. Elias waits at the red post.',
+  {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
     say:[[7,'(calling, far up the road) The light is going! Home, and heels against the post!']],
     look:[[440.9,240.6,'The cart ruts','Two ruts, a cart wide, with grass grown over both. Elias says loggers used this road once. You have never seen a cart on it. You have never seen anyone on it.'],
       [440.2,229.5,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
-      [441.3,219.2,'The bridge','The planks are grey and one is new. Elias replaced it in spring and would not let you carry the hammer. Under it the stream talks to itself all night; you can hear it from your bed.'],
+      [...BRIDGE,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
       [440.4,215.2,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.']],
     pre:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.']],mid:'mark',
     lines:[['notches','The seventh mark','He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
@@ -120,15 +121,25 @@ export function homecoming(beat, child) {
   const answer = question === 'tin'
     ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
     : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
-  return [beat.lines[0], answer, ...beat.lines.slice(1)];
+  const pages = [beat.lines[0], answer];
+  if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
+  return [...pages, ...beat.lines.slice(1)];
 }
 
-export function hunterPace(noise, pace, gap, decoy, crying, lag) {
+export function underBridgeCover(x,y) {
+  return Math.hypot(x-BRIDGE[0],y-BRIDGE[1]) <= 4;
+}
+
+export function hunterPace(noise, pace, gap, decoy, crying, lag, cover=false) {
   if (decoy) return 5.4;
   if (crying) return lag > 0 ? 0 : Math.max(2, pace * 1.45);
-  if (noise <= .05) return 0;
+  if (noise <= .05 || (cover && noise <= .5)) return 0;
   if (noise <= .5) return .55;
   return Math.max(1.1, pace * (.97 + .2 * Math.min(1, Math.max(0, (gap - 2.6) / 4))));
+}
+
+export function chaseMarker(beat, saved) {
+  return Number.isInteger(saved) && saved >= 0 && saved < beat.cps.length ? saved : 0;
 }
 
 export function childGoal(f){

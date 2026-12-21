@@ -7,7 +7,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -5188,7 +5188,7 @@ function kidProfile() {
       ['First light', 'You went back to the crossing alone.', !b.graves]];
   } else if (n < CH3_AT) {
     who = (P.name || 'Shibu'); lead = 'Seven years old. Lives with Elias in the cottage by the logging road. Not allowed past the red banners after dark.';
-    rows = [['Crickets', n > 1 ? 'Three in the jar. One is missing a leg.' : (c.i || 0) + ' of 3 in the jar.', n < 1],
+    rows = [['Crickets', n > 1 ? 'Three caught. Two let go. One singing all the way home.' : (c.i || 0) + ' of 3 in the jar.', n < 1],
       ['The seventh notch', said.mark === 'tall' ? 'Cut into the red post tonight. You stood as tall as you could.' : 'Cut into the red post tonight.', n < 3],
       ['Kasumi', c.lit || n > 4 ? 'She took you to the wreck and knew the way home.' : 'A warm nose in your palm. Her ears turn at every sound.', n < 4],
       ['The wayside lamp', c.lit ? 'You lit it yourself, with his flint.' : 'Elias lights it every night. Tonight he wants you to.', n < 5],
@@ -5208,7 +5208,7 @@ function kidPockets() {
   let rows;
   if (b.graves) rows = [['A flat stone', 'The only thing to dig with. You left the spade at home.', 0]];
   else if (b.asElias) rows = [['Lantern', 'Shuttered. You did not want to be seen arriving.', 0], ['The child', 'Asleep against your chest, in a blanket that is not yours.', !b.hunter], ['Brass bell', 'Sewn to the corner of the blanket. It should not be able to ring where it rings.', !b.hunter]];
-  else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? 'Three crickets. Holes punched in the lid with a nail.' : (c.i || 0) + ' of 3. Holes punched in the lid with a nail.', 0],
+  else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? 'One singing cricket. Holes punched in the lid with a nail.' : (c.i || 0) + ' of 3. Holes punched in the lid with a nail.', 0],
     ['Flint and steel', 'His, not yours. He let you carry it home.', !c.lit], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 8]];
   else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
   rows = rows.filter(r => !r[2]);
@@ -5821,11 +5821,11 @@ function update(dt) {
     { /* in the saddle, sprint is the gallop: it builds over a second, costs stamina, and eases off when you let go */
       const gal = P.riding && onHorse() && !P.mount && mag > 0.5 && !grief && P.atkT <= 0 && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
-      P.gallopK = clamp((P.gallopK || 0) + (gal ? dt * 1.4 : -dt * 1.8), 0, 1);
-      if (P.riding && onHorse() && !P.mount && mag > 0.15) { /* hoofbeats: walk is four slow beats, a gallop a fast rolling three */ const gk = P.gallopK || 0; P.hoofT = (P.hoofT || 0) - dt; if (P.hoofT <= 0) { sfx('hoof'); P.hoofN = ((P.hoofN || 0) + 1) % 4; P.hoofT = gk > .5 ? (P.hoofN === 3 ? .17 : .075) : (P.hoofN % 2 ? .19 : .29) - gk * .1; } }
+      P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
+      if (P.riding && onHorse() && !P.mount && mag > 0.15) { /* hoofbeats: walk is four slow beats, a gallop a fast rolling three */ const gk = P.gallopK || 0; P.hoofT = (P.hoofT || 0) - dt; if (P.hoofT <= 0) { sfx('hoof'); P.hoofN = ((P.hoofN || 0) + 1) % 4; P.hoofT = gk > .5 ? (P.hoofN === 3 ? .23 : .105) : (P.hoofN % 2 ? .25 : .37) - gk * .1; } }
       if (gal && P.gallopK > 0.6 && Math.random() < dt * 14) parts.push({ x: P.x + rand(-6, 6), y: P.y + rand(-2, 4), vx: -Math.cos(P.angle) * rand(10, 30), vy: -rand(8, 20), life: 0.5, max: 0.5, col: '#5a4a3c', grav: 30, sz: 1.4 });
     }
-    let sp = 64 * (P.riding ? (onHorse() ? 1.3 + 1.35 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
+    let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
     if (P.stance) sp *= P.stance === 'crawl' ? 0.07 : 0.13; /* a crouch-walk about a walk's pace, a crawl a slow creep (Crouch_Fwd_Loop and crawlPose keep the feet and hands planted at these) */
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
@@ -8305,9 +8305,16 @@ function childEnter(resuming = false){
   }
   else if(P.riding&&!childRideOk())P.riding=false;
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
-  if (!resumeRide) c.i = 0;
+  const resumeSteps = resuming === true && (b.bugs || b.graves) && Number.isInteger(c.i);
+  if (resumeSteps && b.bugs && c.i === b.pts.length) { childNext(); return }
+  if (resumeSteps) c.i = clamp(c.i,0,b.pts.length-1);
+  else if (!resumeRide) c.i = 0;
+  const marker = b.hunter && resuming === true ? chaseMarker(b,c.chase) : 0;
+  if (b.hunter) c.chase = marker;
+  CH.byWater = false;
   delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.leg=null;CH.soft=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
-  if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
+  const start = b.hunter ? b.cps[marker] : b.at;
+  if(start && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
@@ -8319,8 +8326,10 @@ function childEnter(resuming = false){
   }else if(b.kind==='scene')childScene(homecoming(b,c),null,childNext,b.age);
   else if(b.hunter){
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
-    CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=0;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',b.at[0]*T,(b.at[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
-    chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(childBeat()===b)chat('','It cannot see. It listens. Run and it gains on you; ease off the stick and it loses you.','sys')},4200);
+    if(marker)CH.par=null;
+    CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
+    else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(childBeat()===b&&CH.cpI===0)chat('','It cannot see. It listens. Run and it gains on you; ease off the stick and it loses you.','sys')},4200);}
   }else if(b.drill)chat('Elias','Go.');
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
     const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
@@ -8366,7 +8375,7 @@ function childReady(){
   if(b.ride&&!P.riding)return false;
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
-const childVerb=()=>{const b=childBeat();return b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?'Look':b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
+const childVerb=()=>{const b=childBeat();return b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
 function childUse(){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if(b.hunter&&CH.cry){ /* one arm is full: stop, and quiet him before the bell brings it */
@@ -8381,7 +8390,14 @@ function childUse(){
   }
   if(P.riding&&!b.ride&&!(CH.look!=null&&!CH.atGoal)){P.stats.lostForest.child.mareAt=[P.x/T,P.y/T];P.riding=false} /* get down before anything happens */
   if(CH.look!=null&&!CH.atGoal&&b.look){ /* something by the road worth a second look */
-    const L=b.look[CH.look];(c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);else chat(b.asElias?'Elias':'You',L[3],'me');P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
+    const L=b.look[CH.look];
+    if(L[5]==='listen'){
+      c.heardStream=true;
+      sfx('brook');
+      sfx('cricketFar');
+      rings.push({x:L[0]*T,y:L[1]*T,life:1.5,max:1.5,r:30,col:'#a6dcf5'});
+    }
+    (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);else chat(b.asElias?'Elias':'You',L[3],'me');P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
   }
   if(b.kind==='seq'&&b.bugs){ /* the jar comes down: a short cutscene, and the count moves when the jar is lifted */
     if(CH.catch)return;const g=childGoalPx();if(!g)return;
@@ -8554,7 +8570,7 @@ function childTick(dt){
     {const cut=CH.glance>0||CH.caught>0;if(cut!==!!CH.cutOn){CH.cutOn=cut;document.body.classList.toggle('catching',cut)}} /* a look back and the catch play between bars, with the controls away */
     if(CH.caught>0){ /* it has him: a breath of it leaning down, then the story takes the walk again from the last marker */
       h.near=1;h.listen=0;P.vx=P.vy=0;P.moving=false;if((CH.caught-=dt*(globalThis.__cutK??1))>0)return;
-      const cp=(b.cps||[b.at]).filter(q=>q[1]*T>=P.y-8).pop()||b.at; /* the last marker you passed on the way north */
+      const cp=b.cps[CH.cpI]; /* the last marker you passed on the way north */
       flash=.35;toast('It found the bell. Again, from the last marker.',2600);
       forestPlace(cp[0]*T,cp[1]*T);h.x=cp[0]*T;h.y=Math.min(CHILD_BOUNDS[3]-.5,cp[1]+9)*T;CH.grace=3;CH.decoy=null;CH.cd=0;CH.cry=0;CH.hush=0;CH.cryT=14;CH.lx=null;renderUsePrompt();return;
     }
@@ -8572,13 +8588,28 @@ function childTick(dt){
     if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;
     const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.stance?.45:1):0,crying=CH.cry&&!(CH.hush>0);
     if(crying)CH.cryLag-=dt;
-    const hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag);
+    const cover=underBridgeCover(P.x/T,P.y/T);
+    if(cover && !CH.byWater){
+      sfx('brook');
+      if(!crying)chat('Elias','(low) Let the water cover our steps. Softly now.');
+    }
+    CH.byWater=cover;
+    const hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag,cover);
     h.listen=CH.decoy||hv===0?1:0;
     if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
     CH.hv=hv;const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
     if(!CH.seenIt&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=1.7;CH.glanceH=0;sfx('rustle');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
-    { const n=(b.cps||[]).filter(q=>q[1]*T>=P.y-8).length;if(n>CH.cpI){if(CH.cpI>0){const line=n===2?'(low) The stream. Half the road is behind us.':'(low) There. The door. No lamp on the post tonight. There will be, after this.';if(n===2){sfx('bell');chat('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');setTimeout(()=>{if(childBeat()===b)chat('Elias',line)},3800)}else chat('Elias',line)}CH.cpI=n} }
+    // Keep the furthest crossing even if Elias doubles back to throw the bell.
+    const next=b.cps[CH.cpI+1];
+    if(next && P.y<=next[1]*T+8){
+      P.stats.lostForest.child.chase=++CH.cpI;
+      save();
+      if(CH.cpI===1){
+        sfx('bellFar');
+        chat('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
+      }else chat('Elias','(low) Past the mile stone, there’s a bridge.');
+    }
     if(dist(h,P)<1.25*T){CH.caught=1.5;CH.glance=0;CH.decoy=null;sfx('hurt');buzz(60);releaseControls();return}
     const g=childGoalPx();if(dist(P,g)<g.r){sfx('quest');chat('','The door shuts behind you. Out in the trees, a hundred bells go quiet.','sys');childNext()}
     return;

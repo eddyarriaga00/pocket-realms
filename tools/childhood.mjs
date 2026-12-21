@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
+import {BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -47,3 +47,31 @@ for (const [i,b] of CHILD.entries()) {
   if (b.ride) assert.doesNotMatch(kidProfile(),/Soup, and tea/);
 }
 console.log('Childhood goals, choices, hearing and all 23 menu states passed.');
+
+const chase = CHILD.find(b => b.hunter);
+for (const index of [0,1,2]) assert.equal(chaseMarker(chase,index),index);
+for (const bad of [undefined,-1,3,1.5,'2']) assert.equal(chaseMarker(chase,bad),0);
+assert.ok(underBridgeCover(...BRIDGE));
+assert.ok(!underBridgeCover(...chase.cps[2]));
+assert.equal(hunterPace(.3,4,8,null,false,0,true),0);
+assert.ok(hunterPace(.9,4,8,null,false,0,true)>0);
+assert.ok(hunterPace(0,0,8,null,true,0,true)>0);
+assert.equal(hunterPace(0,0,8,{},false,0,true),5.4);
+const memory=homecoming(ending,{said:{tin:'mother'},heardStream:true});
+assert.match(memory[2][2],/cricket/);
+assert.equal(memory.at(-1),ending.lines.at(-1));
+console.log('Bridge cover, memory and chase marker checks passed.');
+
+// Compare base movement without perks, weather or road boosts.
+const speed = game.match(/let sp = 64 \* \(P\.riding[^;]+;/)[0];
+function baseSpeed(riding, horse, gallopK) {
+  return runInNewContext(speed+' sp', {
+    P:{riding,gallopK,stats:{},sprintK:0}, onHorse:()=>horse,
+    bonus:()=>0, RELIC:{spd:()=>0}, perk:()=>false, road:false, clock:{}
+  });
+}
+assert.equal(baseSpeed(true,true,0),64);
+assert.equal(baseSpeed(true,true,1),64*1.9);
+assert.equal(baseSpeed(true,false,1),64*1.65);
+assert.equal(baseSpeed(false,false,0),64);
+console.log('Horse walk, gallop, elk and on-foot speeds passed.');

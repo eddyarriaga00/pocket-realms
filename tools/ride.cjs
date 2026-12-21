@@ -12,6 +12,34 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.testRide = {
+          chapters() {
+            const c=P.stats.lostForest.child;
+            const enter=(key,i=0)=>{
+              c.beat=CHILD.findIndex(key);
+              c.i=i;
+              childEnter(true);
+              if(c.i!==i)throw Error('Lost step '+i);
+            };
+            enter(b=>b.bugs,1);
+            enter(b=>b.key==='mark');
+            const [x,y]=childBeat().look.find(l=>l[5]==='listen');
+            forestPlace(x*T,y*T);
+            childTick(.016);
+            if(!childReady() || childVerb()!=='Listen')throw Error('Missing bridge prompt');
+            childUse();
+            if(!c.heardStream)throw Error('Missed stream');
+            enter(b=>b.graves,2);
+            enter(b=>b.hunter);
+            CH.grace=0;
+            for(const [x,y] of childBeat().cps.slice(1)){
+              forestPlace(x*T,y*T);
+              childTick(.016);
+            }
+            if(c.chase!==2)throw Error('Missing checkpoint '+c.chase);
+          },
+          resumed(){
+            return [CH.cpI,P.x/T,P.y/T,P.stats.lostForest.child.heardStream];
+          },
           start() {
             const c = P.stats.lostForest.child;
             c.beat = CHILD.findIndex(b => b.ride);
@@ -40,6 +68,17 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#bag.open').count(), 0);
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
+    if(process.argv.includes('--chapters')){
+      await page.evaluate(()=>testRide.chapters());
+      await page.reload();
+      await page.tap('#start.ready #tapGo');
+      await page.waitForFunction(()=>window.testRide && testRide.resumed()[0]===2);
+      const state=await page.evaluate(()=>testRide.resumed());
+      assert.deepEqual(state,[2,441,236,true]);
+      assert.deepEqual(errors,[]);
+      console.log('Bridge, cricket and burial steps, chase reload passed',state);
+      return;
+    }
     const before = await page.evaluate(()=>{
       testRide.start();
       testRide.stop();
