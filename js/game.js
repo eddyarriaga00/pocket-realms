@@ -2566,9 +2566,13 @@ function nearbyChapterDoor(){
   if(G3.indoor||!inForestChapter()||traveling||run)return;
   return chapterDoor(P,T,inWard(P.stats.lostForest));
 }
+function flourMemoryAvailable(door){
+  const f=P.stats.lostForest;
+  return door?.chapterRoom==='keeperHome'&&f.dawn&&f.step===1&&!f.dawn.firstBridge&&!f.household?.response;
+}
 function useMore(first) {
   if(ROOM.chapter)return ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
-  if(first.chapterRoom)return [];
+  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Remember',flourMemory:true}]:[];
   if(first.forest||first.winter){
     const extra=first.winter?winterActions().slice(1):[];
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
@@ -2833,6 +2837,18 @@ function use(a0) {
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();renderQuest();renderUsePrompt();
     },()=>{if(lesson)save()},reading,P.look.avatar);
+    return;
+  }
+  if(a.flourMemory){
+    if(keeperOpen||!flourMemoryAvailable(nearbyChapterDoor()))return;
+    const f=P.stats.lostForest;
+    releaseControls();keeperOpen=true;paused=true;sfx('page');
+    CHILD_GAMES.map({sfx,memory:true},first=>{
+      if(first)f.dawn.firstBridge=first;
+      keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+      useMoreT=0;renderUsePrompt();renderQuest();renderJournal();
+      if(first)save(true);
+    });
     return;
   }
   if(a.supper){
@@ -6688,6 +6704,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.flourMemory)return ['Flour map','Remember','book'];
   if(a.supper)return ['Supper','With Elias','stew'];
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
   if(a.chapterRoom)return [a.k,a.sub,'door'];
@@ -8917,7 +8934,7 @@ function beginJourney() {
     const ilsa=npcs.find(n=>n.id==='ilsa');
     if(!had){
       P.stats.lostForest={campaign:true,edition:1,mode:journey.mode||"standard",step:0,age:12,line:0,home:{x:P.x,y:P.y}};
-      if(QS.has('canon')){
+      if(journey.opening==='canon'||(!journey.opening&&QS.has('canon'))){
         P.stats.lostForest.dawn={};
         delete P.stats.lostForest.line;
       }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */

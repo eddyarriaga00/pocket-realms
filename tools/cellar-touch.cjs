@@ -41,6 +41,27 @@ const assert=require('node:assert/strict');
     Object.assign(__game.P,{x:440.5*16,y:201.9*16});
   });
   await wait(600);
+  if(process.argv.includes('--memory')){
+    const board=p.locator('.flourBoard');
+    await tap('Flour map');
+    await p.tap('.fm-back');
+    await wait(350);
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge),undefined);
+    await tap('Flour map');
+    const next=()=>board.locator('.cg-foot button').tap({timeout:5000});
+    await next();
+    for(const key of ['mine','home'])await p.tap('.fm-b[data-b='+key+']');
+    await next();await p.tap('.fm-b[data-b=mine]');
+    for(let i=0;i<8;i++){
+      const fit=await board.locator('.cg-card').evaluate(el=>el.scrollHeight<=el.clientHeight+1);
+      assert.ok(fit,'memory card overflow '+i);
+      await next();
+    }
+    await wait(500);
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge),'mine');
+    assert.ok(await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes('"firstBridge":"mine"'))));
+    assert.equal(await p.locator('#useMore button').filter({hasText:'Flour map'}).count(),0);
+  }
   await tap('Inside');
   assert.equal(await p.evaluate(()=>__game.room.view().L.house.people.length),6);
   if(!process.env.LOGIC_ONLY){

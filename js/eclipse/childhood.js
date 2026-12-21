@@ -282,7 +282,13 @@ function map(api,done){
   const s=sheet('The cottage step','Elias');
   let step='river',firstBridge;
   const heading=t=>{s.d.querySelector('small').textContent=t};
-  heading('The cottage step · Aozora');
+  heading(api.memory?'Five years earlier · Aozora':'The cottage step · Aozora');
+  if(api.memory){
+    const back=document.createElement('button');
+    back.className='fm-back';back.textContent='Return';
+    back.onclick=()=>{s.close();done()};
+    s.d.querySelector('.cg-card').append(back);
+  }
   s.d.classList.add('flourBoard');
   s.d.querySelector('.cg-say').setAttribute('aria-live','polite');
   /* a real board: dark cedar with its grain, a ragged spill of rice flour, and the river as a groove a finger leaves in it */
@@ -334,6 +340,11 @@ function map(api,done){
       </g>
       <path class="barrier" d="M-13 -12v24" stroke="#a62824" stroke-width="5" stroke-linecap="round"/>
     </g>
+    <g class="latePair" fill="#38222a" stroke="#fff0c7" stroke-width="1.2" pointer-events="none">
+      <ellipse cx="220" cy="177" rx="3" ry="4.5"/>
+      <ellipse cx="229" cy="181" rx="3" ry="4.5"/>
+      <path class="tideSteps" d="M225 168h6v-6h6v-6h6v-6h6" fill="none" stroke="#72452a" stroke-width="2"/>
+    </g>
     <circle class="target ferryTarget" cx="251" cy="161" r="25"/>
     <circle class="target lampTarget" cx="219" cy="74" r="26"/>`);
   for(const bridge of board.querySelectorAll('.fm-b')){
@@ -375,7 +386,8 @@ function map(api,done){
   svg.addEventListener('pointermove',trace);
   const lift=e=>{if(e.pointerId===down)down=null};
   for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,lift);
-  s.say('Elias sets the flour board across your knees. “Your mother always started with the water.” Trace the gold bead from the mountains to the sea.','On the step');
+  if(api.memory)s.say('Rain on the step. For a moment you’re seven again, the flour board across your knees. “Start with the river,” Elias says. Trace the bead down to the sea.','The cottage step');
+  else s.say('Elias sets the flour board across your knees. “Your mother always started with the water.” Trace the gold bead from the mountains to the sea.','On the step');
   s.btn('Draw with Elias',()=>{
     for(const r of river)r.style.strokeDashoffset=0;
     lay();
@@ -390,6 +402,15 @@ function map(api,done){
     if(step!=='cross')return;
     step='safe';board.classList.remove('chooseLamp');
     board.classList.add('lit');api.sfx('bell');
+    if(api.memory){
+      board.classList.add('showPair');
+      turn('All three cross. Elias sets two more grains beside the burnt ferry. “These two were too late for the bridge. How did they get home?”','“Did somebody carry them?”',()=>{
+        board.classList.add('showSteps');
+        const hint=firstBridge==='mine'?'“Think of the miners. What can you cut with a chisel?” He draws a little stair in the flour.':'“Think of the little one.” He walks two fingers along the shore. “How high can a child step?”';
+        turn(hint+' Rain washes the board clean.','Back to the storm',()=>{s.close();done(firstBridge)});
+      });
+      return;
+    }
     turn('Three grains of rice cross the match. He counts them twice. “Your mother stood in the window with my lamp. I could see her laughing.”','“Did they punish you?”',()=>{
       turn('“The shogun called it treason. After the war we carved a law into both ends of that bridge.” You know the words. “Every road must carry a stranger home.”','Look up at Elias',()=>{
         s.close();done(firstBridge);
@@ -400,7 +421,7 @@ function map(api,done){
     if(step!=='ferry')return;
     board.classList.remove('chooseBoat');
     step='toll';board.classList.add('scorched');api.sfx('rustle');
-    const detail=api.said?.shore==='ears'?'“That chain you heard today? I held it while they tied her up.”':
+    const detail=api.memory?'“Our own men burned the ferry. The rope was still tied to the post.”':api.said?.shore==='ears'?'“That chain you heard today? I held it while they tied her up.”':
       api.said?.shore==='boat'?'“You asked who burned her. Our own men. I was there.”':'“That black hull we saw today was the last ferry. Our own men burned her.”';
     turn(detail+' “We thought the shades couldn’t follow us across water.”','“What about the people?”',()=>{
       board.classList.add('waiting');heading('The toll · Eleven winters');
@@ -437,6 +458,7 @@ function map(api,done){
     if(step!=='mine')return;
     if(!mine){api.sfx('deny');s.say('“That one still stands. Follow the river uphill to the silver mine.”');return}
     step='ferry';board.classList.add('chooseBoat');g.classList.add('burnt');api.sfx('rustle');
+    if(api.memory)return turn('The match blackens. “There’s still a boat,” you say. Elias draws a sail with the burnt end. “There was.” Tap the boat.','Follow the ferry',ferry);
     turn('The upper match curls black. You draw a boat where the river meets the sea. “They could still take the ferry. We saw it today.” Tap the boat.','Follow the ferry',ferry);
   });
 }

@@ -86,6 +86,7 @@ export function memories(f){
     m.waymark&&'Two stars on the back of our last marker. I made the crooked one when I was seven.',
     m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':'I lifted the wire without breaking the trail.'),
     f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
+    f.dawn?.firstBridge&&!m.wreck&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
     m.measure&&'Elias measured twelve winters on the red post.',
     m.farewell&&(m.farewell==='wrist'?'I wear the length of thread that held us together.':'The last thread between us burns in the lamp.'),
     f.awakened&&'I cut through the shade’s attack. Eclipse has no ceiling.',

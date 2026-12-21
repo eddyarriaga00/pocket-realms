@@ -56,7 +56,16 @@ export function settlementStop(f){
   if(!f.dawn)return null;
   if(f.step===13)return yearStop(f);
   if(f.step===5&&f.cuts>=3&&!f.winter?.active)
-    for(const stage of ride)if(!f.seen?.[stage.id])return stage;
+    for(const stage of ride)if(!f.seen?.[stage.id]){
+      if(stage===ferry&&f.dawn.firstBridge){
+        const clue=f.dawn.firstBridge==='mine'?'The marks are a chisel’s width. The little stair Elias cut in the flour runs down the rock.':'You walk two fingers down the rock as Elias did on the board. Each step is just a child’s stride.';
+        return {...ferry,lines:[
+          ['river','Two grains of rice','The ferry rope is still tied to the post. You crouch where Elias left the last two grains on his map. The tide draws back.'],
+          ['river','At low tide',clue+' The children walked across. “I found it,” you say. Kasumi turns an ear.']
+        ]};
+      }
+      return stage;
+    }
   if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad)return escort;
   if(f.step===9&&f.seen?.safeRoad){
     if(!f.seen.boundary)return well;

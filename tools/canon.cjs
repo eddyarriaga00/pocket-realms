@@ -17,8 +17,12 @@ const assert = require('node:assert/strict');
       if (/Game frame failed/.test(m.text())) { errors.push(m.text()); console.error(m.text()); }
     });
     await page.route('https://**', r => r.abort());
-    await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html?canon');
+    await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + (process.env.PICK ? '/play.html' : '/play.html?canon'));
     await page.tap('#start.ready #tapGo');
+    if(process.env.PICK){
+      assert.equal(await page.inputValue('#storyStart'),'child');
+      await page.selectOption('#storyStart','canon');
+    }
     await page.tap('#enter');
     // On software GPUs the scene can take several seconds per frame. Keep the simulation and input running.
     await page.waitForSelector('#chronicle.in');
@@ -55,6 +59,17 @@ const assert = require('node:assert/strict');
     assert.ok(f.dawn.intro && f.seen.waking && f.seen.reach);
     assert.equal(f.step, 1);
     assert.equal(f.age, 12);
+    if(process.env.RESUME){
+      await page.waitForFunction(()=>Object.values(localStorage).some(v=>v.includes('"reach"')&&v.includes('"dawn"')));
+      await page.goto(new URL('play.html',page.url()).href);
+      await page.tap('#start.ready #tapGo');
+      await page.waitForFunction(()=>window.__game?.P?.stats?.lostForest?.dawn?.intro && document.querySelector('#bUse')?.textContent);
+      const restored=await page.evaluate(()=>__game.P.stats.lostForest);
+      assert.equal(restored.step,1);
+      assert.ok(restored.seen.reach&&restored.seen.waking&&!restored.child);
+      assert.equal(await page.locator('#chronicle').count(),0);
+      console.log('Restored age twelve on the unflagged URL');
+    }
     assert.deepEqual(errors, []);
     console.log('Age twelve trail passed');
   } finally {

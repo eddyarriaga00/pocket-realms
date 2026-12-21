@@ -1,6 +1,6 @@
 # The Lost Forest opening
 
-[The story bible](STORY_BIBLE_HANDOFF.md) governs the rewrite. The existing campaign remains the default during the transition. Start `play.html?canon` in a fresh browser profile or an empty slot. Never clear a save for this preview. The launch flag only applies on creation. The save’s `lostForest.dawn` marker selects the new route on subsequent loads.
+[The story bible](STORY_BIBLE_HANDOFF.md) governs the rewrite. In an empty slot, open Choose a hero and select **Age 12 · Storm** above the portraits. **Age 7 · Cottage** remains the default for the full childhood prologue. The shortcut `play.html?canon` preselects Storm. Never clear a save for this preview. The launch flag only applies on creation. The save’s `lostForest.dawn` marker selects the new route on subsequent loads.
 
 The preview covers the Chronicle, waking beneath the cedars, the first instinctive cut, the wayside lamp and the shortened measuring-post memory. The wooden fish is an unexplained story detail. The reaching hand is a scripted interaction. Free movement connects these scenes. The optional supper detour starts at the post. After touching the thread, enter the cottage to play the breach. The household years, seasons, public exam and College induction continue from the breach.
 
@@ -72,3 +72,10 @@ Read the post, investigate the well, mark the lane and report at the arch. The l
 Run node tools/college.mjs and CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --college with port 8175 serving the root. The touch test stages the start at the gate and positions the player at each station. It checks storage after locking the first pin, then follows the report through arrival. SHOTS=1 captures the instrument, oath and field sites.
 
 Run `node tools/chronicle.cjs` against the local server on port 8175 for portrait and repeat with `CALM=1` for reduced-motion landscape. The test saves all six frames in /tmp and checks page navigation, canvas restoration and the campaign handoff. The College touch route also reopens the register to check its inspection camera.
+
+
+## The cottage step in the storm
+
+Before entering the cottage for the breach, choose **Flour map** beside **Inside**. Return leaves the memory without recording an answer. Finishing the board saves the first bridge under `dawn.firstBridge`. The journal carries its clue until the ride to the burned ferry, where the child recognizes either the chisel marks or the short steps. The original age-seven version keeps its supper and parent dialogue.
+
+Run `node tools/story-start.cjs` for the starting picker and old-slot guard. Run `PICK=1 RESUME=1 LOGIC_ONLY=1 node tools/canon.cjs` for the new-slot route and reload. Run `LOGIC_ONLY=1 node tools/cellar-touch.cjs --memory` for cancel, retry, completion, saving and the breach. These last two tests suppress continuous world rendering after launch and do not measure device performance.

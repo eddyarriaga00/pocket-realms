@@ -55,3 +55,14 @@ old.interlude='winter';old.line=0;
 assert.equal(passage(old).id,'winterChoice');
 assert.equal(roadLine(old),undefined);
 console.log('Winter, restored stops, trust, both shelter routes and legacy saves passed');
+
+for(const [firstBridge,clue] of [['mine',/chisel/],['home',/stride/],[undefined,/charcoal/]]){
+  const f=start();
+  f.dawn.firstBridge=firstBridge;
+  f.seen={mareWater:true,mareCare:'palm',eastTrack:true};
+  const stop=passage({...f,interlude:true,line:1});
+  assert.equal(stop.id,'wreck');
+  assert.equal(stop.lines.length,2);
+  assert.match(stop.lines[1][2],clue);
+  assert.deepEqual(stop.choices.map(c=>c[0]),['steps','tide']);
+}

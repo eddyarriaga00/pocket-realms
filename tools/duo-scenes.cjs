@@ -17,8 +17,8 @@ const assert = require('node:assert/strict');
       const {passage}=await import('./js/eclipse/passage.js');
       const {lampLines}=await import('./js/eclipse/prologue.js');
       const {CHILD,GAMES,homecoming,lastEvening}=await import('./js/eclipse/childhood.js');
-      window.board=()=>{
-        GAMES.map({sfx:()=>{}},key=>{window.firstBridge=key});
+      window.board=memory=>{
+        GAMES.map({memory,sfx:()=>{}},key=>{window.firstBridge=key});
       };
       document.querySelector('#boot').style.display='none';
       document.querySelector('#start').style.display='none';
@@ -140,7 +140,7 @@ const assert = require('node:assert/strict');
       const failures=await page.evaluate(()=>window.checkPages());
       console.log(width,height,failures.length,failures.slice(0,1));
       if(width===382 || width===594){
-        await page.evaluate(()=>window.board());
+        await page.evaluate(memory=>window.board(memory),!!process.env.MEMORY);
         await page.waitForTimeout(500);
         const points=await page.evaluate(()=>{
           const svg=document.querySelector('#childGame svg');
@@ -163,7 +163,7 @@ const assert = require('node:assert/strict');
         const first=width===382?'home':'mine';
         await bridge(first);
         await bridge(first==='home'?'mine':'home');
-        const turn=page.locator('.flourBoard button');
+        const turn=page.locator('.flourBoard .cg-foot button');
         await turn.tap({timeout:4000});
         await bridge('home');
         assert.equal(await page.locator('.fm-b.burnt').count(),0);
@@ -171,7 +171,7 @@ const assert = require('node:assert/strict');
         for(let i=0;i<8;i++){
           const bounds=await page.locator('.flourBoard .cg-card').evaluate(el=>[el.scrollHeight,el.clientHeight]);
           assert.ok(bounds[0]<=bounds[1]+1,'Flour board overflow '+width+' '+bounds);
-          if(process.env.SHOTS&&[4,6].includes(i)){
+          if(process.env.SHOTS&&[4,6,7].includes(i)){
             await page.waitForTimeout(i===6?2300:600);
             await page.screenshot({path:'/tmp/map-'+width+'-'+i+'.png'});
           }
@@ -181,6 +181,7 @@ const assert = require('node:assert/strict');
           else await turn.tap({timeout:4000});
           if(i===4)assert.equal(await page.locator('.fm.opened').count(),1);
           if(i===5)assert.equal(await page.locator('.fm.lit').count(),1);
+          if(process.env.MEMORY&&i===6)assert.equal(await page.locator('.fm.showSteps .latePair ellipse').count(),2);
         }
         assert.equal(await page.evaluate(()=>window.firstBridge),first);
         assert.equal(await page.locator('#childGame').count(),0);

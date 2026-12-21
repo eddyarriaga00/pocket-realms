@@ -802,3 +802,25 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 @media(prefers-reduced-motion:reduce){
   .fm .fm-river,.fm .fm-b .m{transition:none}
 }
+
+.flourBoard .cg-card:has(.fm-back){position:relative}
+.flourBoard .fm-back{position:absolute;right:3px;top:0;min-height:44px;padding:0 10px;color:#ffe3bb;background:#151219;border:1px solid #695140;font:15px Georgia,serif}
+.flourBoard .cg-card:has(.fm-back)>small{min-height:34px;padding-right:65px;letter-spacing:.09em;line-height:1.3}
+@media(orientation:landscape) and (max-height:600px){
+  .flourBoard .cg-card:has(.fm-back)>small{min-height:32px}
+}
+
+#start #creator #storyStart{
+  min-width:0;width:min(44%,166px);height:40px;padding:0 4px;
+  font:15px Georgia,serif;color:#ffe2b5;background:#19151c;
+  border:1px solid #806c52;border-radius:4px;color-scheme:dark;
+}
+@media(max-height:500px){
+  #start #creator #storyStart{height:32px}
+}
+.fm .latePair,.fm .tideSteps{opacity:0}
+.fm.showPair .latePair,.fm.showSteps .tideSteps{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .fm.showPair .latePair{transition:opacity .4s 1.3s}
+  .fm.showSteps .latePair,.fm.showSteps .tideSteps{transition:opacity .3s}
+}

@@ -50,6 +50,14 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       menu.dataset.page = id;
       $('#' + id).scrollTop = 0;
     }
+    const opening=document.createElement('select');
+    opening.id='storyStart';
+    opening.setAttribute('aria-label','Starting chapter');
+    opening.add(new Option('Age 7 · Cottage','child'));
+    opening.add(new Option('Age 12 · Storm','canon'));
+    $('#heroAge').after(opening);
+    const starts=new Map();
+    opening.onchange=()=>starts.set(slot,opening.value);
     let mode;
     function difficulty(value){
       mode=value==='hardcore'?'hardcore':'standard';
@@ -72,6 +80,10 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
         const d = JSON.parse(sessionStorage.getItem(slotKey(i) + '.draft'));
         if (d?.time > Date.now() - 3600000 && HEROES[d.avatar]) draft = d;
       } catch {}
+      const locked=!!saved||q.has('nochild');
+      opening.hidden=locked;
+      $('#heroAge').style.display=locked?'':'none';
+      opening.value=starts.get(slot)??(q.has('canon')?'canon':draft?.opening||'child');
       interrupted = !!draft;
       try {
         interrupted ||= !!saved && +sessionStorage.getItem(slotKey(i) + '.active') > Date.now() - 3600000 &&
@@ -147,7 +159,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       try { unlock(); } catch {}
       try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
-      const choice = { slot, avatar, mode, name: HEROES[avatar]?.name || 'Shibu', interrupted };
+      const choice = { slot, avatar, mode, opening: opening.hidden ? undefined : opening.value, name: HEROES[avatar]?.name || 'Shibu', interrupted };
       if (!saved) try {
         sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
       } catch {}

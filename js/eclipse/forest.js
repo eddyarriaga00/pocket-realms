@@ -87,7 +87,7 @@ export function objective(f){
   if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
   if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
-  if(f.dawn&&f.step===1)return {...trail[1],hint:'Choose Inside at the cottage door. Follow the voices to the cellar.'};
+  if(f.dawn&&f.step===1)return {...trail[1],hint:f.dawn.firstBridge?'Choose Inside at the cottage door. Follow the voices to the cellar.':'Choose Inside to help Elias, or Flour map on the step to remember the ferry.'};
   if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
