@@ -594,6 +594,7 @@ function walkIn(dx, dy, dt) {
   else if (!near || nd >= 9) P.slide = 0;
   // A board coasting into a crowd must not start a walking vault or rooftop climb.
   if (P.board) return;
+  if (P.stance) return; /* kept low, he stops against it: no hop or climb to stand him up mid-crawl */
   // hop: if a clear landing lies just past something low, jump it
   if (FLOOR === 1 && PK.stuckInto(Math.atan2(uy, ux), P.stuck)) return; // a building in the way: climb it
   if (P.stuck > 0.09 && !P.riding && P.dashT <= 0 && P.atkT <= 0 && !buildOn) {
@@ -5777,7 +5778,7 @@ function update(dt) {
     if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
     P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
     let sp = 64 * (P.riding ? 1.65 : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
-    if (P.stance) sp *= P.stance === 'crawl' ? 0.3 : 0.52;
+    if (P.stance) sp *= P.stance === 'crawl' ? 0.07 : 0.13; /* a crouch-walk about a walk's pace, a crawl a slow creep (Crouch_Fwd_Loop and crawlPose keep the feet and hands planted at these) */
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
     if (SKATE.on) { const o = SKATE.move(dt, ix, iy, mag); if (o) { ix = o[0]; iy = o[1]; sp = o[2]; P.vx = ix; P.vy = iy; P.moving = sp > 4; P.sprintK = 0; } } // on the board: momentum, carving, coasting

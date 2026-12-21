@@ -196,9 +196,11 @@ feeds `animate` 12% of the frame time, so every pose holds on the blow.
   stand. Hold either for about 0.4 s to drop to hands and knees; hold again
   to come back up to a crouch. A jump, roll, blow, cast, mount, swim or
   death stands you up.
-- **Rules.** Crouched: 52% speed, no sprint, footsteps 1.5x apart, and
-  creatures notice you at 1/1.4 of the range. Crawling: 30% speed, steps
-  1.9x apart, notice range 1/1.8. Both take noise down to the same level as
+- **Rules.** Crouched: 13% of the run speed (about a walk), no sprint,
+  footsteps 1.5x apart, and creatures notice you at 1/1.4 of the range.
+  Crawling: 7% (a slow creep), steps 1.9x apart, notice range 1/1.8. Kept
+  low, he stops against an obstacle instead of hopping it or climbing it,
+  which would stand him up. Both take noise down to the same level as
   holding Ctrl in the hunt. This follows Elden Ring's crouch, which is
   quieter and hides you in grass, and the stealth-design trade of speed for
   being seen and heard
@@ -206,7 +208,10 @@ feeds `animate` 12% of the frame time, so every pose holds on the blow.
   [Fextralife](https://eldenring.wiki.fextralife.com/Stealth),
   [Crit Points](https://critpoints.net/2016/02/13/slow-stealth-games/)).
 - **Crouch clips.** `Crouch_Idle_Loop` and `Crouch_Fwd_Loop` (Quaternius
-  UAL, CC0). The crouch-walk plays at `speed / 1.15`, clamped to .55-1.7,
+  UAL, CC0). The crouch-walk plays at `speed / 0.41`, clamped to .55-2.6.
+  The 0.41 is measured with tools/footing.cjs (`crouch:true`): planted foot
+  speed against ground speed is 0.9-1.0 from 0.6 to 1.2. The old 1.15 left
+  it at 0.37, so the feet skated. The clip
   and runs backwards when you back up. Hip heights in every clip are kept
   relative to the clip's first frame, which threw away the crouch's drop and
   left crouching people hovering. The two crouch clips now measure from the
@@ -243,3 +248,23 @@ feeds `animate` 12% of the frame time, so every pose holds on the blow.
 - `layerRestore` / `layerKeep` guard the hips, spine, neck and head for
   both body layers (crawl and pickup), since some clips leave those bones
   untouched.
+
+## Crawl, rebuilt (3.3.3)
+
+- **Planted limbs.** Each hand and knee is held at a world point for its
+  stance and swings from where it lifted to a spot just ahead of its rest
+  place. Before, they were fixed relative to the body: they skated, and
+  swung round with every turn.
+- **Cycle from ground covered.** The phase advances by the root's actual
+  travel (plus turning on the spot at 0.24 m a radian) over a stride
+  `S = 0.3 * thigh/0.43`. That holds at any age, speed or frame rate, up to
+  1.9 cycles a second.
+- **Knees by aim, not IK.** The thigh is turned straight at the planted
+  knee and the shin laid flat behind it (`aimAt`). The two-bone solver
+  flipped the knee once it fell behind the hips.
+- **At rest.** Limbs settle under the body, the hips breathe, and the head
+  slowly looks about. Crouched and still, the head and neck sweep the
+  same way (`crouchLife`).
+- **Check.** In the lab, moving at 0.5 m/s with a turn: the worst planted
+  hand or knee moves 0.4-0.9 m/s in a single frame. Before, single-frame
+  jumps reached 22 m/s.

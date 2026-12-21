@@ -889,9 +889,7 @@ const _cpole=new T.Vector3(),_cf=new T.Vector3(),_cl=new T.Vector3(),_co=new T.V
 function crawlPose(ch,dt,sp,st){
   ch.crawlW=(ch.crawlW||0)+((st.crawl?1:0)-(ch.crawlW||0))*(1-Math.exp(-dt*7));
   const B=ch.bones,hips=B['DEF-hips'];
-  /* Some clips carry no track for the hips or spine, so the mixer leaves last frame's value in place. Anything still
-     holding what this layer wrote is put back first, or the pitch would pile up frame on frame. */
-  if(ch.crawlW<.002){ch.crawlW=0;return}
+  if(ch.crawlW<.002){ch.crawlW=0;ch.crawlLimbs=ch.crawlPrev=null;ch.crawlYaw=null;return}
   const w=ch.crawlW*ch.crawlW*(3-2*ch.crawlW);
   if(!hips)return;
   ch.root.updateWorldMatrix(true,true);
@@ -900,15 +898,23 @@ function crawlPose(ch,dt,sp,st){
   const ground=_co.y;
   _cf.set(0,0,1).applyQuaternion(q);_cl.set(1,0,0).applyQuaternion(q);
   const len=(a,b)=>{const A=B[a],C=B[b];return A&&C?A.getWorldPosition(_ct).distanceTo(C.getWorldPosition(_cp)):0};
-  const thigh=ch.crawlLen?.[0]||len('DEF-thighL','DEF-shinL'),shin=ch.crawlLen?.[1]||len('DEF-shinL','DEF-footL'),
-        arm=ch.crawlLen?.[2]||len('DEF-upper_armL','DEF-forearmL')+len('DEF-forearmL','DEF-handL');
-  ch.crawlLen||=[thigh,shin,arm];
-  /* the cycle runs with distance covered: about a third of a body length per diagonal pair */
-  const cyc=(ch.crawlPhase||0)+dt*Math.min(1.6,sp*.75);ch.crawlPhase=cyc%1;
-  const phase=st.gentle?0:ch.crawlPhase,moving=Math.min(1,sp/.4);
-  /* hips: down to the knees' height, pitched forward until the back lies level */
+  const thigh=ch.crawlLen?.[0]||len('DEF-thighL','DEF-shinL'),shin=ch.crawlLen?.[1]||len('DEF-shinL','DEF-footL');
+  ch.crawlLen||=[thigh,shin];
+  /* sizes follow the body: a child's hands land closer together and step shorter */
+  const sc=thigh/.43,S=.3*sc;
+  /* The cycle runs with the ground actually covered (and with turning on the spot), not with the speed asked for: one
+     cycle per stride S, so a planted hand or knee keeps still while the body passes over it. */
+  const prev=ch.crawlPrev||(ch.crawlPrev=_co.clone());
+  const yaw=Math.atan2(_cf.x,_cf.z),dyaw=ch.crawlYaw==null?0:Math.atan2(Math.sin(yaw-ch.crawlYaw),Math.cos(yaw-ch.crawlYaw));ch.crawlYaw=yaw;
+  let travel=Math.hypot(_co.x-prev.x,_co.z-prev.z);prev.copy(_co);
+  travel=travel>.8*sc?0:travel+Math.abs(dyaw)*.24*sc;
+  ch.crawlV=(ch.crawlV||0)+((dt>0?travel/dt:0)-(ch.crawlV||0))*(1-Math.exp(-dt*6));
+  const moving=Math.min(1,ch.crawlV/(.1*sc));
+  if(!st.gentle)ch.crawlPhase=((ch.crawlPhase||0)+Math.min(travel/S,dt*1.9))%1;
+  const phase=ch.crawlPhase||0,t=ch.t||0,still=1-moving;
+  /* hips: down to the knees' height, pitched forward until the back lies level; at rest he breathes */
   hips.getWorldPosition(_ct);
-  _cp.set(_co.x,ground+thigh*.98+.03,_co.z).addScaledVector(_cf,-.06);
+  _cp.set(_co.x,ground+thigh*.98+.03*sc+.008*sc*still*Math.sin(t*2.1)+.012*sc*moving*Math.cos(4*Math.PI*phase),_co.z).addScaledVector(_cf,-.06*sc);
   _ct.lerp(_cp,w);
   hips.parent.worldToLocal(_ct);hips.position.copy(_ct);
   const sway=moving*.07*Math.sin(2*Math.PI*phase);
@@ -917,29 +923,66 @@ function crawlPose(ch,dt,sp,st){
   _cr.setFromAxisAngle(_up,sway*w);_cq.premultiply(_cr);
   hips.parent.getWorldQuaternion(_q1).invert().multiply(_cq);hips.quaternion.copy(_q1);
   hips.updateWorldMatrix(false,true);
-  /* the chest comes back up a little and the head looks ahead */
-  for(const [n,a] of [['DEF-spine002',-.1],['DEF-spine003',-.12],['DEF-neck',-.62],['DEF-head',-.5]]){
+  /* the chest comes back up a little and the head looks ahead; lying still, he slowly looks about */
+  const scan=still*(.32*Math.sin(t*.37)+.1*Math.sin(t*1.13));
+  for(const [n,a,y] of [['DEF-spine002',-.1,0],['DEF-spine003',-.12,.15],['DEF-neck',-.62,.35],['DEF-head',-.5,.5]]){
     const b=B[n];if(!b)continue;
-    _cr.setFromAxisAngle(_cl.set(1,0,0).applyQuaternion(ch.root.getWorldQuaternion(_q2)),a*w);
-    b.getWorldQuaternion(_cq).premultiply(_cr);b.parent.getWorldQuaternion(_q1).invert().multiply(_cq);b.quaternion.copy(_q1);b.updateWorldMatrix(false,true);
+    _cr.setFromAxisAngle(_cl.set(1,0,0).applyQuaternion(q),a*w);
+    b.getWorldQuaternion(_cq).premultiply(_cr);
+    if(y&&scan){_cr.setFromAxisAngle(_up,scan*y*w);_cq.premultiply(_cr);}
+    b.parent.getWorldQuaternion(_q1).invert().multiply(_cq);b.quaternion.copy(_q1);b.updateWorldMatrix(false,true);
   }
   _cl.set(1,0,0).applyQuaternion(q);
-  const stride=.22*moving;
-  /* one limb: stance slides from +s/2 to -s/2 (planted while the body passes), swing returns it in the air */
-  const limb=(off,duty)=>{const u=((phase+off)%1+1)%1;if(u<duty)return [stride*(.5-u/duty),0];const v=(u-duty)/(1-duty);return [stride*(v-.5),Math.sin(Math.PI*v)];};
+  /* One limb, planted in the world. Stance: it stays where it landed while the body passes (re-set only if dragged far,
+     after a sharp turn or a jump in position). Swing: from where it lifted to a spot a little ahead of its rest place. */
+  const L=ch.crawlLimbs||(ch.crawlLimbs={});
+  const limb=(key,off,duty,rest)=>{
+    const u=((phase+off)%1+1)%1,s=L[key]||(L[key]={p:rest.clone(),from:rest.clone(),swing:false});
+    const lead=S*duty*.5*moving;
+    if(u<duty||!moving&&!s.swing){
+      if(s.swing){s.p.copy(rest).addScaledVector(_cf,lead);s.swing=false;}
+      if(s.p.distanceTo(rest)>S*1.2+.06*sc)s.p.copy(rest);
+      else if(!moving)s.p.lerp(rest,1-Math.exp(-dt*5)); /* at rest, hands and knees settle under the body */
+      return _cs.copy(s.p);
+    }
+    const v=(u-duty)/(1-duty);
+    if(!s.swing){s.from.copy(s.p);s.swing=true;}
+    _cs.copy(rest).addScaledVector(_cf,lead);
+    const e=v*v*(3-2*v);
+    _cs.lerp(s.from,1-e);_cs.y=rest.y+Math.sin(Math.PI*v)*moving*.08*sc;
+    if(!moving){s.p.copy(_cs);_cs.y=rest.y;} /* stopped mid-step: put it down where it is */
+    return _cs;
+  };
   for(const side of ['L','R']){
     const sgn=side==='L'?1:-1;
-    /* knees: right knee with the left hand. The ankle trails behind the knee, toes on the ground */
-    const [kz,ky]=limb(side==='R'?0:.5,.5);
-    _ct.copy(_co).addScaledVector(_cl,sgn*.11).addScaledVector(_cf,kz-.06-shin*.95);_ct.y=ground+.07+ky*.07;
-    plant(ch,side,_ct,w,_cpole.copy(_cf).addScaledVector(_up,-1.2).normalize());
+    /* knees: right knee with the left hand. The knee is what stays planted; the shin trails flat behind it, so the
+       leg is never asked to stretch past its length */
+    _ct.copy(_co).addScaledVector(_cl,sgn*.11*sc).addScaledVector(_cf,-.06*sc);_ct.y=ground+.07*sc;
+    limb('k'+side,side==='R'?0:.5,.5,_ct);
+    const th=B['DEF-thigh'+side],sh=B['DEF-shin'+side],ft=B['DEF-foot'+side];
+    if(th&&sh&&ft){
+      aimAt(th,sh,_cs,w);
+      sh.getWorldPosition(_cp);const lift=_cs.y-(ground+.07*sc);
+      _ct.copy(_cp).addScaledVector(_cf,-shin);_ct.y=ground+.07*sc+lift*.6;
+      aimAt(sh,ft,_ct,w);
+    }
     /* hands: under the shoulders, a little wide, palms flat */
-    const [hz,hy]=limb(side==='L'?0:.5,.62);
     B['DEF-upper_arm'+side]?.getWorldPosition(_cp);
-    _ct.set(_cp.x,ground+.05+hy*.09,_cp.z).addScaledVector(_cl,sgn*.05).addScaledVector(_cf,.05+hz);
-    reach(ch,side,_ct,w,_cpole.copy(_cf).multiplyScalar(-1).addScaledVector(_cl,sgn*.6).normalize());
+    _ct.set(_cp.x,ground+.05*sc,_cp.z).addScaledVector(_cl,sgn*.05*sc).addScaledVector(_cf,.05*sc);
+    reach(ch,side,limb('h'+side,side==='L'?0:.5,.62,_ct),w,_cpole.copy(_cf).multiplyScalar(-1).addScaledVector(_cl,sgn*.6).normalize());
     fist(ch,side,.15*w,.1*w);
   }
+}
+const _cs=new T.Vector3(),_ah=new T.Vector3(),_af=new T.Vector3(),_aq=new T.Quaternion(),_aw=new T.Quaternion(),_ap=new T.Quaternion();
+/* turn a bone about its head so its child's head points at a world point (a crawl's thigh at its knee, shin along the ground) */
+function aimAt(bone,child,to,w){
+  bone.updateWorldMatrix(true,true);
+  bone.getWorldPosition(_ah);child.getWorldPosition(_af);
+  _af.sub(_ah).normalize();_d.copy(to).sub(_ah);if(_d.lengthSq()<1e-8)return;_d.normalize();
+  _aq.setFromUnitVectors(_af,_d);
+  bone.getWorldQuaternion(_aw).premultiply(_aq);bone.parent.getWorldQuaternion(_ap).invert().multiply(_aw);
+  if(w>=1)bone.quaternion.copy(_ap);else bone.quaternion.slerp(_ap,w);
+  bone.updateWorldMatrix(false,true);
 }
 /* Some clips carry no track for the hips or spine, so the mixer leaves last frame's value in place. Before the body
    layers (crawl, pickup) run, anything still holding what they wrote is put back, or their bends would pile up. */
@@ -953,8 +996,18 @@ function layerKeep(ch,phase){
   for(const n of LAYER_BONES){const b=ch.bones[n];if(!b)continue;const m=M[n]||(M[n]={q:new T.Quaternion(),wq:new T.Quaternion(),p:new T.Vector3(),wp:new T.Vector3()});
     if(phase)(m.wq.copy(b.quaternion),m.wp.copy(b.position));else(m.q.copy(b.quaternion),m.p.copy(b.position));}
 }
-/* Picking something up: animate drops into the crouch clip for the squat; here the back tips forward and the right hand
+/* Picking something up: animate drops into the crouch clip for the squat; here the back tips forward and the left hand
    (the free one: the right keeps the sword) goes down to the find and back. st.pick runs 0..1 over the move; st.pickAt is the world point, or the ground ahead if absent. */
+/* Crouched and still: a slow look about over the shoulders, the way someone hiding checks the ground around them */
+function crouchLife(ch,dt,sp,st){
+  const want=st.crouch&&!st.crawl&&!st.look&&!st.gentle&&sp<.15&&!(st.pick>0&&st.pick<1)?1:0;
+  ch.crouchStill=(ch.crouchStill||0)+(want-(ch.crouchStill||0))*(1-Math.exp(-dt*(want?1.2:6)));
+  if(ch.crouchStill<.003){ch.crouchStill=0;return}
+  const t=ch.t||0,k=ch.crouchStill,yaw=k*(.42*Math.sin(t*.41)+.12*Math.sin(t*1.27)),pitch=k*.06*Math.sin(t*.73);
+  const neck=ch.bones['DEF-neck'],head=ch.bones['DEF-head'];
+  if(neck)neck.quaternion.multiply(_q1.setFromAxisAngle(_up,yaw*.4));
+  if(head)head.quaternion.multiply(_q1.setFromAxisAngle(_up,yaw*.6)).multiply(_q1.setFromAxisAngle(_d.set(1,0,0),pitch));
+}
 function pickPose(ch,dt,sp,st){
   const u=st.pick||0,ss=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
   const want=u>0&&u<1&&!st.crawl&&!st.air?ss(u/.32)*ss((1-u)/.42)*Math.max(0,1-sp/1.2):0;
@@ -977,7 +1030,7 @@ function pickPose(ch,dt,sp,st){
 // pick the clips for a state and blend towards them. state: { speed (world units / s), air, crouch, talk, dance }
 /* The ground speed of each stride played at its own pace, in the units of `state.speed` (0.8 of a metre of rig per
    second). Measured from the clips by tools/footing.cjs: the speed of a foot as it passes under the hips. */
-const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8},CROUCH_PACE=1.15;
+const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8},CROUCH_PACE=.41; /* crouch-walk measured the same way, crouch:true */
 export function animate(ch, dt, st = {}) {
   // At most two ground clips contribute to a pose. Keep the blend local
   // without allocating a differently shaped target object for every actor.
@@ -1077,7 +1130,7 @@ export function animate(ch, dt, st = {}) {
     if (sprint) { sprint.time=phase*sd; sprint.timeScale=rate*sd*way; }
     ch.stridePhase=(phase+dt*rate*way+1)%1;
   }
-  { const cw=ch.acts.Crouch_Fwd_Loop; if (cw && (ch.w.Crouch_Fwd_Loop||0) > .001) cw.timeScale=(st.back?-1:1)*Math.max(.55,Math.min(1.7,sp/CROUCH_PACE)); }
+  { const cw=ch.acts.Crouch_Fwd_Loop; if (cw && (ch.w.Crouch_Fwd_Loop||0) > .001) cw.timeScale=(st.back?-1:1)*Math.max(.55,Math.min(2.6,sp/CROUCH_PACE)); }
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
   const head=ch.bones['DEF-head'];
   if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);
@@ -1094,7 +1147,7 @@ export function animate(ch, dt, st = {}) {
     spine.rotateX(.17+.025*shift);
     spine.rotateZ(.072+.043*shift);
   }else if(ch.beforeBrace)ch.beforeBrace=null;
-  { const lay=st.crawl||st.pick||ch.crawlW||ch.pickW; if(lay){layerRestore(ch);layerKeep(ch,0);} crawlPose(ch,dt,sp,st);pickPose(ch,dt,sp,st); if(lay)layerKeep(ch,1); }
+  { const lay=st.crawl||st.pick||st.crouch||ch.crawlW||ch.pickW||ch.crouchStill; if(lay){layerRestore(ch);layerKeep(ch,0);} crawlPose(ch,dt,sp,st);pickPose(ch,dt,sp,st);crouchLife(ch,dt,sp,st); if(lay)layerKeep(ch,1); }
   if(head) {
     (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
     const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.punchT>0);
