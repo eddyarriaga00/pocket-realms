@@ -1,3 +1,4 @@
+import {FrameBudget,worldRatio} from './frame-budget.js';
 import {needsReview} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
 import {makeShelter,makeBucket,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
@@ -97,7 +98,9 @@ export async function createR3D(G) {
   { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const UT = { value: 0 }, foliageTime = { value: 0 }, UP = { value: new T.Vector3() };
-  let prK = 1, slowT = 0, fastT = 0, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
+  const mobileSurface=matchMedia('(pointer: coarse)').matches;
+  const budget=new FrameBudget();
+  let prK = 1, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
   // Never carry a temporary frame-rate dip into a future session.
   const STEPS = [[1,0],[.9,0],[.8,0],[.8,1],[.8,2],[.7,3]];
   const recoveryTier = G.interrupted ? 4 : 0;
@@ -109,7 +112,7 @@ export async function createR3D(G) {
   let actors = lean ? lightActors : fullActors;
   [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
   let upNeed = 5, lastUp = -1e9, warmHold = 0; /* a step back up that had to be undone within 20 s makes the next one wait twice as long, so quality never flickers */
-  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; slowT = fastT = 0; warmHold = now + 1200; if (k !== prK) { prK = k; resize(); } };
+  const perfStep = d => { const now = performance.now(); if (d < 0) lastUp = now; else if (now - lastUp < 20000) upNeed = Math.min(80, upNeed * 2); lvl += d; const k = STEPS[lvl][0]; tier = STEPS[lvl][1]; budget.reset(); warmHold = now + 1200; if (k !== prK) { prK = k; resize(); } };
   R.info.autoReset = false; let infoLast = { calls: 0, triangles: 0 };
   const post = /[?&]nopost\b/.test(location.search) ? null : createPost(R, recovering), _sz = new T.Vector2();
   // Transient HDR, depth and bloom attachments are recreated by the next draw.
@@ -121,16 +124,16 @@ export async function createR3D(G) {
   let previousSize = '';
   function resize() { const w = innerWidth, h = innerHeight;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio || 1, saving || recovering ? 1.5 : 2) * prK;
+    const ratio = worldRatio(w,h,devicePixelRatio,mobileSurface,saving||recovering,prK);
     const size = [w, h, ratio].join('/');
     if (size === previousSize) return;
     previousSize = size;
     showing = showing ? -1 : 0; R.setDrawingBufferSize(w, h, ratio); if (post) { R.getDrawingBufferSize(_sz); post.setSize(_sz.x, _sz.y); } camera.aspect = w / h; camera.fov = camera.userData.fov0 = w < h ? 60 : 48; camera.updateProjectionMatrix(); }
   // A phone search keyboard can generate a stream of viewport sizes.
   // Keep the WebGL targets intact until play resumes.
-  let pendingSize = false;
+  let pendingSize = false, showingChronicle = false;
   addEventListener('realmsviewport', () => {
-    if (document.body.classList.contains('phone-on') || document.querySelector('#map.open')) pendingSize = true;
+    if (showingChronicle || document.body.classList.contains('phone-on') || document.querySelector('#map.open')) pendingSize = true;
     else resize();
   }); resize();
 
@@ -143,7 +146,18 @@ export async function createR3D(G) {
   const liveCity = () => { const c = world && world.town && world.town.city; return c && !c.gone ? c : null; }; /* the city is gone from the story; nothing is drawn for it */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
-  const api = { suspendEffects, chronicle:(project,art,calm)=>project(R,art,calm||G.gentle,G.saver) }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  function chronicle(project,art,calm){
+    const restore=()=>{
+      showingChronicle=false;
+      previousSize='';
+      pendingSize=false;
+      resize();
+    };
+    const stage=project(R,art,calm||G.gentle,G.saver,restore);
+    showingChronicle=true;
+    return stage;
+  }
+  const api = { suspendEffects, chronicle }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
@@ -165,7 +179,7 @@ export async function createR3D(G) {
     s.uniforms.uFrost=frost;
     s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.74,.85)+.25*diffuseColor.rgb,.76*uFrost);`);
-    s.uniforms.uT = UT; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
       vec3 ip = instanceMatrix[3].xyz; float k = position.y * position.y * 4.0;
       transformed.x += sin(uT * 2.1 + ip.x * 0.9 + ip.z * 0.6) * 0.1 * k; transformed.z += cos(uT * 1.7 + ip.z * 0.8) * 0.06 * k;
@@ -1409,7 +1423,7 @@ export async function createR3D(G) {
       }
     }
     { /* supper at seven: the kettle and the two cups the boy pours, on the bench between them */
-      const tea=G.child&&G.child.tea;
+      const tea=frameChild&&frameChild.tea;
       if(tea&&!F.teaSet){
         const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
         for(const [cx,cz] of [[4.36,4.84],[3.96,5.22]]){
@@ -2314,12 +2328,19 @@ export async function createR3D(G) {
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
         if (fade > 0 && y > 0.02 && FL !== 2 && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
+      // Keep flower-bearing tufts and the first half of each patch at full
+      // range. Shorten the rest gradually before skipping their terrain work.
+      const meadow=forestRoad&&!townRoad&&j>=237&&j<=261&&i>=423&&i<=452;
+      const patch=meadow?Math.sin(i*.53+j*.27)*.045:0;
       for (let k = 0; k < dens; k++) {
-        const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4); if (fade <= 0 || n >= GRASSN) continue;
+        const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz);
+        const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
+        const fade=clamp((range-d)/4);
+        if(fade<=0||n>=GRASSN)continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
-        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.04 + hs * 0.1); grass.setColorAt(n++, CC);
+        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.055 + hs * 0.1 + patch); grass.setColorAt(n++, CC);
         if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
       }
     }
@@ -2613,7 +2634,7 @@ export async function createR3D(G) {
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     // Interpolate growth between the two available coat meshes.
     const age=childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age;
-    const height=childhood?(1-(18-age)*.019)*(G.child?.scale||1):(st.height||1);
+    const height=childhood?(1-(18-age)*.019)*(frameChild?.scale||1):(st.height||1);
     const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
@@ -2928,13 +2949,13 @@ export async function createR3D(G) {
   let keeperZ=202.2,walkingChapter,lampHand;
   function chapterCast(P,dt,t){
     lampHand=null;
-    if(!G.child&&markRig)markTick(null);
+    if(!frameChild&&markRig)markTick(null);
     if(kumo)kumo.root.visible=false;
-    if(!G.child){
+    if(!frameChild){
       const waiting=waitingMare(P.stats.lostForest);
       if(waiting||mare)mareTick(waiting,dt,t);
     }
-    if(!G.child)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
+    if(!frameChild)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
     wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
     yardTick(FL===1&&!!G.P.stats.lostForest?.campaign&&!G.indoor);
     const f=P.stats.lostForest;
@@ -2945,8 +2966,8 @@ export async function createR3D(G) {
         person(a,a.look,x,y,null,dt,{idleYaw:Math.atan2(to[0]*TS-x,to[1]*TS-y),snap:8,height:a.height,always:true,...o});}
       return;
     }
-    if(G.child){ /* the childhood chapters place Elias themselves */
-      const c=G.child;
+    if(frameChild){ /* the childhood chapters place Elias themselves */
+      const c=frameChild;
       kumoTick(c,dt,t);
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
         if(c.eliasMounted && kumo?.root.visible){
@@ -3049,10 +3070,10 @@ export async function createR3D(G) {
     }
   }
   function people(dt, t) {
-    const P = G.P, pl = G.child?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (G.child && !G.child.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     chapterCast(P,dt,t);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
-    babyOn(chars.get(P), !!G.child?.asElias && !G.child.noBaby);
+    babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
@@ -3085,13 +3106,13 @@ export async function createR3D(G) {
     const cartOn=!!(P.car&&P.car.cart&&drv), seat=bikeOn&&drv&&(P.car.boat||cartOn)?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
     if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:G.child?.jar?.t>=0?(G.child.jar.t>2.7&&G.child.jar.t<(G.child.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
+      look:frameChild?.jar?.t>=0?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:G.child?.asElias&&!G.child.noBaby?{work:'cradle',beat:t}:G.child?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: G.child?.atStones || (!!Mo&&mu<=.14) || (G.child?.jar?.t > .1 && G.child.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (G.child?.eliasSit && G.child.scale===.8 ? CHILD_STEP_SIT : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.eliasSit && frameChild.scale===.8 ? CHILD_STEP_SIT : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if (me && !P.mount) rideYaw = me.yaw; /* she always arrives facing the way he faces */
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
@@ -3115,7 +3136,7 @@ export async function createR3D(G) {
       fist(me.ch,'R',.9);
     }
     { /* the cricket jar. Carried by its cord in the left hand. On a catch both hands work: lid off, jar up, down over the cricket, lid under, up to the eyes. */
-      const J=G.child?.jar; let j=api._jar;
+      const J=frameChild?.jar; let j=api._jar;
       if(J&&me&&!j){ j=api._jar=new T.Group(); const jar=new T.Group(), cap=new T.Group();
         const glass=new T.MeshPhongMaterial({color:'#d6ebe6',transparent:true,opacity:.26,shininess:140,specular:'#ffffff',depthWrite:false,side:T.DoubleSide});
         const rimM=new T.MeshPhongMaterial({color:'#eef6f3',transparent:true,opacity:.55,shininess:160,specular:'#ffffff',depthWrite:false});
@@ -3153,7 +3174,7 @@ export async function createR3D(G) {
         jar.add(body,shoulder,base,rim,foot,shine,twig,leaf,kept,caught); j.add(jar); scene.add(j,cap,wild);
         j.userData={jar,cap,kept,caught,wild,sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
       if(j){ const U=j.userData, on=!!(J&&me&&me.ch.root.visible); j.visible=U.cap.visible=on; U.wild.visible=false; U.wild.scale.setScalar(1.5); U.wild.userData.halo.visible=false;for(const mote of U.wild.userData.echoes)mote.visible=false; U.wild.userData.stem.visible=false; for(const p of U.wild.userData.pips)p.visible=false;
-        if(on){ const s=G.child.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
+        if(on){ const s=frameChild.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
             sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, add=(o,v,n)=>o.addScaledVector(v,n*s), up=V[2].set(0,1,0);
           me.ch.root.updateWorldMatrix(true,false); const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
           let flip=0, tip=0, grip=0, capOff=0, wR=0, hold=0, lookTurn=0;
@@ -3224,13 +3245,13 @@ export async function createR3D(G) {
             U.caught.position.set(.014+wx, floor+dirY*hopT+out*.34, .006+Math.cos(k*19)*.018*fr+out*out*.12); U.caught.rotation.set((fl?Math.PI:0)-out*.8,k<2.6?k*9:.6+Math.sin(k*2)*.4,0); for(const l of U.caught.userData.legs) l.rotation.x=hopT>.012||out>0?-.9:0; } } }
     }
     { /* flint and steel at the wayside lamp: the left hand holds the stone over the tinder, the right strikes down across it; then the lit taper goes up to the glass */
-      const Fl=G.child?.flint; let fr=api._flint;
+      const Fl=frameChild?.flint; let fr=api._flint;
       if(Fl&&me&&!fr){ const g=new T.Group(), mk=(geo,col,basic)=>{ const m=new T.Mesh(geo,basic?new T.MeshBasicMaterial({color:col}):new T.MeshLambertMaterial({color:col})); g.add(m); return m; };
         const steel=mk(new T.BoxGeometry(.016,.022,.085),0x8d949c), stone=mk(new T.DodecahedronGeometry(.02,0),0x4a4c52), taper=mk(new T.CylinderGeometry(.006,.008,1,5).translate(0,.5,0),0x6b4a2e), tip=mk(new T.SphereGeometry(.022,8,6),0xff9a4a,1), ember=mk(new T.SphereGeometry(.009,6,5),0xff7a3a,1);
         const N=22, pos=new Float32Array(N*3), geo=new T.BufferGeometry(); geo.setAttribute('position',new T.BufferAttribute(pos,3)); const pts=new T.Points(geo,new T.PointsMaterial({color:0xffb98a,size:.028,transparent:true,depthWrite:false,blending:T.AdditiveBlending})); pts.frustumCulled=false; g.add(pts);
         scene.add(g); fr=api._flint={g,steel,stone,taper,tip,ember,pts,pos,N,sp:[],n:0,last:performance.now(),v:[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
       if(fr){ fr.g.visible=!!(Fl&&me); if(Fl&&me){ const now=performance.now(), fdt=Math.min(.05,(now-fr.last)/1000); fr.last=now;
-        const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, S=1.15*(G.child.scale||1), L=api.lampPos();
+        const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, S=1.15*(frameChild.scale||1), L=api.lampPos();
         me.ch.root.updateWorldMatrix(true,true); const q=me.ch.root.getWorldQuaternion(barTurn), base=me.ch.root.getWorldPosition(fr.v[0]), fw=fr.v[1].set(0,0,1).applyQuaternion(q), lf=fr.v[2].set(1,0,0).applyQuaternion(q);
         const ph=Fl.ph, wIn=ph===0?sm(.7,1.6,Fl.t):1, wL=ph<=1?wIn:ph===2?1-sm(.1,.8,Fl.t):0, up=ph===2?sm(.25,1.4,Fl.t):ph===3?1-sm(.6,1.8,Fl.t):0;
         const lh=barEnd.copy(base).addScaledVector(fw,.27*S).addScaledVector(lf,.05*S); lh.y+=.56*S;
@@ -3311,7 +3332,7 @@ export async function createR3D(G) {
       if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.9 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { const kind = (P.stats.mounts || []).includes('horse') ? 'horse' : 'elk'; if (mount && mount.kind !== kind) { scene.remove(mount.root); mount = null; } if (!mount) { mount = kind === 'horse' ? horse() : stag(mountPal); mount.kind = kind; mount.root.scale.setScalar(kind === 'horse' ? 0.52 : 0.66); scene.add(mount.root); } mount.root.visible = true; const hx = P.x / TS, hz = P.y / TS, mv = mount.lx == null || dt <= 0 ? 0 : Math.min(20, Math.hypot(hx - mount.lx, hz - mount.lz) / dt); mount.lx = hx; mount.lz = hz; mount.v = (mount.v || 0) + (mv - (mount.v || 0)) * Math.min(1, dt * 6);
-      if (!Mo) rideYaw = me.yaw; mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: G.child?.shoreListen }); else mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
+      if (!Mo) rideYaw = me.yaw; mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen }); else mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
@@ -3935,7 +3956,7 @@ export async function createR3D(G) {
       for (let ch = 0; ch < 3; ch++) im.data[o + ch] = lut[Math.min(255, Math.round(K.buf[i + ch] / al))]; im.data[o + 3] = K.buf[i + 3]; }
     x.putImageData(im, 0, 0); const url = cv.toDataURL('image/png'); shotCache.set(key, url); return url; };
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
-  let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; slowT = -1e9; };
+  let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; };
   api.pdGhosts = () => pdGhosts.length;
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
@@ -4151,6 +4172,9 @@ export async function createR3D(G) {
     if(next)next.traverse(o=>o.layers.enable(2));
     return next;
   }
+  // G.child builds a snapshot including the jar, goal and cast. Share it
+  // between the camera, light and actor passes for this frame.
+  let frameChild=null;
   function render() {
     if(compiling){
       const sheet=warmMaps.shift();
@@ -4163,6 +4187,7 @@ export async function createR3D(G) {
       }
       return;
     }
+    frameChild=G.child;
     const city=inWard(G.P.stats.lostForest);
     if(land.userData.asphalt)land.userData.asphalt.visible=!city;
     const forestGroup=city?borough:clearing;
@@ -4282,15 +4307,14 @@ export async function createR3D(G) {
       saving = G.saver;
       actors = saving || recovering ? lightActors : fullActors;
       [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
-      slowT = fastT = 0;
+      budget.reset();
       resize();
     }
-    if (!saving && G.started && !cineRes && !G.streetPaused && now - (startedAt ||= now) > 2500) {
-      if (raw > (globalThis.__govCap || 0.25) || now < warmHold) { /* one long frame is a hitch (a shader link, a tab switch), not a slow device: it must not cost a quality step */ }
-      else if (raw > 0.034) { slowT += Math.min(raw, 0.15); fastT = 0; }
-      else { slowT = Math.max(0, slowT - raw); fastT = raw < 0.02 && G.started && !cineRes ? fastT + raw : 0; }
-      if (slowT > 1.5 && lvl < STEPS.length - 1) perfStep(1);
-      else if (fastT > upNeed && lvl > recoveryTier) perfStep(-1);
+    if (!saving && !postForce && G.started && !cineRes && !G.streetPaused &&
+        now - (startedAt ||= now) > 2500 && now >= warmHold) {
+      budget.sample(raw,lvl,globalThis.__govCap);
+      if (budget.slow >= 1.5 && lvl < STEPS.length - 1) perfStep(1);
+      else if (budget.fast >= upNeed && lvl > recoveryTier) perfStep(-1);
     }
     warmStep(now);
     if (post) post.setLite(tier >= 1 && !postForce);
@@ -4298,7 +4322,7 @@ export async function createR3D(G) {
        slot, so no material is rebuilt and the step costs nothing. */
     const castShadows = tier < 3;
     shadowsLive = castShadows; sun.shadow.intensity = castShadows ? 1 : 0;
-    const shadowInterval = tier >= 2 ? 3 : 1;
+    const shadowInterval = tier >= 2 ? 3 : mobileSurface && lvl >= 1 ? 2 : 1;
     R.shadowMap.autoUpdate = shadowInterval === 1;
     if (shadowInterval > 1) R.shadowMap.needsUpdate = !sun.shadow.map || (castShadows && frame % shadowInterval === 0);
     // Existing floor changes are atomic to the gameplay loop.
@@ -4325,7 +4349,7 @@ export async function createR3D(G) {
     const pzT=interior?pz-clamp(pz-(interior.y+(interior.L.chapter?6.38:7)),0,interior.L.chapter?2.82:1)*(interior.L.chapter==='keeperHome'?.4:1):pz;
     if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
-    if (G.child && !G.child.asElias && !ind && !show) dist *= 0.8; /* a seven-year-old is small: bring the lens in so he fills the same share of the frame */
+    if (frameChild && !frameChild.asElias && !ind && !show) dist *= 0.8; /* a seven-year-old is small: bring the lens in so he fills the same share of the frame */
     if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     /* the cottage: a nearer, lower lens than other rooms. It drifts round to look into the room from the side
@@ -4377,8 +4401,9 @@ export async function createR3D(G) {
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && innerHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
+    const storyCamera=!show&&G.storyCam;
     { /* story shots from G.storyCam: wide orbits for title cards, two-shots at the table, a tight low chase */
-      const sc = !show && G.storyCam || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
+      const sc = storyCamera || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
         if (sc.seek && sc.at) { /* a shot that must not fail: swing round the subject to the first side with no slope in the way */ const ty = gy(P.x, P.y) + (sc.y || 1) * PS, cyy = ty + Math.sin(sc.pitch || 0) * sc.dist; let bestR = 1e9;
           for (const o of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) { let rise = 0; for (let q = 2; q <= 10; q++) { const f = q / 10, hh = hRaw(sc.at.x + Math.sin(sc.yaw + o) * sc.dist * f, sc.at.y + Math.cos(sc.yaw + o) * sc.dist * f) + .2; rise = Math.max(rise, hh - (ty + (cyy - ty) * f)); } if (rise < bestR - .05) { bestR = rise; storyOff = o; } if (rise <= 0) break; } } } storyShot = sc; }
       storyK += ((sc ? 1 : 0) - storyK) * Math.min(1, dt * (sc ? 1.7 : 3)); if (!sc && storyK < 0.002) { storyShot = null; storyId = ''; }
@@ -4535,10 +4560,10 @@ export async function createR3D(G) {
       }
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || G.child?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (G.child?.mare && Math.hypot(G.child.mare.x - G.P.x / TS, G.child.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
-      heroFill.intensity += ((on ? (G.child?.indoors ? 1.9 : cotFill ? 1.4 : String(G.storyCam?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (G.child?.indoors ? 1.9 : 0.85); }
+    if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
+      heroFill.intensity += ((on ? (frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
-    { const cinePg = !show && !cu && String(G.storyCam?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
+    { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
@@ -4596,8 +4621,8 @@ export async function createR3D(G) {
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
     }
-    if(G.child&&G.child.murk){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
-    if(G.child&&G.child.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
+    if(frameChild&&frameChild.murk){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
+    if(frameChild&&frameChild.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     if(woodland&&!cl.blizzard){
@@ -4605,8 +4630,8 @@ export async function createR3D(G) {
       scene.fog.near=6.2;
       scene.fog.far=44;
     }
-    if(G.child&&G.child.murk){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
-    if(G.child&&G.child.dawn){scene.fog.color.set(0x9a9ea8);scene.fog.near=2.5;scene.fog.far=25;}
+    if(frameChild&&frameChild.murk){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
+    if(frameChild&&frameChild.dawn){scene.fog.color.set(0x9a9ea8);scene.fog.near=2.5;scene.fog.far=25;}
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);
     farMat.color.copy(cloudCol).lerp(scene.fog.color, 0.45); if (farMesh) farMesh.visible = !(G.home || G.kon || G.room || G.sub);
@@ -4678,7 +4703,7 @@ export async function createR3D(G) {
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         if(obj.userData.wayside){
-          if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair'||G.child?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
+          if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair'||frameChild?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }

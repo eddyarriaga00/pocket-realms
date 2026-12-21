@@ -6569,6 +6569,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   if(inForestChapter()&&!run){
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
+    if(childActive()&&qf&&Number.isFinite(qf.x)&&!grave)qtCache=qf;
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+qf.hint+'</small>';
   }
   if(ROOM.chapter){
@@ -6615,7 +6616,8 @@ function hud(dt) {
   clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
-  $('#hpNum').textContent = `${Math.ceil(Math.max(0, P.hp))}/${P.maxHp}`;
+  const health=$('#hpNum'), hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
+  if(health.textContent!==hpText)health.textContent=hpText;
   $('#pframe').classList.toggle('low', hr < 0.25);
   { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; $('#fpBar').style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = $('#stBar'); e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
   { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
@@ -9306,7 +9308,7 @@ function runFrame(now) {
       if(onForestPath()&&!ROOM.inside)keepToForest();
       if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();
     }
-    if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 0); }
+    if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
   } else { time += frame; net.tick(frame); }
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks

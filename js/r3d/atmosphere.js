@@ -41,7 +41,9 @@ export function createSky(rnd) {
           float seed = fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);
           vec3 q = fract(p)-.5;
           float star = smoothstep(.995,1.0,seed)*(1.0-smoothstep(.04,.32,dot(q,q)));
-          c += vec3(.84,.91,1.0)*star*uStars*smoothstep(.02,.3,h);
+          // A few warm stars among the blue ones. Keep the pattern fixed as the camera turns.
+          vec3 tint=mix(vec3(.73,.84,1.0),vec3(1.0,.83,.61),smoothstep(.999,1.0,seed));
+          c += tint*star*uStars*smoothstep(.02,.3,h);
         }
         if (d.y > 0.0) {
           vec2 q = d.xz / (d.y + 0.1) * 24.0 + uDrift;
@@ -52,6 +54,8 @@ export function createSky(rnd) {
           vec3 cc = mix(uCs, uCl, clamp(lit * 0.85 + (1.0 - core) * 0.35, 0.0, 1.0));
           cc += uCl * (1.0 - smoothstep(th, th + 0.02, n)) * lit * 0.35 * smoothstep(0.92, 1.0, 1.0 - abs(n - th) * 8.0); // a bright rim on the sunny edge
           cc += uSun * pow(s, 8.0) * 0.5 * (1.0 - core);                                         // edges near the sun glow through
+          // Reuse the cloud density for a sunlit fringe, without a second cloud layer.
+          cc += uSun * (.19 * lit * (1.0-core) * smoothstep(.6,.99,s));
           c = mix(c, cc, max(body, soft));
         }
         gl_FragColor = vec4(c, 1.0);
@@ -80,6 +84,8 @@ export function createSky(rnd) {
     skyU.uDrift.value.addScaledVector(wind,dt);
     const warmth = Math.max(0,1-Math.abs(clock.t-.34)/.3);
     const sunset = daylight*(1-warmth)**3*(1-rain);
+    // Carry a little of the evening colour down into the valley haze.
+    if(floor===1)skyU.uHor.value.lerp(blush,sunset*.16);
     skyU.uSun.value.lerp(blush,sunset*.8).multiplyScalar(disk*(1-rain*.89));
     skyU.uCl.value.lerp(blush,sunset*.42).lerp(stormTint,rain*.55);
     skyU.uCs.value.multiplyScalar(1-rain*.28);

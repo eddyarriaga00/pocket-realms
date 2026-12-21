@@ -24,6 +24,10 @@ const assert = require('node:assert/strict');
     // On software GPUs the scene can take several seconds per frame. Keep the simulation and input running.
     await page.waitForSelector('#chronicle.in');
     await page.waitForSelector('.ch-art.projecting #gl',{timeout:30000});
+    assert.ok(await page.evaluate(()=>{
+      const c=document.querySelector('#gl');
+      return Math.abs(c.width/c.height-c.parentNode.clientWidth/c.parentNode.clientHeight)<.01;
+    }));
     for(let i=0;i<6;i++){
       await page.waitForSelector('#chronicle.read',{timeout:18000});
       assert.equal(await page.locator('.projecting #gl').count(),1);
@@ -37,6 +41,10 @@ const assert = require('node:assert/strict');
     await page.waitForSelector('#chronicle',{state:'detached'});
     assert.equal(await page.locator('body > #gl + #ui').count(),1);
     await page.waitForFunction(()=>__game.P.stats.lostForest.dawn.intro===1);
+    assert.ok(await page.evaluate(()=>{
+      const c=document.querySelector('#gl');
+      return Math.abs(c.width/c.height-innerWidth/innerHeight)<.01;
+    }));
     assert.deepEqual(errors,[]);
     console.log('Six live scenes, Back, Skip and canvas restoration passed');
   }finally{await browser.close()}

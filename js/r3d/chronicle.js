@@ -2,10 +2,11 @@ import * as T from 'three';
 
 // The game loop sleeps during the Chronicle. Borrow its canvas and context
 // until the last page closes. Each page owns only its own scene resources.
-export function projectChronicle(renderer,art,calm,saver){
+export function projectChronicle(renderer,art,calm,saver,restore){
   const canvas=renderer.domElement,parent=canvas.parentNode,next=canvas.nextSibling;
   const camera=new T.PerspectiveCamera(42,1,.12,120);
-  let scene,animate,frame,start,last,closed=false;
+  let scene,animate,frame,start,last,closed=false,width=0,height=0;
+  const interval=1000/(saver?15:30);
   function clear(){
     cancelAnimationFrame(frame);
     const assets=new Set();
@@ -20,19 +21,27 @@ export function projectChronicle(renderer,art,calm,saver){
   function close(){
     if(closed)return;
     closed=true;clear();observer.disconnect();
+    restore();
     art.classList.remove('projecting');
     if(canvas.parentNode===art)parent.insertBefore(canvas,next?.parentNode===parent?next:null);
   }
   function draw(now){
     if(closed||!animate)return;
     try{
-      const w=art.clientWidth,h=art.clientHeight;
-      if(w&&h&&!document.hidden&&now-last>=1000/(saver?15:24)-1){
-        last=now;
+      if(!document.hidden&&now-last>=interval-1){
+        last=now-last>2*interval?now:last+interval;
+        const w=art.clientWidth,h=art.clientHeight;
+        if(!w||!h){frame=requestAnimationFrame(draw);return}
+        if(width!==w||height!==h){
+          width=w;height=h;
+          // The picture occupies just one panel. Leave the text at native resolution.
+          renderer.setDrawingBufferSize(w,h,Math.min(devicePixelRatio||1,saver?1.25:2,Math.sqrt(900000/(w*h))));
+          camera.aspect=w/h;
+          camera.fov=Math.max(40,Math.min(66,48/camera.aspect));
+          camera.updateProjectionMatrix();
+        }
         const t=calm?3.6:(now-start)*.001;
-        camera.aspect=w/h;
-        camera.fov=Math.max(40,Math.min(66,48/camera.aspect));
-        camera.updateProjectionMatrix();
+
         const travel=1-Math.exp(-t*.21);
         camera.position.set(-.9+1.45*travel,2.2+.28*travel,9.4-1.35*travel);
         camera.lookAt(0,1.65,0);

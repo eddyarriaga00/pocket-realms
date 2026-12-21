@@ -179,13 +179,16 @@ export function bushGeo(pal, berries) {
 }
 // a tuft of grass: blades that taper, bright at the tip. Normals point up so a tuft is lit like the ground it grows from
 export function tuftGeo() {
-  const pos = [], col = [], nor = [], r = rnd(9);
+  const indices=[], pos = [], col = [], nor = [], r = rnd(9);
   for (let b = 0; b < 7; b++) {
     const a = b * 0.9 + r() * 0.6, d = b ? 0.1 + r() * 0.08 : 0, h = 0.32 + r() * 0.3, w = 0.06, lean = 0.1 + r() * 0.16, cx = Math.cos(a) * d, cz = Math.sin(a) * d, px = Math.cos(a + 1.6), pz = Math.sin(a + 1.6), lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
     const P0 = [cx - px * w, 0, cz - pz * w], P1 = [cx + px * w, 0, cz + pz * w], P2 = [cx + lx * 0.4 - px * w * 0.6, h * 0.55, cz + lz * 0.4 - pz * w * 0.6], P3 = [cx + lx * 0.4 + px * w * 0.6, h * 0.55, cz + lz * 0.4 + pz * w * 0.6], P4 = [cx + lx, h, cz + lz];
-    for (const [v, k] of [[P0, 0.78], [P1, 0.78], [P2, 1.0], [P1, 0.78], [P3, 1.0], [P2, 1.0], [P2, 1.0], [P3, 1.0], [P4, 1.38]]) { pos.push(...v); col.push(k, k, k); nor.push(0, 1, 0); }
+    // Three triangles share the middle vertices and the base corner.
+    const first=pos.length/3;
+    for(const index of [0,1,2,1,3,2,2,3,4])indices.push(first+index);
+    for (const [v,k] of [[P0,.72],[P1,.72],[P2,1],[P3,1],[P4,1.46]]) { pos.push(...v); col.push(k, k, k); nor.push(0, 1, 0); }
   }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+  const g = new T.BufferGeometry(); g.setIndex(indices); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
 }
 export function flowerGeo() {
   const pos = [], col = [], nor = [], push = (v, c) => { pos.push(...v); col.push(...c); nor.push(0, 1, 0); }, st = [0.45, 0.75, 0.45], pe = [1, 1, 1], ce = [1.0, 0.85, 0.3];
