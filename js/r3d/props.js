@@ -732,26 +732,76 @@ export function stag(pal = {}) {
    mane, a full tail, a wooden saddle on a quilted cloth and a rope bridle. Built to the same frame as the elk so a
    rider sits the same. */
 export function horse(pal = {}) {
-  const k = kit(), d = k.c(pal.coat || '#6b4630'), l = k.c(pal.belly || '#8a6248'), dk = k.c(pal.dark || '#231a18'), sad = k.c(pal.saddle || '#7a2530'), cl = k.c(pal.cloth || '#28304f'), rope = k.c(pal.rope || '#d9cdb8'), spine = new T.Group();
-  spine.add(ink(scl(sph(0.5, d, 0, 1.6, 0), 1.0, 1.0, 1.75)), scl(sph(0.42, l, 0, 1.4, 0.05), 0.85, 0.7, 1.5), ink(scl(sph(0.42, d, 0, 1.68, 0.62), 0.95, 1.02, 0.9)), ink(scl(sph(0.44, d, 0, 1.66, -0.6), 0.98, 1.0, 0.9)));
-  /* tack: quilted cloth, saddle with a raised front and back, girth, stirrups */
-  spine.add(scl(sph(0.5, cl, 0, 1.78, -0.02), 1.08, 0.62, 0.95), ink(scl(sph(0.3, sad, 0, 2.08, -0.02), 1.1, 0.42, 1.25)), ink(box(0.34, 0.12, 0.07, sad, 0, 2.16, 0.36)), ink(box(0.4, 0.14, 0.07, sad, 0, 2.17, -0.42)), box(1.02, 0.07, 0.12, dk, 0, 1.5, 0.12));
-  for (const s of [-1, 1]) spine.add(box(0.03, 0.5, 0.05, dk, s * 0.5, 1.6, 0.05), box(0.05, 0.05, 0.2, rope, s * 0.52, 1.34, 0.08));
-  const neck = grp(ink(rot(cyl(0.2, 0.34, 0.95, d, 0, 0.4, 0.1, 8), 0.5)), ink(rot(box(0.07, 0.9, 0.22, dk, 0, 0.5, -0.1), 0.5))); neck.position.set(0, 1.85, 0.8);
-  const head = grp(ink(scl(sph(0.24, d, 0, 0, 0), 0.9, 1.0, 1.15)), ink(scl(sph(0.17, d, 0, -0.14, 0.3), 0.85, 0.85, 1.7)), scl(sph(0.13, dk, 0, -0.2, 0.5, 7, 5), 0.9, 0.8, 0.9), eye(-0.16, 0.05, 0.14, 0.045, pal.eye || '#141a2a'), eye(0.16, 0.05, 0.14, 0.045, pal.eye || '#141a2a'), ink(scl(sph(0.1, dk, 0, 0.2, 0.1, 6, 5), 0.7, 0.8, 1.5)));
-  for (const s of [-1, 1]) { head.add(rot(ink(cone(0.06, 0.2, d, s * 0.12, 0.28, -0.08, 5), true), -0.15, 0, s * -0.25)); head.add(box(0.02, 0.36, 0.03, rope, s * 0.2, -0.08, 0.3)); }
-  head.add(box(0.36, 0.03, 0.03, rope, 0, -0.14, 0.36));
-  head.position.set(0, 0.86, 0.5); head.rotation.x = 0.35; neck.add(head); spine.add(neck);
-  const tail = grp(ink(scl(sph(0.13, dk, 0, -0.34, -0.04, 7, 6), 0.8, 3.0, 0.8))); tail.position.set(0, 1.86, -0.94); tail.rotation.x = 0.28; spine.add(tail);
-  const legs = [leg(d, 1.3, 0.095, -0.25, 1.32, 0.6), leg(d, 1.3, 0.095, 0.25, 1.32, 0.6), leg(d, 1.3, 0.105, -0.24, 1.32, -0.62), leg(d, 1.3, 0.105, 0.24, 1.32, -0.62)]; for (const g of legs) g.add(sph(0.12, dk, 0, -1.25, 0.03, 7, 5));
+  /* A working road horse of the 1800s, not a toy: long narrow head, small dark eyes under a hard brow, ears that turn back,
+     a ragged mane, jointed legs that fold at the knee and hock, and Japanese tack (lacquered saddle with tall arches,
+     slipper stirrups, red cords round the quarters). Dark bay with black points and one white sock. */
+  const k = kit(), d = k.c(pal.coat || '#3b2417'), l = k.c(pal.belly || '#47301f'), dk = k.c(pal.dark || '#120c0a'), sock = k.c(pal.sock || '#cfc6b8'),
+    lac = k.c(pal.saddle || '#17110f'), red = k.c(pal.cord || '#7d1f22'), cl = k.c(pal.cloth || '#1d2236'), rope = k.c(pal.rope || '#9a8a74'), eyeM = k.c('#050404'), spine = new T.Group();
+  /* body: deep chest forward and low, croup high behind, withers above the shoulder */
+  spine.add(ink(scl(sph(0.5, d, 0, 1.62, -0.02), 0.86, 0.9, 1.95)), scl(sph(0.42, l, 0, 1.42, 0.02), 0.8, 0.62, 1.55),
+    ink(scl(sph(0.45, d, 0, 1.6, 0.66), 0.88, 1.06, 0.86)), ink(scl(sph(0.47, d, 0, 1.76, -0.66), 0.96, 0.98, 0.95)), ink(scl(sph(0.24, d, 0, 2.0, 0.5), 0.62, 0.8, 1.3)));
+  /* tack: indigo saddle cloth, black lacquered saddle with a tall front arch and back arch, girth, slipper stirrups, red cords */
+  spine.add(scl(sph(0.48, cl, 0, 1.8, -0.02), 1.0, 0.55, 0.9), ink(scl(sph(0.28, lac, 0, 2.08, -0.02), 1.08, 0.38, 1.2)),
+    ink(rot(box(0.5, 0.3, 0.07, lac, 0, 2.22, 0.36), -0.25)), ink(rot(box(0.54, 0.26, 0.07, lac, 0, 2.2, -0.42), 0.3)),
+    box(0.52, 0.035, 0.075, red, 0, 2.36, 0.4), box(0.56, 0.035, 0.075, red, 0, 2.32, -0.46), box(0.98, 0.06, 0.12, dk, 0, 1.48, 0.12));
+  for (const s of [-1, 1]) spine.add(box(0.025, 0.56, 0.04, dk, s * 0.47, 1.62, 0.06), ink(box(0.09, 0.06, 0.24, lac, s * 0.49, 1.32, 0.12), true), box(0.09, 0.02, 0.2, red, s * 0.49, 1.36, 0.1));
+  { const c = mesh(new T.TorusGeometry(0.5, 0.024, 5, 18, Math.PI), red, 0, 1.7, -0.66); c.rotation.set(-Math.PI / 2 + 0.35, 0, 0); c.scale.set(1.02, 1.12, 1); spine.add(c); }
+  /* neck: long and arched, the mane in ragged locks along the crest */
+  const neck = grp(ink(rot(cyl(0.17, 0.33, 1.08, d, 0, 0.45, 0.1, 9), 0.6)), rot(box(0.06, 1.02, 0.12, dk, 0, 0.5, -0.1), 0.6));
+  for (let i = 0; i < 7; i++) { const u = i / 6, m = rot(cone(0.05, 0.26 - u * 0.06, dk, (i % 2 ? 0.05 : -0.04), 0.08 + u * 0.78, -0.14 + u * 0.52, 4), 2.3 + (i % 3) * 0.15, 0, (i % 2 ? 0.35 : -0.3)); neck.add(m); }
+  neck.position.set(0, 1.9, 0.84);
+  /* head: cheek and jaw, a long tapering face, dark muzzle; small eyes on the sides with a brow over each; ears back a little */
+  const head = grp(ink(scl(sph(0.19, d, 0, 0, 0), 0.74, 0.95, 1.0)), ink(scl(sph(0.15, d, 0, -0.1, 0.08), 0.7, 0.85, 1.15)),
+    ink(rot(cyl(0.1, 0.155, 0.6, d, 0, -0.03, 0.32, 9), Math.PI / 2)), ink(scl(sph(0.11, dk, 0, -0.05, 0.62, 9, 7), 0.92, 0.82, 0.9)),
+    sph(0.022, eyeM, -0.05, -0.02, 0.71, 5, 4), sph(0.022, eyeM, 0.05, -0.02, 0.71, 5, 4));
+  for (const s of [-1, 1]) {
+    head.add(sph(0.03, eyeM, s * 0.135, 0.06, 0.1, 7, 5), rot(box(0.06, 0.018, 0.09, dk, s * 0.13, 0.1, 0.1), 0.15, 0, s * -0.35));
+    head.add(rot(ink(cone(0.045, 0.21, d, s * 0.085, 0.22, -0.06, 5), true), -0.55, 0, s * -0.2));
+    head.add(rot(box(0.018, 0.3, 0.025, rope, s * 0.13, -0.08, 0.26), 0.9));
+  }
+  head.add(rot(box(0.24, 0.025, 0.025, rope, 0, -0.08, 0.5), 0), rot(cone(0.06, 0.2, dk, 0, 0.17, 0.08, 4), 1.9));
+  head.position.set(0, 0.92, 0.42); head.rotation.x = 0.95; neck.add(head); spine.add(neck);
+  /* tail: three dark switches from a high dock */
+  const tail = grp(); for (let i = 0; i < 3; i++) tail.add(rot(cone(0.07 - i * 0.012, 0.95 - i * 0.12, dk, (i - 1) * 0.04, -0.45 + i * 0.03, -0.02, 5), Math.PI, 0, (i - 1) * 0.12));
+  tail.add(ink(scl(sph(0.09, dk, 0, 0, 0, 7, 6), 0.9, 1.2, 1.0))); tail.position.set(0, 1.98, -1.04); tail.rotation.x = 0.25; spine.add(tail);
+  /* legs: shoulder or hip, then knee (fore) or hock (hind), cannon, fetlock, hoof */
+  const legs = [], lows = [];
+  const legJ = (x, z, fore, white) => {
+    const g = new T.Group(); g.position.set(x, 1.36, z);
+    g.add(ink(cyl(0.085, fore ? 0.14 : 0.16, 0.62, d, 0, -0.29, fore ? 0 : -0.04, 8), true));
+    const low = new T.Group(); low.position.set(0, -0.6, fore ? 0 : -0.06);
+    const lm = white ? sock : dk;
+    low.add(ink(cyl(0.055, 0.07, 0.56, fore ? d : d, 0, -0.27, 0, 7), true), sph(0.075, lm, 0, -0.56, 0.01, 7, 5), cyl(0.06, 0.065, 0.13, lm, 0, -0.64, 0.03, 7), ink(cyl(0.075, 0.095, 0.1, dk, 0, -0.72, 0.04, 8), true));
+    if (!fore) { g.rotation.x = -0.18; low.rotation.x = 0.3; }
+    g.add(low); legs.push(g); lows.push(low); return g;
+  };
+  legJ(-0.22, 0.62, 1), legJ(0.22, 0.62, 1), legJ(-0.21, -0.66, 0, 1), legJ(0.21, -0.66, 0);
   const root = grp(spine, ...legs);
+  let ph = 0, gait = 0, earT = 0;
   return { root, mats: k.mats, spine, neck, head, legs, tail, tick(e, dt, t, sp, o = {}) {
-    /* walk: four beats, each leg a quarter turn after the last. Gallop: hind pair then fore pair, with a moment in the air. */
-    const run = Math.min(1, Math.max(0, (sp - 3) / 3)), ph = t * (3.4 + sp * 1.7), a = Math.min(0.8, sp * 0.17) + (o.rear || 0) * 0.3;
-    const off = [0, Math.PI * (1 - run * 0.75), Math.PI * (1.5 - run * 0.5), Math.PI * (0.5 + run * 0.6)];
-    legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + off[i]) * a - (i < 2 ? (o.rear || 0) * 1.1 : 0); });
-    spine.position.y = Math.abs(Math.sin(ph)) * a * (0.08 + run * 0.1); spine.rotation.x = -(o.rear || 0) * 0.55 + Math.sin(ph * 2) * 0.03 * run * a;
-    neck.rotation.x = Math.sin(ph * 2 + 0.6) * 0.07 * Math.min(1, sp) + Math.sin(t * 1.4) * 0.04 + (o.low || 0) * 0.9; tail.rotation.x = 0.28 + run * 0.9 + Math.sin(t * 2.3) * 0.08; tail.rotation.z = Math.sin(t * 1.7) * 0.12; } };
+    /* sp is ground speed in tiles a second. Gaits: walk (four beats), trot (diagonal pairs), gallop (hind pair, fore pair,
+       a moment of suspension). The phase runs on, so changing gait never jumps a leg. */
+    const v = Math.max(0, sp || 0), want = v < 0.15 ? 0 : v < 3 ? 1 : v < 7 ? 2 : 3;
+    gait += (want - gait) * Math.min(1, dt * 3);
+    const walk = Math.max(0, 1 - Math.abs(gait - 1)), trot = Math.max(0, 1 - Math.abs(gait - 2)), gal = Math.max(0, gait - 2), move = Math.min(1, gait);
+    ph += dt * (v < 0.15 ? 0 : 2.4 + v * (gal > 0.5 ? 0.62 : 0.95));
+    const offW = [0, Math.PI, Math.PI * 1.5, Math.PI * 0.5], offT = [0, Math.PI, Math.PI, 0], offG = [Math.PI * 0.18, 0, Math.PI * 0.95, Math.PI * 0.78];
+    const amp = (0.32 * walk + 0.5 * trot + 0.78 * gal) * move;
+    legs.forEach((g, i) => {
+      const off = offW[i] * walk + offT[i] * trot + offG[i] * gal, s = Math.sin(ph + off), c = Math.cos(ph + off), fore = i < 2;
+      g.rotation.x = (fore ? 0 : -0.18) - s * amp - (fore ? (o.rear || 0) * 1.0 : 0);
+      /* the leg folds while it swings forward (s rising), so the hoof clears the ground */
+      const fold = Math.max(0, c) * amp * (fore ? 1.5 : 1.1);
+      lows[i].rotation.x = (fore ? fold : 0.3 - fold * 0.8) + (fore ? (o.rear || 0) * 1.3 : 0);
+    });
+    const bob = Math.abs(Math.sin(ph)) * (0.03 * walk + 0.07 * trot) + (Math.sin(ph * 1) * 0.5 + 0.5) * 0.12 * gal;
+    spine.position.y = bob * move; spine.rotation.x = -(o.rear || 0) * 0.55 + Math.sin(ph) * 0.06 * gal;
+    /* the head nods with each stride at the walk and the gallop, stays still at the trot; it drops to graze when told */
+    earT -= dt; if (earT < 0) earT = 1.5 + Math.random() * 3;
+    neck.rotation.x = Math.sin(ph * 2) * 0.06 * walk + Math.sin(ph) * 0.12 * gal - 0.18 * gal + Math.sin(t * 1.3) * 0.03 + (o.low || 0) * 1.5;
+    head.rotation.x = 0.95 + 0.25 * gal - (o.alert || 0) * 0.25 + (o.low || 0) * 0.45;
+    head.rotation.y = Math.sin(t * 0.4) * 0.12 * (1 - move);
+    tail.rotation.x = 0.25 + gal * 0.9 + trot * 0.2 + Math.sin(t * 2.3) * 0.08; tail.rotation.z = Math.sin(t * 1.7) * 0.14 * (1 - gal * 0.6); } };
 }
 // the Hollow: a giant hooded thing with a crown of antlers and a lantern for a heart
 export function hollow(pal = {}) {

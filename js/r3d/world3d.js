@@ -2645,7 +2645,7 @@ export async function createR3D(G) {
     return c;
   }
 
-  const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null;
+  const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null, rideYaw = 0;
   let grap = null; const _gv = new T.Vector3();
   // the gliders: six sails built from flat shapes, made the first time each one opens and kept for next time
   const gliderCache = new Map();
@@ -2805,12 +2805,32 @@ export async function createR3D(G) {
     e.ch.root.updateWorldMatrix(true,true); const q=e.ch.root.getWorldQuaternion(barTurn);
     reach(e.ch,'R',tg,w,barPole.set(-.6,-.5,-.3).applyQuaternion(q)); fist(e.ch,'R',.9);
     if(M.ph<3){ const hand=e.ch.bones['DEF-handR']; hand.updateWorldMatrix(true,false); r.knife.position.setFromMatrixPosition(hand.matrixWorld); r.knife.visible=w>.3; r.knife.lookAt(n7.x,r.knife.position.y,n7.z); r.knife.scale.setScalar(1.1); } }
+  /* The burned ferry in the shallows below the eastern shore. Elias shows it to the boy on his first ride: in the wars everything that could cross the water was burned. It stays there for the rest of the story. */
+  let wreck=null;
+  function wreckTick(on){
+    if(!on){if(wreck)wreck.visible=false;return}
+    if(!wreck){wreck=new T.Group();const char=new T.MeshLambertMaterial({color:'#1d1714'}),ash=new T.MeshLambertMaterial({color:'#2e2622'}),weed=new T.MeshLambertMaterial({color:'#2f4a3a'});
+      const cx=475.6,cz=218.6,base=Math.max(Math.min(hRaw(cx,cz),WL-.1),WL-.45);
+      const keel=new T.Mesh(new T.BoxGeometry(.16,.14,4.2),char);keel.position.set(0,0,0);keel.rotation.x=.05;wreck.add(keel);
+      for(let i=0;i<8;i++){const z=-1.8+i*.52,sz=1-Math.abs(i-3.5)/5.2,broken=i===2||i===6;
+        for(const sd of [-1,1]){if(broken&&sd>0)continue;
+          const rib=new T.Mesh(new T.TorusGeometry(.62*sz+.2,.045,5,9,Math.PI/2*(i%3===1&&sd<0?.62:.92)),i%2?char:ash);
+          rib.rotation.set(0,Math.PI/2,sd>0?0:Math.PI/2);rib.scale.set(1,1.55,1);rib.position.set(0,.02,z);
+          rib.rotation.z+=sd*.05;wreck.add(rib);
+          if(i%2===0){const w2=new T.Mesh(new T.SphereGeometry(.07,5,4),weed);w2.scale.set(1,.4,1.6);w2.position.set(sd*(.6*sz+.15),.12,z);wreck.add(w2)}}}
+      const post=new T.Mesh(new T.CylinderGeometry(.07,.09,1.1,6),char);post.position.set(.1,.45,2.2);post.rotation.x=-.4;wreck.add(post);
+      const plank=new T.Mesh(new T.BoxGeometry(.5,.04,1.3),ash);plank.position.set(-.9,WL-base+.03,.6);plank.rotation.y=.7;wreck.add(plank);
+      wreck.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
+      wreck.position.set(cx,base,cz);wreck.rotation.set(.12,.55,-.22);scene.add(wreck)}
+    wreck.visible=true;
+  }
   let keeperZ=202.2,walkingChapter,lampHand;
   function chapterCast(P,dt,t){
     lampHand=null;
     if(!G.child&&markRig)markTick(null);
     if(!G.child&&mare)mareTick(null);
     if(!G.child)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
+    wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
     if(G.studio){ /* staged stills: every actor is placed by name */
@@ -2926,8 +2946,12 @@ export async function createR3D(G) {
     const vault=home?.climb||0;
     const over=vault*vault*(3-2*vault);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat || P.car.cart)), F = foc();
-    const heroX=vault?F.x+((room.x+10)*TS-F.x)*over:F.x;
-    const heroY=vault?F.y+((room.y+.38)*TS-F.y)*over:F.y;
+    /* mounting and dismounting: u runs 0 (standing at her near side) to 1 (in the saddle) */
+    const Mo=P.mount, mk=Mo?Math.min(1,Mo.t/Mo.d):1, mu=Mo?(Mo.up?mk:1-mk):(P.riding?1:0), sideK=Mo?1-(mu*mu*(3-2*mu)):0;
+    const sideX=Mo?Math.cos(rideYaw)*.62*TS*sideK:0, sideY=Mo?-Math.sin(rideYaw)*.62*TS*sideK:0;
+    const heroX=(vault?F.x+((room.x+10)*TS-F.x)*over:F.x)+sideX;
+    const heroY=(vault?F.y+((room.y+.38)*TS-F.y)*over:F.y)+sideY;
+    const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6), mLift=P.riding?.82*mUp*mUp*(3-2*mUp)+(Mo?.26*Math.sin(Math.PI*cl01((mu-.12)/.72)):0)+(mu>.95&&mount?mount.spine.position.y*.52:0):0;
     const equipped=G.gear||{};
     const opening=P.stats.lostForest;
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
@@ -2937,12 +2961,13 @@ export async function createR3D(G) {
     if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:G.child?.jar?.t>=0?(G.child.jar.t>2.7&&G.child.jar.t<(G.child.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
-      aerial:P.dead?null:P.riding||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
+      aerial:P.dead?null:(P.riding&&mu>.78)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:G.child?.asElias&&!G.child.noBaby?{work:'cradle',beat:t}:G.child?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
-      air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
+      air: !!vault || (!!Mo&&mu>.3&&mu<=.78) || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? 0.82 : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: (G.child?.jar?.t > .1 && G.child.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? STEP_SIT : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: (!!Mo&&mu<=.3) || (G.child?.jar?.t > .1 && G.child.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? STEP_SIT : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if (me && !P.mount) rideYaw = me.yaw; /* she always arrives facing the way he faces */
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
       const [fork,reachX,barY,barZ]=drv.m.userData.bar;
@@ -3140,7 +3165,8 @@ export async function createR3D(G) {
     { const gl = P.pk && P.pk.mode === 'glide', gid = G.glider || 'sakura'; if (gl && (!glider || glider.userData.id !== gid)) { if (glider) glider.visible = false; glider = gliderMesh(gid); }
       if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.9 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
-    if (P.riding) { const kind = (P.stats.mounts || []).includes('horse') ? 'horse' : 'elk'; if (mount && mount.kind !== kind) { scene.remove(mount.root); mount = null; } if (!mount) { mount = kind === 'horse' ? horse() : stag(mountPal); mount.kind = kind; mount.root.scale.setScalar(kind === 'horse' ? 0.52 : 0.66); scene.add(mount.root); } mount.root.visible = true; mount.root.position.set(P.x / TS, gy(P.x, P.y), P.y / TS); mount.root.rotation.y = me.yaw; mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
+    if (P.riding) { const kind = (P.stats.mounts || []).includes('horse') ? 'horse' : 'elk'; if (mount && mount.kind !== kind) { scene.remove(mount.root); mount = null; } if (!mount) { mount = kind === 'horse' ? horse() : stag(mountPal); mount.kind = kind; mount.root.scale.setScalar(kind === 'horse' ? 0.52 : 0.66); scene.add(mount.root); } mount.root.visible = true; const hx = P.x / TS, hz = P.y / TS, mv = mount.lx == null || dt <= 0 ? 0 : Math.min(20, Math.hypot(hx - mount.lx, hz - mount.lz) / dt); mount.lx = hx; mount.lz = hz; mount.v = (mount.v || 0) + (mv - (mount.v || 0)) * Math.min(1, dt * 6);
+      if (!Mo) rideYaw = me.yaw; mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0 }); else mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
