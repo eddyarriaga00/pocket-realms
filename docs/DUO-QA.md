@@ -1,0 +1,20 @@
+# Pocket Realms 3.6.3 review
+
+Reviewed main at ed659d2. Its 316 commits since 6124d07 diverge from the earlier QA branch. This pass starts from main, preserving the new story and renderer. See the [complete comparison](https://github.com/eddyarriaga00/pocket-realms/compare/6124d07...ed659d2) and [release notes](../updates.json).
+
+## What changed
+
+- Startup now separates the save picker from the game download. Save mirroring, offline caching, battery saver and renderer recovery changed substantially.
+- The campaign added childhood chapters, Elias, the forest crossing and burial, the keeper's oath and Aetheris lessons. The modern city and vehicles were removed from the opening world in 2.62.
+- Combat and traversal added archery, seals, stamina, hunting, sound-sensitive enemies, crouching, crawling and pickup poses.
+- Duo work covered the title picture, folded and unfolded HUD, split view, subtitle placement, panel controls and safe areas. The newest releases add the illustrated Chronicle, Kasumi's lesson, mounting, galloping, the paddock and the deer path to the sea.
+
+## Regression checks
+
+Serve the repository with `python3 -m http.server 8175 --bind 127.0.0.1`. Install Playwright and its browsers. Set CHROMIUM to a Chromium executable for Chromium runs.
+
+- Run `node tools/duo.cjs` with CHROMIUM unset for WebKit and set for Chromium. It isolates the actual Chronicle and styles from game startup. It checks six pages while resizing through 382 × 580, 594 × 368, 669 × 867, 951 × 585, 385 × 571, 669 × 951 and 951 × 669. It checks text bounds, button spacing, replay keyboard activation and touch dismissal.
+- Run `node tools/ride.cjs` in Chromium. The game starts on a 382 × 580 touch viewport. The test enters the lesson directly, skips the mount animation and positions the player at the first stop. It uses the game's interaction and save paths, reloads the page and checks position, objective, saddle state and ride count. Before the fix, the index reset to zero and the count doubled.
+- The settlement test found two obsolete city counters and five boulders obstructing lanes. Check the surviving counters against the grid, object and building lists. Keep boulders in their assigned cells. Coast tests now use the old city coordinates for route planning on the opening floor, where the city road network is intentionally absent. The startup snapshots were regenerated after the terrain changes. Both builders must reproduce the same five worlds.
+
+The tests use browser emulation. Physical folding, real safe areas, iOS suspension, battery drain, all story branches and a full ride using only touch remain unverified.

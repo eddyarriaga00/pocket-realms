@@ -70,14 +70,17 @@ for(const [k,f] of Object.entries(FLOORS)){
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)assert.equal(w.road[center+i+j*N],0,q.name);
   }
   // Verify road connectivity independently of GPS's off-road fallback.
-  const {si,sj,streets}=w.town.city;
+  const {si,sj,streets}=w.town.city || w.town.was;
   const reached=new Set([(sj+streets[1])*N+si+streets[1]]);
   for(const cell of reached)for(const d of [-1,1,-N,N]){
     const type=w.road[cell+d];
     if(type===1||type===3)reached.add(cell+d);
   }
   const towns=[...w.town.hamlets,...w.coast];
-  for(const town of towns)assert.ok(reached.has(town.j*N+town.i),town.name+' disconnected');
+  for(const town of towns) {
+    if (w.town.city) assert.ok(reached.has(town.j*N+town.i),town.name+' disconnected');
+    else assert.ok(w.road[town.j*N+town.i], town.name+' missing road');
+  }
   const targets=towns.map(q=>[q.i,q.j]);
   for(const o of w.buildings){
     const door=buildingDoor(o,T);
@@ -85,7 +88,7 @@ for(const [k,f] of Object.entries(FLOORS)){
   }
   const cost=costGrid(w);
   if(+k===1){
-    assert.equal(w.sites.length,10);
+    assert.equal(w.sites.length, w.town.city ? 10 : 8);
     for(const mode of ['Walk','Drive']){
       const grid=profileGrid(cost,w,mode);
       for(const o of w.sites){

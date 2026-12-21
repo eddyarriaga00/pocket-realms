@@ -107,6 +107,7 @@ export function openIntro(done,{sfx=()=>{},replay=false}={}){
   function page(){
     const P=PAGES[i];d.classList.remove('read');
     const svg='<svg class="ch-svg k'+(i%3)+'" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+DEFS+sky+P.art().join('')+seal(['I','II','III','IV','V','VI'][i])+'</svg>';
+    art.querySelectorAll('.out').forEach(node => node.remove());
     const old=art.firstElementChild;art.insertAdjacentHTML('beforeend',svg);
     if(old){old.classList.add('out');setTimeout(()=>old.remove(),520)}
     d.querySelector('header small').textContent='Before Chapter One · '+(i+1)+' / '+PAGES.length;
@@ -120,13 +121,29 @@ export function openIntro(done,{sfx=()=>{},replay=false}={}){
   function close(){if(closing)return;closing=true;clearInterval(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
     setTimeout(()=>{d.remove();done&&done()},700)}
   function next(){
+    if (closing) return;
     if(shown<words.length){words.forEach(w=>w.classList.add('on'));shown=words.length;clearInterval(timer);d.classList.add('read');return}
     sfx('page');if(++i>=PAGES.length){close();return}page();
   }
   d.querySelector('.ch-next').onclick=e=>{e.stopPropagation();next()};
   d.querySelector('.ch-skip').onclick=e=>{e.stopPropagation();sfx('ui');close()};
   d.addEventListener('click',e=>{if(!e.target.closest('button'))next()});
-  d.addEventListener('keydown',e=>{if(e.key==='Escape')close();else if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();next()}});
+  d.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') return close();
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const buttons = d.querySelectorAll('button');
+      buttons[document.activeElement === buttons[0] || (e.shiftKey && document.activeElement === d) ? 1 : 0].focus();
+      return;
+    }
+    if (e.repeat) { e.preventDefault(); return; }
+    if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+    if ([' ', 'Enter', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      next();
+    }
+  });
   d.tabIndex=-1;
   requestAnimationFrame(()=>{d.classList.add('in');d.focus({preventScroll:true})});
   page();

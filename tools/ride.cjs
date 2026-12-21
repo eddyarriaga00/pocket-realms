@@ -1,0 +1,57 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+  try {
+    const page = await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    page.setDefaultTimeout(90000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('https://**', r=>r.abort());
+    await page.route('**/js/game.js*', async route=>{
+      const response = await route.fetch();
+      await route.fulfill({response,body:await response.text() + `
+        window.testRide = {
+          start() {
+            const c = P.stats.lostForest.child;
+            c.beat = CHILD.findIndex(b => b.ride);
+            c.i = 0;
+            childEnter();
+            P.mount = null;
+          },
+          stop() {
+            const c = P.stats.lostForest.child;
+            const [x,y] = childBeat().pts[c.i];
+            forestPlace(x*T,y*T);
+            if (!childReady()) throw Error('Waypoint unavailable');
+            childUse();
+          },
+          state() {
+            const c = P.stats.lostForest.child;
+            return [c.beat,c.i,P.stats.rides,P.riding,Math.round(P.x),Math.round(P.y)];
+          }
+        };`});
+    });
+    await page.goto('http://127.0.0.1:8175/play.html');
+    await page.tap('#start.ready #tapGo');
+    await page.tap('#enter');
+    await page.waitForSelector('#chronicle');
+    await page.keyboard.press('b');
+    assert.equal(await page.locator('#bag.open').count(), 0);
+    await page.tap('.ch-skip');
+    await page.waitForSelector('#chronicle',{state:'detached'});
+    const before = await page.evaluate(()=>{
+      testRide.start();
+      testRide.stop();
+      return testRide.state();
+    });
+    console.log('Before',before);
+    await page.reload();
+    await page.tap('#start.ready #tapGo');
+    await page.waitForFunction(()=>window.testRide && window.__game?.P.riding);
+    const after = await page.evaluate(()=>testRide.state());
+    console.log('After',after);
+    assert.deepEqual(after,before);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1});

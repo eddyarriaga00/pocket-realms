@@ -47,9 +47,9 @@ for(const [floor,f] of Object.entries(FLOORS)){
   const w=genWorld(f.seed,+floor);
   for(const h of w.town.hamlets)sidewalks(w,h);
   const stations=w.town.hamlets.filter(h=>h.fuel).map(h=>({kind:'gas',...h.fuel}));
-  assert.equal(stations.length,+floor===1?2:0);
+  assert.equal(stations.length, +floor === 1 && w.town.city ? 2 : 0);
   const stationHit=stations.length?siteIndex([],[],stations):null;
-  if(+floor===1){
+  if (+floor === 1 && w.town.city) {
     const old=[[129,220.4],[244,164.6]];
     for(const [i,[x,y]] of old.entries())for(const custom of [true,false]){
       const pin={x,y,label:custom?'My stop':'Kaze Fuel (fill up and fix your car)'};
@@ -57,6 +57,14 @@ for(const [floor,f] of Object.entries(FLOORS)){
       const site=work.roadside().find(q=>q.id==='gas'+i);
       assert.deepEqual([site.px,site.py],[stations[i].px,stations[i].py]);
       assert.deepEqual([pin.x,pin.y],custom?[x,y]:[site.px,site.py]);
+    }
+  }
+  if (+floor === 1) {
+    assert.equal(w.town.city, null);
+    assert.deepEqual(w.objects.filter(o => o.type === 'relay'), w.sites);
+    assert.deepEqual(w.buildings.filter(o => o.type === 'relay'), w.sites);
+    for (const cell of w.grid) {
+      for (const o of cell) if (o.type === 'relay') assert.ok(w.sites.includes(o));
     }
   }
   const buildings=w.objects.filter(o=>o.rect);

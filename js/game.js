@@ -608,6 +608,21 @@ function walkIn(dx, dy, dt) {
 const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
 
 /* ---------- input ---------- */
+let chronicleActive = false;
+function readChronicle(replay = false) {
+  if (chronicleActive) return;
+  chronicleActive = true;
+  releaseControls();
+  openIntro(() => {
+    chronicleActive = false;
+    releaseControls();
+    resetTiming();
+    if (!replay) {
+      P.stats.lostForest.child.intro = 1;
+      save();
+    }
+  }, { sfx, replay });
+}
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
 const BINDS = [['up', 'Move up', 'KeyW'], ['down', 'Move down', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['attack', 'Attack', 'Space'], ['dash', 'Dash', 'ShiftLeft'],
@@ -616,13 +631,13 @@ let bindWait = null;
 const keyName = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Arrow', '↑ ').replace('Space', 'Space');
 function bindMap() { const m = {}; for (const [k, , d] of BINDS) { const c = (SET.binds || {})[k]; if (c && c !== d) m[c] = d; } return m; }
 for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
-  if (!e.isTrusted || (e.target && e.target.tagName === 'INPUT')) return;
+  if (chronicleActive || !e.isTrusted || (e.target && e.target.tagName === 'INPUT')) return;
   if (bindWait && type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code !== 'Escape') { (SET.binds ||= {})[bindWait] = e.code; saveSet(); sfx('quest'); } bindWait = null; renderBag(); return; }
   const to = bindMap()[e.code]; if (!to) return;
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
+  if (chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
@@ -3484,6 +3499,7 @@ function ride(on = !P.riding) {
   if (onHorse()) { /* she comes up on your right; you stand at her near side, crouch, spring and swing a leg over */
     const a = P.angle + Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T;
     if (!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
+    if (childActive()) delete P.stats.lostForest.child.mareAt;
     P.mount = { t: 0, d: 0.95, up: 1, a: P.angle };
   }
   P.riding = true; sfx('pickup'); P.stats.rides = (P.stats.rides || 0) + 1; if (!onHorse()) burst(P.x, P.y - 4, '#eef5fc', 8, 30, 0.4);
@@ -6399,7 +6415,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('[data-recover]')) { fieldRoute(grave,'Recover materials','grave'); return; }
   const recipe = t.closest('[data-recipe]'); if (recipe) { openRecipe(recipe.dataset.recipe); return; }
   const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
-  if (t.closest('[data-chronicle]')) { closeJournal(); releaseControls(); openIntro(null,{sfx,replay:true}); return; }
+  if (t.closest('[data-chronicle]')) { closeJournal(); readChronicle(true); return; }
   if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
 });
@@ -8204,7 +8220,7 @@ function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)ret
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest.child.beat];
-function childResume(){if(CH.live)return;CH.live=true;childEnter()}
+function childResume(){if(CH.live)return;CH.live=true;childEnter(true)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
 function dropHunter(){dreadSet(null);if(CH.cutOn){CH.cutOn=false;document.body.classList.remove('catching')}CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
 /* Where the camera stands for a story page, by the page's picture. Only places that exist in the world near the hero. */
@@ -8256,7 +8272,7 @@ function childScene(lines,choices,done,age){
   const page={step:-1,line:0,age:age||7};if(childBeat()?.asElias)page.when='Seven years earlier';
   forestScene(page,()=>{paused=overlayOpen();resetTiming();releaseControls();done(page.result)},()=>{},{id:'child',lines,choices,action:'Continue'},P.look.avatar);
 }
-function childEnter(){
+function childEnter(resuming = false){
   const f=P.stats.lostForest,c=f.child;
   if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
   if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
@@ -8266,10 +8282,29 @@ function childEnter(){
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
-  if(b.ride){c.horse=1;stable();P.x=MARE[0]*T;P.y=MARE[1]*T;delete c.mareAt;P.riding=true;P.mount={t:0,d:1.1,up:1,a:P.angle};P.stats.rides=(P.stats.rides||0)+1;sfx('howl')} /* Elias has just lifted him on */
+  // Only a fresh lesson starts at the rail. Saves already contain the rider's position.
+  const resumeRide = b.ride && resuming === true && c.horse && Number.isInteger(c.i);
+  if (b.ride) {
+    c.horse = 1;
+    stable();
+    if (resumeRide) {
+      // If the final dialogue was interrupted, let the player trigger it again.
+      c.i = clamp(c.i, 0, b.pts.length - 1);
+      P.riding = !c.mareAt;
+    } else {
+      P.x = MARE[0] * T;
+      P.y = MARE[1] * T;
+      delete c.mareAt;
+      P.riding = true;
+      P.mount = { t: 0, d: 1.1, up: 1, a: P.angle };
+      P.stats.rides = (P.stats.rides || 0) + 1;
+      sfx('howl');
+    }
+  }
   else if(P.riding&&!childRideOk())P.riding=false;
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
-  c.i=0;delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  if (!resumeRide) c.i = 0;
+  delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   if(b.at)forestPlace(b.at[0]*T,b.at[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
@@ -8433,7 +8468,7 @@ function childTick(dt){
   if(CH.mark){markTick(dt);return}
   if(CH.flint){flintTick(dt);return}
   if(b.kind==='card'&&P.stats.lostForest.child.beat===0&&!P.stats.lostForest.child.intro){ /* a new campaign reads the chronicle first, then the card */
-    if(!CH.intro){CH.intro=1;releaseControls();openIntro(()=>{P.stats.lostForest.child.intro=1;CH.intro=0;save()},{sfx})}return}
+    readChronicle();return}
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.look){ /* points of interest: a slow pulse on the ground, and a prompt when you stand by one */
@@ -8972,6 +9007,7 @@ function loop(now) {
 }
 let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
+  if (chronicleActive) return;
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
   if (started && !keeperOpen && P.stats.lostForest?.line==null) pollPad();

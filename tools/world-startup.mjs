@@ -1,15 +1,15 @@
 // Terrain, placement order and grid membership are part of the save contract.
-// Fixtures captured on fed2cbd before splitting initial world generation.
+// v3.6.3 fixtures after the city removal, forest changes and boulder clearance pass.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {FLOORS,genWorld,openingWorld} from '../js/world.js';
 
 const expected={
-  1:'d9d621b53ab4cd230e43f6d8791b482e80b0b7493d462aa32f7382c2ca033946',
-  2:'b4799ca1ec5bf6f1edaac215be0e663ea8983d5616a65f340060eab45877f997',
-  3:'217b1bb47c29ced88d061f1b7550f004d5b7d7f2c6359a69d24859ced19f11fc',
-  4:'e988c1b93c2cac91dc9df1465ee3c097aa5a20bb72eda3b339626ffe48596590',
-  5:'d94cf2d91f6e1a9e9a5638754ce6255d1330321b6a8549d2e3accc2f3ca86aa5',
+  1:'b33aca567eedb2efa377aaf962043b677617363dab4ec43c991a6edc3268c3ba',
+  2:'8e85a78a161995b0dbbf68412f7e8232227f16bffb49c50079a4af2f223dd0e2',
+  3:'94457c726f694b206afa11e762915fa3cb91bd21908c1fc25664e45a90f81772',
+  4:'c8ef051e4c91030b42ba06788cfcce4f92bd4afc62b0c5c515be5a606f742638',
+  5:'a846e1dd86395821044aa99bf65eb77be547e1343097a4612f1a81af185612df',
 };
 function signature(w){
   const hash=createHash('sha256');

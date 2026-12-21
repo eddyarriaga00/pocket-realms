@@ -629,9 +629,12 @@ function* worldSteps(seed,floor){
     const dy = road[k-N]===3 ? 1 : road[k+N]===3 ? -1 : 0;
     if (!dx && !dy) continue;
     const x = (k % N + .5) * T, y = (Math.floor(k / N) + .5) * T;
-    const corner = dx && dy ? 6 : 0;
-    if (dx) o.x = x + dx*Math.max(corner,dx*(o.x-x));
-    if (dy) o.y = y + dy*Math.max(corner,dy*(o.y-y));
+    // Boulder footprints widened in 2.90.1. Keep both lanes clear without
+    // crossing the tile boundary or changing resource IDs.
+    const corner = dx && dy ? (o.type === 'rock' ? 7.5 : 6) : 0;
+    const setback = o.type === 'rock' ? Math.max(corner, o.r - 5) : corner;
+    if (dx) o.x = x + dx*Math.max(setback,dx*(o.x-x));
+    if (dy) o.y = y + dy*Math.max(setback,dy*(o.y-y));
     if (!corner) continue;
     // A tight bend can push two trunks together. Give the second one
     // space on the same shoulder without changing its spatial index.
@@ -649,7 +652,10 @@ function* worldSteps(seed,floor){
   if(floor===1 && town.city){
     const c=town.city, reach=c.EXT+10, LATER=new Set(['car','bldg','block','tlight','vent']), WILD=new Set(['tree','rock','bush']);
     const inCity=(x,y)=>Math.abs(x/T-c.si)<=reach && Math.abs(y/T-c.sj)<=reach;
-    const drop=o=>o.type!=='relay' && (LATER.has(o.type) || !!o.model || (inCity(o.x,o.y) && !WILD.has(o.type)));
+    // The two city counters also occupy the object grid and building index.
+    const drop = o => o.type === 'relay'
+      ? o.id >= coast.length
+      : LATER.has(o.type) || !!o.model || (inCity(o.x,o.y) && !WILD.has(o.type));
     for(const o of objects)if(drop(o)){o.gone=true;o.solid=false;o.later=true;}
     for(let n=objects.length-1;n>=0;n--)if(objects[n].later)objects.splice(n,1);
     for(let k=0;k<grid.length;k++){const cell=grid[k];if(cell.length && cell.some(o=>o.later))grid[k]=cell.filter(o=>!o.later);}
