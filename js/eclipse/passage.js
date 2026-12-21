@@ -1,3 +1,4 @@
+import {fieldStop} from './first-class.js';
 import {examStop,schoolGrade} from './exam.js';
 import {seasonStop} from './seasons.js';
 import {familyMemory} from './years.js';
@@ -66,6 +67,7 @@ export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.dawn&&f.step===0)return rainStops.find(s=>!f.seen?.[s.id])||null;
   if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
+  if(f.hall)return fieldStop(f)||null;
   if(f.publicExam&&(f.step===18||f.step===20||f.step===19&&f.seen.cart))return examStop(f)||null;
   const road=seasonStop(f)||settlementStop(f);
   if(road)return road;
@@ -115,6 +117,8 @@ export function memories(f){
     !f.publicExam&&(m.straggler||m.cart==='wait')&&'We left a light for the last child.',
     f.entry==='lamp'&&'My first field entry is about the lamp Elias left by the road.',
     f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',
+    f.hall?.aligned&&'The bearings were east, west, south. A white thread pointed to the well.',
+    m.dispatch&&(m.dispatch==='sound'?'I reported two knocks beneath the school.':'I reported a shadow without a body.'),
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'
   ].filter(Boolean);
   return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+(m.snare?harePlate(m.snare==='track'):'')+(m.larch?larchPlate(m.larch==='pitch'):'')+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';

@@ -24,6 +24,7 @@ const assert = require('node:assert/strict');
       document.querySelector('#start').style.display='none';
       document.body.classList.add('r3d');
       window.__cineShot=()=>true;
+      window.firstClass=await import('./js/eclipse/first-class.js');
       window.years=await import('./js/eclipse/years.js');
       window.checkPages=()=>{
         const failures=[];
@@ -41,6 +42,21 @@ const assert = require('node:assert/strict');
             buttons[0].click();
           }
         };
+        const {hallScene,fieldStop,dialText}=window.firstClass;
+        for(const index of [0,1]){
+          const f={step:21,hall:{},seen:{}};
+          for(const key of ['shelf','study','orrery','altar']){
+            const s=hallScene(f.hall,'starHall:'+key);
+            show(s.lines,s.choices);
+            f.hall[s.id]=s.choices?.[index][0]||true;
+          }
+          for(let i=0;i<4;i++){
+            const s=fieldStop(f);
+            show(s.lines,s.choices);
+            f.seen[s.id]=s.choices?.[index][0]||true;
+          }
+        }
+        show([['exam','The brass sun',dialText({pins:1,dial:2,miss:true})]],[[0,'Left'],[1,'Lock'],[2,'Right']]);
         const {yearStop,replies,answers}=window.years;
         const years={edition:1,step:13,dawn:{},seen:{safeRoad:true}};
         for(let stop; (stop=yearStop(years));){

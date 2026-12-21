@@ -43,6 +43,61 @@ const assert=require('node:assert/strict');
     await p.waitForFunction(()=>!__game.P.mount,null,{timeout:6000});
     await wait(260);
   };
+  if(process.argv.includes('--college')){
+    await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
+      step:20,age:18,seasons:true,publicExam:true,score:99,awakened:true,defeated:true,
+      seen:{award:true,walk:true,lastMeal:'draw',promiseHome:'letters',debate:'fear',place:true,safeRoad:true}
+    }));
+    const local=async(x,z)=>{
+      const room=await p.evaluate(()=>{const r=__game.room.view();return [r.x,r.y]});
+      await spot(room[0]+x,room[1]+z);
+    };
+    const shot=async name=>{
+      await p.evaluate(()=>window.renderShot());
+      if(process.env.SHOTS){
+        await p.evaluate(()=>window.renderShot());
+        await p.screenshot({path:'/tmp/college-'+name+'.jpg'});
+      }
+    };
+    await spot(416.5,193);await tap('Enter');
+    await p.evaluate(()=>window.renderShot());
+    for(let i=0;i<4;i++)await next();
+    await p.locator('#precisionCut input').fill('48',{timeout:6000});
+    await p.tap('#precisionCut button');await p.tap('#precisionCut button');
+    await wait(700);
+    await tap('Inside');
+    await local(2.4,2.24);await tap('Read');await next();await next(1);
+    await local(2.4,5.33);await tap('Study');await next();await next();
+    await local(7,6.86);await tap('Inspect');
+    await next(1);
+    assert.match(await p.locator('#forestScene p').innerText(),/slipped/);
+    await next(2);await next(1);
+    await shot('orrery');
+    const saved=await p.evaluate(()=>Object.values(localStorage).flatMap(raw=>{
+      try{const f=JSON.parse(raw)?.stats?.lostForest;return f?.hall?[f.hall]:[]}
+      catch{return []}
+    }));
+    assert.ok(saved.some(h=>h.pins===1&&h.register==='guard'));
+    await next(0);await next(1);await next(2);await next(2);await next(1);
+    await next();
+    await local(7,2.5);await tap('Read');await shot('oath');await next();await next(1);
+    await local(7,9.28);await tap('Leave');
+    await spot(418.2,196.5);await tap('Sound');await next();await next();
+    await spot(415.4,205.5);await tap('Compare');
+    await p.waitForFunction(()=>{
+      let found=false;
+      __r3.scene.traverse(o=>{if(o.userData.width===1.73)found=true});
+      return found;
+    },null,{timeout:15000});
+    await shot('well');await next();await next(1);
+    await spot(416.6,199.7);await tap('Mark');await shot('echo');await next();await next();
+    await spot(416.5,193);await tap('Report');await next();await next();
+    const f=await p.evaluate(()=>__game.P.stats.lostForest);
+    assert.deepEqual([f.hall.pins,f.hall.oath,f.seen.dispatch,f.college,f.done],[3,'glass','sound',true,true]);
+    assert.deepEqual(errors,[]);
+    console.log('College to city register passed');
+    return;
+  }
   if(process.argv.includes('--exam')){
     const review=process.argv.includes('--review');
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{

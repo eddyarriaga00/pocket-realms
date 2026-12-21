@@ -1,3 +1,4 @@
+import {hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
 import {settle} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
@@ -2814,11 +2815,14 @@ function use(a0) {
     if(keeperOpen||!ROOM.chapter||ROOM.action()?.act!==a.act)return;
     const f=P.stats.lostForest;
     releaseControls();keeperOpen=true;paused=true;sfx('page');
-    forestScene({line:0,age:f.age},()=>{
+    const lesson=ROOM.chapter==='starHall'&&f.hall&&hallScene(f.hall,a.act.find);
+    const page={step:-1,line:0,age:f.age,hall:f.hall};
+    forestScene(page,()=>{
+      if(lesson)f.hall[lesson.id]=page.result||true;
       (f.roomNotes||={})[a.act.find]=true;
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
-      save(true);renderJournal();
-    },()=>{},findScene(a.act,f));
+      save(true);renderJournal();renderQuest();renderUsePrompt();
+    },()=>{if(lesson)save()},lesson||findScene(a.act,f),P.look.avatar);
     return;
   }
   if(a.supper){
@@ -8135,7 +8139,7 @@ function onForestPath(){
 function forestJournal(){
   const f=P.stats.lostForest;
   const current=objective(f);
-  const direction=inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+  const direction=f.hall?'Aetheris · First field class':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
     f.dawn&&f.step>=6&&f.step<=8?'Follow the Arlens from the logging bridge to the settlement road.':
     f.step>=6?'Stay within the ward until you can leave with the Arlens.':
     ROOM.chapter==='keeperHome'&&f.step<2?'Open Tasks for the next step inside the cottage.':
@@ -8147,7 +8151,7 @@ function forestJournal(){
   const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
-  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()?'':'<p>'+direction+'</p>')+'</article>'+
+  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()?'':'<p>'+direction+'</p>')+'</article>'+
     power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
@@ -8784,6 +8788,8 @@ function showForest(){
       }
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
+      if(stop.id==='dispatch'){finishPage();return}
+      if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
       if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
       if(stop.id==='safeRoad'){f.step=9;f.line=0;showForest();return}
       if(f.dawn&&stop.id==='reach'){
@@ -8803,7 +8809,11 @@ function showForest(){
     },stop,P.look.avatar);
     return;
   }
-  forestScene(f,()=>{
+  forestScene(f,finishPage,()=>{
+    if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
+    save();
+  },undefined,P.look.avatar);
+  function finishPage(){
     if(f.campaign&&grave&&(f.step===9||f.step===21)){
       for(const [k,v] of Object.entries(grave.items))if(v)give(k,v,P.x,P.y-10,true);
       grave.gone=true;grave=null;
@@ -8814,7 +8824,11 @@ function showForest(){
     if(f.step===14&&!f.seasons)f.age=16;
     if(f.step===16)f.age=17;
     if(f.step===17)f.age=18;
-    if(f.step===(f.campaign?21:5)){
+    if(f.step===21&&f.publicExam&&!f.hall){
+      f.hall={};
+      qtCache=forestGoal();qtT=0;
+      sfx('bell');
+    }else if(f.step===(f.campaign?21:5)){
       if(f.campaign){
         f.college=true;
         if(f.beforeHour!=null){
@@ -8844,10 +8858,7 @@ function showForest(){
       qtCache=forestGoal();qtT=0;
     }
     releaseControls();paused=overlayOpen();resetTiming();renderQuest();useMoreT=0;renderUsePrompt();save(true);
-  },()=>{
-    if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
-    save();
-  },undefined,P.look.avatar);
+  }
 }
 function forestActionReady(){
   if(childActive())return childReady();
@@ -8856,6 +8867,7 @@ function forestActionReady(){
   if(f.line!=null||f.step===3||f.step===7||sealReady(f)||practice(f)||winterGoal(f))return false;
   const stop=passage(f);
   if(stop)return dist(P,stop)<1.52*T;
+  if(f.hall)return false;
   if(f.dawn&&f.step===1)return false; // The window escape requires the indoor ward.
   if(inWard(f))return dist(P,trail[f.step])<2.15*T;
   const goal=trail[f.step];
@@ -8992,6 +9004,15 @@ const G3 = {
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
+    const hallView=document.getElementById('forestScene')?.dataset.hall;
+    if(hallView&&ROOM.chapter==='starHall'){
+      const room=ROOM.view(),sun=hallView==='aligned';
+      if(hallView==='oath')return {id:'hall-oath',at:{x:room.x+7,y:room.y+1.95},
+        yaw:1.05,dist:3.95,pitch:.47,y:1.08,snap:true};
+      if(sun)return {id:'hall-aligned',at:{x:room.x+7,y:room.y+5.35},
+        yaw:.08,dist:4.65,pitch:.2,y:1.83,snap:true};
+      return {id:'hall-'+hallView,at:{x:P.x/T,y:P.y/T},yaw:0,dist:4.8,pitch:.52,y:1.2,snap:true};
+    }
     {const dialog=document.getElementById('forestScene'),k=dialog?.dataset.shot,cs=dialog?.storyShot||(k&&cineShot(k));if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
       if(cs){const shot=cs.key||k;if(cineKey!==shot){cineKey=shot;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
         const elapsed=cs.key?(SET.calm?0:Math.min(t,6)):t;

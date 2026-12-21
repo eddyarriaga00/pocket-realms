@@ -1,3 +1,4 @@
+import {hallHint} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
@@ -11,6 +12,7 @@ const routes={
   bedside:[[4.26,2.96,-2.3,6,'smooth'],[5.83,2.64,3.14,5,'warm']],
   Leo:[[7.87,3.58,0,4,'stir'],[9.51,3.48,1.57,3,'count'],[9.63,2.18,1.57,6,'smooth']],
   Amelia:[[8.17,6.47,3.14,7,'sort'],[9.63,6.54,0,9,'write'],[10.82,6.54,0,4,'sort']],
+  tutor:[[5,3.1,1.2,6,'sort'],[5,5.34,1.58,5,'warm'],[5,7.29,1.6,4,'sort']],
   ward:[[7.43,2.56,3.14,7,'sort'],[9.35,3.2,0,0],[9.91,4.33,1.57,8,'smooth'],[9.35,3.2,0,0]],
   latch:[[6.25,2.67,0,8,'sort'],[6.25,2.67,0,5,'warm']],
   tea:[[6.52,5.12,-1.57,6,'stir'],[8.56,5,1.57,6,'sort']]
@@ -34,6 +36,7 @@ export function populate(L,f){
       add('Elena','tea');
     }
   }
+  if(L.chapter==='starHall'&&f.hall){h.college=f.hall;add('Sen','tutor');return}
   const duty=[10,11,12,16,17].includes(f.step);
   h.supper=L.chapter==='washHome'&&f.step===9;
   if(L.chapter==='washHome'){
@@ -140,7 +143,7 @@ export function tickHouse(L,dt,x,z){
     if(h.time>=h.next&&!h.mem.thread)say(h,h.people[0],'Stay off the split boards! Come here, quickly.');
     return;
   }
-  if(h.drill)return;
+  if(h.drill||h.college)return;
   if(h.time>=h.next&&h.people.length&&!request(L)){
     // Let the other child answer before the next worker takes a turn.
     if(h.reply){
@@ -197,6 +200,7 @@ function request(L){
 }
 export function houseHint(L){
   const h=L.house;
+  if(h.college)return h.text?[h.speaker,h.text]:hallHint(h.college);
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(h.text)return [h.speaker,h.text];
   if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread)return ['Footsteps below',decisionHint];
@@ -337,6 +341,7 @@ export function interact(L,f,action){
   }
   const name=action.resident,a=h.people.find(p=>p.name===name);
   const again=a.lines++%2,atHome=L.chapter==='washHome';
+  if(h.college){h.focus=a;line(name,hallHint(h.college)[1]);return}
   if(h.family&&name!=='Elias'){
     h.focus=a;line(name,familyLines[name]);return;
   }

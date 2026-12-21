@@ -1,6 +1,6 @@
 import {needsReview} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
-import {makeShelter,makeBucket,makeBench,makePineRoad,makeSupper} from './shelter.js';
+import {makeShelter,makeBucket,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
@@ -1465,7 +1465,10 @@ export async function createR3D(G) {
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
     if (F.tick && (F.tvT = (F.tvT || 0) + dt) > 0.25) { F.tvT = 0; F.tick(t); } // the TVs play
     for (const [x, y, z, c] of F.glows.slice(0, 2)) lightAt(v.x + x, y0 + y, v.y + z, c, 1.8, 5);
-    for (const m of F.spin) m.rotation.y += dt * (L.chapter?(G.gentle?0:.39):2.2); // the club: the disco ball and the decks turn, the floor tiles pulse to the beat, coloured beams sweep
+    for (const m of F.spin) {
+      if(m.userData.bearings&&L.house?.college)m.userData.bearings(L.house.college,dt,G.gentle);
+      else m.rotation.y += dt * (L.chapter?(G.gentle?0:.39):2.2);
+    } // the club: the disco ball and the decks turn, the floor tiles pulse to the beat, coloured beams sweep
     if (F.floorT.length) { const beat = Math.floor(t * 2.2); for(const pulse of F.floorT)pulse(beat);
       for (let q = 0; q < 2; q++) { const a = t * 1.3 + q * Math.PI; lightAt(v.x + 7 + Math.cos(a) * 2.4, y0 + 2.0, v.y + 5.2 + Math.sin(a) * 1.6, q ? '#ff6ad5' : '#5fe0c8', 3.2, 6); } }
   }
@@ -2774,6 +2777,8 @@ export async function createR3D(G) {
   function sceneCast(f){
     if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
     const visit=sceneVisit(f);
+    if(f.hall)return f.seen.echo?examCast.arch:visits[19];
+
     if(visit===13&&f.seen?.safeRoad&&!f.seen.place)return householdYears[f.age-12];
     if(f.publicExam||f.seasons&&f.step===18){
       const m=f.seen;
@@ -2801,7 +2806,7 @@ export async function createR3D(G) {
   api.chapterShot = (f,image,title,index) =>
     chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,sceneCast(f));
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
-  const houseCast={Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
+  const houseCast={Sen:sen,Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
   // back at the red post and never walks through the post or the player.
   /* The red post in the childhood chapters: a plain post with one notch for every year so far, and the cutting of the seventh. */
@@ -2899,7 +2904,7 @@ export async function createR3D(G) {
       scene.add(yard)}
     yard.visible=true;
   }
-  let pineRoad,supperTable,roadLamp;
+  let pineRoad,supperTable,roadLamp,echoTrail;
   const benches=[];
   let refuge=null, bucket=null;
   let wreck=null;
@@ -4183,6 +4188,15 @@ export async function createR3D(G) {
         roadLamp.position.set(x,gy(x*TS,z*TS)+(m.snag ? .47 : .18),z);
       }
     }
+    const showingEcho=city&&!G.indoor&&chapter.hall?.oath&&!chapter.seen.dispatch&&!chapter.away;
+    if(showingEcho&&!echoTrail){
+      echoTrail=makeEchoTrail(gy);
+      borough.add(echoTrail);
+    }
+    if(echoTrail){
+      echoTrail.visible=!!showingEcho;
+      if(showingEcho)echoTrail.userData.update(performance.now()/1000,!!chapter.seen.wellTest,G.gentle);
+    }
     let benchStage=-1;
     if(city&&chapter?.seasons&&!chapter.away&&!supper){
       const m=chapter.seen;
@@ -4439,6 +4453,14 @@ export async function createR3D(G) {
     }
     // Frame the actual prop above the decision panel. Do not write to
     // the orbit rig, so closing the view restores the player's heading.
+    // Cut away the rings when they sit between the indoor camera and the player.
+    if(G.room?.L?.chapter==='starHall'&&roomFx){
+      const dx=look.x-camera.position.x,dz=look.z-camera.position.z;
+      const u=G.room.x+7-camera.position.x,v=G.room.y+5.35-camera.position.z;
+      const k=(u*dx+v*dz)/(dx*dx+dz*dz||1);
+      const clear=storyShot?.id==='hall-aligned'||k<=0||k>=1||Math.hypot(u-k*dx,v-k*dz)>1;
+      for(const ring of roomFx.spin)if(ring.userData.bearings)ring.visible=clear;
+    }
     const inspect=G.inspect;
     if(G.watchman){
       const {x,z}=roadside.iven,y=gy(x*TS,z*TS);

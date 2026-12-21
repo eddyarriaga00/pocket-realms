@@ -1,3 +1,4 @@
+import {hallHint,dialText,turn} from './first-class.js';
 import {examLine} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
@@ -81,6 +82,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.hall&&!f.done)return {...gate,title:'Chapter 3 · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};
   if(f.publicExam&&f.step===20)return {...trail[20],hint:'Walk north with Amelia. Show the porter your letter at the arch.'};
   if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
   if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
@@ -354,8 +356,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.classList.toggle('cine',cine);
     let liveShot=false;
     if(cine){
-      d.storyShot=globalThis.__chapterShot?.(image,title,state.line);
-      const live=liveShot=!!d.storyShot||!!globalThis.__cineShot?.(image,title);
+      d.storyShot=part.indoor?null:globalThis.__chapterShot?.(image,title,state.line);
+      if(part.indoor)d.dataset.hall=part.id;
+      const live=liveShot=!!part.indoor||!!d.storyShot||!!globalThis.__cineShot?.(image,title);
       d.dataset.shot=live?image:'';d.dataset.kb=String(state.line%4);
       d.classList.toggle('live',live);
       document.body.classList.add('cinePage');document.body.classList.toggle('cineLive',live);
@@ -408,8 +411,17 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       title==='This morning · Elias'?'Elias':title;
     el('p').textContent=state.step===2&&state.line===3?
       (state.promise==='light'?'“I know you will,” he says. ':'“You already have,” he says. ')+line:line;
+    if(part.id==='aligned'&&state.hall)el('p').textContent=dialText(state.hall);
     el('footer').replaceChildren();
-    if(part.choices&&state.line===part.lines.length-1){
+    if(part.id==='aligned'&&state.hall&&state.hall.pins!==3){
+      const adjust=delta=>{
+        turn(state.hall,delta);
+        save();
+        globalThis.__lessonSound?.(state.hall.miss?'deny':'bell');
+        draw();
+      };
+      button('Left',()=>adjust(-1));button('Lock',()=>adjust(0));button('Right',()=>adjust(1));
+    }else if(part.choices&&state.line===part.lines.length-1){
       for(const [value,label] of part.choices)button(label,()=>{state.result=value;advance()});
     }else if(state.step===1&&state.line===0&&state.campaign){
       button('Remember his instructions',()=>{state.bell='remember';advance()});

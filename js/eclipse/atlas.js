@@ -30,6 +30,7 @@ function note(id,f){
  if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];
+ if(id==='college'&&f.hall)return ['Aetheris',f.hall.oath?'Bring the field report to Sen outside the arch.':'Choose Inside at the arch. The register is on the north wall.'];
  if(id==='college'&&f.seen?.award)return ['Aetheris','Your scholarship covers tuition, lodging and books. Bring the letter to the porter.'];
  if(id==='font'&&f.seen?.escort)return ['Ward well','Two lights made it back through the arch.'];
  if(id==='arlen'&&f.seen?.fee)return ['Washhouse','Daniel stitched a pocket under the tongue of your left boot. Your exam coins fit where a stone used to catch.'];

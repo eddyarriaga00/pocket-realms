@@ -143,3 +143,29 @@ export function makeSupper(ground){
   table.position.set(415.55,ground(415.55*16,196.5*16),196.5);
   return table;
 }
+
+// Trace the anomalous shadow along the paving. Both pulses use the same
+// curve and geometry. Nothing is allocated by the animation loop.
+export function makeEchoTrail(ground){
+  const g=new T.Group();
+  g.name='The second reading';
+  g.userData.chapterProp=true;
+  const knots=[[414.71,205.66],[415.55,204.7],[416,203.3],[416.82,201.8],
+    [416.36,200.46],[416.58,199.7],[417.6,198.35],[417.35,197.56],[418.75,196.6]];
+  const curve=new T.CatmullRomCurve3(knots.map(([x,z])=>new T.Vector3(x,ground(x*16,z*16)+.115,z)));
+  const stroke=new T.Mesh(new T.TubeGeometry(curve,52,.048,5,false),new T.MeshBasicMaterial({color:0x201930}));
+  const thread=new T.Mesh(new T.TubeGeometry(curve,52,.014,4,false),new T.MeshBasicMaterial({color:0xabfaff}));
+  thread.position.y=.053;g.add(stroke,thread);
+  const bead=new T.Mesh(new T.OctahedronGeometry(.072),new T.MeshBasicMaterial({color:0xfff5ae}));
+  const pair=bead.clone();
+  g.add(bead,pair);
+  g.userData.update=(time,reverse,calm)=>{
+    const t=calm ? .52 : (time*.22)%1;
+    for(let i=0;i<2;i++){
+      const point=i?pair:bead,phase=(1+t-i*.075)%1;
+      curve.getPoint(reverse?phase:1-phase,point.position);
+      point.position.y+=.12;
+    }
+  };
+  return g;
+}

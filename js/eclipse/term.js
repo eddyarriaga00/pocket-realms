@@ -23,7 +23,10 @@ export function termChapters(f){
   return {
     s1:{
       title:'A Name in the Register',
-      offer:(f.dawn?.lessons?.seal
+      offer:f.seen?.dispatch?
+        (f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':'Your shadow crossed the square a minute before you did.')+
+        ' I’m Ilsa. Open your field book with the key. Take three readings from slimes outside the gate. First, where did you learn to keep someone safe?':
+        (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')
         : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':'Elena tells me you saved the crossing. She still walks it every week.')+
         ' I’m Ilsa. That brass key opens your field book. Aetheris wants three readings from the slimes outside the gate. Before you go, write down the first place you learned to keep someone safe. The lamp by the cottage, or the well at the exam?',

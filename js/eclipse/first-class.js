@@ -1,0 +1,75 @@
+// The hall shares the campaign save. Local room positions never leave ROOM.
+const bearings=['north','east','south','west'];
+const rings=['Copper','Silver','Gold'];
+const target=[1,3,2];
+export function dialText(h){
+  const i=h.pins||0;
+  return i===3?'The three rings hold. A white thread runs from the brass sun to the well.':
+    rings[i]+' ring · Facing '+bearings[h.dial||0]+'. '+(h.miss?'The pin slipped. ':'')+
+    'Set it to '+bearings[target[i]]+'. Then lock the pin.';
+}
+export function turn(h,delta){
+  const i=h.pins||0;
+  if(i===3)return;
+  if(delta){
+    h.dial=((h.dial||0)+delta+4)%4;
+    h.miss=false;
+  }else if(h.dial===target[i]){
+    h.pins=i+1;h.dial=0;h.miss=false;
+  }else h.miss=true;
+}
+
+export function hallHint(h){
+  if(!h.register)return ['Chapter 3 · First roll','Read a register on either shelf at the north wall. Walk around the brass sun.'];
+  if(!h.notes)return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
+  if(!h.aligned)return ['Three moving rings','Inspect the orrery in the middle of the hall. Turn each ring to the bearing in your notes.'];
+  if(!h.oath)return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
+  return ['A field test','Leave by the south mat. Take a reading at the school post east of the washhouse.'];
+}
+
+export function hallScene(h,key){
+  const scene=(id,lines,choices,action)=>({id,lines,choices,action,indoor:true});
+  if(key==='starHall:shelf'&&!h.register)return scene('register',[
+    ['study','Chapter 3 · First roll','A hundred names in fresh ink. Your own is squeezed in at the foot of the page. A brass key fits the narrow slot beside it.'],
+    ['study','Examiner Sen','“You can call me Sen now. Your first paper is about the south road. Where does your account begin?”']
+  ],[['child','With the child’s voice'],['guard','With the empty guard post']]);
+  if(key==='starHall:study'&&h.register&&!h.notes)return scene('notes',[
+    ['model','A second account',h.register==='child'?'You write down the two knocks. The student beside you has drawn the same rhythm in the margin, three minutes earlier.':'You mark the empty post. A student slides her map over yours. She saw its shadow move while the post was still empty.'],
+    ['desk','The margin','“Watch the tips.” Three bearings in different inks. Copper east, silver west, gold south. Beneath them the paper is scorched.']
+  ],null,'Copy the bearings');
+  if(key==='starHall:orrery'&&h.notes&&!h.aligned)return scene('aligned',[
+    ['exam','The brass sun',dialText(h)]
+  ],null,'Record the reading');
+  if(key==='starHall:altar'&&h.aligned&&!h.oath)return scene('oath',[
+    ['crossing','The first oath','“A keeper counts the last traveller twice. Once at the crossing and once at home.” There are two empty sockets beneath the words.'],
+    ['study','Examiner Sen','“Your instrument says someone is still outside. You brought that child home yourself. Which do you trust?”']
+  ],[['people','Count everyone again'],['glass','Test the instrument']]);
+}
+
+const field=(id,x,z,verb,title,hint,lines,choices,action)=>({
+  id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
+});
+export function fieldStop(f){
+  if(f.step!==21||!f.hall?.oath)return;
+  const h=f.hall,m=f.seen;
+  if(!m.soundPost)return field('soundPost',418.2,196.5,'Sound','The silent post',
+    'Tap Sound at the red practice post. Listen for a second note.',[
+      ['binding','A familiar groove','The key fits the groove your blade left in the pine. You tap it once. The post answers twice.'],
+      ['model','Your field book',h.oath==='people'?'You count six people in the lane. Seven shadows reach the wall. The extra one points south.':'You cover the glass with your sleeve. The needle still turns. The pull comes from the well.']
+    ],null,'Follow the echo');
+  if(!m.wellTest)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
+    'Go south to the well. Test what moves when the bucket moves.',[
+      ['river','At the well','One shadow lies across the rope. Another slips down the stones. You stop the bucket. The second shadow keeps going.'],
+      ['river','You','The counting cord is taut. A nick in the rim catches your thumb where Leo once held the handle. What will you try?']
+    ],[['slack','Let the rope go slack'],['shade','Cover the reflected sun']]);
+  if(!m.echo)return field('echo',416.6,199.7,'Mark','A mark in the lane',
+    'Bring the key back to the lane. Trace the moving shadow across the paving.',[
+      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack. The line on the stones stayed tight. You sketch its path in chalk.':'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.'],
+      ['study','The second mark','You lay the key across the chalk. Two knocks travel up through the teeth. The sound is coming from below the school.']
+    ],null,'Keep the rubbing');
+  return field('dispatch',416.5,193,'Report','Your first field report',
+    'Meet Sen at the college arch. Choose what to send to Ilsa.',[
+      ['letter','Examiner Sen','“The child is safe. Whatever made that second sound is still down there.” Sen puts the chalk rubbing beside your admission papers.'],
+      ['letter','Examiner Sen','“Ilsa keeps the city register. Take her the key. We have room for one line on the outside of the packet.”']
+    ],[['sound','Two knocks beneath the school'],['line','A shadow without a body']]);
+}

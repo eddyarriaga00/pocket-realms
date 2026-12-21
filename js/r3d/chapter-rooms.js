@@ -454,11 +454,33 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         rod(x,y,z,r,h,c);
       const shapesRing=new T.TorusGeometry(.747,.023,6,40);
       const orbit=new T.Group();orbit.position.set(x,1.94,z);g.add(orbit);spin.push(orbit);
+      const dials=[];
       for(let i=0;i<3;i++){
         const ring=new T.Mesh(shapesRing,new T.MeshBasicMaterial({color:i===1?0x9eeaff:brass}));
-        ring.rotation.set(.59+i*.71,.44*i,.27);orbit.add(ring);
+        const pivot=new T.Group();
+        orbit.add(pivot);pivot.add(ring);
+        ring.rotation.set(.59+i*.71,.44*i,.27);
+        const tip=new T.Mesh(shapes.sphere(.075,10,8),new T.MeshBasicMaterial({color:0xfff5ae}));
+        tip.position.set(0,.747,0);ring.add(tip);tip.visible=false;
+        dials.push({pivot,ring,tip});
       }
       const sun=new T.Mesh(shapes.sphere(.238,18,12),new T.MeshBasicMaterial({color:0xffda71}));
+      orbit.userData.bearings=(h,dt,gentle)=>{
+        const pins=h.pins||0;
+        sun.material.color.setHex(pins===3?0xd4ffff:0xffcd74);
+        for(let i=0;i<3;i++){
+          const {pivot,ring,tip}=dials[i];
+          const active=i===pins,locked=i<pins;
+          const quarter=locked?[1,3,2][i]:active?h.dial||0:0;
+          const offset=-quarter*Math.PI/2-pivot.rotation.z;
+          pivot.rotation.z+=Math.atan2(Math.sin(offset),Math.cos(offset))*(gentle?1:1-Math.exp(-11*dt));
+          ring.rotation.set(.22+i*.18,.16*i,0);
+          ring.scale.setScalar(1.12-.17*i);
+          ring.material.color.setHex(locked?0x6af2d6:active?[0xee935d,0xd7efff,0xffd04c][i]:0x685d78);
+          tip.visible=active||locked;
+          tip.material.color.setHex(active&&h.miss?0xff5347:locked?0x6af2d6:0xfff5ae);
+        }
+      };
       orbit.add(sun);glows.push([x,2.64,z,'#869de1']);
     }else if(id==='wash'){
       for(const s of [-1,1]){

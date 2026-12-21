@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {hallScene,hallHint,turn,dialText} from '../js/eclipse/first-class.js';
+import {chapterLayout} from '../js/eclipse/interiors.js';
+import {populate,tickHouse,houseHint} from '../js/eclipse/household.js';
+import {passage,memories} from '../js/eclipse/passage.js';
+import {termChapters} from '../js/eclipse/term.js';
+import {standing,attend} from '../js/eclipse/college.js';
+
+const clone=f=>JSON.parse(JSON.stringify(f));
+for(const index of [0,1]){
+  let f={campaign:true,edition:1,step:21,age:18,publicExam:true,dawn:{lessons:{seal:1}},seen:{},hall:{}};
+  assert.equal(passage(f),null);
+  assert.equal(hallScene(f.hall,'starHall:altar'),undefined);
+  for(const key of ['shelf','study','orrery','altar']){
+    const room=chapterLayout('starHall',f);
+    populate(room,f);
+    for(let j=0;j<400;j++)tickHouse(room,.05,7,9);
+    assert.equal(room.house.people[0].name,'Sen');
+    assert.deepEqual(houseHint(room),hallHint(f.hall));
+    const act=room.pieces.find(o=>o[0]===key)[5].act;
+    const lesson=hallScene(f.hall,act.find);
+    if(key==='orrery'){
+      turn(f.hall,0);
+      assert.match(dialText(f.hall),/slipped/);
+      for(const delta of [1,0,-1,0,1,1,0]){
+        turn(f.hall,delta);
+        f=clone(f);
+      }
+      assert.equal(f.hall.pins,3);
+      const locked=clone(f.hall);
+      turn(f.hall,-1);
+      assert.deepEqual(f.hall,locked);
+    }
+    f.hall[lesson.id]=lesson.choices?.[index][0]||true;
+    assert.equal(hallScene(f.hall,act.find),undefined);
+    f=clone(f);
+  }
+  for(const id of ['soundPost','wellTest','echo','dispatch']){
+    const stop=passage(f);
+    assert.equal(stop.id,id);
+    for(const line of stop.lines.keys()){
+      assert.deepEqual(passage(clone({...f,line,interlude:true})).lines[line],stop.lines[line]);
+    }
+    f.seen[id]=stop.choices?.[index][0]||true;
+  }
+  assert.match(termChapters(f).s1.offer,index?/shadow/:/knocks/);
+  assert.match(memories(f),index?/shadow without/:/knocks beneath/);
+  assert.equal(passage({...f,done:true}),null);
+  assert.equal(standing(f).n,0);
+  attend(f,'ward',true,1);
+  assert.equal(standing(f).m,10);
+}
+const old={campaign:true,step:21,edition:1,age:18};
+const hall=chapterLayout('starHall',old);
+populate(hall,old);
+assert.equal(hall.house.people.length,0);
+console.log('College choices, saved dials, field report, legacy hall and first-term marks passed');
