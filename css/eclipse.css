@@ -660,3 +660,8 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
 @media (orientation:landscape) and (min-height:521px){#chronicle .ch-art{bottom:22%}}
 @media (prefers-reduced-motion:reduce){#chronicle g,#chronicle .glow,#chronicle .fly,#chronicle .tend{animation:none!important}}
 body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.chronicleOpen #chapCard{visibility:hidden}
+/* the title sizes to its own column, not the screen: on the Duo's wide inner screen the column is narrower than the viewport (3.5.0) */
+#start #landing,#boot{container-type:inline-size}
+#start #landing header h1,#start.eclipse #landing header h1{font-size:clamp(18px,calc((100cqi - var(--sr,0px) - 24px) / 10.4),56px)!important;white-space:nowrap}
+#boot h1{font-size:clamp(18px,calc((100cqi - var(--sr,0px) - 24px) / 10.4),56px)!important;white-space:nowrap}
+@media (orientation:landscape) and (max-height:480px){#start #landing header h1,#start.eclipse #landing header h1,#boot h1{font-size:clamp(18px,calc((100cqi - var(--sr,0px) - 24px) / 10.4),30px)!important}}

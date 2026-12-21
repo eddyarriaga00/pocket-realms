@@ -1758,3 +1758,7 @@ body.r3d #btns #bCrouch.crawl{background:linear-gradient(160deg,#ff9ee4,#ff6ad5)
 @media (orientation: landscape) and (max-height: 500px){#bCrouch{--x:234px;--y:60px}}
 body.driving #bCrouch{visibility:hidden}
 #bCrouch{-webkit-touch-callout:none;touch-action:none}
+
+#bRide{align-content:center;gap:0}#bRide .ic{width:20px;height:20px}#bRide small{font-size:8px;line-height:1;letter-spacing:.04em;margin-top:1px}
+body.r3d #btns #bRide{display:none}
+body.r3d.canRide #btns #bRide{display:grid;place-items:center}

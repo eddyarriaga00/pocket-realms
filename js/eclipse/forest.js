@@ -33,6 +33,8 @@ export function clearingClutter(o){
   if(Math.abs(o.x-440.5*16)<1.85*16&&Math.abs(o.y-224*16)<3.1*16)return true;
   /* the Chapter One card orbits the boy in the south meadow: no trunk may stand between him and the camera */
   if(o.type==='tree'&&Math.hypot(o.x/16-437.5,o.y/16-258.5)<6.5)return true;
+  /* Kasumi's rail east of the cottage: a paddock of grass, no trunks between the mare and the lens */
+  if(o.type==='tree'&&Math.hypot(o.x/16-444.7,o.y/16-205.1)<4.2)return true;
   if(o.x<436*16||o.x>445*16||o.y<198*16||o.y>220*16)return false;
   return forestHit(o.x/16,o.y/16,o.type==='tree'?.48:.22);
 }

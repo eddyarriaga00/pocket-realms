@@ -2777,6 +2777,16 @@ export async function createR3D(G) {
     return markRig={g,rule,notches,thread,knife,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
   let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
   api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
+  /* Kasumi, the bay mare of the childhood: grazing by the rail, or where the boy last got down. She lifts her head when he comes near. */
+  let mare=null,mareHead=0;
+  function mareTick(m,dt,t){
+    if(!m||G.indoor||G.P.riding){if(mare)mare.root.visible=false;return}
+    if(!mare){mare=horse();mare.root.scale.setScalar(.52);scene.add(mare.root);mare.yaw=Math.atan2(G.P.x/TS-m.x,G.P.y/TS-m.y)}
+    const x=m.x,z=m.y,d=Math.hypot(G.P.x/TS-x,G.P.y/TS-z),want=d<4?Math.atan2(G.P.x/TS-x,G.P.y/TS-z)+.9:mare.yaw;
+    mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
+    mareHead+=((d<3.5?0:.55+.45*Math.sin(t*.35))-mareHead)*Math.min(1,dt*2);
+    mare.root.visible=true;mare.root.position.set(x,gy(x*TS,z*TS),z);mare.root.rotation.y=mare.yaw;mare.tick(null,dt,t,0,{low:mareHead});
+  }
   function markTick(c){ const on=!!c&&!c.asElias&&!G.indoor, r=on?markSetup():markRig; if(!r)return;
     r.g.visible=on; r.rule.visible=!on; r.knife.visible=false; if(!on)return;
     const M=c.mark; r.notches.forEach((n,j)=>{ n.visible=j<c.notches; });
@@ -2799,6 +2809,7 @@ export async function createR3D(G) {
   function chapterCast(P,dt,t){
     lampHand=null;
     if(!G.child&&markRig)markTick(null);
+    if(!G.child&&mare)mareTick(null);
     if(!G.child)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
     const f=P.stats.lostForest;
     if(!f?.campaign||f.done||FL!==1)return;
@@ -2816,6 +2827,7 @@ export async function createR3D(G) {
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
       gravesTick(c.graves||0);
       markTick(c);
+      mareTick(c.mare,dt,t);
       return;
     }
     if(G.indoor){
@@ -4272,7 +4284,8 @@ export async function createR3D(G) {
       }
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || G.child?.indoors || cotFill) && !P.car; heroFill.intensity += ((on ? (G.child?.indoors ? 1.9 : cotFill ? 1.4 : String(G.storyCam?.id || '').startsWith('cine-') ? 6.5 : 3.2) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (G.child?.indoors ? 1.9 : 0.85); }
+    if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || G.child?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (G.child?.mare && Math.hypot(G.child.mare.x - G.P.x / TS, G.child.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
+      heroFill.intensity += ((on ? (G.child?.indoors ? 1.9 : cotFill ? 1.4 : String(G.storyCam?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (G.child?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(G.storyCam?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero

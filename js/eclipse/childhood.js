@@ -5,6 +5,7 @@
 const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6]; const STEP=[440.15,203.42];
 // The childhood roams the whole eastern forest, not only the clearing.
 export const CHILD_BOUNDS=[428,132,481,312];
+export const MARE=[444.7,205.1]; /* the hitching rail east of the cottage, where Kasumi grazes */
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
@@ -26,6 +27,22 @@ export const CHILD=[
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
     reply:{tall:['measure','Elias','“You are exactly as tall as you are. Everything that grows has a mark it will not pass. Trees. Men. Magic. I have not found yours yet.” He folds the knife. “Come. The lamp.”'],
       why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Come. The lamp.”']}},
+  /* Before the lamp, the mare. Elias teaches the boy to meet a horse, then lets him ride her down the path and back: from here on the horse answers him. */
+  {cue:'hearth',kind:'walk',mare:1,age:7,hour:.612,elias:[442.5,206.6],eliasTo:[445.6,206.1],to:[443.9,205.6],r:1.7,verb:'Hold out your hand',snd:'rustle',title:'Kasumi',hint:'Kasumi needs bringing in. Elias is by the old bay mare at the rail east of the cottage. Walk up where she can see you.',
+    say:[[2,'From the side, where she can see you. Never from behind. She kicks for a living.']],
+    look:[[445.2,203.6,'The hitching rail','A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point.']],
+    lines:[['mare','Kasumi','The bay mare lifts her head out of the grass. She is older than you and has a white sock on one foot. She came from a carter who could not feed her through a winter. Elias could, just.'],
+      ['mare','Elias','“Flat hand. Let her breathe on you first. That is how a horse learns your name.” Her breath is warm and smells of hay. She decides you are allowed.'],
+      ['mare','Elias','“She knows one call. Whistle and she comes, wherever she is. When she is tired, you walk.” He lifts you onto her back as if you weigh nothing. “Heels down. Hold the mane.”']],
+    choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',
+    reply:{fast:['mare','Elias','“Faster than anything on this road. Which is exactly why you will walk her to the banners and back.”'],
+      mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
+  {cue:'hearth',kind:'seq',ride:1,who:'Elias',unit:'Ride',age:7,hour:.62,elias:[445.6,206.1],verb:'Rein in',snd:'rustle',title:'Ride to the red banners and back',hint:'Push the stick gently to walk Kasumi. The horse button gets you on and off. Ride to the red banners, then back to the rail.',r:1.6,
+    say:[[3,'Gently. She is not a cart. She knows the way better than you.'],[12,'Sit tall. If you look at the ground, that is where she thinks you want to go.']],
+    pts:[[440.6,214.2,'Good. Now turn her. Not with the reins, with your eyes. Look where you want to go and she will follow you there.'],
+      [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
+    lines:[['mare','Elias','“Down you get.” You slide into his hands. He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],
+      ['mare','Elias','“Whenever you need her, call. Not indoors, and not when it is dark under the trees. She is braver than me, but she is not stupid.”']]},
   {cue:'hearth',kind:'walk',age:7,hour:.63,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',hint:'The sun is almost down. Follow Elias south to the wayside lamp where the path meets the old road.',
     say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],
     look:[[443.0,207.6,'The woodpile','Split and stacked to the height of his shoulder, bark side up so the rain runs off. He does one row every morning before you wake. You have never once heard the axe.']],
