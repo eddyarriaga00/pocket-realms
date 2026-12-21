@@ -1749,3 +1749,11 @@ body.driving #bRide{visibility:hidden}
 
 #bSeal b .ic{width:24px;height:24px;display:block}#bBeast .ic,#bMed .ic{width:17px;height:17px}
 body:not(.canSeal) #btns #bSeal,body:not(.canSeal) #btns #bBeast,body:not(.canSeal) #btns #bMed{display:none!important}
+/* crouch: tap to keep low, hold to crawl. Sits left of the horse whistle in portrait, under sprint on landscape phones */
+#bCrouch{--x:172px;--y:154px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;align-content:center;gap:0}
+#bCrouch .ic{width:20px;height:20px}
+#bCrouch small{font-size:8px;line-height:1;letter-spacing:.02em;opacity:.85;margin-top:-1px}
+body.r3d #btns #bCrouch.on{color:#0b1020;background:linear-gradient(160deg,#c9b8ff,#8f7bea);border-color:#fff;box-shadow:0 0 14px rgba(160,140,255,.55)}
+body.r3d #btns #bCrouch.crawl{background:linear-gradient(160deg,#ff9ee4,#ff6ad5)}
+@media (orientation: landscape) and (max-height: 500px){#bCrouch{--x:234px;--y:60px}}
+body.driving #bCrouch{visibility:hidden}

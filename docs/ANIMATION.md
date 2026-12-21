@@ -90,7 +90,6 @@ after any change to posing.
 ## Known gaps
 
 - No hands on the skiff's tiller or the cart. Drivers are hidden inside cars, so the wheel needs none.
-- `Crouch_Fwd_Loop` is unused: nothing in the game sneaks yet.
 - At twelve, the off hand falls a little short of a long gun's fore-end.
 
 ## Look-at, swimming and falls (2.39.0)
@@ -190,3 +189,40 @@ feeds `animate` 12% of the frame time, so every pose holds on the blow.
 - The other tools launch WebKit. Where only Chromium is installed, set
   `BROWSER=chromium` for those that read it, and expect software rendering
   to need much longer timeouts.
+
+## Crouch and crawl (3.3.0)
+
+- **Controls.** Tap Ctrl or the Crouch button to keep low, tap again to
+  stand. Hold either for about 0.4 s to drop to hands and knees; hold again
+  to come back up to a crouch. A jump, roll, blow, cast, mount, swim or
+  death stands you up.
+- **Rules.** Crouched: 52% speed, no sprint, footsteps 1.5x apart, and
+  creatures notice you at 1/1.4 of the range. Crawling: 30% speed, steps
+  1.9x apart, notice range 1/1.8. Both take noise down to the same level as
+  holding Ctrl in the hunt. This follows Elden Ring's crouch, which is
+  quieter and hides you in grass, and the stealth-design trade of speed for
+  being seen and heard
+  ([Game Rant](https://gamerant.com/elden-ring-stealth-system-sneak-crouch),
+  [Fextralife](https://eldenring.wiki.fextralife.com/Stealth),
+  [Crit Points](https://critpoints.net/2016/02/13/slow-stealth-games/)).
+- **Crouch clips.** `Crouch_Idle_Loop` and `Crouch_Fwd_Loop` (Quaternius
+  UAL, CC0). The crouch-walk plays at `speed / 1.15`, clamped to .55-1.7,
+  and runs backwards when you back up. Hip heights in every clip are kept
+  relative to the clip's first frame, which threw away the crouch's drop and
+  left crouching people hovering. The two crouch clips now measure from the
+  standing idle, scaled 1.3x for this rig's longer legs (the armature is
+  z-up, so this is the third value of the hips track).
+- **Crawl (procedural).** No crawl clip exists in the library this rig
+  loads, so `crawlPose` builds it on top of the crouch. The hips go down to
+  thigh height and pitch 1.05 rad forward; the chest, neck and head come
+  back up so he looks ahead. The knees (foot IK, ankle trailing behind) and
+  hands (arm IK, under the shoulders) step as diagonal pairs, right knee
+  with left hand. That is the trot-like pattern of hands-and-knees
+  crawling. Hand stance is longer than knee stance (duty .62 against .5),
+  following human crawling studies
+  ([PMC4321575](https://pmc.ncbi.nlm.nih.gov/articles/PMC4321575),
+  [PMC3378364](https://pmc.ncbi.nlm.nih.gov/articles/PMC3378364),
+  [Frontiers 2015](https://www.frontiersin.org/journals/neurology/articles/10.3389/fneur.2015.00017/full)).
+  Some clips carry no hips or spine track, so the mixer leaves the last
+  frame's values in place. The layer puts back anything still holding what
+  it wrote, so the pitch never piles up.

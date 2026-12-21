@@ -1,5 +1,5 @@
 import {palmLocal} from './grip.js';
-import {fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
+import {reach,plant,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -125,13 +125,16 @@ function template(gb) {
   const bb={}, legK=1.16;
   scene.traverse(o=>{if(o.isBone)bb[bk(o.name)]=o});
   const clips = {};
+  /* Hip heights (the third value: the armature is z-up) are kept relative to the clip's first frame, so a clip that starts crouched would lose its drop.
+     The crouch clips measure height from the standing idle instead. */
+  const idleHips=gb.animations.find(c=>c.name==='Idle_Loop')?.tracks.find(t=>/DEF-hips\.position$/.test(t.name));
   for (const c of gb.animations) {
     const tracks = [];
     for (const tr of c.tracks) {
       const [node, prop] = [tr.name.slice(0, tr.name.lastIndexOf('.')), tr.name.slice(tr.name.lastIndexOf('.') + 1)];
       if (prop === 'quaternion') tracks.push(tr.clone());
-      else if (prop === 'position' && /DEF-hips$/.test(node)) { const k = tr.clone(), v = k.values, r0 = [v[0], v[1], v[2]], h = bb['DEF-hips'].position;
-        for (let i = 0; i < v.length; i += 3) { v[i] = h.x + (v[i] - r0[0]); v[i + 1] = h.y + (v[i + 1] - r0[1]) * legK; v[i + 2] = h.z + (v[i + 2] - r0[2]); } tracks.push(k); }
+      else if (prop === 'position' && /DEF-hips$/.test(node)) { const k = tr.clone(), v = k.values, low = /^Crouch/.test(c.name) && idleHips, r0 = [v[0], v[1], low ? idleHips.values[2] : v[2]], h = bb['DEF-hips'].position, kz = low ? 1.3 * h.z / idleHips.values[2] : 1; /* deeper than the source: these legs are longer (legK) */
+        for (let i = 0; i < v.length; i += 3) { v[i] = h.x + (v[i] - r0[0]); v[i + 1] = h.y + (v[i + 1] - r0[1]) * legK; v[i + 2] = h.z + (v[i + 2] - r0[2]) * kz; } tracks.push(k); }
     }
     clips[c.name] = new T.AnimationClip(c.name, c.duration, tracks);
   }
@@ -868,7 +871,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
 
 const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
 const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop',
-  'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop'];
+  'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop','Crouch_Fwd_Loop'];
 
 // Short fixations between longer periods looking straight ahead. Return
 // to centre before a cut, and keep reduced-motion portraits still.
@@ -878,10 +881,77 @@ function fixation(t,start,hold){
   return k*k*(3-2*k);
 }
 
+// Hands and knees. Infants and adults crawl trot-like: diagonal limbs move as pairs (left hand with right knee),
+// and a hand stays planted about a quarter longer than a knee (Patrick et al. 2009; Righetti et al. 2015). The hips
+// drop to thigh height, the trunk lies along the ground, the spine sways a little with each pair and the head
+// lifts to look ahead. Limb targets are world points, so planted hands and knees hold still while the body passes.
+const _cpole=new T.Vector3(),_cf=new T.Vector3(),_cl=new T.Vector3(),_co=new T.Vector3(),_ct=new T.Vector3(),_cp=new T.Vector3(),_cq=new T.Quaternion(),_cq2=new T.Quaternion(),_cr=new T.Quaternion();
+function crawlPose(ch,dt,sp,st){
+  ch.crawlW=(ch.crawlW||0)+((st.crawl?1:0)-(ch.crawlW||0))*(1-Math.exp(-dt*7));
+  const B=ch.bones,hips=B['DEF-hips'];
+  /* Some clips carry no track for the hips or spine, so the mixer leaves last frame's value in place. Anything still
+     holding what this layer wrote is put back first, or the pitch would pile up frame on frame. */
+  const M=ch.crawlMem||(ch.crawlMem={});
+  for(const n of CRAWL_BONES){const b=B[n],m=M[n];if(!b||!m)continue;
+    if(b.quaternion.equals(m.wq))b.quaternion.copy(m.q);if(n==='DEF-hips'&&b.position.equals(m.wp))b.position.copy(m.p);}
+  if(ch.crawlW<.002){ch.crawlW=0;ch.crawlMem=null;return}
+  for(const n of CRAWL_BONES){const b=B[n];if(!b)continue;const m=M[n]||(M[n]={q:new T.Quaternion(),wq:new T.Quaternion(),p:new T.Vector3(),wp:new T.Vector3()});m.q.copy(b.quaternion);m.p.copy(b.position);}
+  const w=ch.crawlW*ch.crawlW*(3-2*ch.crawlW);
+  if(!hips)return;
+  ch.root.updateWorldMatrix(true,true);
+  const q=ch.root.getWorldQuaternion(_cq2);
+  ch.root.getWorldPosition(_co);
+  const ground=_co.y;
+  _cf.set(0,0,1).applyQuaternion(q);_cl.set(1,0,0).applyQuaternion(q);
+  const len=(a,b)=>{const A=B[a],C=B[b];return A&&C?A.getWorldPosition(_ct).distanceTo(C.getWorldPosition(_cp)):0};
+  const thigh=ch.crawlLen?.[0]||len('DEF-thighL','DEF-shinL'),shin=ch.crawlLen?.[1]||len('DEF-shinL','DEF-footL'),
+        arm=ch.crawlLen?.[2]||len('DEF-upper_armL','DEF-forearmL')+len('DEF-forearmL','DEF-handL');
+  ch.crawlLen||=[thigh,shin,arm];
+  /* the cycle runs with distance covered: about a third of a body length per diagonal pair */
+  const cyc=(ch.crawlPhase||0)+dt*Math.min(1.6,sp*.75);ch.crawlPhase=cyc%1;
+  const phase=st.gentle?0:ch.crawlPhase,moving=Math.min(1,sp/.4);
+  /* hips: down to the knees' height, pitched forward until the back lies level */
+  hips.getWorldPosition(_ct);
+  _cp.set(_co.x,ground+thigh*.98+.03,_co.z).addScaledVector(_cf,-.06);
+  _ct.lerp(_cp,w);
+  hips.parent.worldToLocal(_ct);hips.position.copy(_ct);
+  const sway=moving*.07*Math.sin(2*Math.PI*phase);
+  _cr.setFromAxisAngle(_cl,1.05*w); /* about the actor-left axis: positive tips the chest forward */
+  hips.getWorldQuaternion(_cq).premultiply(_cr);
+  _cr.setFromAxisAngle(_up,sway*w);_cq.premultiply(_cr);
+  hips.parent.getWorldQuaternion(_q1).invert().multiply(_cq);hips.quaternion.copy(_q1);
+  hips.updateWorldMatrix(false,true);
+  /* the chest comes back up a little and the head looks ahead */
+  for(const [n,a] of [['DEF-spine002',-.1],['DEF-spine003',-.12],['DEF-neck',-.62],['DEF-head',-.5]]){
+    const b=B[n];if(!b)continue;
+    _cr.setFromAxisAngle(_cl.set(1,0,0).applyQuaternion(ch.root.getWorldQuaternion(_q2)),a*w);
+    b.getWorldQuaternion(_cq).premultiply(_cr);b.parent.getWorldQuaternion(_q1).invert().multiply(_cq);b.quaternion.copy(_q1);b.updateWorldMatrix(false,true);
+  }
+  _cl.set(1,0,0).applyQuaternion(q);
+  const stride=.22*moving;
+  /* one limb: stance slides from +s/2 to -s/2 (planted while the body passes), swing returns it in the air */
+  const limb=(off,duty)=>{const u=((phase+off)%1+1)%1;if(u<duty)return [stride*(.5-u/duty),0];const v=(u-duty)/(1-duty);return [stride*(v-.5),Math.sin(Math.PI*v)];};
+  for(const side of ['L','R']){
+    const sgn=side==='L'?1:-1;
+    /* knees: right knee with the left hand. The ankle trails behind the knee, toes on the ground */
+    const [kz,ky]=limb(side==='R'?0:.5,.5);
+    _ct.copy(_co).addScaledVector(_cl,sgn*.11).addScaledVector(_cf,kz-.06-shin*.95);_ct.y=ground+.07+ky*.07;
+    plant(ch,side,_ct,w,_cpole.copy(_cf).addScaledVector(_up,-1.2).normalize());
+    /* hands: under the shoulders, a little wide, palms flat */
+    const [hz,hy]=limb(side==='L'?0:.5,.62);
+    B['DEF-upper_arm'+side]?.getWorldPosition(_cp);
+    _ct.set(_cp.x,ground+.05+hy*.09,_cp.z).addScaledVector(_cl,sgn*.05).addScaledVector(_cf,.05+hz);
+    reach(ch,side,_ct,w,_cpole.copy(_cf).multiplyScalar(-1).addScaledVector(_cl,sgn*.6).normalize());
+    fist(ch,side,.15*w,.1*w);
+  }
+  for(const n of CRAWL_BONES){const b=B[n];if(b){M[n].wq.copy(b.quaternion);M[n].wp.copy(b.position);}}
+}
+const CRAWL_BONES=['DEF-hips','DEF-spine002','DEF-spine003','DEF-neck','DEF-head'];
+
 // pick the clips for a state and blend towards them. state: { speed (world units / s), air, crouch, talk, dance }
 /* The ground speed of each stride played at its own pace, in the units of `state.speed` (0.8 of a metre of rig per
    second). Measured from the clips by tools/footing.cjs: the speed of a foot as it passes under the hips. */
-const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8};
+const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8},CROUCH_PACE=1.15;
 export function animate(ch, dt, st = {}) {
   // At most two ground clips contribute to a pose. Keep the blend local
   // without allocating a differently shaped target object for every actor.
@@ -916,7 +986,9 @@ export function animate(ch, dt, st = {}) {
   let base='Idle_Loop', next=null, blend=0, jumpWeight=0;
   if (st.swim || st.down || st.aerial) base='Idle_Loop';
   else if (st.cast) base='Spell_Simple_Shoot';
-  else if (st.crouch) base='Crouch_Idle_Loop';
+  /* crouched: the low idle, and the crouch-walk clip mixed in with speed. A crawl starts from the same low pose
+     and crawlPose below takes the limbs onto hands and knees */
+  else if (st.crouch || st.crawl) { base='Crouch_Idle_Loop'; if (sp > .15 && !st.crawl) { next='Crouch_Fwd_Loop'; blend=Math.min(1,sp/.6); } }
   else if (st.dance) base='Dance_Loop';
   else if (sp < .25) { if (st.talk) base='Idle_Talking_Loop'; }
   /* Each gait covers the ground at its own pace (GAIT, below). Below a full walk the idle pose shortens the step,
@@ -979,6 +1051,7 @@ export function animate(ch, dt, st = {}) {
     if (sprint) { sprint.time=phase*sd; sprint.timeScale=rate*sd*way; }
     ch.stridePhase=(phase+dt*rate*way+1)%1;
   }
+  { const cw=ch.acts.Crouch_Fwd_Loop; if (cw && (ch.w.Crouch_Fwd_Loop||0) > .001) cw.timeScale=(st.back?-1:1)*Math.max(.55,Math.min(1.7,sp/CROUCH_PACE)); }
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
   const head=ch.bones['DEF-head'];
   if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);
@@ -995,6 +1068,7 @@ export function animate(ch, dt, st = {}) {
     spine.rotateX(.17+.025*shift);
     spine.rotateZ(.072+.043*shift);
   }else if(ch.beforeBrace)ch.beforeBrace=null;
+  crawlPose(ch,dt,sp,st);
   if(head) {
     (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
     const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.punchT>0);

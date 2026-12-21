@@ -559,7 +559,7 @@ function walk(dx, dy, dt) {
   if (P.pk && PK.walk(dx, dy, dt, 64)) return;
   swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { const sk = P.swim ? 0.6 : SIGHT.on ? 0.55 : 1; walkIn(dx * sk, dy * sk, dt); } finally { swimPass = false; }
 }
-function stepInterval() { return 0.28 / (1 + 0.35 * (P.sprintK || 0)); }
+function stepInterval() { return 0.28 / (1 + 0.35 * (P.sprintK || 0)) * (P.stance === 'crawl' ? 1.9 : P.stance ? 1.5 : 1); }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
@@ -676,13 +676,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
   if (e.code === 'KeyZ' && started) equip('fist', true);
+  if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && started && !paused) stanceDown();
   if (e.code === 'KeyY' && started) reload();
   if (e.code === 'KeyV' && started) SIGHT.held = true;
   if (e.code === 'KeyR' && !buildOn && P.car) { nextStation(); return; }
   if (e.code === 'KeyR' && !buildOn) { if (PK.flying || ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car && !P.riding)) skyDragon(); else ride(); return; }
   if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyV') SIGHT.held = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyV') SIGHT.held = false; if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && stanceHold) stanceUp(); });
 // controllers (standard mapping): left stick or d-pad moves (push it to the rim to sprint), right stick looks, A attack, B dash (hold to sprint),
 // X use, Y storm, LB/RB/LT the three art slots, RT tonic, Back map, Start menu, left-stick click ride, right-stick click wave at the nearest wanderer
 const PAD_KEYS = ['Space', 'ShiftLeft', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'KeyM', 'KeyB', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -734,6 +735,15 @@ function sprintWant(dt, mag) {
   return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35 || sprintLock);
 }
 let sprintLock = false, sprintIdle = 0;
+/* Stance: '' standing, 'crouch' (quieter, slower, harder to notice) or 'crawl' on hands and knees (slower still,
+   quieter still). A tap of Ctrl or the button crouches and stands; holding either crawls. */
+function stanceBlocked() { return P.car || P.riding || P.pk || SKATE.on || P.swim || P.dead || BUS.riding || CAB.riding || MONO.riding; }
+function setStance(s = '') { if (s && stanceBlocked()) s = ''; if ((P.stance || '') === s) return; P.stance = s; if (s && sprintLock) setSprint(false);
+  const b = $('#bCrouch'); if (b) { b.classList.toggle('on', !!s); b.classList.toggle('crawl', s === 'crawl'); b.setAttribute('aria-pressed', String(!!s)); b.querySelector('small').textContent = s === 'crawl' ? 'Crawl' : s ? 'Low' : 'Crouch'; }
+  document.body.classList.toggle('crouched', !!s); }
+let stanceHold = 0, stanceLong = false;
+function stanceDown() { clearTimeout(stanceHold); stanceLong = false; stanceHold = setTimeout(() => { stanceLong = true; setStance(P.stance === 'crawl' ? 'crouch' : 'crawl'); buzz(10); }, 420); }
+function stanceUp() { clearTimeout(stanceHold); stanceHold = 0; if (!stanceLong) setStance(P.stance ? '' : 'crouch'); stanceLong = true; }
 function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
@@ -840,7 +850,8 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 $('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
-tap('#bRide', () => ride()); { const b = $('#bSeal'); let tm = 0, long = false; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; tm = setTimeout(() => { long = true; sealNext(); buzz(14); }, 330); }); b.addEventListener('pointerup', () => { clearTimeout(tm); if (!long) castSeal(); }); b.addEventListener('pointercancel', () => clearTimeout(tm)); b.addEventListener('contextmenu', e => e.preventDefault()); } tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJump', () => jump()); tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
+tap('#bRide', () => ride()); { const b = $('#bSeal'); let tm = 0, long = false; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; tm = setTimeout(() => { long = true; sealNext(); buzz(14); }, 330); }); b.addEventListener('pointerup', () => { clearTimeout(tm); if (!long) castSeal(); }); b.addEventListener('pointercancel', () => clearTimeout(tm)); b.addEventListener('contextmenu', e => e.preventDefault()); } tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJump', () => jump()); { const b = $('#bCrouch'); if (b) { b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="5" r="2"/><path d="M13 8.5 8.5 12l3 2.5-1 5.5"/><path d="M8.5 12 6 16.5h4.5"/><path d="M13 8.5l3.5 3.5H20"/></svg><small>Crouch</small>';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); stanceDown(); }); b.addEventListener('pointerup', () => { if (stanceHold) stanceUp(); }); b.addEventListener('pointercancel', () => { clearTimeout(stanceHold); stanceHold = 0; }); b.addEventListener('contextmenu', e => e.preventDefault()); } } tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
@@ -5497,7 +5508,7 @@ function updateEnemies(dt) {
     if (e.stun > 0) { e.stun -= dt; continue; } // reeling from a broken shield
     if (e.stag > 0) { e.stag -= dt; continue; } // staggered: poise broken, wide open
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
-    let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= 1 + fogK() * 0.6; // in fog they notice you later
+    let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= (1 + fogK() * 0.6) * (P.stance === 'crawl' ? 1.8 : P.stance ? 1.4 : 1); // in fog, or kept low, they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if (GREAT[e.kind]) { greatAI(e, dt, tgt === P ? P : null, tgt === P ? td : 1e9); continue; }
     if (e.kind === 'slime') {
@@ -5759,10 +5770,12 @@ function update(dt) {
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
     // sprint (full tilt, or Shift / B held): a quarter faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
-    const run = !grief && !P.riding && !buildOn && P.atkT <= 0 && !fight && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
+    if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
+    const run = !grief && !P.riding && !buildOn && P.atkT <= 0 && !fight && !P.stance && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
     if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
     P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 4 : -dt * 6), 0, 1);
     let sp = 64 * (P.riding ? 1.65 : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
+    if (P.stance) sp *= P.stance === 'crawl' ? 0.3 : 0.52;
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
     if (SKATE.on) { const o = SKATE.move(dt, ix, iy, mag); if (o) { ix = o[0]; iy = o[1]; sp = o[2]; P.vx = ix; P.vy = iy; P.moving = sp > 4; P.sprintK = 0; } } // on the board: momentum, carving, coasting
@@ -8398,7 +8411,7 @@ function childTick(dt){
     }else
     if(g){const d=dist(P,g);if(CH.bugT>(d<4*T?.7:1.25)){CH.bugT=0;if(d<15*T&&!((CH.alert||0)>.35)){sfx('cricket');rings.push({x:g.x,y:g.y,life:.5,max:.5,r:7,col:'#b9e6a0'})}}
       /* it listens: the faster you move inside its hearing, the sooner it goes quiet and then jumps. A soft step never alarms it. */
-      const hear=3.4*T,noise=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.dashT>0?3:1)*(keys.ControlLeft||keys.KeyC?.4:1):0,tired=(CH.fled||0)>=3;
+      const hear=3.4*T,noise=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.dashT>0?3:1)*(keys.ControlLeft||keys.KeyC||P.stance?.4:1):0,tired=(CH.fled||0)>=3;
       CH.alert=clamp((CH.alert||0)+dt*(d<hear&&noise>.45&&!tired?(noise-.3)*2.2*(1-.5*d/hear):-.4),0,1);
       if(CH.alert>.35&&!CH.hush){CH.hush=1;chat('','It has gone quiet. It hears you. Ease off the stick and walk softly.','sys')}
       const fast=CH.alert>=1;
@@ -8461,7 +8474,7 @@ function childTick(dt){
     /* it hunts by ear: a bell or a crying child brings it fast, running feet bring it a little faster than they run,
        soft steps it can barely follow, and a man standing still it cannot find at all */
     if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;
-    const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0)):0,crying=CH.cry&&!(CH.hush>0);
+    const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.stance?.45:1):0,crying=CH.cry&&!(CH.hush>0);
     const hv=CH.decoy?5.4:crying?((CH.cryLag-=dt)>0?0:Math.max(2,CH.psp*1.45)):nz>.5?Math.max(1.1,CH.psp*(.97+.2*clamp((hd/T-2.6)/4,0,1))):nz>.05?.55:.25; /* a man carrying a child is slow, so it is measured against his own pace: it surges when far behind and only just fails to close on his heels (a trunk in the way, or a crying child, is what gets him caught); soft steps it nearly loses */h.listen=CH.decoy||(crying&&CH.cryLag>0)||(!crying&&nz<=.05)?1:0; /* the first ring stops it dead: it turns its head, and then it comes */
     if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
     CH.hv=hv;const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
