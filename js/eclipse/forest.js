@@ -1,3 +1,4 @@
+import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
 import {heroIcon,ages} from './growth.js';
 import {childGoal} from './childhood.js';
@@ -236,6 +237,16 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     b.textContent=label;b.onclick=fn;el('footer').append(b);
   }
   function advance(){
+    const lesson = state.dawn && state.line === part.lines.length - 1 &&
+      (part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
+    if (!lesson) return nextPage();
+    if (d.querySelector('#precisionCut')) return;
+    practiceCut(d, lesson, tries => {
+      (state.dawn.lessons ??= {})[lesson] = tries;
+      nextPage();
+    }, globalThis.__lessonSound);
+  }
+  function nextPage(){
     if(++state.line<part.lines.length){save();draw();return;}
     delete state.line;
     document.body.classList.remove('cinePage','cineLive');
@@ -243,6 +254,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   }
   function draw(){
     let [image,title,line]=part.lines[state.line];
+    if(state.dawn && state.step===21 && state.line===3)
+      line='The porter lays a brass key across a sealed envelope. “First lesson. Open it without leaving a mark on the key.”';
     if(part.id==='measure'&&state.line===part.lines.length-1)d.dataset.inspect='notch';
     if(part.id==='waymark')d.dataset.inspect=state.line?'waymarkBack':'waymark';
     if(state.step===0&&part===trail[0]){
@@ -307,13 +320,24 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(state.step===18&&state.line===2)line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
     if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
     if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
+    if(state.dawn?.lessons?.pear && state.step===15 && state.line===1){
+      line=state.dawn.lessons.pear===1
+        ? '“Daniel still has that curl of pear skin in his toolbox. Try it on the ribbon. Leave the blue knot for me.”'
+        : '“Feel this groove? Daniel turned your old bench into a practice post. Cut the red ribbon. Leave me the blue knot.”';
+    }
+    if(state.dawn?.lessons?.knot && state.step===20 && state.line===1){
+      line=state.dawn.lessons.knot===1
+        ? '“One stroke. Where did you learn that?” Across the yard, Amelia is unwinding a blue cord from her wrist.'
+        : '“You pulled back before the blade reached the cart. Who taught you to stop?” You remember Amelia patiently tying another knot.';
+    }
     /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
        camera goes there; elsewhere the painting itself drifts and cuts. */
     const cine=!closeup&&!d.classList.contains('openingPlate');
     d.classList.toggle('cine',cine);
     let liveShot=false;
     if(cine){
-      const live=liveShot=!!globalThis.__cineShot?.(image,title);
+      d.storyShot=globalThis.__chapterShot?.(image,title,state.line);
+      const live=liveShot=!!d.storyShot||!!globalThis.__cineShot?.(image,title);
       d.dataset.shot=live?image:'';d.dataset.kb=String(state.line%4);
       d.classList.toggle('live',live);
       document.body.classList.add('cinePage');document.body.classList.toggle('cineLive',live);
@@ -387,7 +411,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      button(state.line===part.lines.length-1?action:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
+      const prompt=state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;
+      button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);

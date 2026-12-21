@@ -1,0 +1,36 @@
+// Objectives advance before the dialogue opens. Keep the cast of the place
+// the player actually reached until the conversation ends.
+export function sceneVisit(f) {
+  return f.dawn && f.line != null && !f.interlude && f.step >= 10 ? f.step - 1 : f.step;
+}
+
+// Evaluated once on page entry. Distances are in world tiles.
+export function chapterShot(f, image, title, index, x, z, cast) {
+  const key = [f.step, image, index, title].join('/');
+  const reverse = index % 2 ? -1 : 1;
+  const frame = (u, v, yaw, dist, pitch, y) => ({
+    key, at: {x:u,y:v}, yaw, dist, pitch, y,
+    orbit: .012 * reverse, push: .024
+  });
+  const speaking = title.includes('Examiner Sen') ? 'Sen' : title.split(' ')[0];
+  const actor = cast?.find(([a]) => a.name === speaking);
+  if (actor && !(actor[0].name === 'Elias' && (f.household?.escape || f.seen?.farewell))) {
+    const [person, u, v] = actor;
+    if (Math.hypot(x-u,z-v) < 5) {
+      const shot = frame(u,v,Math.atan2(x-u,z-v)+.55*reverse,2.55,.09,person.height*1.06);
+      shot.speaker = person.name;
+      return shot;
+    }
+  }
+  if (image === 'academy' && f.step >= 18) return frame(416.5,191.6,.15,6.3,.12,2);
+  if (image === 'breach' && f.step === 2) return frame(440.5,202,.25,5.7,.28,1.25);
+  if (image === 'measure' && f.step === 1) return frame(441.9,206,-.35,3,.13,1);
+  if (image === 'bank' && f.step === 0) return frame(x,z,.25,4.2,.95,.48);
+  if (image === 'breach' && f.step === 0) return frame(x,z,2.58,2.25,.16,.51);
+  if (image === 'knot' || image === 'slash') return frame(x,z,-2.35,2.1,.22,.82);
+  if (image === 'siblings' && f.step === 21) return frame(416.8,193,.13,5.4,.32,1);
+  if (image === 'door' && f.step === 21) return frame(x,z,2.45,2.45,.1,1.22);
+  const wide = index === 0 && title !== 'You';
+  return wide ? frame(x,z,.44,4.75,.31,1) :
+    frame(x,z,reverse*2.54,2.85,.14,f.age < 15 ? .92 : 1.17);
+}

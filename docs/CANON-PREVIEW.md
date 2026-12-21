@@ -20,3 +20,11 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 - Stage the whole household at the cottage. Test grips, routines and safe entry before adding the four breach responses, trust consequences, the anchor and the scar.
 - Count survivors and relocate. Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
 - Gate the seasons of Chapter 2 on player actions and earn admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
+
+## Interactive cuts and camera work
+
+The preview now uses the outdoor 3D world for narrative dialogue, with a camera selected when the page opens. The cast stays at the objective the player reached during settlement and college dialogue. The illustrated Chronicle, indoor stills, portraits, and special object inspections are separate systems. Some shots still frame the protagonist while the text describes an event. These need dedicated blocking, props and action.
+
+Three precision lessons use the same gesture. Drag across the subject or change the depth control, then commit the cut. The first winter uses a pear, Amelia uses a binding at the practice post, and the porter asks for the paper seal at the gate. Each lesson allows retries. The attempt counts in `lostForest.dawn.lessons` affect later dialogue. Preserve these when the chapter transitions move.
+
+Run `node tools/precision.cjs` and `node tools/duo-scenes.cjs` in WebKit and again with CHROMIUM pointing to the installed executable. The server should serve the repository root on port 8175. The Chromium-only `tools/shot-check.cjs` captures the two waking shots while limiting redraws for software GPUs.

@@ -1,3 +1,4 @@
+import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
 import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
@@ -2744,6 +2745,8 @@ export async function createR3D(G) {
     17:[[sen,415.6,193],[daniel,414.5,195.8]],18:[[leo,415.5,206]],19:[[sen,418.3,195.4]],
     20:[[sen,416.5,192.6],[amelia,415,193.2],[daniel,418,193.2],[elena,419,193.2]]
   };
+  api.chapterShot = (f,image,title,index) =>
+    chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,visits[sceneVisit(f)]);
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
   const houseCast={Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
@@ -2907,13 +2910,15 @@ export async function createR3D(G) {
       }
       return;
     }
-    const cast=visits[f.step];
+    const visit=sceneVisit(f);
+    const cast=visits[visit];
+    const directed=f.dawn&&f.line!=null?document.getElementById('forestScene')?.storyShot?.speaker:null;
     if(walkingChapter!==f){walkingChapter=f;keeperZ=202.2}
     // Give the closest family member the floor while the others listen.
     let speaker=null, nearest=2.5*2.5;
     if(cast&&!G.gentle)for(const [actor,u,v] of cast){
       const d=(P.x/TS-u)**2+(P.y/TS-v)**2;
-      if(d<nearest){nearest=d;speaker=actor;}
+      if(directed ? actor.name===directed : d<nearest){nearest=d;speaker=actor;}
     }
     if(cast)for(const [actor,u,v] of cast){
       // A player who climbed out left Elias behind at the seal.
@@ -2949,7 +2954,7 @@ export async function createR3D(G) {
           idleYaw:Math.atan2(P.x-x,P.y-y),crouch:scout,listening:!scout});
       }
     }
-    const group=walkingWith[f.step];
+    const group=visit===f.step&&walkingWith[f.step];
     if(!group)return;
     for(const [i,actor] of group.entries()){
       // Keep the splinted leg supported and give the hero a clear approach

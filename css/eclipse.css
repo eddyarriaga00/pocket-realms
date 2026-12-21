@@ -719,3 +719,54 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 @media(prefers-reduced-motion:reduce){
   .fm .crossing,.fm .crossing *{transition:none!important}
 }
+
+/* Precision lessons leave the live scene visible around the work surface. */
+#precisionCut {
+  box-sizing:border-box; width:min(92vw,410px); max-height:90dvh; overflow:auto;
+  padding:clamp(14px,4vw,24px); margin:auto; color:#f7f1dd; text-align:center;
+  border:1px solid #ba9660; border-radius:16px; background:radial-gradient(ellipse at 50% 33%,#30424a,#101623 68%);
+  font:18px/1.28 'EB Garamond',Georgia,serif;
+}
+#precisionCut::backdrop {background:#040715ac}
+#precisionCut small {font:12px Cinzel,serif;letter-spacing:.15em;color:#f0c686}
+#precisionCut h2 {font:600 21px Cinzel,serif;margin:4px 0}
+#precisionCut svg {display:block;width:100%;max-height:30dvh;overflow:hidden}
+#precisionCut p {min-height:3.9em;margin:5px 0}
+#precisionCut label {display:block;font-size:16px}
+#precisionCut input {display:block;width:100%;height:46px;margin:0;accent-color:#f0c686;touch-action:none}
+#precisionCut button {width:100%;min-height:48px;background:#242c3b;color:#fff;border:1px solid #958563;border-radius:9px;font:600 15px Cinzel,serif}
+#precisionCut.aligned button {background:#15443e;border-color:#95e7c2}
+#precisionCut.clean .edge {transform:translateX(100%);transition:transform .35s ease-out}
+#precisionCut.clean .subject {animation:cutLift .45s ease-out}
+@keyframes cutLift {50%{transform:translate(60px,-8px)}}
+@media(max-height:490px) and (orientation:landscape){
+  #precisionCut[open] {display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;width:min(94vw,720px);padding:12px}
+  #precisionCut svg {max-height:43dvh}
+}
+@media(prefers-reduced-motion:reduce){
+  #precisionCut.clean .edge {transition:none}
+  #precisionCut.clean .subject {animation:none}
+}
+#precisionCut input[type=range] {
+  appearance:none; -webkit-appearance:none; padding:0; border:0; box-shadow:none;
+  background:linear-gradient(#ad9262,#ad9262) no-repeat center/100% 2px;
+}
+#precisionCut input[type=range]::-webkit-slider-thumb {
+  width:24px; height:24px; border:2px solid #e9ca8e; border-radius:50%;
+  background:radial-gradient(#fff6d9 22%,#263d45 25%); box-shadow:0 0 10px #0008;
+}
+#precisionCut input[type=range]::-moz-range-thumb {
+  width:22px; height:22px; border-radius:50%; border:2px solid #e9ca8e;
+  background:radial-gradient(#fff6d9 22%,#263d45 25%);
+}
+#precisionCut svg {touch-action:none;cursor:crosshair}
+#precisionCut.clean svg {cursor:default}
+#precisionCut.clean .edge {opacity:0;transition:opacity .26s}
+#precisionCut.clean .release {transform:translateY(29px) rotate(18deg);transform-origin:center;transition:transform .5s ease-in}
+#precisionCut.clean .key {transform:translate(6px,-39px);transition:transform .6s ease-out}
+#precisionCut.clean .target {opacity:0}
+#forestScene.cine #precisionCut h2 {font-size:17px!important;letter-spacing:.08em;margin:5px 0!important;color:#fff2d8}
+#forestScene.cine #precisionCut p {font-size:18px!important;line-height:1.25!important}
+@media(prefers-reduced-motion:reduce){
+  #precisionCut.clean :is(.key,.release,.edge) {transition:none}
+}

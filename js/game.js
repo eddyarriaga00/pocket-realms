@@ -8230,7 +8230,11 @@ function forestAsk(stop,done){
     const after={id:'pear',action:'Three winters later',lines:[
       ['study',page.result==='healing'?'Healing and anatomy':'Loads and bridges',page.result==='healing'?'A healer has to get blood to the fingers. Closing the wound is only half the answer.':'The bridge broke because you counted the weight of the snow and forgot the weight of the men coming to clear it.'],
       ['slash','The first winter','You teach yourself to stop a cut at a chosen depth. Your first success is a pear, sliced through the skin without spilling a drop of juice.']]};
-    forestScene({step:-1,line:0,age:f.age},()=>done(page.result),()=>{},after,P.look.avatar);
+    if(f.dawn){
+      after.action='Try the cut';
+      after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. Tomorrow you’ll have to tell Daniel. Tonight there’s one pear left.';
+    }
+    forestScene({step:-1,line:0,age:f.age,dawn:f.dawn},()=>done(page.result),()=>{},after,P.look.avatar);
   },()=>{},stop,P.look.avatar);
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
@@ -8282,6 +8286,12 @@ function cineShot(k,who){
   if(!s||Math.hypot(s.at.x-hx,s.at.y-hy)>46)return null;
   return s;
 }
+globalThis.__lessonSound=sfx;
+globalThis.__chapterShot=(image,title,index)=>{
+  const f=P.stats.lostForest;
+  if(!r3||!f?.dawn||ROOM.inside||!onForestPath())return null;
+  return r3.chapterShot(f,image,title,index);
+};
 globalThis.__cineShot=(k,who)=>!!cineShot(k,who);
 function childIndoors(on){
   if(on){
@@ -8953,9 +8963,10 @@ const G3 = {
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
-    {const k=document.getElementById('forestScene')?.dataset.shot,cs=k&&cineShot(k);if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
-      if(cs){if(cineKey!==k){cineKey=k;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
-        return {id:'cine-'+k,at:cs.at,yaw:cs.yaw+(cs.orbit??.01)*t,dist:cs.dist-(cs.push||.03)*t,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in?1:0}}
+    {const dialog=document.getElementById('forestScene'),k=dialog?.dataset.shot,cs=dialog?.storyShot||(k&&cineShot(k));if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
+      if(cs){const shot=cs.key||k;if(cineKey!==shot){cineKey=shot;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
+        const elapsed=cs.key?(SET.calm?0:Math.min(t,6)):t;
+        return {id:'cine-'+shot,at:cs.at,seek:!!cs.key,gnd:!!cs.key,yaw:cs.yaw+(cs.orbit??.01)*elapsed,dist:cs.dist-(cs.push||.03)*elapsed,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in?1:0}}
       else cineKey=''}
     if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};
     if(!childActive()||!CH.live)return null;
