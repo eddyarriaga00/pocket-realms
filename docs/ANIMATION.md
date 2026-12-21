@@ -226,3 +226,20 @@ feeds `animate` 12% of the frame time, so every pose holds on the blow.
   Some clips carry no hips or spine track, so the mixer leaves the last
   frame's values in place. The layer puts back anything still holding what
   it wrote, so the pitch never piles up.
+
+## Pickups (3.3.1)
+
+- Taking something off the ground (a dropped item, a street find, a body's
+  pack) plays a 0.8 s pickup. `animate` drops into `Crouch_Idle_Loop` for
+  the first 60%, and `pickPose` tips the back forward and reaches the free
+  left hand to the find (the right keeps the sword), closing it as it
+  rises. Wood, stone and berries still come from blows.
+- The game sets `P.pickAt` (a `performance.now()` stamp) and
+  `P.pickX/pickY`. world3d turns these into `st.pick` (0..1) and
+  `st.pickAt` (a world point used if within 0.9 m).
+- Leg IK is not used for the squat: the thigh bones carry a non-uniform
+  scale (`LEG`), which throws a deep knee bend solved in world space well
+  off target. The crouch clip already keeps the feet on the ground.
+- `layerRestore` / `layerKeep` guard the hips, spine, neck and head for
+  both body layers (crawl and pickup), since some clips leave those bones
+  untouched.

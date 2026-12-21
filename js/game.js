@@ -1001,6 +1001,8 @@ function give(item, n, x, y, quiet, batch=false) {
 let quillFlight=null;
 const remains=[], pickupFX=[];
 function pickupArc(item,source){
+  /* the hand goes down for anything taken off the ground or a bush; wood, stone and berries come from blows, not a reach */
+  if(!(source.type==='tree'||source.type==='rock'||source.type==='bush')&&!P.car&&!P.riding&&!P.pk&&Math.hypot(source.x-P.x,source.y-P.y)<3*T){P.pickAt=performance.now();P.pickX=source.x;P.pickY=source.y;}
   if(SET.reduceMotion || SET.calm || pickupFX.length>=20)return;
   pickupFX.push({item,x:source.x,y:source.y,age:0});
 }
