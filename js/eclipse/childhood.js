@@ -40,8 +40,8 @@ export const CHILD=[
   /* The ride out. The first time the boy leaves the clearing: east through the pines to the sea, then home against the dark. */
   {cue:'hearth',kind:'seq',ride:1,follow:1,who:'Elias',unit:'Ride',age:7,hour:.615,elias:[445.6,206.1],verb:'Rein in',snd:'rustle',title:'Kasumi · Water at the sea',faceAt:{2:[475.6,218.6]},hint:'Push the stick gently to walk Kasumi east along the deer path to the sea. The horse button gets you on and off. Coming home, hold sprint to let her gallop.',r:1.7,
     say:[[3,'Gently. She is not a cart. She knows the way better than you.'],[11,'Sit tall. If you look at the ground, that is where she thinks you want to go.'],[22,'Hear that? The sea. She smells it long before you do.']],
-    pts:[[453.6,202.6,'Good. Now feel her walk roll under you, left, right. Breathe with it. That is all riding is.'],
-      [462.4,204.2,'The pines stop here. Past this, nothing grows taller than you, and the wind comes straight off the water.'],
+    pts:[[451.6,208.6,'Good. Now feel her walk roll under you, left, right. Breathe with it. That is all riding is.'],
+      [461.6,210.2,'The pines thin out from here. Past them, nothing grows taller than you, and the wind comes straight off the water.'],
       [472.2,217.2,'Let her drink. See the black ribs out in the shallows? A ferry, once. In the wars they burned everything that could carry a man across. I will tell you why tonight.'],
       [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
     lines:[['mare','Elias','Elias comes up the deer path behind you, not hurrying, and not out of breath either. “Down you get.” You slide into his hands. He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],

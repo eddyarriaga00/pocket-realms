@@ -26,6 +26,7 @@ export function wardClutter(o){
 // Seeded orchard trees sometimes grow directly through the split larch
 // and other workstations. Only clear their footprint in this chapter.
 export const inClearing=f=>f?.campaign&&!f.done&&!f.away&&!inWard(f);
+const DEER=[[444.7,205.1],[451.6,208.6],[461.6,210.2],[472.2,217.2]];
 export function clearingClutter(o){
   if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
   // Exclude seeded berry bushes from both the deck and the exposed
@@ -35,6 +36,10 @@ export function clearingClutter(o){
   if(o.type==='tree'&&Math.hypot(o.x/16-437.5,o.y/16-258.5)<6.5)return true;
   /* Kasumi's rail east of the cottage: a paddock of grass, no trunks between the mare and the lens */
   if(o.type==='tree'&&Math.hypot(o.x/16-444.7,o.y/16-205.1)<4.2)return true;
+  /* the deer path Kasumi takes east to the sea: a ride-wide lane through the pines, with no trunk in the middle of it */
+  if(o.x>444*16&&o.x<473*16&&o.y>203*16&&o.y<219*16){const px=o.x/16,py=o.y/16;
+    for(let i=0;i+1<DEER.length;i++){const [ax,ay]=DEER[i],[bx,by]=DEER[i+1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));
+      if(Math.hypot(px-ax-dx*t,py-ay-dy*t)<(o.type==='tree'?1.7:.9))return true}}
   if(o.x<436*16||o.x>445*16||o.y<198*16||o.y>220*16)return false;
   return forestHit(o.x/16,o.y/16,o.type==='tree'?.48:.22);
 }
