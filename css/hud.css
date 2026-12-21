@@ -1757,3 +1757,4 @@ body.r3d #btns #bCrouch.on{color:#0b1020;background:linear-gradient(160deg,#c9b8
 body.r3d #btns #bCrouch.crawl{background:linear-gradient(160deg,#ff9ee4,#ff6ad5)}
 @media (orientation: landscape) and (max-height: 500px){#bCrouch{--x:234px;--y:60px}}
 body.driving #bCrouch{visibility:hidden}
+#bCrouch{-webkit-touch-callout:none;touch-action:none}

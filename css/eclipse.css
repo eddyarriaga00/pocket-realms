@@ -588,3 +588,10 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
 #bag .mhead #mTitle{flex:0 0 auto}
 #bag .mhead .mwho{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden}
 #bag .mhead .mwho :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the title page and the hero picker keep clear of the corner pill too: the right edge of their top rows gives way by
+   the right safe area, and the long title shrinks to fit what is left */
+#start #landing header{padding-right:var(--sr,0px)}
+#start #landing header h1{font-size:clamp(20px,min(8.2vw,calc((100vw - var(--sr,0px) - 28px) / 11.4)),56px)!important}
+#start #creator nav{padding-right:var(--sr,0px)}
+#start #creator h2{padding-right:var(--sr,0px)}
+#start #creator .portraitTools{padding-right:var(--sr,0px)}

@@ -1305,7 +1305,7 @@ export function animate(ch, dt, st = {}) {
     fist(ch, 'L', boxing ? .9 : st.aim ? .6 : holdL || .24, holdL || .5);
     /* a dash folds the body forward before the blade settles */
     ch.dashW = (ch.dashW || 0) + ((st.dash ? 1 : 0) - (ch.dashW || 0)) * Math.min(1, dt * 16); if (ch.dashW > .02) dashPose(ch, ch.dashW);
-    if (melee && ch.dashW < .5) carryPose(ch, dt, sp, st.grip || st.aim || st.cast || st.dance || st.crouch || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
+    if (melee && ch.dashW < .5) carryPose(ch, dt, sp, st.grip || st.aim || st.cast || st.dance || st.crouch || st.crawl || st.pick > 0 && st.pick < 1 || st.seated || st.skating || st.chore || st.air || ch.punchT > 0 ? 0 : 1);
   }
   /* in the water and on the ground the whole body has its own shape */
   ch.swimW = (ch.swimW || 0) + ((st.swim ? 1 : 0) - (ch.swimW || 0)) * Math.min(1, dt * 6);
