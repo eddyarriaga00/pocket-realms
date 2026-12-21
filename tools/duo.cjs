@@ -13,18 +13,18 @@ async function main() {
     await page.route('https://**', route => route.abort());
     await page.route('**/js/launch.js', route => route.fulfill({contentType:'text/javascript',body:'export const choice = new Promise(() => {});'}));
     await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html');
-    await page.evaluate(async () => {
+    await page.evaluate(async canon => {
       const { openIntro } = await import('./js/eclipse/intro.js');
       document.querySelector('#boot').style.display = 'none';
       document.querySelector('#start').style.display = 'none';
       document.body.classList.add('r3d');
       window.finished = 0;
       window.openIntro = openIntro;
-      openIntro(() => window.finished++);
+      openIntro(() => window.finished++, {canon});
       window.leaks = [];
       window.addEventListener('keydown', e => leaks.push(e.key));
       await document.fonts.ready;
-    });
+    }, !!process.env.CANON);
     for (let i = 1; i <= 6; i++) {
       for (const [width,height] of sizes) {
         await page.setViewportSize({width,height});

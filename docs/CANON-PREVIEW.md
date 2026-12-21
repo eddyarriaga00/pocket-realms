@@ -1,0 +1,22 @@
+# The Lost Forest opening
+
+[The story bible](STORY_BIBLE_HANDOFF.md) governs the rewrite. The existing campaign remains the default during the transition. Start `play.html?canon` in a fresh browser profile or an empty slot. Never clear a save for this preview. The launch flag only applies on creation. The save’s `lostForest.dawn` marker selects the new route on subsequent loads.
+
+The preview covers the Chronicle, waking beneath the cedars, the first instinctive cut, the wayside lamp and the shortened measuring-post memory. The wooden fish is an unexplained story detail. The reaching hand is a scripted interaction. Free movement connects these scenes. The existing supper and cottage routes resume at the post, with a revised farewell on both routes. Later chapters still use the earlier chronology.
+
+## Carryover decisions
+
+| Existing work | Place in the rewrite |
+| --- | --- |
+| Kasumi, mount controls, gallop and hoofbeats | Care for her at the settlement before riding the nearby trails. Save the two-horse ride with Elias for a memory. |
+| Chronicle | Keep the ink plates, touch navigation and accessibility controls. Each new page gives one fact and leaves one question. |
+| Ride to the sea | Let the player discover the burned ferry during Chapter 1. Pay off the question on the second plate at the water’s edge. |
+| Flour map | Revisit the crossing at the household table after the ride. Keep Elias’s part as a remembered lesson. |
+| Duo layout | Check the journal, choices, captions and controls at compact and unfolded sizes for each new scene. |
+
+## Before switching the default
+
+- Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
+- Stage the whole household at the cottage. Test grips, routines and safe entry before adding the four breach responses, trust consequences, the anchor and the scar.
+- Count survivors and relocate. Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
+- Gate the seasons of Chapter 2 on player actions and earn admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.

@@ -1,3 +1,4 @@
+import { chronicle } from './prologue.js';
 // The opening chronicle: six ink-wash pages read before Chapter One, so a new
 // player knows the world before they are put down in a meadow. Each page is a
 // still in layers (sky, far, mid, near) that the camera drifts across while
@@ -94,7 +95,10 @@ export const INTRO_LINES=[
  'You are the baby. Seven years old now, in a house on stilts at the edge of the wood. No shade has come this far south in your lifetime. The crickets are loud tonight, and the light is going.'
 ];
 
-export function openIntro(done,{sfx=()=>{},replay=false}={}){
+export function openIntro(done,{sfx=()=>{},replay=false,canon=false}={}){
+  const pages=canon ? chronicle.map(([plate,title,when])=>({art:PAGES[plate].art,title,when})) : PAGES;
+  const lines=canon ? chronicle.map(row=>row[3]) : INTRO_LINES;
+  if(canon&&!replay){sfx('bellFar');sfx('rainBreath')}
   const current=document.getElementById('chronicle');
   if(current)return current;
   const d=document.createElement('div');d.id='chronicle';d.setAttribute('role','dialog');d.setAttribute('aria-label','Before Chapter One');
@@ -103,7 +107,7 @@ export function openIntro(done,{sfx=()=>{},replay=false}={}){
     '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
   document.body.appendChild(d);document.body.classList.add('chronicleOpen');
   const art=d.querySelector('.ch-art'),p=d.querySelector('p'),dots=d.querySelector('.ch-dots');
-  dots.innerHTML=PAGES.map(()=>'<i></i>').join('');
+  dots.innerHTML=pages.map(()=>'<i></i>').join('');
   let i=0,words=[],shown=0,timer=0,closing=false;
   const back=d.querySelector('.ch-back');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -133,27 +137,27 @@ export function openIntro(done,{sfx=()=>{},replay=false}={}){
     heard=false;
     if(!i && document.activeElement===back)d.focus({preventScroll:true});
     back.hidden=i===0;
-    const P=PAGES[i];d.classList.remove('read');
+    const P=pages[i];d.classList.remove('read');
     const svg='<svg class="ch-svg k'+(i%3)+'" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+DEFS+sky+P.art().join('')+seal(['I','II','III','IV','V','VI'][i])+'</svg>';
     art.querySelectorAll('.out').forEach(node => node.remove());
     const old=art.firstElementChild;art.insertAdjacentHTML('beforeend',svg);
     if(old){old.classList.add('out');setTimeout(()=>old.remove(),520)}
-    d.querySelector('header small').textContent='Before Chapter One · '+(i+1)+' / '+PAGES.length;
+    d.querySelector('header small').textContent='Before Chapter One · '+(i+1)+' / '+pages.length;
     [...dots.children].forEach((e,k)=>e.className=k<i?'past':k===i?'on':'');
     d.querySelector('.ch-when').textContent=P.when;d.querySelector('h2').textContent=P.title;
-    p.innerHTML=INTRO_LINES[i].split(' ').map(w=>'<span>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join(' ');
-    p.setAttribute('aria-label',INTRO_LINES[i]);
+    p.innerHTML=lines[i].split(' ').map(w=>'<span>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join(' ');
+    p.setAttribute('aria-label',lines[i]);
     words=[...p.children];shown=0;
     if(reread||reduced.matches)finishLine();
     else timer=setTimeout(reveal,180);
-    d.querySelector('.ch-next').textContent=i===PAGES.length-1?(replay?'Close':'Begin'):'Continue';
+    d.querySelector('.ch-next').textContent=i===pages.length-1?(replay?'Close':'Begin'):'Continue';
   }
   function close(){if(closing)return;closing=true;clearTimeout(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
     setTimeout(()=>{d.remove();done&&done()},reduced.matches?0:700)}
   function next(){
     if (closing) return;
     if(shown<words.length)return finishLine();
-    sfx('page');if(++i>=PAGES.length){close();return}page();
+    sfx('page');if(++i>=pages.length){close();return}page();
   }
   function previous(){
     if(closing || i===0)return;

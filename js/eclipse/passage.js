@@ -1,3 +1,4 @@
+import { rainTrail } from './prologue.js';
 // Extra stops live between existing checkpoints. Never renumber a saved page.
 const stop=(id,x,y,verb,title,hint,lines,action,choices)=>({
   id,x:x*16,y:y*16,verb,title,hint,lines,action,choices
@@ -7,6 +8,7 @@ export const sealReady=f=>f?.edition===1&&f.step===19&&!f.done&&!f.sealed&&
   (f.seen?.cart==='wait'||f.seen?.straggler);
 /* The last snare of the line: out on the east hunting path, well beyond the cottage clearing. */
 export const SNARE=[461,204];
+const rainStops=rainTrail(stop);
 const stops={
   0:stop('snare',SNARE[0],SNARE[1],'Inspect','Check the last snare','The last snare is set on the east hunting path, a long way from home. Tap the hare, or use Inspect.',[
     ['bank','A loop of copper','The wire tightens when the hare moves. Black ice crawls up the road. Do you untwist the loop here, or lift it clear and follow the tracks?']
@@ -54,8 +56,12 @@ const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','C
 // Stand on the paving beside the lamp. The old pole centre remains
 // inside the interaction radius for saves made before this change.
 const signal={...stops[2],x:440.4*16};
+// Keep the measuring cord and the supper detour, without revealing the child's origins.
+const rainPost={...stops[1],lines:stops[1].lines.slice(3),morning:true};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
+  if(f.dawn&&f.step===0)return rainStops.find(s=>!f.seen?.[s.id])||null;
+  if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
   if(f.step===2&&f.household?.escape==='outside'&&!f.seen?.farewell)return signal;
   const s=f.step===19&&f.seen?.cart==='scout'?scout:stops[f.step];

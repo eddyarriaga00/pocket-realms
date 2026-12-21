@@ -14,6 +14,8 @@ const assert = require('node:assert/strict');
     await page.goto('http://127.0.0.1:8175/play.html');
     await page.evaluate(async()=>{
       const {forestScene}=await import('./js/eclipse/forest.js');
+      const {passage}=await import('./js/eclipse/passage.js');
+      const {lampLines}=await import('./js/eclipse/prologue.js');
       const {CHILD,GAMES,homecoming,lastEvening}=await import('./js/eclipse/childhood.js');
       window.board=()=>{
         GAMES.map({sfx:()=>{}},()=>{});
@@ -38,6 +40,19 @@ const assert = require('node:assert/strict');
             buttons[0].click();
           }
         };
+        const f={step:0,dawn:{},edition:1,seen:{}};
+        for(const id of ['waking','reach']){
+          const stop=passage(f);
+          if(stop.id!==id)throw Error('Unexpected trail stop');
+          show(stop.lines);
+          f.seen[id]=true;
+        }
+        if(passage(f))throw Error('Lamp is blocked');
+        show(lampLines);
+        f.step=1;
+        show(passage(f).lines);
+        f.seen.measure=true;
+        if(passage(f))throw Error('Cottage is blocked');
         for(const tin of ['tin','mother']){
           const scene=lastEvening({said:{tin}});
           show(scene.lines,scene.choices);

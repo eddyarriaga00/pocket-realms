@@ -1,3 +1,4 @@
+import { lampLines } from './prologue.js';
 import {heroIcon,ages} from './growth.js';
 import {childGoal} from './childhood.js';
 import {passage,awakening,schoolMark,sealReady} from './passage.js';
@@ -74,6 +75,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
   if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
@@ -270,10 +272,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       if(state.step===2&&state.line===1)line='“It’s come for you. I have to close the fold from underneath. My sword is buried by the red banners. If it follows you, cut the part that touches the ground.”';
       if(state.step===4&&state.line===1)line='Eclipse · Level '+(state.awakeLevel||1)+' · No limit. Every third level strengthens your blade. You close your eyes. The writing stays. Somewhere, the gods turn a blank page in their register.';
       const m=state.seen||{};
-      if(state.step===1&&state.line===0)line=(m.snare==='free'?'The wick catches. ':'Black frost fills your footprints. ')+'In the lantern hangs the bell from your baby blanket. Elias always keeps it above the cottage door.';
+      if(state.dawn&&state.step===1)[image,title,line]=lampLines[state.line];
+      else if(state.step===1&&state.line===0)line=(m.snare==='free'?'The wick catches. ':'Black frost fills your footprints. ')+'In the lantern hangs the bell from your baby blanket. Elias always keeps it above the cottage door.';
       if(state.step===2&&state.line===3){
         image='knot';title='The north window';
         line='He knots the measuring thread around your hand. “When you reach the birches, give it two tugs. I’ll know you’re safe.” You climb out. The thread pays out behind you.';
+        if(state.dawn)line='He knots the thread around your wrist. “Two tugs at the birches. And if the forest calls your name, keep moving. Even if it sounds like me.”';
       }
       if(state.step===3&&state.line===0&&m.farewell==='wrist')line+=' The thread tightens against your pulse.';
       if(state.step===3&&state.line===1)line='The shade pins you by the throat. Your sight narrows to a single white line across its claws. You can still move your sword hand.';
@@ -330,6 +334,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
+    if(part.morning)when=state.line===2?'Age 12 · Night':'Age 12 · Morning';
     if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
     if(state.step===1&&state.line===1&&state.bell!=='read')when='Yesterday · Age 12';
     if(closeup&&state.line===0)when=part.id==='snare'||part.id==='waymark'?'Lost Forest · Dusk':'Wayside lamp';
@@ -405,8 +410,11 @@ export function firstNight(f,room){
   const inside=room==='keeperHome';
   const cleared=f.step>1||m.measure;
   const lit=f.step>0;
-  add('Free the hare from the copper loop',m.snare||lit);
-  if(m.snare||lit)add('Light the lamp by the birches',lit);
+  if(f.dawn){
+    add('Inspect the wooden fish',m.waking);
+    if(m.waking)add('Escape the roots',m.reach);
+  }else add('Free the hare from the copper loop',m.snare||lit);
+  if(m.snare||lit||(f.dawn&&m.reach))add('Light the lamp by the birches',lit);
   if(!cleared&&f.supperWalk==='going')add('Walk home with Elias',false);
   else if(lit)add('Find the twelfth mark on the red post',cleared);
   if(cleared)add('Reach the cottage',f.step>1||inside||h.thread);
@@ -434,7 +442,7 @@ export function firstNight(f,room){
   if(!inside&&f.step===1&&m.measure&&h.thread)instructions='Go back through the cottage door to finish helping Elias.';
   const tasks=rows.map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
     (!done?'<small>'+instructions+'</small>':'')+'</div></li>').join('');
-  const early=!cleared&&m.snare;
+  const early=!cleared&&(m.snare||(f.dawn&&lit));
   const visit=!inside&&early&&!f.supperWalk&&(!h.practiced||!h.goodBowl)?
     '<p class="jentry">Optional · At the red post choose Supper to have a meal and practice with Elias. You can come back to the post afterward.</p>':'';
   const supper=inside&&!cleared&&!h.goodBowl?'<p class="jentry">Optional · '+[

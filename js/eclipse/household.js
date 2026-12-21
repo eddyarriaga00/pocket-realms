@@ -234,7 +234,7 @@ export function interact(L,f,action){
   }
   if(action.job==='latch'){
     h.escape=m.escape='open';
-    line('Elias',m.practiced?'Just like we practiced. I’ll answer you. Go.':'Go. I’ll hold it until you reach the trees.');return;
+    line('Elias',f.dawn?'If the forest calls your name, keep moving. Even if it sounds like me.':m.practiced?'Just like we practiced. I’ll answer you. Go.':'Go. I’ll hold it until you reach the trees.');return;
   }
   if(action.job==='thread'){
     if(++m.thread===2)line('Elias','Bring the thread here. I need both hands to keep the floor shut.');

@@ -611,6 +611,8 @@ const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' &
 let chronicleActive = false;
 function readChronicle(replay = false) {
   if (chronicleActive) return;
+  const f = P.stats.lostForest;
+  if (f.dawn && !replay) paused = true;
   chronicleActive = true;
   releaseControls();
   openIntro(() => {
@@ -618,10 +620,14 @@ function readChronicle(replay = false) {
     releaseControls();
     resetTiming();
     if (!replay) {
-      P.stats.lostForest.child.intro = 1;
+      (f.dawn || f.child).intro = 1;
+      if (f.dawn) {
+        paused = overlayOpen();
+        renderUsePrompt();
+      }
       save();
     }
-  }, { sfx, replay });
+  }, { sfx, replay, canon: !!f.dawn });
 }
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
@@ -5720,13 +5726,16 @@ function updateBots(dt) {
 let duskWarned = false;
 function updateFront(dt) {
   const prev = clock.front, slot = frontAt(clock.t);
-  if (!prev || prev.day !== clock.day || prev.floor !== FLOOR || prev.slot !== slot) {
+  const story = P.stats.lostForest;
+  const forestRain = !!(story?.dawn && story.step <= 2 && onForestPath());
+  if (!prev || prev.day !== clock.day || prev.floor !== FLOOR || prev.slot !== slot || !!prev.forestRain !== forestRain) {
     const next = clock.front = front(clock.day, FLOOR, slot);
+    if (forestRain) Object.assign(next, { forestRain, kind: 'Rain', rain: .76, wind: 2.3 });
     clock.fog = next.kind === 'Mist';
     clock.rain = next.rain > 0;
     clock.storm = next.kind === 'Thunderstorm';
     clock.blizzard = next.kind === 'Blizzard';
-    if (prev && prev.floor === FLOOR && prev.kind !== next.kind) {
+    if (!forestRain && !prev?.forestRain && prev && prev.floor === FLOOR && prev.kind !== next.kind) {
       const line = ({Mist:'Mist settles in. Creatures notice you later.', Thunderstorm:'Thunderstorm approaching. Watch for purple rings outside the ward.',
         Rain:'Steady rain. Crops grow faster and fish bite sooner.', Showers:'Showers rolling in. Good time to fish.',
         Clear:'The sky clears.', Breezy:'A fresh breeze picks up.', Blizzard:'Blizzard rolling in. Find warmth.'})[next.kind];
@@ -5743,7 +5752,7 @@ function updateClock(dt) {
     const f=P.stats.lostForest;
     f.beforeHour??=clock.t;
     const escaping=f.edition===1&&f.step===2&&!f.seen?.farewell;
-    clock.t=STUDIO ? STUDIO.hour??.5 : childActive() ? (childBeat()?.hour??.5) : escaping ? .69 : chapterHours[f.step];
+    clock.t=STUDIO ? STUDIO.hour??.5 : childActive() ? (childBeat()?.hour??.5) : escaping || (f.dawn && f.step < 2) ? .69 : chapterHours[f.step];
     clock.night=clock.t>.64||clock.t<.02;
     updateFront(dt);updateScore();
     return;
@@ -8233,7 +8242,7 @@ const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slo
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
-const childBeat=()=>CHILD[P.stats.lostForest.child.beat];
+const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
 function childResume(){if(CH.live)return;CH.live=true;childEnter(true)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
 function dropHunter(){dreadSet(null);if(CH.cutOn){CH.cutOn=false;document.body.classList.remove('catching')}CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
@@ -8739,7 +8748,11 @@ function showForest(){
         paused=false;refreshWinter();openJournal('story');return;
       }
       (f.seen??={})[stop.id]=page.result||true;
-      if(stop.id==='farewell'){
+      if(f.dawn&&stop.id==='reach'){
+        slashes.push({eclipse:true,x:P.x,y:P.y-12,a:P.angle,life:.45,max:.45,by:P,fin:true});
+        sfx('dash');
+      }
+      else if(stop.id==='farewell'){
         sfx('bell');
         toast(page.result==='wick'?'The wick burns white.':'The red thread circles your wrist.');
       }
@@ -8842,7 +8855,10 @@ function beginJourney() {
     const ilsa=npcs.find(n=>n.id==='ilsa');
     if(!had){
       P.stats.lostForest={campaign:true,edition:1,mode:journey.mode||"standard",step:0,age:12,line:0,home:{x:P.x,y:P.y}};
-      if(!new URLSearchParams(location.search).has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
+      if(QS.has('canon')){
+        P.stats.lostForest.dawn={};
+        delete P.stats.lostForest.line;
+      }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       forestPlace(openingStage.x*T,openingStage.z*T);
     }
@@ -8860,6 +8876,9 @@ function beginJourney() {
       SOC.daily();updateScore();
       if(P.stats.lostForest.fallen)wakeAtShelter();
       const saved=P.stats.lostForest;
+      if(saved.dawn&&!saved.dawn.intro){
+        qtCache=forestGoal();qtT=0;renderQuest();readChronicle();return;
+      }
       if(saved.step===1&&saved.line==null&&['open','latched'].includes(saved.household?.escape)){
         ROOM.enter({kind:'keeperHome',o:{type:'chapter',door:{x:P.x,y:P.y}}});
         renderQuest();renderUsePrompt();return;
