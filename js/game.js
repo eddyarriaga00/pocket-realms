@@ -6,6 +6,7 @@ import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
+import {openIntro} from './eclipse/intro.js';
 import {CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES} from './eclipse/childhood.js';
 import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
@@ -739,7 +740,8 @@ let sprintLock = false, sprintIdle = 0;
 /* Stance: '' standing, 'crouch' (quieter, slower, harder to notice) or 'crawl' on hands and knees (slower still,
    quieter still). A tap of Ctrl or the button crouches and stands; holding either crawls. */
 function stanceBlocked() { return P.car || P.riding || P.pk || SKATE.on || P.swim || P.dead || BUS.riding || CAB.riding || MONO.riding; }
-function setStance(s = '') { if (s && stanceBlocked()) s = ''; if ((P.stance || '') === s) return; P.stance = s; if (s && sprintLock) setSprint(false);
+function setStance(s = '') { if (s && stanceBlocked()) s = '';
+  if (s === 'crawl' && childActive()) { const b = childBeat() || {}; if (b.asElias && !b.noBaby) s = 'crouch'; } /* with the baby in his coat, Elias keeps low but stays on his feet */ if ((P.stance || '') === s) return; P.stance = s; if (s && sprintLock) setSprint(false);
   const b = $('#bCrouch'); if (b) { b.classList.toggle('on', !!s); b.classList.toggle('crawl', s === 'crawl'); b.setAttribute('aria-pressed', String(!!s)); b.querySelector('small').textContent = s === 'crawl' ? 'Crawl' : s ? 'Low' : 'Crouch'; }
   document.body.classList.toggle('crouched', !!s); }
 let stanceHold = 0, stanceLong = false;
@@ -6235,7 +6237,7 @@ const J_PAGES = {
       if(childActive()){ /* the childhood chapters list their own steps, not the errands of the year you turn twelve */
         const n=f.child.beat,cb=CHILD[n]||{},lo=n<7?0:n<12?7:12,done=CHILD.slice(lo,n).filter(x=>x.title&&x.kind!=='card');
         const li=(t,d,h)=>'<li '+(d?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(d?'✓':'◇')+'</span><div>'+t+(h?'<small>'+h+'</small>':'')+'</div></li>';
-        return '<article class="jentry"><h3>'+(n<7?'Why we leave a light':n<12?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,cb.hint||''):'')+'</ol></article>';
+        return '<article class="jentry"><h3>'+(n<7?'Why we leave a light':n<12?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,cb.hint||''):'')+'</ol>'+(f.child.intro?'<button class="jbtn small" data-chronicle>Read the chronicle again</button>':'')+'</article>';
       }
       return f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal();
     }
@@ -6369,6 +6371,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('[data-recover]')) { fieldRoute(grave,'Recover materials','grave'); return; }
   const recipe = t.closest('[data-recipe]'); if (recipe) { openRecipe(recipe.dataset.recipe); return; }
   const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
+  if (t.closest('[data-chronicle]')) { closeJournal(); releaseControls(); openIntro(null,{sfx,replay:true}); return; }
   if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
 });
@@ -8391,6 +8394,8 @@ function childTick(dt){
   const b=childBeat();if(!b)return;
   if(CH.mark){markTick(dt);return}
   if(CH.flint){flintTick(dt);return}
+  if(b.kind==='card'&&P.stats.lostForest.child.beat===0&&!P.stats.lostForest.child.intro){ /* a new campaign reads the chronicle first, then the card */
+    if(!CH.intro){CH.intro=1;releaseControls();openIntro(()=>{P.stats.lostForest.child.intro=1;CH.intro=0;save()},{sfx})}return}
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.look){ /* points of interest: a slow pulse on the ground, and a prompt when you stand by one */
@@ -8416,7 +8421,7 @@ function childTick(dt){
       /* it listens: the faster you move inside its hearing, the sooner it goes quiet and then jumps. A soft step never alarms it. */
       const hear=3.4*T,noise=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.dashT>0?3:1)*(keys.ControlLeft||keys.KeyC||P.stance?.4:1):0,tired=(CH.fled||0)>=3;
       CH.alert=clamp((CH.alert||0)+dt*(d<hear&&noise>.45&&!tired?(noise-.3)*2.2*(1-.5*d/hear):-.4),0,1);
-      if(CH.alert>.35&&!CH.hush){CH.hush=1;chat('','It has gone quiet. It hears you. Ease off the stick and walk softly.','sys')}
+      if(CH.alert>.35&&!CH.hush){CH.hush=1;chat('','It has gone quiet. It hears you. Crouch, or ease off the stick and walk softly.','sys')}
       const fast=CH.alert>=1;
       if(fast&&!tired){CH.alert=0; /* it springs away from you, toward open grass */
         let a=Math.atan2(g.y-P.y,g.x-P.x)+(Math.random()-.5)*1.2,nx=g.x,ny=g.y;

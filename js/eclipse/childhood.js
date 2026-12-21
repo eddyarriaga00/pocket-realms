@@ -10,7 +10,7 @@ export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
-  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'There is a loud one somewhere in the long grass. Creep up on it: push the stick only a little. It goes quiet when it hears you, and jumps if you keep coming.',r:1.25,pts:[
+  {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'One more cricket',hint:'A loud one is singing in the long grass. Crouch, or push the stick only a little, and creep up. Rush it and it goes quiet, then jumps.',r:1.25,pts:[
     [443.6,251.4,'Got it. It rings once against the glass like a thrown seed, then sits and saws. You hold the jar to your ear.'],
     [431.4,246.2,'This one is missing a leg. It still got away from you twice. Elias says a thing that is hurt and still running should be left to run. You tip the jar and it goes.'],
     [438.4,238.4,'The loud one. You hold the jar up to the last of the sun and count the notches on its leg, the way he counts yours on the post. Then you take off the lid.']]},
@@ -57,7 +57,7 @@ export const CHILD=[
       ['dad','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “West, along the river. We will take the east road and be loud about it.”'],
       ['mum','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'It hunts by sound. Run and it gains; walk softly and it loses you. Throw voice sends it into the trees. If the baby wakes, hush him.'},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'It hunts by sound. Run and it gains; crouch or walk softly to lose it. Throw voice sends it into the trees. Hush the baby if he wakes.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'You are asleep behind two bolts. Elias goes back to the crossing alone and follows the east road.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
