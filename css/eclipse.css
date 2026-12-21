@@ -604,28 +604,30 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
 #chronicle{position:fixed;inset:0;z-index:9000;background:#0b0a0f;color:#ece5da;opacity:0;transition:opacity .9s;overflow:hidden;outline:none;
   font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 #chronicle.in{opacity:1}#chronicle.gone{opacity:0;pointer-events:none}
-#chronicle .ch-art{position:absolute;inset:0;bottom:29%;-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}
-#chronicle .ch-art:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(5,4,8,.6));pointer-events:none}
+#chronicle .ch-art{position:absolute;inset:0;bottom:29%;--ink-edge:linear-gradient(180deg,transparent 88%,#0b0a0f)}
+#chronicle .ch-art:after{content:'';position:absolute;inset:0;background:var(--ink-edge),radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(5,4,8,.6));pointer-events:none}
 #chronicle .ch-svg{position:absolute;inset:0;width:100%;height:100%;animation:chIn 1s ease both}
 #chronicle .ch-svg.out{animation:chOut .5s ease both}
-@keyframes chIn{from{opacity:0;filter:blur(6px)}}@keyframes chOut{to{opacity:0;filter:blur(4px)}}
-/* the camera drifts: each layer moves at its own rate, so the still has depth */
-#chronicle .L0{animation:chL0 16s ease-out both}#chronicle .L1{animation:chL1 16s ease-out both}
-#chronicle .L2{animation:chL2 16s ease-out both}#chronicle .L3{animation:chL3 16s ease-out both}
-#chronicle .k1 .L1{animation-name:chL1b}#chronicle .k1 .L2{animation-name:chL2b}#chronicle .k1 .L3{animation-name:chL3b}
-#chronicle .k2 :is(.L1,.L2,.L3){transform-origin:300px 250px}#chronicle .k2 .L1{animation-name:chZ1}#chronicle .k2 .L2{animation-name:chZ2}#chronicle .k2 .L3{animation-name:chZ3}
-@keyframes chL0{from{transform:translateX(4px)}to{transform:translateX(-4px)}}
-@keyframes chL1{from{transform:translateX(10px)}to{transform:translateX(-10px)}}
-@keyframes chL2{from{transform:translateX(22px)}to{transform:translateX(-22px)}}
-@keyframes chL3{from{transform:translateX(40px)}to{transform:translateX(-40px)}}
-@keyframes chL1b{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
-@keyframes chL2b{from{transform:translateX(-22px)}to{transform:translateX(22px)}}
-@keyframes chL3b{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
-@keyframes chZ1{from{transform:scale(1)}to{transform:scale(1.03)}}
-@keyframes chZ2{from{transform:scale(1)}to{transform:scale(1.07)}}
-@keyframes chZ3{from{transform:scale(1)}to{transform:scale(1.13)}}
-#chronicle .glow{animation:chGlow 3.2s ease-in-out infinite alternate}
-@keyframes chGlow{from{opacity:.55}to{opacity:1}}
+@keyframes chIn{from{opacity:0}}
+@keyframes chOut{to{opacity:0}}
+#chronicle .ch-svg{overflow:hidden;contain:paint}
+#chronicle .ch-svg svg{position:absolute;inset:0;width:100%;height:100%}
+/* Overscan the moving planes. The seal stays fixed to the page. */
+#chronicle .ch-svg>.ink-plane{
+  position:absolute;will-change:transform;width:108%;height:108%;inset:-4%;transform-origin:50% 62%;
+  animation:inkDrift 18s cubic-bezier(.27,.35,.58,1) both;
+}
+#chronicle .depth1{--pan:.6%;--zoom:1.018}
+#chronicle .depth2{--pan:1.6%;--zoom:1.045}
+#chronicle .depth3{--pan:3.3%;--zoom:1.08}
+#chronicle .ch-svg.k1>.ink-plane{animation-direction:reverse}
+#chronicle .ch-svg.k2>.ink-plane{animation-name:inkZoom}
+@keyframes inkDrift{
+  from{transform:translate3d(var(--pan),0,0)}
+  to{transform:translate3d(calc(0% - var(--pan)),0,0)}
+}
+@keyframes inkZoom{from{transform:scale(1)}to{transform:scale(var(--zoom))}}
+#chronicle .ch-art.projecting .ch-svg{display:none}
 #chronicle .win{opacity:.9}
 #chronicle .tend{animation:chTend 4s ease-in-out infinite alternate;animation-delay:var(--d)}
 @keyframes chTend{to{transform:translateY(-6px) skewX(3deg)}}
@@ -659,7 +661,7 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
   #chronicle p{font-size:15px;margin:0}
   #chronicle footer{left:auto;width:min(52%,440px);padding-right:calc(var(--sr,0px) + 18px);padding-left:26px;box-sizing:border-box}
   #chronicle .ch-bars i{height:12px}
-  #chronicle .ch-art{bottom:0;right:44%;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
+  #chronicle .ch-art{bottom:0;right:44%;--ink-edge:linear-gradient(90deg,transparent 80%,#0b0a0f)}
 }
 @media (orientation:landscape) and (min-height:521px){#chronicle .ch-art{bottom:22%}}
 @media (prefers-reduced-motion:reduce){#chronicle g,#chronicle .glow,#chronicle .fly,#chronicle .tend{animation:none!important}}
@@ -694,7 +696,7 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
   #chronicle h2:after{margin-left:0}
   #chronicle p{margin:0}
   #chronicle footer{left:50%;padding:0 5vw 0 2vw}
-  #chronicle .ch-art{right:44%;bottom:0;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
+  #chronicle .ch-art{right:44%;bottom:0;--ink-edge:linear-gradient(90deg,transparent 80%,#0b0a0f)}
 }
 @media (prefers-reduced-motion:reduce){
   #chronicle,#chronicle *{animation:none!important;transition:none!important}
@@ -772,7 +774,7 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 }
 
 /* The game lends its existing drawing buffer to the Chronicle. */
-#chronicle .ch-art.projecting .ch-svg{visibility:hidden}
+
 #chronicle .ch-art>#gl{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0;pointer-events:none}
 
 /* The Aozora board */

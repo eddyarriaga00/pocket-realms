@@ -16,7 +16,7 @@ function ridge(r,y,amp,step,fill,op=1,x0=-60,x1=660){
 }
 /* a cedar: stacked brush strokes */
 function cedar(x,y,h,fill){
-  let s='<path d="M'+f1(x)+' '+f1(y)+'v'+f1(-h*.25)+'" stroke="'+fill+'" stroke-width="'+f1(h*.05)+'"/>';
+  let s='<path d="M'+f1(x)+' '+f1(y)+'v'+f1(-h*.94)+'" stroke="'+fill+'" stroke-width="'+f1(h*.033)+'"/>';
   for(let k=0;k<5;k++){const t=y-h*.18-k*h*.17,w=h*(.3-k*.05);s+='<path d="M'+f1(x-w)+' '+f1(t)+'Q'+f1(x)+' '+f1(t-h*.2)+' '+f1(x+w)+' '+f1(t)+'Q'+f1(x)+' '+f1(t-h*.06)+' '+f1(x-w)+' '+f1(t)+'Z" fill="'+fill+'"/>'}
   return s;
 }
@@ -30,11 +30,11 @@ function figure(x,y,s,fill,opt={}){
 const grass=(r,y0,n,fill,h=14)=>{let s='';for(let k=0;k<n;k++){const x=r()*640-20,y=y0+r()*30,l=h*(.5+r());s+='<path d="M'+f1(x)+' '+f1(y)+'q'+f1(2+r()*4)+' '+f1(-l*.6)+' '+f1(-1+r()*8)+' '+f1(-l)+'" stroke="'+fill+'" stroke-width="'+f1(.8+r()*1.2)+'" fill="none"/>'}return s};
 const seal=t=>'<g class="seal" transform="translate(186 52) scale(.7)"><rect x="-17" y="-17" width="34" height="34" rx="3" fill="#a3262a"/><text y="4" text-anchor="middle">'+t+'</text></g>';
 
-const DEFS='<defs><filter id="inInk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>'+
+const DEFS='<defs>'+
   '<radialGradient id="inGlow"><stop offset="0" stop-color="#ffe9f6" stop-opacity=".75"/><stop offset="1" stop-color="#ff6ad5" stop-opacity="0"/></radialGradient>'+
   '<radialGradient id="inMoon"><stop offset=".55" stop-color="#ece5da"/><stop offset="1" stop-color="#ece5da" stop-opacity="0"/></radialGradient>'+
   '<linearGradient id="inSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14121a"/><stop offset=".7" stop-color="#4a4452"/><stop offset="1" stop-color="#6a6270"/></linearGradient>'+
-  '<linearGradient id="inMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5262" stop-opacity="0"/><stop offset="1" stop-color="#5a5262" stop-opacity=".8"/></linearGradient>'+
+  '<linearGradient id="inMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5262" stop-opacity="0"/><stop offset=".53" stop-color="#827483" stop-opacity=".42"/><stop offset="1" stop-color="#5a5262" stop-opacity="0"/></linearGradient>'+
   '<radialGradient id="inBreach"><stop offset="0" stop-color="#f3eee4"/><stop offset=".25" stop-color="#c9b8ff"/><stop offset="1" stop-color="#3a2f55" stop-opacity="0"/></radialGradient></defs>';
 const sky='<rect class="L0" x="-60" y="-40" width="720" height="480" fill="url(#inSky)"/>';
 const mist=y=>'<rect x="-60" y="'+y+'" width="720" height="90" fill="url(#inMist)"/>';
@@ -42,24 +42,50 @@ const mist=y=>'<rect x="-60" y="'+y+'" width="720" height="90" fill="url(#inMist
 /* the six pages; each art() returns four layer groups L0..L3 that drift at different rates */
 const PAGES=[
  {title:'The silver mountains',when:'The last years of the shoguns',art(){const r=rnd(11);
-  let mines='';for(const [x,y] of [[206,214],[256,186],[322,208],[388,190]])mines+='<path d="M'+(x-7)+' '+y+'v-9q7 -9 14 0v9z" fill="#0b0a0f"/><circle class="glow" cx="'+x+'" cy="'+(y-4)+'" r="7" fill="url(#inGlow)"/><circle cx="'+x+'" cy="'+(y-4)+'" r="1.3" fill="#f3eee4"/>';
-  let path='<path d="M196 400C230 340 200 300 256 262S340 236 388 192" stroke="#8f8474" stroke-width="2" stroke-dasharray="2 5" fill="none" opacity=".7"/>';
-  let walkers='';for(let k=0;k<5;k++)walkers+=figure(222+k*22,300-k*12,.5-k*.04,'#0b0a0f',{spear:k===0});
-  return ['<g class="L1">'+ridge(r,170,70,40,'#4a4452',.9)+'<circle cx="380" cy="86" r="26" fill="url(#inMoon)" opacity=".8"/></g>',
-   '<g class="L2" filter="url(#inInk)">'+ridge(r,230,80,34,'#2a2631')+mines+path+mist(200)+'</g>',
-   '<g class="L3">'+walkers+ridge(r,350,40,30,'#121016')+'</g>'];}},
+  const stars=Array.from({length:54},()=>'<circle cx="'+f1(80+r()*440)+'" cy="'+f1(14+r()*100)+'" r="'+f1(.25+r()*.6)+'" opacity="'+f1(.2+r()*.55)+'"/>').join('');
+  const peaks=`<g fill="#e7dff3">${stars}</g>
+    <circle cx="376" cy="83" r="59" fill="url(#inMoon)" opacity=".09"/>
+    <circle cx="376" cy="83" r="23" fill="url(#inMoon)" opacity=".6"/>
+    <circle cx="376" cy="83" r="13" fill="#efe6d8"/>
+    <path fill="#514c61" d="M-60 148L137 106 192 143 247 71 265 96 276 90 323 136 342 125 386 157 478 83 660 153V270H-60Z"/>
+    <path fill="#373345" d="M247 71l-16 50-24 17-31 52 156-18-53-48-12-13-7-1Z"/>
+    <path fill="#aca6b6" d="M210 119l37-48 18 25 11-6 24 25-23-15-14 8-4-11-11-16-3 13-8-1-6 13-4-4Z"/>
+    <path fill="#d3ccda" opacity=".32" d="M247 71l-4 15-10 6-16 19 13-21Z"/>
+    <path fill="#c1b7d2" opacity=".17" d="M146 150q50-12 89-7l96-6-68 11-52-1ZM317 106l48-4 74 5-32 3Z"/>`;
+  let mines='';
+  for(const [x,y] of [[206,214],[256,186],[322,208],[388,190]]){
+    mines+=`<g transform="translate(${x} ${y})">
+      <path d="M-14 0h28l4 3h-37Z" fill="#514457"/>
+      <path d="M-7 0v-10q7-9 14 0V0Z" fill="#100e18"/>
+      <path d="M-8 0v-13h16V0M-11-13h22M-8-7l5-6m6 0 5 6" fill="none" stroke="#78606a" stroke-width="1.5"/>
+      <circle cy="-4" r="11" fill="url(#inGlow)"/><rect x="-1" y="-6" width="2" height="4" fill="#ffe8bb"/>
+    </g>`;
+  }
+  const path='M170 405Q191 341 224 305L242 291 263 278 284 266 305 253Q373 229 388 191';
+  const trail=`<path d="M77 244l59-12 69-17 51-29m-50 29 53 11 63-18 40 9" fill="none" stroke="#76616b" stroke-width="2" opacity=".6"/>
+    <path d="${path}" stroke="#544751" stroke-width="9" fill="none"/>
+    <path d="${path}" stroke="#b89e83" stroke-width="1.4" stroke-dasharray="2 5" fill="none"/>`;
+  let walkers='';
+  for(const [k,[x,y]] of [[224,305],[242,291],[263,278],[284,266],[305,253]].entries())
+    walkers+=figure(x,y,.63-k*.05,'#100d18',{spear:k===0,lamp:k===1||k===4});
+  let edge='';
+  for(const x of [108,145,173,191,343,364,383,401,424,452,487])
+    edge+=cedar(x,363+r()*11,(x<205?206-x:x-325)*.85+12+r()*26,'#161421');
+  return ['<g class="L1">'+peaks+'</g>',
+    '<g class="L2">'+ridge(r,210,58,32,'#2c2839')+mist(203)+trail+mines+walkers+'</g>',
+    '<g class="L3">'+edge+ridge(r,360,28,28,'#100e19')+'</g>'];}},
  {title:'The breach',when:'Sixty winters ago',art(){const r=rnd(29);
   let tendrils='';for(let k=0;k<7;k++){const a=-.9+k*.3,l=110+r()*80,x0=270+k*10,sx=Math.sin(a)*l;tendrils+='<path class="tend" style="--d:'+(k*.4)+'s" d="M'+x0+' 252c'+f1(-sx*.3)+' '+f1(-l*.3)+' '+f1(sx*.9)+' '+f1(-l*.45)+' '+f1(sx*.6)+' '+f1(-l*.8)+'c'+f1(-sx*.15)+' '+f1(-l*.1)+' '+f1(sx*.2)+' '+f1(-l*.18)+' '+f1(sx*.25)+' '+f1(-l*.25)+'" stroke="#050407" stroke-width="'+f1(2+r()*3)+'" stroke-linecap="round" fill="none"/>'}
   let fleeing='',shadows='';for(let k=0;k<4;k++){const x=[186,236,368,416][k],y=318+r()*16;fleeing+=figure(x,y,.75,'#0b0a0f',{});shadows+='<path d="M'+(x-4)+' '+y+'L'+f1(300+(x-300)*.25)+' 258L'+(x+4)+' '+y+'z" fill="#050407" opacity=".4"/>'}
   return ['<g class="L1">'+ridge(r,190,90,30,'#433d4c',.9)+'</g>',
-   '<g class="L2"><ellipse class="glow" cx="300" cy="252" rx="120" ry="44" fill="url(#inBreach)"/>'+ridge(r,262,14,24,'#1a1720')+'<path d="M230 256l30 -6 18 5 22 -8 20 6 28 -3 30 7" stroke="#f3eee4" stroke-width="2.2" fill="none" filter="url(#inInk)"/>'+tendrils+'</g>',
+   '<g class="L2"><ellipse class="glow" cx="300" cy="252" rx="120" ry="44" fill="url(#inBreach)"/>'+ridge(r,262,14,24,'#1a1720')+'<path d="M230 256l30 -6 18 5 22 -8 20 6 28 -3 30 7" stroke="#f3eee4" stroke-width="2.2" fill="none"/>'+tendrils+'</g>',
    '<g class="L3">'+shadows+fleeing+ridge(r,372,18,40,'#0b0a0f')+'</g>'];}},
  {title:'The road wars',when:'The years that followed',art(){const r=rnd(47);
   let banners='';for(let k=0;k<11;k++){const x=150+k*28+r()*10,y=300+r()*30,h=80+r()*30;banners+='<path d="M'+f1(x)+' '+f1(y)+'v'+f1(-h)+'" stroke="#0b0a0f" stroke-width="2"/><path d="M'+f1(x)+' '+f1(y-h+4)+'h'+(k%3?14:16)+'v'+f1(h*.45)+'h-'+(k%3?14:16)+'z" fill="'+(k%4===1?'#7a1f22':'#1a1720')+'"/>'}
   let crowd='';for(let k=0;k<22;k++)crowd+=figure(150+r()*300,318+r()*30,.5+r()*.3,'#0b0a0f',{spear:r()<.4});
   const bridge='<path d="M120 268Q300 170 480 268" stroke="#0b0a0f" stroke-width="9" fill="none"/><path d="M120 252Q300 154 480 252" stroke="#0b0a0f" stroke-width="3" fill="none"/>'+[180,240,300,360,420].map(x=>'<path d="M'+x+' '+(x===300?168:x===240||x===360?180:206)+'v'+(x===300?52:x===240||x===360?52:44)+'" stroke="#0b0a0f" stroke-width="2.4"/>').join('');
   return ['<g class="L1">'+ridge(r,200,50,44,'#4a4452',.85)+'<path d="M-60 250C100 230 200 290 660 260" stroke="#5f6a80" stroke-width="22" fill="none" opacity=".5"/></g>',
-   '<g class="L2" filter="url(#inInk)">'+bridge+'<path class="smoke" d="M380 170c-20 -40 30 -50 10 -90s20 -40 0 -70" stroke="#4a4552" stroke-width="18" fill="none" stroke-linecap="round" opacity=".5"/>'+mist(220)+'</g>',
+   '<g class="L2">'+bridge+'<path class="smoke" d="M380 170c-20 -40 30 -50 10 -90s20 -40 0 -70" stroke="#4a4552" stroke-width="18" fill="none" stroke-linecap="round" opacity=".5"/>'+mist(220)+'</g>',
    '<g class="L3">'+banners+crowd+'</g>'];}},
  {title:'The keepers’ oath',when:'After the wars',art(){const r=rnd(61);
   const toro='<g transform="translate(300 330)" fill="#0b0a0f"><path d="M-34 -104h68l-14 -14h-40z"/><path d="M-40 -100h80v6h-80z"/><rect x="-22" y="-94" width="44" height="34"/><rect class="win" x="-12" y="-88" width="24" height="22" fill="#f3eee4"/><path d="M-26 -60h52v6h-52zM-8 -54h16v40h-8zM-24 -14h48v14h-48z"/><circle class="glow" cx="0" cy="-77" r="70" fill="url(#inGlow)"/></g>';
@@ -138,7 +164,16 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={})
     if(!i && document.activeElement===back)d.focus({preventScroll:true});
     back.hidden=i===0;
     const P=pages[i];d.classList.remove('read');
-    const svg='<svg class="ch-svg k'+(i%3)+'" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+DEFS+sky+P.art().join('')+seal(['I','II','III','IV','V','VI'][i])+'</svg>';
+    // Animate independent surfaces so the browser can reuse the painted artwork.
+    const layers=P.art();
+    const plate=(depth,content)=>{
+      const prefix='ink'+i+'d'+depth;
+      const drawing=(DEFS+content).replaceAll('id="in','id="'+prefix).replaceAll('url(#in','url(#'+prefix);
+      return '<div class="ink-plane depth'+depth+'"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">'+drawing+'</svg></div>';
+    };
+    const svg='<div class="ch-svg k'+(i%3)+'" aria-hidden="true">'+
+      plate(1,sky+layers[0])+plate(2,layers[1])+plate(3,layers[2])+
+      '<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">'+seal(['I','II','III','IV','V','VI'][i])+'</svg></div>';
     art.querySelectorAll('.out').forEach(node => node.remove());
     const old=art.querySelector('.ch-svg');art.insertAdjacentHTML('beforeend',svg);
     stage?.page(i);

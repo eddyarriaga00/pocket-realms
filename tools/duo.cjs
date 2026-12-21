@@ -48,6 +48,7 @@ async function main() {
         if (d.querySelector('p span:not(.on)')) d.querySelector('.ch-next').click();
         d.querySelector('.ch-next').click();
         if (d.querySelectorAll('.ch-svg:not(.out)').length !== 1) throw Error('Stacked illustrations');
+        if (d.querySelectorAll('.ch-svg:not(.out) .ink-plane').length !== 3) throw Error('Missing depth plane');
       }, i);
     }
     await page.waitForFunction(() => window.finished === 1);
