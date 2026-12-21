@@ -770,3 +770,7 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 @media(prefers-reduced-motion:reduce){
   #precisionCut.clean :is(.key,.release,.edge) {transition:none}
 }
+
+/* The game lends its existing drawing buffer to the Chronicle. */
+#chronicle .ch-art.projecting .ch-svg{visibility:hidden}
+#chronicle .ch-art>#gl{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0;pointer-events:none}

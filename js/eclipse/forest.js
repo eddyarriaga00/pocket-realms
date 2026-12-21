@@ -356,9 +356,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.classList.toggle('cine',cine);
     let liveShot=false;
     if(cine){
-      d.storyShot=part.indoor?null:globalThis.__chapterShot?.(image,title,state.line);
+      d.roomShot=part.roomShot;
+      d.storyShot=part.indoor||part.roomShot?null:globalThis.__chapterShot?.(image,title,state.line);
       if(part.indoor)d.dataset.hall=part.id;
-      const live=liveShot=!!part.indoor||!!d.storyShot||!!globalThis.__cineShot?.(image,title);
+      const live=liveShot=!!part.roomShot||!!part.indoor||!!d.storyShot||!!globalThis.__cineShot?.(image,title);
       d.dataset.shot=live?image:'';d.dataset.kb=String(state.line%4);
       d.classList.toggle('live',live);
       document.body.classList.add('cinePage');document.body.classList.toggle('cineLive',live);

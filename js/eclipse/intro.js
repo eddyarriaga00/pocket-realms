@@ -95,7 +95,7 @@ export const INTRO_LINES=[
  'You are the baby. Seven years old now, in a house on stilts at the edge of the wood. No shade has come this far south in your lifetime. The crickets are loud tonight, and the light is going.'
 ];
 
-export function openIntro(done,{sfx=()=>{},replay=false,canon=false}={}){
+export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={}){
   const pages=canon ? chronicle.map(([plate,title,when])=>({art:PAGES[plate].art,title,when})) : PAGES;
   const lines=canon ? chronicle.map(row=>row[3]) : INTRO_LINES;
   if(canon&&!replay){sfx('bellFar');sfx('rainBreath')}
@@ -140,7 +140,8 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false}={}){
     const P=pages[i];d.classList.remove('read');
     const svg='<svg class="ch-svg k'+(i%3)+'" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+DEFS+sky+P.art().join('')+seal(['I','II','III','IV','V','VI'][i])+'</svg>';
     art.querySelectorAll('.out').forEach(node => node.remove());
-    const old=art.firstElementChild;art.insertAdjacentHTML('beforeend',svg);
+    const old=art.querySelector('.ch-svg');art.insertAdjacentHTML('beforeend',svg);
+    stage?.page(i);
     if(old){old.classList.add('out');setTimeout(()=>old.remove(),520)}
     d.querySelector('header small').textContent='Before Chapter One · '+(i+1)+' / '+pages.length;
     [...dots.children].forEach((e,k)=>e.className=k<i?'past':k===i?'on':'');
@@ -153,7 +154,7 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false}={}){
     d.querySelector('.ch-next').textContent=i===pages.length-1?(replay?'Close':'Begin'):'Continue';
   }
   function close(){if(closing)return;closing=true;clearTimeout(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
-    setTimeout(()=>{d.remove();done&&done()},reduced.matches?0:700)}
+    setTimeout(()=>{stage?.close();d.remove();done&&done()},reduced.matches?0:700)}
   function next(){
     if (closing) return;
     if(shown<words.length)return finishLine();
@@ -190,6 +191,12 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false}={}){
   });
   d.tabIndex=-1;
   requestAnimationFrame(()=>{d.classList.add('in');d.focus({preventScroll:true})});
+  let stage;
   page();
+  if(canon&&project)import('../r3d/chronicle.js').then(({projectChronicle})=>{
+    if(closing||!d.isConnected)return;
+    stage=project(projectChronicle,art,reduced.matches);
+    stage.page(i);
+  }).catch(error=>console.warn('Using Chronicle ink plates',error));
   return d;
 }

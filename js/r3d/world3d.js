@@ -143,7 +143,7 @@ export async function createR3D(G) {
   const liveCity = () => { const c = world && world.town && world.town.city; return c && !c.gone ? c : null; }; /* the city is gone from the story; nothing is drawn for it */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
-  const api = { suspendEffects }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const api = { suspendEffects, chronicle:(project,art,calm)=>project(R,art,calm||G.gentle,G.saver) }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);

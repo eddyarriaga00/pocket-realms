@@ -23,7 +23,7 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 
 ## Interactive cuts and camera work
 
-The preview now uses the outdoor 3D world for narrative dialogue, with a camera selected when the page opens. The cast stays at the objective the player reached during settlement and college dialogue. The illustrated Chronicle, indoor stills, portraits, and special object inspections are separate systems. Some shots still frame the protagonist while the text describes an event. These need dedicated blocking, props and action.
+The preview now uses the outdoor 3D world for narrative dialogue, with a camera selected when the page opens. The cast stays at the objective the player reached during settlement and college dialogue. The six Chronicle scenes borrow the game renderer and restore its canvas after the fade. Reduced motion holds each shot still. Ink plates remain available on legacy routes and as a fallback. Optional room readings frame the furniture where the player found the note. Portraits and dedicated close-up object puzzles still use artwork. Some shots still frame the protagonist while the text describes an event. These need dedicated blocking, props and action.
 
 Precision lessons share one gesture. Drag across the subject or change the depth control, then commit the cut. Practice moves from a pear to a pine splint. Amelia uses a binding at the practice post, and the porter asks for the paper seal at the gate. Each lesson allows retries. The attempt counts in `lostForest.dawn.lessons` affect later dialogue. Preserve these when the chapter transitions move.
 
@@ -70,3 +70,5 @@ After opening the envelope, choose Inside at the north arch. The register shelve
 Read the post, investigate the well, mark the lane and report at the arch. The last choice changes Ilsa’s opening line. The report triggers the existing arrival rewards and daily course system. Older saves without publicExam keep their original handoff. The induction never spends lecture slots.
 
 Run node tools/college.mjs and CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs --college with port 8175 serving the root. The touch test stages the start at the gate and positions the player at each station. It checks storage after locking the first pin, then follows the report through arrival. SHOTS=1 captures the instrument, oath and field sites.
+
+Run `node tools/chronicle.cjs` against the local server on port 8175 for portrait and repeat with `CALM=1` for reduced-motion landscape. The test saves all six frames in /tmp and checks page navigation, canvas restoration and the campaign handoff. The College touch route also reopens the register to check its inspection camera.

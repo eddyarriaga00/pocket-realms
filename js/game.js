@@ -630,7 +630,7 @@ function readChronicle(replay = false) {
       }
       save();
     }
-  }, { sfx, replay, canon: !!f.dawn });
+  }, { sfx, replay, canon: !!f.dawn, project:r3?.chronicle });
 }
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
@@ -2816,13 +2816,23 @@ function use(a0) {
     const f=P.stats.lostForest;
     releaseControls();keeperOpen=true;paused=true;sfx('page');
     const lesson=ROOM.chapter==='starHall'&&f.hall&&hallScene(f.hall,a.act.find);
+    const reading=lesson||findScene(a.act,f);
+    if(!lesson&&f.dawn&&r3){
+      const room=ROOM.view();
+      const piece=room.L.pieces.find(p=>p[5]?.act===a.act);
+      if(piece){
+        const x=room.x+piece[1],y=room.y+piece[2];
+        reading.roomShot={id:'inspect-'+a.act.find,at:{x,y},
+          yaw:Math.atan2(P.x/T-x,P.y/T-y)+.52,dist:3.55,pitch:.56,y:1.05,snap:true};
+      }
+    }
     const page={step:-1,line:0,age:f.age,hall:f.hall};
     forestScene(page,()=>{
       if(lesson)f.hall[lesson.id]=page.result||true;
       (f.roomNotes||={})[a.act.find]=true;
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();renderQuest();renderUsePrompt();
-    },()=>{if(lesson)save()},lesson||findScene(a.act,f),P.look.avatar);
+    },()=>{if(lesson)save()},reading,P.look.avatar);
     return;
   }
   if(a.supper){
@@ -9004,7 +9014,9 @@ const G3 = {
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
-    const hallView=document.getElementById('forestScene')?.dataset.hall;
+    const page=document.getElementById('forestScene');
+    if(page?.roomShot&&ROOM.chapter)return page.roomShot;
+    const hallView=page?.dataset.hall;
     if(hallView&&ROOM.chapter==='starHall'){
       const room=ROOM.view(),sun=hallView==='aligned';
       if(hallView==='oath')return {id:'hall-oath',at:{x:room.x+7,y:room.y+1.95},
