@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
     await page.goto('http://127.0.0.1:8175/play.html');
     await page.evaluate(async()=>{
       const {forestScene}=await import('./js/eclipse/forest.js');
-      const {CHILD,GAMES,homecoming}=await import('./js/eclipse/childhood.js');
+      const {CHILD,GAMES,homecoming,lastEvening}=await import('./js/eclipse/childhood.js');
       window.board=()=>{
         GAMES.map({sfx:()=>{}},()=>{});
       };
@@ -38,6 +38,11 @@ const assert = require('node:assert/strict');
             buttons[0].click();
           }
         };
+        for(const tin of ['tin','mother']){
+          const scene=lastEvening({said:{tin}});
+          show(scene.lines,scene.choices);
+          for(const reply of Object.values(scene.reply))show([reply,scene.last]);
+        }
         for(const b of CHILD){
           if(b.n===3)break;
           if(b.lines)show(b.lines,b.choices);
@@ -77,7 +82,24 @@ const assert = require('node:assert/strict');
         for(const point of points.slice(1))await page.mouse.move(...point,{steps:4});
         await page.mouse.up();
         assert.equal(await page.locator('.fm.lay').count(),1,'river trace '+width);
-        await page.evaluate(()=>document.querySelector('#childGame').remove());
+        const bridge=async key=>{
+          const r=await page.locator('.fm-b[data-b='+key+'] rect').first().boundingBox();
+          await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+        };
+        await bridge('home');
+        await bridge('mine');
+        await bridge('home');
+        await bridge('mine');
+        const turn=page.locator('.flourBoard button');
+        for(let i=0;i<5;i++){
+          const bounds=await page.locator('.flourBoard .cg-card').evaluate(el=>[el.scrollHeight,el.clientHeight]);
+          assert.ok(bounds[0]<=bounds[1]+1,'Flour board overflow '+width+' '+bounds);
+          if(i===3 && process.env.SHOTS)await page.waitForTimeout(600);
+          if(i===3 && process.env.SHOTS)await page.screenshot({path:'/tmp/map-'+width+'.png'});
+          await turn.tap({timeout:4000});
+          if(i===3)assert.equal(await page.locator('.fm.opened').count(),1);
+        }
+        assert.equal(await page.locator('#childGame').count(),0);
       }
       if(failures.length)errors.push([width,height,failures.length]);
     }

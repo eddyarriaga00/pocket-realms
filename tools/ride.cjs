@@ -12,6 +12,15 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.testRide = {
+          evening(){
+            chapterCardEnd();
+            const c=P.stats.lostForest.child;
+            c.beat=CHILD.findIndex(b=>b.game==='map');
+            c.said={tin:'tin'};
+            childEnter();
+            forestPlace(...childBeat().to.map(v=>v*T));
+            childUse();
+          },
           firstLight() {
             const c=P.stats.lostForest.child;
             c.beat=CHILD.findIndex(b=>b.graves);
@@ -79,6 +88,33 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#bag.open').count(), 0);
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
+    if(process.argv.includes('--evening')){
+      await page.evaluate(()=>testRide.evening());
+      await page.waitForSelector('.fm');
+      await page.evaluate(()=>{
+        const svg=document.querySelector('.fm');
+        const p=svg.createSVGPoint();
+        // Simulate board gestures without waiting a frame per pointer sample.
+        svg.setPointerCapture=()=>{};
+        for(const [x,y] of [[36,44],[96,95],[150,124],[214,160],[268,184]]){
+          p.x=x;p.y=y;
+          const t=p.matrixTransform(svg.getScreenCTM());
+          svg.dispatchEvent(new PointerEvent(x===36?'pointerdown':'pointermove',{clientX:t.x,clientY:t.y,pointerId:1}));
+        }
+        for(const b of ['mine','home','mine'])svg.querySelector('[data-b='+b+']').dispatchEvent(new MouseEvent('click'));
+        for(let i=0;i<5;i++)document.querySelector('.cg-foot button').click();
+      });
+      await page.waitForSelector('#forestScene');
+      if(process.env.SHOTS)await page.screenshot({path:'/tmp/evening.jpg'});
+      await page.evaluate(()=>{
+        for(let i=0;i<5;i++)document.querySelector('#forestScene footer button').click();
+      });
+      await page.waitForSelector('#chapCard');
+      assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.evening),'hand');
+      assert.deepEqual(errors,[]);
+      console.log('Flour board to Chapter Two passed');
+      return;
+    }
     if(process.argv.includes('--shore')){
       const buttons=page.locator('#forestScene footer button');
       await page.evaluate(()=>{

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
+import {lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -112,3 +112,15 @@ for (const fps of [20,30,60,120]){
   }
 }
 console.log('Elias followed all four legs, stopped and returned at 20–120 fps.');
+
+for(const tin of ['tin','mother']){
+  const scene=lastEvening({said:{tin}});
+  assert.match(scene.lines.at(-1)[2],tin==='tin'?/bell/:/lamp/);
+  for(const [evening] of scene.choices){
+    assert.ok(scene.reply[evening]);
+    const pages=homecoming(ending,{said:{tin,evening}});
+    assert.match(pages.at(-2)[2],evening==='hand'?/finger/:/moth/);
+    assert.equal(pages.at(-1),ending.lines.at(-1));
+  }
+}
+console.log('Both supper questions and both last-evening callbacks passed.');

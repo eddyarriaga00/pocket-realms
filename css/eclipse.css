@@ -700,3 +700,22 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
   #chronicle,#chronicle *{animation:none!important;transition:none!important}
   #chronicle .out{visibility:hidden}
 }
+
+/* The last crossing on the flour board. */
+.fm .crossing{opacity:0;transition:opacity .45s}
+.fm.waiting .crossing{opacity:1}
+.fm .barrier{transform-origin:-13px -12px;transition:transform .55s ease}
+.fm.opened .barrier{transform:rotate(-90deg)}
+.fm.opened .travellers{transform:translateX(61px);transition:transform 1.7s .45s ease-in-out}
+#childGame.flourBoard .cg-card{max-height:calc(100dvh - var(--st,0px) - var(--sb,0px) - 26px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box}
+.flourBoard .cg-stage svg{max-height:43dvh}
+.flourBoard .cg-foot button{min-height:44px}
+@media (orientation:landscape) and (max-height:600px){
+  #childGame.flourBoard .cg-card{width:min(850px,100%);grid-template-columns:46% 1fr;grid-template-rows:auto 1fr auto;align-items:center}
+  .flourBoard .cg-stage{grid-row:1/4;grid-column:1}
+  .flourBoard .cg-stage svg{max-height:70dvh}
+  .flourBoard .cg-say{font-size:16px;line-height:1.25}
+}
+@media(prefers-reduced-motion:reduce){
+  .fm .crossing,.fm .crossing *{transition:none!important}
+}

@@ -7,7 +7,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -8251,7 +8251,8 @@ function cineShot(k,who){
   }
   if(!r3||FLOOR!==1||ROOM.inside||HOME.inside||!P.stats.lostForest?.campaign||(childBeat()?.asElias&&!/^(parents|handover|graves|mum|dad)$/.test(k)))return null;
   const hx=P.x/T,hy=P.y/T,lp=r3.lampPos&&r3.lampPos(),mp=r3.markPost&&r3.markPost(),D=[440.5,203.3];let s=null;
-  if(k==='door'||k==='home')s={at:{x:D[0],y:D[1]+.4},yaw:.28,dist:4.4,pitch:.12,y:1.5,push:.04};
+  if(k==='step'&&P.sit&&CH.elSit)s={at:{x:(P.sit.x/T+CH.el.x)/2,y:P.sit.y/T},yaw:.36,dist:innerHeight>innerWidth?2.65:2.25,pitch:.14,y:.28,push:.009,orbit:-.006};
+  else if(k==='door'||k==='home')s={at:{x:D[0],y:D[1]+.4},yaw:.28,dist:4.4,pitch:.12,y:1.5,push:.04};
   else if(k==='kitchen'||k==='tin'||k==='supper'||k==='tea'||k==='table')s={at:{x:D[0]-1.25,y:D[1]-.1},yaw:.12,dist:3.1,pitch:.05,y:1.7,push:.035,orbit:.006};
   else if((k==='boots'||k==='mother'||k==='bell')&&CH.el&&childActive()){const ex=CH.el.x,ey=CH.el.y;s={at:{x:ex,y:ey},yaw:Math.atan2(hx-ex,hy-ey)+.55,dist:2.3,pitch:.05,y:1.5,push:.02,orbit:-.01}}
   else if((k==='lantern'||k==='why')&&lp)s={at:{x:lp.x,y:lp.y},yaw:.55,dist:3.6,pitch:-.12,y:1.7,push:.03,orbit:.012};
@@ -8398,6 +8399,15 @@ function childReady(){
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
 const childVerb=()=>{const b=childBeat();return b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
+function eveningScene(c){
+  const scene=lastEvening(c);
+  childScene(scene.lines,scene.choices,answer=>{
+    (c.said??={}).evening=answer;
+    sfx(answer==='light'?'cricketFar':'rustle');
+    childScene([scene.reply[answer],scene.last],null,childNext,7);
+  },7);
+}
+
 function childUse(){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if(b.hunter&&CH.cry){ /* one arm is full: stop, and quiet him before the bell brings it */
@@ -8475,7 +8485,16 @@ function childUse(){
       setTimeout(()=>{if(childBeat()===b)childUse()},1500);renderUsePrompt();return;
     }
     releaseControls();if(b.game==='flint'&&flintStart(b.after))return;paused=true;sfx('page');CH.game=b.game;
-    CHILD_GAMES[b.game]({sfx},()=>{CH.game=null;if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
+    if(b.game==='map' && c.boardDone){CH.game=null;eveningScene(c);return}
+    CHILD_GAMES[b.game]({sfx},()=>{
+      CH.game=null;
+      if(b.game==='map'){
+        c.boardDone=true;
+        save();
+        eveningScene(c);
+        return;
+      }
+      if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
     return;
   }
   if(b.snd)sfx(b.snd);
