@@ -389,6 +389,9 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 @keyframes cineKB3{from{transform:scale(1.22) translate(-2%,-2%)}to{transform:scale(1.1) translate(1.5%,2%)}}
 #forestScene.cine::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st,0px) + 7vh);background:#050508;z-index:2}
 #forestScene.cine header{position:fixed;z-index:3;top:calc(var(--st,0px) + 7vh + 12px);left:7vw;right:7vw;margin:0;text-shadow:0 1px 4px #000}
+#forestScene.cine header small,#forestScene.cine header span{
+  color:#fff3db;text-shadow:0 1px 3px #050508,0 0 6px #050508;
+}
 #forestScene.cine article{position:relative;z-index:3;grid-column:auto!important;margin:0!important;padding:16vh 7vw 14px!important;background:linear-gradient(180deg,rgba(5,5,8,0),rgba(5,5,8,.8) 46%,rgba(5,5,8,.97));text-align:center;animation:cineIn .5s ease-out}
 #forestScene.cine h2{font:600 12px/1.3 Cinzel,Georgia,serif!important;letter-spacing:.24em;text-transform:uppercase;color:#d98ab8;margin:0 0 7px!important}
 #forestScene.cine p{font:400 clamp(17px,4.6vw,21px)/1.42 'EB Garamond',Georgia,serif!important;color:#efe9df;text-shadow:0 1px 3px #000;max-width:34em;margin:0 auto!important}
@@ -397,7 +400,8 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 #forestScene.cine:not(.choice) footer button{align-self:flex-end;width:auto;background:none!important;border:0!important;box-shadow:none!important;font:500 11px Cinzel,Georgia,serif!important;letter-spacing:.26em;color:#a8a29b!important;padding:10px 2px!important;animation:cinePulse 2.4s ease-in-out infinite}
 #forestScene.cine:not(.choice) footer button::after{content:"  \25B8"}
 #forestScene.cine.choice footer button{width:100%}#forestScene.cine:not(.choice) footer button:focus,#forestScene.cine:not(.choice) footer button:focus-visible{outline:none!important}
-@keyframes cineIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* A transform here moves the fixed chapter header into the subtitles. */
+@keyframes cineIn{from{opacity:0}to{opacity:1}}
 @keyframes cinePulse{0%,100%{opacity:.55}50%{opacity:1}}
 body.cinePage #hud,body.cinePage #ui,body.cinePage #quest,body.cinePage #banner,body.cinePage .float,body.cinePage #subs,body.cinePage #siteBanner{opacity:0!important;pointer-events:none!important}
 @media (orientation:landscape) and (max-height:480px){#forestScene.cine article{padding:8vh 14vw 8px!important}#forestScene.cine p{font-size:16px!important;line-height:1.3!important}#forestScene.cine footer{padding:2px 14vw calc(var(--sb,0px) + 2vh)!important}#forestScene.cine.choice footer{flex-direction:row;flex-wrap:wrap}#forestScene.cine.choice footer button{width:auto;flex:1 1 40%}}

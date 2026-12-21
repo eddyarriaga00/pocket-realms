@@ -75,3 +75,19 @@ assert.equal(baseSpeed(true,true,1),64*1.9);
 assert.equal(baseSpeed(true,false,1),64*1.65);
 assert.equal(baseSpeed(false,false,0),64);
 console.log('Horse walk, gallop, elk and on-foot speeds passed.');
+
+const shore=CHILD[ride].shore;
+for(const [answer] of shore.choices){
+  assert.ok(shore.reply[answer][2]);
+  for(const tin of ['mother','tin']){
+    const pages=homecoming(ending,{said:{shore:answer,tin},heardStream:true});
+    assert.match(pages[2][2],answer==='boat'?/draw people/:/chain/);
+    assert.match(pages[3][2],/cricket/);
+    assert.equal(pages.at(-1),ending.lines.at(-1));
+  }
+}
+const burial=CHILD.findIndex(b=>b.graves);
+for(const [i,step] of CHILD[burial].steps.entries()){
+  assert.ok(childGoal({child:{beat:burial,i}}).hint.endsWith(step));
+}
+console.log('Shore and supper branches, first-light directions passed.');

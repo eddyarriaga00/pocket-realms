@@ -335,7 +335,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(closeup&&state.line===0)when=part.id==='snare'||part.id==='waymark'?'Lost Forest · Dusk':'Wayside lamp';
     if(state.edition!==1&&state.step===2&&state.line===3)when='Age 12 · Dawn';
     el('small').textContent=when;
-    el('header span').textContent=(state.line+1)+' / '+part.lines.length;
+    el('header span').textContent=part.id==='child' && part.lines.length===1
+      ? '' : (state.line+1)+' / '+part.lines.length;
     const speaker=voices.get(title);
     const player=title==='You'&&Number.isInteger(avatar)&&avatar>=1&&avatar<=6;
     const previous=el('.speaker');

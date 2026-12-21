@@ -754,9 +754,12 @@ export function horse(pal = {}) {
   const head = grp(ink(scl(sph(0.19, d, 0, 0, 0), 0.74, 0.95, 1.0)), ink(scl(sph(0.15, d, 0, -0.1, 0.08), 0.7, 0.85, 1.15)),
     ink(rot(cyl(0.1, 0.155, 0.6, d, 0, -0.03, 0.32, 9), Math.PI / 2)), ink(scl(sph(0.11, dk, 0, -0.05, 0.62, 9, 7), 0.92, 0.82, 0.9)),
     sph(0.022, eyeM, -0.05, -0.02, 0.71, 5, 4), sph(0.022, eyeM, 0.05, -0.02, 0.71, 5, 4));
+  const ears = [];
   for (const s of [-1, 1]) {
     head.add(sph(0.03, eyeM, s * 0.135, 0.06, 0.1, 7, 5), rot(box(0.06, 0.018, 0.09, dk, s * 0.13, 0.1, 0.1), 0.15, 0, s * -0.35));
-    head.add(rot(ink(cone(0.045, 0.21, d, s * 0.085, 0.22, -0.06, 5), true), -0.55, 0, s * -0.2));
+    const ear = rot(ink(cone(0.045, 0.21, d, s * 0.085, 0.22, -0.06, 5), true), -0.55, 0, s * -0.2);
+    ears.push(ear);
+    head.add(ear);
     head.add(rot(box(0.018, 0.3, 0.025, rope, s * 0.13, -0.08, 0.26), 0.9));
   }
   head.add(rot(box(0.24, 0.025, 0.025, rope, 0, -0.08, 0.5), 0), rot(cone(0.06, 0.2, dk, 0, 0.17, 0.08, 4), 1.9));
@@ -777,7 +780,7 @@ export function horse(pal = {}) {
   };
   legJ(-0.22, 0.62, 1), legJ(0.22, 0.62, 1), legJ(-0.21, -0.66, 0, 1), legJ(0.21, -0.66, 0);
   const root = grp(spine, ...legs);
-  let ph = 0, gait = 0, earT = 0;
+  let ph = 0, gait = 0, earT = 0, earSide = 0, attention = 0;
   return { root, mats: k.mats, spine, neck, head, legs, tail, tick(e, dt, t, sp, o = {}) {
     /* sp is ground speed in tiles a second. Gaits: walk (four beats), trot (diagonal pairs), gallop (hind pair, fore pair,
        a moment of suspension). The phase runs on, so changing gait never jumps a leg. */
@@ -797,10 +800,15 @@ export function horse(pal = {}) {
     const bob = Math.abs(Math.sin(ph)) * (0.03 * walk + 0.07 * trot) + (Math.sin(ph * 1) * 0.5 + 0.5) * 0.12 * gal;
     spine.position.y = bob * move; spine.rotation.x = -(o.rear || 0) * 0.55 + Math.sin(ph) * 0.06 * gal;
     /* the head nods with each stride at the walk and the gallop, stays still at the trot; it drops to graze when told */
-    earT -= dt; if (earT < 0) earT = 1.5 + Math.random() * 3;
+    earT -= dt;
+    if (earT < 0) { earT = 1.5 + Math.random() * 3; earSide = 1 - earSide; }
+    attention += ((o.listen ? 1 : 0) - attention) * Math.min(1, dt * 5);
+    const flick = earT < .4 ? Math.sin(earT * Math.PI / .4) : 0;
+    ears[0].rotation.x = -.55 + attention * .72 + (earSide ? 0 : flick * .42);
+    ears[1].rotation.x = -.55 - attention * .28 + (earSide ? flick * .42 : 0);
     neck.rotation.x = Math.sin(ph * 2) * 0.06 * walk + Math.sin(ph) * 0.12 * gal - 0.18 * gal + Math.sin(t * 1.3) * 0.03 + (o.low || 0) * 1.5;
     head.rotation.x = 0.95 + 0.25 * gal - (o.alert || 0) * 0.25 + (o.low || 0) * 0.45;
-    head.rotation.y = Math.sin(t * 0.4) * 0.12 * (1 - move);
+    head.rotation.y = Math.sin(t * 0.4) * 0.12 * (1 - move) + attention * .23;
     tail.rotation.x = 0.25 + gal * 0.9 + trot * 0.2 + Math.sin(t * 2.3) * 0.08; tail.rotation.z = Math.sin(t * 1.7) * 0.14 * (1 - gal * 0.6); } };
 }
 // the Hollow: a giant hooded thing with a crown of antlers and a lantern for a heart

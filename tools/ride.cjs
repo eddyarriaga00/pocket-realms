@@ -12,6 +12,16 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.testRide = {
+          firstLight() {
+            const c=P.stats.lostForest.child;
+            c.beat=CHILD.findIndex(b=>b.graves);
+            P.riding=false;
+            childEnter();
+          },
+          shoreState(){
+            const c=P.stats.lostForest.child;
+            return [c.i,c.said?.shore,!!CH.shoreListen];
+          },
           chapters() {
             const c=P.stats.lostForest.child;
             const enter=(key,i=0)=>{
@@ -41,6 +51,7 @@ const assert = require('node:assert/strict');
             return [CH.cpI,P.x/T,P.y/T,P.stats.lostForest.child.heardStream];
           },
           start() {
+            chapterCardEnd();
             const c = P.stats.lostForest.child;
             c.beat = CHILD.findIndex(b => b.ride);
             c.i = 0;
@@ -68,6 +79,28 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#bag.open').count(), 0);
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
+    if(process.argv.includes('--shore')){
+      const buttons=page.locator('#forestScene footer button');
+      await page.evaluate(()=>{
+        testRide.start();
+        for(let i=0;i<3;i++)testRide.stop();
+      });
+      await buttons.nth(1).click();
+      assert.deepEqual(await page.evaluate(()=>testRide.shoreState()),[2,'ears',true]);
+      if(process.env.SHOTS)await page.screenshot({path:'/tmp/duo-shore.jpg'});
+      await buttons.first().evaluate(b=>b.click());
+      assert.deepEqual(await page.evaluate(()=>testRide.shoreState()),[3,'ears',false]);
+      await page.evaluate(()=>testRide.firstLight());
+      for(let i=0;i<3;i++){
+        await page.evaluate(()=>testRide.stop());
+        if(i===2 && process.env.SHOTS)await page.screenshot({path:'/tmp/duo-stones.jpg'});
+        await buttons.first().evaluate(b=>b.click());
+      }
+      assert.match(await page.locator('#forestScene p').innerText(),/names/);
+      assert.deepEqual(errors,[]);
+      console.log('Shore choice, return leg and three first-light actions passed');
+      return;
+    }
     if(process.argv.includes('--chapters')){
       await page.evaluate(()=>testRide.chapters());
       await page.reload();

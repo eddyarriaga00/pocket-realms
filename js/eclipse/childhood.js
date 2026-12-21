@@ -40,6 +40,15 @@ export const CHILD=[
       mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
   /* The ride out. The first time the boy leaves the clearing: east through the pines to the sea, then home against the dark. */
   {cue:'hearth',kind:'seq',ride:1,follow:1,who:'Elias',unit:'Ride',age:7,hour:.615,elias:[445.6,206.1],verb:'Rein in',snd:'rustle',title:'Kasumi · Water at the sea',faceAt:{2:[475.6,218.6]},hint:'Push the stick gently to walk Kasumi east along the deer path to the sea. The horse button gets you on and off. Coming home, hold sprint to let her gallop.',r:1.7,
+    shore:{
+      at:2,
+      lines:[['mare','Elias','Kasumi noses the foam, then sneezes down your boot. “Salt,” Elias says. “She tries it every spring.” He points to the black ribs in the shallows. “That was the ferry.”']],
+      choices:[['boat','“Who burned it?”'],['ears','“What’s she listening for?”']],
+      reply:{
+        boat:['mare','Elias','“Our own men. I’ll show you why on the flour board.” He rubs a flake of tar between his fingers. “Your mother drew that boat on every map she made.”'],
+        ears:['mare','Elias','“The chain under the water. Wait for the wave to pull back.” A little iron knock. Kasumi turns one ear. “There. You heard it together.”']
+      }
+    },
     legs:[
       ['Walk east to the first bend. Ease the stick forward.', 'Gently. Feel her ears turn when you breathe? She’s listening.'],
       ['Follow the deer path east through the pines.', 'Sit tall. Look between her ears, all the way to the gap in the trees.'],
@@ -48,7 +57,7 @@ export const CHILD=[
     ],
     pts:[[451.6,208.6,'Good. Now feel her walk roll under you, left, right. Breathe with it. That is all riding is.'],
       [461.6,210.2,'The pines thin out from here. Past them, nothing grows taller than you, and the wind comes straight off the water.'],
-      [472.2,217.2,'Let her drink. See the black ribs out in the shallows? A ferry, once. In the wars they burned everything that could carry a man across. I will tell you why tonight.'],
+      [472.2,217.2,'The ferry lies just offshore.'],
       [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
     lines:[['mare','Elias','Elias comes up the deer path behind you, not hurrying, and not out of breath either. “Down you get.” You slide into his hands. He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],
       ['mare','Elias','“Whenever you need her, call. Not indoors, and not when it is dark under the trees. She is braver than me, but she is not stupid.” He looks west, where the sun has gone. “Now. The lamp is late.”']]},
@@ -81,15 +90,15 @@ export const CHILD=[
     look:[[446.2,288.8,'The lantern in the leaves','A travelling lantern on its side in the leaf mould, the glass still warm. They put their own light out. Whatever is following them does not need one.']],
     lines:[['mum','Your mother','She has run a long way and is not out of breath, which frightens him more than if she were. “You kept the lamp lit,” she says. “I told him you would.”'],
       ['dad','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
-      ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “West, along the river. We will take the east road and be loud about it.”'],
+      ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “Take the river road north. We’ll go east and make enough noise for both of us.”'],
       ['mum','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
   {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Go north. Stand still to lose it. Throw voice to draw it away. Hush the baby when he wakes.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
-  {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'You are asleep behind two bolts. Elias goes back to the crossing alone and follows the east road.',r:1.6,pts:[
+  {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,steps:['Follow the east road. Look for her scarf.','Search beside the road. Dig with the flat stone.','Carry stones from the bank. Set them side by side.'],cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
     [450.2,292.6,'He finds them a little way off the road, side by side. It took nothing from them that he can see. He digs with his hands and a flat stone, because he did not think to bring a spade.','Dig'],
-    [450.9,292.7,'He carries river stones up from the bank, one at a time, until his hands will not close.','Set stones']],
-    lines:[['graves','First light','Two cairns, the height of his knee. He does not know the right words. He says their names, and yours, and that the lamp is lit.']]},
+    [450.9,292.7,'He brings up stones in pairs. One for her, one for him.','Set stones']],
+    lines:[['graves','First light','He says their names. Then yours. On the walk back he practises saying all three without stopping in the middle.']]},
   {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,at:DOOR,elias:[439.7,203.4],lines:[
     ['register','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
     ['home','Elias','“That is the whole of it. Neither of them came back. She left a light on for me once. So we leave one.”']]},
@@ -122,6 +131,8 @@ export function homecoming(beat, child) {
     ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
     : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
   const pages = [beat.lines[0], answer];
+  if(child.said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
+  if(child.said.shore==='ears')pages.push(['home','Elias','“What did you hear on the beach?” “The chain.” “I heard you laugh. For a second I thought it was her.”']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
   return [...pages, ...beat.lines.slice(1)];
 }
@@ -146,7 +157,7 @@ export function childGoal(f){
   const c=f.child,b=CHILD[c.beat];
   if(!b)return null;
   const p=b.kind==='seq'?(c.o||b.pts[Math.min(c.i||0,b.pts.length-1)]):b.to||b.at||DOOR;
-  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.hint||''),verb:b.verb,r:b.r||1.7};
+  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.steps?.[c.i||0]||b.hint||''),verb:b.verb,r:b.r||1.7};
 }
 
 /* ---------- table games ---------- */
@@ -244,16 +255,37 @@ function map(api,done){
     '<g class="fm-b" data-b="home" transform="translate(206 152) rotate(-50)">'+match+'</g>'+
     '<text x="52" y="128" class="fm-t" data-t="mine">the mine</text><text x="212" y="118" class="fm-t" data-t="home">home</text></svg>';
   const svg=s.stage.querySelector('svg'),rivers=svg.querySelectorAll('.fm-river'),river={style:{set strokeDashoffset(v){for(const r of rivers)r.style.strokeDashoffset=v}}};
-  const marks=[[36,44],[96,95],[150,124],[214,160],[268,184]];let got=0,down=false;
-  const at=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width*300,(e.clientY-r.top)/r.height*220]};
-  const trace=e=>{if(step||!down)return;const [x,y]=at(e);const m=marks[got];if(Math.hypot(x-m[0],y-m[1])<34){got++;river.style.strokeDashoffset=100-got/marks.length*100;if(got===marks.length){step=1;api.sfx('ui');svg.classList.add('lay');s.say('That is the Aozora. It cuts the whole country in two. In my grandfather’s day there were two bridges over it. Lay a match where each one crossed.')}}};
-  svg.addEventListener('pointerdown',e=>{down=true;trace(e)});svg.addEventListener('pointermove',trace);addEventListener('pointerup',()=>down=false,{once:false});
+  const marks=[[36,44],[96,95],[150,124],[214,160],[268,184]];let got=0,down=null;
+  // Map touch points through the actual SVG viewport, including letterboxing.
+  const trace=e=>{
+    if(step || e.pointerId!==down)return;
+    const point=svg.createSVGPoint();
+    point.x=e.clientX;point.y=e.clientY;
+    const {x,y}=point.matrixTransform(svg.getScreenCTM().inverse());
+    const m=marks[got];
+    if(Math.hypot(x-m[0],y-m[1])>=34)return;
+    got++;
+    river.style.strokeDashoffset=100-got/marks.length*100;
+    if(got===marks.length){
+      step=1;api.sfx('ui');svg.classList.add('lay');
+      s.say('That is the Aozora. It cuts the whole country in two. In my grandfather’s day there were two bridges over it. Lay a match where each one crossed.');
+    }
+  };
+  svg.addEventListener('pointerdown',e=>{
+    if(step || down!==null)return;
+    down=e.pointerId;
+    svg.setPointerCapture(down);
+    trace(e);
+  });
+  svg.addEventListener('pointermove',trace);
+  const lift=e=>{if(e.pointerId===down)down=null};
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,lift);
   s.say('“Before your mother, you need the river.” He sits on the step, lays a board across his knees and dusts it with rice flour. Draw the river with your finger, from the mountains at the top down to the sea.','The cottage step');
   let laid=0;
   for(const g of svg.querySelectorAll('.fm-b'))g.addEventListener('click',()=>{
     if(step===1&&!g.classList.contains('laid')){g.classList.add('laid');api.sfx('equip');if(++laid===2){step=2;svg.classList.add('named');s.say('The northern bridge led to the shogun’s silver mines. They dug so deep, and so greedily, that they tore a hole between our world and another. We call a hole like that a breach. When the first things climbed out, the miners ran, and burned their bridge behind them. Which one burned?')}}
     else if(step===2){
-      if(g.dataset.b==='mine'){g.classList.add('burnt');step=3;api.sfx('deny');s.say('The first war was against what climbed out of the breach. We did not win it. We only stopped losing. After the fire, the lords burned every boat and ferry on the coast as well, so nothing could carry the breach across the water. That is your black ribs in the shallows. Every family on the wrong bank had one way left to cross.');
+      if(g.dataset.b==='mine'){g.classList.add('burnt');step=3;api.sfx('deny');s.say('The first war was against what climbed out of the breach. We did not win it. We only stopped losing. After the fire, the lords burned every boat and ferry on the coast as well, so nothing could carry the breach across the water. Those black ribs you saw today were the last ferry. Every family on the wrong bank had one way left to cross.');
         s.btn('“Who owned the last bridge?”',()=>{s.clear();s.say('That question was the second war. Sixty winters of it. Lords put samurai on the last bridge and sold the crossing, and turned back whoever could not pay, while the monsters caught up with the queue. When it finally ended, the people who were left made one law and carved it at both ends. Every road must carry a stranger home.');
           s.btn('“Were you in the war?”',()=>{s.clear();s.say('I came to this country on a trading ship, a foreigner with a talent. I ended as the shogun’s archmage. Elias Veyr, keeper of the last bridge. I held it shut for him for eleven of those winters, and I was very good at it.” He rubs the flour from his thumb. “Then one night I opened it. He called that treason. I have lived at the end of this road ever since.');
             s.btn('“Was my mother a stranger?”',()=>{s.clear();s.say('She was my oldest friend. She stood beside me the night I opened the bridge. And seven years ago tonight she came up this road with your father, and with you. You were not yet a day old.');s.btn('Listen',()=>{s.close();done()})})})})}

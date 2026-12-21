@@ -1,0 +1,86 @@
+const { chromium, webkit } = require('playwright');
+const assert = require('node:assert/strict');
+
+(async()=>{
+  const browser=process.env.CHROMIUM
+    ? await chromium.launch({executablePath:process.env.CHROMIUM})
+    : await webkit.launch();
+  try {
+    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('https://**',r=>r.abort());
+    await page.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
+    await page.goto('http://127.0.0.1:8175/play.html');
+    await page.evaluate(async()=>{
+      const {forestScene}=await import('./js/eclipse/forest.js');
+      const {CHILD,GAMES,homecoming}=await import('./js/eclipse/childhood.js');
+      window.board=()=>{
+        GAMES.map({sfx:()=>{}},()=>{});
+      };
+      document.querySelector('#boot').style.display='none';
+      document.querySelector('#start').style.display='none';
+      document.body.classList.add('r3d');
+      window.__cineShot=()=>true;
+      window.checkPages=()=>{
+        const failures=[];
+        const show=(lines,choices)=>{
+          forestScene({step:-1,line:0,age:7},()=>{},()=>{},{id:'child',lines,choices,action:'Continue'},1);
+          for(const [,name,line] of lines){
+            const dialog=document.querySelector('#forestScene');
+            const box=q=>dialog.querySelector(q).getBoundingClientRect();
+            const p=box('p'),title=box('h2'),header=box('header');
+            const buttons=[...dialog.querySelectorAll('button')];
+            if(title.top<header.bottom || p.bottom>box('footer').top+1 ||
+              buttons.some(b=>{const r=b.getBoundingClientRect();return r.height<43.9||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1}) ||
+              dialog.scrollHeight>dialog.clientHeight+1)
+              failures.push([name,line.slice(0,14),title.top,header.bottom,buttons[0].offsetHeight]);
+            buttons[0].click();
+          }
+        };
+        for(const b of CHILD){
+          if(b.n===3)break;
+          if(b.lines)show(b.lines,b.choices);
+          if(b.pre)show(b.pre);
+          if(b.shore){
+            show(b.shore.lines,b.shore.choices);
+            for(const reply of Object.values(b.shore.reply))show([reply]);
+          }
+          if(b.reply)for(const reply of Object.values(b.reply))show([reply]);
+          if(b.returnHome)for(const shore of ['boat','ears'])for(const tin of ['tin','mother']){
+            show(homecoming(b,{heardStream:true,said:{tin,shore}}));
+          }
+          if(b.graves)for(const point of b.pts)show([['graves','First light',point[2]]]);
+        }
+        return failures;
+      };
+      await document.fonts.ready;
+    });
+    for(const [width,height] of [[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]){
+      await page.setViewportSize({width,height});
+      const failures=await page.evaluate(()=>window.checkPages());
+      console.log(width,height,failures.length,failures.slice(0,1));
+      if(width===382 || width===594){
+        await page.evaluate(()=>window.board());
+        await page.waitForTimeout(500);
+        const points=await page.evaluate(()=>{
+          const svg=document.querySelector('#childGame svg');
+          return [[36,44],[96,95],[150,124],[214,160],[268,184]].map(([x,y])=>{
+            const p=svg.createSVGPoint();
+            p.x=x;p.y=y;
+            const screen=p.matrixTransform(svg.getScreenCTM());
+            return [screen.x,screen.y];
+          });
+        });
+        await page.mouse.move(...points[0]);
+        await page.mouse.down();
+        for(const point of points.slice(1))await page.mouse.move(...point,{steps:4});
+        await page.mouse.up();
+        assert.equal(await page.locator('.fm.lay').count(),1,'river trace '+width);
+        await page.evaluate(()=>document.querySelector('#childGame').remove());
+      }
+      if(failures.length)errors.push([width,height,failures.length]);
+    }
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

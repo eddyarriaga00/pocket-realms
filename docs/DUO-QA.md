@@ -24,3 +24,9 @@ The tests use browser emulation. Physical folding, real safe areas, iOS suspensi
 Low pine branches and trunks could cover the rider because the old check assumed a fixed canopy height. Tree materials now clear the sightline to the player or the subject of a camera cutaway each frame. The same rule covers near, distant and procedural trees. The northern firs now draw separately from the mountain ridge so the rocks stay opaque. Placement, collision and shadows stay unchanged.
 
 Run `CHROMIUM=/usr/bin/chromium node tools/tree-camera.cjs` against the local server. The WebGL test measures a 24 × 36 pixel region at player depth for pine, broadleaf, twisted and dead trees, plus the eastern, western and northern firs at Keeper valley. It checks portrait and offset landscape views, verifies obstruction with clearance disabled at both lower heights, checks foreground and lens clearance, and compares background coverage before and after moving the tree.
+
+## Childhood scenes and riding
+
+With the local server on port 8175, run `node tools/duo-scenes.cjs` in WebKit and again with CHROMIUM set. It uses live dialogue layout over a blank backdrop and checks speaker, header, text and button bounds across seven viewport sizes. The two smallest orientations also trace the flour river with pointer input.
+
+Run `node tools/childhood.mjs` for story branches and speed checks. Run `CHROMIUM=/usr/bin/chromium node tools/ride.cjs --shore` to exercise the in-game shoreline choice, return objective and first-light interactions. Set SHOTS=1 for captures in /tmp. The harness places the player at waypoints. Use the normal ride test and --chapters separately for checkpoint reloads. These checks do not measure device frame rates or replace a touch playthrough.

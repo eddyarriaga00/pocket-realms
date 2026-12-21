@@ -5183,7 +5183,7 @@ function kidProfile() {
   if (E) {
     who = 'Elias Veyr'; lead = 'Once an archmage of the court. Now a man who keeps a lamp at the edge of a forest. This is the night he tells you about.';
     rows = [['The crossing', 'Two travellers came out of the east road with a child and something behind them.', n < CH2_AT + 1],
-      ['The child', 'You took him. They asked you to take the west road.', n < GRAVES_AT - 1],
+      ['The child', 'You took him. They asked you to take the river road north.', n < GRAVES_AT - 1],
       ['The river road', 'West along the water, with the bell ringing in a hundred places that were not you.', n < GRAVES_AT],
       ['First light', 'You went back to the crossing alone.', !b.graves]];
   } else if (n < CH3_AT) {
@@ -5822,8 +5822,6 @@ function update(dt) {
       const gal = P.riding && onHorse() && !P.mount && mag > 0.5 && !grief && P.atkT <= 0 && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
-      if (P.riding && onHorse() && !P.mount && mag > 0.15) { /* hoofbeats: walk is four slow beats, a gallop a fast rolling three */ const gk = P.gallopK || 0; P.hoofT = (P.hoofT || 0) - dt; if (P.hoofT <= 0) { sfx('hoof'); P.hoofN = ((P.hoofN || 0) + 1) % 4; P.hoofT = gk > .5 ? (P.hoofN === 3 ? .23 : .105) : (P.hoofN % 2 ? .25 : .37) - gk * .1; } }
-      if (gal && P.gallopK > 0.6 && Math.random() < dt * 14) parts.push({ x: P.x + rand(-6, 6), y: P.y + rand(-2, 4), vx: -Math.cos(P.angle) * rand(10, 30), vy: -rand(8, 20), life: 0.5, max: 0.5, col: '#5a4a3c', grav: 30, sz: 1.4 });
     }
     let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.28 * P.sprintK);
     if (P.stance) sp *= P.stance === 'crawl' ? 0.07 : 0.13; /* a crouch-walk about a walk's pace, a crawl a slow creep (Crouch_Fwd_Loop and crawlPose keep the feet and hands planted at these) */
@@ -5835,11 +5833,25 @@ function update(dt) {
     else { const k = Math.min(1, dt * (ix * ix + iy * iy > (P.vx || 0) ** 2 + (P.vy || 0) ** 2 ? 16 : 22)); P.vx = (P.vx || 0) + (ix - (P.vx || 0)) * k; P.vy = (P.vy || 0) + (iy - (P.vy || 0)) * k; if (Math.hypot(P.vx, P.vy) < 0.015) P.vx = P.vy = 0; ix = P.vx; iy = P.vy; }
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
     const sx0 = P.x, sy0 = P.y; if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt); if (SKATE.on) SKATE.after(sx0, sy0, dt);
+    // Count ground covered, so pushing into a fence never sounds like galloping.
+    if (P.riding && onHorse() && !P.mount && !P.jT && !P.swim) {
+      const travel = Math.hypot(P.x - sx0, P.y - sy0) / T;
+      if (travel > 0 && travel < 2) {
+        P.hoofLeft = (P.hoofLeft || 0) - travel;
+        if (P.hoofLeft <= 0) {
+          const gallop = P.gallopK > .6;
+          P.hoofN = ((P.hoofN || 0) + 1) % (gallop ? 3 : 4);
+          P.hoofLeft += gallop ? (P.hoofN === 0 ? 1.65 : .78) : (P.hoofN % 2 ? .78 : 1.04);
+          sfx('hoof');
+          if (gallop) burst(P.x, P.y, '#96765a', 2, 16, .25, 0);
+        }
+      }
+    } else P.hoofLeft = 0;
     // Landing owns its contact sound and dust. Resume the gait on the next step.
     if (P.moving && !P.jT && (!P.pk || P.pk.mode==='roof')) {
       P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.3 * P.sprintK);
       stepT -= dt;
-      if (stepT <= 0 && !P.swim && !P.board) {
+      if (stepT <= 0 && !P.swim && !P.board && !P.riding) {
         stepT = stepInterval();
         sfx('step');
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
@@ -8248,8 +8260,13 @@ function cineShot(k,who){
   else if(k==='parents'&&CH.par){const a=CH.par[0],b2=CH.par[1]||a,mx=(a.x+b2.x)/2,my=(a.y+b2.y)/2;s={at:{x:mx,y:my-.35},yaw:Math.PI+.22,dist:3.7,pitch:.05,y:1.4,push:.03,orbit:.01}}
   else if((k==='mum'||k==='dad')&&CH.par){const a=CH.par[k==='dad'&&CH.par[1]?1:0],ya=Math.atan2(hx-a.x,hy-a.y);s={at:{x:a.x,y:a.y},yaw:ya+(k==='dad'?-.4:.4),dist:2.1,pitch:.03,y:k==='dad'?.95:.78,push:.02,orbit:k==='dad'?-.008:.008}} /* close on the one who is speaking, from just past Elias's shoulder */
   else if(k==='handover'&&CH.par){const a=CH.par[0],dx=a.x-hx,dy=a.y-hy,dd=Math.hypot(dx,dy)||1;s={at:{x:hx+dx*.12,y:hy+dy*.12},yaw:Math.atan2(dx,dy)+.36,dist:dd+.7,pitch:.04,y:.98,push:.025,orbit:.006}} /* over her shoulder, onto his face */
+  else if(k==='mare' && P.riding && childBeat()?.ride){
+    const portrait=innerHeight>innerWidth;
+    s={at:{x:hx,y:hy},yaw:-1.06,dist:portrait?4.5:3.6,pitch:.13,y:.68,push:.012,orbit:.006};
+  }
   else if(k==='mare'){const c0=P.stats.lostForest.child,m=P.riding?[hx,hy]:(c0.mareAt||MARE);s={at:{x:m[0],y:m[1]},yaw:Math.atan2(hx-m[0],hy-m[1])+.7,dist:3.4,pitch:.1,y:1.2,push:.03,orbit:.01}}
-  else if(k==='graves')s={at:{x:450.66,y:293.05},yaw:Math.PI+.75,dist:2.5,pitch:.14,y:.55,push:.03,orbit:.012}
+  else if(k==='graves' && P.stats.lostForest.child.i===1)s={at:{x:hx,y:hy},yaw:1.3,dist:3.5,pitch:.36,y:.35,push:.015,orbit:.01};
+  else if(k==='graves')s={at:{x:450.66,y:293.05},yaw:Math.PI+.75,dist:2.9,pitch:.28,y:.28,push:.014,orbit:.008}
   else if(k==='register')s={at:{x:D[0]+2.5,y:D[1]+7},yaw:.35,dist:3.2,pitch:-.62,y:2.3,push:-.03,orbit:.02} /* nobody in frame: the night sky over the road */
   else if(k==='river'||k==='crossing')s={at:{x:440.5,y:224},yaw:.95,dist:6.8,pitch:.2,y:1,push:.06,orbit:.008};
   if(!s||Math.hypot(s.at.x-hx,s.at.y-hy)>46)return null;
@@ -8311,7 +8328,7 @@ function childEnter(resuming = false){
   else if (!resumeRide) c.i = 0;
   const marker = b.hunter && resuming === true ? chaseMarker(b,c.chase) : 0;
   if (b.hunter) c.chase = marker;
-  CH.byWater = false;
+  CH.byWater = false;CH.shoreListen=false;CH.atStones=false;
   delete c.o;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.leg=null;CH.soft=0;CH.fled=0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
   if(start && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
@@ -8372,7 +8389,7 @@ function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
   if(b.hunter)return CH.cry?!(CH.hush>0):CH.cd<=0;
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
-  if(b.ride&&!P.riding)return false;
+  if(b.ride&&(!P.riding||P.mount))return false;
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
 const childVerb=()=>{const b=childBeat();return b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
@@ -8407,7 +8424,41 @@ function childUse(){
   }
   if(b.kind==='seq'){
     if((c.i||0)>=b.pts.length)return;
-    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */if(b.graves){sfx(c.i===1?'chop':'rustle');buzz(18);shake(.1)}chat(b.who===0?'':b.who||'Elias',p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
+    if(b.shore && c.i===b.shore.at){
+      const shore=b.shore;
+      P.angle=.82;P.face=faceAngle(P.angle);
+      P.moving=false;P.vx=P.vy=P.gallopK=0;
+      sfx('splash');
+      childScene(shore.lines,shore.choices,answer=>{
+        (c.said??={}).shore=answer;
+        CH.shoreListen=answer==='ears';
+        if(CH.shoreListen)sfx('latch');
+        childScene([shore.reply[answer]],null,()=>{
+          CH.shoreListen=false;
+          c.i++;CH.atGoal=0;save();renderQuest();renderUsePrompt();
+        },b.age);
+      },b.age);
+      return;
+    }
+    if(b.graves){
+      const step=c.i||0, p=b.pts[step];
+      const target=step===0?p:[450.66,293.05];
+      P.angle=Math.atan2(target[1]*T-P.y,target[0]*T-P.x);
+      P.face=faceAngle(P.angle);
+      P.moving=false;P.vx=P.vy=0;
+      CH.atStones=step>0;
+      sfx(step===1?'chop':'rustle');buzz(18);
+      c.i=step+1;
+      const pages=[['graves',step===0?'The east road':'First light',p[2]]];
+      if(c.i===b.pts.length)pages.push(...b.lines);
+      childScene(pages,null,()=>{
+        CH.atStones=false;
+        if(c.i===b.pts.length)childNext();
+        else{save();renderQuest();renderUsePrompt()}
+      },b.age);
+      return;
+    }
+    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){sfx('quest');if(b.lines)setTimeout(()=>{if(childBeat()===b)childScene(b.lines,null,childNext,b.age)},2600);else childNext()}else{save();renderQuest();renderUsePrompt()}
     return;
   }
@@ -8898,7 +8949,7 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!b.ride&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!b.ride&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:b.graves&&CH.atStones,shoreListen:CH.shoreListen,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,sing:CH.bugT||0,alert:CH.alert||0}:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,
