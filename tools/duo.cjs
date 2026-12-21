@@ -34,7 +34,9 @@ async function main() {
           const box = s => d.querySelector(s).getBoundingClientRect();
           const top = box('.ch-when').top - box('header').bottom;
           const bottom = box('footer').top - box('p').bottom;
-          const gap = box('.ch-next').left - box('.ch-skip').right;
+          const prev=box('.ch-back'), skip=box('.ch-skip'), next=box('.ch-next');
+          const gap=prev.width ? Math.min(prev.left-skip.right,next.left-prev.right) : next.left-skip.right;
+          if(next.right>innerWidth || prev.width && prev.height<44)return {gap,prev,next};
           if (Math.min(top,bottom,gap) < 0 || box('footer').bottom > innerHeight)
             return { top, bottom, gap };
         });
@@ -59,6 +61,19 @@ async function main() {
     await page.evaluate(() => openIntro(() => window.finished++));
     await page.locator('.ch-skip').tap();
     await page.waitForFunction(() => window.finished === 3, null, {timeout:3000});
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(()=>openIntro(()=>window.finished++));
+    await page.locator('#chronicle.in').waitFor();
+    assert.equal(await page.locator('#chronicle p span:not(.on)').count(),0);
+    await page.keyboard.press('ArrowRight');
+    await page.locator('.ch-back').tap();
+    assert.equal(await page.locator('#chronicle h2').innerText(),'The silver mountains');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.locator('.ch-back').isVisible(),false);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>window.finished===4,null,{timeout:3000});
+    assert.deepEqual(await page.evaluate(()=>leaks),[]);
     assert.deepEqual(errors, []);
     console.log('Six Chronicle pages across seven Duo layouts passed');
   } finally {

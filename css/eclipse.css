@@ -659,7 +659,7 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
   #chronicle p{font-size:15px;margin:0}
   #chronicle footer{left:auto;width:min(52%,440px);padding-right:calc(var(--sr,0px) + 18px);padding-left:26px;box-sizing:border-box}
   #chronicle .ch-bars i{height:12px}
-  #chronicle .ch-art{bottom:0;right:32%;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
+  #chronicle .ch-art{bottom:0;right:44%;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
 }
 @media (orientation:landscape) and (min-height:521px){#chronicle .ch-art{bottom:22%}}
 @media (prefers-reduced-motion:reduce){#chronicle g,#chronicle .glow,#chronicle .fly,#chronicle .tend{animation:none!important}}
@@ -669,3 +669,34 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 #start #landing header h1,#start.eclipse #landing header h1{font-size:clamp(18px,calc((100cqi - var(--sr,0px) - 24px) / 10.4),56px)!important;white-space:nowrap}
 #boot h1{font-size:clamp(18px,calc((100cqi - var(--sr,0px) - 24px) / 10.4),56px)!important;white-space:nowrap}
 @media (orientation:landscape) and (max-height:480px){#start #landing header h1,#start.eclipse #landing header h1,#boot h1{font-size:clamp(18px,calc((100cqi - var(--sr,0px) - 24px) / 10.4),30px)!important}}
+
+/* Keep the foreground silhouettes above the caption as the text reflows. */
+#chronicle footer{gap:6px}
+#chronicle footer .ch-back{min-width:60px;border:none;background:none;color:#e2d6c6}
+#chronicle .ch-back[hidden]{display:none}
+#chronicle .ch-skip{min-width:72px}
+@media (orientation:landscape) and (max-height:520px){
+  #chronicle footer{left:48%;width:auto;padding-left:16px}
+  #chronicle .ch-skip{min-width:58px}
+  #chronicle .ch-next{min-width:88px}
+}
+#chronicle button:focus-visible{outline:2px solid #ffe1a6;outline-offset:2px}
+#chronicle.gone{transition-duration:.7s}
+#chronicle p{text-wrap:pretty}
+@media (orientation:portrait), (orientation:landscape) and (min-height:521px) and (max-aspect-ratio:13/10){
+  #chronicle{display:grid;grid-template-rows:minmax(0,1fr) auto}
+  #chronicle .ch-art{position:relative;grid-row:1;bottom:auto;top:0;margin-top:max(34px,calc(env(safe-area-inset-top) + 28px));container-type:size}
+  #chronicle .ch-svg{max-width:160cqh;margin:auto}
+  #chronicle section{position:relative;grid-row:2;padding-top:6px}
+}
+@media (orientation:landscape) and (min-height:521px) and (min-aspect-ratio:13/10){
+  #chronicle section{position:absolute;left:50%;right:0;top:0;bottom:0;padding:54px 5vw 80px 2vw;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,transparent,#0b0a0f 18%);text-align:left}
+  #chronicle h2:after{margin-left:0}
+  #chronicle p{margin:0}
+  #chronicle footer{left:50%;padding:0 5vw 0 2vw}
+  #chronicle .ch-art{right:44%;bottom:0;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){
+  #chronicle,#chronicle *{animation:none!important;transition:none!important}
+  #chronicle .out{visibility:hidden}
+}

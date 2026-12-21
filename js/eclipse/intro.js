@@ -95,16 +95,44 @@ export const INTRO_LINES=[
 ];
 
 export function openIntro(done,{sfx=()=>{},replay=false}={}){
-  document.getElementById('chronicle')?.remove();
+  const current=document.getElementById('chronicle');
+  if(current)return current;
   const d=document.createElement('div');d.id='chronicle';d.setAttribute('role','dialog');d.setAttribute('aria-label','Before Chapter One');
+  d.setAttribute('aria-modal','true');
   d.innerHTML='<div class="ch-art"></div><div class="ch-bars"><i></i><i></i></div><header><small></small><span class="ch-dots"></span></header>'+
-    '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-next">Continue</button></footer>';
+    '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
   document.body.appendChild(d);document.body.classList.add('chronicleOpen');
   const art=d.querySelector('.ch-art'),p=d.querySelector('p'),dots=d.querySelector('.ch-dots');
   dots.innerHTML=PAGES.map(()=>'<i></i>').join('');
   let i=0,words=[],shown=0,timer=0,closing=false;
-  function reveal(){clearInterval(timer);timer=setInterval(()=>{if(shown>=words.length){clearInterval(timer);d.classList.add('read');return}words[shown++].classList.add('on')},70)}
-  function page(){
+  const back=d.querySelector('.ch-back');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const echoes=[null,null,null,['lamp','bellFar'],['night','owl'],['crickets','cricketFar']];
+  let heard=false;
+  function finishLine(){
+    clearTimeout(timer);
+    while(shown<words.length)words[shown++].classList.add('on');
+    d.classList.add('read');
+  }
+  function reveal(){
+    if(closing)return;
+    const word=words[shown++];
+    word.classList.add('on');
+    const text=word.textContent;
+    const echo=echoes[i];
+    if(echo && !heard && text.toLowerCase().startsWith(echo[0])){
+      heard=true;
+      sfx(echo[1]);
+    }
+    if(shown===words.length)return finishLine();
+    const pause=/[.!?]$/.test(text)?320:/[,:]$/.test(text)?170:76;
+    timer=setTimeout(reveal,pause);
+  }
+  function page(reread=false){
+    clearTimeout(timer);
+    heard=false;
+    if(!i && document.activeElement===back)d.focus({preventScroll:true});
+    back.hidden=i===0;
     const P=PAGES[i];d.classList.remove('read');
     const svg='<svg class="ch-svg k'+(i%3)+'" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+DEFS+sky+P.art().join('')+seal(['I','II','III','IV','V','VI'][i])+'</svg>';
     art.querySelectorAll('.out').forEach(node => node.remove());
@@ -115,16 +143,25 @@ export function openIntro(done,{sfx=()=>{},replay=false}={}){
     d.querySelector('.ch-when').textContent=P.when;d.querySelector('h2').textContent=P.title;
     p.innerHTML=INTRO_LINES[i].split(' ').map(w=>'<span>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join(' ');
     p.setAttribute('aria-label',INTRO_LINES[i]);
-    words=[...p.children];shown=0;reveal();
+    words=[...p.children];shown=0;
+    if(reread||reduced.matches)finishLine();
+    else timer=setTimeout(reveal,180);
     d.querySelector('.ch-next').textContent=i===PAGES.length-1?(replay?'Close':'Begin'):'Continue';
   }
-  function close(){if(closing)return;closing=true;clearInterval(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
-    setTimeout(()=>{d.remove();done&&done()},700)}
+  function close(){if(closing)return;closing=true;clearTimeout(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
+    setTimeout(()=>{d.remove();done&&done()},reduced.matches?0:700)}
   function next(){
     if (closing) return;
-    if(shown<words.length){words.forEach(w=>w.classList.add('on'));shown=words.length;clearInterval(timer);d.classList.add('read');return}
+    if(shown<words.length)return finishLine();
     sfx('page');if(++i>=PAGES.length){close();return}page();
   }
+  function previous(){
+    if(closing || i===0)return;
+    sfx('page');
+    i--;
+    page(true);
+  }
+  back.onclick=previous;
   d.querySelector('.ch-next').onclick=e=>{e.stopPropagation();next()};
   d.querySelector('.ch-skip').onclick=e=>{e.stopPropagation();sfx('ui');close()};
   d.addEventListener('click',e=>{if(!e.target.closest('button'))next()});
@@ -133,11 +170,14 @@ export function openIntro(done,{sfx=()=>{},replay=false}={}){
     if (e.key === 'Escape') return close();
     if (e.key === 'Tab') {
       e.preventDefault();
-      const buttons = d.querySelectorAll('button');
-      buttons[document.activeElement === buttons[0] || (e.shiftKey && document.activeElement === d) ? 1 : 0].focus();
+      const buttons=[...d.querySelectorAll('button:not([hidden])')];
+      const index=buttons.indexOf(document.activeElement);
+      const nextIndex=index<0?(e.shiftKey?buttons.length-1:0):(index+(e.shiftKey?-1:1)+buttons.length)%buttons.length;
+      buttons[nextIndex].focus();
       return;
     }
     if (e.repeat) { e.preventDefault(); return; }
+    if(e.key==='ArrowLeft'){e.preventDefault();previous();return}
     if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
     if ([' ', 'Enter', 'ArrowRight'].includes(e.key)) {
       e.preventDefault();
