@@ -570,3 +570,21 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
 /* the close button sits left of the title: on the Duo the phone's own clock-and-signal pill covers the top-right corner */
 #options header{justify-content:flex-start;gap:14px}
 #options header button{order:-1;flex:none;width:44px;height:44px;font-size:18px;color:#f4efe6;border:1px solid rgba(233,227,216,.6);background:rgba(233,227,216,.1)}
+/* the Duo's clock-and-signal pill sits in the top-right corner and is reported as a right safe area. Every panel keeps
+   its close button on the left and pads its top rows by that inset, as the HUD already does */
+#bag .mhead{padding-right:calc(var(--sr,0px) + 10px)}
+#bag .mhead #bagClose{order:-1}
+#bag .fieldTabs{margin-right:var(--sr,0px)}
+#journal .jbook header{justify-content:flex-start;gap:12px;padding-right:calc(var(--sr,0px) + 12px)}
+#journal #jClose{order:-1;flex:none}
+#journal #jTitle{flex:1}
+#survey header{justify-content:flex-start;padding-right:var(--sr,0px)}
+#survey header>button{order:-1;flex:none}
+#survey header>div{flex:1}
+#bestiary header{justify-content:flex-start;gap:12px;padding-right:var(--sr,0px)}
+#bestiary header .x{order:-1;flex:none}
+#options header{padding-right:calc(var(--sr,0px) + 16px)}
+#containerSheet header,.scavSheet header{padding-right:var(--sr,0px)}
+#bag .mhead #mTitle{flex:0 0 auto}
+#bag .mhead .mwho{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden}
+#bag .mhead .mwho :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
