@@ -22,6 +22,14 @@ export function chapterShot(f, image, title, index, x, z, cast) {
       return shot;
     }
   }
+  if (f.step===5 && image==='mare') {
+    const mare=f.dawn?.mareAt||{x:444.7,y:205.1};
+    return frame((mare.x+x)/2,(mare.y+z)/2,.88,4.25,.15,1.08);
+  }
+  if (f.step===5 && image==='river' && x>465)
+    return frame(475.6,218.6,-1.96,index?4.2:6.3,index?.16:.36,.48);
+  if (f.step===9 && f.seen?.shelter && image==='desk')
+    return frame(411.9,200.8,1.36,4.7,.23,1);
   if (image === 'academy' && f.step >= 18) return frame(416.5,191.6,.15,6.3,.12,2);
   if (image === 'breach' && f.step === 2) return frame(440.5,202,.25,5.7,.28,1.25);
   if (image === 'measure' && f.step === 1) return frame(441.9,206,-.35,3,.13,1);

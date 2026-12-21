@@ -1,3 +1,4 @@
+import {settlementStop} from './settlement.js';
 import { rainTrail } from './prologue.js';
 // Extra stops live between existing checkpoints. Never renumber a saved page.
 const stop=(id,x,y,verb,title,hint,lines,action,choices)=>({
@@ -62,6 +63,8 @@ export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.dawn&&f.step===0)return rainStops.find(s=>!f.seen?.[s.id])||null;
   if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
+  const road=settlementStop(f);
+  if(road)return road;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
   if(f.step===2&&f.household?.escape==='outside'&&!f.seen?.farewell)return signal;
   const s=f.step===19&&f.seen?.cart==='scout'?scout:stops[f.step];
@@ -84,7 +87,11 @@ export function memories(f){
     f.study&&(f.study==='healing'?'Three winters of anatomy. Get blood to the fingers first.':'Three winters of loads and bridges. Count the men as well as the snow.'),
     f.study&&'A pear, cut through the skin without spilling a drop.',
     f.promise&&(f.promise==='light'?'I promised Elias I would keep the lamp lit.':'I told Elias he gave me a home.'),
-    m.rest&&(m.rest==='song'?'It took us eighty-six steps to reach the cottage.':'Daniel leaned on me all the way to the door.'),
+    m.mareCare&&(m.mareCare==='hum'?'Kasumi settled when I hummed Lily’s song.':'Kasumi leaned her whole weight into my palm.'),
+    m.wreck&&(m.wreck==='steps'?'I copied the ferry steps for Amelia.':'I marked the tide for Daniel.'),
+    m.safeRoad&&'We took the west road together. Six of us.',
+    m.shelter&&(m.shelter==='drip'?'A loop in the rope keeps the blankets dry.':'The spare crates are beds now.'),
+    !m.safeRoad&&m.rest&&(m.rest==='song'?'It took us eighty-six steps to reach the cottage.':'Daniel leaned on me all the way to the door.'),
     m.linen&&(m.linen==='bridge'?'Amelia wants to build bridges.':'I mend sheets. Amelia checks my sums.'),
     f.family&&(f.family==='both'?'I signed the register under Elias Veyr, Daniel Arlen and Elena Arlen.':'Daniel and Elena signed their names beside mine.'),
     m.homework&&'Six spans. Seven posts. Count both ends.',

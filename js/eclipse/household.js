@@ -385,5 +385,10 @@ export function interact(L,f,action){
         'I’ll walk you to the gate. You earned the rest of that walk yourself.':
         again?'I can mend a chair. Still working on this leg.':'I left a nail by the door for your coat. As long as you want it.';
   }
+  if(atHome&&again&&f.dawn?.trust?.[name]){
+    if(name==='Daniel')text='I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
+    if(name==='Amelia'&&f.seen?.wreck==='steps')text='I tried your steps on paper. If I make each one a little wider, Dad could use them with his bad leg.';
+    if(name==='Leo'&&m.spoon!==2)text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
+  }
   h.focus=a;line(name,text);
 }

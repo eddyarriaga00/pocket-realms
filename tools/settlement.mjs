@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {settle,waitingMare,roadLine} from '../js/eclipse/settlement.js';
+import {passage} from '../js/eclipse/passage.js';
+import {winterGoal,advanceWinter} from '../js/eclipse/winter.js';
+import {chapterDoor} from '../js/eclipse/interiors.js';
+
+const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
+for(const assisted of [true,false]){
+  let f=start();
+  f.winter={active:true,index:0,step:0,beat:0};
+  for(const site of ['resin','still','home']){
+    assert.equal(passage(f),null);
+    assert.equal(winterGoal(f).site,site);
+    advanceWinter(f,0);
+  }
+  assert.equal(f.winter.index,1);
+  assert.equal(waitingMare(f).x,444.7);
+  function resolve(id,answer=true){
+    assert.equal(passage(f).id,id);
+    f.interlude=true;f.line=0;
+    f=JSON.parse(JSON.stringify(f));
+    assert.equal(passage(f).id,id);
+    delete f.line;delete f.interlude;
+    settle(f,id,answer);
+    f.seen[id]=answer;
+    const trust=JSON.stringify(f.dawn.trust);
+    settle(f,id,answer);
+    assert.equal(JSON.stringify(f.dawn.trust),trust);
+  }
+  resolve('mareWater');
+  resolve('mareCare','palm');
+  resolve('eastTrack');
+  resolve('wreck',assisted?'tide':'steps');
+  resolve('railHome');
+  assert.equal(f.dawn.trust.Kasumi,2);
+  assert.equal(passage(f).id,'winterChoice');
+  f.step=8;
+  assert.equal(waitingMare(f),null);
+  resolve('rest','song');
+  resolve('safeRoad');
+  f.step=9;
+  assert.equal(roadLine({...f,line:0})[1],'Six in the rain');
+  const door=()=>chapterDoor({stats:{lostForest:f},x:414.5*16,y:196.5*16},16,true);
+  assert.equal(door(),undefined);
+  resolve('boundary','teach');
+  if(!assisted)resolve('guyRope');
+  resolve('shelter','raise');
+  assert.equal(passage(f),null);
+  assert.equal(door().chapterRoom,'washHome');
+}
+const old=start();delete old.dawn;
+assert.equal(passage(old),null);
+assert.equal(waitingMare(old),null);
+old.interlude='winter';old.line=0;
+assert.equal(passage(old).id,'winterChoice');
+assert.equal(roadLine(old),undefined);
+console.log('Winter, restored stops, trust, both shelter routes and legacy saves passed');

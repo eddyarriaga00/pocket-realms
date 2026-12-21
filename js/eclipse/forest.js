@@ -1,3 +1,4 @@
+import {roadLine} from './settlement.js';
 import {aftershock,decisionHint} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
@@ -61,7 +62,7 @@ export function forestHit(x,y,r,city=false,chapter){
 const point=(x,y)=>({x:x*16,y:y*16});
 const wash=point(414.5,196.5), clinic=point(418.5,202.5), well=point(415,205.5),
       yard=point(418.2,196.5), gate=point(416.5,193);
-export const inWard=f=>f?.campaign && !f.done && f.step>=9 && !(f.step===9 && f.line!=null);
+export const inWard=f=>f?.campaign && !f.done && f.step>=9 && !(f.step===9 && f.line!=null && !f.interlude);
 export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
 export function objective(f){
@@ -77,6 +78,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
   if(f.dawn&&f.step===1)return {...trail[1],hint:'Choose Inside at the cottage door. Follow the voices to the cellar.'};
   if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
@@ -338,6 +340,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         ? '“One stroke. Where did you learn that?” Across the yard, Amelia is unwinding a blue cord from her wrist.'
         : '“You pulled back before the blade reached the cart. Who taught you to stop?” You remember Amelia patiently tying another knot.';
     }
+    const revision=part===trail[state.step]&&roadLine(state);
+    if(revision)[image,title,line]=revision;
     /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
        camera goes there; elsewhere the painting itself drifts and cuts. */
     const cine=!closeup&&!d.classList.contains('openingPlate');
@@ -419,7 +423,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      const prompt=state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;
+      const prompt=state.dawn&&state.age===12&&state.step===5?'Go to the post':
+        state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
+        state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
+        state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;
       button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');

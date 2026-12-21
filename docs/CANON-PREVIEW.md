@@ -18,7 +18,7 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 
 - Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
 - Finish physical staging for the reaching limb and Elias’s final moments. The cut uses an interactive close-up. Check grips and crowding on hardware.
-- Replace the old Arlen first meeting and return to the cottage with relocation after the survivor count. Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
+- Build Chapter 1 around earning a place at the table and the age-fifteen choice. Keep Elias in memories and letters after his death.
 - Gate the seasons of Chapter 2 on player actions and earn admission at eighteen. Verify save recovery at each transition, then run the mobile and performance checks in the bible.
 
 ## Interactive cuts and camera work
@@ -36,3 +36,9 @@ During supper, talk to the family before checking the post. During the alarm, mo
 Bind the thread, hold the cellar door, answer Elias and leave by the north window. Pull twice at the lamp, cut the limb without severing the measuring thread, and choose where to keep the thread. The white-edged fracture persists at the cottage. Earlier campaigns retain the Knock shortcut.
 
 Run `node tools/cellar.mjs` for collision, branch and restored state tests. With Chromium and port 8175 configured, `node tools/cellar-touch.cjs` stages the player at interaction points for a touch playthrough of the search branch. It limits renders on software GPUs. `tools/precision.cjs` also tests the escape cut and survivor dialogue.
+
+## The settlement road
+
+After the third practice cut, bring water to Kasumi, tend her, follow the deer path to the burned ferry and groom her at the rail. Winter errands can still be paused before packing. At twelve, rescue the Arlens at the bridge and take the road into the ward. Listen at the well and build shelter before entering the washhouse. Daniel can supply rope if you warned him or recorded the tide.
+
+The route uses dawn saves and records decisions in lostForest.seen. The age jump at the register still needs playable intervening years and the foster decision. Run node tools/settlement.mjs for save and choice checks. With the local server on 8175, run CHROMIUM=/usr/bin/chromium node tools/settlement-touch.cjs for staged mobile interactions. It moves between objectives and skips combat, so continuous navigation and device performance need separate testing.

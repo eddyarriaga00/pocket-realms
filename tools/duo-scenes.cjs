@@ -53,6 +53,19 @@ const assert = require('node:assert/strict');
         show(passage(f).lines);
         f.seen.measure=true;
         if(passage(f))throw Error('Cottage is blocked');
+        for(const assisted of [true,false]){
+          const road={step:5,edition:1,age:12,cuts:3,seen:{},dawn:{trust:assisted?{Daniel:1}:{}}};
+          for(const step of [5,8,9]){
+            road.step=step;
+            for(let n=0;n<8;n++){
+              const scene=passage(road);
+              if(!scene)break;
+              show(scene.lines,scene.choices);
+              if(scene.id==='winterChoice')break;
+              road.seen[scene.id]=true;
+            }
+          }
+        }
         for(const tin of ['tin','mother']){
           const scene=lastEvening({said:{tin}});
           show(scene.lines,scene.choices);

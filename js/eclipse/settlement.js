@@ -1,0 +1,120 @@
+// The forest and the settlement share the existing save cursor. Only the
+// age-twelve preview takes this route. Older rescues keep their original order.
+const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
+  id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
+});
+const spring=stop('mareWater',443.4,213.2,'Fill','A place to stand',
+  'Fill the leather bucket at the spring east of the lamp. Kasumi won’t drink from the blackened trough.',[
+    ['river','Chapter 1 · A place to stand','You wash the ash out of the bucket. The water reflects the trees again. Across the clearing a mare knocks twice against her rail.'],
+    ['bank','You','For a moment you almost pull the thread. Then you hear her snort. “Coming, Kasumi.”']
+  ],null,'Carry the water');
+const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
+  'Walk to the rail east of the cottage. Dismount beside Kasumi to offer the water.',[
+    ['mare','The old rail','She drinks in long pulls. When you reach for the saddle she shifts her weight off one hoof. A burr is caught under the strap.'],
+    ['mare','A little patience','You pick the burr free. Her ears turn toward the sea. How will you settle her before the ride?']
+  ],[['hum','Hum the song Lily knows'],['palm','Let her lean into your palm']]);
+const path=stop('eastTrack',461.6,210.2,'Track','The deer path',
+  'Use Horse to mount. Follow the trail east through the pines. Dismount at the fork to read the tracks.',[
+    ['bank','Blue stitches','A strip of clinic linen hangs from the lowest branch. Elena has marked the route for you. The shore road turns southeast.']
+  ],null,'Follow the cloth');
+const ferry=stop('wreck',472.2,217.2,'Survey','The burned ferry',
+  'Ride southeast to the water. Dismount on the sand and look for the old ferry.',[
+    ['river','The far bank','A burnt rope is still looped around the post. The ferry never left this bank. Below the tide line, small footholds have been cut into the rock.'],
+    ['river','At low tide','The children walked across. Someone went ahead with a chisel and made a stair for every short leg. You take a piece of charcoal from the wreck.']
+  ],[['steps','Copy the steps for Amelia'],['tide','Mark the tide for Daniel']]);
+const returnRoad=stop('railHome',444.7,205.1,'Groom','Bring Kasumi back',
+  'Ride back west. Get down at the rail and brush the salt from her coat.',[
+    ['mare','Home from the sea','The salt dries white on her neck. You brush it out a handful at a time. She lowers her head so you can reach behind her ears.']
+  ],null,'Hang up the brush');
+const leave=stop('winterChoice',440.5,201.9,'Pack','The road out',
+  'Go to the cottage steps. Finish any winter errands before you take the settlement road.',[
+    ['study','The last bundle','The Arlens are collecting medicine at the logging bridge. You have time to finish work along the road or pack Elias’s books and follow them.']
+  ],[['stay','Help on the forest road'],['grow','Pack for the settlement']]);
+const escort=stop('safeRoad',440.5,208.5,'Lead','The safe road',
+  'Lead Daniel north past the lamp to the bend. The house is unsafe. Take the road west.',[
+    ['home','The fork','Lily and Leo have waited in the rain with a handcart. You ease Daniel onto the blankets. Amelia counts the children twice before she takes the other handle.']
+  ],null,'Take the west road');
+const well=stop('boundary',415,205.5,'Listen','Inside the boundary',
+  'Find the settlement well. Listen for the note the stone makes inside the ward.',[
+    ['river','A low note','You touch the well. A low note travels up your arm. Outside the gate it goes quiet. Elena shows you where the little ones must turn back.'],
+    ['siblings','Leo','“If I forget, will you come get me?” His hand is already in yours.']
+  ],[['promise','“I’ll come with you.”'],['teach','Teach him to hear the stone']]);
+const cord=stop('guyRope',418.2,196.5,'Untie','Salvage a line',
+  'Walk northeast to the red practice post. Untie the spare coil for the shelter.',[
+    ['measure','An old loop','A line hangs under the crosspiece, still knotted at a child’s height. Your hand remembers the twist Elias used to make. You keep the loop intact.']
+  ],null,'Carry the line west');
+const yard=stop('shelter',413.8,200.8,'Build','A dry roof',
+  'Meet Daniel on the west side of the street. Help rig a shelter for the next family.',[
+    ['table','Daniel','“I can tie a knot sitting down. You take the high end.” A gust lifts the cover. Rain runs down the rope toward the blankets.']
+  ],[['drip','Tie a low loop for the rain'],['raise','Raise the blankets on crates']]);
+const assisted={...yard,hint:'Daniel has a spare line. Meet him at the west edge of the street to build the shelter.',lines:[
+  ['table','Daniel','“Kept that spare coil for you.” He hooks the loop over a pole. Rain runs down the rope toward the blankets. “What do you reckon?”']
+]};
+const ride=[spring,rail,path,ferry,returnRoad,leave];
+export function settlementStop(f){
+  if(!f.dawn)return null;
+  if(f.step===5&&f.cuts>=3&&!f.winter?.active)
+    for(const stage of ride)if(!f.seen?.[stage.id])return stage;
+  if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad)return escort;
+  if(f.step===9&&f.seen?.safeRoad){
+    if(!f.seen.boundary)return well;
+    if(!f.seen.shelter){
+      if(f.dawn.trust?.Daniel&&!f.seen.guyRope)return assisted;
+      return f.seen.guyRope?yard:cord;
+    }
+  }
+  return null;
+}
+
+const rewards={
+  mareCare:{hum:'Lily',palm:'Kasumi'},wreck:{steps:'Amelia',tide:'Daniel'},
+  boundary:{promise:'Leo',teach:'Elena'},shelter:{drip:'Daniel',raise:'Lily'}
+};
+export function settle(f,id,answer){
+  if(!f.dawn)return;
+  if(id==='railHome'&&!f.seen?.railHome){
+    const trust=f.dawn.trust??={};
+    trust.Kasumi=(trust.Kasumi||0)+1;
+  }
+  const person=rewards[id]?.[answer];
+  if(!person||f.seen?.[id])return;
+  const trust=f.dawn.trust??={};
+  trust[person]=(trust[person]||0)+1;
+}
+
+const hitch={x:444.7,y:205.1};
+export function waitingMare(f){
+  if(!f?.dawn||f.step!==5||f.done||f.away)return null;
+  return f.dawn.mareAt||hitch;
+}
+
+// Preserve the existing line counts so a reload can resume any dialogue page.
+export function roadLine(f){
+  if(!f.dawn||f.age!==12)return;
+  const m=f.seen||{},trust=f.dawn.trust||{};
+  switch(f.step){
+    case 5:return [
+      ['tea','Two cups','You pour his tea into the flask before you remember. Lily takes the second cup. Neither of you drinks.'],
+      ['home','Lily',trust.Lily?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
+    ][f.line];
+    case 6:return [
+      ['study','The road south','You pack the book. Three shallow cuts run across the desk. The fourth stops at the skin of a pear.'],
+      ['ravine','The logging road','Elena calls from the crossing. A second voice answers with her exact words, half a breath too late. Kasumi flattens her ears.']
+    ][f.line];
+    case 7:if(!f.line)return ['rescue','At the crossing','Elena has Daniel’s arm across her shoulders. Behind them a glassback tests the planks. A wolf is already on your bank.'];break;
+    case 8:return [
+      ['splint','After the fight','You cut a splint for Daniel. He watches you turn the smooth side against the skin, the way Elias taught you.'],
+      ['splint','Elena',trust.Elena?'“The scarf. Remember how I tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],
+      ['home','You','“Lily knows the signal. I’ll give the thread two tugs.” Your hand closes on empty air. “I’ll call her.”']
+    ][f.line];
+    case 9:if(m.safeRoad)return [
+      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. Then you take the last swallow.'],
+      ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':'“Amelia showed me your drawing. Someone cut a step for every child. We could do that at the well.”'],
+      ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
+      ['ticket','Elena','“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
+      ['city','The settlement','The washhouse is the last building inside the ward. Through an open window you hear a kettle begin to sing.']
+    ][f.line];break;
+    case 10:if(m.shelter&&f.line===1)return ['desk','Amelia',m.shelter==='drip'?'“That little loop you tied kept the beds dry.” She clears half her desk. “Show me how.”':'“The crates worked. I saved the flat one for your feet.” She moves her books so you can sit beside her.'];break;
+    case 13:if(m.safeRoad&&f.line===1)return ['form','Elena','“Three winters from now you can sign the register for yourself. Until then, your bed is yours. Even when you’re cross with us.”'];break;
+  }
+}

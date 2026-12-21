@@ -86,7 +86,8 @@ export function winterNotes(f){
     (w.bread?button('bread','Eat a honey roll · +15 HP ('+w.bread+')'):'')+
     (w.tea?button('tea','Drink fever tea · +25 HP ('+w.tea+')'):'')+
     (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+button('toggle',w.active?'Pause and return to the cottage':w.step?'Resume this task':'Begin this task')+
-    '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>':'')+entries+'</article>';
+    (f.dawn?'<p>Pause anytime. Pack at the cottage after bringing Kasumi home. Leaving ends unfinished errands.</p>':
+    '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>'):'')+entries+'</article>';
 }
 export function advanceWinter(f,input){
   const a=winterGoal(f),w=f.winter;

@@ -1,3 +1,5 @@
+import {makeShelter} from './shelter.js';
+import {waitingMare} from '../eclipse/settlement.js';
 import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
 import {paving,bunting,tintPosts} from './causeway.js';
@@ -2745,8 +2747,10 @@ export async function createR3D(G) {
     17:[[sen,415.6,193],[daniel,414.5,195.8]],18:[[leo,415.5,206]],19:[[sen,418.3,195.4]],
     20:[[sen,416.5,192.6],[amelia,415,193.2],[daniel,418,193.2],[elena,419,193.2]]
   };
+  const builders=[[daniel,413.6,200.1],[leo,415.5,205.8],[elena,415.7,204.6]];
+  const sceneCast=f=>f.step===9&&f.seen?.safeRoad&&!f.seen.shelter?builders:visits[sceneVisit(f)];
   api.chapterShot = (f,image,title,index) =>
-    chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,visits[sceneVisit(f)]);
+    chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,sceneCast(f));
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
   const houseCast={Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
@@ -2846,6 +2850,7 @@ export async function createR3D(G) {
       scene.add(yard)}
     yard.visible=true;
   }
+  let refuge=null;
   let wreck=null;
   function wreckTick(on){
     if(!on){if(wreck)wreck.visible=false;return}
@@ -2869,7 +2874,10 @@ export async function createR3D(G) {
     lampHand=null;
     if(!G.child&&markRig)markTick(null);
     if(kumo)kumo.root.visible=false;
-    if(!G.child&&mare)mareTick(null);
+    if(!G.child){
+      const waiting=waitingMare(P.stats.lostForest);
+      if(waiting||mare)mareTick(waiting,dt,t);
+    }
     if(!G.child)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
     wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
     yardTick(FL===1&&!!G.P.stats.lostForest?.campaign&&!G.indoor);
@@ -2911,7 +2919,7 @@ export async function createR3D(G) {
       return;
     }
     const visit=sceneVisit(f);
-    const cast=visits[visit];
+    const cast=sceneCast(f);
     const directed=f.dawn&&f.line!=null?document.getElementById('forestScene')?.storyShot?.speaker:null;
     if(walkingChapter!==f){walkingChapter=f;keeperZ=202.2}
     // Give the closest family member the floor while the others listen.
@@ -4076,6 +4084,11 @@ export async function createR3D(G) {
     // Warm the boss while the player reads the cottage scene. Saved games
     // may resume directly in combat. Scenery never waits on this request.
     const chapter=G.P.stats.lostForest;
+    if(city&&chapter.seen?.shelter&&!refuge){
+      refuge=makeShelter(gy,chapter.seen.shelter);
+      borough.add(refuge);
+    }
+    if(refuge)refuge.visible=!!chapter?.seen?.shelter;
     const woodland=G.started&&clearing.visible&&chapter?.edition===1&&!chapter.done&&!chapter.away&&chapter.step<=2;
     if(clearing.visible&&chapter?.step>=6&&chapter.step<=7&&!rimeFactory)warmRime();
     if(clearing.visible&&chapter?.step>=2&&chapter.step<=3&&!chapter.defeated&&

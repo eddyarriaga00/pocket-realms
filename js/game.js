@@ -1,3 +1,4 @@
+import {settle} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {termChapters,termCast} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
@@ -2879,16 +2880,19 @@ function use(a0) {
         }
         f.household.escape='safe';sfx(f.household.practiced?'answerCord':'bell');
       }
-      if(f.edition===1&&f.step===5&&f.winter?.index!==10){
+      if(!f.dawn&&f.edition===1&&f.step===5&&f.winter?.index!==10){
         f.interlude='winter';f.line=0;showForest();return;
       }
-      if(passage(f)){
+      const destination=passage(f);
+      if(destination){
+        if(f.dawn && ['railHome','mareCare'].includes(destination.id)) delete f.dawn.mareAt;
         if(f.step===1)delete f.supperWalk;
         f.interlude=true;f.line=0;showForest();return;
       }
       if(f.step===0&&f.edition===1)sfx('ui');else if(f.step===0||f.step===18)sfx('bell');
       if(f.step===5)f.age=15;
       if(f.step===6)f.defeated=false;
+      if(f.step===13&&f.seen?.safeRoad)f.age=15;
       if(f.step===14)f.cuts=0;
       f.step++;f.line=0;
       if(f.campaign&&f.step===3){
@@ -3512,6 +3516,7 @@ function ride(on = !P.riding) {
     const a = P.angle + Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T;
     if (!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
     if (childActive()) delete P.stats.lostForest.child.mareAt;
+    if (P.stats.lostForest?.dawn) delete P.stats.lostForest.dawn.mareAt;
     P.mount = { t: 0, d: 0.95, up: 1, a: P.angle };
   }
   P.riding = true; sfx('pickup'); P.stats.rides = (P.stats.rides || 0) + 1; if (!onHorse()) burst(P.x, P.y - 4, '#eef5fc', 8, 30, 0.4);
@@ -3520,6 +3525,8 @@ function ride(on = !P.riding) {
 function mountTick(dt) {
   const m = P.mount; if (!m) return; m.t += dt; P.vx = P.vy = 0; P.gallopK = 0;
   if (m.t < m.d) return;
+  if (!m.up && P.stats.lostForest?.dawn && P.stats.lostForest.step===5)
+    P.stats.lostForest.dawn.mareAt={x:P.x/T,y:P.y/T};
   if (!m.up) { const c = P.stats.lostForest?.child; if (c && childActive()) c.mareAt = [P.x / T, P.y / T]; /* she waits where you got down */
     const a = m.a - Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T; if (!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
     P.riding = false; P.landT = 0.35; }
@@ -8126,6 +8133,7 @@ function forestJournal(){
   const f=P.stats.lostForest;
   const current=objective(f);
   const direction=inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+    f.dawn&&f.step>=6&&f.step<=8?'Follow the Arlens from the logging bridge to the settlement road.':
     f.step>=6?'Stay within the ward until you can leave with the Arlens.':
     ROOM.chapter==='keeperHome'&&f.step<2?'Open Tasks for the next step inside the cottage.':
     f.step===1&&f.supperWalk==='going'?'At the north window you can practice a signal. Ask Elias about the stew to help him cook.':
@@ -8760,10 +8768,13 @@ function showForest(){
     forestScene(page,()=>{
       delete f.line;delete f.interlude;
       if(stop.id==='winterChoice'){
-        if(page.result==='grow'){forestAsk(STUDY,r=>{f.study=r||'bridge';f.age=15;f.step=6;f.line=0;showForest()});return}
+        if(page.result==='grow'){forestAsk(STUDY,r=>{f.study=r||'bridge';f.age=f.dawn?12:15;f.step=6;f.line=0;showForest()});return}
         paused=false;refreshWinter();openJournal('story');return;
       }
+      settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
+      if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
+      if(stop.id==='safeRoad'){f.step=9;f.line=0;showForest();return}
       if(f.dawn&&stop.id==='reach'){
         slashes.push({eclipse:true,x:P.x,y:P.y-12,a:P.angle,life:.45,max:.45,by:P,fin:true});
         sfx('dash');
