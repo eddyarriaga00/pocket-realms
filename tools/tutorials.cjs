@@ -12,23 +12,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     document.querySelector('#start').style.display='none';
     document.body.classList.add('r3d','scene');
     const {tutorial}=await import('./js/eclipse/tutorials.js');
-    window.begin=id=>tutorial(id,{seen:{dispatch:'sound'}},'lamp',()=>window.count++);
+    window.begin=id=>tutorial(id,{signature:innerWidth===435?'name':'moon',seen:{dispatch:'sound'}},'lamp',()=>window.count++);
     window.count=0;
   });
   let count=0;
   for(const [width,height] of [[320,568],[435,640],[594,368],[951,585]]){
     await p.setViewportSize({width,height});
-    for(const [id,seq] of Object.entries({s1:[1,0,2,1],s2:[1,2,2,1],s3:[1,2,2,2,2,2,1],s4:[2,1,0,2]})){
+    for(const [id,seq] of Object.entries({s1:[1,0,2,1],s2:[1,2,2,1],s3:[1,2,2,2,2,2,1],s4:[2,1,0,2],s5:[0,2,1],s6:[1,0,0,0,0,0,0,1],s7:width===435?[0,1,0]:[0,0,1]})){
       await p.evaluate(id=>begin(id),id);
       const btn=p.locator('#forestScene footer button');
       const fits=async()=>assert.ok(await p.locator('#forestScene').evaluate(d=>d.scrollHeight<=d.clientHeight+2&&d.scrollWidth<=d.clientWidth+2),width+id);
       if(width===435)await p.screenshot({path:'/tmp/'+id+'-t.png'});
       await fits();
-      if(width===435){
+      if(width===435&&id!=='s5'&&id!=='s7'){
         const r=await p.locator('.evidence svg').boundingBox();
-        const taps={s1:[[83,101],[257,101],[170,101]],s2:[[230,110],[230,110]],s3:[[230,100]],s4:[[170,77],[129,119],[211,119]]};
+        const taps={s1:[[83,101],[257,101],[170,101]],s2:[[230,110],[230,110]],s3:[[230,100]],s6:[[156,56]],s4:[[170,77],[129,119],[211,119]]};
         for(const [x,y] of taps[id])await p.touchscreen.tap(r.x+x*r.width/340,r.y+y*r.height/210);
-        if(id==='s2'||id==='s3')await btn.nth(1).tap();
+        if(id==='s2'||id==='s3'||id==='s6')await btn.nth(1).tap();
       }else for(const k of seq)await btn.nth(k).tap();
       await fits();
       assert.equal(await btn.count(),1);

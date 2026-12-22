@@ -15,7 +15,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
        window.termTest={
          arrive(){
            closeTalk();
-           const f=P.stats.lostForest={campaign:true,edition:1,done:true,college:true,age:18,step:21,score:100,seen:{dispatch:innerWidth===320?'sound':'line',farewell:'wrist',straggler:true},rescue:'bridge'};
+           const f=P.stats.lostForest={campaign:true,edition:1,done:true,college:true,age:18,step:21,score:100,signature:innerWidth===320?'name':'moon',seen:{dispatch:innerWidth===320?'sound':'line',farewell:'wrist',straggler:true},rescue:'bridge'};
            applyForestArrival(f);
          },
          visit(id){
@@ -38,8 +38,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await p.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
    await p.tap('.ch-skip');await p.waitForSelector('#chronicle',{state:'detached'});
    await p.evaluate(()=>{termTest.arrive();termTest.visit('ilsa')});
-   for(const [i,seq] of [[0,width===320?[0,2,1]:[2,0,1]],[1,[2,2,1]],[2,[2,2,2,2,2,1]],[3,[1,0,2]]]){
-     if(i)await p.evaluate(i=>{termTest.next('s'+i);termTest.visit(['ilsa','bram','pell','nettle'][i])},i);
+   for(const [i,seq] of [[0,width===320?[0,2,1]:[2,0,1]],[1,[2,2,1]],[2,[2,2,2,2,2,1]],[3,[1,0,2]],[4,[0,1]],[5,[0,0,0,0,0,0,1]],[6,[0,width===320?0:1]]]){
+     if(i)await p.evaluate(i=>{termTest.next('s'+i);termTest.visit(['ilsa','bram','pell','nettle','ilsa','bram','nettle'][i])},i);
      await p.tap('#cineSkip',{timeout:30000});
      if(!i){
        for(let frame=0;frame<5;frame++)await p.evaluate(()=>window.shot());

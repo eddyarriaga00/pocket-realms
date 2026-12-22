@@ -33,6 +33,7 @@ export function tutorial(id,f,entry,accept){
   function press(i){foot.children[i]?.click()}
   function done(text,label){
     art.onclick=art.onpointerdown=art.onpointermove=null;
+    art.classList.add('revealed');
     sound('answerCord');say.textContent=text;
     foot.replaceChildren();
     button(label,()=>{close();accept()});
@@ -100,6 +101,69 @@ export function tutorial(id,f,entry,accept){
     button('Left',()=>move(x-35));
     button('Press',()=>Math.abs(x-230)>24?miss('Only the ruled lines here. Try farther '+(x<230?'right.':'left.')):done('A sharp ridge rises against your thumb. Pell shuts the book on it. “Get the gel before it tears through.”','Wrap the book'));
     button('Right',()=>move(x+35));
+  }else if(id==='s5'){
+    title.textContent='Ilsa · The vigil';
+    let lit=false;
+    function candles(){
+      draw(`<path d="M14 160H326" stroke="#bd874a" stroke-width="5"/>
+        ${Array.from({length:6},(_,i)=>`<g transform="translate(${45+i*50} 143)">
+          <path d="M-12 15V-46H12V15Z" fill="${i===2?'#765568':'#ebc794'}"/>
+          <path d="M-9 -46V-26Q-6 -21 -4 -28V-46M0 -46V-55" stroke="#42252b" fill="none"/>
+          ${lit||i===2?'<circle class="vigilGlow" cy="-65" r="23" fill="#ff9e5c" opacity=".18"/><path d="M0-51Q-15-54 2-84Q16-55 0-51" fill="#ffdb82"/>':''}
+          ${i!==2?'<path d="M0 19L-12 47H12Z" fill="#110f1b"/>':''}
+        </g>`).join('')}`);
+    }
+    candles();
+    say.textContent='“This was mine.” Ilsa lights a single candle. Ring the bell, then count the flames that come back.';
+    button('Ring the bell',()=>{
+      lit=true;candles();sound('bell');foot.replaceChildren();
+      ['Four','Five','Six'].forEach((label,i)=>button(label,()=>{
+        if(i!==1)return miss('Leave out the violet candle. Ilsa came home.');
+        art.querySelector('svg').insertAdjacentHTML('beforeend','<path class="returning" d="M195 165Q236 205 282 182T335 203" stroke="#160d1f" stroke-width="10" fill="none" pathLength="1"/>');
+        done('Five shadows stretch across the desk. One curls around your wrist. “That one always waited for me.”','Follow the tracks');
+      }));
+    });
+  }else if(id==='s6'){
+    title.textContent='Bram · The last groove';
+    let y=145;
+    draw(`<rect x="94" y="10" width="152" height="190" rx="8" fill="#492621" stroke="#bf8650"/>
+      ${Array.from({length:20},(_,i)=>`<path d="M108 ${171-i*6}l${55+i*3} -2" stroke="${i===19?'#ff6551':'#c18250'}" stroke-width="3"/>`).join('')}
+      <g class="rule"><rect x="41" y="-8" width="258" height="16" fill="url(#brass)"/>
+      <path d="M41 0H299" stroke="#fcf1bd" stroke-width="2"/><circle r="4" cx="284" fill="#261724"/></g>`);
+    const slide=v=>{
+      y=Math.max(25,Math.min(185,v));
+      art.querySelector('.rule').setAttribute('transform','translate(0 '+y+')');
+    };
+    slide(y);
+    art.onpointerdown=e=>{art.setPointerCapture(e.pointerId);slide(point(e).y)};
+    art.onpointermove=e=>{if(art.hasPointerCapture(e.pointerId))slide(point(e).y)};
+    say.textContent='“Twenty mornings.” Slide the brass rule over Corin’s last cut, the red groove at the top. Sound the wood.';
+    button('Raise',()=>slide(y-15));
+    button('Sound',()=>{
+      if(Math.abs(y-56)>6)return miss(y>56?'A dull thud. Higher.':'Bare wood. Bring it down.');
+      slide(56);
+      art.querySelector('svg').insertAdjacentHTML('beforeend','<g stroke="#f5d096" fill="none" stroke-width="2"><circle class="rings" cx="170" cy="56" r="24"/><circle class="rings late" cx="170" cy="56" r="38"/></g>');
+      done('Two knocks. You feel the second one through the rule. Bram pulls it away. “He used to do that with his ring.”','Find a blade');
+    });
+    button('Lower',()=>slide(y+15));
+  }else if(id==='s7'){
+    title.textContent='Nettle · The witness';
+    const name=f.signature==='name';
+    const mark=name?'<path d="M117 120Q147 43 146 102L185 74L179 113L227 89" fill="none" stroke="#52273a" stroke-width="6"/>':'<path d="M187 48A50 50 0 1 0 205 137Q127 119 187 48" fill="#452237"/>';
+    draw(plate+mark);
+    say.textContent='“Look once. Then I’ll turn the page.” Nettle puts Bram’s rubbing under the lamp.';
+    button('Turn the page',()=>{
+      sound('page');draw(plate);foot.replaceChildren();
+      say.textContent='“Tell me what you asked him to carve. Don’t look down.”';
+      ['My name','A crescent'].forEach((label,i)=>button(label,()=>{
+        if((i===0)!==name){
+          draw(plate+mark);
+          return miss('The paper shows through. Nettle steadies your hand. “Try again.”');
+        }
+        draw(plate+'<g class="inkReturn">'+mark+'</g>');
+        done(name?'Your name comes back in your own hand. You never touched the pen.':'The crescent comes back. The second curve moves like a closing eyelid.','Find a witness');
+      }));
+    });
   }else{
     title.textContent='Nettle · The seal';
     let n=0;

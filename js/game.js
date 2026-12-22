@@ -4965,7 +4965,7 @@ $('#talk').addEventListener('click', e => {
       sfx('quest'); toast(`Quest accepted: ${q.title}`); chat('', `Quest accepted: ${q.title}`, 'sys'); jlog(q.ch ? `${assignmentLabel(q)}, “${q.title}”. ${n.name} asked: ${q.goal.toLowerCase()}.` : `Took a request from ${n.name}: ${q.title}.`, 'q'); closeTalk(); if (q.ch && SET.jpop !== false && !navigator.webdriver && !wasCine) openJournal('story', q.id); else if (q.ch) banner(`${P.stats.lostForest?.college?'ECLIPSE':'THE LONG DIVE'} · ${assignmentLabel(q).toUpperCase()}`, q.title.toUpperCase(), q.goal, '', 3000); renderQuest(); save(); return;
     };
     const f=P.stats.lostForest;
-    if(f?.college&&f.seen?.dispatch&&['s1','s2','s3','s4'].includes(q.id)){
+    if(f?.college&&f.seen?.dispatch&&['s1','s2','s3','s4','s5','s6','s7'].includes(q.id)){
       tutorial(q.id,f,b.dataset.entry,accept);
     }else accept();
     return;

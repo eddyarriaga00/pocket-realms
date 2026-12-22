@@ -227,7 +227,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
     shader.uniforms.gaze={value:gaze};
     shader.uniforms.strideAngle=stride;
     shader.uniforms.youth={value:youth};
-    const common='uniform float keeper,order; uniform vec3 cloth,hair,trim,gem,skin,iris; uniform vec4 motion; uniform float youth; varying float panel; varying vec3 rest,axis;\n';
+    // Material IDs are discrete. Interpolation can put adjacent pixels on different shader branches.
+    const common='uniform float keeper,order; uniform vec3 cloth,hair,trim,gem,skin,iris; uniform vec4 motion; uniform float youth; flat varying float panel; varying vec3 rest,axis;\n';
     shader.vertexShader=common+'uniform float strideAngle; attribute float _panel; attribute vec2 _flow;\n'+shader.vertexShader.replace('#include <skinnormal_vertex>',`
       // Roll the sheathed sword edge-forward around its own long axis.
       // Both straps are weighted along their length, not by world height.

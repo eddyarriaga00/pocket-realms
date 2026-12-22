@@ -64,7 +64,7 @@ export function termChapters(f){
     },
     s5:{
       title:'Five Sets of Tracks',
-      offer:'Six of us lit the candles in Vigil Square. I came home carrying five empty bags. When the bell rings, the other five flames come back for a few seconds. At dusk, wolves walk the same route we did. Follow them outside the ward. I need to know where they stop.',
+      offer:'I know that handwriting. Corin wrote the names on our bags the night we left Vigil Square. I carried every bag home alone. At dusk the wolves walk our old route. Find where they stop. Before you go, listen to this.',
       wait:'On the second night or later, hunt three rime wolves beyond the green boundary. Leave the bell alone unless you’re ready to face the Hollow.',
       done:'The practice yard? Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
       sys:'One route replaying. Five runners missing.',
@@ -72,7 +72,7 @@ export function termChapters(f){
     },
     s6:{
       title:'The Mark Above the Line',
-      offer:'Close your eyes. Hear that little brass ring? Corin used it to bring the last runner in. I brought his post here when the yard closed. Each morning he held his sword flat against this wood. Twenty mornings, twenty cuts. After that the blade fell into the same groove, every time. Bring an Iron Blade and let’s see where yours lands.',
+      offer:'Ilsa sent you? She made me promise to burn this post when the yard closed. I tried. The next morning it was standing in the ashes. Each morning he held his sword flat against this wood. Twenty mornings, twenty cuts. After that the blade fell into the same groove, every time. Bring an Iron Blade and we’ll see where yours lands. First, help me measure his last cut.',
       wait:'The crags have veins of orange iron. Forge an Iron Blade in Backpack → Craft. If you’ve already made a stronger blade, bring that.',
       done:'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
       sys:named?'Bram carves your name. A violet shadow slips out of the letters.':'Bram cuts a crescent. A second curve begins beneath the grain.',
@@ -80,7 +80,7 @@ export function termChapters(f){
     },
     s7:{
       title:'Someone to Remember',
-      offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Take a partner out and win a friendly duel. Afterwards, ask what they saw.',
+      offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Win a friendly duel with a partner. Ask what they saw. First, let’s see what you remember.',
       wait:'Form a party and win a duel in Social. Either order is fine. I’ll keep the rubbing by the stove.',
       done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. Every line is back.',
       sys:'Witness present. Both records retained.'+home,

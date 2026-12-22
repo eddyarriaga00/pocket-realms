@@ -958,3 +958,14 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
   @keyframes fieldPulse{0%,55%,100%{opacity:.2}24%{opacity:1}}
   @keyframes driftWell{from{transform:translateX(-16px)}to{transform:translateX(28px)}}
 }
+
+@media(prefers-reduced-motion:no-preference){
+  .evidence .vigilGlow{animation:vigilLight 1.65s ease-in-out infinite alternate}
+  .evidence g:nth-child(even) .vigilGlow{animation-delay:-.8s}
+  .evidence .returning{stroke-dasharray:1;animation:reachAcross 1.2s ease-out}
+  .evidence .inkReturn{animation:inkReturns .9s ease-out}
+  .evidence.revealed .rings{animation-iteration-count:1}
+  @keyframes vigilLight{from{opacity:.12}to{opacity:.31}}
+  @keyframes reachAcross{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes inkReturns{from{opacity:0}to{opacity:1}}
+}
