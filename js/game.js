@@ -2678,7 +2678,7 @@ function useAction() {
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;

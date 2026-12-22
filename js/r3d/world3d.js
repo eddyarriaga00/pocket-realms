@@ -1,3 +1,4 @@
+import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {needsReview} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
@@ -2900,7 +2901,7 @@ export async function createR3D(G) {
     if(M.ph<3){ const hand=e.ch.bones['DEF-handR']; hand.updateWorldMatrix(true,false); r.knife.position.setFromMatrixPosition(hand.matrixWorld); r.knife.visible=w>.3; r.knife.lookAt(n7.x,r.knife.position.y,n7.z); r.knife.scale.setScalar(1.1); } }
   /* The burned ferry in the shallows below the eastern shore. Elias shows it to the boy on his first ride: in the wars everything that could cross the water was burned. It stays there for the rest of the story. */
   /* Kasumi's corner of the yard, east of the cottage: the hitching rail she has chewed to a point, the trough that has sprung a seam, and her hay. */
-  let yard=null;
+  let yard=null,fallenLantern;
   function yardTick(on){
     if(!on){if(yard)yard.visible=false;return}
     if(!yard){yard=new T.Group();const wood=new T.MeshLambertMaterial({color:'#6b5040'}),old=new T.MeshLambertMaterial({color:'#7d6a5a'}),dark=new T.MeshLambertMaterial({color:'#2a1e17'}),hay=new T.MeshLambertMaterial({color:'#9c8a5a'}),rope=new T.MeshLambertMaterial({color:'#b8a58a'});
@@ -2922,7 +2923,9 @@ export async function createR3D(G) {
       tr.rotation.y=.12;at(tr,446.35,204.75,0);
       /* her hay, pulled loose */
       for(const [x,z,r] of [[443.75,203.95,.26],[444.0,203.75,.18],[443.6,204.2,.14]]){const h=new T.Mesh(new T.SphereGeometry(r,8,6),hay);h.scale.y=.42;at(h,x,z,r*.12)}
+      fallenLantern=buildRoadside(yard,(x,z)=>gy(x*TS,z*TS));
       scene.add(yard)}
+    fallenLantern.visible=!!frameChild?.asElias;
     yard.visible=true;
   }
   let pineRoad,supperTable,roadLamp,echoTrail;
