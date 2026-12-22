@@ -86,3 +86,5 @@ Trees, bushes, rocks, ferns, flowers and mushrooms (`models/nature.glb`), the to
 Run `node tools/regression.mjs` from the repository root with Node 24. It runs each suite in a fresh process and reports all failures. It skips art and story generators.
 
 For browser checks, serve this directory on port 8175 and install Playwright. Run `node tools/ride.cjs --chapters` for bridge and chase recovery, `--combat` for hit resolution, `--cliff` for ascent and descent, and `--calendar` for settings and reload. Set `CHROMIUM` to the Chromium executable or use `WEBKIT=1` for Playwright WebKit. Use a physical phone to check frame pacing and interrupted gestures.
+
+Run `node tools/vault.cjs` in the same browser setup to exercise IndexedDB recovery with three isolated slots. Run `node tools/ride.cjs --floors` to check that builds survive a return trip and pending attacks stay on their original floor. The runtime suite also covers simulation ticks between 12 and 120 Hz, the five-tick catch-up limit and interrupted saves.

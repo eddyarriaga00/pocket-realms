@@ -1,3 +1,4 @@
+import {fixedSteps, arriveAtGate} from './simulation.js';
 import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
@@ -2612,15 +2613,26 @@ function travel(f) {
 }
 function enterFloor(f) {
   if (trial) endTrial(false); if (rift) endRift(false);
+  if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
   world = genWorld(FLOORS[f].seed, f); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
-  remains.length=0; pickupFX.length=0;
-  enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
+  // Clear in place so renderers and combat systems also lose old references.
+  for (const list of [
+    enemies, orbs, teles, waves, flames, spikes, tells, strikes, sealCircles,
+    arrows, stuck, tracers, echoes, impacts, ghosts, remains, pickupFX, decals,
+    critters, parts, shards, rings, ribbons, bolts, slashes, texts
+  ]) list.length = 0;
+  chain.n = chain.t = chain.pop = 0;
+  stormT = 5;
+  greatT = 0;
+  curUse = null;
+  useMoreT = 0;
+  useMoreL = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
   clock.front = null; clock.snow=false; clock.mist=0; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
-  const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
+  arriveAtGate(P, world);
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
   music(clock.night ? 'night' : 'day'); save(); checkQuest(); checkFeats(); renderInv();
@@ -7476,7 +7488,7 @@ const storageLoot=storage({
 const RESCUE = initRescue({ roofCenter, P, T, sfx, toast, float, burst, save, gainXP, give: (k, n, x, y) => give(k, n, x, y),
   buildings: cityRoofs, heightOf: buildingHeight,
   busy: () => !!(!started || P.dead || boss || raid || trial || duel || rift || WANTED.stars || KON.inside || SUB.inside || HOME.inside || ROOM.inside || !cityFloor() || BUS.riding || CAB.riding),
-  mark: m => setMark(m), onDone: c => FEED.event('rescue', c), inCity: (x, y, pad = 0) => inCityPx(x, y, pad) });
+  mark: m => setMark(m), currentMark: () => markOf(), onDone: c => FEED.event('rescue', c), inCity: (x, y, pad = 0) => inCityPx(x, y, pad) });
 const STK = initStocks({ P, sfx, toast, save, laptop: () => KON.own().laptop || 0, rerender: () => { if (phView === 'lap' && phoneOpen()) renderPhoneApp(); } });
 const EATS = initEats({ P, sfx, toast, float, burst, save, onOpen: () => { closePhone(); closeTalk(); } });
 const TAGS = initTags({ P, T, N, world: () => world, floor: () => FLOOR, solid: solidTile, sfx, toast, burst, float, give, glass: n => earnGlass(n), save, feats: () => checkFeats() });
@@ -9603,8 +9615,13 @@ export const rendererReady = import('./r3d/world3d.js').then(m => m.createR3D(G3
 });
 
 /* ---------- loop: fixed 60 Hz steps ---------- */
-const STEP = 1 / 60;
-let last = performance.now(), acc = 0;
+const simulation = fixedSteps(step => {
+  if (hitStop > 0) {
+    hitStop -= step;
+    time += step * .2;
+  } else update(step);
+});
+let last = performance.now();
 let qualityDirty = false, coveredSince = 0, storyWarmAt = 0;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
@@ -9627,7 +9644,7 @@ function releaseControls() {
   document.querySelectorAll('#btns .down').forEach(b => b.classList.remove('down'));
   r3?.resetInput();
 }
-function resetTiming() { last = performance.now(); acc = 0; }
+function resetTiming() { last = performance.now(); simulation.reset(); }
 addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) releaseControls();
@@ -9689,13 +9706,9 @@ function runFrame(now) {
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if (burstCine && started && !paused) { burstTick(frame); time += frame * 0.05; }
   else if (started && !paused && !traveling) {
-    acc += frame * (slow > 0 ? 0.35 : 1); if (slow > 0) slow -= frame;
-    let n = 0;
-    while (acc >= STEP && n < 5) {
-      if (hitStop > 0) { hitStop -= STEP; time += STEP * 0.2; } else update(STEP);
-      acc -= STEP; n++;
-    }
-    if (n >= 5) acc = 0;
+    const elapsed = slow > 0 ? Math.min(frame, slow) : 0;
+    slow -= elapsed;
+    simulation.advance(frame - elapsed * .65);
     hud(frame); PARTY.hud($('#heroes'), true, frame); mapRoute(frame); gpsTick(frame);
     if(inForestChapter()&&!paused){
       if(onForestPath()&&!ROOM.inside)keepToForest();

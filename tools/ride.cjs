@@ -12,6 +12,24 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.testRide = {
+          floors() {
+            const f = P.stats.lostForest;
+            f.done = true;
+            f.child = null;
+            const hp = P.hp;
+            const home = JSON.stringify(floorData());
+            const hazards = () => [strikes, spikes, tells, arrows, echoes, sealCircles, stuck];
+            for (const floor of [2, 1]) {
+              for (const list of hazards()) list.push({x:P.x,y:P.y});
+              Object.assign(P, {jT:.3, jz:.4, vx:30, dashT:.2});
+              enterFloor(floor);
+              if (hazards().some(list => list.length) || P.jT || P.jz || P.vx || P.dashT)
+                throw Error('Stale floor state');
+              if (JSON.parse(localStorage.getItem(SAVE_KEY)).floor !== floor)
+                throw Error('Checkpoint on wrong floor');
+            }
+            if (P.hp !== hp || JSON.stringify(floorData()) !== home) throw Error('Floor restore');
+          },
           combat() {
             const wolf = mkEnemy('wolf',P.x+30,P.y);
             wolf.state = 'crouch';
@@ -360,6 +378,12 @@ const assert = require('node:assert/strict');
       assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.evening),'hand');
       assert.deepEqual(errors,[]);
       console.log('Flour board to Chapter Two passed');
+      return;
+    }
+    if(process.argv.includes('--floors')){
+      await page.evaluate(()=>testRide.floors());
+      assert.deepEqual(errors,[]);
+      console.log('Round trip, cleared hazards, builds and gate checkpoint passed');
       return;
     }
     if(process.argv.includes('--combat')){

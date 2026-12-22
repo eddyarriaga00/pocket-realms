@@ -14,15 +14,21 @@ export function initRescue(api) {
     if (!bs.length) return false; const b = pick(bs), K = pick(KIDS), C = pick(CATS), kid = front(b);
     ev = { b, h: heightOf(b), cat: { x: (b.rect[0] + b.rect[2] / 2) * T, y: (b.rect[1] + b.rect[3] / 2) * T }, kid, K, C, t: 0, carry: false, catE: { kind: 'rescat' }, kidE: { name: K[0] } };
     float(kid.x, kid.y - 40, `Help! ${C[0]} is stuck on the roof!`, '#ff9ab8', true); toast(`🐱 ${K[0]} needs a hero: ${C[0]} the cat is stuck on a rooftop. Get up there!`, 3200); sfx('quest');
-    mark({ x: kid.x / T, y: kid.y / T, label: 'Rooftop rescue' }); return true;
+    ev.pin = { x: kid.x / T, y: kid.y / T, label: 'Rooftop rescue' };
+    mark(ev.pin);
+    return true;
   }
-  function end() { ev = null; mark(null); }
+  function end() {
+    if (!ev) return;
+    if (!api.currentMark || api.currentMark() === ev.pin) mark(null);
+    ev = null;
+  }
   function tick(dt) {
     if (!ev) { if (busy()) return; if ((cool -= dt) <= 0) { cool = 150 + Math.random() * 120; if (!inCity(P.x, P.y) || !start()) cool = 30; } return; }
     ev.t += dt;
     if (!ev.carry && ev.t > 240) { float(ev.kid.x, ev.kid.y - 40, `${ev.C[0]} jumped down by themself!`, '#cfe8ff'); end(); return; }
     if (!ev.carry && Math.random() < dt * 0.1) float(ev.cat.x, ev.cat.y - 20 - ev.h * T * 0.5, 'mew…', '#ffd6f2');
-    if (ev.carry && (P.dead || !inCity(P.x, P.y, 6))) { if (P.dead) { toast(`${ev.C[0]} got away safe, at least.`); end(); } }
+    if (ev.carry && P.dead) { toast(`${ev.C[0]} got away safe, at least.`); end(); }
   }
   const near = (a, r) => Math.hypot(a.x - P.x, a.y - P.y) < r * T;
   function action() {
@@ -32,7 +38,7 @@ export function initRescue(api) {
     return null;
   }
   function use(a) {
-    if (!ev || !a || !a.rescue) return false;
+    if (!a?.rescue || action()?.k !== a.k || !ev) return false;
     if (a.k === 'Rescue') { ev.carry = true; sfx('pet'); burst(P.x, P.y - 20, '#ffd6f2', 10, 40); float(P.x, P.y - 34, `Got you, ${ev.C[0]}!`, '#ff9be3'); toast(`Now get down safe (leap off and glide) and take ${ev.C[0]} to ${ev.K[0]}.`, 2800); return true; }
     if (a.k === 'Return cat') { const n = 30 + P.lvl * 3, cash = 20 + ((Math.random() * 16) | 0); give('coin', cash, P.x, P.y - 30); gainXP(n); P.stats.rescues = (P.stats.rescues || 0) + 1;
       float(ev.kid.x, ev.kid.y - 40, `${ev.C[0]}!! Thank you, hero! ❤️`, '#ff9be3', true); burst(ev.kid.x, ev.kid.y - 20, '#ff9be3', 16, 60); sfx('quest'); toast(`🐱 Rescue complete · +$${cash} · +${n} XP`, 2400); onDone && onDone(ev.C[0]); end(); save(); return true; }
