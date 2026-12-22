@@ -12,10 +12,10 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.testRide = {
-          evening(){
+          evening(lesson="map"){
             chapterCardEnd();
             const c=P.stats.lostForest.child;
-            c.beat=CHILD.findIndex(b=>b.game==='map');
+            c.beat=CHILD.findIndex(b=>b.game===lesson);
             c.said={tin:'tin'};
             childEnter();
             if(!childReady()||!CH.elSit||!CH.stepView)throw Error('Cottage arrival');
@@ -212,6 +212,16 @@ const assert = require('node:assert/strict');
     }
     if(process.argv.includes('--evening')){
       await page.waitForSelector('body.meadowHunt');
+      if(process.argv.includes('--book')){
+        await page.evaluate(()=>{testRide.evening('anatomy');window.shot()});
+        await page.evaluate(()=>{window.shot();window.shot()});
+        if(process.env.SHOTS)await page.screenshot({path:'/tmp/book-step.png'});
+        await page.evaluate(()=>{testRide.sitDown();testRide.sitDown()});
+        await page.waitForSelector('.armBook');
+        assert.deepEqual(errors,[]);
+        console.log('Cottage to anatomy book passed');
+        return;
+      }
       await page.evaluate(()=>{testRide.evening();window.shot()});
       if(process.env.SHOTS){
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));

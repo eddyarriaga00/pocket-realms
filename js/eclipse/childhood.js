@@ -641,20 +641,107 @@ function anatomy(api,done){
   }
   open(0);
 }
-// Stop the sliding knot on each span mark. Three knots.
+// A cord stretched between two stakes. The cursor travels only on the untied
+// section, so tying a knot never changes the position of the next one.
 function measure(api,done){
-  const s=sheet('Measures · One knot, one span','Elias');let n=0,t=0,live=true,last=performance.now();
-  const spans=[.3,.55,.8];
-  s.stage.innerHTML='<div class="ms"><i class="ms-thread"></i>'+spans.map(x=>'<i class="ms-mark" style="left:'+x*100+'%"></i>').join('')+'<i class="ms-knot"></i></div><div class="cg-pips"><u></u><u></u><u></u></div>';
-  const knot=s.stage.querySelector('.ms-knot'),marks=s.stage.querySelectorAll('.ms-mark'),pips=s.stage.querySelectorAll('u');
-  const pos=()=>{const p=(t*(.42+n*.12))%2;return p<1?p:2-p};
-  (function loop(now){if(!live)return;t+=Math.min(.05,(now-last)/1000);last=now;knot.style.left=pos()*100+'%';requestAnimationFrame(loop)})(last);
-  s.say('Run the thread through your fingers. Tie the knot when it reaches the lit mark.');marks[0].classList.add('on');
-  s.btn('Tie the knot',()=>{
-    if(Math.abs(pos()-spans[n])<.055){marks[n].classList.replace('on','tied');pips[n].className='on';api.sfx('cord');n++;
-      if(n===3){live=false;s.clear();s.say('Three spans. Tie your count where your hand can find it in the dark.');s.btn('Continue',()=>{s.close();done()})}
-      else{marks[n].classList.add('on');s.say(n===1?'One span. Again, further along.':'Two. The last one is the long reach.')}}
-    else{api.sfx('deny');s.say('Not yet. Guessing is how barns burn down.')}
-  });
+  const s=sheet('Measures · The south meadow','Elias');
+  s.d.classList.add('armBook','spanLesson');
+  s.d.querySelector('.cg-say').setAttribute('aria-live','polite');
+  const marks=[112,194,276];
+  const grass=Array.from({length:86},(_,i)=>{
+    const x=i*127%340,y=109+i*31%58;
+    return `<path d="M${x} ${y}l-4 -8 5 5 3-11-1 14Z" fill="${['#52654e','#89915e','#aeb173'][i%3]}"/>`;
+  }).join('');
+  s.stage.innerHTML=`<svg viewBox="0 0 340 180" class="cord" aria-label="Measuring cord with three evenly spaced marks">
+    <defs>
+      <linearGradient id="dawnGrass" x2="0" y2="1">
+        <stop stop-color="#efb380"/><stop offset=".45" stop-color="#ffe3a9"/>
+        <stop offset=".46" stop-color="#c3b975"/><stop offset="1" stop-color="#394c3b"/>
+      </linearGradient>
+      <pattern id="twist" width="6" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" fill="#edd097"/><path d="M0 0L6 6" stroke="#9e6a43" stroke-width="1.4"/>
+      </pattern>
+    </defs>
+    <rect width="340" height="180" fill="url(#dawnGrass)"/>
+    <circle cx="250" cy="46" r="23" fill="#fff4c5"/>
+    <path d="M0 34L33 47 68 33 99 55 144 22 192 54 214 42 253 68 312 29 340 45V93H0Z" fill="#946a62" opacity=".62"/>
+    <path d="M0 55Q74 38 159 75T340 49V91Q233 72 0 102Z" fill="#566958"/>
+    <path d="M0 74Q130 92 340 69V112Q100 117 0 99Z" fill="#a7a860"/>
+    <path d="M195 79Q232 80 214 92T286 116L265 123Q166 103 202 93T195 79" fill="#dfbd76"/>
+    ${grass}
+    <path d="M0 166Q109 145 340 163V180H0Z" fill="#334439"/>
+    <g stroke="#4f3024" stroke-width="2" fill="#a16b44">
+      <path d="M22 151V63L30 55 38 63V151Z M303 151V63L311 55 319 63V151Z"/>
+      <path d="M32 66V146M313 66V146" stroke="#d1985d"/>
+    </g>
+    <path d="M19 107H322" stroke="#4a3126" stroke-width="9"/>
+    <path d="M19 106H322" stroke="url(#twist)" stroke-width="6"/>
+    <path class="measured" d="M30 106H276" stroke="#85402d" stroke-width="5" pathLength="3" stroke-dasharray="3" stroke-dashoffset="3"/>
+    ${marks.map((x,i)=>`<g class="peg" transform="translate(${x} 106)">
+      <path d="M-3-13H3V13H-3Z" fill="#fff0bc" stroke="#513121"/>
+      <circle class="goal" r="19" fill="#ffd96942" stroke="#ffdc76" stroke-width="2" stroke-dasharray="4 3"/>
+      <path class="tiedCord" d="M-7 -7L5 10Q17 -9 3 -8L-6 7Q-12 3 -7 -7ZM0 6L-5 27M4 7L8 21" fill="none" stroke="#962e29" stroke-width="5" stroke-linejoin="round"/>
+      <text y="-26" text-anchor="middle" fill="#fff4d0" stroke="#443126" stroke-width="3" paint-order="stroke" font-family="Georgia" font-size="14">${['I','II','III'][i]}</text>
+    </g>`).join('')}
+    <g class="bobbin"><circle r="11" fill="#ffdc74" stroke="#5e3024" stroke-width="2"/><circle r="4" fill="#763d29"/></g>
+  </svg><div class="cg-pips"><u></u><u></u><u></u></div>`;
+  const svg=s.stage.querySelector('svg'),cursor=svg.querySelector('.bobbin');
+  const pegs=svg.querySelectorAll('.peg'),pips=s.stage.querySelectorAll('u');
+  let n=0,x=30,dir=1,pointer=null,last=performance.now(),misses=0;
+  const manual=api.gentle||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const left=()=>marks[n-1]||30;
+  function place(next){
+    x=Math.min(311,Math.max(left(),next));
+    cursor.setAttribute('transform','translate('+x+' 106)');
+  }
+  function tick(now){
+    if(n===3||!s.d.isConnected)return;
+    if(pointer===null){
+      place(x+dir*Math.min(50,now-last)*(.1+n*.014));
+      if(x===311||x===left())dir*=-1;
+    }
+    last=now;
+    requestAnimationFrame(tick);
+  }
+  function tie(){
+    if(n===3)return;
+    const delta=x-marks[n];
+    if(Math.abs(delta)>19+Math.min(10,misses*3)){
+      misses++;api.sfx('deny');
+      s.say(delta<0?'“A little farther. Take up the slack until the bead sits inside the gold ring.”':'“Too far. Bring it back to the ring. I’ll hold this end.”');
+      return;
+    }
+    pegs[n].classList.replace('active','tied');
+    pips[n].className='on';n++;misses=0;dir=1;
+    svg.querySelector('.measured').setAttribute('stroke-dashoffset',3-n);
+    api.sfx('cord');
+    if(n===3){
+      cursor.remove();s.clear();
+      s.say('“Close your eyes.” Elias puts the cord in your palm. You count the knots with your thumb. “Three,” you say. “Good. Now you can measure in the dark.”');
+      s.btn('Coil the cord',()=>{s.close();done()});
+    }else{
+      place(left());pegs[n].classList.add('active');
+      s.say(n===1?'“One span. Keep your thumb on that knot while you draw out the next.”':'“Two. Feel the distance between them? Give me one more just like that.”');
+    }
+  }
+  function drag(e){
+    if(e.pointerId!==pointer)return;
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    place(p.x);
+  }
+  svg.onpointerdown=e=>{
+    if(n===3||pointer!==null)return;
+    pointer=e.pointerId;svg.setPointerCapture(pointer);drag(e);
+  };
+  svg.onpointermove=drag;
+  svg.onpointerup=e=>{
+    if(pointer!==e.pointerId)return;
+    drag(e);pointer=null;tie();
+  };
+  svg.onlostpointercapture=svg.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null};
+  place(30);pegs[0].classList.add('active');
+  s.say('Elias anchors the cord. “A span is thumb to little finger.” Pull the bead to the gold ring and release.'+(manual?'':' Or tap Tie as it passes.'));
+  if(manual)s.btn('Measure one span',()=>{place(marks[n]);tie()});
+  else{s.btn('Tie',tie);requestAnimationFrame(tick)}
 }
 export const GAMES={flint,map,anatomy,measure,mark,tea};

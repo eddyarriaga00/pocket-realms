@@ -2954,7 +2954,7 @@ export async function createR3D(G) {
       wreck.position.set(cx,base,cz);wreck.rotation.set(.12,.55,-.22);scene.add(wreck)}
     wreck.visible=true;
   }
-  let lessonStep;
+  let lessonStep,boardProp,bookProp;
   function stepTick(active){
     if(active&&!lessonStep){
       lessonStep=new T.Group();
@@ -2963,16 +2963,38 @@ export async function createR3D(G) {
         stepPlank(2.56,.29,.68,'#61351f',0,.13,-.18),
         stepPlank(2.64,.06,.76,'#b57443',0,.30,-.18),
         stepPlank(2.62,.04,.04,'#452319',0,.24,.16),
+      );
+      boardProp=new T.Group();
+      boardProp.add(
         stepPlank(.56,.045,.37,'#663716',-.91,.355,-.12),
         stepPlank(.53,.025,.34,'#c58b53',-.91,.39,-.12)
       );
       const dust=flour(.135,.155,.014,'#f8e6bf',-.91,.41,-.12,18);
       dust.scale.x=1.5;
-      lessonStep.add(dust);
+      boardProp.add(dust);
+      bookProp=new T.Group();
+      bookProp.position.set(-.92,.34,-.10);
+      bookProp.rotation.y=.23;
+      bookProp.rotation.x=.24;
+      bookProp.add(stepPlank(.69,.034,.445,'#472128',0,.02,0));
+      for(const side of [-1,1]){
+        const leaf=new T.Group();
+        leaf.rotation.z=side*.13;
+        leaf.add(stepPlank(.309,.064,.403,'#f0d09a',side*.159,.057,0));
+        for(let i=0;i<5;i++){
+          const width=i===4?.14:.226;
+          leaf.add(stepPlank(width,.003,.009,'#64432e',side*.16,.091,-.122+i*.045));
+        }
+        bookProp.add(leaf);
+      }
+      bookProp.add(stepPlank(.025,.006,.53,'#ae3235',0,.096,.073));
+      lessonStep.add(boardProp,bookProp);
       scene.add(lessonStep);
     }
     if(lessonStep){
       lessonStep.visible=!!active;
+      boardProp.visible=active==='map';
+      bookProp.visible=active==='anatomy';
       if(active)lessonStep.position.set(440.55,gy(440.55*TS,203.42*TS),203.42);
     }
   }
@@ -2986,7 +3008,7 @@ export async function createR3D(G) {
       if(waiting||mare)mareTick(waiting,dt,t);
     }
     if(!frameChild)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
-    stepTick(FL===1&&!G.indoor&&frameChild?.eliasSit&&frameChild.flourBoard);
+    stepTick(FL===1&&!G.indoor&&frameChild?.eliasSit&&frameChild.stepLesson);
     wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
     yardTick(FL===1&&!!G.P.stats.lostForest?.campaign&&!G.indoor);
     const f=P.stats.lostForest;

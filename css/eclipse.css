@@ -906,3 +906,6 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
   .armBook .cg-stage svg{max-height:68dvh}
   .armBook .cg-say{font-size:16px;line-height:1.24}
 }
+.spanLesson .cg-stage svg.cord{touch-action:none;cursor:grab}
+.spanLesson .cord:active{cursor:grabbing}
+.cord .peg:not(.active) .goal,.cord .peg:not(.tied) .tiedCord{display:none}

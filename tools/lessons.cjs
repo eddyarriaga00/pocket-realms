@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
       document.querySelector('#boot').style.display='none';
       document.querySelector('#start').style.display='none';
       document.body.classList.add('r3d');
-      window.lesson=name=>GAMES[name]({sfx:()=>{}},()=>window.finished++);
+      window.lesson=(name,gentle=false)=>GAMES[name]({sfx:()=>{},gentle},()=>window.finished++);
       window.finished=0;
     });
     const snap=async name=>{
@@ -42,8 +42,41 @@ const assert=require('node:assert/strict');
         }
       }
       assert.equal(await p.locator('#childGame').count(),0);
+      await p.evaluate(()=>lesson('measure'));
+      await snap('meadow'+width);
+      const cord=async x=>p.evaluate(x=>{
+        const svg=document.querySelector('.cord');
+        const pt=new DOMPoint(x,106).matrixTransform(svg.getScreenCTM());
+        return [pt.x,pt.y];
+      },x);
+      await p.touchscreen.tap(...await cord(35));
+      assert.equal(await p.locator('.peg.tied').count(),0);
+      let start=30;
+      for(const x of [112,194,276]){
+        await p.mouse.move(...await cord(start));
+        await p.mouse.down();
+        await p.mouse.move(...await cord(x),{steps:3});
+        await p.mouse.up();
+        assert.equal(await p.locator('.peg.tied').count(),(x-30)/82);
+        start=x;
+      }
+      await snap('knots'+width);
+      await p.tap('.cg-foot button');
+      await p.evaluate(()=>lesson('measure',true));
+      for(let i=0;i<4;i++)await p.tap('.cg-foot button');
+      assert.equal(await p.locator('#childGame').count(),0);
     }
-    assert.equal(await p.evaluate(()=>window.finished),5);
-    console.log('Five touch layouts, incorrect answers, wrist first and all three plates passed.');
+    await p.evaluate(()=>lesson('measure'));
+    for(const x of [112,194,276]){
+      await p.waitForFunction(goal=>{
+        const bead=document.querySelector('.bobbin');
+        if(Math.abs(bead.transform.baseVal.getItem(0).matrix.e-goal)>8)return false;
+        document.querySelector('.cg-foot button').click();
+        return true;
+      },x);
+    }
+    await p.tap('.cg-foot button');
+    assert.equal(await p.evaluate(()=>window.finished),16);
+    console.log('Five touch layouts, incorrect answers, wrist first and all three plates, cord dragging and gentle mode passed.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
