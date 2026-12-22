@@ -24,7 +24,7 @@ const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
   ],null,'Cut the thorn');
 const returnTrip=stop('escort',416.5,208.6,'Count','Two sets of tracks',
   'Lead the child north to the banners. Look back before you cross the ward.',[
-    ['boots','At the arch','The child reaches the threshold and stops. “I was meant to bring the lamp back.”'],
+    ['boots','At the arch','The child stops just short of the arch. “What if he closes it before I get there?”'],
     ['lantern','The driver','“You did.” He holds the light low. Together you count the feet coming through the arch.']
   ],null,'Bring the cart in');
 const debate=stop('debate',414.5,196.5,'Talk','What leaving costs',
@@ -68,11 +68,11 @@ export function examStop(f){
       ['lantern','The gate bell',m.cart==='wait'?'You ring again. The driver answers. Out in the pines someone knocks twice on hollow wood. A pause. Twice more.':'You follow the driver’s tracks past the well. A small set of footprints leaves the road. Two knocks sound in the pines.'],
       watch.lines[1]
     ]};
-    if(!m.snag)return {...snag,lines:[snag.lines[0],['slash','One finger of space',
+    if(!m.snag)return {...snag,tool:m.watch,lines:[snag.lines[0],['slash','One finger of space',
       (m.watch==='rope'?'The driver takes the strain on the rope. ':'The lamp shows a gap beneath the bark. ')+
-      'You slide a guard over the sleeve. Wait for the child to breathe out.']]};
+      'The guard holds. “Blow out a candle for me.” The sleeve falls still.']]};
     if(!m.escort)return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
-      m.watch==='lamp'?'“Take it the last few steps.” The child carries the light through the arch. You count everyone past the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
+      m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
   }
   if(f.step===20){
     if(!m.debate)return debate;

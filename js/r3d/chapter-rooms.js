@@ -452,6 +452,22 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     }else if(id==='orrery'){
       for(const [r,y,h,c] of [[.96,.12,.24,edge],[.79,.265,.087,brass],[.24,.73,.916,oak],[.73,1.2,.126,brass]])
         rod(x,y,z,r,h,c);
+      // Inlaid compass rose. Reuse the room's wood and luminous batches.
+      for(let i=0;i<64;i++){
+        const a=i*Math.PI/32,cardinal=i%16===0;
+        const u=Math.sin(a),v=Math.cos(a);
+        wood.push([x+u*1.36,.039,z+v*1.36,.105,.015,.028,brass,0,a]);
+        if(i%2===0)lit.push([x+u*1.17,.046,z+v*1.17,cardinal ? .068 : .024,.014,
+          cardinal ? .28 : i%4===0 ? .14 : .067,cardinal?0xffd581:0x98becc,0,a]);
+      }
+      for(const side of [-1,1]){
+        // Star charts either side of the oath inscription.
+        for(let i=0;i<19;i++){
+          const u=7+side*(1.84+(i*47%17)*.098),v=1.38+(i*29%19)*.092;
+          const size=i%4===0 ? .084 : .036;
+          glow(u,v,.298,size,size,.016,i%4?0xbad6f5:0xffdc88,.785);
+        }
+      }
       const shapesRing=new T.TorusGeometry(.747,.023,6,40);
       const orbit=new T.Group();orbit.position.set(x,1.94,z);g.add(orbit);spin.push(orbit);
       const dials=[];

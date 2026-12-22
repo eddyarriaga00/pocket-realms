@@ -58,22 +58,22 @@ export function fieldStop(f){
   const h=f.hall,m=f.seen;
   if(!m.soundPost)return field('soundPost',418.2,196.5,'Sound','The silent post',
     'Tap Sound at the red practice post. Listen for a second note.',[
-      ['binding','A familiar groove','The key fits the groove your blade left in the pine. You tap it once. The post answers twice.'],
+      ['binding','A familiar groove','Your brass key fits the groove in the practice post. Sen steps back. “Just once. Then take your hand away.”'],
       ['model','Your field book',h.oath==='people'?'You count six people in the lane. Seven shadows reach the wall. The extra one points south.':'You cover the glass with your sleeve. The needle still turns. The pull comes from the well.']
     ],null,'Follow the echo');
   if(!m.wellTest)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
     'Go south to the well. Test what moves when the bucket moves.',[
-      ['river','At the well','One shadow lies across the rope. Another slips down the stones. You stop the bucket. The second shadow keeps going.'],
+      ['river','At the well','The bucket hangs motionless. Two shadows lie across the water. You take the handle.'],
       ['river','You','The counting cord is taut. A nick in the rim catches your thumb where Leo once held the handle. What will you try?']
     ],[['slack','Let the rope go slack'],['shade','Cover the reflected sun']]);
   if(!m.echo)return field('echo',416.6,199.7,'Mark','A mark in the lane',
     'Bring the key back to the lane. Trace the moving shadow across the paving.',[
-      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack. The line on the stones stayed tight. You sketch its path in chalk.':'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.'],
+      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack. The line on the stones stayed tight. You take a stick of chalk from your pocket.':'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.'],
       ['study','The second mark','You lay the key across the chalk. Two knocks travel up through the teeth. The sound is coming from below the school.']
     ],null,'Keep the rubbing');
   return field('dispatch',416.5,193,'Report','Your first field report',
     'Meet Sen at the college arch. Choose what to send to Ilsa.',[
-      ['letter','Examiner Sen','“The child is safe. Whatever made that second sound is still down there.” Sen puts the chalk rubbing beside your admission papers.'],
+      ['letter','Examiner Sen',h.register==='child'?'“You took the child’s word for it.” Sen lays your rubbing beside the first account. “Two knocks. Now we have them in your hand, too.”':'Sen folds your rubbing along the line of the empty post. “Look where the shadow ends.” The two marks meet under the school.'],
       ['letter','Examiner Sen','“Ilsa keeps the city register. Take her the key. We have room for one line on the outside of the packet.”']
     ],[['sound','Two knocks beneath the school'],['line','A shadow without a body']]);
 }

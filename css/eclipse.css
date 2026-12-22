@@ -940,3 +940,21 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
 @media(prefers-reduced-motion:no-preference){
   #forestScene.practical .warden{transition:top .18s ease-out}
 }
+
+#forestScene .fieldwork svg{touch-action:none;border-radius:8px}
+.fieldwork .rings{fill:none;stroke:#ffdc86;stroke-width:2}
+.fieldwork .signal g{opacity:.22}
+.fieldwork .signal .lit{opacity:1}
+.fieldwork.raised .pail{transform:translateY(-48px)}
+.fieldwork.raised .reflection{transform:translateY(-35px)}
+.fieldwork.raised .stray{transform:translateX(22px)}
+@media(prefers-reduced-motion:no-preference){
+  .fieldwork .rings{animation:fieldPulse 2.2s ease-in-out infinite}
+  .fieldwork .rings.late{animation-delay:.4s}
+  .fieldwork .signal .lit{transition:opacity .42s}
+  .fieldwork .signal g:nth-child(2){transition-delay:.4s}
+  .fieldwork .pail,.fieldwork .reflection{transition:transform .75s ease-out}
+  .fieldwork.raised .stray{animation:driftWell 2.4s ease-in-out infinite alternate}
+  @keyframes fieldPulse{0%,55%,100%{opacity:.2}24%{opacity:1}}
+  @keyframes driftWell{from{transform:translateX(-16px)}to{transform:translateX(28px)}}
+}

@@ -114,7 +114,18 @@ export function makePineRoad(ground){
       }
     }
   }
+  // A small trail breaks away from the wheel ruts toward the fallen pine.
+  for(let i=0;i<23;i++){
+    const x=416.48+.64*(i/22)**3+(i%2 ? .085 : -.085),z=209.1+i*.234;
+    const h=ground(x*16,z*16);
+    parts.push([x,h+.024,z,.086,.012,.119,0x513931,0],
+      [x,h+.024,z-.092,.068,.012,.04,0x513931,0]);
+  }
   const y=ground(417.54*16,214.95*16);
+  for(let i=0;i<9;i++){
+    const x=417.25+i*.197;
+    parts.push([x,y+.3+i*.044,214.93,.032,.29+i%3*.07,.04,0x48281e,i%2 ? .56 : -.61]);
+  }
   parts.push([418.1,y+.38,214.95,1.95,.24,.24,0x674030,.23],
     [417.45,y+.51,214.95,.07,.7,.07,0x885938,-.65],
     [417.24,y+.33,214.95,.12,.17,.15,0x925b37,0]);

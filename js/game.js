@@ -9272,11 +9272,17 @@ const G3 = {
         yaw:1.05,dist:3.95,pitch:.47,y:1.08,snap:true};
       if(sun)return {id:'hall-aligned',at:{x:room.x+7,y:room.y+5.35},
         yaw:.08,dist:4.65,pitch:.2,y:1.83,snap:true};
+      if(hallView==='notes'||hallView==='register'){
+        const desk=hallView==='notes',side=P.x/T<room.x+7?-1:1;
+        const z=desk?(P.y/T-room.y<6?4.14:7.68):1.03;
+        return {id:'hall-'+hallView,at:{x:room.x+7+side*4.62,y:room.y+z},
+          yaw:-side*(desk ? .62 : .43),dist:desk?3.05:3.7,pitch:desk ? .89 : .31,y:desk?1.34:1.91,snap:true};
+      }
       return {id:'hall-'+hallView,at:{x:P.x/T,y:P.y/T},yaw:0,dist:4.8,pitch:.52,y:1.2,snap:true};
     }
     {const dialog=document.getElementById('forestScene'),k=dialog?.dataset.shot,cs=dialog?.storyShot||(k&&cineShot(k));if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
       if(cs){const shot=cs.key||k;if(cineKey!==shot){cineKey=shot;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
-        const elapsed=cs.key?(SET.calm?0:Math.min(t,6)):t;
+        const elapsed=cs.key?(SET.calm||SET.reduceMotion?0:Math.min(t,6)):t;
         return {id:'cine-'+shot,at:cs.at,seek:!!cs.key,gnd:!!cs.key,yaw:cs.yaw+(cs.orbit??.01)*elapsed,dist:cs.dist-(cs.push||.03)*elapsed,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in||cs.snap?1:0}}
       else cineKey=''}
     if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};

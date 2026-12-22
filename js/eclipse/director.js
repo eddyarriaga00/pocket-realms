@@ -15,6 +15,10 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   // Keep the tabletop below Daniel’s sightline on narrow screens.
   if(f.seasons&&f.step===14&&f.interlude&&!f.seen.shaving&&x>417)
     return frame(417.38,195.74,index?-.44:-.22,index?3.45:4.3,.49,1.42);
+  if(f.publicExam&&f.step===19&&f.interlude&&f.seen.cart&&!f.seen.escort){
+    if(!f.seen.watch)return index?frame(416.6,212.8,Math.PI,5.1,.24,1):frame(416,208.57,-.8,3.65,.32,1.16);
+    if(f.seen.snag)return index?frame(415.88,208.56,-.7,3.24,.24,1.22):frame(x,z,.54,4.25,.42,.96);
+  }
   if(f.publicExam&&f.step===19&&f.interlude&&f.seen.watch&&!f.seen.snag)
     return frame(416.94,214.67,index?-.84:-.34,index?2.8:4.1,.37,.89);
   if(f.publicExam&&f.step===20&&f.interlude&&z<194&&f.seen.promiseHome&&!f.seen.award)
@@ -31,8 +35,8 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   }
   if(f.hall&&f.interlude){
     if(!f.seen.soundPost)return frame(418.08,196.74,-.85,3.85,.58,.75);
-    if(!f.seen.wellTest)return frame(415,205.28,1.02,4.12,.7,.84);
-    if(!f.seen.echo)return frame(416.5,199.9,.25,4,.97,.45);
+    if(!f.seen.wellTest)return index?frame(415,205.32,.83,3.22,1.04,.78):frame(415,205.28,1.02,4.12,.7,.84);
+    if(!f.seen.echo)return index?frame(416.5,199.9,.16,3.1,1.27,.24):frame(416.5,199.9,.25,4,.97,.45);
     return frame(416.3,193.1,.08,4.15,.24,1.06);
   }
   const speaking = title.includes('Examiner Sen') ? 'Sen' : title.split(' ')[0];

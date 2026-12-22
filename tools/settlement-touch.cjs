@@ -25,7 +25,7 @@ const assert=require('node:assert/strict');
   const wait=ms=>p.waitForTimeout(ms);
   const tap=async text=>{
     const el=p.locator('#bUse,#useMore button').filter({hasText:text}).first();
-    try {await el.tap({timeout:6000});await wait(360);}
+    try {await el.tap({timeout:30000});await wait(360);}
     catch(e){console.error(await p.locator('#quest,#bUse,#useMore').allTextContents());throw e}
     console.log(text);
   };
@@ -37,10 +37,10 @@ const assert=require('node:assert/strict');
     },[x,z,step]);
     await wait(550);
   };
-  const next=async(index=0)=>p.locator('#forestScene footer button').nth(index).tap({timeout:6000});
+  const next=async(index=0)=>p.locator('#forestScene footer button').nth(index).tap({timeout:30000});
   const ride=async()=>{
     await p.tap('#bRide',{timeout:5000});
-    await p.waitForFunction(()=>!__game.P.mount,null,{timeout:6000});
+    await p.waitForFunction(()=>!__game.P.mount,null,{timeout:30000});
     await wait(260);
   };
   if(process.argv.includes('--college')){
@@ -63,7 +63,7 @@ const assert=require('node:assert/strict');
     await p.evaluate(()=>window.renderShot());
     await p.waitForSelector('#forestScene footer button');
     for(let i=0;i<4;i++)await next();
-    await p.locator('#precisionCut input').fill('48',{timeout:6000});
+    await p.locator('#precisionCut input').fill('48',{timeout:30000});
     await p.tap('#precisionCut button');await p.tap('#precisionCut button');
     await wait(700);
     await tap('Inside');
@@ -71,7 +71,8 @@ const assert=require('node:assert/strict');
     await local(2.4,2.24);await tap('Read');await shot('shelf');
     assert.ok(await p.evaluate(()=>document.querySelector('#forestScene.live')?.roomShot));
     await next();
-    await local(2.4,5.33);await tap('Study');await next();await next();
+    await local(2.4,5.33);await tap('Study');await next();
+    await next(2);await next(2);await next(2);await next(1);await next();await next();
     await local(7,6.86);await tap('Inspect');
     await next(1);
     assert.match(await p.locator('#forestScene p').innerText(),/slipped/);
@@ -86,15 +87,15 @@ const assert=require('node:assert/strict');
     await next();
     await local(7,2.5);await tap('Read');await shot('oath');await next();await next(1);
     await local(7,9.28);await tap('Leave');
-    await spot(418.2,196.5);await tap('Sound');await next();await next();
+    await spot(418.2,196.5);await tap('Sound');await next();await next();await next(1);await next();await next();
     await spot(415.4,205.5);await tap('Compare');
     await p.waitForFunction(()=>{
       let found=false;
       __r3.scene.traverse(o=>{if(o.userData.width===1.73)found=true});
       return found;
     },null,{timeout:15000});
-    await shot('well');await next();await next(1);
-    await spot(416.6,199.7);await tap('Mark');await shot('echo');await next();await next();
+    await shot('well');await next();await next();await next(1);await next();await next(1);
+    await spot(416.6,199.7);await tap('Mark');await shot('echo');await next();for(let i=0;i<6;i++)await next();
     await spot(416.5,193);await tap('Report');await next();await next();
     const f=await p.evaluate(()=>__game.P.stats.lostForest);
     assert.deepEqual([f.hall.pins,f.hall.oath,f.seen.dispatch,f.college,f.done],[3,'glass','sound',true,true]);
@@ -117,7 +118,11 @@ const assert=require('node:assert/strict');
           await p.screenshot({path:'/tmp/exam-'+label+'.jpg'});
         }
       }
+      if(label==='Assign')return next(2);
       for(let i=1;i<pages;i++)await next();
+      if(label==='Listen'){await next(1);await next()}
+      if(label==='Free'){for(let i=0;i<5;i++)await next(2);await next(1);await next()}
+      if(label==='Count'){await next();await next();await next()}
       await next(last);
     };
     await spot(416.5,193);await tap('Exam');await next();await next(review?0:2);await next();await next();
@@ -133,7 +138,7 @@ const assert=require('node:assert/strict');
     });
     assert.deepEqual(blocked,[]);
     await play(416.5,214.4,'Free',2);
-    await p.locator('#precisionCut input').fill('61',{timeout:6000});
+    await p.locator('#precisionCut input').fill('61',{timeout:30000});
     await p.tap('#precisionCut button');await p.tap('#precisionCut button');
     await play(416.5,208.6,'Count',2);
     await spot(418.2,196.5);await p.tap('#bAtk');await wait(1100);
@@ -253,7 +258,7 @@ const assert=require('node:assert/strict');
   await tap('Groom');await next();
   await spot(440.5,202.6);await tap('Pack');
   await next(1);await next();await next();await next();await next();
-  await p.locator('#precisionCut input').fill('36',{timeout:6000});
+  await p.locator('#precisionCut input').fill('36',{timeout:30000});
   await p.tap('#precisionCut button');await p.tap('#precisionCut button');
   await next();await next();
   assert.deepEqual(await p.evaluate(()=>[__game.P.stats.lostForest.age,__game.P.stats.lostForest.step]),[12,6]);

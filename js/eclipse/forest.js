@@ -1,3 +1,4 @@
+import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
 import {muster,brassSun} from './practicals.js';
 import {hallHint,dialText,turn,target} from './first-class.js';
@@ -476,7 +477,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
         state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;
-      button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
+      if(state.line===0&&Object.hasOwn(actions,part.id)){
+        button(actions[part.id],()=>fieldwork(d,part,button,advance));
+      }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);
@@ -485,7 +488,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.scrollTop=0;
     el('footer button').focus({preventScroll:true});
   }
-  d.addEventListener('click',e=>{if(d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
+  d.addEventListener('click',e=>{if(!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();
