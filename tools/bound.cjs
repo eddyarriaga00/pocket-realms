@@ -52,7 +52,7 @@ const assert=require('node:assert/strict');
    }
    assert.deepEqual(errors,[]);
    assert.equal(stats.blade,1);
-   assert.equal(stats.calls,13);
+   assert.equal(stats.calls,15);
    console.log(stats);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

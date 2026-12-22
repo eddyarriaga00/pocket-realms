@@ -2453,7 +2453,22 @@ export async function createR3D(G) {
   const markPool = []; const markSp = (tex) => { const m = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false })); m.renderOrder = 20; scene.add(m); return m; };
   function fightMarks(t) { let n = 0; const take = tex => { let m = markPool[n]; if (!m) { m = markSp(tex); markPool.push(m); } if (m.material.map !== tex) { m.material.map = tex; m.material.needsUpdate = true; } m.visible = true; n++; return m; };
     for (const q of G.fightMarks || []) { const y0 = gy(q.x, q.y) + (q.k === 'warn' ? (q.big ? 1.68 : 1.42) : q.big ? 1.5 : q.gang ? 1.26 : 1.15), x0 = q.x / TS, z0 = q.y / TS;
-      if (q.k === 'warn') { const m = take(warnT), s = 0.42 + Math.abs(Math.sin(t * 14)) * 0.1; m.position.set(x0, y0 + 0.1, z0); m.scale.set(s, s, 1); m.material.opacity = 1; }
+      if(q.k==='warn'){
+        const m=take(warnT);
+        const s=G.gentle?.44:.42+Math.abs(Math.sin(t*14))*.1;
+        m.position.set(x0,y0+.1,z0);
+        m.scale.set(s,s,1);
+        m.material.opacity=1;
+        if(camera.aspect<1){
+          const v=m.position.project(camera);
+          if(v.z<1&&v.y>.45&&Math.abs(v.x)<1){
+            v.y=.43;
+            v.x+=v.x>0?-.36:.36;
+            m.scale.multiplyScalar(.72);
+          }
+          v.unproject(camera);
+        }
+      }
       else for (let i = 0; i < 3; i++) { const m = take(starT), a = t * 4 + i * Math.PI * 2 / 3; m.position.set(x0 + Math.cos(a) * 0.3, y0 + Math.sin(t * 6 + i) * 0.04, z0 + Math.sin(a) * 0.3); m.scale.set(0.23, 0.23, 1); m.material.opacity = 0.95; } }
     for (let i = n; i < markPool.length; i++) markPool[i].visible = false; }
 
@@ -3527,7 +3542,7 @@ export async function createR3D(G) {
       if (m.material.map !== sigil(el)) { m.material.map = sigil(el); m.material.needsUpdate = true; } m.position.set(x, y + s * 1.15 + 0.55, z);
       m.scale.setScalar(.42);
       // Keep the small-screen quest and map band clear of floating aura icons.
-      m.visible=camera.aspect>=1 || sigilScreen.copy(m.position).project(camera).y<.53;
+      m.visible=camera.aspect>=1 || sigilScreen.copy(m.position).project(camera).y<.45;
     }
     const sh = G.shieldOf && G.shieldOf(e); if (sh) { let m = shields[shN]; if (!m) { m = new T.Mesh(shGeo, new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.4, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 3; scene.add(m); shields.push(m); }
       shN++; const c = EL_SH[sh.el]; m.material.color.set(c); m.material.emissive.set(c); m.material.opacity = 0.2 + sh.k * 0.18 + sh.f * 0.8; m.material.emissiveIntensity = 0.35 + sh.f * 2; m.visible = true;
@@ -3549,7 +3564,7 @@ export async function createR3D(G) {
       const bound=e.forestShade&&e.kind==='shade'&&boundFactory;
       // A slow connection may have put the fallback on screen first.
       const v=G.eVar?G.eVar(e):null;
-      const wolf=e.kind==='wolf'&&!v&&!tint.wolf;
+      const wolf=e.kind==='wolf';
       if(wolf&&!rimeFactory&&Math.abs(e.x-G.P.x)+Math.abs(e.y-G.P.y)<24*TS)warmRime();
       const detailed=bound||(wolf&&rimeFactory);
       const previous=detailed&&beasts.get(e);

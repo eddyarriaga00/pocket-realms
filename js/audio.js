@@ -88,6 +88,16 @@ function archiveChime(right){
   }
 }
 const SFX = {
+  wolfBreath:()=>{
+    noise({f:680,f2:148,dur:.34,vol:.09,q:2});
+    tone({type:'triangle',f:96,f2:51,dur:.29,vol:.075});
+    tone({type:'triangle',f:104,f2:62,dur:.32,vol:.055});
+  },
+  shadeDraw:()=>{
+    noise({f:190,f2:1680,dur:.29,vol:.073,q:3});
+    bell(886,.04,.045,.35);
+    bell(873,.11,.035,.27);
+  },
   mawCoil:()=>{
     noise({f:320,f2:1650,dur:.29,vol:.065});
     tone({type:'triangle',f:87,f2:192,dur:.24,vol:.055});

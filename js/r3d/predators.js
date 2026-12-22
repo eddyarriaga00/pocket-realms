@@ -1,7 +1,7 @@
 // Cross sections along a curved centreline. Batch by moving joint, not by colour.
 import * as T from 'three';
 
-function sculpt(){
+export function sculpt(){
   const p=[],colors=[],indices=[],uv=[];
   function sweep(color,rings,n=8){
     const base=p.length/3,c=new T.Color(color);

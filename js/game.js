@@ -5700,14 +5700,20 @@ function updateEnemies(dt) {
         const nx = e.x + Math.cos(ga) * sp * dt, ny = e.y + Math.sin(ga) * sp * dt;
         if (!nearFire(nx, ny, 4) && !wallAt(nx, ny)) move(e, nx - e.x, ny - e.y, 4);
         e.face = Math.cos(a) > 0 ? 1 : -1;
-        if (e.st <= 0 && td < 90 && !nearFire(tgt.x, tgt.y, 6)) { e.state = 'crouch'; e.st = 0.45; e.lx = tgt.x; e.ly = tgt.y; }
+        if (e.st <= 0 && td < 90 && !nearFire(tgt.x, tgt.y, 6)) { e.state = 'crouch'; e.st = 0.45; e.lx = tgt.x; e.ly = tgt.y; if(tgt===P)sfx('wolfBreath'); }
         else if (e.st <= 0) e.st = rand(0.8, 1.6);
       } else if (e.state === 'crouch') {
         if (e.st <= 0) { e.state = 'lunge'; e.st = 0.36; e.la = Math.atan2(e.ly - e.y, e.lx - e.x); sfx('dash'); }
       } else if (e.state === 'lunge') {
-        if (!move(e, Math.cos(e.la) * 170 * dt, Math.sin(e.la) * 170 * dt, 4) || wallAt(e.x, e.y)) e.st = 0;
-        if (tgt === P && td < 9) wildHit(10, e.x, e.y); else if (tgt && tgt.bot && td < 9) botHurt(tgt, 9);
-        if (e.st <= 0) { e.state = 'recover'; e.st = 0.6; }
+        const travel=170*Math.min(dt,Math.max(0,e.st+dt));
+        const clear=move(e,Math.cos(e.la)*travel,Math.sin(e.la)*travel,4)&&!wallAt(e.x,e.y);
+        const bite=clear&&dist(e,tgt)<9;
+        if(bite&&tgt===P)wildHit(10,e.x,e.y);
+        else if(bite&&tgt.bot)botHurt(tgt,9);
+        if(!clear||bite||e.st<=0){
+          e.state='recover';
+          e.st=bite?.6:.85;
+        }
       } else if (e.state === 'recover' && e.st <= 0) { e.state = 'stalk'; e.st = rand(1.2, 2.6); }
     } else if (e.kind === 'ember') { // drifts at a distance, glows white for half a second, then spits a fireball
       e.h = 7 + Math.sin(e.t * 3) * 2;
@@ -5771,12 +5777,14 @@ function updateEnemies(dt) {
       if (e.sw > 0) { // wind-up: it stops, swells and its eyes flare, then lunges where you were
         e.sw -= dt; if (e.sw <= 0) { e.sd = 0.26; sfx('dash'); }
       } else if (e.sd > 0) {
-        e.sd -= dt; const nx = e.x + Math.cos(e.sa) * 150 * dt, ny = e.y + Math.sin(e.sa) * 150 * dt; if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } else e.sd = 0;
+        const travel=150*Math.min(dt,e.sd);
+        e.sd-=dt;
+        const nx=e.x+Math.cos(e.sa)*travel,ny=e.y+Math.sin(e.sa)*travel; if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } else e.sd = 0;
         if (Math.random() < 0.7) parts.push({ x: e.x + rand(-3, 3), y: e.y - rand(2, 14), vx: 0, vy: -6, life: 0.3, max: 0.3, col: Math.random() < 0.5 ? '#3f74a8' : '#7be08f', grav: 0, sz: 1 });
-        let struck = 0; if (tgt === P && td < 10) { wildHit(11, e.x, e.y); e.sd = 0; struck = 1; } else if (tgt && tgt.bot && td < 10) { botHurt(tgt, 8); e.sd = 0; struck = 1; }
+        let struck = 0; if (tgt === P && dist(e,P)<10) { wildHit(11, e.x, e.y); e.sd = 0; struck = 1; } else if (tgt && tgt.bot && dist(e,tgt)<10) { botHurt(tgt, 8); e.sd = 0; struck = 1; }
         if (e.sd <= 0) { if (tires() && !struck && !e.twice && tgt === P && Math.random() < 0.35) { e.twice = 1; e.sw = e.swMax = 0.32; e.sa = Math.atan2(P.y - e.y, P.x - e.x); } /* it missed: sometimes it turns and comes straight back */ else { e.twice = 0; e.sr = 0.7; } }
       } else if (e.sr > 0) { e.sr -= dt;
-      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { e.sw = e.swMax = tires() ? rand(0.42, 0.72) : 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { if(tgt===P)sfx('shadeDraw'); e.sw = e.swMax = tires() ? rand(0.42, 0.72) : 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
       } else if (tgt && td < 170) {
         let a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.sin(e.t * 3) * 0.5;
         const sp = 32 + clock.day;
@@ -6294,7 +6302,13 @@ function draw() {
     if (e.dead || e.fade < 0.3 || dist(e, P) > 125 || e.wb || e.hunter) continue;
     const K = KIND[e.kind], r = Math.max(0, e.hp / e.max);
     if (e.kind === 'hare' && r >= 1 && e !== tg) continue;
-    const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0, [x, y] = toS(e.x, e.y, K.top * (e.rare ? 1.4 : 1) + 3 - bob), w = (e.rare ? 36 : 24) * DPR, h = 3 * DPR;
+    const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0;
+    let [x, y] = toS(e.x, e.y, K.top * (e.rare ? 1.4 : 1) + 3 - bob), w = (e.rare ? 36 : 24) * DPR, h = 3 * DPR;
+    // Drop the readout below the creature when it would cover portrait controls.
+    if(ux.canvas.width<ux.canvas.height&&y<ux.canvas.height*.25){
+      [x,y]=toS(e.x,e.y,0);
+      y+=26*DPR;
+    }
     ux.globalAlpha = Math.min(1, e.fade);
     ux.fillStyle = 'rgba(5,10,24,.85)'; ux.fillRect(x - w / 2 - DPR, y - h - DPR, w + 2 * DPR, h + 2 * DPR);
     ux.fillStyle = r > 0.5 ? '#5fe08a' : r > 0.25 ? '#48f5d6' : '#ff5a5a'; ux.fillRect(x - w / 2, y - h, w * r, h);

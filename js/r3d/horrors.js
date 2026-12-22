@@ -1,3 +1,4 @@
+import {sculpt} from './predators.js';
 // The things that come out of the breach. Built to be read from behind a small screen at night: a wrong outline first,
 // then one cold light where a face should be. They replace the older, friendlier builders in CREATURE.
 import * as T from 'three';
@@ -189,33 +190,101 @@ function hunter() {
 /* The Hollow Pilgrim (the old "shade"): what is left of someone the road did not carry home. A straw hat pulled low, a
    pale mask, hair to the waist, a robe with nothing under the hem. It stands and tilts its head. Before it comes for you
    it rears back and the mask opens down the middle, and that is your warning. */
-function pilgrim(tint = '#4f88bd') {
-  const k = kit(), fade = { side: T.DoubleSide, transparent: true, opacity: 0.97 }, robeM = k.c('#131219', fade), rag = k.c('#1f1d26', fade), straw = k.c('#5d5445', { side: T.DoubleSide }), maskM = k.c('#d4ccbd', { roughness: 0.55, side: T.DoubleSide }), hairM = k.c('#040406', { side: T.DoubleSide }), paper = k.c('#aaa192', { side: T.DoubleSide }), red = k.c('#6e1518'), boneM = k.c('#8f8778'), wood = k.c('#231c18');
-  const light = new T.Color(tint).lerp(new T.Color('#ffffff'), 0.45), core = k.glow(light, 0);
-  const robe = mesh(lathe([[0.02, 1.52], [0.17, 1.5], [0.27, 1.38], [0.22, 1.16], [0.19, 0.98], [0.25, 0.7], [0.3, 0.36], [0.22, 0.1]], 11, 0.16), robeM);
-  const hem = grp(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, g = grp(strip(0.2, 0.55 + (i % 3) * 0.16, i % 2 ? rag : robeM)); g.position.set(Math.sin(a) * 0.22, 0.62, Math.cos(a) * 0.22); g.rotation.set(0.16, a, 0); g.userData.ph = i * 1.9; hem.add(g); }
-  const rope = mesh(new T.TorusGeometry(0.215, 0.022, 5, 12), straw); rope.rotation.x = Math.PI / 2; rope.position.y = 1.0;
-  const tags = grp(); for (const [x, y, r] of [[-0.1, 1.3, 0.1], [0.07, 1.24, -0.14], [0.0, 0.95, 0.06], [-0.13, 0.86, -0.1], [0.14, 0.9, 0.2]]) { const g = grp(strip(0.07, 0.24, paper), at(box(0.03, 0.1, 0.004, red, 0, 0, 0), 0, -0.1, 0.004)); g.position.set(x, y, 0.24 - Math.abs(x) * 0.3); g.rotation.set(-0.1, 0, r); g.userData.ph = x * 30; tags.add(g); }
-  /* the mask is two halves hinged at the temples */
-  const halves = [-1, 1].map(s => { const g = new T.SphereGeometry(0.15, 6, 8, s > 0 ? Math.PI / 2 : 0, Math.PI / 2); const m = mesh(g, maskM); m.scale.set(0.82, 1.12, 0.55); const h = grp(m, at(box(0.05, 0.012, 0.01, VOID, 0, 0, 0), s * 0.055, 0.03, 0.075), at(box(0.035, 0.01, 0.01, VOID, 0, 0, 0), s * 0.025, -0.09, 0.08)); if (s > 0) h.add(rot(at(box(0.006, 0.13, 0.008, VOID, 0, 0, 0), 0.035, 0.085, 0.076), 0, 0, 0.35)); const piv = grp(at(h, -s * 0.123, 0, 0)); piv.position.x = s * 0.123; return piv; });
-  const hair = grp(); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 4.4 + Math.PI, g = grp(strip(0.085, 0.62 + (i % 3) * 0.16, hairM)); g.position.set(Math.sin(a) * 0.125, 0.06, Math.cos(a) * 0.11); g.rotation.set(0.07, a, 0); g.userData.ph = i * 1.3; hair.add(g); }
-  for (const s of [-1, 1]) { const g = grp(strip(0.05, 0.5, hairM)); g.position.set(s * 0.1, 0.08, 0.09); g.rotation.set(-0.05, s * 0.5, 0); g.userData.ph = s * 4; hair.add(g); }
-  const hat = mesh(new T.ConeGeometry(0.4, 0.16, 12, 1, true), straw); hat.position.set(0, 0.1, -0.17); hat.rotation.x = -1.0;
-  const head = grp(scl(sph(0.13, VOID, 0, 0, -0.01, 8, 7), 0.85, 1.1, 0.8), at(sph(0.07, core, 0, 0, 0, 7, 6), 0, 0, 0.02), ...halves, hair, hat); const glowS = halo(light, 0.01); glowS.position.z = 0.12; head.add(glowS);
-  const neck = grp(cyl(0.035, 0.045, 0.3, boneM, 0, 0.13, 0, 6), head); head.position.set(0, 0.3, 0.02); neck.position.set(0, 1.46, 0.04);
-  const arms = []; for (const s of [-1, 1]) { const hand = grp(); for (let i = 0; i < 3; i++) hand.add(rot(cone(0.012, 0.2, boneM, (i - 1) * 0.03, -0.1, 0, 4), Math.PI, 0, (i - 1) * 0.2)); hand.position.y = -0.52; const fore = grp(cyl(0.022, 0.016, 0.52, boneM, 0, -0.26, 0, 5), hand); fore.position.y = -0.5;
-    const sl = grp(strip(0.2, 0.62, rag)); sl.position.set(0, -0.05, -0.02); const a = grp(cyl(0.03, 0.024, 0.5, boneM, 0, -0.25, 0, 5), sl, fore); a.position.set(s * 0.23, 1.38, 0.02); a.userData = { fore, s, sl }; arms.push(a); }
-  /* a pilgrim's staff, snapped, the rings still on it */
-  const staff = grp(cyl(0.016, 0.02, 1.25, wood, 0, 0.3, 0, 5)); for (let i = 0; i < 3; i++) { const r = mesh(new T.TorusGeometry(0.045, 0.006, 4, 8), boneM); r.position.set((i - 1) * 0.03, 0.86 - i * 0.02, 0); r.rotation.y = i * 1.1; staff.add(r); } staff.position.y = -0.5; staff.rotation.x = 0.2; arms[1].userData.fore.add(staff);
-  const dark = pool(1.2), torso = grp(robe, hem, rope, tags, neck, ...arms), root = grp(dark, torso); let w = 0, L = 0;
-  return { root, mats: k.mats, tick(e, dt, t) {
-    const wT = e.sw > 0 ? Math.min(1, 1.15 - e.sw / (e.swMax || 0.42)) : 0, lT = e.sd > 0 ? 1 : 0; w += (wT - w) * Math.min(1, dt * 14); L += (lT - L) * Math.min(1, dt * 22); const open = Math.max(w, L), ph = e.t || t;
-    torso.position.y = 0.16 + Math.sin(ph * 2.1) * 0.06 + w * 0.1; torso.position.x = Math.sin(t * 57) * 0.018 * w; torso.rotation.x = 0.3 - w * 0.62 + L * 1.0; torso.rotation.z = Math.sin(ph * 0.9) * 0.05; root.scale.setScalar(1 + w * 0.12);
-    head.rotation.z = Math.sin(ph * 0.55) * 0.42 * (1 - open) + (Math.sin(t * 5.3) > 0.99 ? 0.5 : 0); neck.rotation.x = 0.3 - w * 0.75 - L * 0.5; hat.rotation.x = -1.0 - open * 0.3;
-    halves[0].rotation.y = open * 1.25; halves[1].rotation.y = -open * 1.25; core.emissiveIntensity = open * 4.2; glowS.scale.setScalar(0.01 + open * 0.34); glowS.material.opacity = open * 0.4;
-    for (const a of arms) { const u = a.userData, i = u.s > 0 ? 0 : 2; a.rotation.x = -0.12 + Math.sin(ph * 1.3 + i) * 0.08 + w * 0.55 - L * 1.9; a.rotation.z = u.s * (0.08 + w * 1.15 - L * 0.2); u.fore.rotation.x = -0.2 - w * 0.9 + L * 0.5 + (Math.sin(t * 8.7 + i) > 0.96 ? -0.25 : 0); u.sl.rotation.x = 0.08 + Math.sin(ph * 1.2 + i) * 0.1; }
-    for (const g of hem.children) g.rotation.x = 0.16 + Math.sin(ph * 1.4 + g.userData.ph) * 0.14 - L * 0.6; for (const g of hair.children) g.rotation.x = 0.07 + Math.sin(ph * 1.1 + g.userData.ph) * 0.07 + w * 0.3 - L * 0.5; for (const g of tags.children) g.rotation.x = -0.1 + Math.sin(ph * 2 + g.userData.ph) * 0.1;
-    dark.material.opacity = 0.42 + open * 0.3; } };
+let pilgrimParts;
+function buildPilgrim(){
+  const robe=sculpt(),locks=sculpt(),face=sculpt(),fire=sculpt();
+  const bone=0xb6a084,ink=0x0a0811;
+  robe.sweep(0x292331,[[0,1.53,0,0],[0,1.4,0,.304,.21],[0,1.17,0,.23,.17],[0,.95,0,.19,.16],[0,.64,-.04,.26,.22],[0,.25,-.1,.28,.21],[0,.13,-.15,0]],14);
+  for(let j=0;j<17;j++){
+    const x=Math.cos(j*2*Math.PI/17),z=Math.sin(j*2*Math.PI/17);
+    robe.sweep(j%2?0x241e2d:0x373041,[[x*.15,1,z*.12,.045],[x*.24,.65,z*.19,.065],[x*.27,.32,z*.23-.08,.064],[x*.32,.033*(j%5),z*.26-.19,0]],5);
+    locks.sweep(ink,[[x*.126,.125,z*.074-.042,.032],[x*.185,-.1,z*.089-.059,.043],[x*.21,-.37,z*.13-.095,.038],[x*.25,-.58-.112*(j%4),z*.19-.21,0]],5);
+  }
+  robe.sweep(0x847055,[[0,.96,0,.214,.18],[0,1.015,0,.218,.185]],16);
+  for(let i=-2;i<=2;i++){
+    const x=i*.074,y=i%2?1.41:1;
+    robe.sweep(0xc9b790,[[x,y,.198,.034,.008],[x*.91,y-.127,.234,.037,.008],[x*1.25,y-.27,.248,.031,.008]],4);
+    robe.sweep(0x911928,[[x,y-.026,.213,.012],[x*.91,y-.13,.242,.016],[x*1.2,y-.24,.261,0]],4);
+  }
+  face.sweep(ink,[[0,.19,0,0],[0,.068,0,.155,.134],[0,-.088,0,.128,.104],[0,-.223,0,0]]);
+  face.sweep(0x665048,[[0,.315,-.07,0],[0,.189,-.056,.435,.394],[0,.166,-.056,.435,.4],[0,.155,0,0]],19);
+  fire.sweep(0xfff3db,[[0,.14,.108,0],[0,.015,.125,.056,.034],[0,-.155,.09,0]]);
+  const parts=[robe,locks,face,fire];
+  for(const s of [-1,1]){
+    const half=sculpt(),arm=sculpt(),hand=sculpt();
+    half.sweep(0xe2d3b9,[[s*.048,.167,.04,0],[s*.081,.118,.09,.082,.067],[s*.084,.04,.092,.081,.071],[s*.07,-.078,.103,.07,.065],[s*.023,-.219,.123,0]]);
+    half.sweep(ink,[[s*.008,.013,.157,0],[s*.074,.047,.161,.028,.018],[s*.147,.086,.115,0]]);
+    half.sweep(0x622230,[[s*.077,.042,.164,.01],[s*.093,-.036,.163,.008],[s*.07,-.109,.154,0]],5);
+    for(let j=0;j<5;j++){
+      const x=s*(.012+.019*j);
+      half.sweep(ink,[[x,-.047,.164,.011],[x,-.08,.158,.009],[x*.65,-.161+j*.009,.146,0]],5);
+      half.sweep(bone,[[s*.024,.075-j*.047,.092,.019],[-s*.041,.045-j*.044,.115,0]],5);
+    }
+    arm.sweep(0x342738,[[0,.08,0,0],[0,-.035,0,.136],[0,-.33,.01,.086],[s*.02,-.56,-.042,.114],[s*.07,-.79,-.15,0]]);
+    hand.sweep(0x807276,[[0,.07,0,0],[0,0,0,.059],[0,-.36,.02,.032],[0,-.482,.04,.072,.036],[0,-.54,.04,0]]);
+    for(let i=-2;i<=2;i++){
+      const x=i*.028,y=-.774+Math.abs(i)*.038;
+      hand.sweep(bone,[[x,-.464,.043,.017],[x*1.51,-.566,.056,.015],[x*1.86,y+.058,.11,.011],[x*1.64,y,.172,0]],5);
+    }
+    if(s<0){
+      hand.sweep(0x563933,[[0,-.84,.099,.019],[0,.326,.083,.023],[0,.465,.08,0]],6);
+      for(let i=-1;i<=1;i++){
+        const hoop=[];
+        for(let j=0;j<=10;j++)hoop.push([.046*i+.048*Math.sin(j*Math.PI/5),.337+.056*Math.cos(j*Math.PI/5),.079,.007]);
+        hand.sweep(0xc69c5d,hoop,4);
+      }
+    }
+    parts.push(half,arm,hand);
+  }
+  return parts.map((part,i)=>{
+    const g=part.finish();
+    if(i===4||i===7)g.translate(i===4?-.146:.146,0,0);
+    return g;
+  });
+}
+
+function pilgrim(tint='#86c5ff'){
+  const parts=pilgrimParts??=buildPilgrim();
+  const cloth=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:7,specular:0x14101a});
+  cloth.forceSinglePass=true;
+  const core=new T.MeshBasicMaterial({color:tint,vertexColors:true});
+  core.userData.ember=true;
+  const [torso,hair,head,eye,...limbs]=parts.map((geo,i)=>mesh(geo,i===3?core:cloth));
+  const root=grp(torso),neck=grp(head),base=new T.Color(tint);
+  torso.add(neck);head.add(hair,eye);
+  neck.position.set(0,1.45,.02);
+  head.position.set(0,.175,.048);
+  for(const i of [0,3]){
+    const s=i?-1:1;
+    const half=limbs[i],arm=limbs[i+1],hand=limbs[i+2];
+    half.position.x=s*.146;
+    head.add(half);torso.add(arm);arm.add(hand);
+    arm.position.set(s*.259,1.383,0);
+    hand.position.set(0,-.438,.014);
+  }
+  let open=0,rush=0;
+  return {root,mats:[cloth,core],tick(e,dt,t,speed,o){
+    const wind=e.sw>0?Math.max(0,1-e.sw/(e.swMax||.42)):0;
+    const hit=Math.min(1,(e.hit||0)/.12);
+    rush+=((e.sd>0?1:0)-rush)*(1-Math.exp(-23*dt));
+    open+=(Math.max(wind,rush)-open)*(1-Math.exp(-19*dt));
+    const ph=e.t??t;
+    torso.position.y=.138+.052*Math.sin(ph*2)+.1*wind;
+    torso.rotation.x=.085-.32*wind+.58*rush-.16*hit;
+    torso.rotation.z=.044*Math.sin(ph*1.6);
+    neck.rotation.x=.13-.65*rush;
+    head.rotation.z=(.23*Math.sin(ph*.81)+.27*wind)*(1-rush);
+    hair.rotation.x=.062*Math.sin(ph*2)+.72*rush;
+    core.color.copy(base).multiplyScalar(1+open*4);
+    for(const i of [0,3]){
+      const s=i?-1:1;
+      const half=limbs[i],arm=limbs[i+1],hand=limbs[i+2];
+      half.rotation.y=s*open*1.18;
+      arm.rotation.x=-.18+.48*wind-1.76*rush;
+      arm.rotation.z=s*(.158+.91*wind+.22*rush+.06*Math.sin(ph*2+i));
+      hand.rotation.x=-.25-.75*wind-.23*rush;
+    }
+  }};
 }
 
 CREATURE.hunter = hunter;
