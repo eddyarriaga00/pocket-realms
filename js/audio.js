@@ -245,6 +245,16 @@ const SFX = {
   owl: () => { tone({ type: 'sine', f: 392, f2: 370, dur: 0.32, vol: 0.022, a: 0.05 }); setTimeout(() => tone({ type: 'sine', f: 349, f2: 330, dur: 0.5, vol: 0.02, a: 0.06 }), 430); },
   cricket: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone({ type: 'sine', f: 4300 + Math.random() * 300, dur: 0.045, vol: 0.035, a: 0.004 }), i * 62); },
   bell: () => { for (const [f, v] of [[392, 0.2], [784, 0.08], [1176, 0.05]]) tone({ type: 'sine', f, dur: 2.2, vol: v, a: 0.005 }); },
+  blanketStir: () => {
+    noise({f:1650,f2:740,q:.6,a:.05,dur:.35,vol:.048});
+    tone({type:'sine',f:480,f2:625,dur:.28,vol:.05,a:.09});
+    tone({type:'sine',f:605,f2:395,dur:.48,vol:.04,a:.14,at:.28});
+  },
+  hunterInhale: () => {
+    noise({f:180,f2:1170,q:1.2,a:.54,dur:.95,vol:.12});
+    tone({type:'triangle',f:113,f2:48,dur:1.36,vol:.085,a:.42});
+    tone({type:'sine',f:295,f2:278,dur:1.6,vol:.04,a:.18,at:.66});
+  },
   rainBreath: () => {
     noise({f:3400,f2:1900,q:.4,a:.35,dur:4,vol:.023});
     for(const at of [.25,1.45]){

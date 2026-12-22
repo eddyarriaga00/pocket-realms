@@ -127,7 +127,7 @@ export const CHILD=[
       ['dad','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “Take the river road north. We’ll go east and make enough noise for both of us.”'],
       ['mum','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
-  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Go north. Stand still to lose it. Throw voice to draw it away. Hush the baby when he wakes.'},
+  {cue:'breach',kind:'run',hunter:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'North to the cottage. Run and it gains. Crouch to creep. Throw voice to lure it away. Stop and hush the baby before the bell rings.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,steps:['Follow the east road. Look for her scarf.','Search beside the road. Dig with the flat stone.','Carry stones from the bank. Set them side by side.'],cap:'First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
@@ -166,6 +166,8 @@ export function homecoming(beat, child) {
     ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
     : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
   const pages = [beat.lines[0], answer];
+  if(child.said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” He turns his hand over. Even now there’s a pale line across his palm.']);
+  if(child.said.door==='river')pages.push(['bell','Elias','“For a year after that, every time the river rose, I went out to listen. Just in case the bell was coming back.”']);
   if(child.said.firstBridge==='mine')pages.push(['home','You','The burnt match comes away black on your thumb. You draw a little door on the mountain. “So they can get out,” you tell him. Elias draws a road from it.']);
   if(child.said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
   if(child.said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
@@ -182,10 +184,15 @@ export function underBridgeCover(x,y) {
 
 export function hunterPace(noise, pace, gap, decoy, crying, lag, cover=false) {
   if (decoy) return 5.4;
-  if (crying) return lag > 0 ? 0 : Math.max(2, pace * 1.45);
+  if (crying) return lag > 0 ? 0 : Math.max(3.8, pace * 1.58);
   if (noise <= .05 || (cover && noise <= .5)) return 0;
   if (noise <= .5) return .55;
-  return Math.max(1.1, pace * (.97 + .2 * Math.min(1, Math.max(0, (gap - 2.6) / 4))));
+  // Even at arm’s length it must gain on a runner. No equilibrium just outside reach.
+  return Math.max(2.2, pace * (1.16 + .14 * Math.min(1, gap / 8)));
+}
+
+export function echoSeconds(throws){
+  return Math.max(1.35,3.15-.6*(throws-1));
 }
 
 export function chaseMarker(beat, saved) {

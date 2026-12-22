@@ -4204,6 +4204,9 @@ export async function createR3D(G) {
       return;
     }
     frameChild=G.child;
+    // The crossing begins south of the clearing's streaming boundary (z=280).
+    // Keep the same moon, fog and fill as scenery loads and the camera cuts.
+    const crossingNight=!!frameChild?.murk;
     const city=inWard(G.P.stats.lostForest);
     if(land.userData.asphalt)land.userData.asphalt.visible=!city;
     const forestGroup=city?borough:clearing;
@@ -4336,9 +4339,9 @@ export async function createR3D(G) {
     if (post) post.setLite(tier >= 1 && !postForce);
     /* Lowest tier: the shadow pass stops and the shadows fade out through their strength. The light keeps its shadow
        slot, so no material is rebuilt and the step costs nothing. */
-    const castShadows = tier < 3;
+    const castShadows = tier < 3 && !crossingNight;
     shadowsLive = castShadows; sun.shadow.intensity = castShadows ? 1 : 0;
-    const shadowInterval = tier >= 2 ? 3 : mobileSurface && lvl >= 1 ? 2 : 1;
+    const shadowInterval = !castShadows ? 3 : tier >= 2 ? 3 : mobileSurface && lvl >= 1 ? 2 : 1;
     R.shadowMap.autoUpdate = shadowInterval === 1;
     if (shadowInterval > 1) R.shadowMap.needsUpdate = !sun.shadow.map || (castShadows && frame % shadowInterval === 0);
     // Existing floor changes are atomic to the gameplay loop.
@@ -4576,7 +4579,10 @@ export async function createR3D(G) {
       }
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
+    if(heroFill&&crossingNight){
+      heroFill.position.set(px-.85,py+1.35,pz+.95);
+      heroFill.intensity=1.65;
+    }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
       heroFill.intensity += ((on ? (frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
@@ -4600,7 +4606,8 @@ export async function createR3D(G) {
       sunDir.set(Math.cos(phase)*.85, .3 + Math.sin(phase)*.85, .5).normalize();
       if (daylight < 1) sunDir.lerp(moonDir, 1-daylight).normalize();
     } else sunDir.copy(moonDir);
-    if(woodland)sunDir.set(-.62,.74,-.34).normalize();
+    if(crossingNight)sunDir.copy(moonDir);
+    else if(woodland)sunDir.set(-.62,.74,-.34).normalize();
     followSun();
     sC(sun.color, .55 + ar*.45, .5 + ag*.48, .45 + ab*.5);
     sun.color.lerp(moonLight, 1-daylight);
@@ -4622,7 +4629,7 @@ export async function createR3D(G) {
       cTop.lerp(colOf('#101941'), dusk*.83);
       cHor.lerp(colOf('#4b447a'), dusk*.79);
     }
-    if(woodland){
+    if(woodland&&!crossingNight){
       // Dusk at the snare, moonrise at the bell, first light on the run back.
       const dawn=chapter.step===2,blue=chapter.step===1;
       cTop.set(dawn?0x414788:blue?0x141b54:0x28235e);
@@ -4650,7 +4657,11 @@ export async function createR3D(G) {
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
     }
-    if(frameChild&&frameChild.murk||G.storm){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
+    if(crossingNight){
+      cTop.set(0x0a1027);cHor.set(0x3c496a);
+      hemi.color.set(0x99acda);hemi.groundColor.set(0x524663);hemi.intensity=1.25;
+      sun.color.set(0xb3d2ff);sun.intensity=.74;
+    }else if(G.storm){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
     if(frameChild&&frameChild.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
@@ -4817,7 +4828,7 @@ export async function createR3D(G) {
     if(woodland&&chapter.step===0){
       lightAt(SNARE[0]+.62,gy(SNARE[0]*TS,SNARE[1]*TS)+1.08,SNARE[1]-.22,'#76dfff',1.46,3.7);
     }
-    if (!P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
+    if (!crossingNight && !P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
     guidance.draw(t, G.started && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);

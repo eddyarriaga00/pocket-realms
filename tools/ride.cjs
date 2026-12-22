@@ -51,6 +51,52 @@ const assert = require('node:assert/strict');
             move(P,8*T,0);
             return {bank,bridge,broken,recovered,mount,stops,coast:P.x/T,dry:horseGround(P.x/T,P.y/T)};
           },
+          ignoreBaby(){
+            chapterCardEnd();
+            const f=P.stats.lostForest;
+            f.child.beat=CHILD.findIndex(b=>b.hunter);
+            childEnter();
+            for(let i=0;i<1200&&!P.dead;i++)childTick(.02);
+            return [P.dead,f.memorial?.cause,JSON.parse(localStorage.getItem(SAVE_KEY))?.memorial?.cause];
+          },
+          escape(){
+            chapterCardEnd();
+            const c=P.stats.lostForest.child;
+            c.beat=CHILD.findIndex(b=>b.hunter);
+            childEnter();
+            CH.grace=0;
+            const lights=[];
+            for(const z of [281,279,266,236]){
+              forestPlace(441*T,z*T);
+              childTick(.016);
+              window.shot();
+              lights.push(__r3.scene.children.filter(o=>o.isHemisphereLight||o.isDirectionalLight)
+                .map(o=>[o.intensity,o.color.getHex()]));
+            }
+            if(CH.cpI!==2)throw Error('Checkpoint missing');
+            CH.hunter.x=P.x;CH.hunter.y=P.y+T;
+            childTick(.016);
+            for(let i=0;i<100&&!paused;i++)childTick(.02);
+            if(!document.querySelector('#lostAtNight[open]'))throw Error(JSON.stringify([paused,CH.caught,CH.glance,CH.grace,CH.cpI,P.dead,document.querySelector('#lostAtNight')?.outerHTML]));
+            return lights;
+          },
+          doorstep(){
+            CH.glance=0;
+            const [x,z]=childBeat().to;
+            forestPlace(x*T,z*T);
+            childTick(.02);
+          },
+          quiet(){
+            if(CH.cpI!==2||!CH.hunter||paused||CH.caught||CH.decoy)throw Error('Retry state');
+            CH.grace=0;CH.cryT=.01;
+            childTick(.02);
+            childUse();
+            for(let i=0;i<90;i++)childTick(.02);
+            if(CH.cry||CH.hush>0)throw Error('Hush failed');
+            childUse();
+            if(!CH.decoy)throw Error('Missing decoy');
+            return P.stats.lostForest.child.chaseDeaths;
+          },
           shoreState(){
             const c=P.stats.lostForest.child;
             return [c.i,c.said?.shore,!!CH.shoreListen];
@@ -106,12 +152,49 @@ const assert = require('node:assert/strict');
     });
     await page.goto('http://127.0.0.1:8175/play.html');
     await page.tap('#start.ready #tapGo');
+    if(process.argv.includes('--hard-chase')){
+      page.once('dialog',d=>d.accept());
+      await page.tap('#difficulty');
+    }
     await page.tap('#enter');
     await page.waitForSelector('#chronicle');
     await page.keyboard.press('b');
     assert.equal(await page.locator('#bag.open').count(), 0);
+    if(process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
+    if(process.argv.includes('--hard-chase')){
+      await page.waitForSelector('body.meadowHunt');
+      const result=await page.evaluate(()=>testRide.ignoreBaby());
+      console.log(result);
+      assert.ok(result[0]&&result[1]?.includes('Hunter')&&result[1]===result[2]);
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    if(process.argv.includes('--escape')){
+      await page.waitForSelector('body.meadowHunt');
+      const lights=await page.evaluate(()=>{
+        return testRide.escape();
+      });
+      console.log(lights);
+      assert.ok(lights[0].length>=2);
+      assert.deepEqual(lights[0],lights[1]);assert.deepEqual(lights[1],lights[2]);assert.deepEqual(lights[2],lights[3]);
+      await page.waitForSelector('#lostAtNight[open]',{timeout:35000});
+      await page.screenshot({path:'/tmp/night-death.jpg'});
+      await page.tap('#lostAtNight button');
+      assert.equal(await page.evaluate(()=>testRide.quiet()),1);
+      await page.evaluate(()=>testRide.doorstep());
+      const next=page.locator('#forestScene footer button');
+      await next.first().tap();
+      await next.nth(1).tap();
+      await next.first().tap();
+      await next.first().tap();
+      await page.waitForSelector('body.griefDawn',{timeout:10000});
+      assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.door),'still');
+      assert.deepEqual(errors,[]);
+      console.log('Night lighting, death, retry, hush and decoy passed');
+      return;
+    }
     if(process.argv.includes('--evening')){
       await page.evaluate(()=>testRide.evening());
       await page.waitForSelector('.fm');

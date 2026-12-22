@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace} from '../js/eclipse/childhood.js';
+import {cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -163,3 +163,21 @@ for(const fps of [20,30,60,120]){
   }
 }
 console.log('Kumo crossed on the deck in both directions at 20–120 fps.');
+
+for(const fps of [20,30,60,120]){
+  // Include the starting head start. Running continuously should lose before the cottage.
+  let gap=9+4*2.75;
+  for(let i=0;i<19*fps&&gap>1.25;i++)gap+=(4-hunterPace(1,4,gap,null,false,0))/fps;
+  assert.ok(gap<=1.25,'Runner escaped without using a lure');
+  assert.ok(hunterPace(.4,2,2,null,false,0)<2);
+}
+assert.ok(echoSeconds(1)>echoSeconds(2)&&echoSeconds(2)>echoSeconds(3));
+assert.ok(echoSeconds(10)>1);
+console.log('Runner catch, soft steps and repeated decoys passed');
+
+for(const [door,detail] of [['river',/river rose/],['still',/bolts/]]){
+  const pages=homecoming(ending,{said:{tin:'mother',door}});
+  assert.ok(pages.some(page=>detail.test(page[2])));
+  assert.equal(pages.at(-1),ending.lines.at(-1));
+}
+console.log('Both cottage-door memories passed');

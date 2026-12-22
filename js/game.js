@@ -13,7 +13,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -5824,10 +5824,12 @@ let duskWarned = false;
 function updateFront(dt) {
   const prev = clock.front, slot = frontAt(clock.t);
   const story = P.stats.lostForest;
+  const crossing=!!(childActive()&&childBeat()?.asElias&&!childBeat().graves);
   const forestRain = !!(story?.dawn && story.step <= 2 && onForestPath());
-  if (!prev || prev.day !== clock.day || prev.floor !== FLOOR || prev.slot !== slot || !!prev.forestRain !== forestRain) {
+  if (!prev || prev.day !== clock.day || prev.floor !== FLOOR || prev.slot !== slot || !!prev.forestRain !== forestRain || !!prev.crossing !== crossing) {
     const next = clock.front = front(clock.day, FLOOR, slot);
     if (forestRain) Object.assign(next, { forestRain, kind: 'Rain', rain: .76, wind: 2.3 });
+    if(crossing)Object.assign(next,{crossing,kind:'Mist',rain:0,wind:.55});
     clock.fog = next.kind === 'Mist';
     clock.rain = next.rain > 0;
     clock.storm = next.kind === 'Thunderstorm';
@@ -6758,6 +6760,8 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.forest&&a.k==='Throw voice')return [a.k,CH.rung>=2?'Short echo':'Lure away','bell'];
+  if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
   if(a.flourMemory)return ['Flour map','Remember','book'];
@@ -8504,9 +8508,10 @@ function childEnter(resuming = false){
   else if(b.hunter){
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
     if(marker)CH.par=null;
-    CH.grace=3.5;CH.cry=0;CH.hush=0;CH.cryT=15;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;
+    CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
     if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
-    else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(childBeat()===b&&CH.cpI===0)chat('','It cannot see. It listens. Run and it gains on you; ease off the stick and it loses you.','sys')},4200);}
+    else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
   }else if(b.drill)chat('Elias','Go.');
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
     const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
@@ -8555,7 +8560,7 @@ const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
-  if(b.hunter)return CH.cry?!(CH.hush>0):CH.cd<=0;
+  if(b.hunter)return !CH.caught&&!(CH.glance>0)&&(CH.cry?!(CH.hush>0):CH.cd<=0);
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
   if(b.ride&&(!P.riding||P.mount))return false;
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
@@ -8572,12 +8577,13 @@ function eveningScene(c){
 
 function childUse(){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
+  if(b.hunter&&!childReady())return;
   if(b.hunter&&CH.cry){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;CH.hush=1.5;CH.hx=P.x;CH.hy=P.y;releaseControls();sfx('rustle');renderUsePrompt();return;
   }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
     const h=CH.hunter,side=(CH.rung++%2?1:-1),ax=clamp(P.x/T+side*(5.5+Math.random()*2),CHILD_BOUNDS[0]+1,CHILD_BOUNDS[2]-1),ay=clamp((h?h.y/T:P.y/T)+3+Math.random()*2,CHILD_BOUNDS[1]+1,CHILD_BOUNDS[3]-1);
-    CH.decoy={x:ax*T,y:ay*T,t:4.6};CH.cd=6;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1}
+    CH.lastSound=null;CH.decoy={x:ax*T,y:ay*T,t:echoSeconds(CH.rung)};CH.cd=7.5;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1}
     rings.push({x:ax*T,y:ay*T,life:.9,max:.9,r:46,col:'#e8f6ff'});float(ax*T,ay*T-20,'♪','#e8f6ff',true);
     for(let k=0;k<5;k++){const a=Math.random()*6.283,d=40+Math.random()*120;rings.push({x:ax*T+Math.cos(a)*d,y:ay*T+Math.sin(a)*d,life:.5+Math.random()*.6,max:1.1,r:14,col:'#bcd7ff'})}
     renderUsePrompt();return;
@@ -8726,6 +8732,54 @@ function markTick(dt){
   else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','Last year to this year. Look.')}}
   else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
+function lastKnock(c){
+  dropHunter();
+  sfx('hunterInhale');
+  childScene([
+    ['home','The second bolt','The door shuts. A hundred bells fall silent. Elias slides the second bolt home. A finger on the other side slides it back.'],
+    ['bell','At the door','“Open up, Elias. It’s me.” It sounds like the boy’s father. Beneath his coat the baby hiccups. Outside, in exactly the same pitch, something hiccups back.']
+  ],[['river','Send the bell downriver'],['still','Hold the bolt and wait']],answer=>{
+    (c.said??={}).door=answer;
+    const river=answer==='river';
+    sfx(river?'bellFar':'heart');
+    childScene([
+      river?['river','Downstream','One small chime under the bridge. Then another, farther off. The weight leaves the bolt. Wet feet cross the roof once, very fast.']:
+        ['home','Behind the door','The bolt presses a groove into his palm. All night the thing tries voices. The last one, just before dawn, is his own.'],
+      ['handover','Elias','He counts ten little fingers twice. “There you are,” he whispers. This time nothing answers.']
+    ],null,childNext,7);
+  },7);
+}
+
+function lostAtNight(){
+  const f=P.stats.lostForest,c=f.child;
+  const reason=CH.cry?'The bell on the blanket gave you away. Hush him at the first whimper.':
+    CH.rung>1?'It learned the sound of your decoy. Crouch while it turns away.':
+    'It followed the last footfall. Throw the bell’s voice before it gets close.';
+  const marker=['The handover','The meadow','The mile stone'][CH.cpI];
+  dropHunter();
+  releaseControls();
+  if(f.mode==='hardcore'){die('The Hunter · carrying the child');return}
+  // Elias is the playable character in this memory. Keep the child's health and inventory.
+  P.stats.deaths=(P.stats.deaths||0)+1;
+  P.stats.lastDeath='The Hunter · carrying the child';
+  c.chaseDeaths=(c.chaseDeaths||0)+1;
+  keeperOpen=true;paused=true;
+  save(true);
+  const d=document.createElement('dialog');
+  d.id='lostAtNight';
+  d.setAttribute('aria-labelledby','nightDeath');
+  d.innerHTML='<section><small>THE LOST FOREST</small><h2 id="nightDeath">Elias died</h2><p>The bell rings once inside his coat. From the dark, his own voice answers.</p><p></p><button></button></section>';
+  d.querySelector('p:last-of-type').textContent=reason;
+  const retry=d.querySelector('button');
+  retry.textContent='Retry · '+marker;
+  d.oncancel=e=>e.preventDefault();
+  retry.onclick=()=>{
+    retry.disabled=true;d.close();d.remove();keeperOpen=false;
+    releaseControls();childEnter(true);renderQuest();renderUsePrompt();
+  };
+  document.body.append(d);d.showModal();
+}
+
 function childTick(dt){
   if(CH.in)return; /* indoors the supper is all pages and hands: nothing out in the trees moves */
   if(!childActive()||!CH.live||paused||CH.fade)return;
@@ -8828,38 +8882,57 @@ function childTick(dt){
     const hd=dist(h,P),dread=clamp(1-(hd-1.25*T)/(8*T),0,1);h.near=clamp(1-(hd-1.25*T)/(3.2*T),0,1);dreadSet(dread);
     if(dread>.12&&(CH.hbT-=dt)<=0){CH.hbT=1.15-dread*.7;sfx('heart');if(dread>.55)buzz(dread>.8?22:10)}
     {const cut=CH.glance>0||CH.caught>0;if(cut!==!!CH.cutOn){CH.cutOn=cut;document.body.classList.toggle('catching',cut)}} /* a look back and the catch play between bars, with the controls away */
-    if(CH.caught>0){ /* it has him: a breath of it leaning down, then the story takes the walk again from the last marker */
-      h.near=1;h.listen=0;P.vx=P.vy=0;P.moving=false;if((CH.caught-=dt*(globalThis.__cutK??1))>0)return;
-      const cp=b.cps[CH.cpI]; /* the last marker you passed on the way north */
-      flash=.35;toast('It found the bell. Again, from the last marker.',2600);
-      forestPlace(cp[0]*T,cp[1]*T);h.x=cp[0]*T;h.y=Math.min(CHILD_BOUNDS[3]-.5,cp[1]+9)*T;CH.grace=3;CH.decoy=null;CH.cd=0;CH.cry=0;CH.hush=0;CH.cryT=14;CH.lx=null;renderUsePrompt();return;
+    if(CH.caught>0){
+      h.near=1;h.listen=0;P.vx=P.vy=0;P.moving=false;
+      if((CH.caught-=dt*(globalThis.__cutK??1))<=0)lostAtNight();
+      return;
     }
     if(CH.glance>0){P.vx=P.vy=0;P.moving=false;if((CH.glance-=dt*(globalThis.__cutK??1))<=0)CH.glanceH=0;return} /* a look over the shoulder: nothing moves while he looks */
     if(CH.grace>0){CH.grace-=dt;h.listen=1;return} /* a breath before it comes */
     /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
     if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
-      if(CH.hush<=0){CH.cry=0;CH.cryT=19+Math.random()*9;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
+      if(CH.hush<=0){CH.cry=0;CH.cryT=9+Math.random()*4;CH.warned=false;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
     else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
-    else if((CH.cryT-=dt)<=0){CH.cry=1;CH.cryLag=1.3;CH.bellT=0;CH.decoy=null;chat('','He is waking, and the bell wakes with him. Stand still and hush him.','sys');renderUsePrompt()}
+    else if((CH.cryT-=dt)<=0){
+      CH.cry=1;CH.cryLag=1.65;CH.bellT=1.65;sfx('blanketStir');
+      chat('','His breath catches. Hush him now.','sys');renderUsePrompt();
+    }else if(!CH.warned&&CH.cryT<2){
+      CH.warned=true;sfx('blanketStir');chat('Elias','(whispering) Easy. Stay asleep.','sys');
+    }
     if(CH.decoy&&(CH.decoy.t-=dt)<=0)CH.decoy=null;
     if(CH.rung>0&&(CH.fbT=(CH.fbT??1.5)-dt)<=0){CH.fbT=1.4+Math.random()*3.4/Math.min(3,CH.rung);sfx('bellFar');const a=Math.random()*6.283,r=(7+Math.random()*8)*T;rings.push({x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,life:1,max:1,r:13,col:'#bfe6ff'})} /* once he has thrown the bell's voice it keeps ringing, somewhere else, all the way home */
     /* it hunts by ear: a bell or a crying child brings it fast, running feet bring it a little faster than they run,
        soft steps it can barely follow, and a man standing still it cannot find at all */
     if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;
     const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.stance?.45:1):0,crying=CH.cry&&!(CH.hush>0);
-    if(crying)CH.cryLag-=dt;
+    if(crying&&(CH.cryLag-=dt)<=0)CH.decoy=null;
     const cover=underBridgeCover(P.x/T,P.y/T);
     if(cover && !CH.byWater){
       sfx('brook');
       if(!crying)chat('Elias','(low) Let the water cover our steps. Softly now.');
     }
     CH.byWater=cover;
-    const hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag,cover);
+    let hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag,cover);
+    // Chase the last loud footfall, never track a silent change of direction.
+    const loud=nz>.5||(crying&&CH.cryLag<=0);
+    if(!CH.decoy&&loud){
+      const mark=CH.lastSound??={};
+      mark.x=P.x;mark.y=P.y;mark.t=.8;
+    }else if(CH.lastSound&&(cover||CH.hush>0||(CH.lastSound.t-=dt)<=0))CH.lastSound=null;
+    const trail=!loud&&!CH.decoy&&CH.lastSound;
+    if(trail)hv=2.1;
+    if(hd<4*T&&!CH.closeCall&&!CH.decoy){
+      CH.closeCall=true;sfx('hunterInhale');
+      if(!CH.cry)chat('','Something behind you breathes in when you do.','sys');
+    }else if(hd>7*T)CH.closeCall=false;
     h.listen=CH.decoy||hv===0?1:0;
     if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
-    CH.hv=hv;const to=CH.decoy||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
+    CH.hv=hv;const to=CH.decoy||trail||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(!CH.seenIt&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=1.7;CH.glanceH=0;sfx('rustle');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
+    if(!CH.seenIt&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=1.7;CH.glanceH=0;sfx('rustle');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
+    if(dist(h,P)<1.25*T){
+      CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterInhale');buzz(60);releaseControls();return;
+    }
     // Keep the furthest crossing even if Elias doubles back to throw the bell.
     const next=b.cps[CH.cpI+1];
     if(next && P.y<=next[1]*T+8){
@@ -8868,10 +8941,13 @@ function childTick(dt){
       if(CH.cpI===1){
         sfx('bellFar');
         chat('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
-      }else chat('Elias','(low) Past the mile stone, there’s a bridge.');
+      }else {
+        sfx('bellFar');
+        chat('Your father','(from just behind you) Elias. Give him back.');
+      }
     }
-    if(dist(h,P)<1.25*T){CH.caught=1.5;CH.glance=0;CH.decoy=null;sfx('hurt');buzz(60);releaseControls();return}
-    const g=childGoalPx();if(dist(P,g)<g.r){sfx('quest');chat('','The door shuts behind you. Out in the trees, a hundred bells go quiet.','sys');childNext()}
+
+    const g=childGoalPx();if(dist(P,g)<g.r)lastKnock(P.stats.lostForest.child)
     return;
   }
   if(b.drill){
