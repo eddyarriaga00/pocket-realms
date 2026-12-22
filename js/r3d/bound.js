@@ -46,19 +46,20 @@ async function loadBeast(wolf){
     let phase=0,run=0,crouch=0;
     return {root,mats:[fur,eyes],tick(e,dt,t,speed){
       // Follow combat's own timers so a hit cancels the anticipation pose.
-      const wind=wolf?(e.state==='crouch'?1-e.st/.45:0):(e.sw>0?1-e.sw/.42:0);
+      const wind=wolf?(e.state==='crouch'?1-e.st/.45:0):(e.sw>0?Math.max(0,1-e.sw/(e.swMax||.42)):0);
       const leap=wolf?(e.state==='lunge'?Math.sin(Math.PI*e.st/.36):0):(e.sd>0?Math.sin(Math.PI*e.sd/.26):0);
       const ease=1-Math.exp(-dt*18);
       run+=(Math.min(1,speed*.38)-run)*ease;
       phase+=dt*(4+Math.min(12,speed*2.7));
       crouch+=(wind-crouch)*ease;
       const breath=.021*Math.sin(t*2.9);
+      const flinch=Math.min(1,(e.hit||0)/.12);
       const dip=breath-.18*crouch+.044*run*Math.cos(2*phase);
       root.position.y=.146*leap;
       body.position.y=base+dip;
       body.rotation.x=.129*crouch-.085*leap;
-      head.position.set(start.x,start.y+dip-.107*crouch,start.z-.142*crouch+.085*leap);
-      head.rotation.x=.054*Math.sin(t*2.3)+.24*crouch-.175*leap;
+      head.position.set(start.x,start.y+dip-.107*crouch,start.z-.13*flinch-.142*crouch+.085*leap);
+      head.rotation.x=-.23*flinch+.054*Math.sin(t*2.3)+.24*crouch-.175*leap;
       head.rotation.y=.058*Math.sin(t*2.08)*(1-run);
       if(wolf){
         tail.position.y=1.104+dip*.65;

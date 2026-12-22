@@ -88,6 +88,14 @@ function archiveChime(right){
   }
 }
 const SFX = {
+  mawCoil:()=>{
+    noise({f:320,f2:1650,dur:.29,vol:.065});
+    tone({type:'triangle',f:87,f2:192,dur:.24,vol:.055});
+  },
+  mawLand:()=>{
+    noise({f:890,f2:140,dur:.14,vol:.068});
+    tone({type:'sine',f:112,f2:38,dur:.17,vol:.095});
+  },
   archiveLeft:()=>archiveChime(false),
   archiveRight:()=>archiveChime(true),
   archiveCatch:()=>{

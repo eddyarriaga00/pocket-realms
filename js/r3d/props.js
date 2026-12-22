@@ -1,3 +1,4 @@
+import {maw} from './maw.js';
 // PocketRealms 3D: everything that is not a person. Trees, rocks, buildings and creatures are built in code from
 // simple shapes, painted per vertex and shaded in flat toon bands so they sit with the anime characters.
 import * as T from 'three';
@@ -580,11 +581,7 @@ export const CREATURE = {
     return { root, mats: k.mats, tick(e, dt, t, sp) { const go = Math.min(1, sp * 0.4); root.position.y = 0.06 + Math.sin(t * 1.3) * 0.06; robe.rotation.y = Math.sin(t * 0.6) * 0.2; root.rotation.x = 0.1 + go * 0.2; skull.rotation.y = Math.sin(t * 0.8) * 0.25; skull.rotation.z = Math.sin(t * 0.5) * 0.12;
       arms.forEach((a, i) => { a.rotation.x = -0.25 - go * 0.9 + Math.sin(t * 1.5 + i * 2.2) * 0.18; a.rotation.z = (i ? -1 : 1) * (0.12 + Math.sin(t * 1.1 + i) * 0.06); }); } };
   },
-  slime(tint = '#5fd6c4') {
-    const k = kit(), body = ink(mesh(geo('slime', () => { const g = new T.SphereGeometry(0.5, 18, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.18) p.setY(i, -0.18 - (y + 0.18) * 0.12); else p.setY(i, y * (1 - Math.max(0, y) * 0.25)); } g.translate(0, 0.2, 0); g.computeVertexNormals(); return g; }), k.c(tint, { transparent: true, opacity: 0.9 })));
-    const root = grp(body, scl(sph(0.09, gm('#ffffff', 0.75), -0.17, 0.5, 0.22, 8, 6), 1.4, 0.7, 1), scl(eye(-0.15, 0.27, 0.475, 0.06), 0.8, 1.35, 0.4), scl(eye(0.15, 0.27, 0.475, 0.06), 0.8, 1.35, 0.4), sph(0.02, gm('#ffffff'), -0.135, 0.31, 0.5, 5, 4), sph(0.02, gm('#ffffff'), 0.165, 0.31, 0.5, 5, 4), scl(sph(0.05, gm('#ff9aa8', 0.85), -0.29, 0.15, 0.42, 6, 4), 1.3, 0.7, 0.4), scl(sph(0.05, gm('#ff9aa8', 0.85), 0.29, 0.15, 0.42, 6, 4), 1.3, 0.7, 0.4));
-    return { root, mats: k.mats, tick(e, dt, t) { const air = e.air > 0 ? Math.sin((0.35 - e.air) / 0.35 * Math.PI) : 0, tell = e.air <= 0 && e.hop < 0.3 && e.aim ? 1 - e.hop / 0.3 : 0, sq = 1 + Math.sin(e.t * 6) * 0.05 - tell * 0.3 + air * 0.25; root.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); root.position.y = air * 0.55; } };
-  },
+  slime: maw,
   hare() {
     const k = kit(), w = k.c('#f4f7fb'), body = ink(scl(sph(0.26, w, 0, 0.3, 0), 0.85, 0.9, 1.25)), head = ink(sph(0.19, w, 0, 0.52, 0.28)), ears = grp();
     for (const s of [-1, 1]) { const e = ink(scl(sph(0.1, w, 0, 0.26, 0, 8, 6), 0.45, 2.6, 0.3), true); const eg = grp(e, scl(sph(0.09, gm('#f29bb0'), 0, 0.26, 0.02, 8, 6), 0.26, 2.1, 0.2)); eg.position.set(s * 0.09, 0.62, 0.22); eg.rotation.set(-0.25, 0, s * -0.2); ears.add(eg); }

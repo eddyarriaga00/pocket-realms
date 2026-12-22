@@ -3487,8 +3487,8 @@ export async function createR3D(G) {
       if (joy && e.reaction === 'play') r.position.y += .18*Math.abs(Math.sin(joy*Math.PI*2.5));
     }
     c.cr.tick(e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
-    const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = e.hit > 0;
-    for (const m of c.cr.mats) { if(!m.userData.ember)m.emissive.setScalar(hit ? 0.75 : 0); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
+    const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = clamp((e.hit||0)/.12);
+    for (const m of c.cr.mats) { if(!m.userData.ember)m.emissive.setRGB(hit*.86,hit*.48,hit*.29); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
     r.visible = fade > 0.02 && G.started; return c;
   }
   // elemental auras: a small glowing sigil over a foe that carries one, and a shell of ice round a frozen foe
@@ -3503,7 +3503,22 @@ export async function createR3D(G) {
     else { x.arc(32, 32, 13, 0.3, 5.2); x.stroke(); x.beginPath(); x.arc(32, 32, 6, 2.2, 7.6); x.stroke(); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
   const sigils = [], ices = [], sights = [], sightGeo = new T.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0); let sigN = 0, iceN = 0;
-  const iceGeo = new T.IcosahedronGeometry(0.62, 0), iceMat = new T.MeshBasicMaterial({ color: '#c9f6ff', transparent: true, opacity: 0.42, depthWrite: false, fog: false });
+  const iceGeo=new T.IcosahedronGeometry(.62,1);
+  // Clear facets over the face, frosted planes at glancing angles.
+  const iceMat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying float edge;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float grazing=1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-p.xyz)));
+        edge=grazing*grazing;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`varying float edge;
+      void main(){
+        gl_FragColor=vec4(mix(vec3(.32,.67,.91),vec3(.89,1.,1.),edge),.08+.76*edge);
+      }`
+  });
   const shields = [], shGeo = new T.IcosahedronGeometry(1, 2), EL_SH = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff' }; let shN = 0;
   function elMark(e, s, lift) {
     const el = G.auraOf && G.auraOf(e), x = e.x / TS, z = e.y / TS, y = gy(e.x, e.y) + (lift || 0);
@@ -3540,11 +3555,23 @@ export async function createR3D(G) {
       }
       const mk=detailed||(e.hunter&&CREATURE.hunter)||CREATURE[e.kind]||CREATURE.slime;
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
-      const aim=e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
-        bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
-      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
+      const aim=e.kind==='slime'&&e.heading!=null?Math.PI/2-e.heading:
+        e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
+        e.kind==='wolf'&&e.state==='crouch'?Math.atan2(e.lx-e.x,e.ly-e.y):
+        e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:
+        e.kind==='shade'&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
+      const actor=beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
+      if(actor?.outer.visible&&!G.indoor&&contacts.count<contacts.instanceMatrix.count&&e.kind!=='drone'&&e.kind!=='ember'&&
+         !(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<15*TS){
+        const pos=actor.outer.position;
+        const width=scale*1.58*(e.air>0?.7:1);
+        contactMatrix.makeScale(width,1,width);
+        contactMatrix.setPosition(pos.x,gy(e.x,e.y)+.028,pos.z);
+        contacts.setMatrixAt(contacts.count++,contactMatrix);
+      }
       if(!e.hunter&&!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
     }
+    if(contacts.count)contacts.instanceMatrix.needsUpdate=true;
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
         const sx = e.x / TS, sz = e.y / TS, sy = gy(e.x, e.y) + (1 + e.h * 0.064) * 0.95 - 0.02, tx = e.ax / TS, tz = e.ay / TS, ty = gy(e.ax, e.ay) + 0.7; _hv.set(tx - sx, ty - sy, tz - sz); const L = _hv.length(); _hv.normalize();
         m.position.set(sx, sy, sz); m.quaternion.setFromUnitVectors(_hu, _hv); m.scale.set(1, L, 1); m.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 30)); m.visible = true; }
@@ -4155,7 +4182,6 @@ export async function createR3D(G) {
       contacts.setMatrixAt(contacts.count++,contactMatrix);
       if (contacts.count===contacts.instanceMatrix.count) break;
     }
-    if (contacts.count) contacts.instanceMatrix.needsUpdate=true;
   }
   // wet streets after dark: under each street lamp a long rippled streak of its light on the asphalt, always laid out
   // towards the camera the way a reflection on a wet road is. Stronger in the rain.

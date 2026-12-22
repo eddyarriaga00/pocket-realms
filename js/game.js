@@ -1,3 +1,4 @@
+import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {hallScene} from './eclipse/first-class.js';
@@ -5674,10 +5675,10 @@ function updateEnemies(dt) {
     for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if (GREAT[e.kind]) { greatAI(e, dt, tgt === P ? P : null, tgt === P ? td : 1e9); continue; }
     if (e.kind === 'slime') {
-      e.hop -= dt; e.aim = !!(tgt && td < 110);
-      if (e.hop <= 0) { e.hop = e.wildForm && (e.quickHop=!e.quickHop) ? .41 : rand(.9,1.4); const a = tgt && td < 110 ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : rand(0, 7); e.vx = Math.cos(a) * 42; e.vy = Math.sin(a) * 42; e.air = 0.35; }
-      if (e.air > 0) { e.air -= dt; move(e, e.vx * dt, e.vy * dt, 3); }
-      if (tgt === P && td < 7) (e.ramp ? hurt : wildHit)(7, e.x, e.y); else if (tgt && tgt.bot && td < 7) botHurt(tgt, 6);
+      if(stepMaw(e,dt,tgt,td,move,rand,sfx)){
+        if(tgt===P)(e.ramp?hurt:wildHit)(7,e.x,e.y);
+        else if(tgt?.bot)botHurt(tgt,6);
+      }
     } else if (e.kind === 'hare') {
       e.hop -= dt; const pd = dist(e, P);
       if (e.hop <= 0) {
@@ -5689,7 +5690,7 @@ function updateEnemies(dt) {
       if (clock.night && pd > 200) e.dead = true;
     } else if (e.kind === 'wolf') {
       e.st -= dt;
-      if (!clock.night && !e.dying && !e.trial && !e.raid) e.dying = true;
+      if (!clock.night && !e.forestShade && !e.dying && !e.trial && !e.raid) e.dying = true;
       if (e.dying) { e.fade -= dt * 0.5; if (e.fade <= 0) e.dead = true; }
       if (!tgt) continue;
       const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
